@@ -33,7 +33,7 @@ EF Core types, no provider packages, no SQL.
 public sealed record AccountRecord(
     Guid Id, string UsernameNormalized, string UsernameDisplay,
     string PasswordHash, string PasswordScheme, short Access, short Status,
-    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    long Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
 public sealed record CharacterRecord(
     Guid Id, Guid AccountId, string NameNormalized, string NameDisplay,
@@ -46,7 +46,13 @@ public sealed record CharacterRecord(
 - `UsernameNormalized` and `NameNormalized` are unique indexes in the provider.
 - `Version` is the optimistic concurrency token; updates require the expected
   version and produce `Version + 1`.
+- `WithState` replaces the state and content revision but does not increment
+  `Version`; the repository owns the increment and returns the updated record.
 - `ContentRevision` records the content the state was written against.
+- Row-level `ClassId` and `NameDisplay` must match `State.ClassId` and
+  `State.DisplayName`. `PartyRecord` is authoritative for membership; the state
+  `PartyId` is reconciled in the same unit of work.
+- Normalized character names are globally unique (legacy behavior).
 
 ## Character state
 
@@ -69,17 +75,30 @@ public sealed record CharacterState(
 - No `string` fields other than display name; names are normalized at the
   account/character boundary.
 - `CharacterState` is JSON-serializable by the provider later; no serialization
-  attributes here.
+  attributes here. Validate `Zone`/`Map` are non-empty, level >= 1, experience/
+  stat points/played ticks >= 0, current vitals within max, and `PartyId` only
+  when the party exists.
+- Enum JSON encoding is pinned by W6-B (names or stable numbers), never ambient
+  ordering.
 
 ## Party and content revisions
 
 ```csharp
 public sealed record PartyRecord(Guid Id, Guid LeaderCharacterId,
-    DateTimeOffset CreatedAt, ImmutableArray<Guid> MemberCharacterIds);
+    DateTimeOffset CreatedAt, ImmutableArray<Guid> MemberCharacterIds,
+    long Version)
+{
+    public PartyRecord TransferLeadership(Guid newLeader);
+}
 ```
 
 - Party membership is durable. Trade sessions are not.
 - The provider enforces one party per character and one leader.
+- `LeaderCharacterId` is validated against the member list even through `with`;
+  the only supported leadership change is `TransferLeadership`, which requires
+  the new leader to be a member.
+- Member order is insertion order and must be persisted with an ordinal (or
+  restored deterministically by `(JoinedAt, CharacterId)`).
 - `ContentRevisionRecord(Guid Id, Guid? ParentId, string Status,
   ContentHash SchemaHash, ContentHash ManifestHash, string BundleUri,
   Guid CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset? PromotedAt)`.
@@ -90,12 +109,16 @@ public sealed record PartyRecord(Guid Id, Guid LeaderCharacterId,
 ```csharp
 public sealed record OutboxMessage(
     Guid Id, string Type, string PayloadJson, DateTimeOffset OccurredAt,
-    DateTimeOffset? ProcessedAt, int Attempts);
+    DateTimeOffset? ProcessedAt, int Attempts, DateTimeOffset? NextAttemptAt,
+    string? LastError, DateTimeOffset? DeadLetteredAt);
 ```
 
 - Critical transactions (trade commit, item transfer, level-up) write an outbox
   message in the same transaction as the state change.
 - Consumers are idempotent by message id.
+- Retry/backoff and poison state are durable (`NextAttemptAt`, `LastError`,
+  `DeadLetteredAt`); processing a processed message is `persistence.invalid_state`.
+- Dequeue ties break by `OccurredAt` then `Id`.
 
 ## Repository contracts
 
@@ -112,6 +135,12 @@ Async, cancellation-aware, no EF types:
 - `IOutboxRepository`: `EnqueueAsync`, `DequeueBatchAsync`,
   `MarkProcessedAsync`, `MarkFailedAsync`.
 - `IUnitOfWork`: `SaveChangesAsync`, `BeginTransactionAsync`.
+- `SaveChangesAsync` flushes but does not commit an open transaction. The unit
+  of work and repositories share one provider scope/transaction. Nested
+  transactions are unsupported and must be documented.
+- Each repository interface documents its complete failure matrix, including
+  `invalid_state` for bad batch/version/state and `duplicate` for id/name
+  collisions.
 
 Use `Result<T>` and stable error codes:
 

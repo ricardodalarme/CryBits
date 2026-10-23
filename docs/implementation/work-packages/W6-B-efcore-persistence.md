@@ -34,7 +34,7 @@ Central versions:
 ## Mapping
 
 - Accounts: unique normalized username, access/status, timestamps.
-- Characters: unique normalized name per account, `ClassId` (uuid),
+- Characters: **globally** unique normalized name, `ClassId` (uuid),
   `StateJson` (JSONB on Postgres, TEXT JSON on SQLite), state schema version,
   content revision, `Version` concurrency token, timestamps.
 - Parties: leader FK, members unique per character.
@@ -42,7 +42,8 @@ Central versions:
   audit fields.
 - Outbox: type, payload JSON, occurred/processed, attempts.
 - JSON conversion uses a source-generated `JsonSerializerContext` for
-  `CharacterState`; no reflection serializer at runtime.
+  `CharacterState`; no reflection serializer at runtime. Pin enum encoding
+  explicitly and keep versioned `CharacterStateV1` DTOs for migrations.
 - Use `DateTimeOffset` with `timestamptz` on Postgres; store UTC.
 
 ## Migrations
