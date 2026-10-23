@@ -89,8 +89,8 @@ Types:
 - `TilesetDefinition`: `AssetId Texture`, `int TileWidth`, `int TileHeight`,
   `ImmutableArray<TilesetTile> Tiles`.
 
-`TileFlags` is defined by W2-B. If W2-B is not merged yet, coordinate through the
-orchestrator; do not create a duplicate type.
+`TileFlags` is pre-existing in `CryBits.Content.Maps` and owned by the
+orchestrator. Do not recreate or edit it.
 
 ## Assets
 

@@ -17,8 +17,8 @@ created by the orchestrator.
 
 ## Model
 
-- `TileFlags` `[Flags]` enum: `None=0`, `FlipX=1`, `FlipY=2`, `Rotate90=4`,
-  `Autotile=8`, `Animated=16`. Namespace `CryBits.Content.Maps`.
+- `TileFlags` is pre-existing in `CryBits.Content.Maps` and owned by the
+  orchestrator. Do not recreate or edit it.
 - `TileLayer`: structure-of-arrays for a 32×32 chunk.
   - `ImmutableArray<ushort> AssetIndex`
   - `ImmutableArray<byte> SourceX`
