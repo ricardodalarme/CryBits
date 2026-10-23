@@ -165,3 +165,72 @@ for behavior and the only runnable product.
 
 **Why:** deleting the reference before parity would make behavioral regressions
 undetectable and remove the fallback.
+
+## ADR-013 — Entity keys are created at authority boundaries, never inside a tick
+
+**Status:** accepted · 2026-10-23
+
+`EntityKey.New()` uses UUIDv7, which embeds wall-clock time and randomness. It is
+allowed only when an external entity enters the authority boundary (login,
+character creation, admin spawn, editor preview). Simulation-created entities
+(NPCs, ground items, effects) receive a deterministic key derived from
+`(WorldSeed, ZoneId, Tick, spawn index)` and passed explicitly to `World.Create`.
+
+`EntityKey` ordering is never used as a deterministic tiebreaker, iteration
+order, or state-hash input ordering. Use `EntityHandle` ascending index for
+deterministic iteration.
+
+## ADR-014 — Content revisions are equality tokens, not ordering tokens
+
+**Status:** accepted · 2026-10-23
+
+`ContentRevision` identifies a published bundle. Concurrent content agents and
+rebuilds can produce UUID order that disagrees with publish order. Use revisions
+for equality, staleness, and cache keys. The content service owns publish order,
+parentage, and rollback history.
+
+## ADR-015 — `TickContext` carries `ContentRevision`, not `ContentSnapshot`
+
+**Status:** accepted · 2026-10-23
+
+`CryBits.Core` is layer 0 and cannot reference `CryBits.Content`. Therefore
+`TickContext` carries `ContentRevision`; the zone runtime resolves the immutable
+`ContentSnapshot` once per tick and passes it to systems through the zone
+context. Do not append `ContentSnapshot` to `TickContext` later without moving
+the type to a higher layer.
+
+## ADR-016 — Scheduler cadence is `TickCadence`, not `TickRate`
+
+**Status:** accepted · 2026-10-23
+
+`TickRate` is the world frequency in hertz. Per-system scheduling metadata
+(`EveryTick`, `EveryN`) is a separate concept named `TickCadence` (or
+`ScheduleRate`) in `Simulation.Scheduling`. Do not overload `TickRate` with
+system cadence; the two evolve independently.
+
+## ADR-017 — `TickDuration` is scheduler-facing and truncated
+
+**Status:** accepted · 2026-10-23
+
+`TickRate.TickDuration` truncates to whole `TimeSpan` ticks. The server tick
+driver uses a monotonic deadline with integer tick counts, never an accumulated
+`TickDuration`. Presentation may use the value for interpolation windows only.
+
+## ADR-018 — Integer rounding conventions are explicit
+
+**Status:** accepted · 2026-10-23
+
+- `IntegerMath.FloorDiv` / `CeilDiv` round toward negative/positive infinity.
+- `IntegerMath.MulDiv` truncates toward zero.
+- `WorldPosition.Lerp` rounds the scaled delta half away from zero, so ties
+  resolve toward `to`.
+- Movement and unit conversion must choose the named helper that matches the
+  desired rule; do not use bare `/` when the sign is unknown.
+- Later math packages may add `MulDivFloor` and `MulDivRound`; adding them is
+  non-breaking.
+
+## Review log
+
+| Package | Reviewer | Verdict | Notes |
+|---|---|---|---|
+| W1-A | `@oracle` | PASS WITH WARNINGS | No blockers. Hardening pass queued for rect-edge overflow, invariant `ToString`, ID creation docs, `TickContext` validation, and edge-case tests. |
