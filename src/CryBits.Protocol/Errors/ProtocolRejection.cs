@@ -1,3 +1,4 @@
+using System.Globalization;
 using ProtocolErrorMessage = CryBits.Protocol.Messages.ProtocolError;
 
 namespace CryBits.Protocol.Errors;
@@ -47,24 +48,34 @@ public enum ProtocolErrorCode : ushort
 }
 
 /// <summary>
-/// A structured protocol rejection.
+/// A structured protocol rejection produced or received by the local side.
 /// </summary>
 /// <param name="Code">Stable rejection code.</param>
 /// <param name="Detail">Deterministic, non-sensitive explanation.</param>
 /// <remarks>
 /// <para>
-/// The detail is diagnostic text that a peer may display and a server may log, so
-/// it must never contain credentials, session tokens, or other secrets. The
-/// handshake state machines never copy an <c>Authenticate</c> payload into an
-/// error.
-/// </para>
-/// <para>
 /// This is the typed domain form of the generated wire message
-/// <see cref="CryBits.Protocol.Messages.ProtocolError"/>; use
+/// <see cref="CryBits.Protocol.Messages.ProtocolError"/>. The domain name is
+/// deliberately different from the generated message type so a file that imports
+/// both namespaces cannot silently bind to the wrong one; use
 /// <see cref="ToMessage"/> and <see cref="FromMessage"/> to cross the boundary.
 /// </para>
+/// <para>
+/// A locally produced detail is diagnostic text that a peer may display and a
+/// server may log, so it must never contain credentials, session tokens, or other
+/// secrets. The handshake state machines never copy an <c>Authenticate</c> payload
+/// into an error.
+/// </para>
+/// <para>
+/// A detail received from a peer is untrusted. Never log a peer
+/// <see cref="Detail"/> verbatim: it may echo secrets, contain control characters,
+/// or be arbitrarily long. Log the numeric code and, when needed, a bounded,
+/// re-encoded excerpt; mapping an unknown wire code keeps the raw value in the
+/// detail so local diagnosis still shows what the peer sent. This rule binds the
+/// W7 server logging pass.
+/// </para>
 /// </remarks>
-public readonly record struct ProtocolError(ProtocolErrorCode Code, string Detail)
+public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string Detail)
 {
     /// <summary>The numeric value written into the wire message.</summary>
     public ushort WireCode => (ushort)Code;
@@ -72,7 +83,7 @@ public readonly record struct ProtocolError(ProtocolErrorCode Code, string Detai
     /// <summary>Builds a rejection from a framing failure.</summary>
     /// <param name="error">Framing failure to translate.</param>
     /// <returns>A rejection whose code classifies the framing failure.</returns>
-    public static ProtocolError FromFrame(in Framing.FrameError error)
+    public static ProtocolRejection FromFrame(in Framing.FrameError error)
     {
         ProtocolErrorCode code = error.Code switch
         {
@@ -81,7 +92,7 @@ public readonly record struct ProtocolError(ProtocolErrorCode Code, string Detai
             _ => ProtocolErrorCode.BadFrame,
         };
 
-        return new ProtocolError(code, error.Detail);
+        return new ProtocolRejection(code, error.Detail);
     }
 
     /// <summary>Projects this rejection onto the generated wire message.</summary>
@@ -95,17 +106,27 @@ public readonly record struct ProtocolError(ProtocolErrorCode Code, string Detai
     /// <param name="message">Wire payload received from the peer.</param>
     /// <returns>
     /// The typed rejection. A code this build does not know is reported as
-    /// <see cref="ProtocolErrorCode.Internal"/> so the value is never lost or
+    /// <see cref="ProtocolErrorCode.Internal"/> and the raw wire value is kept at
+    /// the start of <see cref="Detail"/>, so the peer's value is never lost or
     /// mistaken for a known failure.
     /// </returns>
-    public static ProtocolError FromMessage(in ProtocolErrorMessage message)
+    /// <remarks>
+    /// The returned detail is peer-supplied and untrusted; callers must follow the
+    /// no-verbatim-logging rule documented on this type.
+    /// </remarks>
+    public static ProtocolRejection FromMessage(in ProtocolErrorMessage message)
     {
         ushort wire = message.Code;
-        ProtocolErrorCode code = wire is >= 1 and <= (ushort)ProtocolErrorCode.Internal
-            ? (ProtocolErrorCode)wire
-            : ProtocolErrorCode.Internal;
+        string detail = message.Detail ?? string.Empty;
 
-        return new ProtocolError(code, message.Detail ?? string.Empty);
+        if (wire is >= 1 and <= (ushort)ProtocolErrorCode.Internal)
+        {
+            return new ProtocolRejection((ProtocolErrorCode)wire, detail);
+        }
+
+        return new ProtocolRejection(
+            ProtocolErrorCode.Internal,
+            "Unknown peer error code " + wire.ToString(CultureInfo.InvariantCulture) + ": " + detail);
     }
 
     /// <summary>Returns the code and detail.</summary>

@@ -1,6 +1,6 @@
 using System.Globalization;
 using CryBits.Core.Hashing;
-using ProtocolError = CryBits.Protocol.Errors.ProtocolError;
+using ProtocolRejection = CryBits.Protocol.Errors.ProtocolRejection;
 using ProtocolErrorCode = CryBits.Protocol.Errors.ProtocolErrorCode;
 using ProtocolVersion = CryBits.Protocol.Messages.ProtocolVersion;
 
@@ -79,20 +79,20 @@ public static class ProtocolCompatibility
     /// <paramref name="result"/> is <see cref="CompatibilityResult.Compatible"/>,
     /// which has no rejection.
     /// </exception>
-    public static ProtocolError ToError(CompatibilityResult result)
+    public static ProtocolRejection ToError(CompatibilityResult result)
     {
         switch (result)
         {
             case CompatibilityResult.MajorMismatch:
-                return new ProtocolError(
+                return new ProtocolRejection(
                     ProtocolErrorCode.VersionMismatch,
                     "Protocol major version mismatch: the client and server builds are not compatible.");
             case CompatibilityResult.SchemaMismatch:
-                return new ProtocolError(
+                return new ProtocolRejection(
                     ProtocolErrorCode.SchemaMismatch,
                     "Protocol build mismatch: the client and server were generated from different protocol schemas.");
             case CompatibilityResult.MissingCapability:
-                return new ProtocolError(
+                return new ProtocolRejection(
                     ProtocolErrorCode.VersionMismatch,
                     "Protocol capability mismatch: the peer does not offer a capability this build requires.");
             default:

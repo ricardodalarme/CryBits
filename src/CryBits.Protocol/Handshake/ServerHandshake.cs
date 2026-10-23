@@ -2,7 +2,7 @@ using System.Globalization;
 using CryBits.Core.Hashing;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Versioning;
-using ProtocolError = CryBits.Protocol.Errors.ProtocolError;
+using ProtocolRejection = CryBits.Protocol.Errors.ProtocolRejection;
 using ProtocolErrorCode = CryBits.Protocol.Errors.ProtocolErrorCode;
 
 namespace CryBits.Protocol.Handshake;
@@ -25,7 +25,9 @@ namespace CryBits.Protocol.Handshake;
 /// </para>
 /// <para>
 /// An invalid transition produces a rejection and closes the session. Closing is
-/// idempotent and never replaces the first error.
+/// idempotent and never replaces the first error. A rejection received from the
+/// peer is recorded through <see cref="AcceptProtocolError"/> and terminates the
+/// session without a reply.
 /// </para>
 /// </remarks>
 public sealed class ServerHandshake
@@ -34,16 +36,28 @@ public sealed class ServerHandshake
 
     private readonly ServerHandshakeOptions _options;
     private Guid[] _characters = NoCharacters;
-    private ProtocolError? _error;
+    private ProtocolRejection? _error;
     private bool _authPending;
+    private bool _peerTerminated;
 
     /// <summary>Initializes a server handshake in <see cref="ServerHandshakeState.AwaitingClientHello"/>.</summary>
     /// <param name="options">Handshake configuration.</param>
     /// <exception cref="ArgumentException">
-    /// The session token is empty or an announced rate is zero.
+    /// The session token is empty, an announced rate is zero, the schema hash is
+    /// <see cref="ContentHash.Empty"/>, or the protocol major version is zero.
     /// </exception>
     public ServerHandshake(in ServerHandshakeOptions options)
     {
+        if (options.SchemaHash == ContentHash.Empty)
+        {
+            throw new ArgumentException("A non-empty schema hash is required.", nameof(options));
+        }
+
+        if (options.Version.Major == 0)
+        {
+            throw new ArgumentException("The protocol major version must be non-zero.", nameof(options));
+        }
+
         if (options.SessionToken == Guid.Empty)
         {
             throw new ArgumentException("A non-empty session token is required.", nameof(options));
@@ -66,7 +80,7 @@ public sealed class ServerHandshake
     public long Deadline { get; private set; }
 
     /// <summary>First rejection that closed the session, or <see langword="null"/>.</summary>
-    public ProtocolError? Error => _error;
+    public ProtocolRejection? Error => _error;
 
     /// <summary>Session token sent in <c>ServerHello</c>.</summary>
     public Guid SessionToken => _options.SessionToken;
@@ -217,7 +231,14 @@ public sealed class ServerHandshake
 
         if (result.ErrorCode != 0)
         {
+            // The payload still goes out so the client sees the refusal, but the
+            // machine records why it closed: a silent close would make the server
+            // log useless.
             _authPending = false;
+            _error = new ProtocolRejection(
+                ProtocolErrorCode.AuthFailed,
+                "Authentication was refused with server error code "
+                    + result.ErrorCode.ToString(CultureInfo.InvariantCulture) + ".");
             State = ServerHandshakeState.Closed;
             Deadline = long.MaxValue;
             return new HandshakeStep(HandshakeAction.SendAuthResult, null);
@@ -311,6 +332,13 @@ public sealed class ServerHandshake
             return step;
         }
 
+        if (ready.ZoneId == Guid.Empty)
+        {
+            return Fail(
+                ProtocolErrorCode.BadFrame,
+                "ZoneReady did not name a zone.");
+        }
+
         if (ready.ContentRevision != _options.ContentRevision)
         {
             return Fail(
@@ -324,12 +352,50 @@ public sealed class ServerHandshake
         return new HandshakeStep(HandshakeAction.Completed, null);
     }
 
+    /// <summary>
+    /// Records a rejection received from the peer and terminates the session.
+    /// </summary>
+    /// <param name="message">Decoded <c>ProtocolError</c> received from the peer.</param>
+    /// <returns>
+    /// A terminal <see cref="HandshakeAction.Terminated"/> step carrying the peer's
+    /// reason, or the first stored reason when the session was already closed.
+    /// </returns>
+    /// <remarks>
+    /// The reason is preserved through
+    /// <see cref="ProtocolRejection.FromMessage"/>; an unknown wire code becomes
+    /// <see cref="ProtocolErrorCode.Internal"/> with the raw code kept in
+    /// <see cref="ProtocolRejection.Detail"/>. The step is
+    /// <see cref="HandshakeAction.Terminated"/>, not
+    /// <see cref="HandshakeAction.Reject"/>, so the caller closes the transport
+    /// without sending another <c>ProtocolError</c>. Closing is idempotent and peer
+    /// detail is untrusted: never log it verbatim.
+    /// </remarks>
+    public HandshakeStep AcceptProtocolError(in Messages.ProtocolError message)
+    {
+        if (State == ServerHandshakeState.Closed)
+        {
+            return AlreadyClosed();
+        }
+
+        ProtocolRejection rejection = ProtocolRejection.FromMessage(message);
+        _authPending = false;
+        _peerTerminated = true;
+        State = ServerHandshakeState.Closed;
+        Deadline = long.MaxValue;
+        _error = rejection;
+        return new HandshakeStep(HandshakeAction.Terminated, rejection);
+    }
+
     /// <summary>Checks that a zone snapshot may be produced right now.</summary>
     /// <returns>
-    /// <see cref="HandshakeAction.None"/> only in
-    /// <see cref="ServerHandshakeState.Active"/>; a rejection that closes the
-    /// session before <c>ZoneReady</c>.
+    /// <see cref="HandshakeStep.Continue"/> only in
+    /// <see cref="ServerHandshakeState.Active"/>.
     /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// <c>ZoneReady</c> has not been accepted. This is a local caller defect, not a
+    /// peer violation, so it never fabricates a peer-facing rejection nor closes
+    /// the session.
+    /// </exception>
     public HandshakeStep RequestSnapshot()
     {
         if (State == ServerHandshakeState.Active)
@@ -337,23 +403,21 @@ public sealed class ServerHandshake
             return HandshakeStep.Continue;
         }
 
-        if (State == ServerHandshakeState.Closed)
-        {
-            return AlreadyClosed();
-        }
-
-        return Fail(
-            ProtocolErrorCode.InvalidState,
+        throw new InvalidOperationException(
             "A zone snapshot cannot be sent while the handshake is in state " + State
-                + "; ZoneReady has not been received.");
+                + "; this is a local guard, not a peer protocol error.");
     }
 
     /// <summary>Checks that a client command may be applied right now.</summary>
     /// <returns>
-    /// <see cref="HandshakeAction.None"/> only in
-    /// <see cref="ServerHandshakeState.Active"/>; a rejection that closes the
-    /// session otherwise.
+    /// <see cref="HandshakeStep.Continue"/> only in
+    /// <see cref="ServerHandshakeState.Active"/>.
     /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The handshake is not active. This is a local caller defect, not a peer
+    /// violation, so it never fabricates a peer-facing rejection nor closes the
+    /// session.
+    /// </exception>
     public HandshakeStep RequestCommand()
     {
         if (State == ServerHandshakeState.Active)
@@ -361,14 +425,9 @@ public sealed class ServerHandshake
             return HandshakeStep.Continue;
         }
 
-        if (State == ServerHandshakeState.Closed)
-        {
-            return AlreadyClosed();
-        }
-
-        return Fail(
-            ProtocolErrorCode.InvalidState,
-            "A client command cannot be applied while the handshake is in state " + State + ".");
+        throw new InvalidOperationException(
+            "A client command cannot be applied while the handshake is in state " + State
+                + "; this is a local guard, not a peer protocol error.");
     }
 
     /// <summary>Checks the current deadline against a caller clock value.</summary>
@@ -468,17 +527,19 @@ public sealed class ServerHandshake
 
     private HandshakeStep AlreadyClosed()
     {
+        // A peer-terminated session stays terminated: the caller must never answer
+        // the peer's rejection with a rejection of its own.
         return new HandshakeStep(
-            HandshakeAction.Reject,
-            _error ?? new ProtocolError(ProtocolErrorCode.InvalidState, "The server handshake is already closed."));
+            _peerTerminated ? HandshakeAction.Terminated : HandshakeAction.Reject,
+            _error ?? new ProtocolRejection(ProtocolErrorCode.InvalidState, "The server handshake is already closed."));
     }
 
     private HandshakeStep Fail(ProtocolErrorCode code, string detail)
     {
-        return Fail(new ProtocolError(code, detail));
+        return Fail(new ProtocolRejection(code, detail));
     }
 
-    private HandshakeStep Fail(ProtocolError error)
+    private HandshakeStep Fail(ProtocolRejection error)
     {
         _error = error;
         State = ServerHandshakeState.Closed;

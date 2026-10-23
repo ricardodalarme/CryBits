@@ -40,4 +40,10 @@ public enum HandshakeAction : byte
 
     /// <summary>Send <c>ProtocolError</c> and close the session.</summary>
     Reject = 10,
+
+    /// <summary>
+    /// The peer rejected the session; close the transport without replying. A
+    /// receiver must never answer a peer <c>ProtocolError</c> with another one.
+    /// </summary>
+    Terminated = 11,
 }

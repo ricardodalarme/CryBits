@@ -43,6 +43,16 @@ public sealed class FrameSequenceTests
     }
 
     [Fact]
+    public void Next_LastHandOutIsMaxValueMinusOne()
+    {
+        var sequence = new FrameSequence(uint.MaxValue - 1);
+
+        Assert.Equal(uint.MaxValue - 1, sequence.Next(MessageChannel.Control));
+        Assert.Equal(uint.MaxValue, sequence.Peek(MessageChannel.Control));
+        Assert.Throws<InvalidOperationException>(() => sequence.Next(MessageChannel.Control));
+    }
+
+    [Fact]
     public void Reset_RestartsEveryLane()
     {
         var sequence = new FrameSequence();

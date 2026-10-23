@@ -252,6 +252,17 @@ public sealed class GeneratedHandshakeMessageTests
     }
 
     [Fact]
+    public void ProtocolSchema_HashIsFrozen()
+    {
+        // A schema or canonicalizer change is a deliberate protocol break: update
+        // this literal in the same commit that changes tests/CryBits.CodeGen
+        // golden sources, never to make an accidental drift pass.
+        Assert.Equal(
+            "b30b13e2e911ddc40df4914e5dbc03ce2b71c0e95ac667b49e72721649029a58",
+            ProtocolSchema.Hash.ToHex());
+    }
+
+    [Fact]
     public void ProtocolSchema_HashIsARealSha256Identity()
     {
         Assert.NotEqual(ContentHash.Empty, ProtocolSchema.Hash);

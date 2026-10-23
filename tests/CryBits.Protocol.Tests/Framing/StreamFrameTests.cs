@@ -161,6 +161,38 @@ public sealed class StreamFrameTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(15)]
+    public void ReadFirst_TruncatedHeader_ConsumesNoBytes(int length)
+    {
+        byte[] input = new byte[length];
+
+        FrameReadResult result = FrameCodec.ReadFirst(FrameTestData.Sequence(input), out long bytesConsumed);
+
+        Assert.False(result.Success);
+        Assert.Equal(FrameErrorCode.TruncatedHeader, result.Error!.Value.Code);
+        Assert.Equal(0, bytesConsumed);
+        Assert.Equal(0, result.BytesConsumed);
+    }
+
+    [Fact]
+    public void ReadFirst_TruncatedPayload_ConsumesNoBytes()
+    {
+        byte[] payload = FrameTestData.Payload(40);
+        FrameHeader header = FrameTestData.Header(MessageChannel.Commands, FrameFlags.None, payload);
+        byte[] encoded = FrameTestData.EncodeStream(header, payload);
+        byte[] truncated = encoded[..^1];
+
+        FrameReadResult result = FrameCodec.ReadFirst(FrameTestData.Sequence(truncated), out long bytesConsumed);
+
+        Assert.False(result.Success);
+        Assert.Equal(FrameErrorCode.TruncatedPayload, result.Error!.Value.Code);
+        Assert.Equal(0, bytesConsumed);
+        Assert.Equal(0, result.BytesConsumed);
+    }
+
+    [Theory]
     [InlineData((byte)4)]
     [InlineData((byte)255)]
     public void Read_ReportsUnknownChannel(byte channel)

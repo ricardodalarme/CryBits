@@ -1,6 +1,6 @@
 using CryBits.Protocol.Handshake;
 using CryBits.Protocol.Messages;
-using ProtocolError = CryBits.Protocol.Errors.ProtocolError;
+using ProtocolRejection = CryBits.Protocol.Errors.ProtocolRejection;
 using ProtocolErrorCode = CryBits.Protocol.Errors.ProtocolErrorCode;
 
 namespace CryBits.Protocol.Tests.Handshake;
@@ -53,10 +53,20 @@ public sealed class CredentialRedactionTests
         timedOut.AcceptAuthenticate(authenticate, 0, 50);
         Observe(observations, timedOut.CheckDeadline(60));
 
+        // Peer rejections flow through the machines without echoing local credentials.
+        ClientHandshake peerRejectedClient = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingAuthResult);
+        Observe(observations, peerRejectedClient.AcceptProtocolError(
+            new CryBits.Protocol.Messages.ProtocolError((ushort)ProtocolErrorCode.AuthFailed, "bad credentials")));
+
+        ServerHandshake peerRejectedServer = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
+        peerRejectedServer.AcceptAuthenticate(authenticate, 0, 100);
+        Observe(observations, peerRejectedServer.AcceptProtocolError(
+            new CryBits.Protocol.Messages.ProtocolError((ushort)ProtocolErrorCode.AuthFailed, "bad credentials")));
+
         // Wire projections and generated descriptions.
         observations.Add(authenticate.ToString() ?? string.Empty);
-        observations.Add(ProtocolError.FromMessage(new CryBits.Protocol.Messages.ProtocolError(1, "bad frame")).ToString());
-        observations.Add(new ProtocolError(ProtocolErrorCode.AuthFailed, "Authentication failed.").ToMessage().Detail);
+        observations.Add(ProtocolRejection.FromMessage(new CryBits.Protocol.Messages.ProtocolError(1, "bad frame")).ToString());
+        observations.Add(new ProtocolRejection(ProtocolErrorCode.AuthFailed, "Authentication failed.").ToMessage().Detail);
 
         Assert.NotEmpty(observations);
         foreach (string observation in observations)

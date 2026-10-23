@@ -7,8 +7,9 @@ namespace CryBits.Protocol.Framing;
 /// </summary>
 /// <remarks>
 /// The counter starts at zero. Wrapping is an error in protocol v1, so the last
-/// value that can be handed out is <see cref="uint.MaxValue"/>. Instances are
-/// not thread-safe; a channel owns exactly one instance.
+/// value that can be handed out is <see cref="uint.MaxValue"/> minus one; a lane
+/// that has reached <see cref="uint.MaxValue"/> throws instead of wrapping.
+/// Instances are not thread-safe; a channel owns exactly one instance.
 /// </remarks>
 public sealed class FrameSequence
 {
@@ -30,7 +31,10 @@ public sealed class FrameSequence
 
     /// <summary>Returns the sequence number for the next frame on <paramref name="channel"/>.</summary>
     /// <param name="channel">Channel whose lane advances.</param>
-    /// <returns>The sequence number the caller must write into the frame header.</returns>
+    /// <returns>
+    /// The sequence number the caller must write into the frame header. The last
+    /// value ever returned is <see cref="uint.MaxValue"/> minus one.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="channel"/> is not a declared channel.</exception>
     /// <exception cref="InvalidOperationException">The lane is exhausted and would wrap.</exception>
     public uint Next(MessageChannel channel)

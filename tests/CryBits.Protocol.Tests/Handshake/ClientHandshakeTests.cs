@@ -1,6 +1,6 @@
 using CryBits.Protocol.Handshake;
 using CryBits.Protocol.Messages;
-using ProtocolError = CryBits.Protocol.Errors.ProtocolError;
+using ProtocolRejection = CryBits.Protocol.Errors.ProtocolRejection;
 using ProtocolErrorCode = CryBits.Protocol.Errors.ProtocolErrorCode;
 
 namespace CryBits.Protocol.Tests.Handshake;
@@ -8,6 +8,18 @@ namespace CryBits.Protocol.Tests.Handshake;
 /// <summary>Client-side handshake transitions, rejections, and deadlines.</summary>
 public sealed class ClientHandshakeTests
 {
+    public static TheoryData<ClientHandshakeState> PreActiveStates => new()
+    {
+        ClientHandshakeState.Connecting,
+        ClientHandshakeState.AwaitingServerHello,
+        ClientHandshakeState.Authenticating,
+        ClientHandshakeState.AwaitingAuthResult,
+        ClientHandshakeState.SelectingCharacter,
+        ClientHandshakeState.AwaitingContentManifest,
+        ClientHandshakeState.LoadingContent,
+        ClientHandshakeState.AwaitingZoneReady,
+    };
+
     [Fact]
     public void EveryEntryPoint_RejectsWhileConnecting()
     {
@@ -20,7 +32,6 @@ public sealed class ClientHandshakeTests
             ("AcceptContentManifest", h => h.AcceptContentManifest(new ContentManifest(HandshakeTestData.ContentRevision, 1, HandshakeTestData.ManifestHash), 0, 100)),
             ("SubmitZoneReady", h => h.SubmitZoneReady(HandshakeTestData.ZoneReady(), 0, 100)),
             ("AcceptZoneData", h => h.AcceptZoneData(0)),
-            ("RequestCommand", h => h.RequestCommand()),
         };
 
         foreach ((string name, Func<ClientHandshake, HandshakeStep> invoke) in entries)
@@ -67,7 +78,7 @@ public sealed class ClientHandshakeTests
         HandshakeStep invalid = client.AcceptAuthResult(HandshakeTestData.AuthSuccess(), 0, 100);
         Assert.True(invalid.IsRejected);
         Assert.Equal(ProtocolErrorCode.InvalidState, invalid.Error!.Value.Code);
-        ProtocolError first = client.Error!.Value;
+        ProtocolRejection first = client.Error!.Value;
 
         HandshakeStep afterClose = client.AcceptServerHello(HandshakeTestData.ServerHello(), 0, 100);
 
@@ -208,15 +219,16 @@ public sealed class ClientHandshakeTests
     }
 
     [Fact]
-    public void RequestCommand_BeforeActive_RejectsAndCloses()
+    public void RequestCommand_BeforeActive_ThrowsLocalFailureWithoutClosing()
     {
         ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingZoneReady);
 
-        HandshakeStep step = client.RequestCommand();
+        Assert.Throws<InvalidOperationException>(() => client.RequestCommand());
 
-        Assert.True(step.IsRejected);
-        Assert.Equal(ProtocolErrorCode.InvalidState, step.Error!.Value.Code);
-        Assert.Equal(ClientHandshakeState.Closed, client.State);
+        // A local caller defect must not fabricate a peer-facing rejection.
+        Assert.Null(client.Error);
+        Assert.Equal(ClientHandshakeState.AwaitingZoneReady, client.State);
+        Assert.False(client.CanSendCommand);
     }
 
     [Fact]
@@ -250,6 +262,102 @@ public sealed class ClientHandshakeTests
         Assert.Equal(ClientHandshakeState.Closed, client.State);
     }
 
+    [Theory]
+    [MemberData(nameof(PreActiveStates))]
+    public void AcceptProtocolError_FromEveryPreActiveState_TerminatesAndPreservesTheReason(
+        ClientHandshakeState state)
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(state);
+        var peer = new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.SchemaMismatch,
+            "peer says the builds differ");
+
+        HandshakeStep step = client.AcceptProtocolError(peer);
+
+        Assert.True(step.IsTerminated);
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.False(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.SchemaMismatch, step.Error!.Value.Code);
+        Assert.Equal("peer says the builds differ", step.Error!.Value.Detail);
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+        Assert.True(client.IsClosed);
+        Assert.Equal(step.Error, client.Error);
+    }
+
+    [Fact]
+    public void AcceptProtocolError_IsIdempotentAndKeepsTheFirstReason()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingAuthResult);
+        var first = new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.AuthFailed,
+            "first reason");
+        var second = new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.Timeout,
+            "second reason");
+
+        HandshakeStep firstStep = client.AcceptProtocolError(first);
+        HandshakeStep secondStep = client.AcceptProtocolError(second);
+
+        Assert.True(secondStep.IsTerminated);
+        Assert.Equal(firstStep.Error, secondStep.Error);
+        Assert.Equal(ProtocolErrorCode.AuthFailed, client.Error!.Value.Code);
+        Assert.Equal("first reason", client.Error!.Value.Detail);
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+
+        // A later message never turns the terminal state into a reply.
+        HandshakeStep afterTermination = client.AcceptServerHello(HandshakeTestData.ServerHello(), 0, 100);
+        Assert.True(afterTermination.IsTerminated);
+        Assert.False(afterTermination.IsRejected);
+        Assert.Equal(firstStep.Error, afterTermination.Error);
+    }
+
+    [Fact]
+    public void AcceptProtocolError_UnknownCode_KeepsTheRawWireValueForDiagnosis()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingServerHello);
+        var peer = new CryBits.Protocol.Messages.ProtocolError(60000, "unmapped");
+
+        HandshakeStep step = client.AcceptProtocolError(peer);
+
+        Assert.Equal(ProtocolErrorCode.Internal, step.Error!.Value.Code);
+        Assert.Contains("60000", step.Error!.Value.Detail, StringComparison.Ordinal);
+        Assert.Contains("unmapped", step.Error!.Value.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcceptServerHello_EmptySessionToken_Rejects()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingServerHello);
+        var hello = new ServerHello(Guid.Empty, 30, 10, HandshakeTestData.ManifestHash, 9000, 0);
+
+        HandshakeStep step = client.AcceptServerHello(hello, 0, 100);
+
+        Assert.True(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.BadFrame, step.Error!.Value.Code);
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(30, 0)]
+    public void AcceptServerHello_ZeroRates_Rejects(ushort tickRate, ushort snapshotRate)
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingServerHello);
+        var hello = new ServerHello(
+            HandshakeTestData.SessionToken,
+            tickRate,
+            snapshotRate,
+            HandshakeTestData.ManifestHash,
+            9000,
+            0);
+
+        HandshakeStep step = client.AcceptServerHello(hello, 0, 100);
+
+        Assert.True(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.BadFrame, step.Error!.Value.Code);
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+    }
+
     [Fact]
     public void Constructor_RequiresClientVersion()
     {
@@ -257,6 +365,28 @@ public sealed class ClientHandshakeTests
             HandshakeTestData.Version,
             HandshakeTestData.SchemaHash,
             string.Empty,
+            HandshakeTestData.ContentRevision,
+            0)));
+    }
+
+    [Fact]
+    public void Constructor_RequiresNonEmptySchemaHash()
+    {
+        Assert.Throws<ArgumentException>(() => new ClientHandshake(new ClientHandshakeOptions(
+            HandshakeTestData.Version,
+            CryBits.Core.Hashing.ContentHash.Empty,
+            HandshakeTestData.ClientVersion,
+            HandshakeTestData.ContentRevision,
+            0)));
+    }
+
+    [Fact]
+    public void Constructor_RequiresNonZeroMajorVersion()
+    {
+        Assert.Throws<ArgumentException>(() => new ClientHandshake(new ClientHandshakeOptions(
+            new ProtocolVersion(0, 9),
+            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ClientVersion,
             HandshakeTestData.ContentRevision,
             0)));
     }
