@@ -14,7 +14,7 @@ the design authority. This program tracks how it is delivered.
 | [`DECISIONS.md`](DECISIONS.md) | Architecture and delivery decisions (ADR-style). |
 | [`CONVENTIONS.md`](CONVENTIONS.md) | Branch, commit, code, and review rules. |
 | [`PIPELINE.md`](PIPELINE.md) | Exact lane → review → rebase → fast-forward merge workflow. |
-| [`packages/`](packages/) | Detailed specs for individual work packages. |
+| [`work-packages/`](work-packages/) | Detailed specs for individual work packages. |
 
 ## Delivery model
 
