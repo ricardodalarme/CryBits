@@ -87,4 +87,10 @@
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.16.0" />
   </ItemGroup>
 
+
+  <ItemGroup Label="Content compilation">
+    <PackageVersion Include="SkiaSharp" Version="4.153.1" />
+    <PackageVersion Include="HarfBuzzSharp" Version="14.2.1.301" />
+  </ItemGroup>
+
 </Project>
