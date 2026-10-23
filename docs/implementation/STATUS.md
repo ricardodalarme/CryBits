@@ -67,10 +67,10 @@
 | W5-B | `IN_PROGRESS` | W5-A | `feat/w5-b-wire-generator`; wire generator. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
-| W5-E | `READY` | W1-B | Transport interfaces/loopback. |
+| W5-E | `IN_PROGRESS` | W1-B | `feat/w5-e-transport-abstractions`; transport/loopback. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
-| W6-A | `READY` | W1-B, W2-A | Durable models/contracts. |
+| W6-A | `IN_PROGRESS` | W1-B, W2-A | `feat/w6-a-persistence-models`; durable models/contracts. |
 | W6-B | `BLOCKED` | W6-A | EF Core model/providers. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |

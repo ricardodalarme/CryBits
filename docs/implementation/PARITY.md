@@ -7,11 +7,11 @@ its target packages and current status.
 | Area | Legacy source | Target packages | Status |
 |---|---|---|---|
 | Classes, items, NPCs, shops, tilesets | `CryBits.Definitions` | W2-A | Review |
-| Map/chunk model and collision | `CryBits.Persistence`, `CryBits.Client` | W2-B | Ready after W2-A |
+| Map/chunk model and collision | `CryBits.Persistence`, `CryBits.Client` | W2-B | In progress |
 | Content bundle and compiler | `ContentService`, JSON loaders | W2-E, W2-F | Blocked on W2-C |
 | Content workspace and service | Editor live content | W2-G, W2-H, W2-I | Blocked |
 | Content validation | scattered editor checks | W2-D | Blocked on W2-C |
-| Component/command/event contracts | `CryBits.Protocol`, `CryBits.Simulation` | W3-A, W3-B | Blocked on W2-A |
+| Component/command/event contracts | `CryBits.Protocol`, `CryBits.Simulation` | W3-A, W3-B | W3-A in progress |
 | Movement kernel | `MovementSystem` | W3-C | Blocked |
 | Pathfinding | `Pathfinder` | W3-D | Blocked |
 | ECS entity/component storage | `EntityRegistry`, `World` | W4-A..C | Blocked on W3-A |
@@ -27,9 +27,9 @@ its target packages and current status.
 | Wire schema and messages | `MemoryPack` union tags | W5-A, W5-B | W5-A merged; W5-B in progress |
 | Framing/versioning/handshake | `Transport`, `PacketDispatcher` | W5-C | Blocked on W5-B |
 | Snapshots/deltas/keyframes | `InterestManager`, broken keyframe | W5-D | Blocked on W5-C/W3-B |
-| Transport abstraction/loopback | `CryBits.Transport` | W5-E | Blocked on W5-A |
+| Transport abstraction/loopback | `CryBits.Transport` | W5-E | In progress |
 | QUIC transport | LiteNetLib | W5-F | Blocked on W5-E |
-| Durable models/contracts | linq2db entities | W6-A | Blocked on W2-A |
+| Durable models/contracts | linq2db entities | W6-A | In progress |
 | EF Core providers/migrations | `CheckExistence` | W6-B | Blocked on W6-A |
 | Server composition/host | `Host`, `Server` | W7-A | Blocked |
 | Sessions/auth/characters | static host services | W7-B, W7-C | Blocked |
