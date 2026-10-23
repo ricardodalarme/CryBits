@@ -18,7 +18,8 @@ W5-E:
 
 - Control and Commands: reliable ordered bidirectional streams.
 - Bulk: reliable ordered unidirectional streams (content/asset chunks).
-- Snapshots: unreliable datagrams.
+- Snapshots: reliable ordered stream with sender coalescing (ADR-039);
+  `SupportsUnreliableSnapshots == false` because the runtime has no datagram API.
 - TLS 1.3, ALPN `crybits/1`.
 - No custom reliability layer, no raw enum casts.
 
@@ -65,8 +66,10 @@ public sealed class QuicTransportOptions
   frames.
 - Bulk uses one unidirectional stream per transfer; the receiver reads until
   the stream ends and verifies the content hash at the content layer.
-- Snapshots use `SendDatagramAsync`; datagrams larger than
-  `MaxDatagramFrameSize` are rejected (the snapshot layer fragments).
+- Snapshots are sent as framed stream messages on the snapshots lane and
+  coalesced to at most one pending snapshot per session (ADR-039). Datagram
+  options are validated but reported unavailable; do not advertise datagram
+  support the runtime cannot provide.
 - Stream backpressure maps to `TransportErrorCode.Backpressure` when the
   bounded outbound queue is full; no unbounded buffering.
 
@@ -78,8 +81,9 @@ public sealed class QuicTransportOptions
   listener.
 - Map QUIC errors to `TransportErrorCode`/`TransportCloseReason`: timeout,
   connection reset, protocol error, backpressure, closed.
-- Metrics: bytes/packets sent/received, RTT/jitter from MsQuic statistics,
-  stream counts, datagram drops. Do not synthesize RTT.
+- Metrics: bytes/message counts sent/received and stream counts. There is no
+  public MsQuic statistics API; RTT/jitter are not synthesized and remain 0.
+  Application-level ping/ack owns RTT (ADR-039).
 - Graceful shutdown stops accepting, drains sessions for a bounded time, then
   closes.
 

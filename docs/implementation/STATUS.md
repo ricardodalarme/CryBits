@@ -69,7 +69,7 @@
 | W5-C2 | `MERGED` | W5-C | `828715aa`; terminal rejection, option validation, channel policy. |
 | W5-D | `REVIEW` | W5-C, W3-B | Second FAIL: unknown-maskable ids and keyframe alias rebind; remediation in flight. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
-| W5-F | `REVIEW` | W5-E, W5-C | 2363 tests; QUIC transport; Oracle in flight. |
+| W5-F | `REVIEW` | W5-E, W5-C | Oracle FAIL on the snapshot channel; reliable-stream coalescing rework in flight (ADR-039). |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
