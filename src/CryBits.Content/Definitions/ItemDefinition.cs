@@ -1,0 +1,56 @@
+using System.Collections.Immutable;
+using CryBits.Core.Ids;
+
+namespace CryBits.Content.Definitions;
+
+/// <summary>
+/// An item that can be carried, equipped, or consumed.
+/// </summary>
+public sealed record ItemDefinition : Definition<ItemDefinition>
+{
+    private readonly ContentId<ClassDefinition>? _requiredClass;
+
+    /// <summary>The asset used to draw the item icon.</summary>
+    public required AssetId Icon { get; init; }
+
+    /// <summary>The broad category of the item.</summary>
+    public required ItemKind Kind { get; init; }
+
+    /// <summary>Whether identical items may share one inventory slot.</summary>
+    public required bool Stackable { get; init; }
+
+    /// <summary>The maximum stack size when <see cref="Stackable"/> is <see langword="true"/>.</summary>
+    public required int MaxStack { get; init; }
+
+    /// <summary>The equipment slot this item occupies, or <see langword="null"/> when it is not equipment.</summary>
+    public EquipmentSlot? EquipSlot { get; init; }
+
+    /// <summary>
+    /// The class that may use this item, or <see langword="null"/> when any class may use it.
+    /// </summary>
+    /// <exception cref="ArgumentException">The value is an empty <see cref="ContentId{T}"/>.</exception>
+    public ContentId<ClassDefinition>? RequiredClass
+    {
+        get => _requiredClass;
+        init
+        {
+            if (value is { IsEmpty: true })
+            {
+                throw new ArgumentException(
+                    "An optional class reference must be null or a non-empty content identity.",
+                    nameof(RequiredClass));
+            }
+
+            _requiredClass = value;
+        }
+    }
+
+    /// <summary>The base purchase price in currency units.</summary>
+    public required int Price { get; init; }
+
+    /// <summary>The attribute changes the item grants while equipped.</summary>
+    public ImmutableArray<AttributeModifier> Modifiers { get; init; } = [];
+
+    /// <summary>The timed vital changes applied when the item is consumed.</summary>
+    public ImmutableArray<PotionEffect> PotionEffects { get; init; } = [];
+}
