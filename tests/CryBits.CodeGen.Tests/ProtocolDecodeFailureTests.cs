@@ -99,7 +99,7 @@ public sealed class ProtocolDecodeFailureTests
         Exception? captured = Record.Exception(action);
         var invocation = Assert.IsType<TargetInvocationException>(captured);
         Exception inner = Assert.IsType<TargetInvocationException>(invocation).InnerException!;
-        Assert.Equal("CryBits.Protocol.Messages.ProtocolDecodeException", inner.GetType().FullName);
+        Assert.Equal("CryBits.Protocol.Errors.ProtocolDecodeException", inner.GetType().FullName);
         Assert.IsAssignableFrom<FormatException>(inner);
     }
 }

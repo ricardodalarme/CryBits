@@ -12,12 +12,17 @@ namespace CryBits.CodeGen.Generation;
 internal sealed class WireTypes
 {
     private readonly IReadOnlyDictionary<string, ProtocolEnum> _enums;
+    private readonly HashSet<string> _structNames;
 
-    /// <summary>Initializes a mapper over the protocol enums.</summary>
+    /// <summary>Initializes a mapper over the protocol enums and structs.</summary>
     /// <param name="enums">Enums declared by the protocol, keyed by name.</param>
-    internal WireTypes(IReadOnlyDictionary<string, ProtocolEnum> enums)
+    /// <param name="structNames">Names of the structs declared by the protocol.</param>
+    internal WireTypes(
+        IReadOnlyDictionary<string, ProtocolEnum> enums,
+        IEnumerable<string> structNames)
     {
         _enums = enums;
+        _structNames = new HashSet<string>(structNames, StringComparer.Ordinal);
     }
 
     /// <summary>Validates a type reference and returns its generated C# type name.</summary>
@@ -37,13 +42,13 @@ internal sealed class WireTypes
                 return true;
 
             case NamedTypeReference named:
-                if (_enums.ContainsKey(named.Name))
+                if (_enums.ContainsKey(named.Name) || _structNames.Contains(named.Name))
                 {
-                    csharpType = named.Name;
+                    csharpType = IdentifierNaming.Escape(named.Name);
                     return true;
                 }
 
-                error = "Named type '" + named.Name + "' does not resolve to a declared enum";
+                error = "Named type '" + named.Name + "' does not resolve to a declared enum or struct";
                 return false;
 
             case FixedStringTypeReference fixedString:
@@ -101,6 +106,14 @@ internal sealed class WireTypes
                 error = "The schema type kind '" + type.TypeKind + "' has no wire mapping";
                 return false;
         }
+    }
+
+    /// <summary>Returns whether a named type is a struct rather than an enum.</summary>
+    /// <param name="name">Schema declaration name.</param>
+    /// <returns><see langword="true"/> when the name is a struct.</returns>
+    internal bool IsStruct(string name)
+    {
+        return _structNames.Contains(name);
     }
 
     /// <summary>Returns the generated C# type name of an already validated type reference.</summary>
@@ -178,6 +191,8 @@ internal sealed class WireTypes
                 return "ReadOnlyMemory<byte>";
             case PrimitiveKind.Uuid:
                 return "Guid";
+            case PrimitiveKind.Hash32:
+                return "ContentHash";
             default:
                 return "unknown";
         }
@@ -211,6 +226,8 @@ internal sealed class WireTypes
                 return "bytes";
             case PrimitiveKind.Uuid:
                 return "uuid";
+            case PrimitiveKind.Hash32:
+                return "hash32";
             default:
                 return "unknown";
         }

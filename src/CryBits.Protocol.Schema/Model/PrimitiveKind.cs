@@ -38,4 +38,7 @@ public enum PrimitiveKind
 
     /// <summary>128-bit universally unique identifier (<c>uuid</c>).</summary>
     Uuid = 11,
+
+    /// <summary>A 32-byte SHA-256 content identity (<c>hash32</c>).</summary>
+    Hash32 = 12,
 }

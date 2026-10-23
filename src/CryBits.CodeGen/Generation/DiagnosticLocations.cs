@@ -13,7 +13,7 @@ internal static class DiagnosticLocations
     /// <returns>A location anchored at <paramref name="span"/> inside <paramref name="file"/>.</returns>
     internal static Location FromSpan(SchemaSourceFile file, SourceSpan span)
     {
-        string text = file.Text;
+        string text = file.Text ?? string.Empty;
         int start = span.Start;
         if (start < 0 || start > text.Length)
         {

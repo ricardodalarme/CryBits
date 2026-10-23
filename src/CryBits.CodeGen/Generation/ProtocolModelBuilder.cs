@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using CryBits.Protocol.Schema;
+using System.Threading;
 using CryBits.Protocol.Schema.Canonicalization;
 using CryBits.Protocol.Schema.Model;
+using CryBits.Protocol.Schema.Parsing;
+using CryBits.Protocol.Schema.Validation;
 using Microsoft.CodeAnalysis;
 
 namespace CryBits.CodeGen.Generation;
@@ -16,11 +18,18 @@ namespace CryBits.CodeGen.Generation;
 /// </summary>
 internal sealed class ProtocolModelBuilder
 {
-    private static readonly HashSet<string> GeneratedTypeNames = new HashSet<string>(StringComparer.Ordinal)
+    /// <summary>
+    /// Type names the generator itself declares in the generated namespace. A schema
+    /// declaration with one of these names would collide with generated code.
+    /// </summary>
+    private static readonly string[] GeneratedTypeNames =
     {
+        "MessageChannel",
+        "MessageChannels",
         "MessageIds",
-        "MessageIdsRegistry",
         "MessageRegistry",
+        "ProtocolDecodeError",
+        "ProtocolDecodeErrorCode",
         "ProtocolDecodeException",
         "ProtocolEncodeException",
         "ProtocolSchema",
@@ -28,6 +37,7 @@ internal sealed class ProtocolModelBuilder
     };
 
     private readonly List<Diagnostic> _diagnostics = new List<Diagnostic>();
+    private readonly Dictionary<string, string> _symbols = new Dictionary<string, string>(StringComparer.Ordinal);
     private bool _hasError;
 
     /// <summary>Diagnostics produced while combining the schemas, in deterministic order.</summary>
@@ -38,26 +48,54 @@ internal sealed class ProtocolModelBuilder
 
     /// <summary>Compiles, validates, and lowers every schema file.</summary>
     /// <param name="files">Schema files sorted by path.</param>
+    /// <param name="cancellationToken">Token checked before each file is parsed.</param>
     /// <returns>The protocol model, or <see langword="null"/> when an error was reported.</returns>
-    internal ProtocolModel? Build(IReadOnlyList<SchemaSourceFile> files)
+    internal ProtocolModel? Build(IReadOnlyList<SchemaSourceFile> files, CancellationToken cancellationToken)
     {
         var documents = new List<SchemaCompilation>(files.Count);
+        bool parseFailed = false;
         for (int i = 0; i < files.Count; i++)
         {
-            SchemaCompileResult result = SchemaFrontend.Compile(files[i].Text);
-            for (int d = 0; d < result.Diagnostics.Count; d++)
+            cancellationToken.ThrowIfCancellationRequested();
+            SchemaSourceFile file = files[i];
+            if (file.Text is null)
             {
-                ReportSchemaDiagnostic(files[i], result.Diagnostics[d]);
-            }
-
-            if (!result.IsValid || result.Document is null)
-            {
-                _hasError = true;
+                Error(
+                    ProtocolDiagnostics.InvalidSchema,
+                    file,
+                    DefaultSpan,
+                    "Schema file '" + file.Path + "' could not be read as text");
+                parseFailed = true;
                 continue;
             }
 
-            documents.Add(new SchemaCompilation(files[i], result.Document));
+            SchemaParseResult parsed = SchemaParser.Parse(file.Text);
+            for (int d = 0; d < parsed.Diagnostics.Count; d++)
+            {
+                ReportSchemaDiagnostic(file, parsed.Diagnostics[d]);
+            }
+
+            if (!parsed.IsValid || parsed.Document is null)
+            {
+                _hasError = true;
+                parseFailed = true;
+                continue;
+            }
+
+            documents.Add(new SchemaCompilation(file, parsed.Document));
         }
+
+        string? package = ValidatePackages(documents);
+
+        // Validation runs over the merged document so a declaration in one file can
+        // reference an enum or struct declared in another. When any file failed to
+        // parse, the merge is incomplete and validation would only produce noise.
+        if (!parseFailed)
+        {
+            ValidateMergedDocument(documents, package);
+        }
+
+        RegisterSymbols(documents);
 
         for (int i = 0; i < documents.Count; i++)
         {
@@ -65,7 +103,10 @@ internal sealed class ProtocolModelBuilder
         }
 
         Dictionary<string, ProtocolEnum> enums = BuildEnums(documents);
-        List<ProtocolMessage> messages = BuildMessages(documents, enums);
+        List<string> structNames = CollectStructNames(documents);
+        var wireTypes = new WireTypes(enums, structNames);
+        List<ProtocolStruct> structs = BuildStructs(documents, wireTypes);
+        List<ProtocolMessage> messages = BuildMessages(documents, wireTypes);
 
         if (_hasError)
         {
@@ -78,6 +119,8 @@ internal sealed class ProtocolModelBuilder
             return result != 0 ? result : string.CompareOrdinal(left.Name, right.Name);
         });
 
+        structs.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+
         var orderedEnums = new List<ProtocolEnum>(enums.Count);
         foreach (KeyValuePair<string, ProtocolEnum> pair in enums)
         {
@@ -86,14 +129,167 @@ internal sealed class ProtocolModelBuilder
 
         orderedEnums.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
 
-        string hash = ComputeSchemaHash(documents);
-        if (hash.Length == 0)
+        string hash = ComputeSchemaHash(documents, package);
+        return new ProtocolModel(orderedEnums, structs, messages, hash);
+    }
+
+    private static readonly SourceSpan DefaultSpan = new SourceSpan(0, 0, 1, 1);
+
+    // ----- packages and symbols ---------------------------------------------
+
+    private void ValidateMergedDocument(List<SchemaCompilation> documents, string? package)
+    {
+        if (documents.Count == 0)
+        {
+            return;
+        }
+
+        var declarations = new List<SchemaDeclaration>();
+        var owners = new Dictionary<(int Start, int Length), SchemaSourceFile>();
+        for (int i = 0; i < documents.Count; i++)
+        {
+            SchemaCompilation compilation = documents[i];
+            IReadOnlyList<SchemaDeclaration> current = compilation.Document.Declarations;
+            for (int d = 0; d < current.Count; d++)
+            {
+                SchemaDeclaration declaration = current[d];
+                declarations.Add(declaration);
+                AddOwner(owners, declaration.Span, compilation.File);
+                for (int f = 0; f < declaration.Fields.Count; f++)
+                {
+                    AddOwner(owners, declaration.Fields[f].Span, compilation.File);
+                }
+
+                if (declaration is EnumDeclaration enumDeclaration)
+                {
+                    for (int m = 0; m < enumDeclaration.Members.Count; m++)
+                    {
+                        AddOwner(owners, enumDeclaration.Members[m].Span, compilation.File);
+                    }
+                }
+            }
+        }
+
+        var merged = new SchemaDocument(package, declarations);
+        SchemaValidationResult validated = SchemaValidator.Validate(merged);
+        for (int i = 0; i < validated.Diagnostics.Count; i++)
+        {
+            SchemaDiagnostic diagnostic = validated.Diagnostics[i];
+
+            // Duplicate wire ids are owned by CBG002 and duplicate declaration names
+            // by the generated namespace symbol table; letting semantic validation
+            // report them too would double every cross-file conflict.
+            if (diagnostic.Code == SchemaDiagnosticCodes.DuplicateWireId
+                || diagnostic.Code == SchemaDiagnosticCodes.DuplicateDeclarationName)
+            {
+                continue;
+            }
+
+            SchemaSourceFile file = owners.TryGetValue(
+                (diagnostic.Span.Start, diagnostic.Span.Length),
+                out SchemaSourceFile? owner)
+                ? owner
+                : documents[0].File;
+            ReportSchemaDiagnostic(file, diagnostic);
+        }
+    }
+
+    private static void AddOwner(
+        Dictionary<(int Start, int Length), SchemaSourceFile> owners,
+        SourceSpan span,
+        SchemaSourceFile file)
+    {
+        if (!owners.ContainsKey((span.Start, span.Length)))
+        {
+            owners.Add((span.Start, span.Length), file);
+        }
+    }
+
+    /// <summary>
+    /// Verifies every schema file declares the same package and returns it. Files
+    /// are combined into one document for hashing, so mixed packages cannot be
+    /// represented.
+    /// </summary>
+    private string? ValidatePackages(List<SchemaCompilation> documents)
+    {
+        if (documents.Count == 0)
         {
             return null;
         }
 
-        return new ProtocolModel(orderedEnums, messages, hash);
+        string? package = documents[0].Document.Package;
+        for (int i = 1; i < documents.Count; i++)
+        {
+            SchemaCompilation compilation = documents[i];
+            if (!string.Equals(compilation.Document.Package, package, StringComparison.Ordinal))
+            {
+                Error(
+                    ProtocolDiagnostics.InvalidSchema,
+                    compilation.File,
+                    DefaultSpan,
+                    "Schema file '" + compilation.File.Path + "' declares package '"
+                        + Format(compilation.Document.Package) + "' but '" + documents[0].File.Path
+                        + "' declares '" + Format(package) + "'; all protocol schemas must share one package");
+            }
+        }
+
+        return package;
     }
+
+    private void RegisterSymbols(List<SchemaCompilation> documents)
+    {
+        for (int i = 0; i < GeneratedTypeNames.Length; i++)
+        {
+            _symbols.Add(GeneratedTypeNames[i], "generated type '" + GeneratedTypeNames[i] + "'");
+        }
+
+        for (int i = 0; i < documents.Count; i++)
+        {
+            SchemaCompilation compilation = documents[i];
+            IReadOnlyList<SchemaDeclaration> declarations = compilation.Document.Declarations;
+            for (int d = 0; d < declarations.Count; d++)
+            {
+                SchemaDeclaration declaration = declarations[d];
+                string description = KindName(declaration) + " '" + declaration.Name + "'";
+                if (!IdentifierNaming.IsValidDeclarationName(declaration.Name))
+                {
+                    Error(
+                        ProtocolDiagnostics.InvalidSchema,
+                        compilation.File,
+                        declaration.Span,
+                        description + " is not a valid C# identifier; schema names cannot be C# keywords or contain unsupported characters");
+                    continue;
+                }
+
+                RegisterSymbol(compilation.File, declaration.Span, declaration.Name, description);
+                if (declaration is EnumDeclaration)
+                {
+                    RegisterSymbol(
+                        compilation.File,
+                        declaration.Span,
+                        declaration.Name + "Wire",
+                        "wire helper for enum '" + declaration.Name + "'");
+                }
+            }
+        }
+    }
+
+    private void RegisterSymbol(SchemaSourceFile file, SourceSpan span, string symbol, string description)
+    {
+        if (_symbols.TryGetValue(symbol, out string? existing))
+        {
+            Error(
+                ProtocolDiagnostics.InvalidSchema,
+                file,
+                span,
+                description + " collides with " + existing + " in the generated protocol namespace");
+            return;
+        }
+
+        _symbols.Add(symbol, description);
+    }
+
+    // ----- lowering ----------------------------------------------------------
 
     private Dictionary<string, ProtocolEnum> BuildEnums(List<SchemaCompilation> documents)
     {
@@ -104,32 +300,11 @@ internal sealed class ProtocolModelBuilder
             IReadOnlyList<SchemaDeclaration> declarations = compilation.Document.Declarations;
             for (int d = 0; d < declarations.Count; d++)
             {
-                if (declarations[d] is not EnumDeclaration declaration)
+                if (declarations[d] is EnumDeclaration declaration
+                    && !enums.ContainsKey(declaration.Name))
                 {
-                    continue;
+                    enums.Add(declaration.Name, LowerEnum(declaration));
                 }
-
-                if (GeneratedTypeNames.Contains(declaration.Name))
-                {
-                    Error(
-                        ProtocolDiagnostics.InvalidSchema,
-                        compilation.File,
-                        declaration.Span,
-                        "Enum '" + declaration.Name + "' collides with a generated protocol type");
-                    continue;
-                }
-
-                if (enums.ContainsKey(declaration.Name))
-                {
-                    Error(
-                        ProtocolDiagnostics.InvalidSchema,
-                        compilation.File,
-                        declaration.Span,
-                        "Enum '" + declaration.Name + "' is declared more than once across the protocol schemas");
-                    continue;
-                }
-
-                enums.Add(declaration.Name, LowerEnum(declaration));
             }
         }
 
@@ -169,14 +344,58 @@ internal sealed class ProtocolModelBuilder
         return new ProtocolEnum(declaration.Name, members, underlying);
     }
 
-    private List<ProtocolMessage> BuildMessages(
-        List<SchemaCompilation> documents,
-        Dictionary<string, ProtocolEnum> enums)
+    private static List<string> CollectStructNames(List<SchemaCompilation> documents)
+    {
+        var names = new List<string>();
+        for (int i = 0; i < documents.Count; i++)
+        {
+            IReadOnlyList<SchemaDeclaration> declarations = documents[i].Document.Declarations;
+            for (int d = 0; d < declarations.Count; d++)
+            {
+                if (declarations[d] is StructDeclaration declaration && !names.Contains(declaration.Name))
+                {
+                    names.Add(declaration.Name);
+                }
+            }
+        }
+
+        return names;
+    }
+
+    private List<ProtocolStruct> BuildStructs(List<SchemaCompilation> documents, WireTypes wireTypes)
+    {
+        var structs = new List<ProtocolStruct>();
+        for (int i = 0; i < documents.Count; i++)
+        {
+            SchemaCompilation compilation = documents[i];
+            IReadOnlyList<SchemaDeclaration> declarations = compilation.Document.Declarations;
+            for (int d = 0; d < declarations.Count; d++)
+            {
+                if (declarations[d] is not StructDeclaration declaration)
+                {
+                    continue;
+                }
+
+                IReadOnlyList<ProtocolField>? fields = LowerFields(
+                    compilation.File,
+                    "struct",
+                    declaration.Name,
+                    declaration.Fields,
+                    wireTypes);
+                if (fields is not null)
+                {
+                    structs.Add(new ProtocolStruct(declaration.Name, fields));
+                }
+            }
+        }
+
+        return structs;
+    }
+
+    private List<ProtocolMessage> BuildMessages(List<SchemaCompilation> documents, WireTypes wireTypes)
     {
         var messages = new List<ProtocolMessage>();
-        var names = new HashSet<string>(StringComparer.Ordinal);
         var ids = new Dictionary<int, string>();
-        var wireTypes = new WireTypes(enums);
 
         for (int i = 0; i < documents.Count; i++)
         {
@@ -186,26 +405,6 @@ internal sealed class ProtocolModelBuilder
             {
                 if (declarations[d] is not MessageDeclaration declaration)
                 {
-                    continue;
-                }
-
-                if (GeneratedTypeNames.Contains(declaration.Name))
-                {
-                    Error(
-                        ProtocolDiagnostics.InvalidSchema,
-                        compilation.File,
-                        declaration.Span,
-                        "Message '" + declaration.Name + "' collides with a generated protocol type");
-                    continue;
-                }
-
-                if (!names.Add(declaration.Name))
-                {
-                    Error(
-                        ProtocolDiagnostics.InvalidSchema,
-                        compilation.File,
-                        declaration.Span,
-                        "Message '" + declaration.Name + "' is declared more than once across the protocol schemas");
                     continue;
                 }
 
@@ -230,26 +429,34 @@ internal sealed class ProtocolModelBuilder
                     continue;
                 }
 
-                if (ids.TryGetValue(id, out string? existing))
+                if (ids.TryGetValue(id, out _))
                 {
+                    // A duplicate id makes the id table ambiguous, so the whole
+                    // protocol is rejected. CBG002 is the only diagnostic: the merged
+                    // semantic duplicate-wire-id result is filtered out.
                     Error(
                         ProtocolDiagnostics.DuplicateMessageId,
                         compilation.File,
                         declaration.Span,
                         id.ToString(CultureInfo.InvariantCulture));
-                    _diagnostics.Add(Diagnostic.Create(
-                        ProtocolDiagnostics.InvalidSchema,
-                        DiagnosticLocations.FromSpan(compilation.File, declaration.Span),
-                        "Message '" + declaration.Name + "' reuses the id already declared by '" + existing + "'"));
                     continue;
                 }
 
                 ids.Add(id, declaration.Name);
 
-                ProtocolMessage? message = LowerMessage(compilation.File, declaration, wireTypes);
-                if (message is not null)
+                IReadOnlyList<ProtocolField>? fields = LowerFields(
+                    compilation.File,
+                    "message",
+                    declaration.Name,
+                    declaration.Fields,
+                    wireTypes);
+                if (fields is not null)
                 {
-                    messages.Add(message);
+                    messages.Add(new ProtocolMessage(
+                        declaration.Name,
+                        id,
+                        ChannelName(declaration.Channel),
+                        fields));
                 }
             }
         }
@@ -257,12 +464,14 @@ internal sealed class ProtocolModelBuilder
         return messages;
     }
 
-    private ProtocolMessage? LowerMessage(
+    private List<ProtocolField>? LowerFields(
         SchemaSourceFile file,
-        MessageDeclaration declaration,
+        string kind,
+        string declarationName,
+        IReadOnlyList<FieldDeclaration> source,
         WireTypes wireTypes)
     {
-        var sorted = new List<FieldDeclaration>(declaration.Fields);
+        var sorted = new List<FieldDeclaration>(source);
         sorted.Sort(static (left, right) => left.Id.CompareTo(right.Id));
 
         var fields = new List<ProtocolField>(sorted.Count);
@@ -278,30 +487,45 @@ internal sealed class ProtocolModelBuilder
                     ProtocolDiagnostics.UnsupportedWireType,
                     file,
                     field.Span,
-                    "Field '" + field.Name + "' of message '" + declaration.Name + "' uses an unsupported wire type: " + error);
+                    "Field '" + field.Name + "' of " + kind + " '" + declarationName
+                        + "' uses an unsupported wire type: " + error);
                 valid = false;
                 continue;
             }
 
             string propertyName = IdentifierNaming.ToPascalCase(field.Name);
+            if (IdentifierNaming.IsReservedPayloadMember(propertyName))
+            {
+                Error(
+                    ProtocolDiagnostics.InvalidSchema,
+                    file,
+                    field.Span,
+                    "Field '" + field.Name + "' of " + kind + " '" + declarationName
+                        + "' produces the reserved generated member name '" + propertyName + "'");
+                valid = false;
+                continue;
+            }
+
             if (!names.Add(propertyName))
             {
                 Error(
                     ProtocolDiagnostics.InvalidSchema,
                     file,
                     field.Span,
-                    "Fields of message '" + declaration.Name + "' produce the duplicate member name '" + propertyName + "'");
+                    "Fields of " + kind + " '" + declarationName + "' produce the duplicate member name '"
+                        + propertyName + "'");
                 valid = false;
                 continue;
             }
 
-            if (string.Equals(propertyName, declaration.Name, StringComparison.Ordinal))
+            if (string.Equals(propertyName, declarationName, StringComparison.Ordinal))
             {
                 Error(
                     ProtocolDiagnostics.InvalidSchema,
                     file,
                     field.Span,
-                    "Field '" + field.Name + "' of message '" + declaration.Name + "' collides with the payload type name");
+                    "Field '" + field.Name + "' of " + kind + " '" + declarationName
+                        + "' collides with the payload type name");
                 valid = false;
                 continue;
             }
@@ -315,16 +539,7 @@ internal sealed class ProtocolModelBuilder
                 csharpType));
         }
 
-        if (!valid)
-        {
-            return null;
-        }
-
-        return new ProtocolMessage(
-            declaration.Name,
-            declaration.Id!.Value,
-            ChannelName(declaration.Channel),
-            fields);
+        return valid ? fields : null;
     }
 
     private void ReportUnemittedDeclarations(SchemaCompilation compilation)
@@ -378,18 +593,28 @@ internal sealed class ProtocolModelBuilder
             diagnostic.Code + ": " + diagnostic.Message));
     }
 
-    private static string ComputeSchemaHash(List<SchemaCompilation> documents)
+    /// <summary>
+    /// Hashes the canonical text of the merged protocol document. Merging before
+    /// canonicalizing makes the hash independent of how declarations are split
+    /// across files.
+    /// </summary>
+    private static string ComputeSchemaHash(List<SchemaCompilation> documents, string? package)
     {
-        var text = new StringBuilder();
+        var declarations = new List<SchemaDeclaration>();
         for (int i = 0; i < documents.Count; i++)
         {
-            text.Append(SchemaCanonicalizer.Canonicalize(documents[i].Document));
+            IReadOnlyList<SchemaDeclaration> current = documents[i].Document.Declarations;
+            for (int d = 0; d < current.Count; d++)
+            {
+                declarations.Add(current[d]);
+            }
         }
 
-        byte[] canonical = Encoding.UTF8.GetBytes(text.ToString());
+        string canonical = SchemaCanonicalizer.Canonicalize(new SchemaDocument(package, declarations));
+        byte[] bytes = Encoding.UTF8.GetBytes(canonical);
         using (SHA256 sha = SHA256.Create())
         {
-            byte[] digest = sha.ComputeHash(canonical);
+            byte[] digest = sha.ComputeHash(bytes);
             var hex = new StringBuilder(digest.Length * 2);
             for (int i = 0; i < digest.Length; i++)
             {
@@ -397,6 +622,27 @@ internal sealed class ProtocolModelBuilder
             }
 
             return hex.ToString();
+        }
+    }
+
+    private static string KindName(SchemaDeclaration declaration)
+    {
+        switch (declaration.DeclarationKind)
+        {
+            case SchemaDeclarationKind.Enum:
+                return "enum";
+            case SchemaDeclarationKind.Struct:
+                return "struct";
+            case SchemaDeclarationKind.Message:
+                return "message";
+            case SchemaDeclarationKind.Component:
+                return "component";
+            case SchemaDeclarationKind.Command:
+                return "command";
+            case SchemaDeclarationKind.Event:
+                return "event";
+            default:
+                return "declaration";
         }
     }
 
@@ -415,6 +661,11 @@ internal sealed class ProtocolModelBuilder
             default:
                 return "control";
         }
+    }
+
+    private static string Format(string? value)
+    {
+        return value ?? "<none>";
     }
 
     private void Error(

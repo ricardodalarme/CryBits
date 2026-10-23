@@ -9,6 +9,7 @@ internal static class SchemaKeywords
     internal static bool IsDeclarationKeyword(string text)
     {
         return string.Equals(text, "enum", StringComparison.Ordinal)
+            || string.Equals(text, "struct", StringComparison.Ordinal)
             || string.Equals(text, "message", StringComparison.Ordinal)
             || string.Equals(text, "component", StringComparison.Ordinal)
             || string.Equals(text, "command", StringComparison.Ordinal)
@@ -35,6 +36,7 @@ internal static class SchemaKeywords
             case "fixed_string":
             case "content_id":
             case "asset_id":
+            case "hash32":
             case "id":
             case "channel":
             case "flags":
@@ -92,6 +94,9 @@ internal static class SchemaKeywords
                 return true;
             case "uuid":
                 kind = PrimitiveKind.Uuid;
+                return true;
+            case "hash32":
+                kind = PrimitiveKind.Hash32;
                 return true;
             default:
                 kind = PrimitiveKind.U8;
@@ -168,6 +173,8 @@ internal static class SchemaKeywords
                 return "bytes";
             case PrimitiveKind.Uuid:
                 return "uuid";
+            case PrimitiveKind.Hash32:
+                return "hash32";
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown primitive kind.");
         }

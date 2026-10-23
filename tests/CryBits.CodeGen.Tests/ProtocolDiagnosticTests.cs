@@ -141,6 +141,75 @@ public sealed class ProtocolDiagnosticTests
     }
 
     [Fact]
+    public void DuplicateMessageIdAcrossFiles_ReportsOnlyCBG002()
+    {
+        const string first = """
+            message First (id = 7, channel = control) {
+                1: u8 value;
+            }
+            """;
+        const string second = """
+            message Second (id = 7, channel = control) {
+                1: u8 value;
+            }
+            """;
+
+        GeneratorRun run = GeneratorHarness.Run(("schemas/a.cbs", first), ("schemas/b.cbs", second));
+
+        Assert.Single(run.DiagnosticsWithId("CBG002"));
+        Assert.Empty(run.DiagnosticsWithId("CBG001"));
+        Assert.Empty(run.Sources);
+    }
+
+    [Fact]
+    public void MismatchedPackages_ReportCBG001()
+    {
+        const string first = """
+            package crybits.one;
+
+            message First (id = 1, channel = control) {
+                1: u8 value;
+            }
+            """;
+        const string second = """
+            package crybits.two;
+
+            message Second (id = 2, channel = control) {
+                1: u8 value;
+            }
+            """;
+
+        GeneratorRun run = GeneratorHarness.Run(("schemas/a.cbs", first), ("schemas/b.cbs", second));
+
+        Assert.NotEmpty(run.DiagnosticsWithId("CBG001"));
+        Assert.Empty(run.Sources);
+    }
+
+    [Fact]
+    public void SamePackageAcrossFiles_IsAccepted()
+    {
+        const string first = """
+            package crybits.one;
+
+            message First (id = 1, channel = control) {
+                1: u8 value;
+            }
+            """;
+        const string second = """
+            package crybits.one;
+
+            message Second (id = 2, channel = control) {
+                1: u8 value;
+            }
+            """;
+
+        GeneratorRun run = GeneratorHarness.Run(("schemas/a.cbs", first), ("schemas/b.cbs", second));
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains("public const ushort First", run.Source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Diagnostics_AreAttachedToTheSchemaFile()
     {
         GeneratorRun run = GeneratorHarness.Run(("schemas/broken.cbs", "message Broken (id = 1) { 1: u32 }"));

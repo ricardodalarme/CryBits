@@ -151,6 +151,8 @@ internal sealed class SchemaParserEngine
         {
             case "enum":
                 return ParseEnum();
+            case "struct":
+                return ParseStruct();
             case "message":
                 return ParseMessage();
             case "component":
@@ -244,6 +246,28 @@ internal sealed class SchemaParserEngine
 
         ExpectBodyEnd("enum '" + name + "'");
         return new EnumDeclaration(name, members, keyword.Span);
+    }
+
+    private SchemaDeclaration? ParseStruct()
+    {
+        var keyword = Advance();
+        var nameToken = ParseDeclarationName("struct");
+        if (nameToken == null)
+        {
+            RecoverToDeclarationBoundary();
+            return null;
+        }
+
+        string name = nameToken.Value.Text;
+        var fields = new List<FieldDeclaration>();
+        var ranges = new List<ReservedRange>();
+        if (!BeginBody("struct '" + name + "'"))
+        {
+            return null;
+        }
+
+        ParseContainerBody(fields, ranges, "struct '" + name + "'");
+        return new StructDeclaration(name, fields, ranges, keyword.Span);
     }
 
     private SchemaDeclaration? ParseMessage()

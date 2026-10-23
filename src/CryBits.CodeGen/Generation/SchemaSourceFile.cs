@@ -10,18 +10,21 @@ internal sealed class SchemaSourceFile : IEquatable<SchemaSourceFile>
 {
     /// <summary>Initializes a schema source file.</summary>
     /// <param name="path">Full path of the additional file.</param>
-    /// <param name="text">Source text of the file; empty when the compiler cannot read it.</param>
-    internal SchemaSourceFile(string path, string text)
+    /// <param name="text">
+    /// Source text of the file, or <see langword="null"/> when the compiler could not
+    /// read it as text. An unreadable schema is a diagnostic, never an empty schema.
+    /// </param>
+    internal SchemaSourceFile(string path, string? text)
     {
         Path = path ?? throw new ArgumentNullException(nameof(path));
-        Text = text ?? throw new ArgumentNullException(nameof(text));
+        Text = text;
     }
 
     /// <summary>Full path of the additional file.</summary>
     internal string Path { get; }
 
-    /// <summary>Source text of the file.</summary>
-    internal string Text { get; }
+    /// <summary>Source text of the file, or <see langword="null"/> when it could not be read.</summary>
+    internal string? Text { get; }
 
     /// <summary>Returns whether a path names a schema file.</summary>
     /// <param name="path">Candidate path.</param>
@@ -50,7 +53,8 @@ internal sealed class SchemaSourceFile : IEquatable<SchemaSourceFile>
     {
         unchecked
         {
-            return (StringComparer.Ordinal.GetHashCode(Path) * 397) ^ StringComparer.Ordinal.GetHashCode(Text);
+            int textHash = Text is null ? 0 : StringComparer.Ordinal.GetHashCode(Text);
+            return (StringComparer.Ordinal.GetHashCode(Path) * 397) ^ textHash;
         }
     }
 }

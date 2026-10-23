@@ -77,7 +77,7 @@ internal sealed class ProtocolEnum
     }
 }
 
-/// <summary>A message field lowered to its generated property.</summary>
+/// <summary>A payload field lowered to its generated property.</summary>
 internal sealed class ProtocolField
 {
     /// <summary>Initializes a generated field.</summary>
@@ -122,6 +122,25 @@ internal sealed class ProtocolField
     internal string CSharpType { get; }
 }
 
+/// <summary>A struct declaration lowered to its generated payload type.</summary>
+internal sealed class ProtocolStruct
+{
+    /// <summary>Initializes a generated struct.</summary>
+    /// <param name="name">C# type name.</param>
+    /// <param name="fields">Fields ordered by ascending field id.</param>
+    internal ProtocolStruct(string name, IReadOnlyList<ProtocolField> fields)
+    {
+        Name = name;
+        Fields = fields;
+    }
+
+    /// <summary>C# type name.</summary>
+    internal string Name { get; }
+
+    /// <summary>Fields ordered by ascending field id.</summary>
+    internal IReadOnlyList<ProtocolField> Fields { get; }
+}
+
 /// <summary>A message declaration lowered to its generated payload type.</summary>
 internal sealed class ProtocolMessage
 {
@@ -151,22 +170,31 @@ internal sealed class ProtocolMessage
     internal IReadOnlyList<ProtocolField> Fields { get; }
 }
 
-/// <summary>The complete lowered protocol: enums, messages, and the schema hash.</summary>
+/// <summary>The complete lowered protocol: enums, structs, messages, and the schema hash.</summary>
 internal sealed class ProtocolModel
 {
     /// <summary>Initializes a protocol model.</summary>
     /// <param name="enums">Enums ordered by name.</param>
+    /// <param name="structs">Structs ordered by name.</param>
     /// <param name="messages">Messages ordered by id.</param>
     /// <param name="hashHex">Lowercase SHA-256 of the canonical schema text.</param>
-    internal ProtocolModel(IReadOnlyList<ProtocolEnum> enums, IReadOnlyList<ProtocolMessage> messages, string hashHex)
+    internal ProtocolModel(
+        IReadOnlyList<ProtocolEnum> enums,
+        IReadOnlyList<ProtocolStruct> structs,
+        IReadOnlyList<ProtocolMessage> messages,
+        string hashHex)
     {
         Enums = enums;
+        Structs = structs;
         Messages = messages;
         HashHex = hashHex;
     }
 
     /// <summary>Enums ordered by name.</summary>
     internal IReadOnlyList<ProtocolEnum> Enums { get; }
+
+    /// <summary>Structs ordered by name.</summary>
+    internal IReadOnlyList<ProtocolStruct> Structs { get; }
 
     /// <summary>Messages ordered by id, then name.</summary>
     internal IReadOnlyList<ProtocolMessage> Messages { get; }

@@ -28,7 +28,7 @@ public sealed class ProtocolGenerator : IIncrementalGenerator
         IncrementalValueProvider<ImmutableArray<SchemaSourceFile>> schemas =
             context.AdditionalTextsProvider
                 .Where(static file => SchemaSourceFile.IsSchemaPath(file.Path))
-                .Select(static (file, token) => new SchemaSourceFile(file.Path, file.GetText(token)?.ToString() ?? string.Empty))
+                .Select(static (file, token) => new SchemaSourceFile(file.Path, file.GetText(token)?.ToString()))
                 .Collect();
 
         context.RegisterSourceOutput(schemas, static (production, files) => Execute(production, files));
@@ -65,7 +65,7 @@ public sealed class ProtocolGenerator : IIncrementalGenerator
         ordered.Sort(static (left, right) => string.CompareOrdinal(left.Path, right.Path));
 
         var builder = new ProtocolModelBuilder();
-        ProtocolModel? model = builder.Build(ordered);
+        ProtocolModel? model = builder.Build(ordered, context.CancellationToken);
 
         for (int i = 0; i < builder.Diagnostics.Count; i++)
         {
@@ -79,6 +79,7 @@ public sealed class ProtocolGenerator : IIncrementalGenerator
             return;
         }
 
+        context.CancellationToken.ThrowIfCancellationRequested();
         string source = ProtocolEmitter.Emit(model);
         context.AddSource(HintName, SourceText.From(source, Encoding.UTF8));
     }

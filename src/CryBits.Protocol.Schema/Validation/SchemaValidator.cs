@@ -24,17 +24,34 @@ public static class SchemaValidator
 
         var diagnostics = new List<SchemaDiagnostic>();
         Dictionary<string, EnumDeclaration> enums = CollectEnums(document);
+        Dictionary<string, StructDeclaration> structs = CollectStructs(document);
 
         ValidateDeclarationNames(document, diagnostics);
         ValidateIds(document, diagnostics);
+        ValidateStructCycles(structs, diagnostics);
 
         for (int i = 0; i < document.Declarations.Count; i++)
         {
-            ValidateDeclaration(document.Declarations[i], enums, diagnostics);
+            ValidateDeclaration(document.Declarations[i], enums, structs, diagnostics);
         }
 
         SchemaDiagnosticOrder.Sort(diagnostics);
         return new SchemaValidationResult(document, diagnostics);
+    }
+
+    private static Dictionary<string, StructDeclaration> CollectStructs(SchemaDocument document)
+    {
+        var structs = new Dictionary<string, StructDeclaration>(StringComparer.Ordinal);
+        for (int i = 0; i < document.Declarations.Count; i++)
+        {
+            if (document.Declarations[i] is StructDeclaration structDeclaration
+                && !structs.ContainsKey(structDeclaration.Name))
+            {
+                structs.Add(structDeclaration.Name, structDeclaration);
+            }
+        }
+
+        return structs;
     }
 
     private static Dictionary<string, EnumDeclaration> CollectEnums(SchemaDocument document)
@@ -173,6 +190,7 @@ public static class SchemaValidator
     private static void ValidateDeclaration(
         SchemaDeclaration declaration,
         Dictionary<string, EnumDeclaration> enums,
+        Dictionary<string, StructDeclaration> structs,
         List<SchemaDiagnostic> diagnostics)
     {
         if (declaration is EnumDeclaration enumDeclaration)
@@ -212,7 +230,7 @@ public static class SchemaValidator
             }
         }
 
-        ValidateFields(declaration, enums, diagnostics);
+        ValidateFields(declaration, enums, structs, diagnostics);
 
         for (int i = 0; i < declaration.Fields.Count; i++)
         {
@@ -221,6 +239,7 @@ public static class SchemaValidator
             ValidateType(
                 field.Type,
                 enums,
+                structs,
                 field.Span,
                 insideArray: false,
                 insideOptional: false,
@@ -256,6 +275,7 @@ public static class SchemaValidator
     private static void ValidateFields(
         SchemaDeclaration declaration,
         Dictionary<string, EnumDeclaration> enums,
+        Dictionary<string, StructDeclaration> structs,
         List<SchemaDiagnostic> diagnostics)
     {
         var ids = new Dictionary<int, FieldDeclaration>();
@@ -267,7 +287,7 @@ public static class SchemaValidator
 
             if (field.DefaultValue != null)
             {
-                ValidateDefaultValue(field, enums, diagnostics);
+                ValidateDefaultValue(field, enums, structs, diagnostics);
             }
 
             if (field.Id == 0)
@@ -328,6 +348,7 @@ public static class SchemaValidator
     private static void ValidateDefaultValue(
         FieldDeclaration field,
         Dictionary<string, EnumDeclaration> enums,
+        Dictionary<string, StructDeclaration> structs,
         List<SchemaDiagnostic> diagnostics)
     {
         string text = field.DefaultValue!;
@@ -349,6 +370,14 @@ public static class SchemaValidator
 
                 if (!TryGetIntegerRange(primitive, out long minimum, out long maximum))
                 {
+                    // string, bytes, uuid, and hash32 are not representable by a
+                    // numeric or boolean literal.
+                    AddDefaultDiagnostic(
+                        field,
+                        text,
+                        PrimitiveName(primitive),
+                        "no default value",
+                        diagnostics);
                     return;
                 }
 
@@ -366,6 +395,17 @@ public static class SchemaValidator
 
             case TypeReferenceKind.Named:
                 var named = (NamedTypeReference)field.Type;
+                if (structs.ContainsKey(named.Name))
+                {
+                    AddDefaultDiagnostic(
+                        field,
+                        text,
+                        named.Name,
+                        "no default value; structs are embedded by value",
+                        diagnostics);
+                    return;
+                }
+
                 if (!enums.TryGetValue(named.Name, out EnumDeclaration? enumDeclaration))
                 {
                     // The unresolved named type itself is reported separately.
@@ -566,6 +606,7 @@ public static class SchemaValidator
     private static void ValidateType(
         TypeReference type,
         Dictionary<string, EnumDeclaration> enums,
+        Dictionary<string, StructDeclaration> structs,
         SourceSpan span,
         bool insideArray,
         bool insideOptional,
@@ -595,15 +636,14 @@ public static class SchemaValidator
             case TypeReferenceKind.AssetId:
             case TypeReferenceKind.ContentId:
                 return;
-
             case TypeReferenceKind.Named:
                 var named = (NamedTypeReference)type;
-                if (!enums.ContainsKey(named.Name))
+                if (!enums.ContainsKey(named.Name) && !structs.ContainsKey(named.Name))
                 {
                     diagnostics.Add(new SchemaDiagnostic(
                         SchemaDiagnosticCodes.TypeUnknownNamedType,
                         SchemaSeverity.Error,
-                        "Named type '" + named.Name + "' does not resolve to a declared enum.",
+                        "Named type '" + named.Name + "' does not resolve to a declared enum or struct.",
                         span));
                 }
 
@@ -650,6 +690,7 @@ public static class SchemaValidator
                 ValidateType(
                     array.Element,
                     enums,
+                    structs,
                     span,
                     insideArray: true,
                     insideOptional: false,
@@ -673,6 +714,7 @@ public static class SchemaValidator
                 ValidateType(
                     optional.Element,
                     enums,
+                    structs,
                     span,
                     insideArray,
                     insideOptional: true,
@@ -698,6 +740,132 @@ public static class SchemaValidator
 
                 return;
 
+            default:
+                return;
+        }
+    }
+
+    private static void ValidateStructCycles(
+        Dictionary<string, StructDeclaration> structs,
+        List<SchemaDiagnostic> diagnostics)
+    {
+        if (structs.Count == 0)
+        {
+            return;
+        }
+
+        var names = new List<string>(structs.Keys);
+        names.Sort(StringComparer.Ordinal);
+
+        var reported = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < names.Count; i++)
+        {
+            string start = names[i];
+            if (reported.Contains(start))
+            {
+                continue;
+            }
+
+            var path = new List<string>();
+            var onPath = new HashSet<string>(StringComparer.Ordinal);
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            if (!TryFindStructCycle(start, start, structs, onPath, path, visited))
+            {
+                continue;
+            }
+
+            for (int p = 0; p < path.Count; p++)
+            {
+                reported.Add(path[p]);
+            }
+
+            diagnostics.Add(new SchemaDiagnostic(
+                SchemaDiagnosticCodes.TypeRecursiveStruct,
+                SchemaSeverity.Error,
+                "Struct '" + start + "' references itself by value through "
+                    + string.Join(" -> ", path) + "; a struct layout must be finite.",
+                structs[start].Span));
+        }
+    }
+
+    private static bool TryFindStructCycle(
+        string start,
+        string current,
+        Dictionary<string, StructDeclaration> structs,
+        HashSet<string> onPath,
+        List<string> path,
+        HashSet<string> visited)
+    {
+        onPath.Add(current);
+        path.Add(current);
+
+        var references = new List<string>();
+        CollectReferencedStructs(structs[current], structs, references);
+        references.Sort(StringComparer.Ordinal);
+
+        for (int i = 0; i < references.Count; i++)
+        {
+            string next = references[i];
+            if (string.Equals(next, start, StringComparison.Ordinal))
+            {
+                path.Add(start);
+                return true;
+            }
+
+            if (onPath.Contains(next) || visited.Contains(next))
+            {
+                // A cycle that does not include the start struct is reported when
+                // that cycle's own (ordinal-smallest) member is visited.
+                continue;
+            }
+
+            if (TryFindStructCycle(start, next, structs, onPath, path, visited))
+            {
+                return true;
+            }
+        }
+
+        path.RemoveAt(path.Count - 1);
+        onPath.Remove(current);
+        visited.Add(current);
+        return false;
+    }
+
+    /// <summary>
+    /// Collects the struct names a field type embeds by value. Arrays, optionals,
+    /// and nested generics all embed their element inline, so all of them count.
+    /// </summary>
+    private static void CollectReferencedStructs(
+        SchemaDeclaration declaration,
+        Dictionary<string, StructDeclaration> structs,
+        List<string> names)
+    {
+        for (int i = 0; i < declaration.Fields.Count; i++)
+        {
+            CollectReferencedStructs(declaration.Fields[i].Type, structs, names);
+        }
+    }
+
+    private static void CollectReferencedStructs(
+        TypeReference type,
+        Dictionary<string, StructDeclaration> structs,
+        List<string> names)
+    {
+        switch (type)
+        {
+            case NamedTypeReference named:
+                if (structs.ContainsKey(named.Name) && !names.Contains(named.Name))
+                {
+                    names.Add(named.Name);
+                }
+
+                return;
+            case ArrayTypeReference array:
+                CollectReferencedStructs(array.Element, structs, names);
+                return;
+            case OptionalTypeReference optional:
+                CollectReferencedStructs(optional.Element, structs, names);
+                return;
             default:
                 return;
         }

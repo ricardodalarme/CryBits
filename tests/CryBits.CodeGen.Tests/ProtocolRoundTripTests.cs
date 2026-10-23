@@ -158,7 +158,7 @@ public sealed class ProtocolRoundTripTests
 
         Exception? captured = Record.Exception(() => protocol.Invoke(driver, "Decode", new byte[] { 0x00 }));
         var invocation = Assert.IsType<TargetInvocationException>(captured);
-        Assert.Equal("CryBits.Protocol.Messages.ProtocolDecodeException", invocation.InnerException!.GetType().FullName);
+        Assert.Equal("CryBits.Protocol.Errors.ProtocolDecodeException", invocation.InnerException!.GetType().FullName);
     }
 
     [Fact]
@@ -195,6 +195,6 @@ public sealed class ProtocolRoundTripTests
         Exception? captured = Record.Exception(action);
         var invocation = Assert.IsType<TargetInvocationException>(captured);
         Exception inner = Assert.IsType<TargetInvocationException>(invocation).InnerException!;
-        Assert.Equal("CryBits.Protocol.Messages.ProtocolEncodeException", inner.GetType().FullName);
+        Assert.Equal("CryBits.Protocol.Errors.ProtocolEncodeException", inner.GetType().FullName);
     }
 }

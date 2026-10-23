@@ -17,7 +17,9 @@ public sealed class ProtocolEmissionTests
 
         Assert.Empty(run.Diagnostics);
         string source = run.Source;
-        Assert.Contains("namespace CryBits.Protocol.Messages;", source, StringComparison.Ordinal);
+        Assert.Contains("namespace CryBits.Protocol.Messages", source, StringComparison.Ordinal);
+        Assert.Contains("namespace CryBits.Protocol.Errors", source, StringComparison.Ordinal);
+        Assert.Contains("public static class MessageChannels", source, StringComparison.Ordinal);
         Assert.Contains("public static class MessageIds", source, StringComparison.Ordinal);
         Assert.Contains("public const ushort Ping = 5;", source, StringComparison.Ordinal);
         Assert.Contains("public enum Mode : byte", source, StringComparison.Ordinal);
@@ -195,7 +197,7 @@ public sealed class ProtocolEmissionTests
     }
 
     [Fact]
-    public void MultiFileSchemaHash_CoversEveryCanonicalDocument()
+    public void MultiFileSchemaHash_IsPartitioningIndependent()
     {
         const string first = """
             message Beta (id = 2, channel = control) {
@@ -207,16 +209,51 @@ public sealed class ProtocolEmissionTests
                 1: u8 value;
             }
             """;
+        const string merged = """
+            message Alpha (id = 1, channel = control) {
+                1: u8 value;
+            }
 
-        GeneratorRun run = GeneratorHarness.Run(("schemas/b.cbs", second), ("schemas/a.cbs", first));
-        Assert.Empty(run.Diagnostics);
+            message Beta (id = 2, channel = control) {
+                1: u16 value;
+            }
+            """;
 
-        var firstCompiled = SchemaFrontend.Compile(first);
-        var secondCompiled = SchemaFrontend.Compile(second);
-        string canonical = SchemaCanonicalizer.Canonicalize(firstCompiled.Document!)
-            + SchemaCanonicalizer.Canonicalize(secondCompiled.Document!);
+        GeneratorRun split = GeneratorHarness.Run(("schemas/b.cbs", second), ("schemas/a.cbs", first));
+        GeneratorRun single = GeneratorHarness.Run(("schemas/merged.cbs", merged));
 
-        Assert.Contains("ContentHash.Parse(\"" + ContentHash.FromUtf8(canonical).ToHex() + "\")", run.Source, StringComparison.Ordinal);
+        Assert.Empty(split.Diagnostics);
+        Assert.Empty(single.Diagnostics);
+        Assert.Equal(single.Source, split.Source);
+    }
+
+    [Fact]
+    public void CommentAndWhitespaceOnlyEdits_ProduceIdenticalSource()
+    {
+        const string compact = """
+            message Ping (id = 5, channel = bulk) {
+                1: u32 sequence = 0;
+                2: optional<fixed_string<16>> label;
+            }
+            """;
+        const string commented = """
+            // Leading comment.
+
+            /* Block comment around the message. */
+            message Ping(id = 5, channel = bulk) {
+                // Field comment.
+                1: u32 sequence = 0;
+
+                2: optional<fixed_string<16>> label;
+            }
+            """;
+
+        GeneratorRun first = GeneratorHarness.Run(("schemas/a.cbs", compact));
+        GeneratorRun second = GeneratorHarness.Run(("schemas/b.cbs", commented));
+
+        Assert.Empty(first.Diagnostics);
+        Assert.Empty(second.Diagnostics);
+        Assert.Equal(first.Source, second.Source);
     }
 
     private static void AssertNoDiagnostics(CompiledProtocol compiled)

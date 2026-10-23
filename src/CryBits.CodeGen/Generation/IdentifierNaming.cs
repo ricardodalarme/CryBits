@@ -20,6 +20,70 @@ internal static class IdentifierNaming
         "void", "volatile", "while",
     };
 
+    /// <summary>
+    /// Member names the generated payload structs own. A schema field whose Pascal
+    /// case form is one of these would produce a duplicate member.
+    /// </summary>
+    private static readonly HashSet<string> ReservedPayloadMembers = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Equals",
+        "Finalize",
+        "GetHashCode",
+        "GetType",
+        "MemberwiseClone",
+        "ProtocolWire",
+        "ReadFrom",
+        "ReadFromCore",
+        "ReferenceEquals",
+        "ToString",
+        "WriteTo",
+    };
+
+    /// <summary>Returns whether a name is a C# keyword.</summary>
+    /// <param name="name">Candidate identifier.</param>
+    /// <returns><see langword="true"/> when the name is a reserved C# keyword.</returns>
+    internal static bool IsKeyword(string name)
+    {
+        return Keywords.Contains(name);
+    }
+
+    /// <summary>Returns whether a name is a usable C# identifier declared by the schema.</summary>
+    /// <param name="name">Candidate identifier.</param>
+    /// <returns>
+    /// <see langword="true"/> when the name starts with an ASCII letter or underscore,
+    /// continues with ASCII letters, digits, or underscores, and is not a keyword.
+    /// </returns>
+    internal static bool IsValidDeclarationName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || IsKeyword(name))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < name.Length; i++)
+        {
+            char current = name[i];
+            bool valid = current == '_'
+                || (current >= 'a' && current <= 'z')
+                || (current >= 'A' && current <= 'Z')
+                || (i > 0 && current >= '0' && current <= '9');
+            if (!valid)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Returns whether a property name collides with a generated payload member.</summary>
+    /// <param name="propertyName">Generated property name.</param>
+    /// <returns><see langword="true"/> when the member name is reserved.</returns>
+    internal static bool IsReservedPayloadMember(string propertyName)
+    {
+        return ReservedPayloadMembers.Contains(propertyName);
+    }
+
     /// <summary>Converts a snake_case schema field name to PascalCase.</summary>
     /// <param name="name">Schema field name.</param>
     /// <returns>A C# identifier safe for a property name.</returns>

@@ -25,11 +25,25 @@ internal sealed class CompiledProtocol
     /// <summary>Diagnostics produced while compiling the generated source and driver.</summary>
     internal ImmutableArray<Diagnostic> Diagnostics { get; }
 
+    /// <summary>Compilation options that match the product build.</summary>
+    internal static CSharpCompilationOptions DefaultOptions()
+    {
+        return new CSharpCompilationOptions(
+            OutputKind.DynamicallyLinkedLibrary,
+            optimizationLevel: OptimizationLevel.Debug,
+            nullableContextOptions: NullableContextOptions.Enable,
+            deterministic: true);
+    }
+
     /// <summary>Compiles generated source (plus an optional driver) and loads it.</summary>
     /// <param name="generatedSource">Generated protocol source.</param>
     /// <param name="driverSource">Optional strongly typed driver source.</param>
+    /// <param name="options">Compilation options; the product defaults when omitted.</param>
     /// <returns>The loaded protocol.</returns>
-    internal static CompiledProtocol Create(string generatedSource, string? driverSource = null)
+    internal static CompiledProtocol Create(
+        string generatedSource,
+        string? driverSource = null,
+        CSharpCompilationOptions? options = null)
     {
         var trees = ImmutableArray.CreateBuilder<SyntaxTree>(driverSource is null ? 1 : 2);
         trees.Add(CSharpSyntaxTree.ParseText(generatedSource, GeneratorHarness.ParseOptions, path: "Protocol.Generated.g.cs"));
@@ -43,11 +57,7 @@ internal sealed class CompiledProtocol
             "CryBits.Protocol.GeneratedTests" + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
             trees.ToImmutable(),
             MetadataReferences.All,
-            new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
-                optimizationLevel: OptimizationLevel.Debug,
-                nullableContextOptions: NullableContextOptions.Enable,
-                deterministic: true));
+            options ?? DefaultOptions());
 
         using var stream = new System.IO.MemoryStream();
         EmitResult emitted = compilation.Emit(stream);

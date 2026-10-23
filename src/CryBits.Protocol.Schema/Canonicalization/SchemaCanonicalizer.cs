@@ -14,8 +14,9 @@ namespace CryBits.Protocol.Schema.Canonicalization;
 /// from this text.
 /// </summary>
 /// <remarks>
-/// Declarations are ordered by kind (enums, components, messages, commands, events)
-/// and then by name; fields by id; enum members by value then name; flags are
+/// Declarations are ordered by kind (enums, structs, messages, components,
+/// commands, events) and then by name; fields by id; enum members by value then
+/// name; flags are
 /// sorted and reserved ranges are sorted and coalesced into maximal ranges, so
 /// <c>10-12</c>, <c>10, 11, 12</c>, <c>10-12, 13</c>, and <c>10-13</c> all produce
 /// the same text. The document must be semantically valid; documents whose
@@ -68,6 +69,9 @@ public static class SchemaCanonicalizer
         {
             case SchemaDeclarationKind.Enum:
                 WriteEnum(builder, (EnumDeclaration)declaration);
+                break;
+            case SchemaDeclarationKind.Struct:
+                WriteContainer(builder, "struct", declaration, string.Empty);
                 break;
             case SchemaDeclarationKind.Component:
                 WriteComponent(builder, (ComponentDeclaration)declaration);

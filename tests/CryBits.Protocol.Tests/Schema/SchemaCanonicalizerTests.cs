@@ -15,17 +15,17 @@ public sealed class SchemaCanonicalizerTests
           On = 1;
         }
 
+        message Ping(id = 5, channel = bulk) {
+          1: u32 sequence = 0;
+          2: optional<fixed_string<16>> label;
+          reserved 30;
+        }
+
         component Tint(id = 2, flags = server_only | persistent) {
           1: u8 red;
           2: u8 green;
           3: Mode mode;
           reserved 9-12, 20;
-        }
-
-        message Ping(id = 5, channel = bulk) {
-          1: u32 sequence = 0;
-          2: optional<fixed_string<16>> label;
-          reserved 30;
         }
 
         command Reset(id = 6) {

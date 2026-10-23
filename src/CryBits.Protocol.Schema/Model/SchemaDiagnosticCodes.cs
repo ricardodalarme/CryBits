@@ -108,8 +108,14 @@ public static class SchemaDiagnosticCodes
     /// <summary>A field id is outside <c>1..536870911</c>.</summary>
     public const string IdFieldOutOfRange = "schema.id.field_out_of_range";
 
-    /// <summary>A named type does not resolve to a declared enum.</summary>
+    /// <summary>A named type does not resolve to a declared enum or struct.</summary>
     public const string TypeUnknownNamedType = "schema.type.unknown_named_type";
+
+    /// <summary>
+    /// Structs reference each other by value in a cycle, so no finite wire layout
+    /// exists.
+    /// </summary>
+    public const string TypeRecursiveStruct = "schema.type.recursive_struct";
 
     /// <summary>An array length is outside <c>1..65535</c>.</summary>
     public const string TypeArrayLengthOutOfRange = "schema.type.array_length_out_of_range";
