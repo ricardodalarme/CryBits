@@ -9,7 +9,7 @@ namespace CryBits.Simulation.Scheduling;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A graph is built once, at startup, from the declared contracts. <see cref="Build"/> rejects every
+/// A graph is built once, at startup, and then executed once per tick. <see cref="Build"/> rejects every
 /// declaration that could produce a non-deterministic order: duplicate systems, unknown component types,
 /// ordering constraints that cross a phase, cycles, and two writers of the same component without an
 /// ordering path between them.
@@ -21,6 +21,16 @@ namespace CryBits.Simulation.Scheduling;
 /// <see cref="SystemPhase.Replication"/>, and <see cref="SystemPhase.Persistence"/>. Within a phase the
 /// plan runs in topological order, ties broken by system type name ordinal and then by declaration order.
 /// The result is independent of the order descriptors were registered in.
+/// </para>
+/// <para>
+/// Execution performs no reflection, no LINQ, and no allocation: the descriptors and cadences are resolved
+/// at build time and stored in arrays.
+/// </para>
+/// <para>
+/// TODO(W4-F): debug builds do not yet assert that a system only writes its declared components. The
+/// change set records masks per entity, not per system, so attribution needs the scheduler-owned flush
+/// points that W4-F introduces. Until then the graph enforces the contract declaratively and the assertion
+/// is deferred; add it here once systems run against a per-system write window.
 /// </para>
 /// </remarks>
 public sealed class SystemGraph
@@ -36,10 +46,12 @@ public sealed class SystemGraph
         SystemPhase.Persistence,
     ];
 
+    private readonly SystemPhasePlan[] _plans;
     private readonly ReadOnlyCollection<SystemDescriptor> _systems;
 
-    private SystemGraph(SystemDescriptor[] planOrder)
+    private SystemGraph(SystemPhasePlan[] plans, SystemDescriptor[] planOrder)
     {
+        _plans = plans;
         _systems = Array.AsReadOnly(planOrder);
     }
 
@@ -67,6 +79,7 @@ public sealed class SystemGraph
         var declared = Materialize(systems);
         var byType = ValidateDeclarations(components, declared);
 
+        var plans = new SystemPhasePlan[PhaseOrder.Length];
         var flat = new List<SystemDescriptor>(declared.Count);
 
         for (var phaseIndex = 0; phaseIndex < PhaseOrder.Length; phaseIndex++)
@@ -80,6 +93,7 @@ public sealed class SystemGraph
             RejectAmbiguousWriters(nodes, adjacency, phase);
 
             var ordered = TopologicalOrder(nodes, adjacency);
+            plans[phaseIndex] = new SystemPhasePlan(ordered);
 
             for (var i = 0; i < ordered.Length; i++)
             {
@@ -87,7 +101,37 @@ public sealed class SystemGraph
             }
         }
 
-        return new SystemGraph([.. flat]);
+        return new SystemGraph(plans, [.. flat]);
+    }
+
+    /// <summary>Runs every phase of one tick in the fixed phase order.</summary>
+    /// <param name="context">The tick context shared by every system of the tick.</param>
+    public void Execute(in SystemContext context)
+    {
+        for (var i = 0; i < _plans.Length; i++)
+        {
+            _plans[i].Execute(in context);
+        }
+    }
+
+    /// <summary>Runs one phase of one tick.</summary>
+    /// <param name="phase">The phase to run.</param>
+    /// <param name="context">The tick context shared by every system of the tick.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="phase"/> is not a defined phase.</exception>
+    /// <remarks>
+    /// Exposed for hosts that interleave phase work of their own, and for tests that pin one phase. Running
+    /// a phase out of the fixed order is the caller's responsibility; <see cref="Execute"/> always uses the
+    /// fixed order.
+    /// </remarks>
+    public void ExecutePhase(SystemPhase phase, in SystemContext context)
+    {
+        var index = (int)phase;
+        if ((uint)index >= (uint)_plans.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(phase), phase, "The phase is not a defined SystemPhase.");
+        }
+
+        _plans[index].Execute(in context);
     }
 
     /// <summary>Copies the descriptor sequence and rejects nulls.</summary>
