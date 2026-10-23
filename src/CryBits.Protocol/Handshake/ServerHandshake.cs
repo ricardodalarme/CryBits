@@ -1,0 +1,488 @@
+using System.Globalization;
+using CryBits.Core.Hashing;
+using CryBits.Protocol.Messages;
+using CryBits.Protocol.Versioning;
+using ProtocolError = CryBits.Protocol.Errors.ProtocolError;
+using ProtocolErrorCode = CryBits.Protocol.Errors.ProtocolErrorCode;
+
+namespace CryBits.Protocol.Handshake;
+
+/// <summary>
+/// Server side of the handshake, as an explicit state machine.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The machine is transport-free and clock-free: every wait has a deadline the
+/// caller supplies and every inbound message is already decoded. Authentication
+/// runs off-tick between <see cref="AcceptAuthenticate"/> and
+/// <see cref="SubmitAuthResult"/>.
+/// </para>
+/// <para>
+/// The server only reaches <see cref="ServerHandshakeState.Active"/> after it
+/// accepts <c>ZoneReady</c>. <see cref="CanSendSnapshot"/> stays false until then,
+/// so no zone snapshot can be produced for a client that has not confirmed its
+/// zone and content.
+/// </para>
+/// <para>
+/// An invalid transition produces a rejection and closes the session. Closing is
+/// idempotent and never replaces the first error.
+/// </para>
+/// </remarks>
+public sealed class ServerHandshake
+{
+    private static readonly Guid[] NoCharacters = Array.Empty<Guid>();
+
+    private readonly ServerHandshakeOptions _options;
+    private Guid[] _characters = NoCharacters;
+    private ProtocolError? _error;
+    private bool _authPending;
+
+    /// <summary>Initializes a server handshake in <see cref="ServerHandshakeState.AwaitingClientHello"/>.</summary>
+    /// <param name="options">Handshake configuration.</param>
+    /// <exception cref="ArgumentException">
+    /// The session token is empty or an announced rate is zero.
+    /// </exception>
+    public ServerHandshake(in ServerHandshakeOptions options)
+    {
+        if (options.SessionToken == Guid.Empty)
+        {
+            throw new ArgumentException("A non-empty session token is required.", nameof(options));
+        }
+
+        if (options.TickRate == 0 || options.SnapshotRate == 0)
+        {
+            throw new ArgumentException("Tick and snapshot rates must be non-zero.", nameof(options));
+        }
+
+        _options = options;
+        State = ServerHandshakeState.AwaitingClientHello;
+        Deadline = options.Deadline;
+    }
+
+    /// <summary>Current state.</summary>
+    public ServerHandshakeState State { get; private set; }
+
+    /// <summary>Deadline of the current wait, in caller clock units.</summary>
+    public long Deadline { get; private set; }
+
+    /// <summary>First rejection that closed the session, or <see langword="null"/>.</summary>
+    public ProtocolError? Error => _error;
+
+    /// <summary>Session token sent in <c>ServerHello</c>.</summary>
+    public Guid SessionToken => _options.SessionToken;
+
+    /// <summary>Client build string received in <c>ClientHello</c>.</summary>
+    public string? ClientVersion { get; private set; }
+
+    /// <summary>Capabilities the client advertised.</summary>
+    public ulong ClientCapabilities { get; private set; }
+
+    /// <summary>Content revision the client reported in <c>ClientHello</c>. A mismatch is allowed.</summary>
+    public Guid ClientContentRevision { get; private set; }
+
+    /// <summary>Account identity sent in <c>AuthResult</c>.</summary>
+    public Guid AccountId { get; private set; }
+
+    /// <summary>Character identities sent in <c>AuthResult</c>, in slot order.</summary>
+    public ReadOnlyMemory<Guid> Characters => _characters;
+
+    /// <summary>Character the client chose.</summary>
+    public Guid SelectedCharacterId { get; private set; }
+
+    /// <summary>Zone the client reported ready.</summary>
+    public Guid ZoneId { get; private set; }
+
+    /// <summary>Returns whether the session is closed.</summary>
+    public bool IsClosed => State == ServerHandshakeState.Closed;
+
+    /// <summary>Returns whether zone snapshots may be produced. True only in <see cref="ServerHandshakeState.Active"/>.</summary>
+    public bool CanSendSnapshot => State == ServerHandshakeState.Active;
+
+    /// <summary>Returns whether client commands may be applied. True only in <see cref="ServerHandshakeState.Active"/>.</summary>
+    public bool CanAcceptCommand => State == ServerHandshakeState.Active;
+
+    /// <summary>Builds the <c>ServerHello</c> this handshake describes.</summary>
+    /// <returns>The hello payload to send on the control channel.</returns>
+    public ServerHello CreateServerHello()
+    {
+        return new ServerHello(
+            _options.SessionToken,
+            _options.TickRate,
+            _options.SnapshotRate,
+            _options.ContentManifestHash,
+            _options.ServerTick,
+            _options.Capabilities);
+    }
+
+    /// <summary>Accepts the client's opening message.</summary>
+    /// <param name="hello">Decoded <c>ClientHello</c>.</param>
+    /// <param name="now">Caller clock value used to check the current deadline.</param>
+    /// <param name="nextDeadline">Caller clock value at which the next wait expires.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.SendServerHello"/> when the client is
+    /// compatible; a rejection on version, schema, or capability mismatch,
+    /// invalid transition, or deadline expiry.
+    /// </returns>
+    /// <remarks>A content revision mismatch is recorded and allowed.</remarks>
+    public HandshakeStep AcceptClientHello(in ClientHello hello, long now, long nextDeadline)
+    {
+        if (!TryAccept(now, ServerHandshakeState.AwaitingClientHello, "ClientHello", out HandshakeStep step))
+        {
+            return step;
+        }
+
+        CompatibilityResult compatibility = ProtocolCompatibility.Check(
+            hello.Version,
+            _options.Version,
+            hello.SchemaHash,
+            _options.SchemaHash,
+            _options.RequiredCapabilities,
+            hello.Capabilities);
+
+        if (compatibility != CompatibilityResult.Compatible)
+        {
+            return Fail(ProtocolCompatibility.ToError(compatibility));
+        }
+
+        ClientVersion = hello.ClientVersion;
+        ClientCapabilities = hello.Capabilities;
+        ClientContentRevision = hello.ContentRevision;
+        State = ServerHandshakeState.AwaitingAuthenticate;
+        Deadline = nextDeadline;
+        return new HandshakeStep(HandshakeAction.SendServerHello, null);
+    }
+
+    /// <summary>Accepts credentials and asks the caller to authenticate off-tick.</summary>
+    /// <param name="authenticate">Decoded <c>Authenticate</c> payload. It is never retained or logged.</param>
+    /// <param name="now">Caller clock value used to check the current deadline.</param>
+    /// <param name="nextDeadline">Caller clock value at which the authentication wait expires.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.ProcessAuthentication"/> when the request is
+    /// plausible; a rejection otherwise. The state stays
+    /// <see cref="ServerHandshakeState.AwaitingAuthenticate"/> until
+    /// <see cref="SubmitAuthResult"/> is called, so a second credential message is
+    /// rejected.
+    /// </returns>
+    public HandshakeStep AcceptAuthenticate(in Authenticate authenticate, long now, long nextDeadline)
+    {
+        if (!TryAccept(now, ServerHandshakeState.AwaitingAuthenticate, "Authenticate", out HandshakeStep step))
+        {
+            return step;
+        }
+
+        if (_authPending)
+        {
+            return Fail(
+                ProtocolErrorCode.InvalidState,
+                "An authentication is already in progress for this session.");
+        }
+
+        if (string.IsNullOrEmpty(authenticate.Username) || string.IsNullOrEmpty(authenticate.Password))
+        {
+            return Fail(ProtocolErrorCode.AuthFailed, "A username and password are required.");
+        }
+
+        if (authenticate.ClientNonce == Guid.Empty)
+        {
+            return Fail(ProtocolErrorCode.AuthFailed, "A client nonce is required.");
+        }
+
+        _authPending = true;
+        Deadline = nextDeadline;
+        return new HandshakeStep(HandshakeAction.ProcessAuthentication, null);
+    }
+
+    /// <summary>Submits the authentication outcome computed off-tick.</summary>
+    /// <param name="result">Decoded <c>AuthResult</c> to send to the client.</param>
+    /// <param name="now">Caller clock value used to check the current deadline.</param>
+    /// <param name="nextDeadline">Caller clock value at which the next wait expires.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.SendAuthResult"/> when the outcome was accepted.
+    /// A non-zero <see cref="AuthResult.ErrorCode"/> closes the session after the
+    /// payload is written, so the client sees the reason instead of a bare close.
+    /// </returns>
+    public HandshakeStep SubmitAuthResult(in AuthResult result, long now, long nextDeadline)
+    {
+        if (!TryAccept(now, ServerHandshakeState.AwaitingAuthenticate, "AuthResult", out HandshakeStep step))
+        {
+            return step;
+        }
+
+        if (!_authPending)
+        {
+            return Fail(
+                ProtocolErrorCode.InvalidState,
+                "No Authenticate message was accepted for this session.");
+        }
+
+        if (result.ErrorCode != 0)
+        {
+            _authPending = false;
+            State = ServerHandshakeState.Closed;
+            Deadline = long.MaxValue;
+            return new HandshakeStep(HandshakeAction.SendAuthResult, null);
+        }
+
+        if (result.Characters is null || result.Characters.Length != 8)
+        {
+            return Fail(ProtocolErrorCode.Internal, "AuthResult must carry the eight character slots the schema declares.");
+        }
+
+        var characters = new Guid[result.Characters.Length];
+        for (int i = 0; i < result.Characters.Length; i++)
+        {
+            characters[i] = result.Characters[i].CharacterId;
+        }
+
+        _characters = characters;
+        AccountId = result.AccountId;
+        _authPending = false;
+        State = ServerHandshakeState.AwaitingSelectCharacter;
+        Deadline = nextDeadline;
+        return new HandshakeStep(HandshakeAction.SendAuthResult, null);
+    }
+
+    /// <summary>Accepts the character the client selected.</summary>
+    /// <param name="selection">Decoded <c>SelectCharacter</c>.</param>
+    /// <param name="now">Caller clock value used to check the current deadline.</param>
+    /// <param name="nextDeadline">Caller clock value at which the next wait expires.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.SendContentManifest"/> when the character
+    /// belongs to the authenticated account; a rejection otherwise.
+    /// </returns>
+    public HandshakeStep AcceptSelectCharacter(in SelectCharacter selection, long now, long nextDeadline)
+    {
+        if (!TryAccept(now, ServerHandshakeState.AwaitingSelectCharacter, "SelectCharacter", out HandshakeStep step))
+        {
+            return step;
+        }
+
+        if (!ContainsCharacter(selection.CharacterId))
+        {
+            return Fail(
+                ProtocolErrorCode.CharacterNotFound,
+                "The selected character is not one of the characters sent in AuthResult.");
+        }
+
+        SelectedCharacterId = selection.CharacterId;
+        State = ServerHandshakeState.AwaitingContentAck;
+        Deadline = nextDeadline;
+        return new HandshakeStep(HandshakeAction.SendContentManifest, null);
+    }
+
+    /// <summary>Builds the <c>ContentManifest</c> this server describes.</summary>
+    /// <returns>The manifest payload to send on the control channel.</returns>
+    public ContentManifest CreateContentManifest()
+    {
+        return new ContentManifest(_options.ContentRevision, _options.AssetCount, _options.ContentManifestHash);
+    }
+
+    /// <summary>Records that the manifest has been handed to the transport.</summary>
+    /// <param name="now">Caller clock value used to check the current deadline.</param>
+    /// <param name="nextDeadline">Caller clock value at which the zone-ready wait expires.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.None"/>; the server now waits for
+    /// <c>ZoneReady</c>.
+    /// </returns>
+    public HandshakeStep AcknowledgeContent(long now, long nextDeadline)
+    {
+        if (!TryAccept(now, ServerHandshakeState.AwaitingContentAck, "content acknowledgement", out HandshakeStep step))
+        {
+            return step;
+        }
+
+        State = ServerHandshakeState.AwaitingZoneReady;
+        Deadline = nextDeadline;
+        return HandshakeStep.Continue;
+    }
+
+    /// <summary>Accepts the client's zone readiness confirmation.</summary>
+    /// <param name="ready">Decoded <c>ZoneReady</c>.</param>
+    /// <param name="now">Caller clock value used to check the current deadline.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.Completed"/> when the zone was prepared from the
+    /// live content revision; a rejection otherwise. Only after this step may the
+    /// server send snapshots or apply commands.
+    /// </returns>
+    public HandshakeStep AcceptZoneReady(in ZoneReady ready, long now)
+    {
+        if (!TryAccept(now, ServerHandshakeState.AwaitingZoneReady, "ZoneReady", out HandshakeStep step))
+        {
+            return step;
+        }
+
+        if (ready.ContentRevision != _options.ContentRevision)
+        {
+            return Fail(
+                ProtocolErrorCode.ContentMismatch,
+                "The client is ready for a different content revision than the one this server runs.");
+        }
+
+        ZoneId = ready.ZoneId;
+        State = ServerHandshakeState.Active;
+        Deadline = long.MaxValue;
+        return new HandshakeStep(HandshakeAction.Completed, null);
+    }
+
+    /// <summary>Checks that a zone snapshot may be produced right now.</summary>
+    /// <returns>
+    /// <see cref="HandshakeAction.None"/> only in
+    /// <see cref="ServerHandshakeState.Active"/>; a rejection that closes the
+    /// session before <c>ZoneReady</c>.
+    /// </returns>
+    public HandshakeStep RequestSnapshot()
+    {
+        if (State == ServerHandshakeState.Active)
+        {
+            return HandshakeStep.Continue;
+        }
+
+        if (State == ServerHandshakeState.Closed)
+        {
+            return AlreadyClosed();
+        }
+
+        return Fail(
+            ProtocolErrorCode.InvalidState,
+            "A zone snapshot cannot be sent while the handshake is in state " + State
+                + "; ZoneReady has not been received.");
+    }
+
+    /// <summary>Checks that a client command may be applied right now.</summary>
+    /// <returns>
+    /// <see cref="HandshakeAction.None"/> only in
+    /// <see cref="ServerHandshakeState.Active"/>; a rejection that closes the
+    /// session otherwise.
+    /// </returns>
+    public HandshakeStep RequestCommand()
+    {
+        if (State == ServerHandshakeState.Active)
+        {
+            return HandshakeStep.Continue;
+        }
+
+        if (State == ServerHandshakeState.Closed)
+        {
+            return AlreadyClosed();
+        }
+
+        return Fail(
+            ProtocolErrorCode.InvalidState,
+            "A client command cannot be applied while the handshake is in state " + State + ".");
+    }
+
+    /// <summary>Checks the current deadline against a caller clock value.</summary>
+    /// <param name="now">Caller clock value.</param>
+    /// <returns>
+    /// <see cref="HandshakeAction.None"/> when the wait is still valid; a timeout
+    /// rejection that closes the session when the deadline has passed.
+    /// </returns>
+    public HandshakeStep CheckDeadline(long now)
+    {
+        if (State == ServerHandshakeState.Closed)
+        {
+            return AlreadyClosed();
+        }
+
+        if (!IsExpired(now))
+        {
+            return HandshakeStep.Continue;
+        }
+
+        return Fail(
+            ProtocolErrorCode.Timeout,
+            "The server handshake deadline expired while in state " + State + ".");
+    }
+
+    /// <summary>Closes the session exactly once.</summary>
+    /// <returns>
+    /// <see cref="HandshakeAction.None"/> always; a second call changes nothing
+    /// and preserves any error that closed the session first.
+    /// </returns>
+    public HandshakeStep Close()
+    {
+        if (State != ServerHandshakeState.Closed)
+        {
+            State = ServerHandshakeState.Closed;
+            Deadline = long.MaxValue;
+        }
+
+        return HandshakeStep.Continue;
+    }
+
+    /// <summary>Returns whether <paramref name="now"/> is at or past the current deadline.</summary>
+    /// <param name="now">Caller clock value.</param>
+    /// <returns><see langword="true"/> when the current wait has expired.</returns>
+    public bool IsExpired(long now)
+    {
+        return Deadline != long.MaxValue && now >= Deadline;
+    }
+
+    private bool ContainsCharacter(Guid characterId)
+    {
+        if (characterId == Guid.Empty)
+        {
+            return false;
+        }
+
+        Guid[] characters = _characters;
+        for (int i = 0; i < characters.Length; i++)
+        {
+            if (characters[i] == characterId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool TryAccept(long now, ServerHandshakeState expected, string operation, out HandshakeStep step)
+    {
+        if (State == ServerHandshakeState.Closed)
+        {
+            step = AlreadyClosed();
+            return false;
+        }
+
+        if (State != expected)
+        {
+            step = Fail(
+                ProtocolErrorCode.InvalidState,
+                operation + " is not valid while the server handshake is in state " + State
+                    + "; expected " + expected + ".");
+            return false;
+        }
+
+        if (IsExpired(now))
+        {
+            step = Fail(
+                ProtocolErrorCode.Timeout,
+                "The server handshake deadline expired while waiting for " + operation + ".");
+            return false;
+        }
+
+        step = default;
+        return true;
+    }
+
+    private HandshakeStep AlreadyClosed()
+    {
+        return new HandshakeStep(
+            HandshakeAction.Reject,
+            _error ?? new ProtocolError(ProtocolErrorCode.InvalidState, "The server handshake is already closed."));
+    }
+
+    private HandshakeStep Fail(ProtocolErrorCode code, string detail)
+    {
+        return Fail(new ProtocolError(code, detail));
+    }
+
+    private HandshakeStep Fail(ProtocolError error)
+    {
+        _error = error;
+        State = ServerHandshakeState.Closed;
+        Deadline = long.MaxValue;
+        return new HandshakeStep(HandshakeAction.Reject, error);
+    }
+}
