@@ -26,5 +26,5 @@ public sealed class SystemGraphCycleException : SystemGraphException
     }
 
     /// <summary>The systems on the cycle, in execution order.</summary>
-    public IReadOnlyCollection<Type> Cycle { get; }
+    public IReadOnlyList<Type> Cycle { get; }
 }

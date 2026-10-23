@@ -288,7 +288,11 @@ public sealed class ZoneStateTests
         Assert.Equal([1L, 2L, 3L], frames.Select(static frame => frame.Tick.Value).ToArray());
     }
 
-    /// <summary>A rejected append leaves the tick open, and AbortTick unwedges it without a frame.</summary>
+    /// <summary>
+    /// A rejected append leaves the tick open, and AbortTick unwedges it without a frame. The retained
+    /// frame ahead of the aborted tick is a later valid frame, so the abort only seals the baseline and
+    /// leaves it in place.
+    /// </summary>
     [Fact]
     public void A_rejected_append_is_recoverable_through_AbortTick()
     {
@@ -306,14 +310,18 @@ public sealed class ZoneStateTests
         zone.AbortTick();
 
         Assert.False(zone.IsTickOpen);
-        Assert.Equal(0, journal.Count);
+        Assert.Equal(1, journal.Count);
         Assert.Equal(0, zone.World.Changes.DirtyCount);
         Assert.Empty(zone.World.Changes.StructuralChanges.ToArray());
+        Assert.False(journal.TryGetSince(new Tick(3), out _));
+        Assert.True(journal.TryGetSince(new Tick(5), out var frames));
+        Assert.Empty(frames);
 
         zone.BeginTick(new Tick(6), ContentSnapshot.Empty);
         zone.EndTick();
-        Assert.Equal(1, journal.Count);
+        Assert.Equal(2, journal.Count);
         Assert.Equal(6, journal.Latest!.Value.Tick.Value);
+        Assert.False(journal.TryGetSince(new Tick(3), out _));
     }
 
     /// <summary>Aborting a tick invalidates every baseline a pre-abort consumer could have held.</summary>
@@ -369,6 +377,87 @@ public sealed class ZoneStateTests
         zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         zone.EndTick();
         Assert.Equal(1, zone.Journal.Count);
+    }
+
+    /// <summary>Aborting the very first tick, tick zero, still seals that tick in the journal.</summary>
+    [Fact]
+    public void AbortTick_on_tick_zero_invalidates_tick_zero()
+    {
+        var zone = NewZone(journalCapacity: 4);
+
+        zone.BeginTick(Tick.Zero, ContentSnapshot.Empty);
+        _ = zone.World.Create(Key);
+        zone.AbortTick();
+
+        Assert.Null(zone.Journal.Latest);
+        Assert.False(zone.Journal.TryGetSince(Tick.Zero, out var frames));
+        Assert.Empty(frames);
+
+        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
+        zone.EndTick();
+
+        Assert.True(zone.Journal.TryGetSince(new Tick(1), out frames));
+        Assert.Empty(frames);
+        Assert.False(zone.Journal.TryGetSince(Tick.Zero, out _));
+    }
+
+    /// <summary>Two aborts in a row keep the invalid bound at the later tick.</summary>
+    [Fact]
+    public void Two_consecutive_aborts_invalidate_through_the_later_tick()
+    {
+        var zone = NewZone(journalCapacity: 4);
+
+        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
+        zone.AbortTick();
+
+        zone.BeginTick(new Tick(2), ContentSnapshot.Empty);
+        _ = zone.World.Create(Key);
+        zone.AbortTick();
+
+        Assert.Null(zone.Journal.Latest);
+        Assert.False(zone.Journal.TryGetSince(new Tick(1), out _));
+        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
+        Assert.Throws<ArgumentException>(
+            () => zone.Journal.Append(new ReplicationFrame(new Tick(2), [], [])));
+
+        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
+        zone.EndTick();
+
+        Assert.True(zone.Journal.TryGetSince(new Tick(3), out var frames));
+        Assert.Empty(frames);
+        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
+    }
+
+    /// <summary>An abort drops an evicted ring too: the retained window cannot survive it.</summary>
+    [Fact]
+    public void AbortTick_after_ring_eviction_clears_the_retained_window()
+    {
+        var zone = NewZone(journalCapacity: 2);
+
+        for (var tick = 1; tick <= 3; tick++)
+        {
+            zone.BeginTick(new Tick(tick), ContentSnapshot.Empty);
+            zone.EndTick();
+        }
+
+        Assert.Equal(2, zone.Journal.Count);
+
+        zone.BeginTick(new Tick(4), ContentSnapshot.Empty);
+        zone.AbortTick();
+
+        Assert.Equal(0, zone.Journal.Count);
+        Assert.Null(zone.Journal.Latest);
+        Assert.False(zone.Journal.TryGetSince(new Tick(3), out _));
+        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
+        Assert.Throws<ArgumentException>(
+            () => zone.Journal.Append(new ReplicationFrame(new Tick(4), [], [])));
+
+        zone.BeginTick(new Tick(5), ContentSnapshot.Empty);
+        zone.EndTick();
+
+        Assert.True(zone.Journal.TryGetSince(new Tick(5), out var frames));
+        Assert.Empty(frames);
+        Assert.False(zone.Journal.TryGetSince(new Tick(4), out _));
     }
 
     /// <summary>The same zone, tick, and stream always produce the same sequence.</summary>

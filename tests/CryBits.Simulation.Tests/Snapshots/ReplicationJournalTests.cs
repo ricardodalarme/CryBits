@@ -391,4 +391,101 @@ public sealed class ReplicationJournalTests
 
         Assert.Equal(5, journal.Latest!.Value.Tick.Value);
     }
+
+    /// <summary>
+    /// A clear after an invalidation must not re-open the pre-abort baseline: the invalid bound and the
+    /// watermark together still refuse it.
+    /// </summary>
+    [Fact]
+    public void Clear_after_InvalidateThrough_does_not_reopen_a_pre_abort_baseline()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(Frame(1));
+
+        journal.InvalidateThrough(new Tick(2));
+        journal.Clear();
+
+        Assert.False(journal.TryGetSince(new Tick(0), out _));
+        Assert.False(journal.TryGetSince(new Tick(1), out _));
+        Assert.False(journal.TryGetSince(new Tick(2), out _));
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(2)));
+
+        journal.Append(Frame(3));
+
+        Assert.Equal(3, journal.Latest!.Value.Tick.Value);
+        Assert.False(journal.TryGetSince(new Tick(2), out _));
+    }
+
+    /// <summary>Invalidating tick zero on an empty journal seals it and refuses tick zero as an append.</summary>
+    [Fact]
+    public void InvalidateThrough_tick_zero_on_an_empty_journal_seals_tick_zero()
+    {
+        var journal = new ReplicationJournal(4);
+
+        journal.InvalidateThrough(Tick.Zero);
+
+        Assert.False(journal.TryGetSince(Tick.Zero, out var frames));
+        Assert.Empty(frames);
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(0)));
+
+        journal.Append(Frame(1));
+
+        Assert.Equal(1, journal.Latest!.Value.Tick.Value);
+        Assert.False(journal.TryGetSince(Tick.Zero, out _));
+    }
+
+    /// <summary>
+    /// An invalidation older than the retained window only moves the bounds; it must not discard later
+    /// frames that were already appended.
+    /// </summary>
+    [Fact]
+    public void InvalidateThrough_older_than_the_retained_window_keeps_later_frames()
+    {
+        var journal = new ReplicationJournal(4);
+        for (var tick = 10; tick <= 13; tick++)
+        {
+            journal.Append(Frame(tick));
+        }
+
+        journal.InvalidateThrough(new Tick(5));
+
+        Assert.Equal(4, journal.Count);
+        Assert.True(journal.TryGetSince(new Tick(9), out var frames));
+        Assert.Equal([10L, 11L, 12L, 13L], Ticks(frames));
+        Assert.False(journal.TryGetSince(new Tick(5), out _));
+
+        journal.Append(Frame(14));
+
+        Assert.True(journal.TryGetSince(new Tick(13), out frames));
+        Assert.Equal([14L], Ticks(frames));
+        Assert.False(journal.TryGetSince(new Tick(5), out _));
+    }
+
+    /// <summary>
+    /// Bounds are monotonic, but frame clearing is not idempotent: replaying an old invalidation keeps the
+    /// frames that followed it, while a new abort tick discards them.
+    /// </summary>
+    [Fact]
+    public void InvalidateThrough_repeated_tick_keeps_later_frames_but_bounds_stay_sealed()
+    {
+        var journal = new ReplicationJournal(4);
+
+        journal.InvalidateThrough(new Tick(6));
+        journal.Append(Frame(7));
+        journal.Append(Frame(8));
+
+        journal.InvalidateThrough(new Tick(6));
+
+        Assert.Equal(2, journal.Count);
+        Assert.True(journal.TryGetSince(new Tick(7), out var frames));
+        Assert.Equal([8L], Ticks(frames));
+        Assert.False(journal.TryGetSince(new Tick(6), out _));
+
+        journal.InvalidateThrough(new Tick(9));
+
+        Assert.Null(journal.Latest);
+        Assert.Equal(0, journal.Count);
+        Assert.False(journal.TryGetSince(new Tick(8), out _));
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(9)));
+    }
 }

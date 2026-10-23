@@ -129,16 +129,29 @@ public sealed class SystemSchedulerTests
         public void Execute(in SystemContext context) => ticks.Add(context.Tick.Tick.Value);
     }
 
-    /// <summary>Builds a graph over the scheduling test registry.</summary>
-    private static SystemGraph Build(params SystemDescriptor[] descriptors) =>
-        SystemGraph.Build(SchedulingTestKit.NewComponents(), descriptors);
+    /// <summary>The world every graph of one test is bound to.</summary>
+    private readonly World _world = SchedulingTestKit.NewWorld();
 
-    /// <summary>Runs one tick of a graph against a fresh world.</summary>
-    private static void Run(SystemGraph graph, long tick)
+    /// <summary>Builds a graph over the world this test owns.</summary>
+    private SystemGraph Build(params SystemDescriptor[] descriptors) =>
+        SystemGraph.Build(_world.Components, descriptors);
+
+    /// <summary>Runs one tick of a graph against the world it was built for.</summary>
+    private void Run(SystemGraph graph, long tick) =>
+        graph.Execute(SchedulingTestKit.NewContext(_world, tick));
+
+    /// <summary>Records the boundary callbacks of one execute.</summary>
+    private sealed class RecordingBoundary : ISystemPhaseBoundary
     {
-        var world = SchedulingTestKit.NewWorld();
-        var context = SchedulingTestKit.NewContext(world, tick);
-        graph.Execute(context);
+        /// <summary>The entering and completed callbacks, in invocation order.</summary>
+        internal List<string> Events { get; } = [];
+
+        /// <inheritdoc />
+        public void OnPhaseEntering(SystemPhase phase) => Events.Add($"enter:{phase}");
+
+        /// <inheritdoc />
+        public void OnPhaseCompleted(SystemPhase phase, in SystemContext context) =>
+            Events.Add($"complete:{phase}");
     }
 
     /// <summary>All seven phases run, once each, in the fixed phase order.</summary>
@@ -255,8 +268,7 @@ public sealed class SystemSchedulerTests
             SystemDescriptor.FromInstance(new XraySim(log)),
             SystemDescriptor.FromInstance(new TangoPersistence(log)));
 
-        var world = SchedulingTestKit.NewWorld();
-        var context = SchedulingTestKit.NewContext(world, 0);
+        var context = SchedulingTestKit.NewContext(_world, 0);
         graph.ExecutePhase(SystemPhase.Simulation, context);
 
         Assert.Equal([nameof(XraySim)], log);
@@ -270,7 +282,7 @@ public sealed class SystemSchedulerTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
         {
-            var context = SchedulingTestKit.NewContext(SchedulingTestKit.NewWorld(), 0);
+            var context = SchedulingTestKit.NewContext(_world, 0);
             graph.ExecutePhase((SystemPhase)42, context);
         });
     }
@@ -281,13 +293,102 @@ public sealed class SystemSchedulerTests
     {
         var probe = new ContextProbe();
         var graph = Build(SystemDescriptor.FromInstance(probe));
-        var world = SchedulingTestKit.NewWorld();
 
-        var context = SchedulingTestKit.NewContext(world, 9);
+        var context = SchedulingTestKit.NewContext(_world, 9);
         graph.Execute(context);
 
         Assert.Equal(9, probe.Tick);
-        Assert.Same(world, probe.World);
+        Assert.Same(_world, probe.World);
         Assert.Same(ContentSnapshot.Empty, probe.Content);
+    }
+
+    /// <summary>
+    /// The boundary is called once before and once after every phase, in the fixed phase order, including
+    /// phases with no systems.
+    /// </summary>
+    [Fact]
+    public void Execute_calls_the_boundary_once_per_phase_in_fixed_order()
+    {
+        var log = new List<string>();
+        var boundary = new RecordingBoundary();
+        var graph = SystemGraph.Build(
+            _world.Components,
+            [
+                SystemDescriptor.FromInstance(new ZuluIngress(log)),
+                SystemDescriptor.FromInstance(new XraySim(log)),
+                SystemDescriptor.FromInstance(new TangoPersistence(log)),
+            ],
+            boundary);
+
+        Run(graph, 0);
+
+        string[] expected =
+        [
+            "enter:Ingress",
+            "complete:Ingress",
+            "enter:PreSimulation",
+            "complete:PreSimulation",
+            "enter:Simulation",
+            "complete:Simulation",
+            "enter:PostSimulation",
+            "complete:PostSimulation",
+            "enter:GlobalDomain",
+            "complete:GlobalDomain",
+            "enter:Replication",
+            "complete:Replication",
+            "enter:Persistence",
+            "complete:Persistence",
+        ];
+
+        Assert.Equal(expected, boundary.Events);
+        Assert.Equal([nameof(ZuluIngress), nameof(XraySim), nameof(TangoPersistence)], log);
+    }
+
+    /// <summary>ExecutePhase calls the boundary for the requested phase only.</summary>
+    [Fact]
+    public void ExecutePhase_calls_the_boundary_for_that_phase_only()
+    {
+        var log = new List<string>();
+        var boundary = new RecordingBoundary();
+        var graph = SystemGraph.Build(
+            _world.Components,
+            [
+                SystemDescriptor.FromInstance(new ZuluIngress(log)),
+                SystemDescriptor.FromInstance(new XraySim(log)),
+                SystemDescriptor.FromInstance(new TangoPersistence(log)),
+            ],
+            boundary);
+
+        graph.ExecutePhase(SystemPhase.Simulation, SchedulingTestKit.NewContext(_world, 0));
+
+        Assert.Equal(["enter:Simulation", "complete:Simulation"], boundary.Events);
+        Assert.Equal([nameof(XraySim)], log);
+    }
+
+    /// <summary>A graph built for one world refuses another world's context.</summary>
+    [Fact]
+    public void Execute_rejects_a_context_from_another_world()
+    {
+        var graph = Build();
+        var otherWorld = SchedulingTestKit.NewWorld();
+
+        Assert.Throws<InvalidOperationException>(
+            () => graph.Execute(SchedulingTestKit.NewContext(otherWorld, 0)));
+
+        Assert.Throws<InvalidOperationException>(
+            () => graph.ExecutePhase(SystemPhase.Simulation, SchedulingTestKit.NewContext(otherWorld, 0)));
+    }
+
+    /// <summary>Running an empty graph is a no-op and never touches the world.</summary>
+    [Fact]
+    public void Execute_on_an_empty_graph_is_a_no_op()
+    {
+        var graph = Build();
+        var before = _world.Tick;
+
+        graph.Execute(SchedulingTestKit.NewContext(_world, 0));
+
+        Assert.Equal(before, _world.Tick);
+        Assert.Empty(graph.Systems);
     }
 }

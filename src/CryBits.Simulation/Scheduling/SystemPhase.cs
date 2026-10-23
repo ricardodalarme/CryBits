@@ -39,6 +39,12 @@ public enum SystemPhase
     /// <summary>
     /// Cross-zone aggregates and atomic multi-entity operations, such as parties and trades.
     /// </summary>
+    /// <remarks>
+    /// In a per-zone graph this phase is zone-bound: it can only see the zone's own world, so it handles
+    /// the zone-local part of a domain operation. The real cross-zone global domain is the
+    /// <c>WorldCoordinator</c> introduced by W7-D, which runs between zone simulation and replication and
+    /// is not part of any zone graph.
+    /// </remarks>
     GlobalDomain = 4,
 
     /// <summary>

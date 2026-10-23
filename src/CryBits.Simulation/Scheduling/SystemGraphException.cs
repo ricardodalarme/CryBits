@@ -52,6 +52,12 @@ public class SystemGraphException : InvalidOperationException
     /// <summary>The stable failure category.</summary>
     public SystemGraphErrorCode Code { get; }
 
-    /// <summary>The types involved in the failure, in a deterministic order.</summary>
-    public IReadOnlyCollection<Type> Participants { get; }
+    /// <summary>
+    /// The types involved in the failure, in a deterministic order.
+    /// </summary>
+    /// <remarks>
+    /// The collection is an ordered <see cref="IReadOnlyList{T}"/>, not a set: its positions are part of the
+    /// diagnostic contract (for a cycle, they are the execution order of the systems on the cycle).
+    /// </remarks>
+    public IReadOnlyList<Type> Participants { get; }
 }

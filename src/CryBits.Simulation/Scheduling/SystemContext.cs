@@ -35,6 +35,14 @@ public readonly ref struct SystemContext
     /// <param name="journal">The replication journal of the zone.</param>
     /// <param name="random">The deterministic random streams of the zone.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="tick"/> is a <see langword="default"/> instance: its rate is uninitialized or its
+    /// content revision is empty.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="random"/> does not belong to a zone, so the tick cannot derive deterministic
+    /// randomness.
+    /// </exception>
     public SystemContext(
         World world,
         ContentSnapshot content,
@@ -47,6 +55,15 @@ public readonly ref struct SystemContext
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(spatial);
         ArgumentNullException.ThrowIfNull(journal);
+
+        tick.ThrowIfInvalid();
+
+        if (random.Zone.IsEmpty)
+        {
+            throw new ArgumentException(
+                "The random streams must belong to a zone; an empty zone identity cannot seed a deterministic tick.",
+                nameof(random));
+        }
 
         World = world;
         Content = content;

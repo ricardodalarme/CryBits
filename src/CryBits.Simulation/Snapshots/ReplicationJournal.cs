@@ -218,7 +218,7 @@ public sealed class ReplicationJournal
     }
 
     /// <summary>
-    /// Discards every retained frame and refuses every baseline at or before the supplied tick.
+    /// Refuses every baseline at or before the supplied tick and discards the frames that tick supersedes.
     /// </summary>
     /// <param name="tick">The tick that was consumed without a frame and will never be replicated.</param>
     /// <remarks>
@@ -229,15 +229,25 @@ public sealed class ReplicationJournal
     /// arrive; otherwise the journal would silently report a stale consumer as in sync.
     /// </para>
     /// <para>
+    /// Bounds are monotonic: neither the invalid baseline nor the append watermark is ever lowered. Frame
+    /// clearing is not idempotent, though, and is scoped to the abort case: retained frames are discarded
+    /// only when <paramref name="tick"/> reaches or passes the newest retained tick. A repeated or older
+    /// invalidation, for example replaying the abort of a tick that already happened, only advances or
+    /// preserves the bounds and leaves later valid frames untouched.
+    /// </para>
+    /// <para>
     /// The append watermark also advances past <paramref name="tick"/>, so the discarded tick can never be
-    /// appended later. The operation is idempotent and monotonic: it never lowers either bound.
+    /// appended later.
     /// </para>
     /// </remarks>
     public void InvalidateThrough(Tick tick)
     {
-        Array.Clear(_frames, 0, _frames.Length);
-        _start = 0;
-        _count = 0;
+        if (_count > 0 && tick.Value >= _frames[PhysicalIndex(_count - 1)].Tick.Value)
+        {
+            Array.Clear(_frames, 0, _frames.Length);
+            _start = 0;
+            _count = 0;
+        }
 
         if (tick.Value > _invalidThrough)
         {

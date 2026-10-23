@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -57,5 +58,42 @@ public sealed class SystemContextTests
             world, ContentSnapshot.Empty, tick, null!, new ReplicationJournal(), random));
         Assert.Throws<ArgumentNullException>(() => new SystemContext(
             world, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), null!, random));
+    }
+
+    /// <summary>A default tick context cannot drive a deterministic tick, so it is rejected at construction.</summary>
+    [Fact]
+    public void The_context_rejects_a_default_tick_context()
+    {
+        var world = SchedulingTestKit.NewWorld();
+        var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
+
+        Assert.Throws<InvalidOperationException>(() => new SystemContext(
+            world,
+            ContentSnapshot.Empty,
+            default,
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(),
+            random));
+    }
+
+    /// <summary>Random streams that belong to no zone cannot seed a deterministic tick.</summary>
+    [Fact]
+    public void The_context_rejects_random_streams_without_a_zone()
+    {
+        var world = SchedulingTestKit.NewWorld();
+        var tick = new TickContext(
+            new Tick(3),
+            new TickRate(20),
+            SchedulingTestKit.Revision,
+            SchedulingTestKit.WorldSeed);
+        var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, ZoneId.Empty);
+
+        Assert.Throws<ArgumentException>(() => new SystemContext(
+            world,
+            ContentSnapshot.Empty,
+            tick,
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(),
+            random));
     }
 }

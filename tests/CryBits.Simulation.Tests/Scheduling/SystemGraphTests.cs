@@ -176,6 +176,110 @@ public sealed class SystemGraphTests
     {
     }
 
+    /// <summary>One container of the full-name tie-break test.</summary>
+    private static class AlphaContainer
+    {
+        /// <summary>A system whose simple name is shared with another container.</summary>
+        [System(Phase = SystemPhase.Simulation)]
+        internal sealed class SharedTie : NoOpSystem
+        {
+        }
+    }
+
+    /// <summary>The other container of the full-name tie-break test.</summary>
+    private static class ZuluContainer
+    {
+        /// <summary>A system whose simple name is shared with another container.</summary>
+        [System(Phase = SystemPhase.Simulation)]
+        internal sealed class SharedTie : NoOpSystem
+        {
+        }
+    }
+
+    /// <summary>A writer in a later phase that writes the same component as a simulation writer.</summary>
+    [System(Phase = SystemPhase.PostSimulation, Writes = [typeof(SchedulingPosition)])]
+    private sealed class PostPhaseWriter : NoOpSystem
+    {
+    }
+
+    /// <summary>A non-writer that sits between two writers and makes their path transitive.</summary>
+    [System(Phase = SystemPhase.Simulation, After = [typeof(AlphaWriter)])]
+    private sealed class NonWritingMiddle : NoOpSystem
+    {
+    }
+
+    /// <summary>The second writer of the transitive-path test.</summary>
+    [System(
+        Phase = SystemPhase.Simulation,
+        Writes = [typeof(SchedulingPosition)],
+        After = [typeof(NonWritingMiddle)])]
+    private sealed class TransitiveWriter : NoOpSystem
+    {
+    }
+
+    /// <summary>One half of a cycle built from Before edges only.</summary>
+    [System(Phase = SystemPhase.Simulation, Before = [typeof(BetaBeforeCycle)])]
+    private sealed class AlphaBeforeCycle : NoOpSystem
+    {
+    }
+
+    /// <summary>The other half of a cycle built from Before edges only.</summary>
+    [System(Phase = SystemPhase.Simulation, Before = [typeof(AlphaBeforeCycle)])]
+    private sealed class BetaBeforeCycle : NoOpSystem
+    {
+    }
+
+    /// <summary>The head of a cycle that mixes After and Before edges.</summary>
+    [System(
+        Phase = SystemPhase.Simulation,
+        After = [typeof(BetaMixedCycle)],
+        Before = [typeof(GammaMixedCycle)])]
+    private sealed class AlphaMixedCycle : NoOpSystem
+    {
+    }
+
+    /// <summary>The middle of a cycle that mixes After and Before edges.</summary>
+    [System(Phase = SystemPhase.Simulation, After = [typeof(GammaMixedCycle)])]
+    private sealed class BetaMixedCycle : NoOpSystem
+    {
+    }
+
+    /// <summary>The tail of a cycle that mixes After and Before edges.</summary>
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class GammaMixedCycle : NoOpSystem
+    {
+    }
+
+    /// <summary>A system that orders itself before itself.</summary>
+    [System(Phase = SystemPhase.Simulation, Before = [typeof(SelfBeforeOrdering)])]
+    private sealed class SelfBeforeOrdering : NoOpSystem
+    {
+    }
+
+    /// <summary>A system that orders itself against a target in an earlier phase.</summary>
+    [System(Phase = SystemPhase.Replication, After = [typeof(EarlierPhaseTarget)])]
+    private sealed class LaterPhaseOrderer : NoOpSystem
+    {
+    }
+
+    /// <summary>The earlier-phase target of the reverse cross-phase ordering test.</summary>
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class EarlierPhaseTarget : NoOpSystem
+    {
+    }
+
+    /// <summary>A reader of the health component, shaped like a combat system.</summary>
+    [System(Phase = SystemPhase.Simulation, Reads = [typeof(SchedulingHealth)])]
+    private sealed class CombatHazardSystem : NoOpSystem
+    {
+    }
+
+    /// <summary>A writer of the health component, shaped like a regeneration system.</summary>
+    [System(Phase = SystemPhase.Simulation, Writes = [typeof(SchedulingHealth)])]
+    private sealed class RegenHazardSystem : NoOpSystem
+    {
+    }
+
     /// <summary>Builds a graph over the scheduling test registry.</summary>
     private static SystemGraph Build(params SystemDescriptor[] descriptors) =>
         SystemGraph.Build(SchedulingTestKit.NewComponents(), descriptors);
@@ -404,5 +508,128 @@ public sealed class SystemGraphTests
             () => SystemGraph.Build(null!, []));
         Assert.Throws<ArgumentNullException>(
             () => SystemGraph.Build(SchedulingTestKit.NewComponents(), null!));
+    }
+
+    /// <summary>
+    /// Two systems with the same simple name are ordered by their full name, in either registration
+    /// order.
+    /// </summary>
+    [Fact]
+    public void The_tie_break_falls_back_to_the_full_name_for_equal_simple_names()
+    {
+        var ascending = Build(
+            SystemDescriptor.FromInstance(new AlphaContainer.SharedTie()),
+            SystemDescriptor.FromInstance(new ZuluContainer.SharedTie()));
+        var descending = Build(
+            SystemDescriptor.FromInstance(new ZuluContainer.SharedTie()),
+            SystemDescriptor.FromInstance(new AlphaContainer.SharedTie()));
+
+        Type[] expected = [typeof(AlphaContainer.SharedTie), typeof(ZuluContainer.SharedTie)];
+        Assert.Equal(expected, Plan(ascending));
+        Assert.Equal(expected, Plan(descending));
+    }
+
+    /// <summary>Two phases may write the same component; only same-phase writers need an ordering path.</summary>
+    [Fact]
+    public void The_same_component_written_in_two_phases_is_accepted()
+    {
+        var graph = Build(
+            SystemDescriptor.FromInstance(new PostPhaseWriter()),
+            SystemDescriptor.FromInstance(new AlphaWriter()));
+
+        Assert.Equal([typeof(AlphaWriter), typeof(PostPhaseWriter)], Plan(graph));
+    }
+
+    /// <summary>Two writers are ordered when a non-writer intermediary connects them transitively.</summary>
+    [Fact]
+    public void A_transitive_path_through_a_non_writer_orders_two_writers()
+    {
+        var graph = Build(
+            SystemDescriptor.FromInstance(new TransitiveWriter()),
+            SystemDescriptor.FromInstance(new NonWritingMiddle()),
+            SystemDescriptor.FromInstance(new AlphaWriter()));
+
+        Assert.Equal([typeof(AlphaWriter), typeof(NonWritingMiddle), typeof(TransitiveWriter)], Plan(graph));
+    }
+
+    /// <summary>A cycle can be formed by Before edges alone.</summary>
+    [Fact]
+    public void A_before_only_cycle_is_rejected()
+    {
+        var exception = Assert.Throws<SystemGraphCycleException>(
+            () => Build(
+                SystemDescriptor.FromInstance(new AlphaBeforeCycle()),
+                SystemDescriptor.FromInstance(new BetaBeforeCycle())));
+
+        Assert.Equal([typeof(AlphaBeforeCycle), typeof(BetaBeforeCycle)], exception.Cycle);
+    }
+
+    /// <summary>A cycle mixing After and Before edges is rejected with the systems in cycle order.</summary>
+    [Fact]
+    public void A_mixed_after_before_cycle_is_rejected()
+    {
+        var exception = Assert.Throws<SystemGraphCycleException>(
+            () => Build(
+                SystemDescriptor.FromInstance(new AlphaMixedCycle()),
+                SystemDescriptor.FromInstance(new BetaMixedCycle()),
+                SystemDescriptor.FromInstance(new GammaMixedCycle())));
+
+        Assert.Equal(
+            [typeof(AlphaMixedCycle), typeof(GammaMixedCycle), typeof(BetaMixedCycle)],
+            exception.Cycle);
+        Assert.Contains(
+            $"{nameof(AlphaMixedCycle)} -> {nameof(GammaMixedCycle)} -> {nameof(BetaMixedCycle)} -> {nameof(AlphaMixedCycle)}",
+            exception.Message,
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>A Before self-reference is the same failure as an After self-reference.</summary>
+    [Fact]
+    public void A_before_self_reference_is_rejected()
+    {
+        var exception = Assert.Throws<SystemGraphCycleException>(
+            () => Build(SystemDescriptor.FromInstance(new SelfBeforeOrdering())));
+
+        Assert.Equal([typeof(SelfBeforeOrdering)], exception.Cycle);
+    }
+
+    /// <summary>Ordering against a system of an earlier phase is rejected, not just a later one.</summary>
+    [Fact]
+    public void Cross_phase_ordering_is_rejected_in_the_earlier_direction()
+    {
+        var exception = Assert.Throws<SystemGraphException>(
+            () => Build(
+                SystemDescriptor.FromInstance(new LaterPhaseOrderer()),
+                SystemDescriptor.FromInstance(new EarlierPhaseTarget())));
+
+        Assert.Equal(SystemGraphErrorCode.CrossPhaseOrdering, exception.Code);
+        Assert.Equal(
+            [typeof(LaterPhaseOrderer), typeof(EarlierPhaseTarget)],
+            exception.Participants);
+    }
+
+    /// <summary>An unordered read-after-write pair is reported as a hazard but does not reject the graph.</summary>
+    [Fact]
+    public void An_unordered_read_after_write_pair_is_reported_as_a_hazard()
+    {
+        var graph = Build(
+            SystemDescriptor.FromInstance(new CombatHazardSystem()),
+            SystemDescriptor.FromInstance(new RegenHazardSystem()));
+
+        var hazard = Assert.Single(graph.ReadWriteHazards);
+        Assert.Equal(typeof(RegenHazardSystem), hazard.Writer);
+        Assert.Equal(typeof(CombatHazardSystem), hazard.Reader);
+        Assert.Equal(typeof(SchedulingHealth), hazard.Component);
+    }
+
+    /// <summary>The plan exposes its systems only read-only; a caller cannot append to it.</summary>
+    [Fact]
+    public void The_system_list_is_read_only()
+    {
+        var graph = Build(SystemDescriptor.FromInstance(new AlphaTie()));
+
+        var list = Assert.IsAssignableFrom<IList<SystemDescriptor>>(graph.Systems);
+        Assert.Throws<NotSupportedException>(
+            () => list.Add(SystemDescriptor.FromInstance(new ZuluTie())));
     }
 }

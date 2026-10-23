@@ -173,8 +173,10 @@ public sealed class ZoneState
     /// <exception cref="InvalidOperationException">No tick is in progress.</exception>
     /// <remarks>
     /// The frame is built from <see cref="World"/>'s current change set and appended before the set is
-    /// cleared, so a rejected append leaves the tick open and the changes intact for a retry. Systems
-    /// are not run here; the scheduler owns their execution.
+    /// cleared, so a rejected append leaves the tick open and the changes intact. A rejected append is not
+    /// recovered by retrying <see cref="EndTick"/> at the same tick, because the journal still rejects it;
+    /// <see cref="AbortTick"/> is the recovery path. Systems are not run here; the scheduler owns their
+    /// execution.
     /// </remarks>
     public void EndTick()
     {
@@ -204,6 +206,11 @@ public sealed class ZoneState
     /// The aborted tick's changes are not replicated and never will be, so the journal is invalidated
     /// through that tick: a consumer whose baseline is at or before it must receive a keyframe instead of
     /// an empty delta. That is why an abort also drops the previously retained frames.
+    /// </para>
+    /// <para>
+    /// The aborted tick must never be used as a snapshot, keyframe, join, or delta baseline. A host that
+    /// needs a baseline after a failed tick uses the next tick it will actually simulate and replicate;
+    /// the aborted tick is consumed time, not a usable replica state.
     /// </para>
     /// </remarks>
     public void AbortTick()

@@ -9,28 +9,37 @@ namespace CryBits.Simulation.Scheduling;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A graph is built once, at startup, and then executed once per tick. <see cref="Build"/> rejects every
-/// declaration that could produce a non-deterministic order: duplicate systems, unknown component types,
+/// A graph is built once, at startup, and then executed once per tick. <see cref="Build"/> rejects the
+/// declarations that would make the plan non-deterministic: duplicate systems, unknown component types,
 /// ordering constraints that cross a phase, cycles, and two writers of the same component without an
-/// ordering path between them.
+/// ordering path between them. A read-after-write pair without an ordering path is legal and is exposed
+/// through <see cref="ReadWriteHazards"/> rather than rejected; see <see cref="SystemHazard"/>.
 /// </para>
 /// <para>
 /// Phases always execute in the fixed order <see cref="SystemPhase.Ingress"/>,
 /// <see cref="SystemPhase.PreSimulation"/>, <see cref="SystemPhase.Simulation"/>,
 /// <see cref="SystemPhase.PostSimulation"/>, <see cref="SystemPhase.GlobalDomain"/>,
 /// <see cref="SystemPhase.Replication"/>, and <see cref="SystemPhase.Persistence"/>. Within a phase the
-/// plan runs in topological order, ties broken by system type name ordinal and then by declaration order.
+/// plan runs in topological order, ties broken by system type full name ordinal (which extends the simple
+/// name comparison when two containers declare the same simple name) and then by declaration order.
 /// The result is independent of the order descriptors were registered in.
+/// </para>
+/// <para>
+/// A graph is bound to the component registry it was built against. One graph belongs to one zone/world;
+/// its system instances must be stateless between ticks or owned per zone, because the same instance is
+/// shared by every tick of that graph and by no other graph. <see cref="Execute"/> and
+/// <see cref="ExecutePhase"/> reject a context whose world does not own that registry.
 /// </para>
 /// <para>
 /// Execution performs no reflection, no LINQ, and no allocation: the descriptors and cadences are resolved
 /// at build time and stored in arrays.
 /// </para>
 /// <para>
-/// TODO(W4-F): debug builds do not yet assert that a system only writes its declared components. The
-/// change set records masks per entity, not per system, so attribution needs the scheduler-owned flush
-/// points that W4-F introduces. Until then the graph enforces the contract declaratively and the assertion
-/// is deferred; add it here once systems run against a per-system write window.
+/// TODO(scheduler): debug builds do not assert yet that a system only writes its declared components.
+/// Undeclared-write detection is owned by the scheduler surface as a follow-up, because the world change
+/// set records masks per entity rather than per system and attribution needs per-system flush points.
+/// The begin/end seam for those flush points is <see cref="ISystemPhaseBoundary"/>; the mask comparison is
+/// deferred to that same follow-up rather than to another work package.
 /// </para>
 /// </remarks>
 public sealed class SystemGraph
@@ -46,17 +55,39 @@ public sealed class SystemGraph
         SystemPhase.Persistence,
     ];
 
+    private readonly ComponentRegistry _components;
     private readonly SystemPhasePlan[] _plans;
     private readonly ReadOnlyCollection<SystemDescriptor> _systems;
+    private readonly ReadOnlyCollection<SystemHazard> _hazards;
+    private readonly ISystemPhaseBoundary? _boundary;
 
-    private SystemGraph(SystemPhasePlan[] plans, SystemDescriptor[] planOrder)
+    private SystemGraph(
+        ComponentRegistry components,
+        SystemPhasePlan[] plans,
+        SystemDescriptor[] planOrder,
+        SystemHazard[] hazards,
+        ISystemPhaseBoundary? boundary)
     {
+        _components = components;
         _plans = plans;
         _systems = Array.AsReadOnly(planOrder);
+        _hazards = Array.AsReadOnly(hazards);
+        _boundary = boundary;
     }
 
     /// <summary>Every system in flat plan order: phase order, then each phase's validated plan order.</summary>
     public IReadOnlyList<SystemDescriptor> Systems => _systems;
+
+    /// <summary>
+    /// The read-after-write hazards of the plan, in deterministic order, for auditing only.
+    /// </summary>
+    /// <remarks>
+    /// Each entry names a writer and a reader of the same component in the same phase with no ordering path
+    /// between them. The graph does not reject those pairs and does not treat their execution order as an
+    /// error; the list exists so a host or a debug assertion can confirm the plan order is the intended one.
+    /// The order is stable: systems in plan order, each pair in plan order, each component in write order.
+    /// </remarks>
+    public IReadOnlyList<SystemHazard> ReadWriteHazards => _hazards;
 
     /// <summary>Validates a set of systems and produces their deterministic execution plan.</summary>
     /// <param name="components">The component registry the declared read and write types are resolved against.</param>
@@ -64,14 +95,21 @@ public sealed class SystemGraph
     /// The descriptors to schedule, in declaration order. Declaration order is only a final tie-break; it
     /// never overrides the phase order or the ordering constraints.
     /// </param>
-    /// <returns>The validated graph.</returns>
+    /// <param name="boundary">
+    /// The optional scheduler-owned seam invoked between phases. Without one, the graph runs the systems
+    /// back to back, which is only valid when no phase-boundary services are attached to the zone.
+    /// </param>
+    /// <returns>The validated graph, bound to <paramref name="components"/>.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The sequence contains a null descriptor.</exception>
     /// <exception cref="SystemGraphException">
     /// The declarations are invalid: duplicate systems, unknown component types, unknown ordering targets,
     /// cross-phase ordering, a cycle, or ambiguous writers.
     /// </exception>
-    public static SystemGraph Build(ComponentRegistry components, IEnumerable<SystemDescriptor> systems)
+    public static SystemGraph Build(
+        ComponentRegistry components,
+        IEnumerable<SystemDescriptor> systems,
+        ISystemPhaseBoundary? boundary = null)
     {
         ArgumentNullException.ThrowIfNull(components);
         ArgumentNullException.ThrowIfNull(systems);
@@ -81,6 +119,7 @@ public sealed class SystemGraph
 
         var plans = new SystemPhasePlan[PhaseOrder.Length];
         var flat = new List<SystemDescriptor>(declared.Count);
+        var hazards = new List<SystemHazard>();
 
         for (var phaseIndex = 0; phaseIndex < PhaseOrder.Length; phaseIndex++)
         {
@@ -90,7 +129,7 @@ public sealed class SystemGraph
             var adjacency = BuildAdjacency(nodes, indices, byType, phase);
 
             RejectCycles(nodes, adjacency, phase);
-            RejectAmbiguousWriters(nodes, adjacency, phase);
+            ValidatePairs(nodes, adjacency, phase, hazards);
 
             var ordered = TopologicalOrder(nodes, adjacency);
             plans[phaseIndex] = new SystemPhasePlan(ordered);
@@ -101,16 +140,31 @@ public sealed class SystemGraph
             }
         }
 
-        return new SystemGraph(plans, [.. flat]);
+        return new SystemGraph(components, plans, [.. flat], [.. hazards], boundary);
     }
 
     /// <summary>Runs every phase of one tick in the fixed phase order.</summary>
     /// <param name="context">The tick context shared by every system of the tick.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The context belongs to a world that does not own the component registry this graph was validated
+    /// against.
+    /// </exception>
+    /// <remarks>
+    /// The configured <see cref="ISystemPhaseBoundary"/>, when present, is called before and after every
+    /// phase. A graph built without a boundary runs the systems back to back; that is only valid when no
+    /// phase-boundary services are attached to the zone.
+    /// </remarks>
     public void Execute(in SystemContext context)
     {
+        ValidateContext(in context);
+
         for (var i = 0; i < _plans.Length; i++)
         {
+            var phase = PhaseOrder[i];
+
+            _boundary?.OnPhaseEntering(phase);
             _plans[i].Execute(in context);
+            _boundary?.OnPhaseCompleted(phase, in context);
         }
     }
 
@@ -118,10 +172,20 @@ public sealed class SystemGraph
     /// <param name="phase">The phase to run.</param>
     /// <param name="context">The tick context shared by every system of the tick.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="phase"/> is not a defined phase.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The context belongs to a world that does not own the component registry this graph was validated
+    /// against.
+    /// </exception>
     /// <remarks>
+    /// <para>
     /// Exposed for hosts that interleave phase work of their own, and for tests that pin one phase. Running
     /// a phase out of the fixed order is the caller's responsibility; <see cref="Execute"/> always uses the
     /// fixed order.
+    /// </para>
+    /// <para>
+    /// The configured <see cref="ISystemPhaseBoundary"/>, when present, is called for this phase only,
+    /// with the same entering/completed pairing <see cref="Execute"/> uses.
+    /// </para>
     /// </remarks>
     public void ExecutePhase(SystemPhase phase, in SystemContext context)
     {
@@ -131,7 +195,21 @@ public sealed class SystemGraph
             throw new ArgumentOutOfRangeException(nameof(phase), phase, "The phase is not a defined SystemPhase.");
         }
 
+        ValidateContext(in context);
+
+        _boundary?.OnPhaseEntering(phase);
         _plans[index].Execute(in context);
+        _boundary?.OnPhaseCompleted(phase, in context);
+    }
+
+    /// <summary>Rejects a context whose world does not own the registry this graph was built against.</summary>
+    private void ValidateContext(in SystemContext context)
+    {
+        if (!ReferenceEquals(context.World.Components, _components))
+        {
+            throw new InvalidOperationException(
+                "The system graph is bound to the component registry it was built against; one graph belongs to one zone/world. Build a separate graph for a different world.");
+        }
     }
 
     /// <summary>Copies the descriptor sequence and rejects nulls.</summary>
@@ -403,8 +481,20 @@ public sealed class SystemGraph
         return $"The ordering constraints of phase {phase} contain a cycle: {text.ToString()}.";
     }
 
-    /// <summary>Rejects two systems that write the same component without an ordering path between them.</summary>
-    private static void RejectAmbiguousWriters(SystemDescriptor[] nodes, bool[] adjacency, SystemPhase phase)
+    /// <summary>
+    /// Rejects two unordered writers of the same component and records the unordered read-after-write
+    /// pairs of the phase.
+    /// </summary>
+    /// <remarks>
+    /// The pair walk runs in plan-adjacent declaration order with <c>i</c> before <c>j</c>, so the recorded
+    /// hazards are deterministic for a given set of declarations. A write/write pair is still rejected
+    /// before any hazard is recorded for it, because the plan cannot exist.
+    /// </remarks>
+    private static void ValidatePairs(
+        SystemDescriptor[] nodes,
+        bool[] adjacency,
+        SystemPhase phase,
+        List<SystemHazard> hazards)
     {
         var n = nodes.Length;
         var reachable = Reachability(n, adjacency);
@@ -419,17 +509,42 @@ public sealed class SystemGraph
                 }
 
                 var shared = SharedWrite(nodes[i], nodes[j]);
-                if (shared is null)
+                if (shared is not null)
                 {
-                    continue;
+                    throw new SystemGraphException(
+                        SystemGraphErrorCode.AmbiguousWriter,
+                        $"The systems {Describe(nodes[i].SystemType)} and {Describe(nodes[j].SystemType)} both write {Describe(shared)} in phase {phase} without an ordering path between them.",
+                        [nodes[i].SystemType, nodes[j].SystemType, shared]);
                 }
 
-                throw new SystemGraphException(
-                    SystemGraphErrorCode.AmbiguousWriter,
-                    $"The systems {Describe(nodes[i].SystemType)} and {Describe(nodes[j].SystemType)} both write {Describe(shared)} in phase {phase} without an ordering path between them.",
-                    [nodes[i].SystemType, nodes[j].SystemType, shared]);
+                var forward = FirstWriteRead(nodes[i], nodes[j]);
+                if (forward is not null)
+                {
+                    hazards.Add(new SystemHazard(nodes[i].SystemType, nodes[j].SystemType, forward));
+                }
+
+                var backward = FirstWriteRead(nodes[j], nodes[i]);
+                if (backward is not null)
+                {
+                    hazards.Add(new SystemHazard(nodes[j].SystemType, nodes[i].SystemType, backward));
+                }
             }
         }
+    }
+
+    /// <summary>Finds a component the writer writes and the reader reads, in the writer's write order.</summary>
+    private static Type? FirstWriteRead(SystemDescriptor writer, SystemDescriptor reader)
+    {
+        for (var i = 0; i < writer.Writes.Count; i++)
+        {
+            var type = writer.Writes[i];
+            if (reader.Reads.Contains(type))
+            {
+                return type;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Computes the transitive closure of the constraint edges.</summary>
