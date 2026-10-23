@@ -1,0 +1,213 @@
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Simulation.Ecs;
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
+
+namespace CryBits.Simulation.Snapshots;
+
+/// <summary>
+/// One entity and the components that changed on it during a tick.
+/// </summary>
+/// <param name="Handle">The process-local handle of the changed entity.</param>
+/// <param name="ChangedComponents">The mask of component identities that changed.</param>
+public readonly record struct EntityChange(EntityHandle Handle, BitSet256 ChangedComponents);
+
+/// <summary>
+/// The immutable replication record of one simulated tick.
+/// </summary>
+/// <remarks>
+/// <see cref="Changes"/> holds at most one entry per entity, ascending by handle.
+/// <see cref="Structural"/> preserves the order in which spawns, despawns, and component membership
+/// changes were recorded. Both arrays are immutable, so a consumer can retain a frame without copying
+/// it and no consumer can mutate the journal through it.
+/// </remarks>
+/// <param name="Tick">The tick that produced the changes.</param>
+/// <param name="Changes">The coalesced component changes of the tick.</param>
+/// <param name="Structural">The structural changes of the tick, in recording order.</param>
+public readonly record struct ReplicationFrame(
+    Tick Tick,
+    ImmutableArray<EntityChange> Changes,
+    ImmutableArray<StructuralChange> Structural);
+
+/// <summary>
+/// A bounded, tick-ordered journal of replication frames.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The zone appends exactly one frame per tick after its systems run. Frames are retained in a ring
+/// of <see cref="Capacity"/> entries; when the ring is full the oldest frame is evicted, so a client
+/// whose baseline predates the retained window must receive a keyframe instead of a delta.
+/// </para>
+/// <para>
+/// Ticks are strictly increasing. Appending a tick that is already present, or one that is older than
+/// the latest frame, is rejected. Changes are coalesced per entity: a duplicate handle within a frame
+/// keeps only its latest component mask, and the surviving changes are ordered ascending by handle.
+/// Structural changes are preserved in recording order because their sequence is itself a fact.
+/// </para>
+/// <para>
+/// The journal is owned by one zone and is mutated only by the tick thread. The scratch state used
+/// for coalescing is reused across appends so that appending does not allocate beyond the immutable
+/// frame itself.
+/// </para>
+/// </remarks>
+public sealed class ReplicationJournal
+{
+    /// <summary>The default number of retained frames.</summary>
+    public const int DefaultCapacity = 256;
+
+    private readonly ReplicationFrame[] _frames;
+    private readonly List<EntityChange> _coalesceBuffer = [];
+    private readonly Dictionary<EntityHandle, int> _coalesceIndices = [];
+    private readonly IComparer<EntityChange> _handleOrder;
+
+    private int _start;
+    private int _count;
+
+    /// <summary>Initializes a journal with a fixed number of retained frames.</summary>
+    /// <param name="capacity">The number of frames to retain. Must be positive.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is not positive.</exception>
+    public ReplicationJournal(int capacity = DefaultCapacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+
+        _frames = new ReplicationFrame[capacity];
+        _handleOrder = Comparer<EntityChange>.Create(
+            static (left, right) => left.Handle.CompareTo(right.Handle));
+    }
+
+    /// <summary>The number of frames the journal can retain.</summary>
+    public int Capacity => _frames.Length;
+
+    /// <summary>The number of frames currently retained.</summary>
+    public int Count => _count;
+
+    /// <summary>The most recently appended frame, or <see langword="null"/> when the journal is empty.</summary>
+    public ReplicationFrame? Latest =>
+        _count == 0 ? null : _frames[PhysicalIndex(_count - 1)];
+
+    /// <summary>Appends the frame of a tick that is newer than every retained frame.</summary>
+    /// <param name="frame">The frame to append.</param>
+    /// <exception cref="ArgumentException">
+    /// The frame tick is already retained or precedes the latest retained tick.
+    /// </exception>
+    /// <remarks>
+    /// The stored frame is a normalized copy: changes are coalesced and sorted, and a default
+    /// <see cref="ImmutableArray{T}"/> is replaced by an empty one. The caller's arrays are never
+    /// retained or mutated.
+    /// </remarks>
+    public void Append(ReplicationFrame frame)
+    {
+        if (_count > 0 && Latest is { } latest && frame.Tick.Value <= latest.Tick.Value)
+        {
+            throw new ArgumentException(
+                $"The journal already retains tick {latest.Tick.Value}; {frame.Tick.Value} is not newer.",
+                nameof(frame));
+        }
+
+        var normalized = new ReplicationFrame(
+            frame.Tick,
+            CoalesceChanges(frame.Changes),
+            frame.Structural.IsDefault ? [] : frame.Structural);
+
+        if (_count == _frames.Length)
+        {
+            _frames[_start] = normalized;
+            _start = (_start + 1) % _frames.Length;
+            return;
+        }
+
+        _frames[PhysicalIndex(_count)] = normalized;
+        _count++;
+    }
+
+    /// <summary>Gets the contiguous frames that follow a baseline tick.</summary>
+    /// <param name="baseline">The last tick the consumer already has.</param>
+    /// <param name="frames">
+    /// The retained frames whose tick is greater than <paramref name="baseline"/>, in ascending tick
+    /// order. Empty when nothing follows the baseline.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when the journal can serve every frame after the baseline;
+    /// <see langword="false"/> when the baseline is ahead of the journal or older than the retained
+    /// window.
+    /// </returns>
+    /// <remarks>
+    /// A baseline immediately before the oldest retained tick is servable: the consumer is missing
+    /// exactly the frames the journal still holds. A baseline older than that leaves a gap that only a
+    /// keyframe can close.
+    /// </remarks>
+    public bool TryGetSince(Tick baseline, out ImmutableArray<ReplicationFrame> frames)
+    {
+        if (_count == 0)
+        {
+            frames = [];
+            return true;
+        }
+
+        var oldest = _frames[_start].Tick.Value;
+        var latest = _frames[PhysicalIndex(_count - 1)].Tick.Value;
+
+        if (baseline.Value > latest || baseline.Value < oldest - 1)
+        {
+            frames = [];
+            return false;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<ReplicationFrame>();
+        for (var i = 0; i < _count; i++)
+        {
+            var frame = _frames[PhysicalIndex(i)];
+            if (frame.Tick.Value > baseline.Value)
+            {
+                builder.Add(frame);
+            }
+        }
+
+        frames = builder.ToImmutable();
+        return true;
+    }
+
+    /// <summary>Removes every retained frame while keeping the capacity.</summary>
+    public void Clear()
+    {
+        Array.Clear(_frames, 0, _frames.Length);
+        _start = 0;
+        _count = 0;
+    }
+
+    /// <summary>
+    /// Builds the coalesced change array of a frame: one entry per entity, ascending by handle, with
+    /// the latest component mask for an entity that was reported more than once.
+    /// </summary>
+    private ImmutableArray<EntityChange> CoalesceChanges(ImmutableArray<EntityChange> changes)
+    {
+        if (changes.IsDefaultOrEmpty)
+        {
+            return [];
+        }
+
+        _coalesceBuffer.Clear();
+        _coalesceIndices.Clear();
+
+        for (var i = 0; i < changes.Length; i++)
+        {
+            var change = changes[i];
+            if (_coalesceIndices.TryGetValue(change.Handle, out var slot))
+            {
+                _coalesceBuffer[slot] = change;
+                continue;
+            }
+
+            _coalesceIndices.Add(change.Handle, _coalesceBuffer.Count);
+            _coalesceBuffer.Add(change);
+        }
+
+        _coalesceBuffer.Sort(_handleOrder);
+        return ImmutableArray.Create(CollectionsMarshal.AsSpan(_coalesceBuffer));
+    }
+
+    /// <summary>Maps a logical frame offset to its physical ring slot.</summary>
+    private int PhysicalIndex(int offset) => (_start + offset) % _frames.Length;
+}
