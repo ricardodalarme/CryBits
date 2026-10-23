@@ -1,0 +1,227 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Collections.Immutable;
+using CryBits.Content.Format.Bundles;
+using CryBits.Content.Format.Hashing;
+using CryBits.Content.Format.Serialization;
+using CryBits.Core.Hashing;
+
+namespace CryBits.Content.Tests.Format;
+
+/// <summary>Verifies the deterministic content bundle writer.</summary>
+public sealed class ContentBundleWriterTests
+{
+    /// <summary>Writing the same bundle twice produces identical bytes.</summary>
+    [Fact]
+    public void Write_repeated_calls_produce_identical_bytes()
+    {
+        var bundle = BundleTestData.CreateSample();
+
+        var first = ContentBundleWriter.Write(bundle);
+        var second = ContentBundleWriter.Write(bundle);
+
+        Assert.Equal(first, second);
+    }
+
+    /// <summary>The array, buffer writer, and stream overloads produce identical bytes.</summary>
+    [Fact]
+    public void Write_all_overloads_produce_identical_bytes()
+    {
+        var bundle = BundleTestData.CreateSample();
+
+        var fromArray = ContentBundleWriter.Write(bundle);
+
+        var buffer = new ArrayBufferWriter<byte>();
+        ContentBundleWriter.Write(bundle, buffer);
+
+        using var stream = new MemoryStream();
+        ContentBundleWriter.Write(bundle, stream);
+
+        Assert.Equal(fromArray, buffer.WrittenSpan.ToArray());
+        Assert.Equal(fromArray, stream.ToArray());
+    }
+
+    /// <summary>Sections are serialized in ascending id order regardless of how they are supplied.</summary>
+    [Fact]
+    public void Write_sorts_sections_by_id()
+    {
+        var bundle = new ContentBundle(
+            BundleTestData.Revision,
+            BundleTestData.SchemaHash,
+            ImmutableArray.Create(
+                new ContentSection(ContentSectionId.Metadata, 1, new byte[] { 7 }, false),
+                new ContentSection(ContentSectionId.Assets, 1, new byte[] { 1 }, false),
+                new ContentSection(ContentSectionId.Definitions, 1, new byte[] { 2 }, false)));
+
+        var bytes = ContentBundleWriter.Write(bundle);
+
+        Assert.Equal((ushort)ContentSectionId.Assets, BundleTestData.SectionId(bytes, 0));
+        Assert.Equal((ushort)ContentSectionId.Definitions, BundleTestData.SectionId(bytes, 1));
+        Assert.Equal((ushort)ContentSectionId.Metadata, BundleTestData.SectionId(bytes, 2));
+    }
+
+    /// <summary>A bundle cannot be built with two sections of the same id.</summary>
+    [Fact]
+    public void Write_rejects_duplicate_section_ids()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => new ContentBundle(
+            BundleTestData.Revision,
+            BundleTestData.SchemaHash,
+            ImmutableArray.Create(
+                new ContentSection(ContentSectionId.Maps, 1, new byte[] { 1 }, false),
+                new ContentSection(ContentSectionId.Maps, 2, new byte[] { 2 }, false))));
+
+        Assert.Contains("repeats content section id", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A payload above the format limit is rejected before any byte is written.</summary>
+    [Fact]
+    public void Write_rejects_payloads_above_the_format_limit()
+    {
+        var oversized = new byte[ContentBundleFormat.MaxSectionPayloadLength + 1];
+
+        var exception = Assert.Throws<ArgumentException>(() => new ContentBundle(
+            BundleTestData.Revision,
+            BundleTestData.SchemaHash,
+            ImmutableArray.Create(
+                new ContentSection(ContentSectionId.Assets, 1, oversized, false))));
+
+        Assert.Contains("maximum payload length", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A payload above 4 KiB is compressed at the fixed format level.</summary>
+    [Fact]
+    public void Write_compresses_sections_above_the_threshold()
+    {
+        var payload = BundleTestData.Pattern(ContentBundleFormat.CompressionThreshold + 1);
+
+        var bytes = ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, payload, false)));
+
+        Assert.Equal(ContentBundleFormat.SectionFlagCompressed, BundleTestData.SectionFlags(bytes, 0));
+        Assert.Equal((uint)payload.Length, BundleTestData.UncompressedLength(bytes, 0));
+        Assert.True(BundleTestData.CompressedLength(bytes, 0) < payload.Length);
+    }
+
+    /// <summary>A payload at the threshold is stored verbatim.</summary>
+    [Fact]
+    public void Write_stores_sections_at_the_threshold_uncompressed()
+    {
+        var payload = BundleTestData.Pattern(ContentBundleFormat.CompressionThreshold);
+
+        var bytes = ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, payload, false)));
+
+        Assert.Equal(0u, BundleTestData.SectionFlags(bytes, 0));
+        Assert.Equal((uint)payload.Length, BundleTestData.CompressedLength(bytes, 0));
+        Assert.Equal((uint)payload.Length, BundleTestData.UncompressedLength(bytes, 0));
+    }
+
+    /// <summary>An explicit compression request is honored below the threshold.</summary>
+    [Fact]
+    public void Write_honors_an_explicit_compression_request()
+    {
+        var bytes = ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, "tiny"u8.ToArray(), true)));
+
+        Assert.Equal(ContentBundleFormat.SectionFlagCompressed, BundleTestData.SectionFlags(bytes, 0));
+        Assert.Equal(4u, BundleTestData.UncompressedLength(bytes, 0));
+        Assert.NotEqual(4u, BundleTestData.CompressedLength(bytes, 0));
+    }
+
+    /// <summary>An empty payload is stored verbatim even when compression is requested.</summary>
+    [Fact]
+    public void Write_never_compresses_an_empty_payload()
+    {
+        var bytes = ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, ReadOnlyMemory<byte>.Empty, true)));
+
+        Assert.Equal(0u, BundleTestData.SectionFlags(bytes, 0));
+        Assert.Equal(0u, BundleTestData.CompressedLength(bytes, 0));
+    }
+
+    /// <summary>The header carries the format constants, the revision, the schema, and the table offset.</summary>
+    [Fact]
+    public void Write_emits_the_documented_header()
+    {
+        var bundle = BundleTestData.CreateSample();
+        var bytes = ContentBundleWriter.Write(bundle);
+
+        Assert.Equal(ContentBundleFormat.Magic, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
+        Assert.Equal(
+            ContentBundleFormat.CurrentVersion,
+            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)));
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(6)));
+        Assert.Equal(0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(58)));
+        Assert.Equal(
+            (uint)ContentBundleFormat.HeaderSize,
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(60)));
+        Assert.Equal(
+            (ushort)bundle.Sections.Length,
+            BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(56)));
+
+        var expectedSchema = new byte[ContentHash.Size];
+        bundle.SchemaHash.WriteTo(expectedSchema);
+        Assert.Equal(expectedSchema, bytes.AsSpan(8, ContentHash.Size).ToArray());
+
+        var expectedRevision = new byte[16];
+        bundle.Revision.Value.TryWriteBytes(expectedRevision, bigEndian: false, out _);
+        Assert.Equal(expectedRevision, bytes.AsSpan(40, 16).ToArray());
+    }
+
+    /// <summary>The footer seals the section table hashes with the Merkle root.</summary>
+    [Fact]
+    public void Write_emits_a_merkle_root_over_the_section_hashes()
+    {
+        var bytes = ContentBundleWriter.Write(BundleTestData.CreateSample());
+        var footer = BundleTestData.FooterStart(bytes);
+
+        var hashes = new byte[2 * ContentHash.Size];
+        BundleTestData.SectionHash(bytes, 0).CopyTo(hashes, 0);
+        BundleTestData.SectionHash(bytes, 1).CopyTo(hashes, ContentHash.Size);
+
+        var expectedRoot = new byte[ContentHash.Size];
+        ContentMerkle.ComputeDigest(hashes).WriteTo(expectedRoot);
+
+        Assert.Equal(expectedRoot, bytes.AsSpan(footer, ContentHash.Size).ToArray());
+        Assert.Equal(
+            ContentBundleFormat.Magic,
+            BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(footer + ContentHash.Size)));
+    }
+
+    /// <summary>A section hash covers the uncompressed payload, not the compressed bytes.</summary>
+    [Fact]
+    public void Write_hashes_the_uncompressed_payload()
+    {
+        var payload = BundleTestData.Pattern(5000);
+        var bytes = ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, payload, false)));
+
+        Assert.True(BundleTestData.CompressedLength(bytes, 0) < payload.Length);
+
+        var expected = new byte[ContentHash.Size];
+        ContentHash.From(payload).WriteTo(expected);
+        Assert.Equal(expected, BundleTestData.SectionHash(bytes, 0));
+    }
+
+    /// <summary>The bundle length is exactly header, table, payloads, and footer.</summary>
+    [Fact]
+    public void Write_does_not_emit_padding_or_trailing_bytes()
+    {
+        var bundle = BundleTestData.CreateSample();
+        var bytes = ContentBundleWriter.Write(bundle);
+
+        long expected = ContentBundleFormat.HeaderSize +
+            ((long)bundle.Sections.Length * ContentBundleFormat.SectionEntrySize) +
+            BundleTestData.CompressedLength(bytes, 0) +
+            BundleTestData.CompressedLength(bytes, 1) +
+            ContentBundleFormat.FooterSize;
+
+        Assert.Equal(expected, bytes.Length);
+    }
+}
