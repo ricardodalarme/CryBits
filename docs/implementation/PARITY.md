@@ -15,8 +15,8 @@ its target packages and current status.
 | Movement kernel | `MovementSystem` | W3-C | In review |
 | Pathfinding | `Pathfinder` | W3-D | In review |
 | ECS entity/component storage | `EntityRegistry`, `World` | W4-A..C | Blocked on W3-A |
-| Zone/spatial/replication journal | `ChunkGrid`, `InterestManager` | W4-D | In review |
-| System scheduling | `HostPipelineBuilder` list | W4-E | Blocked |
+| Zone/spatial/replication journal | `ChunkGrid`, `InterestManager` | W4-D | Merged |
+| System scheduling | `HostPipelineBuilder` list | W4-E | In progress |
 | Command/event buffers | `WorldEvents`, intents | W4-F | Blocked |
 | Combat, vitals, death, XP | `Simulation/Systems` | W4-G | Blocked |
 | Inventory, equipment, hotbar, shops | `Simulation/Systems` | W4-H | Blocked |
@@ -25,13 +25,13 @@ its target packages and current status.
 | Character snapshots | `CharacterService`/JSON blob | W4-K | Blocked |
 | Deterministic harness/replay | none | W4-L | Blocked |
 | Wire schema and messages | `MemoryPack` union tags | W5-A, W5-B | W5-A/W5-B merged |
-| Framing/versioning/handshake | `Transport`, `PacketDispatcher` | W5-C | In progress |
-| Snapshots/deltas/keyframes | `InterestManager`, broken keyframe | W5-D | Blocked on W5-C/W3-B |
+| Framing/versioning/handshake | `Transport`, `PacketDispatcher` | W5-C | Merged; W5-C2 hardening in progress |
+| Snapshots/deltas/keyframes | `InterestManager`, broken keyframe | W5-D | In progress |
 | Transport abstraction/loopback | `CryBits.Transport` | W5-E | In progress |
-| QUIC transport | LiteNetLib | W5-F | Blocked on W5-E |
+| QUIC transport | LiteNetLib | W5-F | In progress |
 | Durable models/contracts | linq2db entities | W6-A | In progress |
-| EF Core providers/migrations | `CheckExistence` | W6-B | In review |
-| Server composition/host | `Host`, `Server` | W7-A | Blocked |
+| EF Core providers/migrations | `CheckExistence` | W6-B | Merged; Docker gate before W7-H |
+| Server composition/host | `Host`, `Server` | W7-A | Blocked on W2-H/W5-F |
 | Sessions/auth/characters | static host services | W7-B, W7-C | Blocked |
 | Tick/ingress | `WorldHost.Tick` | W7-D | Blocked |
 | Interest/AOI | `InterestManager` | W7-E | Blocked |
