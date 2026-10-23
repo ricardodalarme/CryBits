@@ -9,11 +9,11 @@
 
   <PropertyGroup>
     <RootNamespace>CryBits.Server</RootNamespace>
-    <AssemblyName>CryBits.Server</AssemblyName>
+    <AssemblyName>CryBits.Legacy.Server</AssemblyName>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <OutputPath>../../Build/Server/</OutputPath>
+    <OutputPath>../../../Build/Server/</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,9 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Host/CryBits.Host.csproj" />
-    <ProjectReference Include="../CryBits.Definitions/CryBits.Definitions.csproj" />
-    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
-    <ProjectReference Include="../CryBits.Transport/CryBits.Transport.csproj" />
+    <ProjectReference Include="../CryBits.Host/CryBits.Legacy.Host.csproj" />
+    <ProjectReference Include="../CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Transport/CryBits.Legacy.Transport.csproj" />
   </ItemGroup>
 </Project>

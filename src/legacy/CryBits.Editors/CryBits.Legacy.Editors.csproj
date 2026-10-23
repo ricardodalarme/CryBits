@@ -9,12 +9,12 @@
 
   <PropertyGroup>
     <RootNamespace>CryBits.Editors</RootNamespace>
-    <AssemblyName>CryBits.Editors</AssemblyName>
+    <AssemblyName>CryBits.Legacy.Editors</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <OutputPath>../../Build/Client and Editors/</OutputPath>
+    <OutputPath>../../../Build/Client and Editors/</OutputPath>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -43,10 +43,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Definitions/CryBits.Definitions.csproj" />
-    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
-    <ProjectReference Include="../CryBits.Transport/CryBits.Transport.csproj" />
-    <ProjectReference Include="../CryBits.Client.Framework/CryBits.Client.Framework.csproj" />
+    <ProjectReference Include="../CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Transport/CryBits.Legacy.Transport.csproj" />
+    <ProjectReference Include="../CryBits.Client.Framework/CryBits.Legacy.Client.Framework.csproj" />
   </ItemGroup>
 
   <ItemGroup>

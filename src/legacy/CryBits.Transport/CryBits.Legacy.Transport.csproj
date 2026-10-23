@@ -3,11 +3,11 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <RootNamespace>CryBits.Transport</RootNamespace>
-    <AssemblyName>CryBits.Transport</AssemblyName>
+    <AssemblyName>CryBits.Legacy.Transport</AssemblyName>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <OutputPath>../../Build/Transport/</OutputPath>
+    <OutputPath>../../../Build/Transport/</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>

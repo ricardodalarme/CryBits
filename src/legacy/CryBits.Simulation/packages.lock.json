@@ -22,16 +22,16 @@
         "resolved": "1.21.4",
         "contentHash": "g14EsSS85yn0lHTi0J9ivqlZMf09A2iI51fmI+0KkzIzyCbWOBWPi5mdaY7YWmXprk12aYh9u/qfWHQUYthlwg=="
       },
-      "crybits.definitions": {
+      "crybits.legacy.definitions": {
         "type": "Project",
         "dependencies": {
           "MemoryPack": "[1.21.4, )"
         }
       },
-      "crybits.protocol": {
+      "crybits.legacy.protocol": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Definitions": "[1.0.0, )",
+          "CryBits.Legacy.Definitions": "[1.0.0, )",
           "MemoryPack": "[1.21.4, )"
         }
       }

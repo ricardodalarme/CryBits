@@ -3,11 +3,11 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <RootNamespace>CryBits.Simulation</RootNamespace>
-    <AssemblyName>CryBits.Simulation</AssemblyName>
+    <AssemblyName>CryBits.Legacy.Simulation</AssemblyName>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <OutputPath>../../Build/Simulation/</OutputPath>
+    <OutputPath>../../../Build/Simulation/</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,8 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Definitions/CryBits.Definitions.csproj" />
-    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
   </ItemGroup>
 
 </Project>

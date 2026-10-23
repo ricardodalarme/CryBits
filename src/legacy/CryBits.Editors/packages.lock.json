@@ -508,13 +508,13 @@
         "resolved": "0.94.1",
         "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
       },
-      "crybits.client.framework": {
+      "crybits.legacy.client.framework": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Definitions": "[1.0.0, )",
-          "CryBits.Persistence": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Transport": "[1.0.0, )",
+          "CryBits.Legacy.Definitions": "[1.0.0, )",
+          "CryBits.Legacy.Persistence": "[1.0.0, )",
+          "CryBits.Legacy.Protocol": "[1.0.0, )",
+          "CryBits.Legacy.Transport": "[1.0.0, )",
           "Iguina": "[1.1.8, )",
           "MemoryPack": "[1.21.4, )",
           "SFML.Audio": "[3.0.0, )",
@@ -522,29 +522,29 @@
           "SFML.Window": "[3.0.0, )"
         }
       },
-      "crybits.definitions": {
+      "crybits.legacy.definitions": {
         "type": "Project",
         "dependencies": {
           "MemoryPack": "[1.21.4, )"
         }
       },
-      "crybits.persistence": {
+      "crybits.legacy.persistence": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Definitions": "[1.0.0, )",
+          "CryBits.Legacy.Definitions": "[1.0.0, )",
           "Microsoft.Data.Sqlite": "[11.0.0-rc.2.26504.105, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
           "linq2db": "[6.5.0, )"
         }
       },
-      "crybits.protocol": {
+      "crybits.legacy.protocol": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Definitions": "[1.0.0, )",
+          "CryBits.Legacy.Definitions": "[1.0.0, )",
           "MemoryPack": "[1.21.4, )"
         }
       },
-      "crybits.transport": {
+      "crybits.legacy.transport": {
         "type": "Project",
         "dependencies": {
           "LiteNetLib": "[2.1.4, )"

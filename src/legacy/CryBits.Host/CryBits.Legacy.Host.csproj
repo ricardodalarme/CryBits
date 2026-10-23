@@ -5,7 +5,7 @@
     <Product>CryBits</Product>
     <AssemblyVersion>0.8.0</AssemblyVersion>
     <RootNamespace>CryBits.Host</RootNamespace>
-    <AssemblyName>CryBits.Host</AssemblyName>
+    <AssemblyName>CryBits.Legacy.Host</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,15 +16,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="CryBits.Server" />
-    <InternalsVisibleTo Include="CryBits.Client.Launcher" />
+    <InternalsVisibleTo Include="CryBits.Legacy.Server" />
+    <InternalsVisibleTo Include="CryBits.Legacy.Client.Launcher" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Definitions/CryBits.Definitions.csproj" />
-    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
-    <ProjectReference Include="../CryBits.Transport/CryBits.Transport.csproj" />
-    <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
-    <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
+    <ProjectReference Include="../CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Transport/CryBits.Legacy.Transport.csproj" />
+    <ProjectReference Include="../CryBits.Simulation/CryBits.Legacy.Simulation.csproj" />
+    <ProjectReference Include="../CryBits.Persistence/CryBits.Legacy.Persistence.csproj" />
   </ItemGroup>
 </Project>

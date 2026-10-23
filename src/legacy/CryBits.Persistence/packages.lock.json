@@ -81,7 +81,7 @@
           "SQLitePCLRaw.core": "3.0.5"
         }
       },
-      "crybits.definitions": {
+      "crybits.legacy.definitions": {
         "type": "Project",
         "dependencies": {
           "MemoryPack": "[1.21.4, )"

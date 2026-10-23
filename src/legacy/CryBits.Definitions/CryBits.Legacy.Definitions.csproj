@@ -3,11 +3,11 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <RootNamespace>CryBits.Definitions</RootNamespace>
-    <AssemblyName>CryBits.Definitions</AssemblyName>
+    <AssemblyName>CryBits.Legacy.Definitions</AssemblyName>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <OutputPath>../../Build/Definitions/</OutputPath>
+    <OutputPath>../../../Build/Definitions/</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>
