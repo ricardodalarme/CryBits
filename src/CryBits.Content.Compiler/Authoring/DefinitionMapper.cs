@@ -1,0 +1,522 @@
+using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+
+namespace CryBits.Content.Compiler.Authoring;
+
+/// <summary>
+/// Maps authoring DTOs to the immutable content definitions.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Mapping is the only place an authoring string becomes a typed value. Constructors of the content
+/// model still enforce their own invariants, so a value such as a negative potion duration is caught
+/// per entry and reported as an <c>content.compile.invalid-value</c> diagnostic instead of stopping
+/// the compile.
+/// </para>
+/// <para>
+/// A definition whose identity is missing or malformed is not produced, because the typed catalogs
+/// reject empty identities. Every other field is still read so one compile reports every problem.
+/// </para>
+/// </remarks>
+internal static class DefinitionMapper
+{
+    /// <summary>The definitions produced by one authoring document.</summary>
+    /// <param name="Classes">The mapped classes.</param>
+    /// <param name="Items">The mapped items.</param>
+    /// <param name="Npcs">The mapped NPCs.</param>
+    /// <param name="Shops">The mapped shops.</param>
+    /// <param name="Tilesets">The mapped tilesets.</param>
+    internal readonly record struct Definitions(
+        List<ClassDefinition> Classes,
+        List<ItemDefinition> Items,
+        List<NpcDefinition> Npcs,
+        List<ShopDefinition> Shops,
+        List<TilesetDefinition> Tilesets);
+
+    /// <summary>Maps one definition document.</summary>
+    /// <param name="relativePath">The root-relative document path.</param>
+    /// <param name="document">The parsed document.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns>The definitions the document produced.</returns>
+    internal static Definitions Map(
+        string relativePath,
+        DefinitionDocumentDto document,
+        CompileDiagnosticBag diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        var classes = new List<ClassDefinition>(document.Classes?.Count ?? 0);
+        var items = new List<ItemDefinition>(document.Items?.Count ?? 0);
+        var npcs = new List<NpcDefinition>(document.Npcs?.Count ?? 0);
+        var shops = new List<ShopDefinition>(document.Shops?.Count ?? 0);
+        var tilesets = new List<TilesetDefinition>(document.Tilesets?.Count ?? 0);
+
+        if (document.Classes is { } classDtos)
+        {
+            for (var i = 0; i < classDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"classes[{i}]"));
+                if (TryMap(source, diagnostics, () => MapClass(classDtos[i], source, diagnostics), out var mapped))
+                {
+                    classes.Add(mapped);
+                }
+            }
+        }
+
+        if (document.Items is { } itemDtos)
+        {
+            for (var i = 0; i < itemDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"items[{i}]"));
+                if (TryMap(source, diagnostics, () => MapItem(itemDtos[i], source, diagnostics), out var mapped))
+                {
+                    items.Add(mapped);
+                }
+            }
+        }
+
+        if (document.Npcs is { } npcDtos)
+        {
+            for (var i = 0; i < npcDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"npcs[{i}]"));
+                if (TryMap(source, diagnostics, () => MapNpc(npcDtos[i], source, diagnostics), out var mapped))
+                {
+                    npcs.Add(mapped);
+                }
+            }
+        }
+
+        if (document.Shops is { } shopDtos)
+        {
+            for (var i = 0; i < shopDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"shops[{i}]"));
+                if (TryMap(source, diagnostics, () => MapShop(shopDtos[i], source, diagnostics), out var mapped))
+                {
+                    shops.Add(mapped);
+                }
+            }
+        }
+
+        if (document.Tilesets is { } tilesetDtos)
+        {
+            for (var i = 0; i < tilesetDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"tilesets[{i}]"));
+                if (TryMap(source, diagnostics, () => MapTileset(tilesetDtos[i], source, diagnostics), out var mapped))
+                {
+                    tilesets.Add(mapped);
+                }
+            }
+        }
+
+        return new Definitions(classes, items, npcs, shops, tilesets);
+    }
+
+    private static ClassDefinition? MapClass(
+        ClassDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A class entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var female = AuthoringValues.OptionalGuid(diagnostics, dto.FemaleSprite, source, "femaleSprite");
+
+        return new ClassDefinition
+        {
+            Id = new ContentId<ClassDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Sprite = new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Sprite, source, "sprite")),
+            FemaleSprite = female is { } femaleValue ? new AssetId(femaleValue) : null,
+            AllowedGenders = AuthoringValues.Enum<Gender>(diagnostics, dto.AllowedGenders, source, "allowedGenders"),
+            BaseStats = new StatBlock(
+                AuthoringValues.Int(diagnostics, dto.BaseStats?.Strength, source, "baseStats.strength"),
+                AuthoringValues.Int(diagnostics, dto.BaseStats?.Endurance, source, "baseStats.endurance"),
+                AuthoringValues.Int(diagnostics, dto.BaseStats?.Intelligence, source, "baseStats.intelligence"),
+                AuthoringValues.Int(diagnostics, dto.BaseStats?.Agility, source, "baseStats.agility"),
+                AuthoringValues.Int(diagnostics, dto.BaseStats?.Will, source, "baseStats.will")),
+            BaseVitals = MapVitals(diagnostics, dto.BaseVitals, source, "baseVitals"),
+            StartingItems = MapStartingItems(diagnostics, dto.StartingItems, source),
+            StartMap = new MapId(AuthoringValues.RequiredGuid(diagnostics, dto.StartMap, source, "startMap")),
+            StartPosition = MapPosition(diagnostics, dto.StartPosition, source, "startPosition"),
+            StartDirection = AuthoringValues.Enum<Direction>(diagnostics, dto.StartDirection, source, "startDirection"),
+        };
+    }
+
+    private static ItemDefinition? MapItem(
+        ItemDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("An item entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var requiredClass = AuthoringValues.OptionalGuid(diagnostics, dto.RequiredClass, source, "requiredClass");
+
+        return new ItemDefinition
+        {
+            Id = new ContentId<ItemDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Icon = new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Icon, source, "icon")),
+            Kind = AuthoringValues.Enum<ItemKind>(diagnostics, dto.Kind, source, "kind"),
+            Stackable = AuthoringValues.Bool(diagnostics, dto.Stackable, source, "stackable"),
+            MaxStack = AuthoringValues.Int(diagnostics, dto.MaxStack, source, "maxStack"),
+            EquipSlot = AuthoringValues.OptionalEnum<EquipmentSlot>(
+                diagnostics,
+                dto.EquipSlot,
+                source,
+                "equipSlot"),
+            RequiredClass = requiredClass is { } classValue
+                ? new ContentId<ClassDefinition>(classValue)
+                : null,
+            Price = AuthoringValues.Int(diagnostics, dto.Price, source, "price"),
+            PotionExperience = dto.PotionExperience ?? 0,
+            Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
+            PotionEffects = MapPotionEffects(diagnostics, dto.PotionEffects, source),
+        };
+    }
+
+    private static NpcDefinition? MapNpc(
+        NpcDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("An NPC entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var shop = AuthoringValues.OptionalGuid(diagnostics, dto.Shop, source, "shop");
+
+        return new NpcDefinition
+        {
+            Id = new ContentId<NpcDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Sprite = new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Sprite, source, "sprite")),
+            Behavior = AuthoringValues.Enum<NpcBehavior>(diagnostics, dto.Behavior, source, "behavior"),
+            Stats = new StatBlock(
+                AuthoringValues.Int(diagnostics, dto.Stats?.Strength, source, "stats.strength"),
+                AuthoringValues.Int(diagnostics, dto.Stats?.Endurance, source, "stats.endurance"),
+                AuthoringValues.Int(diagnostics, dto.Stats?.Intelligence, source, "stats.intelligence"),
+                AuthoringValues.Int(diagnostics, dto.Stats?.Agility, source, "stats.agility"),
+                AuthoringValues.Int(diagnostics, dto.Stats?.Will, source, "stats.will")),
+            Vitals = MapVitals(diagnostics, dto.Vitals, source, "vitals"),
+            AggroRangeTiles = AuthoringValues.Int(diagnostics, dto.AggroRangeTiles, source, "aggroRangeTiles"),
+            MovementSpeed = AuthoringValues.Int(diagnostics, dto.MovementSpeed, source, "movementSpeed"),
+            ExperienceReward = dto.ExperienceReward ?? 0,
+            Drops = MapDrops(diagnostics, dto.Drops, source),
+            Dialogue = ToKey(AuthoringValues.OptionalText(dto.Dialogue)),
+            Shop = shop is { } shopValue ? new ContentId<ShopDefinition>(shopValue) : null,
+            RespawnSeconds = AuthoringValues.Int(diagnostics, dto.RespawnSeconds, source, "respawnSeconds"),
+        };
+    }
+
+    private static ShopDefinition? MapShop(
+        ShopDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A shop entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var items = new List<ShopItem>(dto.Items?.Count ?? 0);
+        if (dto.Items is { } itemDtos)
+        {
+            for (var i = 0; i < itemDtos.Count; i++)
+            {
+                var itemSource = CompileSources.Entry(source, FormattableString.Invariant($"items[{i}]"));
+                var entry = itemDtos[i];
+                items.Add(new ShopItem(
+                    new ContentId<ItemDefinition>(
+                        AuthoringValues.RequiredGuid(diagnostics, entry?.Item, itemSource, "item")),
+                    AuthoringValues.Int(diagnostics, entry?.BuyPrice, itemSource, "buyPrice"),
+                    AuthoringValues.Int(diagnostics, entry?.SellPrice, itemSource, "sellPrice")));
+            }
+        }
+
+        return new ShopDefinition
+        {
+            Id = new ContentId<ShopDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Items = [.. items],
+        };
+    }
+
+    private static TilesetDefinition? MapTileset(
+        TilesetDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A tileset entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var tiles = new List<TilesetTile>(dto.Tiles?.Count ?? 0);
+        if (dto.Tiles is { } tileDtos)
+        {
+            for (var i = 0; i < tileDtos.Count; i++)
+            {
+                var tileSource = CompileSources.Entry(source, FormattableString.Invariant($"tiles[{i}]"));
+                var tile = tileDtos[i];
+                tiles.Add(new TilesetTile(
+                    AuthoringValues.Int(diagnostics, tile?.Index, tileSource, "index"),
+                    AuthoringValues.Int(diagnostics, tile?.SourceX, tileSource, "sourceX"),
+                    AuthoringValues.Int(diagnostics, tile?.SourceY, tileSource, "sourceY"),
+                    AuthoringValues.Int(diagnostics, tile?.Width, tileSource, "width"),
+                    AuthoringValues.Int(diagnostics, tile?.Height, tileSource, "height"),
+                    AuthoringValues.Bool(diagnostics, tile?.Blocked, tileSource, "blocked"),
+                    MapTileFlags(diagnostics, tile?.Flags, tileSource)));
+            }
+        }
+
+        return new TilesetDefinition
+        {
+            Id = new ContentId<TilesetDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Texture = new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Texture, source, "texture")),
+            TileWidth = AuthoringValues.Int(diagnostics, dto.TileWidth, source, "tileWidth"),
+            TileHeight = AuthoringValues.Int(diagnostics, dto.TileHeight, source, "tileHeight"),
+            Tiles = [.. tiles],
+        };
+    }
+
+    private static Vitals MapVitals(
+        CompileDiagnosticBag diagnostics,
+        VitalsDto? dto,
+        string source,
+        string field)
+    {
+        return new Vitals(
+            AuthoringValues.Int(diagnostics, dto?.Hp, source, FormattableString.Invariant($"{field}.hp")),
+            AuthoringValues.Int(diagnostics, dto?.Mp, source, FormattableString.Invariant($"{field}.mp")),
+            AuthoringValues.Int(diagnostics, dto?.MaxHp, source, FormattableString.Invariant($"{field}.maxHp")),
+            AuthoringValues.Int(diagnostics, dto?.MaxMp, source, FormattableString.Invariant($"{field}.maxMp")));
+    }
+
+    private static TilePosition MapPosition(
+        CompileDiagnosticBag diagnostics,
+        PositionDto? dto,
+        string source,
+        string field)
+    {
+        return new TilePosition(
+            AuthoringValues.Int(diagnostics, dto?.X, source, FormattableString.Invariant($"{field}.x")),
+            AuthoringValues.Int(diagnostics, dto?.Y, source, FormattableString.Invariant($"{field}.y")));
+    }
+
+    private static LocalizationKey? ToKey(string? text) => text is null ? null : new LocalizationKey(text);
+
+    private static System.Collections.Immutable.ImmutableArray<ItemStackDefinition> MapStartingItems(
+        CompileDiagnosticBag diagnostics,
+        List<ItemStackDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var items = new ItemStackDefinition[dtos.Count];
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var itemSource = CompileSources.Entry(source, FormattableString.Invariant($"startingItems[{i}]"));
+            items[i] = new ItemStackDefinition(
+                new ContentId<ItemDefinition>(
+                    AuthoringValues.RequiredGuid(diagnostics, dtos[i]?.Item, itemSource, "item")),
+                AuthoringValues.Int(diagnostics, dtos[i]?.Amount, itemSource, "amount"));
+        }
+
+        return [.. items];
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<AttributeModifier> MapModifiers(
+        CompileDiagnosticBag diagnostics,
+        List<ModifierDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var modifiers = new AttributeModifier[dtos.Count];
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var modifierSource = CompileSources.Entry(source, FormattableString.Invariant($"modifiers[{i}]"));
+            modifiers[i] = new AttributeModifier(
+                AuthoringValues.Enum<AttributeKind>(
+                    diagnostics,
+                    dtos[i]?.Kind,
+                    modifierSource,
+                    "kind"),
+                AuthoringValues.Int(diagnostics, dtos[i]?.Amount, modifierSource, "amount"));
+        }
+
+        return [.. modifiers];
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<PotionEffect> MapPotionEffects(
+        CompileDiagnosticBag diagnostics,
+        List<PotionEffectDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var effects = new List<PotionEffect>(dtos.Count);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var effectSource = CompileSources.Entry(source, FormattableString.Invariant($"potionEffects[{i}]"));
+            effects.Add(new PotionEffect(
+                AuthoringValues.Enum<VitalKind>(diagnostics, dtos[i]?.Vital, effectSource, "vital"),
+                AuthoringValues.Int(diagnostics, dtos[i]?.Amount, effectSource, "amount"),
+                AuthoringValues.Int(diagnostics, dtos[i]?.DurationTicks, effectSource, "durationTicks")));
+        }
+
+        return [.. effects];
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<LootEntry> MapDrops(
+        CompileDiagnosticBag diagnostics,
+        List<LootEntryDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var drops = new LootEntry[dtos.Count];
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var dropSource = CompileSources.Entry(source, FormattableString.Invariant($"drops[{i}]"));
+            drops[i] = new LootEntry(
+                new ContentId<ItemDefinition>(
+                    AuthoringValues.RequiredGuid(diagnostics, dtos[i]?.Item, dropSource, "item")),
+                AuthoringValues.Int(diagnostics, dtos[i]?.ChancePerMille, dropSource, "chancePerMille"),
+                AuthoringValues.Int(diagnostics, dtos[i]?.MinAmount, dropSource, "minAmount"),
+                AuthoringValues.Int(diagnostics, dtos[i]?.MaxAmount, dropSource, "maxAmount"));
+        }
+
+        return [.. drops];
+    }
+
+    /// <summary>Parses the textual flags of a tileset tile.</summary>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="flags">The authored flag names, or <see langword="null"/> for none.</param>
+    /// <param name="source">The diagnostic source.</param>
+    /// <returns>The combined flags.</returns>
+    internal static TileFlags MapTileFlags(
+        CompileDiagnosticBag diagnostics,
+        List<string>? flags,
+        string source)
+    {
+        var result = TileFlags.None;
+        if (flags is null)
+        {
+            return result;
+        }
+
+        foreach (var name in flags)
+        {
+            if (AuthoringValues.TryParseEnum<TileFlags>(name, out var flag))
+            {
+                result |= flag;
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.UnknownEnum,
+                    FormattableString.Invariant($"The tile flag '{name}' is not defined by the content model."),
+                    source,
+                    FormattableString.Invariant(
+                        $"Use one of: {string.Join(", ", Enum.GetNames<TileFlags>())}."));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Runs one entry mapping and converts a constructor rejection into a diagnostic.</summary>
+    private static bool TryMap<T>(
+        string source,
+        CompileDiagnosticBag diagnostics,
+        Func<T?> map,
+        out T value)
+        where T : class
+    {
+        try
+        {
+            var mapped = map();
+            if (mapped is null)
+            {
+                value = null!;
+                return false;
+            }
+
+            value = mapped;
+            return true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The entry is not valid {typeof(T).Name} content: {exception.Message}"),
+                source,
+                "Correct the field named in the message and recompile.");
+            value = default!;
+            return false;
+        }
+    }
+}

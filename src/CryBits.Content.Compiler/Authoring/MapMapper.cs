@@ -1,0 +1,235 @@
+using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using System.Collections.Immutable;
+
+namespace CryBits.Content.Compiler.Authoring;
+
+/// <summary>
+/// Maps a map authoring document to the immutable map definition plus its authored chunks.
+/// </summary>
+/// <remarks>
+/// The definition's chunk manifest is filled by the map compiler after it encodes and hashes each
+/// chunk, so this mapper always leaves <see cref="MapDefinition.Chunks"/> empty. The authoring chunk
+/// DTOs travel with the draft because they are not part of the content model.
+/// </remarks>
+internal static class MapMapper
+{
+    /// <summary>A map definition and the authoring chunks that populate it.</summary>
+    /// <param name="Definition">The mapped definition with an empty chunk manifest.</param>
+    /// <param name="Chunks">The authored chunk DTOs in document order.</param>
+    /// <param name="RelativePath">The root-relative document path.</param>
+    internal sealed record MapDraft(
+        MapDefinition Definition,
+        ImmutableArray<ChunkDto> Chunks,
+        string RelativePath);
+
+    /// <summary>Maps one map document.</summary>
+    /// <param name="relativePath">The root-relative document path.</param>
+    /// <param name="document">The parsed document.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns>The draft, or <see langword="null"/> when the document has no usable identity.</returns>
+    internal static MapDraft? Map(
+        string relativePath,
+        MapDocumentDto document,
+        CompileDiagnosticBag diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        var source = CompileSources.Document(relativePath);
+        var id = AuthoringValues.RequiredGuid(diagnostics, document.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var definition = new MapDefinition
+        {
+            Id = new MapId(id),
+            Zone = new ZoneId(AuthoringValues.RequiredGuid(diagnostics, document.Zone, source, "zone")),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, document.Name, source, "name")),
+            Bounds = MapBounds(diagnostics, document.Bounds, source),
+            Environment = MapEnvironment(diagnostics, document.Environment, source),
+            AssetPalette = MapPalette(diagnostics, document.AssetPalette, source),
+            Spawns = MapSpawns(diagnostics, document.Spawns, source),
+            Npcs = MapNpcs(diagnostics, document.Npcs, source),
+            Warps = MapWarps(diagnostics, document.Warps, source),
+            Revision = AuthoringValues.Int(diagnostics, document.Revision, source, "revision"),
+        };
+
+        var chunks = document.Chunks is { Count: > 0 } chunkDtos
+            ? ImmutableArray.CreateRange(chunkDtos)
+            : [];
+
+        return new MapDraft(definition, chunks, relativePath);
+    }
+
+    /// <summary>Maps the optional asset palette of a map.</summary>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="palette">The authored palette.</param>
+    /// <param name="source">The diagnostic source.</param>
+    /// <returns>The palette, preserving index positions.</returns>
+    internal static ImmutableArray<AssetId> MapPalette(
+        CompileDiagnosticBag diagnostics,
+        List<string>? palette,
+        string source)
+    {
+        if (palette is null || palette.Count == 0)
+        {
+            return [];
+        }
+
+        var assets = new AssetId[palette.Count];
+        for (var i = 0; i < palette.Count; i++)
+        {
+            assets[i] = new AssetId(AuthoringValues.RequiredGuid(
+                diagnostics,
+                palette[i],
+                CompileSources.Entry(source, FormattableString.Invariant($"assetPalette[{i}]")),
+                "assetPalette"));
+        }
+
+        return [.. assets];
+    }
+
+    private static MapEnvironment MapEnvironment(
+        CompileDiagnosticBag diagnostics,
+        EnvironmentDto? dto,
+        string source)
+    {
+        var music = AuthoringValues.OptionalGuid(diagnostics, dto?.Music, source, "environment.music");
+        var fog = AuthoringValues.OptionalGuid(diagnostics, dto?.FogTexture, source, "environment.fogTexture");
+
+        return new MapEnvironment(
+            music is { } musicValue ? new AssetId(musicValue) : null,
+            AuthoringValues.Int(diagnostics, dto?.AmbientLight ?? 0, source, "environment.ambientLight"),
+            AuthoringValues.Enum<WeatherKind>(diagnostics, dto?.Weather ?? nameof(WeatherKind.None), source, "environment.weather"),
+            fog is { } fogValue ? new AssetId(fogValue) : null);
+    }
+
+    private static TileRect MapBounds(
+        CompileDiagnosticBag diagnostics,
+        RectDto? dto,
+        string source) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto?.X, source, "bounds.x"),
+            AuthoringValues.Int(diagnostics, dto?.Y, source, "bounds.y"),
+            AuthoringValues.Int(diagnostics, dto?.Width, source, "bounds.width"),
+            AuthoringValues.Int(diagnostics, dto?.Height, source, "bounds.height"));
+
+    private static ImmutableArray<SpawnPoint> MapSpawns(
+        CompileDiagnosticBag diagnostics,
+        List<SpawnDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var spawns = new SpawnPoint[dtos.Count];
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var spawnSource = CompileSources.Entry(source, FormattableString.Invariant($"spawns[{i}]"));
+            spawns[i] = MapSpawn(diagnostics, dtos[i], spawnSource);
+        }
+
+        return [.. spawns];
+    }
+
+    /// <summary>Maps one authored spawn point.</summary>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="dto">The authored spawn.</param>
+    /// <param name="source">The diagnostic source.</param>
+    /// <returns>The mapped spawn.</returns>
+    internal static SpawnPoint MapSpawn(CompileDiagnosticBag diagnostics, SpawnDto? dto, string source) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto?.Id, source, "id"),
+            MapPosition(diagnostics, dto?.Position, source, "position"),
+            AuthoringValues.Enum<Direction>(diagnostics, dto?.Facing, source, "facing"),
+            AuthoringValues.Enum<SpawnKind>(diagnostics, dto?.Kind, source, "kind"));
+
+    private static ImmutableArray<NpcPlacement> MapNpcs(
+        CompileDiagnosticBag diagnostics,
+        List<NpcPlacementDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var placements = new NpcPlacement[dtos.Count];
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var placementSource = CompileSources.Entry(source, FormattableString.Invariant($"npcs[{i}]"));
+            var dto = dtos[i];
+            try
+            {
+                placements[i] = new NpcPlacement(
+                    new ContentId<CryBits.Content.Definitions.NpcDefinition>(
+                        AuthoringValues.RequiredGuid(diagnostics, dto?.Npc, placementSource, "npc")),
+                    MapPosition(diagnostics, dto?.Position, placementSource, "position"),
+                    dto?.RespawnSeconds ?? NpcPlacement.InheritedRespawnSeconds);
+            }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The NPC placement is invalid: {exception.Message}"),
+                    placementSource,
+                    "Use -1 to inherit the definition's respawn delay or a non-negative override.");
+                placements[i] = new NpcPlacement(
+                    new ContentId<CryBits.Content.Definitions.NpcDefinition>(
+                        AuthoringValues.RequiredGuid(diagnostics, dto?.Npc, placementSource, "npc")),
+                    MapPosition(diagnostics, dto?.Position, placementSource, "position"));
+            }
+        }
+
+        return [.. placements];
+    }
+
+    private static ImmutableArray<WarpEdge> MapWarps(
+        CompileDiagnosticBag diagnostics,
+        List<WarpDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var warps = new WarpEdge[dtos.Count];
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var warpSource = CompileSources.Entry(source, FormattableString.Invariant($"warps[{i}]"));
+            var dto = dtos[i];
+            warps[i] = new WarpEdge(
+                MapPosition(diagnostics, dto?.From, warpSource, "from"),
+                new WarpTarget(
+                    new MapId(AuthoringValues.RequiredGuid(diagnostics, dto?.Target?.Map, warpSource, "target.map")),
+                    MapPosition(diagnostics, dto?.Target?.Position, warpSource, "target.position"),
+                    AuthoringValues.Enum<Direction>(diagnostics, dto?.Target?.Facing, warpSource, "target.facing")));
+        }
+
+        return [.. warps];
+    }
+
+    /// <summary>Maps an authored tile position.</summary>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="dto">The authored position.</param>
+    /// <param name="source">The diagnostic source.</param>
+    /// <param name="field">The field name.</param>
+    /// <returns>The tile position.</returns>
+    internal static TilePosition MapPosition(
+        CompileDiagnosticBag diagnostics,
+        PositionDto? dto,
+        string source,
+        string field) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto?.X, source, FormattableString.Invariant($"{field}.x")),
+            AuthoringValues.Int(diagnostics, dto?.Y, source, FormattableString.Invariant($"{field}.y")));
+}

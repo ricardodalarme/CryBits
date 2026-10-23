@@ -1,0 +1,139 @@
+using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Rules;
+
+namespace CryBits.Content.Compiler.Authoring;
+
+/// <summary>
+/// Maps the authoring rules document to the immutable game rules.
+/// </summary>
+/// <remarks>
+/// A missing or invalid rule group falls back to the corresponding
+/// <see cref="GameRules.Default"/> group and reports an error, so a compile can still describe every
+/// other problem. The fallback locale is authoring metadata for localization, not a rule tunable.
+/// </remarks>
+internal static class RulesMapper
+{
+    /// <summary>The rules and localization fallback produced by one document.</summary>
+    /// <param name="Rules">The mapped rule set.</param>
+    /// <param name="FallbackLocale">The fallback locale code.</param>
+    internal readonly record struct MappedRules(GameRules Rules, string FallbackLocale);
+
+    /// <summary>Maps the rules document.</summary>
+    /// <param name="relativePath">The root-relative document path.</param>
+    /// <param name="document">The parsed document.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns>The mapped rules.</returns>
+    internal static MappedRules Map(
+        string relativePath,
+        RulesDocumentDto document,
+        CompileDiagnosticBag diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        var source = CompileSources.Document(relativePath);
+        var fallback = AuthoringValues.OptionalText(document.FallbackLocale) ?? "en";
+
+        var rules = new GameRules(
+            MapGroup(diagnostics, "movement", source, document.Movement, MapMovement, GameRules.Default.Movement),
+            MapGroup(diagnostics, "combat", source, document.Combat, MapCombat, GameRules.Default.Combat),
+            MapGroup(diagnostics, "vitals", source, document.Vitals, MapVitals, GameRules.Default.Vitals),
+            MapGroup(diagnostics, "progression", source, document.Progression, MapProgression, GameRules.Default.Progression),
+            MapGroup(diagnostics, "loot", source, document.Loot, MapLoot, GameRules.Default.Loot),
+            MapGroup(diagnostics, "shops", source, document.Shops, MapShops, GameRules.Default.Shops));
+
+        return new MappedRules(rules, fallback);
+    }
+
+    /// <summary>Maps one rule group or reports why it could not be mapped.</summary>
+    private static T MapGroup<TDto, T>(
+        CompileDiagnosticBag diagnostics,
+        string group,
+        string source,
+        TDto? dto,
+        Func<TDto, string, CompileDiagnosticBag, T> map,
+        T fallback)
+        where TDto : class
+    {
+        var groupSource = CompileSources.Entry(source, group);
+        if (dto is null)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The rules document has no '{group}' group."),
+                groupSource,
+                FormattableString.Invariant($"Add the '{group}' group with every tunable."));
+            return fallback;
+        }
+
+        try
+        {
+            return map(dto, groupSource, diagnostics);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The '{group}' group is invalid: {exception.Message}"),
+                groupSource,
+                "Correct the tunable named in the message and recompile.");
+            return fallback;
+        }
+    }
+
+    private static MovementRules MapMovement(
+        MovementRulesDto dto,
+        string source,
+        CompileDiagnosticBag diagnostics) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto.WalkUnitsPerTick, source, "walkUnitsPerTick"),
+            AuthoringValues.Int(diagnostics, dto.RunUnitsPerTick, source, "runUnitsPerTick"),
+            AuthoringValues.Int(diagnostics, dto.DiagonalCostNumerator, source, "diagonalCostNumerator"),
+            AuthoringValues.Int(diagnostics, dto.DiagonalCostDenominator, source, "diagonalCostDenominator"));
+
+    private static CombatRules MapCombat(
+        CombatRulesDto dto,
+        string source,
+        CompileDiagnosticBag diagnostics) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto.BaseDamage, source, "baseDamage"),
+            AuthoringValues.Int(diagnostics, dto.DefenseScale, source, "defenseScale"),
+            AuthoringValues.Int(diagnostics, dto.CriticalChancePerMille, source, "criticalChancePerMille"),
+            AuthoringValues.Int(diagnostics, dto.CriticalMultiplierPerMille, source, "criticalMultiplierPerMille"),
+            AuthoringValues.Int(diagnostics, dto.AttackCooldownTicks, source, "attackCooldownTicks"),
+            AuthoringValues.Int(diagnostics, dto.AttackRangeTiles, source, "attackRangeTiles"));
+
+    private static VitalsRules MapVitals(
+        VitalsRulesDto dto,
+        string source,
+        CompileDiagnosticBag diagnostics) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto.RegenIntervalTicks, source, "regenIntervalTicks"),
+            AuthoringValues.Int(diagnostics, dto.HpPerRegen, source, "hpPerRegen"),
+            AuthoringValues.Int(diagnostics, dto.MpPerRegen, source, "mpPerRegen"));
+
+    private static ProgressionRules MapProgression(
+        ProgressionRulesDto dto,
+        string source,
+        CompileDiagnosticBag diagnostics) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto.BaseExperience, source, "baseExperience"),
+            AuthoringValues.Int(diagnostics, dto.ExperienceGrowthPerMille, source, "experienceGrowthPerMille"),
+            AuthoringValues.Int(diagnostics, dto.MaxLevel, source, "maxLevel"),
+            AuthoringValues.Int(diagnostics, dto.StatPointsPerLevel, source, "statPointsPerLevel"),
+            AuthoringValues.Int(diagnostics, dto.PartySharePercent, source, "partySharePercent"));
+
+    private static LootRules MapLoot(
+        LootRulesDto dto,
+        string source,
+        CompileDiagnosticBag diagnostics) =>
+        new(AuthoringValues.Int(diagnostics, dto.GlobalChanceMultiplierPerMille, source, "globalChanceMultiplierPerMille"));
+
+    private static ShopRules MapShops(
+        ShopRulesDto dto,
+        string source,
+        CompileDiagnosticBag diagnostics) =>
+        new(
+            AuthoringValues.Int(diagnostics, dto.BuyMultiplierPerMille, source, "buyMultiplierPerMille"),
+            AuthoringValues.Int(diagnostics, dto.SellMultiplierPerMille, source, "sellMultiplierPerMille"));
+}

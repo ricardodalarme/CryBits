@@ -1,0 +1,306 @@
+using CryBits.Content.Compiler.Assets;
+using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Core.Ids;
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+
+namespace CryBits.Content.Compiler.Authoring;
+
+/// <summary>
+/// Everything one authoring workspace contributes before assets and bundles are compiled.
+/// </summary>
+/// <param name="Classes">The mapped classes.</param>
+/// <param name="Items">The mapped items.</param>
+/// <param name="Npcs">The mapped NPCs.</param>
+/// <param name="Shops">The mapped shops.</param>
+/// <param name="Tilesets">The mapped tilesets.</param>
+/// <param name="Maps">The mapped map drafts.</param>
+/// <param name="Rules">The mapped game rules.</param>
+/// <param name="FallbackLocale">The localization fallback locale.</param>
+/// <param name="Localization">The mapped localization set.</param>
+/// <param name="TextCodepoints">The codepoints used by authored text.</param>
+/// <param name="UiDocuments">The canonical UI documents.</param>
+/// <param name="Assets">The asset requests in identity order.</param>
+internal sealed record LoadedAuthoring(
+    ImmutableArray<ClassDefinition> Classes,
+    ImmutableArray<ItemDefinition> Items,
+    ImmutableArray<NpcDefinition> Npcs,
+    ImmutableArray<ShopDefinition> Shops,
+    ImmutableArray<TilesetDefinition> Tilesets,
+    ImmutableArray<MapMapper.MapDraft> Maps,
+    GameRules Rules,
+    string FallbackLocale,
+    LocalizationSet Localization,
+    ImmutableArray<int> TextCodepoints,
+    ImmutableArray<UiDocumentLoader.UiDocument> UiDocuments,
+    ImmutableArray<AssetRequest> Assets);
+
+/// <summary>
+/// Reads the authoring workspace into immutable content fragments.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Files are enumerated per directory and sorted by ordinal path, so the mapping order — and therefore
+/// every diagnostic that names an entry — is identical on every platform. Files are never identified by
+/// path in content; the path only seeds diagnostics.
+/// </para>
+/// <para>
+/// A missing optional document produces an empty section. A malformed document produces a structured
+/// diagnostic and is skipped, so one bad file does not hide the rest of the workspace.
+/// </para>
+/// </remarks>
+internal static class AuthoringLoader
+{
+    /// <summary>The authoring subdirectories of the workspace layout.</summary>
+    internal const string DefinitionsDirectory = "definitions";
+
+    /// <summary>The directory of map documents.</summary>
+    internal const string MapsDirectory = "maps";
+
+    /// <summary>The directory of locale documents.</summary>
+    internal const string LocalizationDirectory = "localization";
+
+    /// <summary>The directory of HUD documents.</summary>
+    internal const string UiDirectory = "ui";
+
+    /// <summary>The rules document file name.</summary>
+    internal const string RulesFileName = "rules.json";
+
+    /// <summary>Loads one authoring workspace.</summary>
+    /// <param name="authoringRoot">The authoring root directory.</param>
+    /// <param name="assetRoot">The asset root directory.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns>The loaded workspace, or <see langword="null"/> when the root is unusable.</returns>
+    internal static LoadedAuthoring? Load(
+        string authoringRoot,
+        string assetRoot,
+        CompileDiagnosticBag diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(authoringRoot);
+        ArgumentNullException.ThrowIfNull(assetRoot);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        if (!Directory.Exists(authoringRoot))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.MissingRoot,
+                "The authoring root does not exist.",
+                CompileSources.Document(authoringRoot),
+                "Point the request at the directory that holds rules.json and the authoring folders.");
+            return null;
+        }
+
+        var rules = LoadRules(authoringRoot, diagnostics);
+        var classes = new List<ClassDefinition>();
+        var items = new List<ItemDefinition>();
+        var npcs = new List<NpcDefinition>();
+        var shops = new List<ShopDefinition>();
+        var tilesets = new List<TilesetDefinition>();
+
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, DefinitionsDirectory))
+        {
+            var relative = AuthoringPaths.Relative(authoringRoot, file);
+            var document = Read<DefinitionDocumentDto>(file, relative, AuthoringJsonContext.Default.DefinitionDocumentDto, diagnostics);
+            if (document is null)
+            {
+                continue;
+            }
+
+            var mapped = DefinitionMapper.Map(relative, document, diagnostics);
+            classes.AddRange(mapped.Classes);
+            items.AddRange(mapped.Items);
+            npcs.AddRange(mapped.Npcs);
+            shops.AddRange(mapped.Shops);
+            tilesets.AddRange(mapped.Tilesets);
+        }
+
+        var maps = new List<MapMapper.MapDraft>();
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, MapsDirectory))
+        {
+            var relative = AuthoringPaths.Relative(authoringRoot, file);
+            var document = Read<MapDocumentDto>(file, relative, AuthoringJsonContext.Default.MapDocumentDto, diagnostics);
+            if (document is null)
+            {
+                continue;
+            }
+
+            var mapped = MapMapper.Map(relative, document, diagnostics);
+            if (mapped is not null)
+            {
+                maps.Add(mapped);
+            }
+        }
+
+        var localization = LoadLocalization(
+            authoringRoot,
+            rules.FallbackLocale,
+            diagnostics,
+            out var textCodepoints);
+
+        var uiDocuments = new List<UiDocumentLoader.UiDocument>();
+        var uiIds = new HashSet<Guid>();
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, UiDirectory))
+        {
+            var relative = AuthoringPaths.Relative(authoringRoot, file);
+            var document = UiDocumentLoader.Load(
+                authoringRoot,
+                file,
+                relative,
+                textCodepoints,
+                diagnostics);
+            if (document is not { } loaded)
+            {
+                continue;
+            }
+
+            if (!uiIds.Add(loaded.Id))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.DuplicateId,
+                    FormattableString.Invariant($"The UI document identity '{loaded.Id:D}' is used twice."),
+                    CompileSources.Document(relative),
+                    "Give every UI document a unique identity.");
+                continue;
+            }
+
+            uiDocuments.Add(loaded);
+        }
+
+        uiDocuments.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+
+        var orderedCodepoints = new int[textCodepoints.Count];
+        textCodepoints.CopyTo(orderedCodepoints);
+        Array.Sort(orderedCodepoints);
+
+        return new LoadedAuthoring(
+            [.. classes],
+            [.. items],
+            [.. npcs],
+            [.. shops],
+            [.. tilesets],
+            [.. maps],
+            rules.Rules,
+            rules.FallbackLocale,
+            localization,
+            ImmutableArray.Create(orderedCodepoints),
+            [.. uiDocuments],
+            AssetManifestLoader.Load(authoringRoot, assetRoot, diagnostics));
+    }
+
+    /// <summary>Reads and maps the rules document.</summary>
+    private static RulesMapper.MappedRules LoadRules(
+        string authoringRoot,
+        CompileDiagnosticBag diagnostics)
+    {
+        var path = Path.Combine(authoringRoot, RulesFileName);
+        if (!File.Exists(path))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.MissingFile,
+                "The authoring root has no rules.json document.",
+                CompileSources.Document(RulesFileName),
+                "Add rules.json with the movement, combat, vitals, progression, loot, and shop tunables.");
+            return new RulesMapper.MappedRules(GameRules.Default, "en");
+        }
+
+        var document = Read<RulesDocumentDto>(
+            path,
+            RulesFileName,
+            AuthoringJsonContext.Default.RulesDocumentDto,
+            diagnostics);
+        return document is null
+            ? new RulesMapper.MappedRules(GameRules.Default, "en")
+            : RulesMapper.Map(RulesFileName, document, diagnostics);
+    }
+
+    /// <summary>Reads every localization document and maps the set.</summary>
+    private static LocalizationSet LoadLocalization(
+        string authoringRoot,
+        string fallbackLocale,
+        CompileDiagnosticBag diagnostics,
+        out HashSet<int> textCodepoints)
+    {
+        var documents = new List<(string Path, LocalizationDocumentDto Document)>();
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, LocalizationDirectory))
+        {
+            var relative = AuthoringPaths.Relative(authoringRoot, file);
+            var document = Read<LocalizationDocumentDto>(
+                file,
+                relative,
+                AuthoringJsonContext.Default.LocalizationDocumentDto,
+                diagnostics);
+            if (document is not null)
+            {
+                documents.Add((relative, document));
+            }
+        }
+
+        var mapped = LocalizationMapper.Map(documents, fallbackLocale, diagnostics);
+        textCodepoints = [];
+        foreach (var codepoint in mapped.Codepoints)
+        {
+            textCodepoints.Add(codepoint);
+        }
+
+        return mapped.Set;
+    }
+
+    /// <summary>Reads one JSON document, converting every failure into a diagnostic.</summary>
+    /// <typeparam name="T">The DTO type.</typeparam>
+    /// <param name="path">The absolute file path.</param>
+    /// <param name="relativePath">The root-relative path.</param>
+    /// <param name="typeInfo">The source-generated type metadata.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns>The parsed document, or <see langword="null"/> when it cannot be read.</returns>
+    private static T? Read<T>(
+        string path,
+        string relativePath,
+        JsonTypeInfo<T> typeInfo,
+        CompileDiagnosticBag diagnostics)
+        where T : class
+    {
+        var source = CompileSources.Document(relativePath);
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(path);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.ReadFailed,
+                FormattableString.Invariant($"The document cannot be read: {exception.Message}"),
+                source,
+                "Check the file permissions and recompile.");
+            return null;
+        }
+
+        try
+        {
+            var document = JsonSerializer.Deserialize(bytes, typeInfo);
+            if (document is null)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidDocument,
+                    "The document is the JSON literal null.",
+                    source,
+                    "Replace the document with a JSON object.");
+            }
+
+            return document;
+        }
+        catch (JsonException exception)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.MalformedJson,
+                FormattableString.Invariant($"The document is not valid JSON: {exception.Message}"),
+                source,
+                "Correct the JSON syntax and recompile.");
+            return null;
+        }
+    }
+}

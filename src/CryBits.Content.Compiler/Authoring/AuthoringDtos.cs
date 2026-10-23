@@ -1,0 +1,533 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace CryBits.Content.Compiler.Authoring;
+
+/// <summary>
+/// The authoring-only JSON shapes read by the content compiler.
+/// </summary>
+/// <remarks>
+/// <para>
+/// These types exist only in the compiler. They carry no behavior, no validation, and no identity of
+/// their own: every field is nullable so a missing or malformed value becomes a diagnostic instead of
+/// a deserialization exception. Mapping to the immutable content model is the only place a value is
+/// interpreted.
+/// </para>
+/// <para>
+/// Enum-like fields are strings rather than CLR enums so an unknown value produces a
+/// <c>content.compile.unknown-enum</c> diagnostic with the offending text, and so JSON never depends
+/// on a culture-specific name.
+/// </para>
+/// </remarks>
+internal sealed class DefinitionDocumentDto
+{
+    public List<ClassDto>? Classes { get; set; }
+
+    public List<ItemDto>? Items { get; set; }
+
+    public List<NpcDto>? Npcs { get; set; }
+
+    public List<ShopDto>? Shops { get; set; }
+
+    public List<TilesetDto>? Tilesets { get; set; }
+}
+
+internal sealed class ClassDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Sprite { get; set; }
+
+    public string? FemaleSprite { get; set; }
+
+    public string? AllowedGenders { get; set; }
+
+    public StatBlockDto? BaseStats { get; set; }
+
+    public VitalsDto? BaseVitals { get; set; }
+
+    public List<ItemStackDto>? StartingItems { get; set; }
+
+    public string? StartMap { get; set; }
+
+    public PositionDto? StartPosition { get; set; }
+
+    public string? StartDirection { get; set; }
+}
+
+internal sealed class ItemDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Kind { get; set; }
+
+    public bool? Stackable { get; set; }
+
+    public int? MaxStack { get; set; }
+
+    public string? EquipSlot { get; set; }
+
+    public string? RequiredClass { get; set; }
+
+    public int? Price { get; set; }
+
+    public long? PotionExperience { get; set; }
+
+    public List<ModifierDto>? Modifiers { get; set; }
+
+    public List<PotionEffectDto>? PotionEffects { get; set; }
+}
+
+internal sealed class NpcDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Sprite { get; set; }
+
+    public string? Behavior { get; set; }
+
+    public StatBlockDto? Stats { get; set; }
+
+    public VitalsDto? Vitals { get; set; }
+
+    public int? AggroRangeTiles { get; set; }
+
+    public int? MovementSpeed { get; set; }
+
+    public long? ExperienceReward { get; set; }
+
+    public List<LootEntryDto>? Drops { get; set; }
+
+    public string? Dialogue { get; set; }
+
+    public string? Shop { get; set; }
+
+    public int? RespawnSeconds { get; set; }
+}
+
+internal sealed class ShopDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public List<ShopItemDto>? Items { get; set; }
+}
+
+internal sealed class TilesetDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Texture { get; set; }
+
+    public int? TileWidth { get; set; }
+
+    public int? TileHeight { get; set; }
+
+    public List<TilesetTileDto>? Tiles { get; set; }
+}
+
+internal sealed class TilesetTileDto
+{
+    public int? Index { get; set; }
+
+    public int? SourceX { get; set; }
+
+    public int? SourceY { get; set; }
+
+    public int? Width { get; set; }
+
+    public int? Height { get; set; }
+
+    public bool? Blocked { get; set; }
+
+    public List<string>? Flags { get; set; }
+}
+
+internal sealed class StatBlockDto
+{
+    public int? Strength { get; set; }
+
+    public int? Endurance { get; set; }
+
+    public int? Intelligence { get; set; }
+
+    public int? Agility { get; set; }
+
+    public int? Will { get; set; }
+}
+
+internal sealed class VitalsDto
+{
+    public int? Hp { get; set; }
+
+    public int? Mp { get; set; }
+
+    public int? MaxHp { get; set; }
+
+    public int? MaxMp { get; set; }
+}
+
+internal sealed class PositionDto
+{
+    public int? X { get; set; }
+
+    public int? Y { get; set; }
+}
+
+internal sealed class RectDto
+{
+    public int? X { get; set; }
+
+    public int? Y { get; set; }
+
+    public int? Width { get; set; }
+
+    public int? Height { get; set; }
+}
+
+internal sealed class ItemStackDto
+{
+    public string? Item { get; set; }
+
+    public int? Amount { get; set; }
+}
+
+internal sealed class ModifierDto
+{
+    public string? Kind { get; set; }
+
+    public int? Amount { get; set; }
+}
+
+internal sealed class PotionEffectDto
+{
+    public string? Vital { get; set; }
+
+    public int? Amount { get; set; }
+
+    public int? DurationTicks { get; set; }
+}
+
+internal sealed class LootEntryDto
+{
+    public string? Item { get; set; }
+
+    public int? ChancePerMille { get; set; }
+
+    public int? MinAmount { get; set; }
+
+    public int? MaxAmount { get; set; }
+}
+
+internal sealed class ShopItemDto
+{
+    public string? Item { get; set; }
+
+    public int? BuyPrice { get; set; }
+
+    public int? SellPrice { get; set; }
+}
+
+internal sealed class MapDocumentDto
+{
+    public string? Id { get; set; }
+
+    public string? Zone { get; set; }
+
+    public string? Name { get; set; }
+
+    public RectDto? Bounds { get; set; }
+
+    public EnvironmentDto? Environment { get; set; }
+
+    public List<string>? AssetPalette { get; set; }
+
+    public List<SpawnDto>? Spawns { get; set; }
+
+    public List<NpcPlacementDto>? Npcs { get; set; }
+
+    public List<WarpDto>? Warps { get; set; }
+
+    public int? Revision { get; set; }
+
+    public List<ChunkDto>? Chunks { get; set; }
+}
+
+internal sealed class EnvironmentDto
+{
+    public string? Music { get; set; }
+
+    public int? AmbientLight { get; set; }
+
+    public string? Weather { get; set; }
+
+    public string? FogTexture { get; set; }
+}
+
+internal sealed class SpawnDto
+{
+    public int? Id { get; set; }
+
+    public PositionDto? Position { get; set; }
+
+    public string? Facing { get; set; }
+
+    public string? Kind { get; set; }
+}
+
+internal sealed class NpcPlacementDto
+{
+    public string? Npc { get; set; }
+
+    public PositionDto? Position { get; set; }
+
+    public int? RespawnSeconds { get; set; }
+}
+
+internal sealed class WarpDto
+{
+    public PositionDto? From { get; set; }
+
+    public WarpTargetDto? Target { get; set; }
+}
+
+internal sealed class WarpTargetDto
+{
+    public string? Map { get; set; }
+
+    public PositionDto? Position { get; set; }
+
+    public string? Facing { get; set; }
+}
+
+internal sealed class ChunkDto
+{
+    public int? X { get; set; }
+
+    public int? Y { get; set; }
+
+    public LayerDto? Ground { get; set; }
+
+    public LayerDto? Fringe { get; set; }
+
+    public CollisionDto? Collision { get; set; }
+
+    public List<AttributeDto>? Attributes { get; set; }
+}
+
+internal sealed class LayerDto
+{
+    public List<ushort>? AssetIndex { get; set; }
+
+    public List<byte>? SourceX { get; set; }
+
+    public List<byte>? SourceY { get; set; }
+
+    public List<string>? Flags { get; set; }
+}
+
+internal sealed class CollisionDto
+{
+    public List<PositionDto>? Blocked { get; set; }
+}
+
+internal sealed class AttributeDto
+{
+    public int? X { get; set; }
+
+    public int? Y { get; set; }
+
+    public bool? Blocked { get; set; }
+
+    public int? Light { get; set; }
+
+    public string? Trigger { get; set; }
+
+    public WarpTargetDto? Warp { get; set; }
+
+    public SpawnDto? Spawn { get; set; }
+}
+
+internal sealed class RulesDocumentDto
+{
+    public string? FallbackLocale { get; set; }
+
+    public MovementRulesDto? Movement { get; set; }
+
+    public CombatRulesDto? Combat { get; set; }
+
+    public VitalsRulesDto? Vitals { get; set; }
+
+    public ProgressionRulesDto? Progression { get; set; }
+
+    public LootRulesDto? Loot { get; set; }
+
+    public ShopRulesDto? Shops { get; set; }
+}
+
+internal sealed class MovementRulesDto
+{
+    public int? WalkUnitsPerTick { get; set; }
+
+    public int? RunUnitsPerTick { get; set; }
+
+    public int? DiagonalCostNumerator { get; set; }
+
+    public int? DiagonalCostDenominator { get; set; }
+}
+
+internal sealed class CombatRulesDto
+{
+    public int? BaseDamage { get; set; }
+
+    public int? DefenseScale { get; set; }
+
+    public int? CriticalChancePerMille { get; set; }
+
+    public int? CriticalMultiplierPerMille { get; set; }
+
+    public int? AttackCooldownTicks { get; set; }
+
+    public int? AttackRangeTiles { get; set; }
+}
+
+internal sealed class VitalsRulesDto
+{
+    public int? RegenIntervalTicks { get; set; }
+
+    public int? HpPerRegen { get; set; }
+
+    public int? MpPerRegen { get; set; }
+}
+
+internal sealed class ProgressionRulesDto
+{
+    public int? BaseExperience { get; set; }
+
+    public int? ExperienceGrowthPerMille { get; set; }
+
+    public int? MaxLevel { get; set; }
+
+    public int? StatPointsPerLevel { get; set; }
+
+    public int? PartySharePercent { get; set; }
+}
+
+internal sealed class LootRulesDto
+{
+    public int? GlobalChanceMultiplierPerMille { get; set; }
+}
+
+internal sealed class ShopRulesDto
+{
+    public int? BuyMultiplierPerMille { get; set; }
+
+    public int? SellMultiplierPerMille { get; set; }
+}
+
+internal sealed class LocalizationDocumentDto
+{
+    public string? Locale { get; set; }
+
+    public Dictionary<string, string>? Entries { get; set; }
+}
+
+internal sealed class AssetManifestDocumentDto
+{
+    public List<AssetDto>? Assets { get; set; }
+}
+
+internal sealed class AssetDto
+{
+    public string? Id { get; set; }
+
+    public string? Kind { get; set; }
+
+    public string? Path { get; set; }
+
+    public int? PivotX { get; set; }
+
+    public int? PivotY { get; set; }
+
+    public List<FrameDto>? Frames { get; set; }
+
+    public FontDto? Font { get; set; }
+
+    public AudioDto? Audio { get; set; }
+}
+
+internal sealed class FrameDto
+{
+    public int? X { get; set; }
+
+    public int? Y { get; set; }
+
+    public int? Width { get; set; }
+
+    public int? Height { get; set; }
+
+    public int? DurationTicks { get; set; }
+}
+
+internal sealed class FontDto
+{
+    public List<int>? Sizes { get; set; }
+
+    public List<string>? Ranges { get; set; }
+
+    public List<string>? Codepoints { get; set; }
+}
+
+internal sealed class AudioDto
+{
+    public int? SampleRate { get; set; }
+
+    public int? Channels { get; set; }
+
+    public long? DurationMs { get; set; }
+
+    public long? LoopStart { get; set; }
+
+    public long? LoopEnd { get; set; }
+}
+
+/// <summary>
+/// Source-generated JSON metadata for every authoring document.
+/// </summary>
+/// <remarks>
+/// Generation is metadata-based and uses camelCase names, no comments, no trailing commas, and
+/// case-sensitive property matching. Deserialization never depends on the current culture.
+/// </remarks>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = false,
+    PropertyNameCaseInsensitive = false,
+    GenerationMode = JsonSourceGenerationMode.Metadata)]
+[JsonSerializable(typeof(DefinitionDocumentDto))]
+[JsonSerializable(typeof(MapDocumentDto))]
+[JsonSerializable(typeof(RulesDocumentDto))]
+[JsonSerializable(typeof(LocalizationDocumentDto))]
+[JsonSerializable(typeof(AssetManifestDocumentDto))]
+internal sealed partial class AuthoringJsonContext : JsonSerializerContext;
