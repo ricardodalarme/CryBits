@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using CryBits.Protocol.Schema.Model;
@@ -5,17 +6,27 @@ using CryBits.Protocol.Schema.Model;
 namespace CryBits.CodeGen.Generation;
 
 /// <summary>
-/// Emits the deterministic C# protocol surface: stable ids, the schema hash, and
-/// the payload types.
+/// Emits the deterministic C# protocol source: payload types, codecs, stable ids,
+/// dispatch table, and the schema hash.
 /// </summary>
 internal sealed class ProtocolEmitter
 {
     private readonly ProtocolModel _model;
+    private readonly WireTypes _wireTypes;
+    private readonly Dictionary<string, ProtocolEnum> _enums;
     private readonly SourceBuilder _source = new SourceBuilder();
+    private int _counter;
 
     private ProtocolEmitter(ProtocolModel model)
     {
         _model = model;
+        _enums = new Dictionary<string, ProtocolEnum>(StringComparer.Ordinal);
+        for (int i = 0; i < model.Enums.Count; i++)
+        {
+            _enums.Add(model.Enums[i].Name, model.Enums[i]);
+        }
+
+        _wireTypes = new WireTypes(_enums);
     }
 
     /// <summary>Emits the complete protocol source for a model.</summary>
@@ -29,10 +40,13 @@ internal sealed class ProtocolEmitter
     private string Write()
     {
         WriteHeader();
+        WriteExceptions();
         WriteMessageIds();
         WriteSchemaHash();
         WriteEnums();
         WriteMessages();
+        WriteWireHelpers();
+        WriteRegistry();
         return _source.ToString();
     }
 
@@ -44,9 +58,52 @@ internal sealed class ProtocolEmitter
         _source.Line("#nullable enable");
         _source.Blank();
         _source.Line("using System;");
+        _source.Line("using System.Buffers;");
+        _source.Line("using System.Buffers.Binary;");
+        _source.Line("using System.Globalization;");
+        _source.Line("using System.Text;");
         _source.Line("using CryBits.Core.Hashing;");
         _source.Blank();
         _source.Line("namespace CryBits.Protocol.Messages;");
+        _source.Blank();
+    }
+
+    private void WriteExceptions()
+    {
+        _source.Line("/// <summary>Thrown when a protocol payload cannot be decoded.</summary>");
+        _source.Line("public sealed class ProtocolDecodeException : FormatException");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("/// <summary>Initializes a new decoding failure.</summary>");
+        _source.Line("/// <param name=\"message\">Description of the malformed payload.</param>");
+        _source.Line("public ProtocolDecodeException(string message)");
+        _source.Line("    : base(message)");
+        _source.Line("{");
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("/// <summary>Initializes a new decoding failure with an underlying cause.</summary>");
+        _source.Line("/// <param name=\"message\">Description of the malformed payload.</param>");
+        _source.Line("/// <param name=\"innerException\">Underlying failure.</param>");
+        _source.Line("public ProtocolDecodeException(string message, Exception innerException)");
+        _source.Line("    : base(message, innerException)");
+        _source.Line("{");
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("/// <summary>Thrown when a value cannot be represented on the wire.</summary>");
+        _source.Line("public sealed class ProtocolEncodeException : InvalidOperationException");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("/// <summary>Initializes a new encoding failure.</summary>");
+        _source.Line("/// <param name=\"message\">Description of the unencodable value.</param>");
+        _source.Line("public ProtocolEncodeException(string message)");
+        _source.Line("    : base(message)");
+        _source.Line("{");
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
         _source.Blank();
     }
 
@@ -113,6 +170,58 @@ internal sealed class ProtocolEmitter
 
         _source.Outdent();
         _source.Line("}");
+        _source.Blank();
+
+        _source.Line("/// <summary>Wire validation for <see cref=\"" + declaration.Name + "\"/>.</summary>");
+        _source.Line("internal static class " + declaration.WireTypeName);
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("/// <summary>Returns whether a value is declared by the schema.</summary>");
+        _source.Line("/// <param name=\"value\">Value to test.</param>");
+        _source.Line("/// <returns><see langword=\"true\"/> when the schema declares the value.</returns>");
+        _source.Line("internal static bool IsDefined(" + declaration.Name + " value)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("switch (value)");
+        _source.Line("{");
+        _source.Indent();
+        for (int i = 0; i < declaration.Members.Count; i++)
+        {
+            ProtocolEnumMember member = declaration.Members[i];
+            _source.Line("case (" + declaration.Name + ")" + Format(member.Value) + ":");
+        }
+
+        if (declaration.Members.Count > 0)
+        {
+            _source.Indent();
+            _source.Line("return true;");
+            _source.Outdent();
+        }
+
+        _source.Line("default:");
+        _source.Indent();
+        _source.Line("return false;");
+        _source.Outdent();
+        _source.Outdent();
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("/// <summary>Throws when a value is not declared by the schema.</summary>");
+        _source.Line("/// <param name=\"value\">Value to test.</param>");
+        _source.Line("internal static void EnsureDefined(" + declaration.Name + " value)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("if (!IsDefined(value))");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"" + declaration.Name + " value \" + ((" + declaration.UnderlyingType + ")value).ToString(CultureInfo.InvariantCulture) + \" is not declared by the schema\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
     }
 
     private void WriteMessages()
@@ -142,12 +251,15 @@ internal sealed class ProtocolEmitter
         if (message.Fields.Count > 0)
         {
             WriteConstructor(message);
+            _source.Blank();
         }
-        else
-        {
-            _source.Outdent();
-            _source.Line("}");
-        }
+
+        WriteWriteTo(message);
+        _source.Blank();
+        WriteReadFrom(message);
+
+        _source.Outdent();
+        _source.Line("}");
     }
 
     private void WriteConstructor(ProtocolMessage message)
@@ -175,6 +287,715 @@ internal sealed class ProtocolEmitter
             _source.Line(IdentifierNaming.Escape(field.PropertyName) + " = " + field.ParameterName + ";");
         }
 
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void WriteWriteTo(ProtocolMessage message)
+    {
+        _source.Line("/// <summary>Writes this payload in ascending field id order.</summary>");
+        _source.Line("/// <param name=\"writer\">Destination buffer writer.</param>");
+        _source.Line("/// <exception cref=\"ProtocolEncodeException\">A value cannot be represented on the wire.</exception>");
+        _source.Line("public void WriteTo(IBufferWriter<byte> writer)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("if (writer is null)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ArgumentNullException(nameof(writer));");
+        _source.Outdent();
+        _source.Line("}");
+
+        _counter = 0;
+        for (int i = 0; i < message.Fields.Count; i++)
+        {
+            ProtocolField field = message.Fields[i];
+            if (i == 0)
+            {
+                _source.Blank();
+            }
+
+            EmitWriteValue(field.Type, IdentifierNaming.Escape(field.PropertyName));
+        }
+
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void WriteReadFrom(ProtocolMessage message)
+    {
+        _source.Line("/// <summary>Reads a payload written by <see cref=\"" + message.Name + ".WriteTo\"/>.</summary>");
+        _source.Line("/// <param name=\"payload\">Payload bytes; must not contain unconsumed bytes.</param>");
+        _source.Line("/// <returns>The decoded payload.</returns>");
+        _source.Line("/// <exception cref=\"ProtocolDecodeException\">The payload is truncated or malformed.</exception>");
+        _source.Line("public static " + message.Name + " ReadFrom(ReadOnlySpan<byte> payload)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("ReadOnlySpan<byte> cursor = payload;");
+
+        _counter = 0;
+        var arguments = new List<string>(message.Fields.Count);
+        for (int i = 0; i < message.Fields.Count; i++)
+        {
+            ProtocolField field = message.Fields[i];
+            string value = EmitReadValue(field.Type);
+            arguments.Add(value);
+        }
+
+        if (message.Fields.Count > 0)
+        {
+            _source.Blank();
+        }
+
+        _source.Line("if (cursor.Length != 0)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"" + message.Name + " payload has \" + cursor.Length.ToString(CultureInfo.InvariantCulture) + \" unconsumed byte(s)\");");
+        _source.Outdent();
+        _source.Line("}");
+
+        if (message.Fields.Count > 0)
+        {
+            _source.Blank();
+            _source.Line("return new " + message.Name + "(" + string.Join(", ", arguments) + ");");
+        }
+        else
+        {
+            _source.Blank();
+            _source.Line("return default;");
+        }
+
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void EmitWriteValue(TypeReference type, string expression)
+    {
+        switch (type)
+        {
+            case PrimitiveTypeReference primitive:
+                EmitWritePrimitive(primitive.Primitive, expression);
+                return;
+
+            case NamedTypeReference named:
+                EmitWriteEnum(named.Name, expression);
+                return;
+
+            case FixedStringTypeReference fixedString:
+                _source.Line("ProtocolWire.WriteFixedString(writer, " + expression + ", " + Format(fixedString.Length) + ");");
+                return;
+
+            case ContentIdTypeReference:
+            case AssetIdTypeReference:
+                _source.Line("ProtocolWire.WriteGuid(writer, " + expression + ");");
+                return;
+
+            case OptionalTypeReference optional:
+                EmitWriteOptional(optional, expression);
+                return;
+
+            case ArrayTypeReference array:
+                EmitWriteArray(array, expression);
+                return;
+        }
+    }
+
+    private void EmitWritePrimitive(PrimitiveKind primitive, string expression)
+    {
+        switch (primitive)
+        {
+            case PrimitiveKind.U8:
+                _source.Line("ProtocolWire.WriteU8(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.U16:
+                _source.Line("ProtocolWire.WriteU16(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.U32:
+                _source.Line("ProtocolWire.WriteU32(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.U64:
+                _source.Line("ProtocolWire.WriteU64(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.I8:
+                _source.Line("ProtocolWire.WriteI8(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.I16:
+                _source.Line("ProtocolWire.WriteI16(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.I32:
+                _source.Line("ProtocolWire.WriteI32(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.I64:
+                _source.Line("ProtocolWire.WriteI64(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.Bool:
+                _source.Line("ProtocolWire.WriteU8(writer, (byte)(" + expression + " ? 1 : 0));");
+                break;
+            case PrimitiveKind.String:
+                _source.Line("ProtocolWire.WriteString(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.Bytes:
+                _source.Line("ProtocolWire.WriteBytes(writer, " + expression + ");");
+                break;
+            case PrimitiveKind.Uuid:
+                _source.Line("ProtocolWire.WriteGuid(writer, " + expression + ");");
+                break;
+        }
+    }
+
+    private void EmitWriteEnum(string name, string expression)
+    {
+        ProtocolEnum declaration = _enums[name];
+        _source.Line(declaration.WireTypeName + ".EnsureDefined(" + expression + ");");
+        _source.Line("ProtocolWire." + declaration.WriteMethod + "(writer, (" + declaration.UnderlyingType + ")" + expression + ");");
+    }
+
+    private void EmitWriteOptional(OptionalTypeReference optional, string expression)
+    {
+        string local = NextLocal("o");
+        _source.Line("if (" + expression + " is { } " + local + ")");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("ProtocolWire.WriteU8(writer, 1);");
+        EmitWriteValue(optional.Element, local);
+        _source.Outdent();
+        _source.Line("}");
+        _source.Line("else");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("ProtocolWire.WriteU8(writer, 0);");
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void EmitWriteArray(ArrayTypeReference array, string expression)
+    {
+        string index = NextLocal("i");
+        _source.Line("if (" + expression + " is null)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"Array field cannot be null\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("if (" + expression + ".Length != " + Format(array.Length) + ")");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"Array field must contain exactly " + Format(array.Length) + " element(s)\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("for (int " + index + " = 0; " + index + " < " + Format(array.Length) + "; " + index + "++)");
+        _source.Line("{");
+        _source.Indent();
+        EmitWriteValue(array.Element, expression + "[" + index + "]");
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private string EmitReadValue(TypeReference type)
+    {
+        switch (type)
+        {
+            case PrimitiveTypeReference primitive:
+                return EmitReadPrimitive(primitive.Primitive);
+
+            case NamedTypeReference named:
+                return EmitReadEnum(named.Name);
+
+            case FixedStringTypeReference fixedString:
+                return Declare("string", "ProtocolWire.ReadFixedString(ref cursor, " + Format(fixedString.Length) + ")");
+
+            case ContentIdTypeReference:
+            case AssetIdTypeReference:
+                return Declare("Guid", "ProtocolWire.ReadGuid(ref cursor)");
+
+            case OptionalTypeReference optional:
+                return EmitReadOptional(optional);
+
+            case ArrayTypeReference array:
+                return EmitReadArray(array);
+
+            default:
+                throw new InvalidOperationException("Unsupported wire type.");
+        }
+    }
+
+    private string EmitReadPrimitive(PrimitiveKind primitive)
+    {
+        switch (primitive)
+        {
+            case PrimitiveKind.U8:
+                return Declare("byte", "ProtocolWire.ReadU8(ref cursor)");
+            case PrimitiveKind.U16:
+                return Declare("ushort", "ProtocolWire.ReadU16(ref cursor)");
+            case PrimitiveKind.U32:
+                return Declare("uint", "ProtocolWire.ReadU32(ref cursor)");
+            case PrimitiveKind.U64:
+                return Declare("ulong", "ProtocolWire.ReadU64(ref cursor)");
+            case PrimitiveKind.I8:
+                return Declare("sbyte", "ProtocolWire.ReadI8(ref cursor)");
+            case PrimitiveKind.I16:
+                return Declare("short", "ProtocolWire.ReadI16(ref cursor)");
+            case PrimitiveKind.I32:
+                return Declare("int", "ProtocolWire.ReadI32(ref cursor)");
+            case PrimitiveKind.I64:
+                return Declare("long", "ProtocolWire.ReadI64(ref cursor)");
+            case PrimitiveKind.Bool:
+                return Declare("bool", "ProtocolWire.ReadBool(ref cursor)");
+            case PrimitiveKind.String:
+                return Declare("string", "ProtocolWire.ReadString(ref cursor)");
+            case PrimitiveKind.Bytes:
+                return Declare("ReadOnlyMemory<byte>", "ProtocolWire.ReadBytes(ref cursor)");
+            case PrimitiveKind.Uuid:
+                return Declare("Guid", "ProtocolWire.ReadGuid(ref cursor)");
+            default:
+                throw new InvalidOperationException("Unsupported primitive wire type.");
+        }
+    }
+
+    private string EmitReadEnum(string name)
+    {
+        ProtocolEnum declaration = _enums[name];
+        string raw = NextLocal("r");
+        _source.Line(declaration.UnderlyingType + " " + raw + " = ProtocolWire." + declaration.ReadMethod + "(ref cursor);");
+        _source.Line("if (!" + declaration.WireTypeName + ".IsDefined((" + declaration.Name + ")" + raw + "))");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"" + declaration.Name + " value \" + " + raw + ".ToString(CultureInfo.InvariantCulture) + \" is not declared by the schema\");");
+        _source.Outdent();
+        _source.Line("}");
+        return Declare(declaration.Name, "(" + declaration.Name + ")" + raw);
+    }
+
+    private string EmitReadOptional(OptionalTypeReference optional)
+    {
+        string local = NextLocal("o");
+        string presence = NextLocal("p");
+        string inner = _wireTypes.Map(optional.Element);
+        _source.Line(inner + "? " + local + " = null;");
+        _source.Line("byte " + presence + " = ProtocolWire.ReadU8(ref cursor);");
+        _source.Line("if (" + presence + " > 1)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Optional presence byte must be 0 or 1 but was \" + " + presence + ".ToString(CultureInfo.InvariantCulture));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Line("if (" + presence + " == 1)");
+        _source.Line("{");
+        _source.Indent();
+        string value = EmitReadValue(optional.Element);
+        _source.Line(local + " = " + value + ";");
+        _source.Outdent();
+        _source.Line("}");
+        return local;
+    }
+
+    private string EmitReadArray(ArrayTypeReference array)
+    {
+        string local = NextLocal("a");
+        string index = NextLocal("i");
+        string element = _wireTypes.Map(array.Element);
+        _source.Line(element + "[] " + local + " = new " + element + "[" + Format(array.Length) + "];");
+        _source.Line("for (int " + index + " = 0; " + index + " < " + Format(array.Length) + "; " + index + "++)");
+        _source.Line("{");
+        _source.Indent();
+        string value = EmitReadValue(array.Element);
+        _source.Line(local + "[" + index + "] = " + value + ";");
+        _source.Outdent();
+        _source.Line("}");
+        return local;
+    }
+
+    private string Declare(string csharpType, string initializer)
+    {
+        string local = NextLocal("v");
+        _source.Line(csharpType + " " + local + " = " + initializer + ";");
+        return local;
+    }
+
+    private string NextLocal(string prefix)
+    {
+        string local = prefix + _counter.ToString(CultureInfo.InvariantCulture);
+        _counter++;
+        return local;
+    }
+
+    private void WriteWireHelpers()
+    {
+        _source.Line("/// <summary>Little-endian wire primitives shared by the generated codecs.</summary>");
+        _source.Line("internal static class ProtocolWire");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);");
+        _source.Blank();
+        WritePrimitiveHelpers();
+        _source.Blank();
+        WriteGuidHelpers();
+        _source.Blank();
+        WriteTextHelpers();
+        _source.Blank();
+        WriteBoundsHelper();
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+    }
+
+    private void WritePrimitiveHelpers()
+    {
+        WriteFixedWriter("WriteU8", "byte", 1, "destination[0] = value;");
+        WriteFixedWriter("WriteU16", "ushort", 2, "BinaryPrimitives.WriteUInt16LittleEndian(destination, value);");
+        WriteFixedWriter("WriteU32", "uint", 4, "BinaryPrimitives.WriteUInt32LittleEndian(destination, value);");
+        WriteFixedWriter("WriteU64", "ulong", 8, "BinaryPrimitives.WriteUInt64LittleEndian(destination, value);");
+        WriteFixedWriter("WriteI8", "sbyte", 1, "destination[0] = (byte)value;");
+        WriteFixedWriter("WriteI16", "short", 2, "BinaryPrimitives.WriteInt16LittleEndian(destination, value);");
+        WriteFixedWriter("WriteI32", "int", 4, "BinaryPrimitives.WriteInt32LittleEndian(destination, value);");
+        WriteFixedWriter("WriteI64", "long", 8, "BinaryPrimitives.WriteInt64LittleEndian(destination, value);");
+        WriteFixedReader("ReadU8", "byte", 1, "cursor[0]");
+        WriteFixedReader("ReadU16", "ushort", 2, "BinaryPrimitives.ReadUInt16LittleEndian(cursor)");
+        WriteFixedReader("ReadU32", "uint", 4, "BinaryPrimitives.ReadUInt32LittleEndian(cursor)");
+        WriteFixedReader("ReadU64", "ulong", 8, "BinaryPrimitives.ReadUInt64LittleEndian(cursor)");
+        WriteFixedReader("ReadI8", "sbyte", 1, "(sbyte)cursor[0]");
+        WriteFixedReader("ReadI16", "short", 2, "BinaryPrimitives.ReadInt16LittleEndian(cursor)");
+        WriteFixedReader("ReadI32", "int", 4, "BinaryPrimitives.ReadInt32LittleEndian(cursor)");
+        WriteFixedReader("ReadI64", "long", 8, "BinaryPrimitives.ReadInt64LittleEndian(cursor)");
+        _source.Line("internal static bool ReadBool(ref ReadOnlySpan<byte> cursor)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("byte value = ReadU8(ref cursor);");
+        _source.Line("if (value > 1)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Boolean field must be 0 or 1 but was \" + value.ToString(CultureInfo.InvariantCulture));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("return value != 0;");
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void WriteFixedWriter(string name, string type, int size, string store)
+    {
+        _source.Line("internal static void " + name + "(IBufferWriter<byte> writer, " + type + " value)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("Span<byte> destination = writer.GetSpan(" + Format(size) + ");");
+        _source.Line(store);
+        _source.Line("writer.Advance(" + Format(size) + ");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+    }
+
+    private void WriteFixedReader(string name, string type, int size, string readExpression)
+    {
+        _source.Line("internal static " + type + " " + name + "(ref ReadOnlySpan<byte> cursor)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("Ensure(cursor, " + Format(size) + ");");
+        _source.Line(type + " value = " + readExpression + ";");
+        _source.Line("cursor = cursor.Slice(" + Format(size) + ");");
+        _source.Line("return value;");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+    }
+
+    private void WriteGuidHelpers()
+    {
+        _source.Line("internal static void WriteGuid(IBufferWriter<byte> writer, Guid value)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("Span<byte> destination = writer.GetSpan(GuidSize);");
+        _source.Line("if (!value.TryWriteBytes(destination))");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"Failed to encode a 16-byte identifier\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("writer.Advance(GuidSize);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("internal static Guid ReadGuid(ref ReadOnlySpan<byte> cursor)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("Ensure(cursor, GuidSize);");
+        _source.Line("Guid value = new Guid(cursor.Slice(0, GuidSize));");
+        _source.Line("cursor = cursor.Slice(GuidSize);");
+        _source.Line("return value;");
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void WriteTextHelpers()
+    {
+        _source.Line("internal static void WriteString(IBufferWriter<byte> writer, string value)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("if (value is null)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"String field cannot be null\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("int byteCount = Utf8.GetByteCount(value);");
+        _source.Line("WriteU32(writer, (uint)byteCount);");
+        _source.Line("if (byteCount == 0)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("return;");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("Span<byte> destination = writer.GetSpan(byteCount);");
+        _source.Line("Utf8.GetBytes(value, destination);");
+        _source.Line("writer.Advance(byteCount);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("internal static string ReadString(ref ReadOnlySpan<byte> cursor)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("uint byteCount = ReadU32(ref cursor);");
+        _source.Line("if (byteCount > (uint)cursor.Length)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"String length \" + byteCount.ToString(CultureInfo.InvariantCulture) + \" exceeds the \" + cursor.Length.ToString(CultureInfo.InvariantCulture) + \" remaining byte(s)\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("return ReadUtf8(ref cursor, (int)byteCount);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("internal static void WriteFixedString(IBufferWriter<byte> writer, string value, int maximumBytes)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("if (value is null)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"Fixed string field cannot be null\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("int byteCount = Utf8.GetByteCount(value);");
+        _source.Line("if (byteCount > maximumBytes)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolEncodeException(\"Fixed string uses \" + byteCount.ToString(CultureInfo.InvariantCulture) + \" byte(s); the schema maximum is \" + maximumBytes.ToString(CultureInfo.InvariantCulture));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("WriteU16(writer, (ushort)byteCount);");
+        _source.Line("if (byteCount == 0)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("return;");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("Span<byte> destination = writer.GetSpan(byteCount);");
+        _source.Line("Utf8.GetBytes(value, destination);");
+        _source.Line("writer.Advance(byteCount);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("internal static string ReadFixedString(ref ReadOnlySpan<byte> cursor, int maximumBytes)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("ushort byteCount = ReadU16(ref cursor);");
+        _source.Line("if (byteCount > maximumBytes)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Fixed string length \" + byteCount.ToString(CultureInfo.InvariantCulture) + \" exceeds the schema maximum of \" + maximumBytes.ToString(CultureInfo.InvariantCulture));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("if (byteCount > cursor.Length)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Fixed string length \" + byteCount.ToString(CultureInfo.InvariantCulture) + \" exceeds the \" + cursor.Length.ToString(CultureInfo.InvariantCulture) + \" remaining byte(s)\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("return ReadUtf8(ref cursor, byteCount);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("private static string ReadUtf8(ref ReadOnlySpan<byte> cursor, int byteCount)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("Ensure(cursor, byteCount);");
+        _source.Line("string value;");
+        _source.Line("try");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("value = Utf8.GetString(cursor.Slice(0, byteCount));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Line("catch (DecoderFallbackException exception)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Text field contains invalid UTF-8\", exception);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("cursor = cursor.Slice(byteCount);");
+        _source.Line("return value;");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("internal static void WriteBytes(IBufferWriter<byte> writer, ReadOnlyMemory<byte> value)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("WriteU32(writer, (uint)value.Length);");
+        _source.Line("if (value.Length == 0)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("return;");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("Span<byte> destination = writer.GetSpan(value.Length);");
+        _source.Line("value.Span.CopyTo(destination);");
+        _source.Line("writer.Advance(value.Length);");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+
+        _source.Line("internal static ReadOnlyMemory<byte> ReadBytes(ref ReadOnlySpan<byte> cursor)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("uint byteCount = ReadU32(ref cursor);");
+        _source.Line("if (byteCount > (uint)cursor.Length)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Byte payload length \" + byteCount.ToString(CultureInfo.InvariantCulture) + \" exceeds the \" + cursor.Length.ToString(CultureInfo.InvariantCulture) + \" remaining byte(s)\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("ReadOnlyMemory<byte> value = cursor.Slice(0, (int)byteCount).ToArray();");
+        _source.Line("cursor = cursor.Slice((int)byteCount);");
+        _source.Line("return value;");
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void WriteBoundsHelper()
+    {
+        _source.Line("private const int GuidSize = 16;");
+        _source.Blank();
+        _source.Line("private static void Ensure(ReadOnlySpan<byte> cursor, int required)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("if (required < 0 || cursor.Length < required)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ProtocolDecodeException(\"Payload is truncated: \" + required.ToString(CultureInfo.InvariantCulture) + \" byte(s) required but only \" + cursor.Length.ToString(CultureInfo.InvariantCulture) + \" remain\");");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
+    }
+
+    private void WriteRegistry()
+    {
+        _source.Line("/// <summary>Maps stable message ids onto the generated payload codecs.</summary>");
+        _source.Line("public static class MessageRegistry");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("/// <summary>Writes a boxed payload for <paramref name=\"messageId\"/>.</summary>");
+        _source.Line("/// <param name=\"messageId\">Stable wire id.</param>");
+        _source.Line("/// <param name=\"message\">Generated payload instance.</param>");
+        _source.Line("/// <param name=\"writer\">Destination buffer writer.</param>");
+        _source.Line("/// <returns><see langword=\"true\"/> when the id is known and the payload type matches.</returns>");
+        _source.Line("/// <exception cref=\"ArgumentNullException\"><paramref name=\"message\"/> or <paramref name=\"writer\"/> is <see langword=\"null\"/>.</exception>");
+        _source.Line("/// <exception cref=\"ProtocolEncodeException\">A value cannot be represented on the wire.</exception>");
+        _source.Line("public static bool TryWrite(ushort messageId, object message, IBufferWriter<byte> writer)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("if (message is null)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ArgumentNullException(nameof(message));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("if (writer is null)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("throw new ArgumentNullException(nameof(writer));");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("switch (messageId)");
+        _source.Line("{");
+        _source.Indent();
+        for (int i = 0; i < _model.Messages.Count; i++)
+        {
+            ProtocolMessage message = _model.Messages[i];
+            string local = "payload" + Format(i);
+            _source.Line("case MessageIds." + message.Name + ":");
+            _source.Indent();
+            _source.Line("if (message is " + message.Name + " " + local + ")");
+            _source.Line("{");
+            _source.Indent();
+            _source.Line(local + ".WriteTo(writer);");
+            _source.Line("return true;");
+            _source.Outdent();
+            _source.Line("}");
+            _source.Blank();
+            _source.Line("return false;");
+            _source.Outdent();
+        }
+
+        _source.Line("default:");
+        _source.Indent();
+        _source.Line("return false;");
+        _source.Outdent();
+        _source.Outdent();
+        _source.Line("}");
+        _source.Outdent();
+        _source.Line("}");
+        _source.Blank();
+        _source.Line("/// <summary>Reads the payload for <paramref name=\"messageId\"/>.</summary>");
+        _source.Line("/// <param name=\"messageId\">Stable wire id.</param>");
+        _source.Line("/// <param name=\"payload\">Payload bytes for the message.</param>");
+        _source.Line("/// <param name=\"message\">Decoded payload, or <see langword=\"null\"/> when the id is unknown.</param>");
+        _source.Line("/// <returns><see langword=\"true\"/> when the id is known.</returns>");
+        _source.Line("/// <exception cref=\"ProtocolDecodeException\">The payload is truncated or malformed.</exception>");
+        _source.Line("public static bool TryRead(ushort messageId, ReadOnlySpan<byte> payload, out object? message)");
+        _source.Line("{");
+        _source.Indent();
+        _source.Line("switch (messageId)");
+        _source.Line("{");
+        _source.Indent();
+        for (int i = 0; i < _model.Messages.Count; i++)
+        {
+            ProtocolMessage message = _model.Messages[i];
+            _source.Line("case MessageIds." + message.Name + ":");
+            _source.Indent();
+            _source.Line("message = " + message.Name + ".ReadFrom(payload);");
+            _source.Line("return true;");
+            _source.Outdent();
+        }
+
+        _source.Line("default:");
+        _source.Indent();
+        _source.Line("message = null;");
+        _source.Line("return false;");
+        _source.Outdent();
+        _source.Outdent();
+        _source.Line("}");
         _source.Outdent();
         _source.Line("}");
         _source.Outdent();
