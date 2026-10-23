@@ -4,6 +4,9 @@ This directory is the operating system for the rewrite described by
 [`target-architecture.md`](target-architecture.md). The target specification is
 the design authority. This program tracks how it is delivered.
 
+The binding agent contract is [`AGENTS.md`](../../AGENTS.md). It applies to every
+worktree, subagent, and contributor.
+
 ## Documents
 
 | File | Purpose |

@@ -25,6 +25,7 @@
 | W0-4 | `MERGED` | orchestrator | `eng/lane-*.sh`, `eng/gates.sh` |
 | W0-5 | `MERGED` | orchestrator | `.github/workflows/build.yml` matrix |
 | W0-6 | `MERGED` | orchestrator | this directory |
+| W0-7 | `MERGED` | orchestrator | `AGENTS.md`, `docs/agent-playbook/`, rewritten skills/agents |
 | W1-A | `READY` | — | — |
 | W1-B | `BLOCKED` | — | waits on W1-A |
 | W1-C | `BLOCKED` | — | waits on W1-B |
