@@ -121,6 +121,13 @@ public static class SnapshotCodec
             throw new ArgumentException("Unknown snapshot flag " + header.Flags + ".", nameof(header));
         }
 
+        if ((header.Flags & SnapshotFlags.Keyframe) != 0 && updates.Length > 0)
+        {
+            throw new ArgumentException(
+                "A keyframe cannot carry update records; its live set is exactly its spawn set.",
+                nameof(updates));
+        }
+
         ValidateSectionCount(nameof(spawns), spawns.Length, options);
         ValidateSectionCount(nameof(updates), updates.Length, options);
         ValidateSectionCount(nameof(despawns), despawns.Length, options);
@@ -361,6 +368,7 @@ public static class SnapshotCodec
                 options,
                 payloadAliases,
                 aliasTable,
+                (header.Flags & SnapshotFlags.Keyframe) != 0,
                 out EntityUpdateSnapshot[] updates,
                 out error))
         {
@@ -627,6 +635,7 @@ public static class SnapshotCodec
         SnapshotCodecOptions options,
         Dictionary<uint, EntityKey> payloadAliases,
         SnapshotAliasTable? aliasTable,
+        bool isKeyframe,
         out EntityUpdateSnapshot[] updates,
         out SnapshotError? error)
     {
@@ -635,6 +644,15 @@ public static class SnapshotCodec
 
         if (!TryReadCount(ref cursor, options, out int count, out error))
         {
+            return false;
+        }
+
+        if (isKeyframe && count > 0)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.KeyframeUpdate,
+                "A keyframe carries " + count.ToString(CultureInfo.InvariantCulture)
+                    + " update record(s); a keyframe's live set is exactly its spawn set.");
             return false;
         }
 

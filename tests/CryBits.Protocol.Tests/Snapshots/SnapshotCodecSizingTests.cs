@@ -191,3 +191,43 @@ public sealed class SnapshotCodecSizingTests
         }
     }
 }
+
+/// <summary>Keyframe/update coupling and encoder mask strictness.</summary>
+public sealed class SnapshotKeyframeContractTests
+{
+    private static EntityUpdateSnapshot[] OneUpdate() =>
+    [
+        Update(5, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [0x0f])),
+    ];
+
+    /// <summary>A keyframe's live set is its spawn set, so it cannot carry updates.</summary>
+    [Fact]
+    public void Write_RejectsKeyframeWithUpdates()
+    {
+        Assert.Throws<ArgumentException>(
+            () => Encode(Header(flags: SnapshotFlags.Keyframe), updates: OneUpdate()));
+    }
+
+    /// <summary>A peer keyframe carrying updates is rejected structurally.</summary>
+    [Fact]
+    public void Read_RejectsKeyframeWithUpdates()
+    {
+        byte[] payload = Encode(Header(), updates: OneUpdate());
+        payload[36] |= (byte)SnapshotFlags.Keyframe;
+
+        SnapshotReadResult result = Decode(payload);
+
+        Assert.False(result.Success);
+        Assert.Equal(SnapshotErrorCode.KeyframeUpdate, result.Error?.Code);
+    }
+
+    /// <summary>The encoder cannot emit a mask bit for a component this build does not declare.</summary>
+    [Fact]
+    public void Write_RejectsMaskBitForUndeclaredComponent()
+    {
+        ulong mask = SnapshotComponentId.Mask(SnapshotComponentId.Position) | (1UL << SnapshotComponentId.Highest);
+
+        Assert.Throws<ArgumentException>(
+            () => Encode(Header(), updates: [Update(5, mask, (SnapshotComponentId.Position, [0x0f]))]));
+    }
+}

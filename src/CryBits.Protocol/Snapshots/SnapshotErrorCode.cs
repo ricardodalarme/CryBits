@@ -85,4 +85,10 @@ public enum SnapshotErrorCode : byte
     /// section, so the apply order would be ambiguous.
     /// </summary>
     ConflictingAlias = 24,
+
+    /// <summary>
+    /// A keyframe carries update records. A keyframe's live set is exactly its
+    /// spawn set, so its updates would target aliases the apply step just unbound.
+    /// </summary>
+    KeyframeUpdate = 25,
 }
