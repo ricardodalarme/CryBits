@@ -73,6 +73,48 @@ public sealed class SqliteMigrationTests
     }
 
     [Fact]
+    public async Task Verify_ReturnsAFailureForAnUnmigratedDatabase()
+    {
+        await using var database = SqliteTestDatabase.CreateEmpty();
+        await using var context = database.CreateContext();
+
+        var result = await EfPersistenceSchema.VerifyAsync(context);
+
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public async Task Verify_ReturnsAFailureWhenTheDatabaseCannotBeOpened()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing.db");
+        await using var context = new SqliteCryBitsDbContext($"Data Source={path};Pooling=False");
+
+        var result = await EfPersistenceSchema.VerifyAsync(context);
+
+        // A provider failure must surface as a Result, never as a thrown exception. EF Core reports an
+        // unreadable history as "no applied migrations", which is the same startup verdict.
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Verify_ReturnsUnavailableWhenTheHistoryTableIsUnreadable()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await database.ExecuteSqlAsync(
+            """
+            DROP TABLE "__EFMigrationsHistory";
+            CREATE TABLE "__EFMigrationsHistory" ("Bogus" TEXT NOT NULL);
+            """);
+
+        await using var context = database.CreateContext();
+        var result = await EfPersistenceSchema.VerifyAsync(context);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.Unavailable, result.Error.Code);
+    }
+
+    [Fact]
     public async Task Migrations_CreateTheUniqueAndSingleLiveIndexes()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

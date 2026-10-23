@@ -15,6 +15,15 @@ public sealed record CharacterPersistenceWorkerOptions
     /// <summary>The maximum number of characters with a pending snapshot. Defaults to 512.</summary>
     public int Capacity { get; init; } = 512;
 
+    /// <summary>
+    /// The maximum number of snapshots written at the same time. Defaults to 8.
+    /// </summary>
+    /// <remarks>
+    /// The bound keeps a shutdown flush from opening one database operation per character. Keep it at or
+    /// below the provider connection pool size so the workers cannot starve the rest of the process.
+    /// </remarks>
+    public int MaxConcurrentSaves { get; init; } = 8;
+
     /// <summary>How long <see cref="CharacterPersistenceWorker.FlushAsync"/> waits by default.</summary>
     public TimeSpan FlushTimeout { get; init; } = TimeSpan.FromSeconds(30);
 

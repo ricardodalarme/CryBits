@@ -219,6 +219,50 @@ public sealed class SqliteContentRevisionRepositoryTests
     }
 
     [Fact]
+    public async Task PromoteToLive_InAnAmbientTransaction_RollsBackTheArchiveWhenTheTargetUpdateFails()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await database.SeedAsync(ProviderTestData.Revision(
+            ProviderTestData.RevisionA,
+            ContentRevisionStatus.Live));
+        await database.SeedAsync(ProviderTestData.Revision(
+            ProviderTestData.RevisionB,
+            ContentRevisionStatus.Validated));
+
+        // Fail the target's promotion after the previous live revision has been archived.
+        await database.ExecuteSqlAsync(
+            """
+            CREATE TRIGGER fail_promotion
+            BEFORE UPDATE ON content_revisions
+            WHEN NEW."Status" = 'Live'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced promotion failure');
+            END;
+            """);
+
+        await using var store = database.CreateStore();
+        var transaction = await store.UnitOfWork.BeginTransactionAsync();
+        Assert.True(transaction.IsSuccess, "The ambient transaction should open.");
+
+        var result = await store.ContentRevisions.PromoteAsync(
+            ProviderTestData.RevisionB,
+            ContentRevisionStatus.Live,
+            TestData.Updated.AddMinutes(1));
+
+        Assert.True(result.IsFailure);
+        Assert.True((await transaction.Value.CommitAsync()).IsSuccess);
+        await transaction.Value.DisposeAsync();
+
+        var previous = await store.ContentRevisions.GetAsync(ProviderTestData.RevisionA);
+        Assert.True(previous.IsSuccess, Failure(previous));
+        Assert.Equal(ContentRevisionStatus.Live, previous.Value.Status);
+
+        var target = await store.ContentRevisions.GetAsync(ProviderTestData.RevisionB);
+        Assert.True(target.IsSuccess, Failure(target));
+        Assert.Equal(ContentRevisionStatus.Validated, target.Value.Status);
+    }
+
+    [Fact]
     public async Task TwoLiveRows_AreRejectedByTheIndex()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

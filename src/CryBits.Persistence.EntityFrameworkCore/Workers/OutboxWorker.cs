@@ -19,6 +19,11 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// <see cref="OutboxMessage.MaxAttempts"/> the message is dead-lettered and kept for inspection. A
 /// non-retryable failure is dead-lettered immediately.
 /// </para>
+/// <para>
+/// A storage failure (a dequeue that cannot reach the database) is treated as an empty poll: the loop
+/// waits <see cref="OutboxWorkerOptions.PollInterval"/> before retrying, so an unavailable database never
+/// turns the worker into a busy loop.
+/// </para>
 /// </remarks>
 public sealed class OutboxWorker
 {
@@ -76,13 +81,15 @@ public sealed class OutboxWorker
             {
                 var drained = await DrainOnceAsync(_options.BatchSize, cancellationToken)
                     .ConfigureAwait(false);
-                if (drained.Total > 0)
+                if (drained.Total > 0 && drained.Failed == 0)
                 {
                     continue;
                 }
 
                 try
                 {
+                    // An empty batch or a storage failure both back off. Spinning on a failing dequeue
+                    // would burn a core while the database is unreachable.
                     await Task.Delay(_options.PollInterval, _timeProvider, cancellationToken)
                         .ConfigureAwait(false);
                 }
@@ -135,6 +142,26 @@ public sealed class OutboxWorker
             if (batch.Total == 0)
             {
                 return new OutboxDrainResult(processed, retried, deadLettered, failed, TimedOut: false);
+            }
+
+            if (batch.Failed > 0)
+            {
+                // A storage failure would otherwise spin for the whole flush deadline.
+                var remaining = deadline - _timeProvider.GetUtcNow();
+                if (remaining <= TimeSpan.Zero)
+                {
+                    return new OutboxDrainResult(processed, retried, deadLettered, failed, TimedOut: true);
+                }
+
+                var wait = remaining < _options.PollInterval ? remaining : _options.PollInterval;
+                try
+                {
+                    await Task.Delay(wait, _timeProvider, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return new OutboxDrainResult(processed, retried, deadLettered, failed, TimedOut: true);
+                }
             }
         }
     }

@@ -19,7 +19,10 @@ namespace CryBits.Persistence.EntityFrameworkCore.Repositories;
 /// </para>
 /// <para>
 /// A promotion is guarded by the status the caller read, so a concurrent activation that already moved
-/// the revision fails with <c>persistence.conflict</c> instead of silently overwriting the history.
+/// the revision fails with <c>persistence.conflict</c> instead of silently overwriting the history. The
+/// archive of the previous live revision is written in the same atomic scope: when the guard loses, or
+/// the caller already owns a transaction, a savepoint rolls the archive back so history cannot be left
+/// half-applied.
 /// </para>
 /// </remarks>
 public sealed class EfContentRevisionRepository : IContentRevisionRepository
@@ -130,7 +133,8 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
 
         try
         {
-            return await RunAtomicallyAsync(
+            return await Infrastructure.AtomicScope.RunAsync(
+                _context,
                 async token =>
                 {
                     var current = await _context.ContentRevisions
@@ -210,7 +214,8 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
     {
         try
         {
-            return await RunAtomicallyAsync(
+            return await Infrastructure.AtomicScope.RunAsync(
+                _context,
                 async token =>
                 {
                     var current = await _context.ContentRevisions
@@ -308,31 +313,5 @@ public sealed class EfContentRevisionRepository : IContentRevisionRepository
             ? Result<ContentRevisionRecord>.Fail(
                 PersistenceErrors.NotFoundError($"Content revision {revisionId} does not exist."))
             : RecordMapping.ToRecord(entity);
-    }
-
-    private async Task<Result<T>> RunAtomicallyAsync<T>(
-        Func<CancellationToken, Task<Result<T>>> action,
-        CancellationToken cancellationToken)
-    {
-        if (_context.Database.CurrentTransaction is not null)
-        {
-            return await action(cancellationToken).ConfigureAwait(false);
-        }
-
-        await using var transaction = await _context.Database
-            .BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var result = await action(cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess)
-        {
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        return result;
     }
 }

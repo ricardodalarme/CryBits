@@ -1,6 +1,7 @@
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
+using CryBits.Persistence.EntityFrameworkCore.Infrastructure;
 using CryBits.Persistence.EntityFrameworkCore.Model;
 using CryBits.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
@@ -58,12 +59,20 @@ public static class EfPersistenceSchema
             }
             finally
             {
-                await context.Database
-                    .ExecuteSqlRawAsync(
-                        "SELECT pg_advisory_unlock({0})",
-                        [MigrationAdvisoryLockKey],
-                        CancellationToken.None)
-                    .ConfigureAwait(false);
+                try
+                {
+                    await context.Database
+                        .ExecuteSqlRawAsync(
+                            "SELECT pg_advisory_unlock({0})",
+                            [MigrationAdvisoryLockKey],
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
+                {
+                    // Releasing the advisory lock must not hide the migration failure that got us here;
+                    // the connection is closed below, which releases the lock anyway.
+                }
             }
         }
         finally
@@ -76,19 +85,38 @@ public static class EfPersistenceSchema
     /// <param name="context">The context to inspect.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>
-    /// Success, or <c>persistence.invalid_state</c> naming the pending or unknown migrations.
+    /// Success, or <c>persistence.invalid_state</c> naming the pending or unknown migrations, or
+    /// <c>persistence.unavailable</c> when the history table or the database cannot be read.
     /// </returns>
+    /// <remarks>
+    /// A storage failure is a startup failure, not an exception: a missing history table (an unmigrated
+    /// database) and an unreachable server both come back as a <see cref="Result"/>.
+    /// </remarks>
     public static async Task<Result> VerifyAsync(
         CryBitsDbContext context,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var expected = context.Database.GetMigrations().ToArray();
-        var applied = (await context.Database
-                .GetAppliedMigrationsAsync(cancellationToken)
-                .ConfigureAwait(false))
-            .ToArray();
+        string[] expected;
+        string[] applied;
+        try
+        {
+            expected = context.Database.GetMigrations().ToArray();
+            applied = (await context.Database
+                    .GetAppliedMigrationsAsync(cancellationToken)
+                    .ConfigureAwait(false))
+                .ToArray();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (StorageErrors.IsStorageFailure(exception))
+        {
+            return Result.Fail(
+                StorageErrors.Map(exception, "Verifying the database schema"));
+        }
 
         var pending = expected.Except(applied, StringComparer.Ordinal).ToArray();
         if (pending.Length > 0)
@@ -154,9 +182,12 @@ public static class EfPersistenceSchema
                     $"The live content revision {live.Id} was built from a different content schema."));
     }
 
-    /// <summary>Returns the provider name recorded by the last applied migration.</summary>
+    /// <summary>Returns the provider name of the context's connection.</summary>
     /// <param name="context">The context to inspect.</param>
-    /// <returns>The provider name, or <see langword="null"/> when no migration has been applied.</returns>
+    /// <returns>The EF Core provider name (for example <c>Microsoft.EntityFrameworkCore.Sqlite</c>).</returns>
+    /// <remarks>
+    /// This is the provider this context was built with, not a value read from the migration history.
+    /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
     public static string? ActiveProvider(CryBitsDbContext context)
     {

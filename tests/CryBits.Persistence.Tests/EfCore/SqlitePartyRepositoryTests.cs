@@ -158,6 +158,44 @@ public sealed class SqlitePartyRepositoryTests
     }
 
     [Fact]
+    public async Task AddMember_InAnAmbientTransaction_RollsBackTheMembershipWhenTheGuardFails()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await SeedCharactersAsync(database, TestData.CharacterId, TestData.OtherCharacterId);
+        await using var store = database.CreateStore();
+        Assert.True((await store.Parties.CreateAsync(TestData.Party())).IsSuccess);
+
+        // Fail the version-guarded header update after the membership insert has run.
+        await database.ExecuteSqlAsync(
+            """
+            CREATE TRIGGER fail_party_version
+            BEFORE UPDATE ON parties
+            WHEN NEW."Version" <> OLD."Version"
+            BEGIN
+                SELECT RAISE(ABORT, 'forced party version failure');
+            END;
+            """);
+
+        var transaction = await store.UnitOfWork.BeginTransactionAsync();
+        Assert.True(transaction.IsSuccess, "The ambient transaction should open.");
+
+        var result = await store.Parties.AddMemberAsync(
+            TestData.PartyId,
+            TestData.OtherCharacterId,
+            expectedVersion: 0);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.Unavailable, result.Error.Code);
+        Assert.True((await transaction.Value.CommitAsync()).IsSuccess);
+        await transaction.Value.DisposeAsync();
+
+        var stored = await store.Parties.GetByCharacterAsync(TestData.CharacterId);
+        Assert.True(stored.IsSuccess, Failure(stored));
+        Assert.False(stored.Value.IsMember(TestData.OtherCharacterId));
+        Assert.Equal(0, stored.Value.Version);
+    }
+
+    [Fact]
     public async Task RemoveMember_AdvancesTheVersion()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

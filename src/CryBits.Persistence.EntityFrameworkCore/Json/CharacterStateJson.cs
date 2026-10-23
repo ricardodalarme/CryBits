@@ -116,6 +116,18 @@ public static class CharacterStateJson
             return InvalidEnum(nameof(CharacterState.Facing), document.Facing);
         }
 
+        // A truncated or hand-edited document can omit a nested object; report it as invalid state
+        // instead of letting a null dereference escape the provider.
+        if (document.AllocatedStats is null)
+        {
+            return MissingDocumentPart("allocatedStats");
+        }
+
+        if (document.Vitals is null)
+        {
+            return MissingDocumentPart("vitals");
+        }
+
         var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(document.Equipment?.Length ?? 0);
         foreach (var slot in document.Equipment ?? [])
         {
@@ -129,6 +141,31 @@ public static class CharacterStateJson
 
         try
         {
+            var inventory = ImmutableArray.CreateBuilder<InventorySlotState>(document.Inventory?.Length ?? 0);
+            foreach (var slot in document.Inventory ?? [])
+            {
+                if (slot is null)
+                {
+                    return NullDocumentEntry(nameof(CharacterState.Inventory));
+                }
+
+                inventory.Add(new InventorySlotState(
+                    slot.Slot,
+                    new ContentId<ItemDefinition>(slot.Item),
+                    slot.Amount));
+            }
+
+            var hotbar = ImmutableArray.CreateBuilder<HotbarSlotState>(document.Hotbar?.Length ?? 0);
+            foreach (var slot in document.Hotbar ?? [])
+            {
+                if (slot is null)
+                {
+                    return NullDocumentEntry(nameof(CharacterState.Hotbar));
+                }
+
+                hotbar.Add(new HotbarSlotState(slot.Slot, new ContentId<ItemDefinition>(slot.Item)));
+            }
+
             return Result<CharacterState>.Ok(
                 new CharacterState(
                     document.SchemaVersion,
@@ -153,14 +190,9 @@ public static class CharacterStateJson
                         document.Vitals.Mp,
                         document.Vitals.MaxHp,
                         document.Vitals.MaxMp),
-                    [.. (document.Inventory ?? []).Select(slot => new InventorySlotState(
-                        slot.Slot,
-                        new ContentId<ItemDefinition>(slot.Item),
-                        slot.Amount))],
+                    inventory.ToImmutable(),
                     equipment.ToImmutable(),
-                    [.. (document.Hotbar ?? []).Select(slot => new HotbarSlotState(
-                        slot.Slot,
-                        new ContentId<ItemDefinition>(slot.Item)))],
+                    hotbar.ToImmutable(),
                     document.PartyId,
                     document.PlayedTicks,
                     document.LastSeenAt));
@@ -181,4 +213,14 @@ public static class CharacterStateJson
         Result<CharacterState>.Fail(
             PersistenceErrors.InvalidStateError(
                 $"The stored character document has an unknown {field} value '{text}'."));
+
+    private static Result<CharacterState> MissingDocumentPart(string field) =>
+        Result<CharacterState>.Fail(
+            PersistenceErrors.InvalidStateError(
+                $"The stored character document is missing the '{field}' object."));
+
+    private static Result<CharacterState> NullDocumentEntry(string field) =>
+        Result<CharacterState>.Fail(
+            PersistenceErrors.InvalidStateError(
+                $"The stored character document contains a null '{field}' entry."));
 }

@@ -19,6 +19,12 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// reported as <see cref="CharacterPersistenceDisposition.Failed"/> so the caller can decide.
 /// </para>
 /// <para>
+/// The server keeps handing the worker the version it loaded when the character joined, so the worker
+/// remembers the version it last wrote per character and rewrites the next snapshot to that version
+/// before saving. Without that bookkeeping every save after the first would conflict and the newer
+/// document would be discarded.
+/// </para>
+/// <para>
 /// Shutdown calls <see cref="FlushAsync"/>: the worker stops accepting snapshots, makes every pending
 /// snapshot due immediately, and waits up to the flush timeout. A save already in flight is allowed to
 /// finish, because a character must not be lost to a stop signal.
@@ -31,10 +37,12 @@ public sealed class CharacterPersistenceWorker
     private readonly TimeProvider _timeProvider;
     private readonly Action<CharacterPersistenceOutcome>? _observer;
     private readonly CharacterSnapshotQueue _queue;
+    private readonly SemaphoreSlim _saveSlots;
     private readonly object _gate = new();
     private readonly Dictionary<Guid, DueSnapshot> _due = [];
     private readonly Dictionary<Guid, CharacterSnapshotWorkItem> _deferred = [];
     private readonly Dictionary<Guid, Task> _inFlight = [];
+    private readonly Dictionary<Guid, long> _savedVersions = [];
     private int _isRunning;
     private int _saved;
     private int _failed;
@@ -59,11 +67,13 @@ public sealed class CharacterPersistenceWorker
         _observer = observer;
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_options.Capacity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_options.MaxConcurrentSaves);
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.Debounce, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_options.FlushTimeout, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_options.IdlePollInterval, TimeSpan.Zero);
 
         _queue = new CharacterSnapshotQueue(_options.Capacity);
+        _saveSlots = new SemaphoreSlim(_options.MaxConcurrentSaves, _options.MaxConcurrentSaves);
     }
 
     /// <summary>The number of snapshots this worker has written since it started.</summary>
@@ -210,10 +220,7 @@ public sealed class CharacterPersistenceWorker
                 return;
             }
 
-            var dueAt = item.Priority <= CharacterSnapshotPriority.Disconnect
-                ? _timeProvider.GetUtcNow()
-                : _timeProvider.GetUtcNow() + _options.Debounce;
-            _due[item.CharacterId] = new DueSnapshot(item, dueAt);
+            Schedule(item, _timeProvider.GetUtcNow(), debounce: true);
         }
     }
 
@@ -232,7 +239,7 @@ public sealed class CharacterPersistenceWorker
                 }
                 else
                 {
-                    _due[queued.CharacterId] = new DueSnapshot(queued, now);
+                    Schedule(queued, now, debounce: false);
                 }
             }
 
@@ -248,6 +255,31 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
+    /// <summary>Schedules a snapshot without letting a lower-priority item replace a higher-priority one.</summary>
+    /// <param name="item">The incoming snapshot.</param>
+    /// <param name="now">The current time.</param>
+    /// <param name="debounce">Whether the debounce window applies to the incoming snapshot.</param>
+    private void Schedule(CharacterSnapshotWorkItem item, DateTimeOffset now, bool debounce)
+    {
+        if (_due.TryGetValue(item.CharacterId, out var existing) && existing.Item is not null)
+        {
+            if (!ReferenceEquals(Better(existing.Item, item), item))
+            {
+                if (!debounce)
+                {
+                    _due[item.CharacterId] = new DueSnapshot(existing.Item, now);
+                }
+
+                return;
+            }
+        }
+
+        var dueAt = debounce && item.Priority > CharacterSnapshotPriority.Disconnect
+            ? now + _options.Debounce
+            : now;
+        _due[item.CharacterId] = new DueSnapshot(item, dueAt);
+    }
+
     private void Pump()
     {
         lock (_gate)
@@ -259,6 +291,11 @@ public sealed class CharacterPersistenceWorker
                 if (due.DueAt > now || _inFlight.ContainsKey(characterId))
                 {
                     continue;
+                }
+
+                if (!_saveSlots.Wait(0))
+                {
+                    break;
                 }
 
                 ready ??= [];
@@ -284,59 +321,98 @@ public sealed class CharacterPersistenceWorker
     {
         var disposition = CharacterPersistenceDisposition.Failed;
         Error? error = null;
+        long? savedVersion = null;
 
         try
         {
-            var result = await _gateway
-                .SaveAsync(item.Snapshot, item.Snapshot.Version, CancellationToken.None)
-                .ConfigureAwait(false);
+            try
+            {
+                var expectedVersion = ExpectedVersion(item);
+                var snapshot = item.Snapshot.Version == expectedVersion
+                    ? item.Snapshot
+                    : item.Snapshot with { Version = expectedVersion };
 
-            if (result.IsSuccess)
-            {
-                disposition = CharacterPersistenceDisposition.Saved;
-            }
-            else if (result.Error.Code == PersistenceErrors.Conflict)
-            {
-                var merged = await MergeAsync(item).ConfigureAwait(false);
-                if (merged.IsSuccess)
+                var result = await _gateway
+                    .SaveAsync(snapshot, expectedVersion, CancellationToken.None)
+                    .ConfigureAwait(false);
+
+                if (result.IsSuccess)
                 {
-                    disposition = CharacterPersistenceDisposition.MergedAfterConflict;
+                    disposition = CharacterPersistenceDisposition.Saved;
+                    savedVersion = result.Value.Version;
+                }
+                else if (result.Error.Code == PersistenceErrors.Conflict)
+                {
+                    var merged = await MergeAsync(item).ConfigureAwait(false);
+                    if (merged.IsSuccess)
+                    {
+                        disposition = CharacterPersistenceDisposition.MergedAfterConflict;
+                        savedVersion = merged.Value.Version;
+                    }
+                    else
+                    {
+                        error = merged.Error;
+                    }
                 }
                 else
                 {
-                    error = merged.Error;
+                    error = result.Error;
                 }
             }
-            else
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                error = result.Error;
+                error = PersistenceErrors.UnavailableError(
+                    $"Writing character {item.CharacterId} failed: {exception.Message}");
             }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        finally
         {
-            error = PersistenceErrors.UnavailableError(
-                $"Writing character {item.CharacterId} failed: {exception.Message}");
-        }
+            lock (_gate)
+            {
+                _inFlight.Remove(item.CharacterId);
+                if (savedVersion is { } version)
+                {
+                    _savedVersions[item.CharacterId] = version;
+                }
 
-        lock (_gate)
-        {
-            _inFlight.Remove(item.CharacterId);
-            if (disposition == CharacterPersistenceDisposition.Failed)
-            {
-                _failed++;
-            }
-            else
-            {
-                _saved++;
+                if (disposition == CharacterPersistenceDisposition.Failed)
+                {
+                    _failed++;
+                }
+                else
+                {
+                    _saved++;
+                }
+
+                if (_deferred.Remove(item.CharacterId, out var deferred))
+                {
+                    _due[item.CharacterId] = new DueSnapshot(deferred, _timeProvider.GetUtcNow());
+                }
             }
 
-            if (_deferred.Remove(item.CharacterId, out var deferred))
-            {
-                _due[item.CharacterId] = new DueSnapshot(deferred, _timeProvider.GetUtcNow());
-            }
+            _saveSlots.Release();
         }
 
         _observer?.Invoke(new CharacterPersistenceOutcome(item.CharacterId, disposition, error));
+    }
+
+    /// <summary>Returns the version the next write must use for a character.</summary>
+    /// <param name="item">The snapshot the server captured.</param>
+    /// <returns>The higher of the snapshot version and the last version this worker wrote.</returns>
+    /// <remarks>
+    /// The server keeps its session version until the character leaves, so the tracked version is the
+    /// one that advances. Using the higher of the two also respects a snapshot from another writer that
+    /// already moved the row forward.
+    /// </remarks>
+    private long ExpectedVersion(CharacterSnapshotWorkItem item)
+    {
+        lock (_gate)
+        {
+            return _savedVersions.TryGetValue(item.CharacterId, out var version)
+                && version > item.Snapshot.Version
+                    ? version
+                    : item.Snapshot.Version;
+        }
     }
 
     private async Task<Result<CharacterRecord>> MergeAsync(CharacterSnapshotWorkItem item)
@@ -382,12 +458,14 @@ public sealed class CharacterPersistenceWorker
 
             var now = _timeProvider.GetUtcNow();
             var earliest = _due.Values.Min(due => due.DueAt);
-            var wait = earliest - now;
-            if (wait < TimeSpan.Zero)
+            if (earliest <= now)
             {
-                return TimeSpan.Zero;
+                // Pump already started everything it could; a due item that remains is waiting for a
+                // free save slot, so back off instead of spinning the loop.
+                return _options.IdlePollInterval;
             }
 
+            var wait = earliest - now;
             return wait < _options.IdlePollInterval ? wait : _options.IdlePollInterval;
         }
     }

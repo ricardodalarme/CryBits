@@ -177,14 +177,21 @@ internal sealed class CharacterSnapshotQueue
             _ => _periodic,
         };
 
-    /// <summary>Evicts the oldest item of strictly lower urgency than the incoming one.</summary>
+    /// <summary>Evicts the lowest-priority item the incoming item outranks.</summary>
+    /// <remarks>
+    /// The periodic list is examined first, then dirty, then disconnect, so a full Dirty queue still
+    /// accepts a Shutdown or a Disconnect instead of rejecting the most urgent write.
+    /// </remarks>
     private bool TryEvictFor(CharacterSnapshotPriority incoming)
     {
         var node =
-            incoming < CharacterSnapshotPriority.Periodic ? _periodic.First :
-            incoming < CharacterSnapshotPriority.Dirty ? _dirty.First :
-            incoming < CharacterSnapshotPriority.Disconnect ? _disconnect.First :
-            null;
+            incoming < CharacterSnapshotPriority.Periodic && _periodic.First is not null
+                ? _periodic.First
+                : incoming < CharacterSnapshotPriority.Dirty && _dirty.First is not null
+                    ? _dirty.First
+                    : incoming < CharacterSnapshotPriority.Disconnect && _disconnect.First is not null
+                        ? _disconnect.First
+                        : null;
 
         if (node is null)
         {

@@ -17,6 +17,11 @@ namespace CryBits.Persistence.EntityFrameworkCore;
 /// worker operation, or a test) and dispose it; never share one store between threads.
 /// </para>
 /// <para>
+/// Repository calls execute immediately; they do not stage work for a later flush. Call
+/// <see cref="IUnitOfWork.BeginTransactionAsync"/> when two repository writes must be atomic (a trade
+/// commit with its outbox message), then commit the returned transaction.
+/// </para>
+/// <para>
 /// This type is the composition seam. No EF Core type appears in its public shape, so server code can
 /// hold a store without depending on the provider.
 /// </para>

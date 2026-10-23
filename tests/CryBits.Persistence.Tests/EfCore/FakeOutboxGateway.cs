@@ -15,9 +15,16 @@ internal sealed class FakeOutboxGateway : IOutboxProcessingGateway
 {
     private readonly object _gate = new();
     private readonly Dictionary<Guid, OutboxMessage> _messages = [];
+    private int _dequeueCalls;
 
     /// <summary>Overrides the acknowledgement result, used to simulate a concurrent drain.</summary>
     public Func<Guid, Result>? MarkProcessedOverride { get; set; }
+
+    /// <summary>When set, every dequeue fails with this storage error.</summary>
+    public Error? DequeueError { get; set; }
+
+    /// <summary>The number of dequeue calls, including failed ones.</summary>
+    public int DequeueCalls => Volatile.Read(ref _dequeueCalls);
 
     /// <summary>Seeds a message without recording an enqueue.</summary>
     /// <param name="message">The message to seed.</param>
@@ -56,6 +63,13 @@ internal sealed class FakeOutboxGateway : IOutboxProcessingGateway
         int maxCount,
         CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _dequeueCalls);
+
+        if (DequeueError is { } error)
+        {
+            return Task.FromResult(Result<ImmutableArray<OutboxMessage>>.Fail(error));
+        }
+
         lock (_gate)
         {
             var now = DateTimeOffset.UtcNow;

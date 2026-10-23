@@ -19,7 +19,14 @@ namespace CryBits.Persistence.EntityFrameworkCore.Repositories;
 /// <para>
 /// A membership change is one unit of work: the party version advances only when the membership row was
 /// written, and a unique violation rolls the change back. Two concurrent joins cannot both succeed
-/// because the version-guarded header update lets only the first writer through.
+/// because the version-guarded header update lets only the first writer through. When the caller already
+/// owns a transaction the membership change runs in a savepoint, so a failed guard cannot leave the
+/// inserted member behind in that transaction.
+/// </para>
+/// <para>
+/// <see cref="PartyRecord.CreatedAt"/> is stored as supplied and converted to UTC; it is the durable
+/// creation time of the party, never the last write time. Membership changes advance
+/// <see cref="PartyRecord.Version"/> and leave the creation timestamp untouched.
 /// </para>
 /// </remarks>
 public sealed class EfPartyRepository : IPartyRepository
@@ -78,7 +85,8 @@ public sealed class EfPartyRepository : IPartyRepository
 
         try
         {
-            return await RunAtomicallyAsync(
+            return await Infrastructure.AtomicScope.RunAsync(
+                _context,
                 async token =>
                 {
                     var entity = new PartyEntity
@@ -148,7 +156,8 @@ public sealed class EfPartyRepository : IPartyRepository
 
         try
         {
-            return await RunAtomicallyAsync(
+            return await Infrastructure.AtomicScope.RunAsync(
+                _context,
                 async token =>
                 {
                     var party = await _context.Parties
@@ -223,7 +232,8 @@ public sealed class EfPartyRepository : IPartyRepository
 
         try
         {
-            return await RunAtomicallyAsync(
+            return await Infrastructure.AtomicScope.RunAsync(
+                _context,
                 async token =>
                 {
                     var party = await _context.Parties
@@ -326,31 +336,5 @@ public sealed class EfPartyRepository : IPartyRepository
             .ConfigureAwait(false);
 
         return Result<PartyRecord>.Ok(RecordMapping.ToRecord(party, members));
-    }
-
-    private async Task<Result<T>> RunAtomicallyAsync<T>(
-        Func<CancellationToken, Task<Result<T>>> action,
-        CancellationToken cancellationToken)
-    {
-        if (_context.Database.CurrentTransaction is not null)
-        {
-            return await action(cancellationToken).ConfigureAwait(false);
-        }
-
-        await using var transaction = await _context.Database
-            .BeginTransactionAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var result = await action(cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess)
-        {
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        return result;
     }
 }

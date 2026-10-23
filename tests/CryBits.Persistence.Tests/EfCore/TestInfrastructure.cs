@@ -5,6 +5,7 @@ using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
+using Microsoft.EntityFrameworkCore;
 
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
@@ -32,6 +33,16 @@ internal abstract class ProviderTestDatabase
     {
         await using var context = CreateDbContext();
         await EfPersistenceSchema.ApplyMigrationsAsync(context).ConfigureAwait(false);
+    }
+
+    /// <summary>Executes raw SQL against this database.</summary>
+    /// <param name="sql">The statement or script to run.</param>
+    /// <returns>A task that completes when the statement ran.</returns>
+    public async Task ExecuteSqlAsync(string sql)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+        await using var context = CreateDbContext();
+        await context.Database.ExecuteSqlRawAsync(sql).ConfigureAwait(false);
     }
 
     /// <summary>Seeds an account row.</summary>

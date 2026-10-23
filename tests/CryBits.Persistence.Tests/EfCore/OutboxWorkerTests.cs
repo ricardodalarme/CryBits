@@ -176,6 +176,24 @@ public sealed class OutboxWorkerTests
     }
 
     [Fact]
+    public async Task StorageFailure_BacksOffInsteadOfSpinning()
+    {
+        var gateway = new FakeOutboxGateway
+        {
+            DequeueError = PersistenceErrors.UnavailableError("database down"),
+        };
+        var worker = CreateWorker(
+            gateway,
+            (_, _) => Task.FromResult(OutboxProcessingResult.Ok()),
+            pollInterval: TimeSpan.FromMilliseconds(50));
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
+
+        await worker.RunAsync(stop.Token);
+
+        Assert.InRange(gateway.DequeueCalls, 1, 20);
+    }
+
+    [Fact]
     public async Task SqliteEndToEnd_DrainsAndAcknowledges()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

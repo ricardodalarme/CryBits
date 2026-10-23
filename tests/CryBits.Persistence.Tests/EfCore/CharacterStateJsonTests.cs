@@ -97,6 +97,42 @@ public sealed class CharacterStateJsonTests
     }
 
     [Fact]
+    public void Deserialize_RejectsAMissingAllocatedStatsObject()
+    {
+        var json = CharacterStateJson.Serialize(ProviderTestData.RichState());
+        var key = json.IndexOf("\"allocatedStats\":", StringComparison.Ordinal);
+        Assert.True(key >= 0, "The serialized document should contain allocatedStats.");
+        var open = json.IndexOf('{', key);
+        var close = json.IndexOf('}', open);
+        var without = json.Remove(key, close - key + 1)
+            .Replace(",,", ",", StringComparison.Ordinal);
+
+        var result = CharacterStateJson.TryDeserialize(without);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
+        Assert.Contains("allocatedStats", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Deserialize_RejectsAMissingVitalsObject()
+    {
+        var json = CharacterStateJson.Serialize(ProviderTestData.RichState());
+        var key = json.IndexOf("\"vitals\":", StringComparison.Ordinal);
+        Assert.True(key >= 0, "The serialized document should contain vitals.");
+        var open = json.IndexOf('{', key);
+        var close = json.IndexOf('}', open);
+        var without = json.Remove(key, close - key + 1)
+            .Replace(",,", ",", StringComparison.Ordinal);
+
+        var result = CharacterStateJson.TryDeserialize(without);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
+        Assert.Contains("vitals", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task StoredColumn_ContainsJsonTextWithPinnedNames()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

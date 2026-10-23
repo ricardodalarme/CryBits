@@ -11,14 +11,29 @@ namespace CryBits.Persistence.Tests.EfCore;
 /// A PostgreSQL container shared by the provider tests.
 /// </summary>
 /// <remarks>
-/// Docker is optional: when it is unavailable every PostgreSQL test is skipped with an explicit reason
-/// instead of failing, because the SQLite suite already covers the same behavior.
+/// <para>
+/// Docker is optional by default: when it is unavailable every PostgreSQL test is skipped with an
+/// explicit reason instead of failing, because the SQLite suite already covers the same behavior.
+/// </para>
+/// <para>
+/// Set <c>CRYBITS_REQUIRE_POSTGRES=1</c> (or <c>true</c>) to make PostgreSQL mandatory. Then a broken
+/// Docker path fails the run instead of silently skipping, which is the mode a pre-W7-H Docker-backed
+/// verification run must use.
+/// </para>
 /// </remarks>
 internal static class PostgresTestServer
 {
+    private const string RequiredVariable = "CRYBITS_REQUIRE_POSTGRES";
+
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static PostgreSqlContainer? _container;
     private static string? _skipReason;
+
+    /// <summary>Returns <see langword="true"/> when PostgreSQL tests must not be skipped.</summary>
+    private static bool IsRequired =>
+        Environment.GetEnvironmentVariable(RequiredVariable) is { Length: > 0 } value
+        && (value == "1"
+            || (bool.TryParse(value, out var required) && required));
 
     /// <summary>Starts the container on first use and returns its connection string.</summary>
     /// <returns>The container connection string.</returns>
@@ -29,7 +44,7 @@ internal static class PostgresTestServer
         {
             if (_skipReason is not null)
             {
-                Assert.Skip(_skipReason);
+                SkipOrFail(_skipReason);
             }
 
             if (_container is not null)
@@ -48,8 +63,10 @@ internal static class PostgresTestServer
             {
                 _skipReason =
                     "PostgreSQL provider tests require Docker; Testcontainers could not start: " +
-                    $"{exception.GetType().Name}: {exception.Message}";
-                Assert.Skip(_skipReason);
+                    $"{exception.GetType().Name}: {exception.Message}. " +
+                    $"Set {RequiredVariable}=1 to make this a failure instead of a skip, and run the " +
+                    "Docker-backed suite before W7-H.";
+                SkipOrFail(_skipReason);
             }
 
             return string.Empty;
@@ -58,6 +75,16 @@ internal static class PostgresTestServer
         {
             Gate.Release();
         }
+    }
+
+    private static void SkipOrFail(string reason)
+    {
+        if (IsRequired)
+        {
+            Assert.Fail(reason);
+        }
+
+        Assert.Skip(reason);
     }
 }
 
