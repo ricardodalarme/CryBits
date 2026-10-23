@@ -1,0 +1,184 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Globalization;
+using CryBits.Core.Ids;
+using CryBits.Protocol.Messages;
+
+namespace CryBits.Protocol.Snapshots;
+
+/// <summary>
+/// Encodes and decodes keyframe requests and responses.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A request is <c>uuid zone_id, u32 last_snapshot_seq</c> and travels on the
+/// control channel. A response is <c>uuid zone_id, u32 snapshot_seq,
+/// u32 payload_length, payload</c> and travels reliably; a large response is
+/// fragmented by <see cref="SnapshotFragmenter"/> before it is placed on the bulk
+/// channel.
+/// </para>
+/// <para>
+/// Decoding never throws for malformed input. Encoding throws
+/// <see cref="ArgumentException"/> for an inconsistent caller-supplied value.
+/// </para>
+/// </remarks>
+public static class KeyframeCodec
+{
+    /// <summary>Size of an encoded request in bytes.</summary>
+    public const int RequestSize = 20;
+
+    /// <summary>Size of the fixed part of an encoded response in bytes.</summary>
+    public const int ResponseHeaderSize = 24;
+
+    /// <summary>Largest keyframe payload a response may carry (1 MiB).</summary>
+    public const int MaxKeyframeBytes = SnapshotCodec.MaxSnapshotBytes;
+
+    /// <summary>Encodes one keyframe request.</summary>
+    /// <param name="writer">Destination buffer writer.</param>
+    /// <param name="request">Request to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    public static void WriteRequest(IBufferWriter<byte> writer, in KeyframeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+
+        Span<byte> destination = writer.GetSpan(RequestSize);
+        if (!request.Zone.Value.TryWriteBytes(destination.Slice(0, 16)))
+        {
+            throw new ArgumentException("The zone identity could not be encoded.", nameof(request));
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(16), request.LastSnapshotSequence);
+        writer.Advance(RequestSize);
+    }
+
+    /// <summary>Decodes one keyframe request.</summary>
+    /// <param name="payload">Request bytes, exactly as encoded.</param>
+    /// <returns>The decoded request or a structured failure. Never throws for malformed input.</returns>
+    public static KeyframeRequestReadResult ReadRequest(ReadOnlySequence<byte> payload)
+    {
+        if (payload.Length < RequestSize)
+        {
+            return new KeyframeRequestReadResult(
+                false,
+                default,
+                new SnapshotError(
+                    SnapshotErrorCode.TruncatedPayload,
+                    "A keyframe request needs " + RequestSize.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
+        }
+
+        if (payload.Length > RequestSize)
+        {
+            return new KeyframeRequestReadResult(
+                false,
+                default,
+                new SnapshotError(
+                    SnapshotErrorCode.TrailingBytes,
+                    "The keyframe request ends after " + RequestSize.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
+        }
+
+        ReadOnlySpan<byte> span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
+        var zone = new ZoneId(new Guid(span.Slice(0, 16)));
+        uint last = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(16));
+        return new KeyframeRequestReadResult(true, new KeyframeRequest(zone, last), null);
+    }
+
+    /// <summary>Encodes one keyframe response.</summary>
+    /// <param name="writer">Destination buffer writer.</param>
+    /// <param name="response">Response to encode.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The payload exceeds <see cref="MaxKeyframeBytes"/>.</exception>
+    public static void WriteResponse(IBufferWriter<byte> writer, in KeyframeResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        if (response.Payload.Length > MaxKeyframeBytes)
+        {
+            throw new ArgumentException(
+                "The keyframe payload exceeds the " + MaxKeyframeBytes.ToString(CultureInfo.InvariantCulture)
+                    + "-byte limit.",
+                nameof(response));
+        }
+
+        int total = ResponseHeaderSize + response.Payload.Length;
+        Span<byte> destination = writer.GetSpan(total);
+        if (!response.Zone.Value.TryWriteBytes(destination.Slice(0, 16)))
+        {
+            throw new ArgumentException("The zone identity could not be encoded.", nameof(response));
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(16), response.SnapshotSequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(20), (uint)response.Payload.Length);
+        response.Payload.Span.CopyTo(destination.Slice(ResponseHeaderSize));
+        writer.Advance(total);
+    }
+
+    /// <summary>Decodes one keyframe response.</summary>
+    /// <param name="payload">Response bytes, exactly as encoded.</param>
+    /// <returns>The decoded response or a structured failure. Never throws for malformed input.</returns>
+    public static KeyframeResponseReadResult ReadResponse(ReadOnlySequence<byte> payload)
+    {
+        if (payload.Length < ResponseHeaderSize)
+        {
+            return new KeyframeResponseReadResult(
+                false,
+                default,
+                new SnapshotError(
+                    SnapshotErrorCode.TruncatedPayload,
+                    "A keyframe response needs " + ResponseHeaderSize.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
+        }
+
+        ReadOnlySpan<byte> span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
+        var zone = new ZoneId(new Guid(span.Slice(0, 16)));
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(16));
+        uint length = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(20));
+        long actual = span.Length - ResponseHeaderSize;
+
+        if (length > MaxKeyframeBytes)
+        {
+            return new KeyframeResponseReadResult(
+                false,
+                default,
+                new SnapshotError(
+                    SnapshotErrorCode.OversizeKeyframe,
+                    "The keyframe declares " + length.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s), exceeding the " + MaxKeyframeBytes.ToString(CultureInfo.InvariantCulture)
+                        + "-byte limit."));
+        }
+
+        if (length != actual)
+        {
+            SnapshotErrorCode code = length < actual
+                ? SnapshotErrorCode.TrailingBytes
+                : SnapshotErrorCode.TruncatedPayload;
+            return new KeyframeResponseReadResult(
+                false,
+                default,
+                new SnapshotError(
+                    code,
+                    "The keyframe declares " + length.ToString(CultureInfo.InvariantCulture)
+                        + " payload byte(s) but carries " + actual.ToString(CultureInfo.InvariantCulture) + "."));
+        }
+
+        return new KeyframeResponseReadResult(
+            true,
+            new KeyframeResponse(zone, sequence, span.Slice(ResponseHeaderSize).ToArray()),
+            null);
+    }
+
+    /// <summary>Returns the channel a keyframe request is routed on.</summary>
+    /// <remarks>
+    /// The declared channel comes from the generated schema table when the message
+    /// id is registered; the fallback keeps the codec usable before the keyframe
+    /// messages are declared.
+    /// </remarks>
+    public static MessageChannel RequestChannel => SnapshotChannels.KeyframeRequest;
+
+    /// <summary>Returns the channel a keyframe response is routed on.</summary>
+    /// <remarks>
+    /// Response payloads may be large, so the fallback is the bulk channel when the
+    /// schema does not declare the message.
+    /// </remarks>
+    public static MessageChannel ResponseChannel => SnapshotChannels.KeyframeResponse;
+}
