@@ -125,9 +125,9 @@ Four `ulong` words:
 - `UnionWith`, `IntersectWith`, `ExceptWith`
 - `Enumerate()` returning a `struct` enumerator over set indices in ascending order.
 
-### `FixedString32` / `FixedString64`
+### `FixedString32` / `FixedString64` / `FixedString256`
 
-`readonly struct` UTF-8 bounded strings backed by `[InlineArray(N)]`:
+`readonly struct` UTF-8 bounded strings backed by `[InlineArray(N)]` (32, 64, and 256 bytes):
 
 - `static From(string value)`
 - `Length`, `IsEmpty`, `AsSpan()`, `ToString()`
