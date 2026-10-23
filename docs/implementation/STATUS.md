@@ -70,8 +70,8 @@
 | W5-E | `IN_PROGRESS` | W1-B | Oracle FAIL; loopback window/reassembly remediation in flight. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
-| W6-A | `REVIEW` | W1-B, W2-A | Oracle FAIL; remediation complete; focused re-review in flight. |
-| W6-B | `BLOCKED` | W6-A | EF Core model/providers. |
+| W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
+| W6-B | `IN_PROGRESS` | W6-A | `feat/w6-b-efcore-persistence`; EF Core model/providers/workers. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |
 | W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host. |
