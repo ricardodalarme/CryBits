@@ -39,9 +39,9 @@
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
-| W2-C | `REVIEW` | W2-A, W2-B | `feat/w2-c-content-snapshot`; 1056 tests; Oracle in flight. |
-| W2-D | `BLOCKED` | W2-C | Validation. |
-| W2-E | `BLOCKED` | W2-C | Bundle format. |
+| W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
+| W2-D | `READY` | W2-C | Validation. |
+| W2-E | `READY` | W2-C | Bundle format. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
