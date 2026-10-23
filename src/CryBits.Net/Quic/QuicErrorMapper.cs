@@ -15,9 +15,16 @@ namespace CryBits.Net.Quic;
 /// Translates platform QUIC failures into the transport contract's error and close vocabularies.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Messages are deliberately generic. A MsQuic error can carry a peer host name or a certificate
 /// subject, and none of that belongs in a transport error that may be logged. The original exception is
 /// retained as the inner exception for a debugger.
+/// </para>
+/// <para>
+/// The transport never decodes a protocol rejection, so a peer <c>ProtocolRejection.Detail</c> is never
+/// copied into a message, exception, or log line. Callers that later decode one must apply W5-C2's
+/// no-verbatim-logging rule themselves.
+/// </para>
 /// </remarks>
 internal static class QuicErrorMapper
 {

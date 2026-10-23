@@ -31,6 +31,13 @@ namespace CryBits.Net.Quic;
 /// boundaries. It is a transport concern only: the payload stays an opaque W5-C frame.
 /// </para>
 /// <para>
+/// Before a stream payload is queued, <see cref="QuicFrameChannelPolicy"/> checks that the frame's
+/// routing channel matches <see cref="SendOptions.Channel"/>. A mismatch is rejected before any byte is
+/// written. The frame channel is a hint only; the protocol layer's <c>MessageChannels.Of(id)</c> remains
+/// authoritative. The transport inspects only that routing byte: it never decodes or logs the rest of a
+/// payload, and never copies a peer <c>ProtocolRejection.Detail</c> into an error or log line.
+/// </para>
+/// <para>
 /// Outbound queues are bounded per channel and use the configured policy. A full Await queue suspends
 /// the sender; a full Reject queue raises <see cref="TransportErrorCode.Backpressure"/>. Inbound queues
 /// are bounded too: when one fills, the reader stops pulling from QUIC, and QUIC flow control applies
@@ -49,8 +56,8 @@ public sealed class QuicSessionChannel : ISessionChannel
         [ChannelKind.Control, ChannelKind.Commands, ChannelKind.Bulk, ChannelKind.Snapshots];
 
     private const int LengthPrefixLength = 4;
-    private const int MaxControlPayloadLength = 64 * 1024;
-    private const int MaxStreamPayloadLength = 1024 * 1024;
+    private const int MaxControlFrameLength = QuicFrameChannelPolicy.StreamHeaderLength + (64 * 1024);
+    private const int MaxStreamFrameLength = QuicFrameChannelPolicy.StreamHeaderLength + (1024 * 1024);
     private const int BulkReadBufferLength = 16 * 1024;
     private const int CloseTimeoutMilliseconds = 1_000;
 
@@ -235,18 +242,46 @@ public sealed class QuicSessionChannel : ISessionChannel
                 $"The {options.Channel} channel cannot carry {options.Delivery} over QUIC."));
         }
 
-        if (payload.Length > MaxPayloadLength(options.Channel))
-        {
-            throw new TransportException(new TransportError(
-                TransportErrorCode.Malformed,
-                $"The payload exceeds the {MaxPayloadLength(options.Channel)}-byte limit of the {options.Channel} channel."));
-        }
-
         if (options.Channel == ChannelKind.Snapshots)
         {
             throw new TransportException(new TransportError(
                 TransportErrorCode.Unsupported,
                 QuicTransportCapabilities.DatagramsUnavailableReason));
+        }
+
+        var frameError = QuicFrameChannelPolicy.Validate(options.Channel, payload);
+
+        if (frameError is not null)
+        {
+            throw new TransportException(frameError.Value);
+        }
+
+        if (_options.FrameValidator is { } protocolValidator)
+        {
+            TransportError? protocolError;
+
+            try
+            {
+                protocolError = protocolValidator(options.Channel, payload);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                throw new TransportException(
+                    new TransportError(TransportErrorCode.Internal, "The frame validator failed."),
+                    exception);
+            }
+
+            if (protocolError is not null)
+            {
+                throw new TransportException(protocolError.Value);
+            }
+        }
+
+        if (payload.Length > MaxFrameLength(options.Channel))
+        {
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Malformed,
+                $"The frame exceeds the {MaxFrameLength(options.Channel)}-byte limit of the {options.Channel} channel."));
         }
 
         BindDelivery(options.Channel, options.Delivery);
@@ -320,8 +355,8 @@ public sealed class QuicSessionChannel : ISessionChannel
         await CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
     }
 
-    private static int MaxPayloadLength(ChannelKind channel) =>
-        channel == ChannelKind.Control ? MaxControlPayloadLength : MaxStreamPayloadLength;
+    private static int MaxFrameLength(ChannelKind channel) =>
+        channel == ChannelKind.Control ? MaxControlFrameLength : MaxStreamFrameLength;
 
     private static SessionId NextSessionId()
     {
@@ -486,7 +521,7 @@ public sealed class QuicSessionChannel : ISessionChannel
                 await stream.ReadExactlyAsync(header, _lifetime.Token).ConfigureAwait(false);
                 var length = BinaryPrimitives.ReadUInt32LittleEndian(header);
 
-                if (length > MaxPayloadLength(channel))
+                if (length > MaxFrameLength(channel))
                 {
                     await CloseAsync(TransportCloseReason.ProtocolError).ConfigureAwait(false);
                     return;
@@ -533,7 +568,7 @@ public sealed class QuicSessionChannel : ISessionChannel
                     break;
                 }
 
-                if (writer.WrittenCount + read > MaxStreamPayloadLength)
+                if (writer.WrittenCount + read > MaxStreamFrameLength)
                 {
                     await CloseAsync(TransportCloseReason.ProtocolError).ConfigureAwait(false);
                     return;

@@ -4,6 +4,7 @@
 using CryBits.Net.Abstractions;
 using CryBits.Net.Channels;
 using CryBits.Net.Quic;
+using System.Buffers.Binary;
 
 namespace CryBits.Net.Tests.Quic;
 
@@ -44,21 +45,21 @@ public sealed class QuicSessionIntegrationTests
         await using var fixture = await QuicTestFixture.CreateAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var controlPayload = Payload(1);
+        var controlPayload = FramePayload(ChannelKind.Control, 1);
         await fixture.ClientSession.SendAsync(controlPayload, Control, cancellationToken);
         var serverControl = await ReceiveAsync(fixture.ServerSession);
         Assert.True(serverControl.Success);
         Assert.Equal(ChannelKind.Control, serverControl.Channel);
         Assert.Equal(controlPayload, serverControl.Payload.ToArray());
 
-        var commandPayload = Payload(2);
+        var commandPayload = FramePayload(ChannelKind.Commands, 2);
         await fixture.ClientSession.SendAsync(commandPayload, Commands, cancellationToken);
         var serverCommand = await ReceiveAsync(fixture.ServerSession);
         Assert.True(serverCommand.Success);
         Assert.Equal(ChannelKind.Commands, serverCommand.Channel);
         Assert.Equal(commandPayload, serverCommand.Payload.ToArray());
 
-        var response = Payload(3);
+        var response = FramePayload(ChannelKind.Control, 3);
         await fixture.ServerSession.SendAsync(response, Control, cancellationToken);
         var clientControl = await ReceiveAsync(fixture.ClientSession);
         Assert.True(clientControl.Success);
@@ -73,8 +74,8 @@ public sealed class QuicSessionIntegrationTests
 
         await using var fixture = await QuicTestFixture.CreateAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
-        var upload = Payload(10, 128 * 1024);
-        var download = Payload(11, 128 * 1024);
+        var upload = FramePayload(ChannelKind.Bulk, 10, 128 * 1024);
+        var download = FramePayload(ChannelKind.Bulk, 11, 128 * 1024);
 
         await fixture.ClientSession.SendAsync(upload, Bulk, cancellationToken);
         var serverBulk = await ReceiveAsync(fixture.ServerSession);
@@ -100,7 +101,7 @@ public sealed class QuicSessionIntegrationTests
 
         var exception = await Assert.ThrowsAsync<TransportException>(
             async () => await fixture.ClientSession.SendAsync(
-                Payload(20),
+                FramePayload(ChannelKind.Snapshots, 20),
                 Snapshots,
                 TestContext.Current.CancellationToken));
 
@@ -117,7 +118,7 @@ public sealed class QuicSessionIntegrationTests
 
         var exception = await Assert.ThrowsAsync<TransportException>(
             async () => await fixture.ClientSession.SendAsync(
-                new byte[64 * 1024 + 1],
+                FramePayload(ChannelKind.Control, 0, (64 * 1024) + 1),
                 Control,
                 TestContext.Current.CancellationToken));
 
@@ -133,7 +134,7 @@ public sealed class QuicSessionIntegrationTests
 
         var exception = await Assert.ThrowsAsync<TransportException>(
             async () => await fixture.ClientSession.SendAsync(
-                new byte[(1024 * 1024) + 1],
+                FramePayload(ChannelKind.Bulk, 0, (1024 * 1024) + 1),
                 Bulk,
                 TestContext.Current.CancellationToken));
 
@@ -249,7 +250,7 @@ public sealed class QuicSessionIntegrationTests
 
         await using var fixture = await QuicTestFixture.CreateAsync();
         var cancellationToken = TestContext.Current.CancellationToken;
-        var payload = Payload(30, 4096);
+        var payload = FramePayload(ChannelKind.Control, 30, 4096);
 
         await fixture.ClientSession.SendAsync(payload, Control, cancellationToken);
         var received = await ReceiveAsync(fixture.ServerSession);
@@ -283,7 +284,7 @@ public sealed class QuicSessionIntegrationTests
             bulkQueue: new ChannelQueueOptions(1, BackpressurePolicy.Reject));
 
         await using var fixture = await QuicTestFixture.CreateAsync(listenerOptions, clientOptions);
-        var payload = Payload(40, 256 * 1024);
+        var payload = FramePayload(ChannelKind.Bulk, 40, 256 * 1024);
 
         for (var attempt = 0; attempt < 128; attempt++)
         {
@@ -300,21 +301,46 @@ public sealed class QuicSessionIntegrationTests
         Assert.Fail("The bounded bulk queue never reported backpressure.");
     }
 
+    [Fact]
+    public async Task MismatchedFrameChannel_IsRejectedBeforeWriting()
+    {
+        QuicTestEnvironment.SkipIfUnsupported();
+
+        await using var fixture = await QuicTestFixture.CreateAsync();
+        var mismatched = FramePayload(ChannelKind.Commands, 50);
+
+        var exception = await Assert.ThrowsAsync<TransportException>(
+            async () => await fixture.ClientSession.SendAsync(
+                mismatched,
+                Control,
+                TestContext.Current.CancellationToken));
+
+        Assert.Equal(TransportErrorCode.Malformed, exception.TransportErrorValue.Code);
+        Assert.Equal(0, fixture.ServerSession.Metrics.BytesReceived);
+    }
+
     private static async Task<TransportReceiveResult> ReceiveAsync(ISessionChannel session) =>
         await session.ReceiveAsync(TestContext.Current.CancellationToken)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(5));
 
-    private static byte[] Payload(int value, int length = 8)
+    private static byte[] FramePayload(ChannelKind channel, int value, int innerLength = 8)
     {
-        var payload = new byte[length];
-        BitConverter.TryWriteBytes(payload, value);
+        var frame = new byte[QuicFrameChannelPolicy.StreamHeaderLength + innerLength];
+        BinaryPrimitives.WriteUInt32LittleEndian(frame, (uint)innerLength);
+        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4), 1);
+        frame[6] = 0;
+        frame[7] = QuicChannelMap.ToWireValue(channel);
+        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(12), 0);
 
-        for (var index = sizeof(int); index < payload.Length; index++)
+        BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(QuicFrameChannelPolicy.StreamHeaderLength), value);
+
+        for (var index = QuicFrameChannelPolicy.StreamHeaderLength + sizeof(int); index < frame.Length; index++)
         {
-            payload[index] = (byte)(value + index);
+            frame[index] = (byte)(value + index);
         }
 
-        return payload;
+        return frame;
     }
 }

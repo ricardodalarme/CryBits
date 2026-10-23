@@ -95,6 +95,23 @@ public sealed class QuicTransportOptions
     /// <summary>How long a graceful shutdown waits for sessions to drain, in seconds.</summary>
     public int ShutdownDrainSeconds { get; init; } = 5;
 
+    /// <summary>
+    /// Adds optional protocol-aware validation after the transport's routing-channel check.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The transport always enforces <see cref="QuicFrameChannelPolicy"/> first: a payload whose frame
+    /// channel byte differs from <see cref="SendOptions.Channel"/> is rejected before it is queued. A
+    /// callback cannot disable that check.
+    /// </para>
+    /// <para>
+    /// The frame channel byte is only a routing hint. The protocol layer remains the authority on a
+    /// message's declared channel through <c>MessageChannels.Of(id)</c>; a protocol-aware callback may
+    /// add that check here.
+    /// </para>
+    /// </remarks>
+    public Func<ChannelKind, ReadOnlyMemory<byte>, TransportError?>? FrameValidator { get; init; }
+
     /// <summary>The bounded outbound queue of the control channel.</summary>
     public ChannelQueueOptions ControlQueue { get; init; } = ChannelQueueOptions.Default;
 
