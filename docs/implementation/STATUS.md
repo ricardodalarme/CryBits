@@ -39,7 +39,7 @@
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
-| W2-C | `READY` | W2-A, W2-B | Catalogs/snapshot. |
+| W2-C | `IN_PROGRESS` | W2-A, W2-B | `feat/w2-c-content-snapshot`; immutable snapshot. |
 | W2-D | `BLOCKED` | W2-C | Validation. |
 | W2-E | `BLOCKED` | W2-C | Bundle format. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
@@ -47,11 +47,11 @@
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
-| W3-B | `READY` | W3-A | Commands/events/snapshots. |
+| W3-B | `IN_PROGRESS` | W3-A | `feat/w3-b-commands-events`; commands/events/snapshot contracts. |
 | W3-C | `BLOCKED` | W3-B, W2-B | Movement kernel. |
 | W3-D | `BLOCKED` | W3-C | Pathfinding. |
 | W3-E | `BLOCKED` | W3-D | Movement tests. |
-| W4-A | `READY` | W3-A | Entity table. |
+| W4-A | `IN_PROGRESS` | W3-A | `feat/w4-a-ecs-core`; entity table/columns/queries. |
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
 | W4-D | `BLOCKED` | W4-C | Zones/spatial/journal. |
@@ -67,7 +67,7 @@
 | W5-B | `REVIEW` | W5-A | Oracle FAIL; combined schema/generator remediation in flight. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
-| W5-E | `REVIEW` | W1-B | Oracle FAIL; loopback window/reassembly remediation in flight. |
+| W5-E | `IN_PROGRESS` | W1-B | Oracle FAIL; loopback window/reassembly remediation in flight. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `REVIEW` | W1-B, W2-A | `feat/w6-a-persistence-models`; 974 tests; Oracle in flight. |
