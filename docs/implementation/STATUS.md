@@ -38,7 +38,7 @@
 | W1-B | `MERGED` | W1-A | `7bc23f66`; determinism, collections, results, hashing, diagnostics. |
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
-| W2-B | `IN_PROGRESS` | W2-A | `feat/w2-b-content-maps`; map/chunk model. |
+| W2-B | `REVIEW` | W2-A | `feat/w2-b-content-maps`; 1009 tests; Oracle in flight. |
 | W2-C | `BLOCKED` | W2-A, W2-B | Catalogs/snapshot. |
 | W2-D | `BLOCKED` | W2-C | Validation. |
 | W2-E | `BLOCKED` | W2-C | Bundle format. |
@@ -46,7 +46,7 @@
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
-| W3-A | `IN_PROGRESS` | W1-B, W2-A | `feat/w3-a-simulation-contracts`; component schema. |
+| W3-A | `REVIEW` | W1-B, W2-A | `feat/w3-a-simulation-contracts`; 936 tests; Oracle in flight. |
 | W3-B | `BLOCKED` | W3-A | Commands/events/snapshots. |
 | W3-C | `BLOCKED` | W3-B, W2-B | Movement kernel. |
 | W3-D | `BLOCKED` | W3-C | Pathfinding. |
@@ -64,13 +64,13 @@
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
-| W5-B | `IN_PROGRESS` | W5-A | `feat/w5-b-wire-generator`; wire generator. |
+| W5-B | `REVIEW` | W5-A | Oracle FAIL; combined schema/generator remediation in flight. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
-| W5-E | `IN_PROGRESS` | W1-B | `feat/w5-e-transport-abstractions`; transport/loopback. |
+| W5-E | `IN_PROGRESS` | W1-B | `feat/w5-e-transport-abstractions`; implementation in flight. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
-| W6-A | `IN_PROGRESS` | W1-B, W2-A | `feat/w6-a-persistence-models`; durable models/contracts. |
+| W6-A | `REVIEW` | W1-B, W2-A | `feat/w6-a-persistence-models`; 974 tests; Oracle in flight. |
 | W6-B | `BLOCKED` | W6-A | EF Core model/providers. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |
