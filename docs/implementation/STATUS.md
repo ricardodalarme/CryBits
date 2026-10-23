@@ -40,7 +40,7 @@
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
-| W2-D | `REVIEW` | W2-C | Oracle FAIL; palette/animation remediation in flight. |
+| W2-D | `MERGED` | W2-C | `b3db3fab`; validation rules after palette/animation/manifest hardening. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
 | W2-F | `REVIEW` | W2-E, W2-D | 2291 tests; compiler/assets/golden bundle; Oracle in flight. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
@@ -52,8 +52,8 @@
 | W3-D | `MERGED` | W3-C | `8efc305d`; deterministic A* pathfinding. |
 | W3-E | `MERGED` | W3-D | Covered by W3-C/D tests; harness replay remains W4-L. |
 | W4-A | `MERGED` | W3-A | `3c9ac485`; ECS entity table/columns/queries. |
-| W4-B | `BLOCKED` | W4-A | Component columns/writers. |
-| W4-C | `BLOCKED` | W4-B | Queries/change sets. |
+| W4-B | `MERGED` | W4-A | Covered by the W4-A lane (`3c9ac485`); sparse-set columns + scoped writes. |
+| W4-C | `MERGED` | W4-B | Covered by the W4-A lane (`3c9ac485`); queries + change sets. |
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
 | W4-E | `REVIEW` | W4-D | Oracle PASS WITH WARNINGS; boundary/registry/invalidation hardening in flight. |
 | W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
@@ -101,7 +101,7 @@
 | W9-E | `BLOCKED` | W9-C | Localization/validation. |
 | W9-F | `BLOCKED` | W9-E, W2-H | Publish UI. |
 | W9-G | `BLOCKED` | W9-F | Editor verification. |
-| W10-A | `BLOCKED` | W1-A | Architecture tests. |
+| W10-A | `MERGED` | W1-A | `5ba2372d`; project DAG, forbidden deps, solution membership. |
 | W10-B | `BLOCKED` | W4-L | Determinism CI. |
 | W10-C | `BLOCKED` | W5-G, W7-J | Fault injection. |
 | W10-D | `BLOCKED` | W4-L, W7-F | Benchmarks. |
