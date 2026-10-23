@@ -64,5 +64,7 @@
     <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
     <Project Path="tests/CryBits.Protocol.Tests/CryBits.Protocol.Tests.csproj" />
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
+    <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />
+    <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
   </Folder>
 </Solution>
