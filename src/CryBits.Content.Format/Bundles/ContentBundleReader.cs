@@ -16,15 +16,24 @@ namespace CryBits.Content.Format.Bundles;
 /// <remarks>
 /// <para>
 /// The reader treats its input as untrusted. Before any allocation it validates the magic, the format
-/// version, the header flags, the schema identity, the section table bounds, section ordering and
-/// uniqueness, the declared lengths, and the payload contiguity. It then decompresses into exact-size
-/// buffers, verifies every section hash, verifies the Merkle root, and rejects any byte after the
-/// footer.
+/// version, the header flags, the schema identity, the revision, the section table bounds, section
+/// ordering and uniqueness, the declared lengths, the aggregate declared payload size, the canonical
+/// compression rule, and the payload contiguity. It then decompresses into exact-size buffers,
+/// verifies every section hash, verifies the Merkle root, and rejects any byte after the footer.
 /// </para>
 /// <para>
 /// Malformed input is reported as <see cref="ContentBundleReadResult"/> with a
 /// <see cref="ContentBundleError"/>. Only a programming error, such as passing
 /// <see langword="null"/>, throws.
+/// </para>
+/// <para>
+/// Memory ceiling: the input is capped at <see cref="ContentBundleFormat.MaxBundleLength"/> and the
+/// sum of the decompressed payloads at <see cref="ContentBundleFormat.MaxAggregatePayloadLength"/>
+/// (four times the input cap), and no single allocation exceeds
+/// <see cref="ContentBundleFormat.MaxSectionPayloadLength"/>. The transient ceiling is therefore the
+/// input plus the aggregate, at most five times the input cap in the pathological case; for a catalog
+/// that uses the seven defined section ids it is input plus at most 448 MiB, about twice the input
+/// cap.
 /// </para>
 /// </remarks>
 public static class ContentBundleReader
@@ -69,7 +78,7 @@ public static class ContentBundleReader
         if (BinaryPrimitives.ReadUInt16LittleEndian(data[6..]) != 0)
         {
             return Fail(
-                ContentBundleErrorCode.InvalidSectionTable,
+                ContentBundleErrorCode.InvalidHeader,
                 "The bundle header flags must be zero for format version 1.",
                 6);
         }
@@ -77,7 +86,7 @@ public static class ContentBundleReader
         if (BinaryPrimitives.ReadUInt16LittleEndian(data[(ContentBundleFormat.SectionCountOffset + sizeof(ushort))..]) != 0)
         {
             return Fail(
-                ContentBundleErrorCode.InvalidSectionTable,
+                ContentBundleErrorCode.InvalidHeader,
                 "The reserved header field must be zero.",
                 ContentBundleFormat.SectionCountOffset + sizeof(ushort));
         }
@@ -94,6 +103,12 @@ public static class ContentBundleReader
                 ContentBundleFormat.SchemaHashOffset);
         }
 
+        // The revision is a canonical RFC 9562 big-endian UUID; reading it as little-endian would
+        // byte-swap the time-low, time-mid, and version fields.
+        var revision = new ContentRevision(new Guid(
+            data.Slice(ContentBundleFormat.RevisionOffset, 16),
+            bigEndian: true));
+
         var count = BinaryPrimitives.ReadUInt16LittleEndian(data[ContentBundleFormat.SectionCountOffset..]);
         var tableOffset = BinaryPrimitives.ReadUInt32LittleEndian(
             data[ContentBundleFormat.SectionTableOffsetOffset..]);
@@ -104,6 +119,14 @@ public static class ContentBundleReader
                 ContentBundleErrorCode.InvalidSectionTable,
                 $"The section table must start at byte {ContentBundleFormat.HeaderSize}.",
                 ContentBundleFormat.SectionTableOffsetOffset);
+        }
+
+        if (revision.IsEmpty && count > 0)
+        {
+            return Fail(
+                ContentBundleErrorCode.InvalidHeader,
+                "A bundle with sections must carry a non-empty content revision.",
+                ContentBundleFormat.RevisionOffset);
         }
 
         var tableEnd = ContentBundleFormat.HeaderSize +
@@ -119,6 +142,7 @@ public static class ContentBundleReader
         var entries = new SectionEntry[count];
         var hashes = new byte[count * ContentHash.Size];
         var running = tableEnd;
+        long declaredPayloadTotal = 0;
         ushort previousId = 0;
 
         for (var i = 0; i < count; i++)
@@ -179,6 +203,17 @@ public static class ContentBundleReader
                     entryOffset + 16);
             }
 
+            if ((flags & ContentBundleFormat.SectionFlagCompressed) == 0 &&
+                uncompressedLength > ContentBundleFormat.CompressionThreshold)
+            {
+                return Fail(
+                    ContentBundleErrorCode.LengthMismatch,
+                    $"Content section {id} is stored uncompressed at {uncompressedLength} bytes, above " +
+                    $"the {ContentBundleFormat.CompressionThreshold}-byte compression threshold; the writer " +
+                    "would have compressed it.",
+                    entryOffset + 16);
+            }
+
             if (offset != (ulong)running)
             {
                 return Fail(
@@ -193,6 +228,18 @@ public static class ContentBundleReader
                     ContentBundleErrorCode.Truncated,
                     $"Content section {id} declares {compressedLength} payload bytes past the end of the input.",
                     entryOffset + 8);
+            }
+
+            // Bound decompression amplification before a single payload buffer is allocated: the
+            // per-section cap above does not bound a table that declares many large sections.
+            declaredPayloadTotal += uncompressedLength;
+            if (declaredPayloadTotal > ContentBundleFormat.MaxAggregatePayloadLength)
+            {
+                return Fail(
+                    ContentBundleErrorCode.LengthMismatch,
+                    $"The bundle declares {declaredPayloadTotal} decompressed payload bytes, above the " +
+                    $"maximum of {ContentBundleFormat.MaxAggregatePayloadLength}.",
+                    entryOffset + 20);
             }
 
             entries[i] = new SectionEntry(
@@ -296,13 +343,13 @@ public static class ContentBundleReader
                 footerStart);
         }
 
-        var revision = new ContentRevision(new Guid(
-            data.Slice(ContentBundleFormat.RevisionOffset, 16)));
-
+        // The header bytes were just compared byte for byte with expectedSchemaHash, so the caller's
+        // value is the parsed and already validated schema identity. Re-parsing the hex would allocate
+        // and could only reproduce the same value.
         return ContentBundleReadResult.Ok(
             new ContentBundle(
                 revision,
-                ContentHash.Parse(Convert.ToHexString(schemaBytes)),
+                expectedSchemaHash,
                 sections.MoveToImmutable()));
     }
 
@@ -313,9 +360,18 @@ public static class ContentBundleReader
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.</exception>
     /// <exception cref="IOException">The stream failed while being read.</exception>
     /// <remarks>
-    /// The stream is bounded by <see cref="ContentBundleFormat.MaxBundleLength"/>; a seeking stream
-    /// is rejected before it is read when its remaining length already exceeds the bound. Malformed
-    /// bundle bytes never throw.
+    /// <para>
+    /// The stream is bounded by <see cref="ContentBundleFormat.MaxBundleLength"/>: a seeking stream is
+    /// rejected before its first read when its remaining length already exceeds the bound, and a
+    /// non-seeking stream is rejected as soon as the bytes read would pass the same bound. Both paths
+    /// report <see cref="ContentBundleErrorCode.LengthMismatch"/> at offset zero, matching the span
+    /// overload.
+    /// </para>
+    /// <para>
+    /// Malformed bundle bytes never throw. The stream is buffered in full before validation, so a
+    /// stream read holds the bundle image plus the decompressed payloads within the reader's memory
+    /// ceiling.
+    /// </para>
     /// </remarks>
     public static ContentBundleReadResult Read(Stream stream, ContentHash expectedSchemaHash)
     {
@@ -323,10 +379,7 @@ public static class ContentBundleReader
 
         if (stream.CanSeek && stream.Length - stream.Position > ContentBundleFormat.MaxBundleLength)
         {
-            return Fail(
-                ContentBundleErrorCode.LengthMismatch,
-                $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
-                0);
+            return OverBundleLimit();
         }
 
         using var buffer = new MemoryStream();
@@ -338,10 +391,7 @@ public static class ContentBundleReader
             {
                 if (buffer.Length + read > ContentBundleFormat.MaxBundleLength)
                 {
-                    return Fail(
-                        ContentBundleErrorCode.LengthMismatch,
-                        $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
-                        buffer.Length);
+                    return OverBundleLimit();
                 }
 
                 buffer.Write(chunk, 0, read);
@@ -356,6 +406,12 @@ public static class ContentBundleReader
             ArrayPool<byte>.Shared.Return(chunk);
         }
     }
+
+    private static ContentBundleReadResult OverBundleLimit() =>
+        Fail(
+            ContentBundleErrorCode.LengthMismatch,
+            $"The bundle exceeds the maximum length of {ContentBundleFormat.MaxBundleLength} bytes.",
+            0);
 
     private static ContentBundleReadResult Fail(
         ContentBundleErrorCode code,

@@ -21,7 +21,7 @@ public enum ContentBundleErrorCode
     /// <summary>The input ends before a header, section table, payload, or footer is complete.</summary>
     Truncated = 3,
 
-    /// <summary>The header fields, section flags, ordering, offsets, or contiguity are invalid.</summary>
+    /// <summary>The section table flags, ordering, offsets, or contiguity are invalid.</summary>
     InvalidSectionTable = 4,
 
     /// <summary>The section table repeats a section id.</summary>
@@ -41,4 +41,10 @@ public enum ContentBundleErrorCode
 
     /// <summary>The input continues past the footer.</summary>
     TrailingData = 10,
+
+    /// <summary>
+    /// The fixed header is structurally invalid: a reserved or flag bit is set, or it declares a
+    /// state the writer cannot produce, such as a non-empty bundle with an empty revision.
+    /// </summary>
+    InvalidHeader = 11,
 }

@@ -10,10 +10,17 @@ namespace CryBits.Content.Format.Serialization;
 /// The fully materialized byte layout of a bundle.
 /// </summary>
 /// <remarks>
-/// Planning happens before any byte is written: sections are sorted, compressed, hashed, and assigned
+/// <para>
+/// Planning happens before any byte is written: sections are compressed, hashed, and assigned
 /// offsets, so the total length is known exactly and the writer can fill one buffer without growth,
 /// backtracking, or a seekable stream. The same plan feeds all three writer overloads, which is what
 /// keeps their output byte-identical.
+/// </para>
+/// <para>
+/// Ordering, uniqueness, and the per-section payload bound are already enforced by the
+/// <see cref="ContentBundle"/> constructor, so this class does not repeat those checks; it consumes
+/// <see cref="ContentBundle.Sections"/> in its canonical ascending-id order.
+/// </para>
 /// </remarks>
 internal sealed class ContentBundlePlan
 {
@@ -41,53 +48,23 @@ internal sealed class ContentBundlePlan
 
     internal int Length { get; }
 
-    /// <summary>Sorts, compresses, and measures every section of a bundle.</summary>
+    /// <summary>Compresses and measures every section of a bundle.</summary>
     /// <param name="bundle">The bundle to plan.</param>
     /// <returns>The immutable byte plan.</returns>
-    /// <exception cref="ArgumentException">
-    /// The bundle repeats a section id, holds too many sections, or exceeds the maximum bundle length.
-    /// </exception>
+    /// <exception cref="ArgumentException">The bundle exceeds the maximum bundle length.</exception>
     internal static ContentBundlePlan Create(ContentBundle bundle)
     {
         ArgumentNullException.ThrowIfNull(bundle);
 
-        var sections = bundle.Sections.AsSpan();
-        if (sections.Length > ushort.MaxValue)
-        {
-            throw new ArgumentException(
-                $"A bundle holds at most {ushort.MaxValue} sections.",
-                nameof(bundle));
-        }
-
-        var ordered = new ContentSection[sections.Length];
-        sections.CopyTo(ordered);
-        ordered.AsSpan().Sort(static (left, right) => ((ushort)left.Id).CompareTo((ushort)right.Id));
-
+        var ordered = bundle.Sections.AsSpan();
         var planned = new PlannedSection[ordered.Length];
         var hashes = new ContentHash[ordered.Length];
         long offset = ContentBundleFormat.HeaderSize + ((long)ordered.Length * ContentBundleFormat.SectionEntrySize);
-        ushort previousId = 0;
 
         for (var i = 0; i < ordered.Length; i++)
         {
             var section = ordered[i];
             var id = (ushort)section.Id;
-
-            if (i > 0 && id == previousId)
-            {
-                throw new ArgumentException($"The bundle repeats content section id {id}.", nameof(bundle));
-            }
-
-            previousId = id;
-
-            if (section.Payload.Length > ContentBundleFormat.MaxSectionPayloadLength)
-            {
-                throw new ArgumentException(
-                    $"Content section {id} exceeds the maximum payload length of " +
-                    $"{ContentBundleFormat.MaxSectionPayloadLength} bytes.",
-                    nameof(bundle));
-            }
-
             var compress = section.Payload.Length > 0 &&
                 (section.Compress || section.Payload.Length > ContentBundleFormat.CompressionThreshold);
             var stored = compress ? SectionCodec.Compress(section.Payload.Span) : section.Payload.ToArray();
@@ -139,9 +116,12 @@ internal sealed class ContentBundlePlan
         BinaryPrimitives.WriteUInt16LittleEndian(destination[4..], ContentBundleFormat.CurrentVersion);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[6..], 0);
         SchemaHash.WriteTo(destination.Slice(ContentBundleFormat.SchemaHashOffset, ContentHash.Size));
+
+        // Canonical RFC 9562 byte order: the on-disk bytes are the textual UUID, most significant
+        // byte first, not a little-endian reinterpretation of the GUID's first three fields.
         Revision.Value.TryWriteBytes(
             destination.Slice(ContentBundleFormat.RevisionOffset, 16),
-            bigEndian: false,
+            bigEndian: true,
             out _);
         BinaryPrimitives.WriteUInt16LittleEndian(
             destination[ContentBundleFormat.SectionCountOffset..],

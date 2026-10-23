@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Format.Bundles;
 using CryBits.Content.Format.Serialization;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Format;
 
@@ -100,6 +101,22 @@ public sealed class ContentBundleRoundTripTests
         Assert.Equal(BundleTestData.Revision, read.Revision);
     }
 
+    /// <summary>The canonical empty bundle round-trips unchanged.</summary>
+    [Fact]
+    public void Read_round_trips_the_empty_bundle()
+    {
+        var bytes = ContentBundleWriter.Write(ContentBundle.Empty);
+
+        var result = ContentBundleReader.Read(bytes, ContentHash.Empty);
+
+        Assert.True(result.Success);
+        var read = Assert.IsType<ContentBundle>(result.Bundle);
+        Assert.Empty(read.Sections);
+        Assert.Equal(ContentRevision.Empty, read.Revision);
+        Assert.Equal(ContentHash.Empty, read.SchemaHash);
+        Assert.Equal(bytes, ContentBundleWriter.Write(read));
+    }
+
     /// <summary>A one-megabyte payload round-trips through the compressed path byte for byte.</summary>
     [Fact]
     public void Read_round_trips_a_one_megabyte_payload()
@@ -147,6 +164,53 @@ public sealed class ContentBundleRoundTripTests
             ContentBundleWriter.Write(Assert.IsType<ContentBundle>(fromStream.Bundle)));
     }
 
+    /// <summary>A non-seekable stream is read with the same result as the span overload.</summary>
+    [Fact]
+    public void Read_from_a_non_seekable_stream_matches_the_span_overload()
+    {
+        var bytes = ContentBundleWriter.Write(BundleTestData.CreateSample());
+
+        using var stream = BundleTestStreams.NonSeekable(bytes);
+        var fromStream = ContentBundleReader.Read(stream, BundleTestData.SchemaHash);
+        var fromSpan = ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
+
+        Assert.True(fromStream.Success);
+        Assert.True(fromSpan.Success);
+        Assert.Equal(
+            Assert.IsType<ContentBundle>(fromSpan.Bundle).Sections.Length,
+            Assert.IsType<ContentBundle>(fromStream.Bundle).Sections.Length);
+        Assert.Equal(bytes, ContentBundleWriter.Write(Assert.IsType<ContentBundle>(fromStream.Bundle)));
+    }
+
+    /// <summary>A seekable stream whose remaining length exceeds the cap is rejected without a read.</summary>
+    [Fact]
+    public void Read_rejects_an_oversized_seekable_stream_before_reading()
+    {
+        var stream = BundleTestStreams.OversizedSeekable();
+
+        var result = ContentBundleReader.Read(stream, BundleTestData.SchemaHash);
+
+        Assert.False(result.Success);
+        Assert.Equal(ContentBundleErrorCode.LengthMismatch, Assert.NotNull(result.Error).Code);
+        Assert.Equal(0, result.Error!.Value.Offset);
+        Assert.False(stream.ReadAttempted);
+    }
+
+    /// <summary>A non-seekable stream that never ends is stopped at the same cap, at offset zero.</summary>
+    [Fact]
+    public void Read_rejects_an_endless_non_seekable_stream_at_the_cap()
+    {
+        var result = ContentBundleReader.Read(BundleTestStreams.Endless(), BundleTestData.SchemaHash);
+
+        Assert.False(result.Success);
+        Assert.Equal(ContentBundleErrorCode.LengthMismatch, Assert.NotNull(result.Error).Code);
+        Assert.Equal(0, result.Error!.Value.Offset);
+        Assert.Contains(
+            $"{ContentBundleFormat.MaxBundleLength}",
+            result.Error!.Value.Message,
+            StringComparison.Ordinal);
+    }
+
     /// <summary>The revision and schema identity survive the round trip exactly.</summary>
     [Fact]
     public void Read_preserves_the_revision_and_schema_identity()
@@ -160,5 +224,33 @@ public sealed class ContentBundleRoundTripTests
         var read = Assert.IsType<ContentBundle>(result.Bundle);
         Assert.Equal(bundle.Revision.Value, read.Revision.Value);
         Assert.Equal(bundle.SchemaHash, read.SchemaHash);
+    }
+
+    /// <summary>
+    /// A revision whose bytes differ under a little-endian reading survives the round trip: the header
+    /// stores the canonical big-endian UUID, and a byte-swapped read would change the value.
+    /// </summary>
+    [Fact]
+    public void Read_preserves_a_revision_that_is_sensitive_to_byte_order()
+    {
+        var revision = new ContentRevision(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"));
+        var bundle = new ContentBundle(
+            revision,
+            BundleTestData.SchemaHash,
+            ImmutableArray.Create(
+                new ContentSection(ContentSectionId.Rules, 1, "rules"u8.ToArray(), false)));
+
+        var bytes = ContentBundleWriter.Write(bundle);
+        var result = ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
+
+        Assert.True(result.Success);
+        Assert.Equal(revision, Assert.IsType<ContentBundle>(result.Bundle).Revision);
+        Assert.Equal(
+            new byte[]
+            {
+                0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+                0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
+            },
+            bytes.AsSpan(ContentBundleFormat.RevisionOffset, 16).ToArray());
     }
 }

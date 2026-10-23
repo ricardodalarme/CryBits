@@ -4,6 +4,7 @@ using CryBits.Content.Format.Bundles;
 using CryBits.Content.Format.Hashing;
 using CryBits.Content.Format.Serialization;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Format;
 
@@ -43,6 +44,19 @@ public sealed class ContentBundleReaderTests
         AssertError(Read(bytes[..^40]), ContentBundleErrorCode.Truncated);
     }
 
+    /// <summary>Truncating only the footer is truncated, not a magic or Merkle failure.</summary>
+    [Fact]
+    public void Read_rejects_a_missing_footer()
+    {
+        var bytes = ContentBundleWriter.Write(ContentBundle.Empty);
+
+        var error = AssertError(
+            Read(bytes[..^ContentBundleFormat.FooterSize], ContentHash.Empty),
+            ContentBundleErrorCode.Truncated);
+
+        Assert.Equal(ContentBundleFormat.HeaderSize, error.Offset);
+    }
+
     /// <summary>Bytes after the footer are rejected instead of ignored.</summary>
     [Fact]
     public void Read_rejects_trailing_data()
@@ -52,6 +66,19 @@ public sealed class ContentBundleReaderTests
         bytes.CopyTo(extended, 0);
 
         var error = AssertError(Read(extended), ContentBundleErrorCode.TrailingData);
+
+        Assert.Equal(bytes.Length, error.Offset);
+    }
+
+    /// <summary>A zero-section bundle with bytes after the footer is trailing data, not a valid empty bundle.</summary>
+    [Fact]
+    public void Read_rejects_trailing_data_after_an_empty_bundle()
+    {
+        var bytes = ContentBundleWriter.Write(ContentBundle.Empty);
+        var extended = new byte[bytes.Length + 1];
+        bytes.CopyTo(extended, 0);
+
+        var error = AssertError(Read(extended, ContentHash.Empty), ContentBundleErrorCode.TrailingData);
 
         Assert.Equal(bytes.Length, error.Offset);
     }
@@ -66,6 +93,16 @@ public sealed class ContentBundleReaderTests
         var error = AssertError(Read(bytes), ContentBundleErrorCode.BadMagic);
 
         Assert.Equal(0, error.Offset);
+    }
+
+    /// <summary>A magic stored in the wrong byte order is rejected.</summary>
+    [Fact]
+    public void Read_rejects_a_byte_swapped_magic()
+    {
+        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(BundleTestData.CreateSample()));
+        BundleTestData.PatchU32(bytes, 0, 0x43424E44);
+
+        AssertError(Read(bytes), ContentBundleErrorCode.BadMagic);
     }
 
     /// <summary>A corrupted footer magic is a bad-magic error at the footer.</summary>
@@ -100,7 +137,9 @@ public sealed class ContentBundleReaderTests
         var bytes = BundleTestData.Clone(ContentBundleWriter.Write(BundleTestData.CreateSample()));
         BundleTestData.PatchU16(bytes, 6, 1);
 
-        AssertError(Read(bytes), ContentBundleErrorCode.InvalidSectionTable);
+        var error = AssertError(Read(bytes), ContentBundleErrorCode.InvalidHeader);
+
+        Assert.Equal(6, error.Offset);
     }
 
     /// <summary>The reserved header field must stay zero.</summary>
@@ -110,7 +149,9 @@ public sealed class ContentBundleReaderTests
         var bytes = BundleTestData.Clone(ContentBundleWriter.Write(BundleTestData.CreateSample()));
         BundleTestData.PatchU16(bytes, 58, 1);
 
-        AssertError(Read(bytes), ContentBundleErrorCode.InvalidSectionTable);
+        var error = AssertError(Read(bytes), ContentBundleErrorCode.InvalidHeader);
+
+        Assert.Equal(58, error.Offset);
     }
 
     /// <summary>A schema identity the caller does not support is rejected even when the bundle is valid.</summary>
@@ -213,6 +254,38 @@ public sealed class ContentBundleReaderTests
         AssertError(Read(bytes), ContentBundleErrorCode.LengthMismatch);
     }
 
+    /// <summary>A compressed section that declares more bytes than it decodes to is rejected.</summary>
+    [Fact]
+    public void Read_rejects_an_oversized_uncompressed_declaration()
+    {
+        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false))));
+        BundleTestData.PatchU32(
+            bytes,
+            BundleTestData.EntryOffset(0) + 20,
+            BundleTestData.UncompressedLength(bytes, 0) + 1);
+
+        var error = AssertError(Read(bytes), ContentBundleErrorCode.LengthMismatch);
+
+        Assert.Equal(BundleTestData.PayloadOffset(bytes, 0), error.Offset);
+    }
+
+    /// <summary>A compressed section that declares fewer bytes than it decodes to is rejected.</summary>
+    [Fact]
+    public void Read_rejects_an_undersized_uncompressed_declaration()
+    {
+        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(
+            BundleTestData.CreateSingle(
+                new ContentSection(ContentSectionId.Maps, 1, BundleTestData.Pattern(5000), false))));
+        BundleTestData.PatchU32(
+            bytes,
+            BundleTestData.EntryOffset(0) + 20,
+            BundleTestData.UncompressedLength(bytes, 0) - 1);
+
+        AssertError(Read(bytes), ContentBundleErrorCode.DecompressionFailed);
+    }
+
     /// <summary>A payload that does not match its recorded hash is rejected.</summary>
     [Fact]
     public void Read_rejects_a_payload_hash_mismatch()
@@ -283,6 +356,97 @@ public sealed class ContentBundleReaderTests
             $"A rejected large length allocated {allocated} bytes.");
     }
 
+    /// <summary>
+    /// A table whose declared uncompressed lengths add up past the aggregate cap is rejected before a
+    /// single payload buffer is allocated, closing the decompression amplification path.
+    /// </summary>
+    [Fact]
+    public void Read_rejects_an_aggregate_declaration_above_the_cap()
+    {
+        var perSection = (uint)ContentBundleFormat.MaxSectionPayloadLength;
+        var sectionCount = (int)((ContentBundleFormat.MaxAggregatePayloadLength / perSection) + 1);
+        var stored = new byte[] { 0x28, 0xB5, 0x2F, 0xFD };
+        var zeroHash = ContentHash.From(stored);
+
+        var sections = new BundleTestData.SyntheticSection[sectionCount];
+        for (var i = 0; i < sectionCount; i++)
+        {
+            sections[i] = new BundleTestData.SyntheticSection(
+                (ushort)(i + 1),
+                ContentBundleFormat.SectionFlagCompressed,
+                stored,
+                perSection,
+                zeroHash);
+        }
+
+        var bytes = BundleTestData.BuildSynthetic(sections);
+        Assert.True(bytes.Length < 16 * 1024);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = Read(bytes);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        var error = AssertError(result, ContentBundleErrorCode.LengthMismatch);
+        Assert.Contains("decompressed payload", error.Message, StringComparison.Ordinal);
+        Assert.True(
+            allocated < 16 * 1024 * 1024,
+            $"A rejected aggregate declaration allocated {allocated} bytes.");
+    }
+
+    /// <summary>
+    /// An uncompressed section longer than the compression threshold is non-canonical: the writer
+    /// would always have compressed it.
+    /// </summary>
+    [Fact]
+    public void Read_rejects_a_non_canonical_uncompressed_section()
+    {
+        var payload = BundleTestData.Pattern(ContentBundleFormat.CompressionThreshold + 1);
+        var bytes = BundleTestData.BuildSynthetic(
+            BundleTestData.SyntheticSection.Create(
+                (ushort)ContentSectionId.Maps,
+                0,
+                payload,
+                (uint)payload.Length));
+
+        var error = AssertError(Read(bytes), ContentBundleErrorCode.LengthMismatch);
+
+        Assert.Contains("compression threshold", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A non-empty bundle with the empty revision is a state the writer cannot produce.</summary>
+    [Fact]
+    public void Read_rejects_a_non_empty_bundle_with_an_empty_revision()
+    {
+        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(BundleTestData.CreateSample()));
+        BundleTestData.PatchRevision(bytes, Guid.Empty);
+
+        var error = AssertError(Read(bytes), ContentBundleErrorCode.InvalidHeader);
+
+        Assert.Equal(ContentBundleFormat.RevisionOffset, error.Offset);
+    }
+
+    /// <summary>A section count above the real table is truncated.</summary>
+    [Fact]
+    public void Read_rejects_a_section_count_above_the_table()
+    {
+        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(BundleTestData.CreateSample()));
+        BundleTestData.PatchU16(bytes, ContentBundleFormat.SectionCountOffset, 5);
+
+        var error = AssertError(Read(bytes), ContentBundleErrorCode.Truncated);
+
+        Assert.Equal(bytes.Length, error.Offset);
+    }
+
+    /// <summary>A section count below the real table breaks the payload contiguity the table declares.</summary>
+    [Fact]
+    public void Read_rejects_a_section_count_below_the_table()
+    {
+        var bytes = BundleTestData.Clone(ContentBundleWriter.Write(BundleTestData.CreateSample()));
+        BundleTestData.PatchU16(bytes, ContentBundleFormat.SectionCountOffset, 1);
+
+        AssertError(Read(bytes), ContentBundleErrorCode.InvalidSectionTable);
+    }
+
     /// <summary>An unknown section id is preserved with its payload and version.</summary>
     [Fact]
     public void Read_preserves_an_unknown_section()
@@ -336,8 +500,26 @@ public sealed class ContentBundleReaderTests
         Assert.Equal(expectedRoot, bytes.AsSpan(footer, ContentHash.Size).ToArray());
     }
 
+    /// <summary>The empty bundle is valid: empty revision, empty schema, no sections.</summary>
+    [Fact]
+    public void Read_accepts_the_empty_bundle()
+    {
+        var bytes = ContentBundleWriter.Write(ContentBundle.Empty);
+
+        var result = ContentBundleReader.Read(bytes, ContentHash.Empty);
+
+        Assert.True(result.Success);
+        var bundle = Assert.IsType<ContentBundle>(result.Bundle);
+        Assert.Empty(bundle.Sections);
+        Assert.Equal(ContentRevision.Empty, bundle.Revision);
+        Assert.Equal(ContentHash.Empty, bundle.SchemaHash);
+    }
+
     private static ContentBundleReadResult Read(byte[] bytes) =>
         ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
+
+    private static ContentBundleReadResult Read(byte[] bytes, ContentHash schemaHash) =>
+        ContentBundleReader.Read(bytes, schemaHash);
 
     private static ContentBundleError AssertError(
         ContentBundleReadResult result,

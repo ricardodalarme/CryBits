@@ -8,10 +8,17 @@ namespace CryBits.Content.Format.Bundles;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The writer is a pure function of the bundle: it sorts sections by id, compresses payloads above the
-/// format threshold, computes the per-section hash and the Merkle root, and emits header, section
-/// table, payloads, and footer with no padding. Writing the same bundle twice, in any process and on
-/// any platform, produces identical bytes.
+/// The writer is a pure function of the bundle: sections are already canonically ordered by the
+/// <see cref="ContentBundle"/> constructor, payloads above the format threshold are compressed, the
+/// per-section hash and the Merkle root cover the uncompressed bytes, and the output is header,
+/// section table, payloads, and footer with no padding. Writing the same bundle twice produces
+/// identical bytes.
+/// </para>
+/// <para>
+/// Byte-for-byte reproducibility across processes and platforms is proven for this writer and the
+/// pinned <c>ZstdSharp.Port</c> version; it is not claimed for a different codec version, which may
+/// emit different (still valid) frames. See <see cref="SectionCodec"/> — a codec bump is a format
+/// event that regenerates the golden fixture.
 /// </para>
 /// <para>
 /// Three overloads are provided so callers can write into an owned array, a pooled buffer, or a
@@ -25,7 +32,7 @@ public static class ContentBundleWriter
     /// <returns>The exact bundle bytes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="bundle"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// The bundle repeats a section id or holds a payload that exceeds the format limits.
+    /// The serialized bundle would exceed the maximum format length.
     /// </exception>
     public static byte[] Write(ContentBundle bundle)
     {
@@ -42,7 +49,7 @@ public static class ContentBundleWriter
     /// <paramref name="bundle"/> or <paramref name="writer"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// The bundle repeats a section id or holds a payload that exceeds the format limits.
+    /// The serialized bundle would exceed the maximum format length.
     /// </exception>
     public static void Write(ContentBundle bundle, IBufferWriter<byte> writer)
     {
@@ -61,7 +68,7 @@ public static class ContentBundleWriter
     /// <paramref name="bundle"/> or <paramref name="stream"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// The bundle repeats a section id or holds a payload that exceeds the format limits.
+    /// The serialized bundle would exceed the maximum format length.
     /// </exception>
     /// <remarks>
     /// The serialized bytes are staged in a pooled buffer so a non-seekable stream still receives a

@@ -5,6 +5,7 @@ using CryBits.Content.Format.Bundles;
 using CryBits.Content.Format.Hashing;
 using CryBits.Content.Format.Serialization;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Format;
 
@@ -41,7 +42,23 @@ public sealed class ContentBundleWriterTests
         Assert.Equal(fromArray, stream.ToArray());
     }
 
-    /// <summary>Sections are serialized in ascending id order regardless of how they are supplied.</summary>
+    /// <summary>The stream overload writes one complete image even when the stream cannot seek.</summary>
+    [Fact]
+    public void Write_to_a_non_seekable_stream_produces_the_same_bytes()
+    {
+        var bundle = BundleTestData.CreateSample();
+        var expected = ContentBundleWriter.Write(bundle);
+
+        using var stream = new MemoryStream();
+        using (var nonSeekable = new NonSeekableWriteStream(stream))
+        {
+            ContentBundleWriter.Write(bundle, nonSeekable);
+        }
+
+        Assert.Equal(expected, stream.ToArray());
+    }
+
+    /// <summary>The constructor canonicalizes section order, so the writer never re-sorts.</summary>
     [Fact]
     public void Write_sorts_sections_by_id()
     {
@@ -52,6 +69,10 @@ public sealed class ContentBundleWriterTests
                 new ContentSection(ContentSectionId.Metadata, 1, new byte[] { 7 }, false),
                 new ContentSection(ContentSectionId.Assets, 1, new byte[] { 1 }, false),
                 new ContentSection(ContentSectionId.Definitions, 1, new byte[] { 2 }, false)));
+
+        Assert.Equal(
+            new[] { ContentSectionId.Assets, ContentSectionId.Definitions, ContentSectionId.Metadata },
+            bundle.Sections.Select(static section => section.Id).ToArray());
 
         var bytes = ContentBundleWriter.Write(bundle);
 
@@ -72,6 +93,31 @@ public sealed class ContentBundleWriterTests
                 new ContentSection(ContentSectionId.Maps, 2, new byte[] { 2 }, false))));
 
         Assert.Contains("repeats content section id", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A non-empty bundle must carry a real revision; only the empty bundle may be empty.</summary>
+    [Fact]
+    public void Write_rejects_a_non_empty_bundle_with_an_empty_revision()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => new ContentBundle(
+            ContentRevision.Empty,
+            BundleTestData.SchemaHash,
+            ImmutableArray.Create(
+                new ContentSection(ContentSectionId.Maps, 1, new byte[] { 1 }, false))));
+
+        Assert.Contains("non-empty content revision", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The empty bundle is allowed to carry the empty revision and serializes to the minimum image.</summary>
+    [Fact]
+    public void Write_accepts_the_empty_bundle()
+    {
+        var bytes = ContentBundleWriter.Write(ContentBundle.Empty);
+
+        Assert.Equal(
+            ContentBundleFormat.HeaderSize + ContentBundleFormat.FooterSize,
+            bytes.Length);
+        Assert.Equal((ushort)0, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(56)));
     }
 
     /// <summary>A payload above the format limit is rejected before any byte is written.</summary>
@@ -152,6 +198,7 @@ public sealed class ContentBundleWriterTests
         var bytes = ContentBundleWriter.Write(bundle);
 
         Assert.Equal(ContentBundleFormat.Magic, BinaryPrimitives.ReadUInt32LittleEndian(bytes));
+        Assert.Equal("CBND"u8.ToArray(), bytes[..4]);
         Assert.Equal(
             ContentBundleFormat.CurrentVersion,
             BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(4)));
@@ -168,8 +215,9 @@ public sealed class ContentBundleWriterTests
         bundle.SchemaHash.WriteTo(expectedSchema);
         Assert.Equal(expectedSchema, bytes.AsSpan(8, ContentHash.Size).ToArray());
 
+        // RFC 9562 order: most significant byte first, matching the textual UUID.
         var expectedRevision = new byte[16];
-        bundle.Revision.Value.TryWriteBytes(expectedRevision, bigEndian: false, out _);
+        bundle.Revision.Value.TryWriteBytes(expectedRevision, bigEndian: true, out _);
         Assert.Equal(expectedRevision, bytes.AsSpan(40, 16).ToArray());
     }
 
@@ -223,5 +271,56 @@ public sealed class ContentBundleWriterTests
             ContentBundleFormat.FooterSize;
 
         Assert.Equal(expected, bytes.Length);
+    }
+
+    /// <summary>
+    /// Reading a bundle and writing it again reproduces the input bytes: the writer's output is a fixed
+    /// point, so a read never silently rewrites a canonical artifact.
+    /// </summary>
+    [Fact]
+    public void Write_after_read_reproduces_the_input_bytes()
+    {
+        var bundle = BundleTestData.CreateSample();
+        var bytes = ContentBundleWriter.Write(bundle);
+
+        var read = ContentBundleReader.Read(bytes, BundleTestData.SchemaHash);
+
+        Assert.True(read.Success);
+        Assert.Equal(bytes, ContentBundleWriter.Write(Assert.IsType<ContentBundle>(read.Bundle)));
+    }
+
+    /// <summary>A forward-only stream that cannot seek, used as a write destination.</summary>
+    private sealed class NonSeekableWriteStream : Stream
+    {
+        private readonly Stream _inner;
+
+        internal NonSeekableWriteStream(Stream inner) => _inner = inner;
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => _inner.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            _inner.Write(buffer, offset, count);
+
+        public override void Write(ReadOnlySpan<byte> buffer) => _inner.Write(buffer);
     }
 }
