@@ -1,0 +1,47 @@
+namespace CryBits.Simulation.Contracts.Commands;
+
+/// <summary>
+/// The stable reason a command was rejected.
+/// </summary>
+/// <remarks>
+/// The value travels in a <c>CommandRejectedEvent</c> so a client can explain the rejection
+/// without parsing text. Values are wire data: never renumber an existing member, only append.
+/// </remarks>
+public enum CommandRejectionReason
+{
+    /// <summary>The acting entity is not in a state that permits the command.</summary>
+    InvalidState = 0,
+
+    /// <summary>A coordinate, slot, or other value is outside the permitted range.</summary>
+    OutOfRange = 1,
+
+    /// <summary>The target is not visible to the acting entity.</summary>
+    NotVisible = 2,
+
+    /// <summary>The target is visible but beyond the range of the action.</summary>
+    OutOfRangeTarget = 3,
+
+    /// <summary>The action is still on cooldown.</summary>
+    OnCooldown = 4,
+
+    /// <summary>The acting entity does not have enough currency.</summary>
+    NotEnoughCurrency = 5,
+
+    /// <summary>The inventory has no room for the result.</summary>
+    InventoryFull = 6,
+
+    /// <summary>A reserved inventory slot or trade offer conflicts with the command.</summary>
+    ReservationConflict = 7,
+
+    /// <summary>The command arrived faster than the session's rate limit allows.</summary>
+    RateLimited = 8,
+
+    /// <summary>The session does not own the acting entity or may not use the action.</summary>
+    Unauthorized = 9,
+
+    /// <summary>The target identity does not resolve to a live entity.</summary>
+    UnknownTarget = 10,
+
+    /// <summary>The client sequence is zero or not monotonic.</summary>
+    InvalidSequence = 11,
+}

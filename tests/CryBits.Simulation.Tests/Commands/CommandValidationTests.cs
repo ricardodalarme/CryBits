@@ -1,0 +1,259 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+
+namespace CryBits.Simulation.Tests.Commands;
+
+/// <summary>
+/// Verifies the invariants every client command shares: a non-zero sequence, a real actor, and
+/// command-specific range checks.
+/// </summary>
+public sealed class CommandValidationTests
+{
+    private const string CommandsNamespace = "CryBits.Simulation.Contracts.Commands";
+
+    private static readonly EntityHandle Actor = new(3, 1);
+    private static readonly EntityHandle Target = new(4, 1);
+    private static readonly EntityHandle GroundItem = new(5, 1);
+    private static readonly ContentId<ShopDefinition> Shop = new(Guid.Parse("018f0000-0000-7000-8000-000000000001"));
+    private static readonly ContentId<ItemDefinition> Item = new(Guid.Parse("018f0000-0000-7000-8000-000000000002"));
+    private static readonly MapId Map = new(Guid.Parse("018f0000-0000-7000-8000-000000000003"));
+    private static readonly FixedString256 Message = FixedString256.From("hello");
+    private static readonly FixedString64 TargetName = FixedString64.From("alice");
+
+    private static readonly CommandFactory[] Factories =
+    [
+        new(nameof(MoveCommand), (actor, sequence) => new MoveCommand(actor, sequence, Direction.Down, MovementMode.Run)),
+        new(nameof(AttackCommand), (actor, sequence) => new AttackCommand(actor, sequence, Target)),
+        new(nameof(UseItemCommand), (actor, sequence) => new UseItemCommand(actor, sequence, 0)),
+        new(nameof(UseHotbarCommand), (actor, sequence) => new UseHotbarCommand(actor, sequence, 0)),
+        new(nameof(EquipCommand), (actor, sequence) => new EquipCommand(actor, sequence, 0)),
+        new(nameof(UnequipCommand), (actor, sequence) => new UnequipCommand(actor, sequence, EquipmentSlot.Weapon)),
+        new(nameof(DropItemCommand), (actor, sequence) => new DropItemCommand(actor, sequence, 0, 1)),
+        new(nameof(PickupItemCommand), (actor, sequence) => new PickupItemCommand(actor, sequence, GroundItem)),
+        new(nameof(ShopBuyCommand), (actor, sequence) => new ShopBuyCommand(actor, sequence, Shop, Item, 1)),
+        new(nameof(ShopSellCommand), (actor, sequence) => new ShopSellCommand(actor, sequence, Shop, Item, 1)),
+        new(nameof(ChatCommand), (actor, sequence) => new ChatCommand(actor, sequence, ChatChannel.Local, Message, TargetName)),
+        new(nameof(WarpCommand), (actor, sequence) => new WarpCommand(actor, sequence, Map, TilePosition.Zero)),
+        new(nameof(PartyInviteCommand), (actor, sequence) => new PartyInviteCommand(actor, sequence, Target)),
+        new(nameof(PartyAcceptCommand), (actor, sequence) => new PartyAcceptCommand(actor, sequence, Target)),
+        new(nameof(PartyLeaveCommand), (actor, sequence) => new PartyLeaveCommand(actor, sequence)),
+        new(nameof(TradeInviteCommand), (actor, sequence) => new TradeInviteCommand(actor, sequence, Target)),
+        new(nameof(TradeOfferCommand), (actor, sequence) => new TradeOfferCommand(actor, sequence, Target, 0, 1)),
+        new(nameof(TradeConfirmCommand), (actor, sequence) => new TradeConfirmCommand(actor, sequence, Target)),
+        new(nameof(TradeCancelCommand), (actor, sequence) => new TradeCancelCommand(actor, sequence, Target)),
+    ];
+
+    /// <summary>Every command must reject the sequence zero reserved for system commands.</summary>
+    [Fact]
+    public void Every_command_rejects_sequence_zero()
+    {
+        foreach (var factory in Factories)
+        {
+            var exception = Record.Exception(() => factory.Create(Actor, 0));
+
+            Assert.True(exception is ArgumentOutOfRangeException, $"{factory.Name} must reject sequence zero.");
+            Assert.Equal("sequence", ((ArgumentOutOfRangeException)exception!).ParamName);
+        }
+    }
+
+    /// <summary>Every command must carry the actor and the client sequence unchanged.</summary>
+    [Fact]
+    public void Every_command_preserves_actor_and_sequence()
+    {
+        const uint sequence = 42;
+
+        foreach (var factory in Factories)
+        {
+            var command = factory.Create(Actor, sequence);
+            var type = command.GetType();
+
+            Assert.Equal(Actor, (EntityHandle)type.GetProperty(nameof(MoveCommand.Actor))!.GetValue(command)!);
+            Assert.Equal(sequence, (uint)type.GetProperty(nameof(MoveCommand.Sequence))!.GetValue(command)!);
+        }
+    }
+
+    /// <summary>Every command must reject the explicit absent-entity sentinel as its actor.</summary>
+    [Fact]
+    public void Every_command_rejects_the_none_actor()
+    {
+        foreach (var factory in Factories)
+        {
+            var exception = Record.Exception(() => factory.Create(EntityHandle.None, 1));
+
+            Assert.True(exception is ArgumentOutOfRangeException, $"{factory.Name} must reject a none actor.");
+        }
+    }
+
+    /// <summary>The factory list must not silently fall behind the command contracts.</summary>
+    [Fact]
+    public void Every_command_type_is_covered_by_the_factories()
+    {
+        var reflected = typeof(MoveCommand).Assembly.GetTypes()
+            .Where(type => type.Namespace == CommandsNamespace && type.IsValueType && !type.IsEnum)
+            .Select(type => type.Name)
+            .OrderBy(name => name, StringComparer.Ordinal);
+
+        var covered = Factories
+            .Select(factory => factory.Name)
+            .OrderBy(name => name, StringComparer.Ordinal);
+
+        Assert.Equal(reflected, covered);
+    }
+
+    /// <summary>A move needs a cardinal direction; the zero direction is not a step.</summary>
+    [Fact]
+    public void Move_command_requires_a_cardinal_direction()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new MoveCommand(Actor, 1, Direction.None, MovementMode.Walk));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new MoveCommand(Actor, 1, (Direction)9, MovementMode.Walk));
+    }
+
+    /// <summary>An undefined movement mode is a programming error, not a mode.</summary>
+    [Fact]
+    public void Move_command_requires_a_defined_movement_mode()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new MoveCommand(Actor, 1, Direction.Up, (MovementMode)2));
+    }
+
+    /// <summary>Inventory slot commands reject both the negative and the one-past-the-end slot.</summary>
+    [Fact]
+    public void Inventory_slot_commands_reject_out_of_range_slots()
+    {
+        foreach (var slot in new[] { -1, InventoryState.Capacity })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UseItemCommand(Actor, 1, slot));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new EquipCommand(Actor, 1, slot));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new DropItemCommand(Actor, 1, slot, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new TradeOfferCommand(Actor, 1, Target, slot, 1));
+        }
+    }
+
+    /// <summary>Hotbar commands reject both the negative and the one-past-the-end binding.</summary>
+    [Fact]
+    public void Hotbar_commands_reject_out_of_range_slots()
+    {
+        foreach (var slot in new[] { -1, HotbarState.Capacity })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UseHotbarCommand(Actor, 1, slot));
+        }
+    }
+
+    /// <summary>The last slot of each collection is legal.</summary>
+    [Fact]
+    public void Slot_commands_accept_the_last_valid_slot()
+    {
+        Assert.Equal(
+            InventoryState.Capacity - 1,
+            new UseItemCommand(Actor, 1, InventoryState.Capacity - 1).InventorySlot);
+        Assert.Equal(
+            InventoryState.Capacity - 1,
+            new EquipCommand(Actor, 1, InventoryState.Capacity - 1).InventorySlot);
+        Assert.Equal(
+            HotbarState.Capacity - 1,
+            new UseHotbarCommand(Actor, 1, HotbarState.Capacity - 1).HotbarSlot);
+    }
+
+    /// <summary>An equipment slot must be one of the defined slots.</summary>
+    [Fact]
+    public void Unequip_rejects_an_undefined_equipment_slot()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new UnequipCommand(Actor, 1, (EquipmentSlot)6));
+    }
+
+    /// <summary>Amounts are quantities, so zero and negative values are rejected.</summary>
+    /// <param name="amount">The invalid amount.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Amount_commands_reject_non_positive_amounts(int amount)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DropItemCommand(Actor, 1, 0, amount));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ShopBuyCommand(Actor, 1, Shop, Item, amount));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ShopSellCommand(Actor, 1, Shop, Item, amount));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeOfferCommand(Actor, 1, Target, 0, amount));
+    }
+
+    /// <summary>Target-bearing commands reject the explicit absent-entity sentinel.</summary>
+    [Fact]
+    public void Target_commands_reject_the_none_handle()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AttackCommand(Actor, 1, EntityHandle.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PickupItemCommand(Actor, 1, EntityHandle.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PartyInviteCommand(Actor, 1, EntityHandle.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PartyAcceptCommand(Actor, 1, EntityHandle.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeInviteCommand(Actor, 1, EntityHandle.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeOfferCommand(Actor, 1, EntityHandle.None, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeConfirmCommand(Actor, 1, EntityHandle.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeCancelCommand(Actor, 1, EntityHandle.None));
+    }
+
+    /// <summary>Shop commands need both content identities.</summary>
+    [Fact]
+    public void Shop_commands_reject_empty_content_identities()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ShopBuyCommand(Actor, 1, ContentId<ShopDefinition>.Empty, Item, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ShopBuyCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ShopSellCommand(Actor, 1, ContentId<ShopDefinition>.Empty, Item, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ShopSellCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1));
+    }
+
+    /// <summary>A warp always has a destination map.</summary>
+    [Fact]
+    public void Warp_rejects_an_empty_map()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new WarpCommand(Actor, 1, MapId.Empty, TilePosition.Zero));
+    }
+
+    /// <summary>A chat command needs a defined channel and a non-empty message.</summary>
+    [Fact]
+    public void Chat_rejects_an_undefined_channel_and_empty_text()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ChatCommand(Actor, 1, (ChatChannel)6, Message, TargetName));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ChatCommand(Actor, 1, ChatChannel.Local, default, TargetName));
+    }
+
+    /// <summary>The validated payload of each command survives construction.</summary>
+    [Fact]
+    public void Commands_preserve_their_payload()
+    {
+        var warp = new WarpCommand(Actor, 7, Map, new TilePosition(12, -3));
+        Assert.Equal(Map, warp.Map);
+        Assert.Equal(new TilePosition(12, -3), warp.Position);
+
+        var chat = new ChatCommand(Actor, 8, ChatChannel.Private, Message, TargetName);
+        Assert.Equal(ChatChannel.Private, chat.Channel);
+        Assert.Equal(Message, chat.Message);
+        Assert.Equal(TargetName, chat.TargetName);
+
+        var buy = new ShopBuyCommand(Actor, 9, Shop, Item, 3);
+        Assert.Equal(Shop, buy.Shop);
+        Assert.Equal(Item, buy.Item);
+        Assert.Equal(3, buy.Amount);
+
+        var drop = new DropItemCommand(Actor, 10, 4, 2);
+        Assert.Equal(4, drop.InventorySlot);
+        Assert.Equal(2, drop.Amount);
+
+        var offer = new TradeOfferCommand(Actor, 11, Target, 5, 6);
+        Assert.Equal(Target, offer.Target);
+        Assert.Equal(5, offer.InventorySlot);
+        Assert.Equal(6, offer.Amount);
+    }
+
+    private readonly record struct CommandFactory(string Name, Func<EntityHandle, uint, object> Create);
+}
