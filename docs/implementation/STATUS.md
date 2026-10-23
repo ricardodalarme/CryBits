@@ -38,8 +38,8 @@
 | W1-B | `MERGED` | W1-A | `7bc23f66`; determinism, collections, results, hashing, diagnostics. |
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
-| W2-B | `REVIEW` | W2-A | `feat/w2-b-content-maps`; 1009 tests; Oracle in flight. |
-| W2-C | `BLOCKED` | W2-A, W2-B | Catalogs/snapshot. |
+| W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
+| W2-C | `READY` | W2-A, W2-B | Catalogs/snapshot. |
 | W2-D | `BLOCKED` | W2-C | Validation. |
 | W2-E | `BLOCKED` | W2-C | Bundle format. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
