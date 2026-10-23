@@ -27,9 +27,10 @@ one parser/model. A `netstandard2.0` library is consumable by both.
 ```
 schema        := package? declaration*
 package       := 'package' qualifiedName ';'
-declaration   := enum | message | component | command | event
+declaration   := enum | struct | message | component | command | event
 enum          := 'enum' Ident '{' enumMember* '}'
 enumMember    := Ident '=' Number ';'
+struct        := 'struct' Ident '{' field* reserved* '}'
 message       := 'message' Ident '(' 'id' '=' Number (',' 'channel' '=' Channel)? ')' '{' field* reserved* '}'
 component     := 'component' Ident '(' 'id' '=' Number (',' 'flags' '=' Flag ('|' Flag)*)? ')' '{' field* reserved* '}'
 command       := 'command' Ident '(' 'id' '=' Number ')' '{' field* reserved* '}'
@@ -40,7 +41,7 @@ range         := Number | Number '-' Number
 typeRef       := primitive | qualifiedName | 'array' '<' typeRef ',' Number '>'
                | 'optional' '<' typeRef '>' | 'fixed_string' '<' Number '>'
                | 'content_id' '<' qualifiedName '>' | 'asset_id'
-primitive     := 'u8'|'u16'|'u32'|'u64'|'i8'|'i16'|'i32'|'i64'|'bool'|'string'|'bytes'|'uuid'
+primitive     := 'u8'|'u16'|'u32'|'u64'|'i8'|'i16'|'i32'|'i64'|'bool'|'string'|'bytes'|'uuid'|'hash32'
 Channel       := 'control'|'commands'|'bulk'|'snapshots'
 Flag          := 'replicated'|'server_only'|'persistent'
 defaultValue  := Number | 'true' | 'false'
@@ -54,6 +55,8 @@ and `_`, starting with a letter or `_`. Qualified names use `.` separators.
 - `SchemaDocument(string? Package, IReadOnlyList<SchemaDeclaration> Declarations)`
 - `SchemaDeclaration(string Name, int? Id, SourceSpan Span)`
 - `EnumDeclaration`, `EnumMember(string Name, int Value, SourceSpan Span)`
+- `StructDeclaration` (no wire id; fields embed by value in messages, commands,
+  events, components, and other structs)
 - `MessageDeclaration`, `ComponentDeclaration`, `CommandDeclaration`, `EventDeclaration`
 - `FieldDeclaration(int Id, string Name, TypeReference Type, string? DefaultValue, SourceSpan Span)`
 - `ReservedRange(int Start, int End)` inclusive
@@ -99,15 +102,21 @@ public static class SchemaValidator
 
 Rules:
 
-- Globally unique declaration names.
+- Globally unique declaration names across enums, structs, messages, components,
+  commands, and events.
 - Unique wire IDs across messages, commands, and events (1..65535).
 - Unique component IDs (1..65535) in their own space.
+- Structs have no wire id; a struct field cycle reached by value is rejected
+  because it has no finite wire layout.
 - Field IDs 1..536870911; unique per declaration; unique field names.
 - Reserved ranges valid, non-overlapping, inside the field ID range, and not
   overlapping declared fields.
-- Named types resolve to an enum.
+- Named types resolve to an enum or struct.
 - `content_id<T>` accepts a qualified name as an opaque content type; validate
   syntax only.
+- `hash32` is a primitive (32-byte SHA-256 identity); it is not a `uuid` and
+  cannot be given a numeric default.
+- An enum member named `value__` is rejected (CS0076).
 - Array length 1..65535; fixed string length 1..4096; optional cannot wrap
   optional; arrays of arrays are rejected.
 - Channel valid; component flags valid and unique.
@@ -127,8 +136,8 @@ public static class SchemaCanonicalizer
 ```
 
 - Deterministic: same semantic schema -> identical text.
-- Sort declarations by kind order (enums, components, messages, commands,
-  events), then name ordinal.
+- Sort declarations by kind order (enums, structs, messages, components,
+  commands, events), then name ordinal.
 - Sort fields by id; enum members by value then name; flags and reserved ranges
   sorted.
 - Normalize whitespace and omit comments. Use invariant formatting.

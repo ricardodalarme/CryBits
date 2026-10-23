@@ -36,6 +36,28 @@ internal sealed class ProtocolModelBuilder
         "ProtocolWire",
     };
 
+    /// <summary>
+    /// Framework types the generated code names unqualified. A schema declaration
+    /// with one of these names would shadow the BCL type inside
+    /// <c>CryBits.Protocol.Messages</c> and break the generated codecs, so the
+    /// declaration is rejected before emission.
+    /// </summary>
+    private static readonly string[] FrameworkTypeNames =
+    {
+        "ArgumentNullException",
+        "BinaryPrimitives",
+        "ContentHash",
+        "Convert",
+        "CultureInfo",
+        "DecoderFallbackException",
+        "Guid",
+        "IBufferWriter",
+        "ReadOnlyMemory",
+        "ReadOnlySpan",
+        "Span",
+        "UTF8Encoding",
+    };
+
     private readonly List<Diagnostic> _diagnostics = new List<Diagnostic>();
     private readonly Dictionary<string, string> _symbols = new Dictionary<string, string>(StringComparer.Ordinal);
     private bool _hasError;
@@ -146,6 +168,7 @@ internal sealed class ProtocolModelBuilder
 
         var declarations = new List<SchemaDeclaration>();
         var owners = new Dictionary<(int Start, int Length), SchemaSourceFile>();
+        var wireDeclarations = new List<WireDeclaration>();
         for (int i = 0; i < documents.Count; i++)
         {
             SchemaCompilation compilation = documents[i];
@@ -154,6 +177,13 @@ internal sealed class ProtocolModelBuilder
             {
                 SchemaDeclaration declaration = current[d];
                 declarations.Add(declaration);
+                if (declaration.DeclarationKind == SchemaDeclarationKind.Message
+                    || declaration.DeclarationKind == SchemaDeclarationKind.Command
+                    || declaration.DeclarationKind == SchemaDeclarationKind.Event)
+                {
+                    wireDeclarations.Add(new WireDeclaration(declaration, compilation.File));
+                }
+
                 AddOwner(owners, declaration.Span, compilation.File);
                 for (int f = 0; f < declaration.Fields.Count; f++)
                 {
@@ -176,11 +206,11 @@ internal sealed class ProtocolModelBuilder
         {
             SchemaDiagnostic diagnostic = validated.Diagnostics[i];
 
-            // Duplicate wire ids are owned by CBG002 and duplicate declaration names
-            // by the generated namespace symbol table; letting semantic validation
-            // report them too would double every cross-file conflict.
-            if (diagnostic.Code == SchemaDiagnosticCodes.DuplicateWireId
-                || diagnostic.Code == SchemaDiagnosticCodes.DuplicateDeclarationName)
+            // Duplicate declaration names are owned by the generated namespace symbol
+            // table, and duplicate wire ids are re-detected below so each diagnostic
+            // points at the file that actually owns the colliding declaration.
+            if (diagnostic.Code == SchemaDiagnosticCodes.DuplicateDeclarationName
+                || diagnostic.Code == SchemaDiagnosticCodes.DuplicateWireId)
             {
                 continue;
             }
@@ -191,6 +221,51 @@ internal sealed class ProtocolModelBuilder
                 ? owner
                 : documents[0].File;
             ReportSchemaDiagnostic(file, diagnostic);
+        }
+
+        ReportNonMessageWireIdCollisions(wireDeclarations);
+    }
+
+    /// <summary>
+    /// Reports a <c>CBG001</c> for every wire-id collision that is not a pure
+    /// message/message collision. Pure message collisions stay with <c>CBG002</c>.
+    /// Re-detecting instead of forwarding the merged diagnostic keeps the location
+    /// attached to the file that declares the colliding command or event.
+    /// </summary>
+    private void ReportNonMessageWireIdCollisions(List<WireDeclaration> declarations)
+    {
+        var firstById = new Dictionary<int, WireDeclaration>();
+        for (int i = 0; i < declarations.Count; i++)
+        {
+            WireDeclaration current = declarations[i];
+            if (!current.Declaration.Id.HasValue)
+            {
+                // Missing ids are reported by the merged validator.
+                continue;
+            }
+
+            int id = current.Declaration.Id.Value;
+            if (!firstById.TryGetValue(id, out WireDeclaration first))
+            {
+                firstById.Add(id, current);
+                continue;
+            }
+
+            if (current.Declaration.DeclarationKind == SchemaDeclarationKind.Message
+                && first.Declaration.DeclarationKind == SchemaDeclarationKind.Message)
+            {
+                // CBG002 covers message/message collisions.
+                continue;
+            }
+
+            Error(
+                ProtocolDiagnostics.InvalidSchema,
+                current.File,
+                current.Declaration.Span,
+                "Wire id " + id.ToString(CultureInfo.InvariantCulture) + " of "
+                    + KindName(current.Declaration) + " '" + current.Declaration.Name
+                    + "' is already used by " + KindName(first.Declaration) + " '"
+                    + first.Declaration.Name + "'");
         }
     }
 
@@ -203,6 +278,19 @@ internal sealed class ProtocolModelBuilder
         {
             owners.Add((span.Start, span.Length), file);
         }
+    }
+
+    private readonly struct WireDeclaration
+    {
+        internal WireDeclaration(SchemaDeclaration declaration, SchemaSourceFile file)
+        {
+            Declaration = declaration;
+            File = file;
+        }
+
+        internal SchemaDeclaration Declaration { get; }
+
+        internal SchemaSourceFile File { get; }
     }
 
     /// <summary>
@@ -243,6 +331,13 @@ internal sealed class ProtocolModelBuilder
             _symbols.Add(GeneratedTypeNames[i], "generated type '" + GeneratedTypeNames[i] + "'");
         }
 
+        for (int i = 0; i < FrameworkTypeNames.Length; i++)
+        {
+            _symbols.Add(
+                FrameworkTypeNames[i],
+                "framework type '" + FrameworkTypeNames[i] + "' referenced by the generated code");
+        }
+
         for (int i = 0; i < documents.Count; i++)
         {
             SchemaCompilation compilation = documents[i];
@@ -262,6 +357,17 @@ internal sealed class ProtocolModelBuilder
                 }
 
                 RegisterSymbol(compilation.File, declaration.Span, declaration.Name, description);
+                if (declaration is MessageDeclaration
+                    && IdentifierNaming.IsReservedMessageIdConstant(declaration.Name))
+                {
+                    Error(
+                        ProtocolDiagnostics.InvalidSchema,
+                        compilation.File,
+                        declaration.Span,
+                        "Message '" + declaration.Name
+                            + "' would hide the inherited object member of the same name in the generated MessageIds table");
+                }
+
                 if (declaration is EnumDeclaration)
                 {
                     RegisterSymbol(

@@ -256,6 +256,17 @@ public static class SchemaValidator
         for (int i = 0; i < declaration.Members.Count; i++)
         {
             var member = declaration.Members[i];
+            if (string.Equals(member.Name, "value__", StringComparison.Ordinal))
+            {
+                diagnostics.Add(new SchemaDiagnostic(
+                    SchemaDiagnosticCodes.EnumMemberNameReserved,
+                    SchemaSeverity.Error,
+                    "Enum member 'value__' of '" + declaration.Name
+                        + "' is reserved by the C# compiler (CS0076) and cannot be emitted.",
+                    member.Span));
+                continue;
+            }
+
             if (names.TryGetValue(member.Name, out EnumMember? original))
             {
                 diagnostics.Add(new SchemaDiagnostic(
@@ -539,6 +550,8 @@ public static class SchemaValidator
                 return "bytes";
             case PrimitiveKind.Uuid:
                 return "uuid";
+            case PrimitiveKind.Hash32:
+                return "hash32";
             default:
                 return kind.ToString();
         }

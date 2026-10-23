@@ -93,6 +93,12 @@ public static class SchemaDiagnosticCodes
     /// <summary>Two members of one enum share a name.</summary>
     public const string DuplicateEnumMemberName = "schema.duplicate.enum_member_name";
 
+    /// <summary>
+    /// An enum member uses <c>value__</c>, the name the C# compiler reserves for the
+    /// synthesized backing field of an enum (CS0076).
+    /// </summary>
+    public const string EnumMemberNameReserved = "schema.enum.member_name_reserved";
+
     /// <summary>An id is zero.</summary>
     public const string IdZero = "schema.id.zero";
 

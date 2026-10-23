@@ -108,14 +108,6 @@ internal sealed class WireTypes
         }
     }
 
-    /// <summary>Returns whether a named type is a struct rather than an enum.</summary>
-    /// <param name="name">Schema declaration name.</param>
-    /// <returns><see langword="true"/> when the name is a struct.</returns>
-    internal bool IsStruct(string name)
-    {
-        return _structNames.Contains(name);
-    }
-
     /// <summary>Returns the generated C# type name of an already validated type reference.</summary>
     /// <param name="type">Type reference to map.</param>
     /// <returns>The generated C# type name.</returns>

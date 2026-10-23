@@ -157,6 +157,17 @@ public sealed class SchemaValidatorTests
     }
 
     [Fact]
+    public void Validate_EnumMemberValueDoubleUnderscore_ReportsReservedDiagnostic()
+    {
+        var result = ValidateSource("enum E { value__ = 1; }");
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(SchemaDiagnosticCodes.EnumMemberNameReserved, diagnostic.Code);
+        Assert.Contains("CS0076", diagnostic.Message, StringComparison.Ordinal);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
     public void Validate_UnknownNamedType_ReportsDiagnostic()
     {
         var result = ValidateSource("message A(id = 1) { 1: Missing x; }");

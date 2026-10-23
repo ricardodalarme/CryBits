@@ -28,6 +28,45 @@ public sealed class ProtocolSymbolCollisionTests
         Assert.Empty(run.Sources);
     }
 
+    [Theory]
+    [InlineData("Equals")]
+    [InlineData("Finalize")]
+    [InlineData("GetHashCode")]
+    [InlineData("GetType")]
+    [InlineData("MemberwiseClone")]
+    [InlineData("ReferenceEquals")]
+    [InlineData("ToString")]
+    public void MessageNamedAfterObjectMember_ReportsCBG001(string name)
+    {
+        GeneratorRun run = GeneratorHarness.Run(
+            ("schemas/object_member.cbs", "message " + name + " (id = 1, channel = control) {\n  1: u8 value;\n}"));
+
+        Assert.NotEmpty(run.DiagnosticsWithId("CBG001"));
+        Assert.Empty(run.Sources);
+    }
+
+    [Theory]
+    [InlineData("ArgumentNullException")]
+    [InlineData("BinaryPrimitives")]
+    [InlineData("ContentHash")]
+    [InlineData("Convert")]
+    [InlineData("CultureInfo")]
+    [InlineData("DecoderFallbackException")]
+    [InlineData("Guid")]
+    [InlineData("IBufferWriter")]
+    [InlineData("ReadOnlyMemory")]
+    [InlineData("ReadOnlySpan")]
+    [InlineData("Span")]
+    [InlineData("UTF8Encoding")]
+    public void DeclarationShadowingFrameworkType_ReportsCBG001(string name)
+    {
+        GeneratorRun run = GeneratorHarness.Run(
+            ("schemas/framework_type.cbs", "message " + name + " (id = 1, channel = control) {\n  1: u8 value;\n}"));
+
+        Assert.NotEmpty(run.DiagnosticsWithId("CBG001"));
+        Assert.Empty(run.Sources);
+    }
+
     [Fact]
     public void EnumWireHelperName_IsReserved()
     {

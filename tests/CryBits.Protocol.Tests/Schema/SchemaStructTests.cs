@@ -137,6 +137,7 @@ public sealed class SchemaStructTests
 
         var diagnostic = Assert.Single(result.Diagnostics);
         Assert.Equal(SchemaDiagnosticCodes.FieldInvalidDefault, diagnostic.Code);
+        Assert.Contains("'hash32'", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Fact]

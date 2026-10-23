@@ -186,6 +186,21 @@ Rules:
 - Generated handshake messages round-trip.
 - No password in any log/error string.
 
+## Integration gate
+
+Before handshake work is considered complete, the first real `protocol/*.cbs`
+build in `CryBits.Protocol` must be proven:
+
+- `CryBits.CodeGen` (and `CryBits.Protocol.Schema`) are wired into the project
+  as analyzers so the generator actually runs during the product build.
+- Generated sources compile with warnings-as-errors; no `CS0436`, hidden-member,
+  or nullable warning is suppressed to make the build pass.
+- The `ProtocolVersion` and `CharacterSummary` structs and every `hash32` field
+  round-trip through generated `WriteTo`/`ReadFrom` in `CryBits.Protocol.Tests`.
+
+A handshake that compiles only against hand-written stand-in types does not
+satisfy this package.
+
 ## Acceptance
 
 ```bash

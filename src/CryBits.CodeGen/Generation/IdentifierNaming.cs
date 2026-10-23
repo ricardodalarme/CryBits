@@ -39,12 +39,38 @@ internal static class IdentifierNaming
         "WriteTo",
     };
 
+    /// <summary>
+    /// Names the CLR gives <see cref="object"/> and that a generated
+    /// <c>MessageIds</c> constant would hide.
+    /// </summary>
+    private static readonly HashSet<string> ReservedMessageIdConstants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Equals",
+        "Finalize",
+        "GetHashCode",
+        "GetType",
+        "MemberwiseClone",
+        "ReferenceEquals",
+        "ToString",
+    };
+
     /// <summary>Returns whether a name is a C# keyword.</summary>
     /// <param name="name">Candidate identifier.</param>
     /// <returns><see langword="true"/> when the name is a reserved C# keyword.</returns>
     internal static bool IsKeyword(string name)
     {
         return Keywords.Contains(name);
+    }
+
+    /// <summary>Returns whether a message name would hide a member of <see cref="object"/>.</summary>
+    /// <param name="name">Message name as declared by the schema.</param>
+    /// <returns>
+    /// <see langword="true"/> when the generated <c>MessageIds</c> constant would
+    /// hide an inherited <see cref="object"/> member.
+    /// </returns>
+    internal static bool IsReservedMessageIdConstant(string name)
+    {
+        return ReservedMessageIdConstants.Contains(name);
     }
 
     /// <summary>Returns whether a name is a usable C# identifier declared by the schema.</summary>

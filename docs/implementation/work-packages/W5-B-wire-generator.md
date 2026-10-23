@@ -34,10 +34,14 @@ handshake, channels, and snapshot application are W5-C/W5-D, not this package.
 
 - `enum`: emit a C# enum with the smallest explicit underlying type
   (`byte` for max <= 255, `ushort` for <= 65535, otherwise `int`).
+- `struct`: emit a `readonly struct` with `WriteTo` and `ReadFrom`/`ReadFromCore`
+  so it can be embedded by value in messages and other structs.
 - `message`: emit a payload type and codec.
 - `component`, `command`, `event`: not emitted by this package. Emit an info
   diagnostic `CBG100` and skip; they are handled by later generators. Do not
   silently drop them.
+- Duplicate wire ids are `CBG002` only when both declarations are messages; a
+  collision involving a command or event is `CBG001` so it is never dropped.
 
 ## Generated types
 
@@ -50,7 +54,8 @@ public readonly struct ClientHello
 {
     public ushort ProtocolMajor { get; }
     public ushort ProtocolMinor { get; }
-    public ContentHash SchemaHash { get; } // uuid in the schema -> Guid, not ContentHash
+    public ContentHash SchemaHash { get; } // hash32 schema_hash
+    public Guid ContentRevision { get; }   // uuid content_revision
     // ...
     public ClientHello(/* fields */);
     public void WriteTo(IBufferWriter<byte> writer);
@@ -79,12 +84,14 @@ their PascalCase from the schema.
 | `i8/i16/i32/i64` | `sbyte/short/int/long` |
 | `bool` | `bool` (1 byte) |
 | `uuid`, `content_id<T>` | `Guid` (16 bytes) |
+| `hash32` | `ContentHash` (32 bytes, SHA-256 identity; not a `uuid`) |
 | `string` | u32 byte length + UTF-8 |
 | `bytes` | u32 length + bytes, `ReadOnlyMemory<byte>`/`ReadOnlySpan<byte>` |
 | `fixed_string<N>` | u16 byte length + UTF-8, max N |
 | `array<T,N>` | N elements, no length prefix |
 | `optional<T>` | 1 presence byte + value |
 | enum | its generated enum type |
+| struct | its generated `readonly struct`, embedded by value |
 | `asset_id` | `Guid` for now |
 
 All integers little-endian. `Guid` is written as 16 bytes in .NET's standard
@@ -122,6 +129,12 @@ public static class MessageRegistry
 Object boxing is acceptable for the registry; typed path is the generated
 `WriteTo`/`ReadFrom`. A later package can add a generic dispatcher.
 
+`TryGetSize` is intentionally omitted: the wire payload itself does not carry a
+length prefix and message payloads are variable-length. Framing (W5-C) carries
+the payload length, so a registry size query would either be wrong or force an
+encode just to measure. Callers that need the size run `WriteTo` into an
+`IBufferWriter<byte>`; framing uses the written length.
+
 ## Diagnostics
 
 Stable codes:
@@ -146,7 +159,8 @@ Create `tests/CryBits.CodeGen.Tests` (orchestrator scaffolds it):
 - Diagnostics: duplicate IDs across files, unsupported declaration kind,
   invalid schema.
 - Schema hash equals SHA-256 of `SchemaCanonicalizer.Canonicalize`.
-- Golden generated source for one small schema (checked in as a string or file).
+- Golden generated source for one small schema and one struct-bearing schema
+  (checked in as a string or file).
 
 ## Acceptance
 

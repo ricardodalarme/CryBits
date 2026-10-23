@@ -1466,7 +1466,7 @@ package crybits.game.v1
 message ClientHello (id = 1, channel = control) {
   1: u16 protocol_major
   2: u16 protocol_minor
-  3: bytes32 schema_hash
+  3: hash32 schema_hash
   4: string client_version
   5: u128 content_revision
 }

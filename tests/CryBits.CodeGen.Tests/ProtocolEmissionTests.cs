@@ -44,6 +44,17 @@ public sealed class ProtocolEmissionTests
     }
 
     [Fact]
+    public void StructGoldenSource_MatchesGolden()
+    {
+        GeneratorRun run = GeneratorHarness.Run(("schemas/golden_struct.cbs", TestSchemas.GoldenStruct));
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(ProtocolGoldenSource.StructExpected, run.Source);
+        Assert.Contains("public readonly struct Point", run.Source, StringComparison.Ordinal);
+        AssertNoDiagnostics(CompiledProtocol.Create(run.Source));
+    }
+
+    [Fact]
     public void GeneratedSource_CompilesWithoutDiagnostics()
     {
         GeneratorRun run = GeneratorHarness.Run(("schemas/golden.cbs", TestSchemas.Golden));

@@ -48,6 +48,50 @@ public sealed class ProtocolDiagnosticTests
         Assert.Empty(run.Sources);
     }
 
+    [Theory]
+    [InlineData("message", "command")]
+    [InlineData("command", "message")]
+    [InlineData("command", "command")]
+    [InlineData("event", "event")]
+    [InlineData("command", "event")]
+    [InlineData("event", "command")]
+    [InlineData("message", "event")]
+    public void NonMessageWireIdCollision_ReportsCBG001AndEmitsNothing(string firstKind, string secondKind)
+    {
+        GeneratorRun run = GeneratorHarness.Run(
+            ("schemas/a.cbs", Declaration(firstKind, "First", 7)),
+            ("schemas/b.cbs", Declaration(secondKind, "Second", 7)));
+
+        var errors = run.DiagnosticsWithId("CBG001");
+        Assert.NotEmpty(errors);
+        Assert.All(errors, static diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Empty(run.DiagnosticsWithId("CBG002"));
+        Assert.Empty(run.Sources);
+        Assert.Contains(
+            errors,
+            static diagnostic => diagnostic.Location.GetLineSpan().Path.EndsWith("b.cbs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MessageMessageWireIdCollision_ReportsOnlyCBG002()
+    {
+        GeneratorRun run = GeneratorHarness.Run(
+            ("schemas/a.cbs", Declaration("message", "First", 7)),
+            ("schemas/b.cbs", Declaration("message", "Second", 7)));
+
+        Assert.Single(run.DiagnosticsWithId("CBG002"));
+        Assert.Empty(run.DiagnosticsWithId("CBG001"));
+        Assert.Empty(run.Sources);
+    }
+
+    private static string Declaration(string kind, string name, int id)
+    {
+        string header = kind == "message"
+            ? "message " + name + " (id = " + id + ", channel = control)"
+            : kind + " " + name + " (id = " + id + ")";
+        return header + " {\n  1: u8 value;\n}";
+    }
+
     [Fact]
     public void DuplicateMessageNameAcrossFiles_ReportsCBG001AndEmitsNothing()
     {

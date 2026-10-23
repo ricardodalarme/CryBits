@@ -18,6 +18,21 @@ internal static class TestSchemas
         }
         """;
 
+    /// <summary>Small struct-bearing schema with a checked-in golden generated source.</summary>
+    internal const string GoldenStruct = """
+        package crybits.tests.golden_struct;
+
+        struct Point {
+            1: i32 x;
+            2: i32 y;
+        }
+
+        message Holder (id = 1, channel = control) {
+            1: Point point;
+            2: array<Point, 2> points;
+        }
+        """;
+
     /// <summary>Schema that exercises every supported wire shape.</summary>
     internal const string KitchenSink = """
         package crybits.tests.kitchen_sink;

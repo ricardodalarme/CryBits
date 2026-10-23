@@ -143,6 +143,57 @@ public sealed class ProtocolCodecEdgeTests
         Assert.Equal("CryBits.Protocol.Errors.ProtocolEncodeException", inner.GetType().FullName);
     }
 
+    [Theory]
+    [InlineData("EncodeText")]
+    [InlineData("EncodeFixed")]
+    public void LoneSurrogate_IsWrappedAsProtocolEncodeException(string method)
+    {
+        const string schema = """
+            message Text (id = 1, channel = control) {
+                1: string value;
+            }
+
+            message Fixed (id = 2, channel = control) {
+                1: fixed_string<8> value;
+            }
+            """;
+        const string driver = """
+            using System.Buffers;
+            using CryBits.Protocol.Messages;
+
+            namespace CryBits.CodeGen.Tests.Generated;
+
+            public static class SurrogateDriver
+            {
+                public static byte[] EncodeText(string value)
+                {
+                    var writer = new ArrayBufferWriter<byte>();
+                    new Text(value).WriteTo(writer);
+                    return writer.WrittenSpan.ToArray();
+                }
+
+                public static byte[] EncodeFixed(string value)
+                {
+                    var writer = new ArrayBufferWriter<byte>();
+                    new Fixed(value).WriteTo(writer);
+                    return writer.WrittenSpan.ToArray();
+                }
+            }
+            """;
+
+        GeneratorRun run = GeneratorHarness.Run(("schemas/surrogate.cbs", schema));
+        Assert.Empty(run.Diagnostics);
+        CompiledProtocol protocol = CompiledProtocol.Create(run.Source, driver);
+
+        Exception? captured = Record.Exception(
+            () => protocol.Invoke("CryBits.CodeGen.Tests.Generated.SurrogateDriver", method, "\uD800"));
+
+        var invocation = Assert.IsType<TargetInvocationException>(captured);
+        var encode = invocation.InnerException!;
+        Assert.Equal("CryBits.Protocol.Errors.ProtocolEncodeException", encode.GetType().FullName);
+        Assert.Contains("UTF-8", encode.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Endianness_AllSignedAndUnsignedWidths_AreLittleEndian()
     {
