@@ -1,5 +1,6 @@
 using CryBits.Simulation.Contracts.Components;
 using System.Runtime.CompilerServices;
+using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Components;
@@ -12,7 +13,7 @@ public sealed class ComponentSchemaTests
     public void Every_component_is_unmanaged()
     {
         AssertUnmanaged<Position>();
-        AssertUnmanaged<Movement>();
+        AssertUnmanaged<MovementComponent>();
         AssertUnmanaged<Vitals>();
         AssertUnmanaged<Appearance>();
         AssertUnmanaged<PlayerProfile>();
@@ -41,7 +42,7 @@ public sealed class ComponentSchemaTests
         AssertSchema<Position>(
             ComponentId.Position,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
-        AssertSchema<Movement>(ComponentId.Movement, ComponentFlags.Replicated);
+        AssertSchema<MovementComponent>(ComponentId.Movement, ComponentFlags.Replicated);
         AssertSchema<Vitals>(
             ComponentId.Vitals,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
@@ -105,7 +106,7 @@ public sealed class ComponentSchemaTests
         (ushort Id, string Name, int Size)[] expected =
         [
             (ComponentId.Position, nameof(Position), 36),
-            (ComponentId.Movement, nameof(Movement), 32),
+            (ComponentId.Movement, "Movement", 32),
             (ComponentId.Vitals, nameof(Vitals), 16),
             (ComponentId.Appearance, nameof(Appearance), 24),
             (ComponentId.PlayerProfile, nameof(PlayerProfile), 88),

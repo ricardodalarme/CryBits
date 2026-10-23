@@ -3,6 +3,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
+using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Components;
@@ -19,9 +20,9 @@ public sealed class ComponentDefaultsTests
         Assert.Equal(WorldPosition.Zero, default(Position).World);
         Assert.Equal(Direction.None, default(Position).Facing);
 
-        Assert.False(default(Movement).Moving);
-        Assert.Equal(0, default(Movement).SpeedUnitsPerTick);
-        Assert.Equal(MovementMode.Walk, default(Movement).Mode);
+        Assert.False(default(MovementComponent).Moving);
+        Assert.Equal(0, default(MovementComponent).SpeedUnitsPerTick);
+        Assert.Equal(MovementMode.Walk, default(MovementComponent).Mode);
 
         Assert.True(default(Vitals).IsDead);
         Assert.Equal(0, default(Vitals).MaxHp);
