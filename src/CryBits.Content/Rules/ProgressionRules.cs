@@ -78,7 +78,8 @@ public readonly record struct ProgressionRules
         ExperienceToReachMaxLevel = ComputeMaxLevelExperience(
             baseExperience,
             experienceGrowthPerMille,
-            maxLevel);
+            maxLevel,
+            nameof(experienceGrowthPerMille));
     }
 
     /// <summary>The experience threshold of level 1.</summary>
@@ -108,7 +109,11 @@ public readonly record struct ProgressionRules
     public long ExperienceToReachMaxLevel { get; }
 
     /// <summary>Evaluates the checked experience recurrence up to <paramref name="maxLevel"/>.</summary>
-    private static long ComputeMaxLevelExperience(int baseExperience, int growthPerMille, int maxLevel)
+    private static long ComputeMaxLevelExperience(
+        int baseExperience,
+        int growthPerMille,
+        int maxLevel,
+        string paramName)
     {
         var growthFactor = 1000L + growthPerMille;
         var required = (long)baseExperience;
@@ -122,7 +127,7 @@ public readonly record struct ProgressionRules
             catch (OverflowException)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(growthPerMille),
+                    paramName,
                     growthPerMille,
                     "The experience curve overflows a 64-bit integer before the maximum level.");
             }
