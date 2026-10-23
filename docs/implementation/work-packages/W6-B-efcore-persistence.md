@@ -122,3 +122,15 @@ PostgreSQL tests require Docker; if unavailable, skip with an explicit
 4. `test(persistence): add provider and durability coverage`
 
 Each body references `Refs: W6-B`.
+
+## Mandatory PostgreSQL gate
+
+Before W7-H (and before any release), run the suite with a Docker host and:
+
+```bash
+CRYBITS_REQUIRE_POSTGRES=1 ./eng/gates.sh
+```
+
+The opt-in switch turns a missing-Docker skip into a failure. The unverified
+surface is jsonb, timestamptz, advisory lock, SQLSTATE 23505 duplicate mapping,
+the filtered Live index, and savepoint recovery inside an ambient transaction.

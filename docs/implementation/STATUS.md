@@ -72,10 +72,10 @@
 | W5-F | `IN_PROGRESS` | W5-E, W5-C | `feat/w5-f-quic-transport`; QUIC streams/datagrams. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
-| W6-B | `REVIEW` | W6-A | remediation complete; focused re-review in flight. |
-| W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
-| W6-D | `BLOCKED` | W6-C | Durability tests. |
-| W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host. |
+| W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
+| W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
+| W6-D | `MERGED` | W6-C | Covered by W6-B SQLite/Postgres tests; Docker gate before W7-H. |
+| W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host; W6-C merged, W2-H/W5-F pending. |
 | W7-B | `BLOCKED` | W7-A | Session actors. |
 | W7-C | `BLOCKED` | W7-B, W6-C | Auth/characters. |
 | W7-D | `BLOCKED` | W7-C | Tick/ingress. |
