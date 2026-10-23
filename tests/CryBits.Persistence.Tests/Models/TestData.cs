@@ -3,6 +3,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Tests;
@@ -151,4 +152,63 @@ internal static class TestData
             updatedAt ?? Created,
             null);
     }
+
+    /// <summary>Creates a valid party.</summary>
+    /// <param name="id">The party identity.</param>
+    /// <param name="leader">The leader identity, or <see langword="null"/> for the fixture leader.</param>
+    /// <param name="members">The members, or <see langword="default"/> for the leader alone.</param>
+    /// <returns>The party record.</returns>
+    public static PartyRecord Party(
+        Guid? id = null,
+        Guid? leader = null,
+        ImmutableArray<Guid> members = default)
+    {
+        var leaderId = leader ?? CharacterId;
+        return new PartyRecord(
+            id ?? PartyId,
+            leaderId,
+            Created,
+            members.IsDefault ? [leaderId] : members);
+    }
+
+    /// <summary>Creates a valid content revision.</summary>
+    /// <param name="id">The revision identity.</param>
+    /// <param name="parentId">The parent revision, or <see langword="null"/>.</param>
+    /// <param name="status">The revision status.</param>
+    /// <param name="bundleUri">The bundle location.</param>
+    /// <param name="promotedAt">The promotion timestamp, or <see langword="null"/>.</param>
+    /// <returns>The content revision record.</returns>
+    public static ContentRevisionRecord RevisionRecord(
+        Guid? id = null,
+        Guid? parentId = null,
+        string status = ContentRevisionStatus.Draft,
+        string bundleUri = "store://content/revision-1",
+        DateTimeOffset? promotedAt = null) =>
+        new(
+            id ?? Revision.Value,
+            parentId,
+            status,
+            SchemaHash,
+            ManifestHash,
+            bundleUri,
+            AccountId,
+            Created,
+            promotedAt);
+
+    /// <summary>Creates a pending outbox message.</summary>
+    /// <param name="id">The message identity.</param>
+    /// <param name="occurredAt">When the message occurred.</param>
+    /// <param name="type">The message type.</param>
+    /// <returns>The outbox message.</returns>
+    public static OutboxMessage Outbox(
+        Guid? id = null,
+        DateTimeOffset? occurredAt = null,
+        string type = "trade.committed") =>
+        new(
+            id ?? OtherCharacterId,
+            type,
+            "{\"trade\":1}",
+            occurredAt ?? Created,
+            null,
+            0);
 }
