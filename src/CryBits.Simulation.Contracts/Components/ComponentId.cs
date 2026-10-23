@@ -1,0 +1,66 @@
+namespace CryBits.Simulation.Contracts.Components;
+
+/// <summary>
+/// The stable identity namespace of simulation components.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A component identity is a <see cref="ushort"/> that ends up in entity signatures and replicated
+/// deltas, so it is a persistence and wire contract. Identities are assigned once and are never
+/// reused, renumbered, or reordered; a retired identity leaves a permanent gap.
+/// </para>
+/// <para>
+/// Every identity in this class is registered exactly once in <c>ComponentSchemaCatalog</c>,
+/// which pairs it with the component type, its size, and its replication policy.
+/// </para>
+/// </remarks>
+public static class ComponentId
+{
+    /// <summary>Identifies <c>Position</c>: the authoritative placement of an entity.</summary>
+    public const ushort Position = 1;
+
+    /// <summary>Identifies <c>Movement</c>: the in-flight movement of an entity.</summary>
+    public const ushort Movement = 2;
+
+    /// <summary>Identifies <c>Vitals</c>: health and mana pools.</summary>
+    public const ushort Vitals = 3;
+
+    /// <summary>Identifies <c>Appearance</c>: the renderable avatar description.</summary>
+    public const ushort Appearance = 4;
+
+    /// <summary>Identifies <c>PlayerProfile</c>: the durable player identity and access level.</summary>
+    public const ushort PlayerProfile = 5;
+
+    /// <summary>Identifies <c>NpcState</c>: the server-side non-player character state.</summary>
+    public const ushort NpcState = 6;
+
+    /// <summary>Identifies <c>PathFollow</c>: the server-side queued walking path.</summary>
+    public const ushort PathFollow = 7;
+
+    /// <summary>Identifies <c>Aggro</c>: the server-side threat target.</summary>
+    public const ushort Aggro = 8;
+
+    /// <summary>Identifies <c>Combat</c>: the server-side attack target and cooldown.</summary>
+    public const ushort Combat = 9;
+
+    /// <summary>Identifies <c>Progression</c>: experience, level, and allocated attributes.</summary>
+    public const ushort Progression = 10;
+
+    /// <summary>Identifies <c>Spawn</c>: the respawn definition of a spawned non-player character.</summary>
+    public const ushort Spawn = 11;
+
+    /// <summary>Identifies <c>ZoneTransfer</c>: a pending transfer between zones.</summary>
+    public const ushort ZoneTransfer = 12;
+
+    /// <summary>Identifies <c>InventoryState</c>: the carried item slots.</summary>
+    public const ushort Inventory = 13;
+
+    /// <summary>Identifies <c>EquipmentState</c>: the equipped item slots.</summary>
+    public const ushort Equipment = 14;
+
+    /// <summary>Identifies <c>HotbarState</c>: the bound quick-access slots.</summary>
+    public const ushort Hotbar = 15;
+
+    /// <summary>Identifies <c>ShopSession</c>: the shop an entity currently has open.</summary>
+    public const ushort ShopSession = 16;
+}
