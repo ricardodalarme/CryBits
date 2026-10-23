@@ -1,0 +1,61 @@
+using CryBits.Content.Catalogs;
+using CryBits.Core.Time;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Zones;
+
+namespace CryBits.Simulation.Tests.Scheduling;
+
+/// <summary>
+/// Verifies that the tick context exposes exactly the zone state it was given and rejects absent parts.
+/// </summary>
+public sealed class SystemContextTests
+{
+    /// <summary>The context exposes the world, content, timing, index, journal, and streams it was handed.</summary>
+    [Fact]
+    public void The_context_exposes_its_state()
+    {
+        var world = SchedulingTestKit.NewWorld();
+        var spatial = new ZoneSpatialIndex();
+        var journal = new ReplicationJournal(4);
+        var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
+        var tick = new TickContext(
+            new Tick(11),
+            new TickRate(20),
+            SchedulingTestKit.Revision,
+            SchedulingTestKit.WorldSeed);
+
+        var context = new SystemContext(world, ContentSnapshot.Empty, tick, spatial, journal, random);
+
+        Assert.Same(world, context.World);
+        Assert.Same(ContentSnapshot.Empty, context.Content);
+        Assert.Equal(tick, context.Tick);
+        Assert.Same(spatial, context.Spatial);
+        Assert.Same(journal, context.Journal);
+        Assert.Equal(SchedulingTestKit.Zone, context.Random.Zone);
+        Assert.Equal(SchedulingTestKit.WorldSeed, context.Random.WorldSeed);
+    }
+
+    /// <summary>A context cannot exist without the zone state a system is allowed to touch.</summary>
+    [Fact]
+    public void The_context_rejects_absent_parts()
+    {
+        var world = SchedulingTestKit.NewWorld();
+        var tick = new TickContext(
+            Tick.Zero,
+            new TickRate(20),
+            SchedulingTestKit.Revision,
+            SchedulingTestKit.WorldSeed);
+        var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
+
+        Assert.Throws<ArgumentNullException>(() => new SystemContext(
+            null!, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), new ReplicationJournal(), random));
+        Assert.Throws<ArgumentNullException>(() => new SystemContext(
+            world, null!, tick, new ZoneSpatialIndex(), new ReplicationJournal(), random));
+        Assert.Throws<ArgumentNullException>(() => new SystemContext(
+            world, ContentSnapshot.Empty, tick, null!, new ReplicationJournal(), random));
+        Assert.Throws<ArgumentNullException>(() => new SystemContext(
+            world, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), null!, random));
+    }
+}

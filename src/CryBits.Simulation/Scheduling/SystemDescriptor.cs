@@ -1,0 +1,199 @@
+using System.Collections.ObjectModel;
+using System.Reflection;
+
+namespace CryBits.Simulation.Scheduling;
+
+/// <summary>
+/// The immutable scheduling contract of one system instance.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A descriptor is built once at startup, from <see cref="SystemAttribute"/> and the system instance. The
+/// graph validates it and the scheduler executes it without reflecting again; reflection is confined to
+/// <see cref="FromInstance"/>.
+/// </para>
+/// <para>
+/// The declared arrays are copied and exposed read-only, so neither the attribute instance nor a caller can
+/// mutate a descriptor after the graph validated it. A type declared twice inside one list is recorded
+/// once, at its first declaration position.
+/// </para>
+/// <para>
+/// A type that is both read and written is legal and is reported through <see cref="ReadWriteOverlap"/>.
+/// The overlap is recorded rather than rejected because a read-modify-write of a component is a normal
+/// system shape.
+/// </para>
+/// </remarks>
+public sealed class SystemDescriptor
+{
+    private static readonly ReadOnlyCollection<Type> NoTypes = Array.AsReadOnly(Type.EmptyTypes);
+
+    private readonly ReadOnlyCollection<Type> _reads;
+    private readonly ReadOnlyCollection<Type> _writes;
+    private readonly ReadOnlyCollection<Type> _after;
+    private readonly ReadOnlyCollection<Type> _before;
+    private readonly ReadOnlyCollection<Type> _readWriteOverlap;
+
+    /// <summary>Builds the descriptor of a system instance from its <see cref="SystemAttribute"/>.</summary>
+    /// <param name="instance">The system instance whose type declares the attribute.</param>
+    /// <returns>The immutable descriptor of the instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="instance"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The system type does not declare a single [System] attribute.</exception>
+    /// <remarks>
+    /// This is the only place in the scheduling surface that reflects over a system type. Call it once,
+    /// when the graph is assembled.
+    /// </remarks>
+    public static SystemDescriptor FromInstance(ISystem instance)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+
+        var type = instance.GetType();
+        var attribute = type.GetCustomAttribute<SystemAttribute>(inherit: false);
+        if (attribute is null)
+        {
+            throw new InvalidOperationException(
+                $"The system type {Describe(type)} must declare a [System] attribute with its phase and component contract.");
+        }
+
+        return new SystemDescriptor(
+            instance,
+            attribute.Phase,
+            attribute.Reads,
+            attribute.Writes,
+            attribute.After,
+            attribute.Before,
+            attribute.Cadence);
+    }
+
+    /// <summary>Creates a descriptor from an explicit contract.</summary>
+    /// <param name="instance">The system instance the scheduler runs.</param>
+    /// <param name="phase">The phase the system runs in. Must be a defined <see cref="SystemPhase"/>.</param>
+    /// <param name="reads">The component types the system reads. A null array means none.</param>
+    /// <param name="writes">The component types the system writes. A null array means none.</param>
+    /// <param name="after">The system types that must run before this system. A null array means none.</param>
+    /// <param name="before">The system types that must run after this system. A null array means none.</param>
+    /// <param name="cadence">The every-N tick interval, where one means every tick. Must be positive.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="instance"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="phase"/> is not a defined phase, or <paramref name="cadence"/> is not positive.
+    /// </exception>
+    /// <exception cref="ArgumentException">A declared array contains a null type.</exception>
+    public SystemDescriptor(
+        ISystem instance,
+        SystemPhase phase = SystemPhase.Simulation,
+        Type[]? reads = null,
+        Type[]? writes = null,
+        Type[]? after = null,
+        Type[]? before = null,
+        int cadence = 1)
+    {
+        ArgumentNullException.ThrowIfNull(instance);
+
+        if ((int)phase is < 0 or > (int)SystemPhase.Persistence)
+        {
+            throw new ArgumentOutOfRangeException(nameof(phase), phase, "The phase is not a defined SystemPhase.");
+        }
+
+        if (cadence < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(cadence),
+                cadence,
+                "The cadence interval must be positive; one means every tick.");
+        }
+
+        Instance = instance;
+        SystemType = instance.GetType();
+        Phase = phase;
+        Cadence = cadence;
+
+        _reads = Normalize(reads, nameof(reads));
+        _writes = Normalize(writes, nameof(writes));
+        _after = Normalize(after, nameof(after));
+        _before = Normalize(before, nameof(before));
+        _readWriteOverlap = Intersect(_reads, _writes);
+    }
+
+    /// <summary>The system instance the scheduler runs.</summary>
+    public ISystem Instance { get; }
+
+    /// <summary>The concrete system type, which is also the identity used by ordering constraints.</summary>
+    public Type SystemType { get; }
+
+    /// <summary>The phase the system runs in.</summary>
+    public SystemPhase Phase { get; }
+
+    /// <summary>The component types the system reads.</summary>
+    public IReadOnlyList<Type> Reads => _reads;
+
+    /// <summary>The component types the system writes.</summary>
+    /// <remarks>
+    /// Two systems writing the same component in the same phase must be orderable, otherwise the graph
+    /// rejects the plan as ambiguous.
+    /// </remarks>
+    public IReadOnlyList<Type> Writes => _writes;
+
+    /// <summary>The system types that must run before this system, in the same phase.</summary>
+    public IReadOnlyList<Type> After => _after;
+
+    /// <summary>The system types that must run after this system, in the same phase.</summary>
+    public IReadOnlyList<Type> Before => _before;
+
+    /// <summary>The every-N tick interval, where one means every tick.</summary>
+    public int Cadence { get; }
+
+    /// <summary>The types this system both reads and writes, in write-declaration order.</summary>
+    /// <remarks>
+    /// The overlap is informational: the graph allows it and neither the scheduler nor the graph treats it
+    /// as an error.
+    /// </remarks>
+    public IReadOnlyList<Type> ReadWriteOverlap => _readWriteOverlap;
+
+    /// <summary>Gets the diagnostic name of a type.</summary>
+    private static string Describe(Type type) => type.FullName ?? type.Name;
+
+    /// <summary>Copies a declared array, dropping duplicates and rejecting null entries.</summary>
+    private static ReadOnlyCollection<Type> Normalize(Type[]? declared, string parameterName)
+    {
+        if (declared is null || declared.Length == 0)
+        {
+            return NoTypes;
+        }
+
+        var unique = new List<Type>(declared.Length);
+        for (var i = 0; i < declared.Length; i++)
+        {
+            var type = declared[i];
+            if (type is null)
+            {
+                throw new ArgumentException(
+                    $"The {parameterName} declaration at index {i} is null.",
+                    parameterName);
+            }
+
+            if (!unique.Contains(type))
+            {
+                unique.Add(type);
+            }
+        }
+
+        return unique.AsReadOnly();
+    }
+
+    /// <summary>Builds the read-write overlap in write order.</summary>
+    private static ReadOnlyCollection<Type> Intersect(
+        ReadOnlyCollection<Type> reads,
+        ReadOnlyCollection<Type> writes)
+    {
+        var shared = new List<Type>(writes.Count);
+        for (var i = 0; i < writes.Count; i++)
+        {
+            var type = writes[i];
+            if (reads.Contains(type))
+            {
+                shared.Add(type);
+            }
+        }
+
+        return shared.Count == 0 ? NoTypes : shared.AsReadOnly();
+    }
+}
