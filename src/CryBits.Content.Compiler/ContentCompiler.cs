@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Compiler.Assets;
 using CryBits.Content.Compiler.Authoring;
 using CryBits.Content.Compiler.Diagnostics;
 using CryBits.Content.Compiler.Validation;
@@ -97,9 +98,11 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
+        var assets = AssetPipeline.Compile(authoring.Assets, authoring.TextCodepoints, diagnostics);
+
         var compilation = ContentSnapshotFactory.Build(
             authoring,
-            [],
+            assets.Assets.Select(static asset => asset.Descriptor).ToImmutableArray(),
             request.Revision,
             request.SchemaVersion,
             diagnostics);
