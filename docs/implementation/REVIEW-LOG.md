@@ -13,12 +13,12 @@ is [`STATUS.md`](STATUS.md).
 | W2-B | 4 (`662471db`..`7c0b22f8`) | 1049 | `@oracle` | PASS WITH WARNINGS → PASS | Manifest/payload validation, tile-geometry inverses, canonical attribute order, palette/placement invariants, and map tests are merged at `7c0b22f8`. |
 | W3-A | 3 (`887b9a2e`..`4235597a`) | 976 | `@oracle` | PASS WITH WARNINGS → PASS | ItemStack amount invariants, stable field hashing, slot-span copy helpers, target sentinels, catalog policy, and golden-size tests are merged at `4235597a`. |
 | W5-E | 3 + remediation | 940 | `@oracle` | FAIL | Receive-window overshoot, reliable-ordered wedge, unbounded reassembly, metric/draw-order/close-reason gaps. Remediation in flight. |
-| W5-B | 4 + remediation | 920 | `@oracle` | FAIL | Duplicate enum labels, invalid C# names, namespace collisions, structured array support, hash32, merged schema hash, channel table, decode contract. Combined schema/generator remediation in flight. |
+| W5-B | 8 | 1306 | `@oracle` | FAIL → PASS | Duplicate wire-id rules, C#/BCL name reservation, structs, hash32, merged schema hash, channel table, non-throwing decode, and encoder-name fix merged at `0cb98d60`. |
 | W6-A | 3 + remediation | 974 | `@oracle` | FAIL | Party leader invariant, account/party concurrency, password redaction, outbox retry state, content activation, version ownership. Remediation in flight. |
 | W2-C | 2 | 1056 | `@oracle` | PASS WITH WARNINGS → PASS | Empty-revision guard, singleton catalog sharing, and WithRevision idempotence merged at `b0859eba`. |
 | W6-A | 5 | 1018 | `@oracle` | FAIL → PASS | Party leader revalidation, version ownership, password redaction, outbox retry state, single-Live activation, JSON round-trip, and structural equality merged after the focused re-review. |
-| W2-D | 2 | 1211 | `@oracle` | FAIL | Missing palette-index and animated-frame validation; remediation in flight. |
-| W2-E | 3 | 1204 | `@oracle` | PASS WITH WARNINGS | Magic byte order, aggregate decompression bound, canonical UUID bytes, and section ordering need hardening before W2-F. Remediation in flight. |
+| W2-D | 3 | 1231 | `@oracle` | FAIL → PASS | Palette-index, animated-frame, manifest, class-start, overflow-bounds, and mirror validation merged at `b3db3fab`. |
+| W2-E | 4 | 1228 | `@oracle` | PASS WITH WARNINGS → PASS | Canonical CBND magic, RFC 9562 revision bytes, aggregate bound, non-canonical compression, and writer/reader totality merged at `065ab7f4`. |
 | W5-E | 4 | 970 | `@oracle` | FAIL → PASS | Receive-window reservation, reliable-no-drop, bounded reassembly, metrics, close reason, and draw-order fixes merged at `a1721843`. Residual latency/byte-budget warnings noted for W5-F. |
 | W3-B | 4 | 1247 | `@oracle` | PASS WITH WARNINGS → PASS | Structured `CommandValidationException`/ingress mapping, `InvalidMessage`, fragment cap, blittability/no-attribute tests merged at `9acce69e`. Enum doc drift to reconcile. |
 | W4-A | 4 | 1237 | `@oracle` | FAIL → PASS | Destroyed-slot `Forget`, write-scope structural guard, internalized mutators, tick advance, handle lookup, and `Create`/`CreateExternal` merged at `3c9ac485`. Residual write-scope atomicity/spec drift noted for W4-B. |
@@ -33,3 +33,7 @@ is [`STATUS.md`](STATUS.md).
   clean.
 - The fifth W1-B commit is the requested hardening pass; the package spec's
   "at most four" was a planning guideline, not a correctness limit.
+
+| W3-C/D | 3 | 1607 | `@oracle` | PASS WITH WARNINGS | Movement kernel, collision adapter, and deterministic A* merged at `8efc305d`; path-length and arrival-collision rules handed to W4-G. |
+| W4-D | 3 | 1641 | `@oracle` | FAIL → re-review | Occupancy leak, journal watermark, tick wedge, map-scoped queries, and per-zone RNG hardening in flight. |
+| W6-B | 4 | 1406 | `@oracle` | FAIL | Character worker stops persisting live state after the first save; version bookkeeping plus queue/transaction hardening in flight. |

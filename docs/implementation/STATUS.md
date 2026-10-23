@@ -42,19 +42,19 @@
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `REVIEW` | W2-C | Oracle FAIL; palette/animation remediation in flight. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
-| W2-F | `BLOCKED` | W2-E | Compiler. |
+| W2-F | `IN_PROGRESS` | W2-E, W2-D | `feat/w2-f-content-compiler`; compiler/assets. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
 | W3-B | `MERGED` | W3-A | `9acce69e`; commands/events/snapshot contracts. |
-| W3-C | `REVIEW` | W3-B, W2-B | movement kernel implemented; Oracle in flight. |
-| W3-D | `REVIEW` | W3-C | Same lane; A* implemented; Oracle in flight. |
-| W3-E | `BLOCKED` | W3-D | Movement tests. |
+| W3-C | `MERGED` | W3-B, W2-B | `8efc305d`; deterministic movement kernel. |
+| W3-D | `MERGED` | W3-C | `8efc305d`; deterministic A* pathfinding. |
+| W3-E | `MERGED` | W3-D | Covered by W3-C/D tests; harness replay remains W4-L. |
 | W4-A | `MERGED` | W3-A | `3c9ac485`; ECS entity table/columns/queries. |
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
-| W4-D | `REVIEW` | W4-C | zones/spatial/journal implemented; Oracle in flight. |
+| W4-D | `REVIEW` | W4-C | Oracle FAIL; occupancy/tick/RNG remediation complete; re-review in flight. |
 | W4-E | `BLOCKED` | W4-D | System graph. |
 | W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
@@ -71,7 +71,7 @@
 | W5-F | `BLOCKED` | W5-E, W5-C | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
-| W6-B | `REVIEW` | W6-A | EF Core provider/workers implemented; Oracle in flight. |
+| W6-B | `REVIEW` | W6-A | Oracle FAIL; worker-version/concurrency remediation in flight. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |
 | W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host. |

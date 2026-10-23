@@ -150,3 +150,22 @@ dotnet build CryBits.slnx -c Debug --nologo
 3. `feat(sim): add death and respawn lifecycle`
 
 Each body references `Refs: W4-G`.
+
+
+## Movement integration contract (from W3-C/D review)
+
+- Call the map-aware `MovementKernel.Advance(map, ...)`; the three-argument
+  overload never reports warps.
+- Maintain a per-zone destination claim table. Two movers must not arrive on the
+  same tile; revalidate the destination on the completing tick and pause/bump on
+  conflict. The kernel validates only at `Start`.
+- A path may exceed `PathFollow.Capacity` (64). Either cap the pathfinder to 64
+  steps or repath/truncate before packing. Never call `WithPath` with >64.
+- Alias the component type as `MovementComponent` inside
+  `CryBits.Simulation.*`; the `CryBits.Simulation.Movement` namespace shadows it.
+- A published map with a missing chunk treats the tile as blocked. Document this
+  policy in content/AI diagnostics.
+- Warp mirrors are materialized by W2-F; until then the kernel's warp path has no
+  producer. W4-G must use the mirror once the compiler lands.
+- `MovementSnapshot` omits `Destination`/`SpeedUnitsPerTick`; the client derives
+  them from position/direction/mode/rules.
