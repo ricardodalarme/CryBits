@@ -200,6 +200,11 @@ public sealed class ZoneState
     /// The aborted tick still counts as consumed time: the zone's tick is not rewound, so the next
     /// <see cref="BeginTick"/> must advance past it.
     /// </para>
+    /// <para>
+    /// The aborted tick's changes are not replicated and never will be, so the journal is invalidated
+    /// through that tick: a consumer whose baseline is at or before it must receive a keyframe instead of
+    /// an empty delta. That is why an abort also drops the previously retained frames.
+    /// </para>
     /// </remarks>
     public void AbortTick()
     {
@@ -208,6 +213,7 @@ public sealed class ZoneState
             throw new InvalidOperationException("No tick is in progress; call BeginTick first.");
         }
 
+        Journal.InvalidateThrough(_tick);
         World.Changes.Clear();
         _tickOpen = false;
     }

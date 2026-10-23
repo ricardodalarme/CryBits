@@ -306,14 +306,42 @@ public sealed class ZoneStateTests
         zone.AbortTick();
 
         Assert.False(zone.IsTickOpen);
-        Assert.Equal(1, journal.Count);
+        Assert.Equal(0, journal.Count);
         Assert.Equal(0, zone.World.Changes.DirtyCount);
         Assert.Empty(zone.World.Changes.StructuralChanges.ToArray());
 
         zone.BeginTick(new Tick(6), ContentSnapshot.Empty);
         zone.EndTick();
-        Assert.Equal(2, journal.Count);
+        Assert.Equal(1, journal.Count);
         Assert.Equal(6, journal.Latest!.Value.Tick.Value);
+    }
+
+    /// <summary>Aborting a tick invalidates every baseline a pre-abort consumer could have held.</summary>
+    [Fact]
+    public void AbortTick_invalidates_the_pre_abort_baseline()
+    {
+        var zone = NewZone(journalCapacity: 8);
+
+        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
+        zone.EndTick();
+        Assert.True(zone.Journal.TryGetSince(new Tick(1), out _));
+
+        zone.BeginTick(new Tick(2), ContentSnapshot.Empty);
+        _ = zone.World.Create(Key);
+        zone.AbortTick();
+
+        Assert.Null(zone.Journal.Latest);
+        Assert.False(zone.Journal.TryGetSince(new Tick(1), out var frames));
+        Assert.Empty(frames);
+        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
+
+        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
+        zone.EndTick();
+
+        Assert.True(zone.Journal.TryGetSince(new Tick(3), out frames));
+        Assert.Empty(frames);
+        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
+        Assert.False(zone.Journal.TryGetSince(new Tick(1), out _));
     }
 
     /// <summary>Aborting without an open tick is a caller error, like ending one.</summary>

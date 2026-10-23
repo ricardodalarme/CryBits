@@ -41,10 +41,11 @@ public readonly record struct ReplicationFrame(
 /// whose baseline predates the retained window must receive a keyframe instead of a delta.
 /// </para>
 /// <para>
-/// Ticks are strictly increasing. Appending a tick that is already present, or one that is older than
-/// the latest frame, is rejected. Changes are coalesced per entity: a duplicate handle within a frame
-/// keeps only its latest component mask, and the surviving changes are ordered ascending by handle.
-/// Structural changes are preserved in recording order because their sequence is itself a fact.
+/// Ticks are strictly increasing. Appending a tick that the journal already consumed, whether a retained
+/// frame, a cleared frame, or an invalidated tick, is rejected. Changes are coalesced per entity: a duplicate
+/// handle within a frame keeps only its latest component mask, and the surviving changes are ordered
+/// ascending by handle. Structural changes are preserved in recording order because their sequence is
+/// itself a fact.
 /// </para>
 /// <para>
 /// The journal is owned by one zone and is mutated only by the tick thread. The scratch state used
@@ -65,6 +66,7 @@ public sealed class ReplicationJournal
     private int _start;
     private int _count;
     private long _watermark;
+    private long _invalidThrough = -1;
     private bool _hasWatermark;
 
     /// <summary>Initializes a journal with a fixed number of retained frames.</summary>
@@ -89,22 +91,30 @@ public sealed class ReplicationJournal
     public ReplicationFrame? Latest =>
         _count == 0 ? null : _frames[PhysicalIndex(_count - 1)];
 
-    /// <summary>Appends the frame of a tick that is newer than every retained frame.</summary>
+    /// <summary>Appends the frame of a tick that is newer than every tick the journal consumed.</summary>
     /// <param name="frame">The frame to append.</param>
     /// <exception cref="ArgumentException">
-    /// The frame tick is already retained or precedes the latest retained tick.
+    /// The frame tick is not newer than the append watermark, which covers both retained frames and frames
+    /// dropped by <see cref="Clear"/> or <see cref="InvalidateThrough"/>.
     /// </exception>
     /// <remarks>
+    /// <para>
     /// The stored frame is a normalized copy: changes are coalesced and sorted, and a default
     /// <see cref="ImmutableArray{T}"/> is replaced by an empty one. The caller's arrays are never
     /// retained or mutated.
+    /// </para>
+    /// <para>
+    /// The watermark is the highest tick the journal has consumed, not just the newest retained frame.
+    /// Without that distinction an emptied journal would accept an old tick and replay it as if it were
+    /// new.
+    /// </para>
     /// </remarks>
     public void Append(ReplicationFrame frame)
     {
-        if (_count > 0 && Latest is { } latest && frame.Tick.Value <= latest.Tick.Value)
+        if (_hasWatermark && frame.Tick.Value <= _watermark)
         {
             throw new ArgumentException(
-                $"The journal already retains tick {latest.Tick.Value}; {frame.Tick.Value} is not newer.",
+                $"The journal already consumed tick {_watermark}; {frame.Tick.Value} is not newer.",
                 nameof(frame));
         }
 
@@ -151,9 +161,20 @@ public sealed class ReplicationJournal
     /// still proves the last tick it appended and refuses every baseline that would skip the frames
     /// cleared away. Without that watermark an empty journal would claim any baseline is in sync.
     /// </para>
+    /// <para>
+    /// A baseline at or before the tick passed to <see cref="InvalidateThrough"/> is refused even after
+    /// later frames arrive. That tick was consumed without a frame, so no delta sequence can prove the
+    /// consumer is in sync; only a keyframe can.
+    /// </para>
     /// </remarks>
     public bool TryGetSince(Tick baseline, out ImmutableArray<ReplicationFrame> frames)
     {
+        if (baseline.Value <= _invalidThrough)
+        {
+            frames = [];
+            return false;
+        }
+
         if (_count == 0)
         {
             frames = [];
@@ -194,6 +215,40 @@ public sealed class ReplicationJournal
         Array.Clear(_frames, 0, _frames.Length);
         _start = 0;
         _count = 0;
+    }
+
+    /// <summary>
+    /// Discards every retained frame and refuses every baseline at or before the supplied tick.
+    /// </summary>
+    /// <param name="tick">The tick that was consumed without a frame and will never be replicated.</param>
+    /// <remarks>
+    /// <para>
+    /// The recovery path for an aborted tick. Its frame is never appended and its changes were discarded, so
+    /// a consumer holding a baseline at or before it is missing changes that no later delta can carry.
+    /// Those baselines must be answered with a keyframe, and the refusal persists after the next frames
+    /// arrive; otherwise the journal would silently report a stale consumer as in sync.
+    /// </para>
+    /// <para>
+    /// The append watermark also advances past <paramref name="tick"/>, so the discarded tick can never be
+    /// appended later. The operation is idempotent and monotonic: it never lowers either bound.
+    /// </para>
+    /// </remarks>
+    public void InvalidateThrough(Tick tick)
+    {
+        Array.Clear(_frames, 0, _frames.Length);
+        _start = 0;
+        _count = 0;
+
+        if (tick.Value > _invalidThrough)
+        {
+            _invalidThrough = tick.Value;
+        }
+
+        if (!_hasWatermark || tick.Value > _watermark)
+        {
+            _watermark = tick.Value;
+            _hasWatermark = true;
+        }
     }
 
     /// <summary>

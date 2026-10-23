@@ -327,4 +327,68 @@ public sealed class ReplicationJournalTests
         var lastFrame = frames[frames.Length - 1];
         Assert.Equal(6u, lastFrame.Changes[0].Handle.Index);
     }
+
+    /// <summary>After a clear, the consumed ticks cannot be appended again even though no frame remains.</summary>
+    [Fact]
+    public void Append_after_clear_rejects_a_tick_at_or_before_the_watermark()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(Frame(3));
+        journal.Clear();
+
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(3)));
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(2)));
+        Assert.Equal(0, journal.Count);
+
+        journal.Append(Frame(4));
+
+        Assert.Equal(4, journal.Latest!.Value.Tick.Value);
+        Assert.Equal(1, journal.Count);
+    }
+
+    /// <summary>An invalidated tick is never replicated, so every baseline up to it is refused.</summary>
+    [Fact]
+    public void InvalidateThrough_refuses_baselines_at_or_before_the_discarded_tick()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(Frame(1));
+        journal.Append(Frame(2));
+
+        journal.InvalidateThrough(new Tick(3));
+
+        Assert.Null(journal.Latest);
+        Assert.Equal(0, journal.Count);
+        Assert.False(journal.TryGetSince(new Tick(0), out var frames));
+        Assert.Empty(frames);
+        Assert.False(journal.TryGetSince(new Tick(2), out _));
+        Assert.False(journal.TryGetSince(new Tick(3), out _));
+
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(3)));
+
+        journal.Append(Frame(4));
+
+        Assert.True(journal.TryGetSince(new Tick(4), out frames));
+        Assert.Empty(frames);
+        Assert.False(journal.TryGetSince(new Tick(3), out _));
+        Assert.False(journal.TryGetSince(new Tick(2), out _));
+    }
+
+    /// <summary>Invalidation is monotonic: a later, lower call cannot re-open an earlier bound.</summary>
+    [Fact]
+    public void InvalidateThrough_is_monotonic()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(Frame(1));
+
+        journal.InvalidateThrough(new Tick(4));
+        journal.InvalidateThrough(new Tick(2));
+
+        Assert.False(journal.TryGetSince(new Tick(4), out _));
+        Assert.False(journal.TryGetSince(new Tick(3), out _));
+        Assert.Throws<ArgumentException>(() => journal.Append(Frame(4)));
+
+        journal.Append(Frame(5));
+
+        Assert.Equal(5, journal.Latest!.Value.Tick.Value);
+    }
 }
