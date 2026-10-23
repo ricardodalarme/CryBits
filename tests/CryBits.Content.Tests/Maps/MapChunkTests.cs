@@ -1,0 +1,119 @@
+using CryBits.Content.Maps;
+using CryBits.Core.Hashing;
+using CryBits.Core.Math;
+using System.Collections.Immutable;
+
+namespace CryBits.Content.Tests.Maps;
+
+/// <summary>Verifies the chunk payload and its sparse attribute table.</summary>
+public sealed class MapChunkTests
+{
+    /// <summary>A chunk preserves its coordinate, metadata, and layers.</summary>
+    [Fact]
+    public void Chunk_preserves_its_payload()
+    {
+        var coord = new ChunkCoord(-2, 3);
+        var hash = ContentHash.FromUtf8("chunk payload");
+        var ground = CreateUniformLayer(4);
+        var fringe = CreateUniformLayer(7);
+        var collision = CollisionMask.Empty.WithBlocked(1, 2, true);
+
+        var chunk = new MapChunk(coord, 12, hash, ground, fringe, collision);
+
+        Assert.Equal(coord, chunk.Coord);
+        Assert.Equal(12, chunk.Revision);
+        Assert.Equal(hash, chunk.Hash);
+        Assert.Same(ground, chunk.Ground);
+        Assert.Same(fringe, chunk.Fringe);
+        Assert.Same(collision, chunk.Collision);
+        Assert.Empty(chunk.Attributes);
+        Assert.True(chunk.Collision.IsBlocked(1, 2));
+    }
+
+    /// <summary>Attributes are sparse and available at the chunk corners.</summary>
+    [Fact]
+    public void Attributes_are_sparse()
+    {
+        var attributes = ImmutableDictionary<int, TileAttribute>.Empty
+            .Add(0, new TileAttribute { Blocked = true })
+            .Add(TileGeometry.TilesPerChunk - 1, new TileAttribute { Light = 2, Trigger = "map.corner" });
+
+        var chunk = MapTestData.CreateChunk(new ChunkCoord(0, 0), attributes);
+
+        Assert.Equal(2, chunk.Attributes.Count);
+        Assert.True(chunk.GetAttribute(0).Blocked);
+        Assert.Equal(2, chunk.GetAttribute(TileGeometry.TilesPerChunk - 1).Light);
+        Assert.Equal("map.corner", chunk.GetAttribute(TileGeometry.TilesPerChunk - 1).Trigger);
+    }
+
+    /// <summary>An absent attribute means the tile has no payload.</summary>
+    [Fact]
+    public void Absent_attribute_is_not_an_empty_payload()
+    {
+        var chunk = MapTestData.CreateChunk(
+            new ChunkCoord(0, 0),
+            ImmutableDictionary<int, TileAttribute>.Empty.Add(TileGeometry.LocalIndex(3, 4), new TileAttribute { Blocked = true }));
+
+        Assert.True(chunk.TryGetAttribute(TileGeometry.LocalIndex(3, 4), out var present));
+        Assert.True(present.Blocked);
+        Assert.False(chunk.TryGetAttribute(TileGeometry.LocalIndex(4, 4), out var absent));
+        Assert.Null(absent);
+        Assert.Throws<KeyNotFoundException>(() => chunk.GetAttribute(TileGeometry.LocalIndex(4, 4)));
+    }
+
+    /// <summary>Attribute lookups reject indices outside the chunk.</summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(TileGeometry.TilesPerChunk)]
+    public void Attribute_lookups_reject_out_of_range_indices(int localIndex)
+    {
+        var chunk = MapTestData.CreateChunk(new ChunkCoord(0, 0));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => chunk.GetAttribute(localIndex));
+        Assert.Throws<ArgumentOutOfRangeException>(() => chunk.TryGetAttribute(localIndex, out _));
+    }
+
+    /// <summary>Attribute keys outside the chunk are rejected at construction.</summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(TileGeometry.TilesPerChunk)]
+    public void Attribute_keys_must_be_inside_the_chunk(int localIndex)
+    {
+        var attributes = ImmutableDictionary<int, TileAttribute>.Empty.Add(localIndex, new TileAttribute());
+
+        Assert.Throws<ArgumentException>(() => MapTestData.CreateChunk(new ChunkCoord(0, 0), attributes));
+    }
+
+    /// <summary>Null attribute values are rejected at construction.</summary>
+    [Fact]
+    public void Attribute_values_cannot_be_null()
+    {
+        var attributes = ImmutableDictionary<int, TileAttribute>.Empty.Add(0, null!);
+
+        Assert.Throws<ArgumentException>(() => MapTestData.CreateChunk(new ChunkCoord(0, 0), attributes));
+    }
+
+    /// <summary>Null layers and masks are rejected.</summary>
+    [Fact]
+    public void Null_payload_parts_are_rejected()
+    {
+        var hash = ContentHash.FromUtf8("chunk");
+
+        Assert.Throws<ArgumentNullException>(
+            () => new MapChunk(new ChunkCoord(0, 0), 1, hash, null!, TileLayer.Empty, CollisionMask.Empty));
+        Assert.Throws<ArgumentNullException>(
+            () => new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, null!, CollisionMask.Empty));
+        Assert.Throws<ArgumentNullException>(
+            () => new MapChunk(new ChunkCoord(0, 0), 1, hash, TileLayer.Empty, TileLayer.Empty, null!));
+    }
+
+    /// <summary>Builds a complete layer whose asset index is constant.</summary>
+    /// <param name="assetIndex">The palette index stored in every tile.</param>
+    /// <returns>A complete tile layer.</returns>
+    private static TileLayer CreateUniformLayer(ushort assetIndex) =>
+        new(
+            ImmutableArray.CreateRange(Enumerable.Repeat(assetIndex, TileLayer.Length)),
+            ImmutableArray.CreateRange(Enumerable.Repeat((byte)0, TileLayer.Length)),
+            ImmutableArray.CreateRange(Enumerable.Repeat((byte)0, TileLayer.Length)),
+            ImmutableArray.CreateRange(Enumerable.Repeat(TileFlags.None, TileLayer.Length)));
+}

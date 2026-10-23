@@ -1,0 +1,125 @@
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+
+namespace CryBits.Content.Tests.Maps;
+
+/// <summary>Verifies the immutable map definition and its helpers.</summary>
+public sealed class MapDefinitionTests
+{
+    /// <summary>A definition preserves every authored field.</summary>
+    [Fact]
+    public void Definition_preserves_authored_fields()
+    {
+        var definition = MapTestData.CreateDefinition();
+
+        Assert.Equal(MapTestData.MapId, definition.Id);
+        Assert.Equal(MapTestData.ZoneId, definition.Zone);
+        Assert.Equal(new LocalizationKey("map.test.name"), definition.Name);
+        Assert.Equal(MapTestData.Bounds, definition.Bounds);
+        Assert.Equal(new MapEnvironment(MapTestData.AssetId, 3, WeatherKind.Rain, null), definition.Environment);
+
+        AssetId[] palette = [MapTestData.AssetId, MapTestData.OtherAssetId];
+        Assert.Equal(palette, definition.AssetPalette);
+        Assert.Equal(2, definition.AssetPaletteLength);
+        Assert.Same(ChunkIndex.Empty, definition.Chunks);
+        Assert.Single(definition.Spawns);
+        Assert.Single(definition.Npcs);
+        Assert.Single(definition.Warps);
+        Assert.Equal(4, definition.Revision);
+    }
+
+    /// <summary>Omitted collections are normalized to empty instead of default arrays.</summary>
+    [Fact]
+    public void Omitted_collections_are_empty()
+    {
+        var definition = new MapDefinition
+        {
+            Id = MapTestData.MapId,
+            Zone = MapTestData.ZoneId,
+            Name = new LocalizationKey("map.empty.name"),
+            Bounds = TileRect.Zero,
+            Environment = MapEnvironment.Default,
+        };
+
+        Assert.False(definition.AssetPalette.IsDefault);
+        Assert.Empty(definition.AssetPalette);
+        Assert.False(definition.Spawns.IsDefault);
+        Assert.Empty(definition.Spawns);
+        Assert.False(definition.Npcs.IsDefault);
+        Assert.Empty(definition.Npcs);
+        Assert.False(definition.Warps.IsDefault);
+        Assert.Empty(definition.Warps);
+        Assert.Same(ChunkIndex.Empty, definition.Chunks);
+        Assert.Equal(0, definition.Revision);
+        Assert.Equal(MapEnvironment.Default, definition.Environment);
+    }
+
+    /// <summary>The bounds helper honors the half-open edges and negative origins.</summary>
+    [Theory]
+    [InlineData(-32, -32, true)]
+    [InlineData(-1, 0, true)]
+    [InlineData(95, 95, true)]
+    [InlineData(96, 95, false)]
+    [InlineData(95, 96, false)]
+    [InlineData(-33, -32, false)]
+    [InlineData(-32, -33, false)]
+    public void Contains_uses_half_open_bounds(int x, int y, bool expected)
+    {
+        Assert.Equal(expected, MapTestData.CreateDefinition().Contains(new TilePosition(x, y)));
+    }
+
+    /// <summary>An empty bounds rectangle contains no tiles.</summary>
+    [Fact]
+    public void Empty_bounds_contain_nothing()
+    {
+        var definition = new MapDefinition
+        {
+            Id = MapTestData.MapId,
+            Zone = MapTestData.ZoneId,
+            Name = new LocalizationKey("map.empty.name"),
+            Bounds = TileRect.Zero,
+            Environment = MapEnvironment.Default,
+        };
+
+        Assert.False(definition.Contains(TilePosition.Zero));
+    }
+
+    /// <summary>Palette indices are valid only inside the palette.</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(-1, false)]
+    [InlineData(int.MaxValue, false)]
+    public void Asset_index_helper_checks_the_palette(int assetIndex, bool expected)
+    {
+        Assert.Equal(expected, MapTestData.CreateDefinition().IsValidAssetIndex(assetIndex));
+    }
+
+    /// <summary>An empty palette has no valid indices.</summary>
+    [Fact]
+    public void Empty_palette_has_no_valid_indices()
+    {
+        var definition = new MapDefinition
+        {
+            Id = MapTestData.MapId,
+            Zone = MapTestData.ZoneId,
+            Name = new LocalizationKey("map.empty.name"),
+            Bounds = TileRect.Zero,
+            Environment = MapEnvironment.Default,
+        };
+
+        Assert.False(definition.IsValidAssetIndex(0));
+        Assert.False(definition.IsValidAssetIndex(ushort.MaxValue));
+    }
+
+    /// <summary>The palette limit matches the ushort tile index width.</summary>
+    [Fact]
+    public void Palette_limit_is_the_ushort_limit()
+    {
+        Assert.Equal(ushort.MaxValue, MapDefinition.MaxAssetPaletteLength);
+        Assert.Equal(65535, MapDefinition.MaxAssetPaletteLength);
+    }
+}
