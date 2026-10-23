@@ -161,3 +161,21 @@ The buffers must plug in there, not in each system:
 `SystemContext` currently carries no buffer references; W4-F extends it
 additively (the type is a `readonly ref struct`). Do not change the W4-E graph
 API beyond what the seam requires.
+
+## Entry conditions from the W4-E re-review
+
+- The phase boundary is currently **success-path only**: `OnPhaseCompleted` is
+  skipped when a system throws. The buffer adapter must expose a `Reset()` (or
+  `AbortPhase()`) that the host calls on the `ZoneState.AbortTick` path so an
+  unswapped event generation and undrained structural commands cannot leak into
+  the next tick. Add a throwing-system test that asserts the reset contract.
+- `SystemHazard` entries are unordered read/write pairs in declaration order and
+  only the first shared component per direction. Either consume them as
+  advisory or extend the hazard record; do not assume topological ordering.
+- `SystemContext` validates presence but not agreement. When W4-F extends the
+  context, also reject `tick.WorldSeed != random.WorldSeed` and
+  `tick.ContentRevision != content.Revision` (the W4-E test kit pairs
+  `ContentSnapshot.Empty` with a non-empty revision and must be updated).
+- The scheduler's boundary seam takes `SystemPhase` on entry and
+  `(SystemPhase, in SystemContext)` on completion; `OnPhaseEntering` has no
+  context, so the adapter must capture the world reference at construction.

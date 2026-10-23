@@ -42,7 +42,7 @@
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `MERGED` | W2-C | `b3db3fab`; validation rules after palette/animation/manifest hardening. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
-| W2-F | `REVIEW` | W2-E, W2-D | 2291 tests; compiler/assets/golden bundle; Oracle in flight. |
+| W2-F | `REVIEW` | W2-E, W2-D | Oracle FAIL: reachable throw paths and zero-frame WAV; remediation in flight. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
@@ -67,7 +67,7 @@
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
 | W5-C2 | `MERGED` | W5-C | `828715aa`; terminal rejection, option validation, channel policy. |
-| W5-D | `REVIEW` | W5-C, W3-B | 2572 tests; sizing/alias remediation complete; focused re-review in flight. |
+| W5-D | `REVIEW` | W5-C, W3-B | Second FAIL: unknown-maskable ids and keyframe alias rebind; remediation in flight. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `REVIEW` | W5-E, W5-C | 2363 tests; QUIC transport; Oracle in flight. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
