@@ -64,6 +64,8 @@ public sealed class ReplicationJournal
 
     private int _start;
     private int _count;
+    private long _watermark;
+    private bool _hasWatermark;
 
     /// <summary>Initializes a journal with a fixed number of retained frames.</summary>
     /// <param name="capacity">The number of frames to retain. Must be positive.</param>
@@ -115,11 +117,15 @@ public sealed class ReplicationJournal
         {
             _frames[_start] = normalized;
             _start = (_start + 1) % _frames.Length;
+            _watermark = normalized.Tick.Value;
+            _hasWatermark = true;
             return;
         }
 
         _frames[PhysicalIndex(_count)] = normalized;
         _count++;
+        _watermark = normalized.Tick.Value;
+        _hasWatermark = true;
     }
 
     /// <summary>Gets the contiguous frames that follow a baseline tick.</summary>
@@ -134,16 +140,24 @@ public sealed class ReplicationJournal
     /// window.
     /// </returns>
     /// <remarks>
+    /// <para>
     /// A baseline immediately before the oldest retained tick is servable: the consumer is missing
     /// exactly the frames the journal still holds. A baseline older than that leaves a gap that only a
     /// keyframe can close.
+    /// </para>
+    /// <para>
+    /// An empty journal only proves a baseline it actually knows about. A journal that never appended
+    /// knows only tick zero; a journal emptied by <see cref="Clear"/> keeps its append watermark, so it
+    /// still proves the last tick it appended and refuses every baseline that would skip the frames
+    /// cleared away. Without that watermark an empty journal would claim any baseline is in sync.
+    /// </para>
     /// </remarks>
     public bool TryGetSince(Tick baseline, out ImmutableArray<ReplicationFrame> frames)
     {
         if (_count == 0)
         {
             frames = [];
-            return true;
+            return _hasWatermark ? baseline.Value == _watermark : baseline.Value == Tick.Zero.Value;
         }
 
         var oldest = _frames[_start].Tick.Value;
@@ -169,7 +183,12 @@ public sealed class ReplicationJournal
         return true;
     }
 
-    /// <summary>Removes every retained frame while keeping the capacity.</summary>
+    /// <summary>Removes every retained frame while keeping the capacity and the append watermark.</summary>
+    /// <remarks>
+    /// The watermark is deliberately kept: after a clear the dropped frames are gone, so the journal must
+    /// not pretend a consumer that is behind them is in sync. Only a baseline at the last appended tick
+    /// is still provable.
+    /// </remarks>
     public void Clear()
     {
         Array.Clear(_frames, 0, _frames.Length);

@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -17,16 +18,36 @@ namespace CryBits.Simulation.Tests.Zones;
 public sealed class ZoneStateTests
 {
     private static readonly ZoneId Zone = new(Guid.Parse("33333333-3333-3333-3333-333333333333"));
+    private static readonly ZoneId OtherZone = new(Guid.Parse("88888888-8888-8888-8888-888888888888"));
     private static readonly EntityKey Key = new(Guid.Parse("44444444-4444-4444-4444-444444444444"));
     private static readonly ContentRevision RevisionOne = new(Guid.Parse("66666666-6666-6666-6666-666666666666"));
     private static readonly ContentRevision RevisionTwo = new(Guid.Parse("77777777-7777-7777-7777-777777777777"));
 
     /// <summary>Creates a zone whose world has the Position component registered.</summary>
-    private static ZoneState NewZone(int journalCapacity = ReplicationJournal.DefaultCapacity)
+    private static ZoneState NewZone(int journalCapacity = ReplicationJournal.DefaultCapacity, ulong worldSeed = 1)
     {
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        return new ZoneState(Zone, world, ContentSnapshot.Empty, new ZoneSpatialIndex(), new ReplicationJournal(journalCapacity));
+        return new ZoneState(
+            Zone,
+            world,
+            ContentSnapshot.Empty,
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(journalCapacity),
+            worldSeed);
+    }
+
+    /// <summary>Draws a sequence of values from one zone stream.</summary>
+    private static ulong[] Draw(ZoneState zone, Tick tick, uint stream, int count)
+    {
+        var random = zone.Random.For(tick, stream);
+        var values = new ulong[count];
+        for (var i = 0; i < values.Length; i++)
+        {
+            values[i] = random.NextUInt64();
+        }
+
+        return values;
     }
 
     /// <summary>The constructor exposes exactly the state it was handed and starts at the world tick.</summary>
@@ -42,6 +63,26 @@ public sealed class ZoneStateTests
         Assert.NotNull(zone.Journal);
         Assert.Equal(zone.World.Tick, zone.Tick);
         Assert.False(zone.IsTickOpen);
+        Assert.Equal(1UL, zone.WorldSeed);
+        Assert.Equal(Zone, zone.Random.Zone);
+        Assert.Equal(1UL, zone.Random.WorldSeed);
+    }
+
+    /// <summary>The zone keeps the exact world, index, and journal it was constructed with.</summary>
+    [Fact]
+    public void The_constructor_keeps_the_exact_instances_it_was_given()
+    {
+        var world = new World();
+        var spatial = new ZoneSpatialIndex();
+        var journal = new ReplicationJournal(8);
+
+        var zone = new ZoneState(Zone, world, ContentSnapshot.Empty, spatial, journal);
+
+        Assert.Same(world, zone.World);
+        Assert.Same(spatial, zone.Spatial);
+        Assert.Same(journal, zone.Journal);
+        Assert.Same(ContentSnapshot.Empty, zone.Content);
+        Assert.Equal(8, zone.Journal.Capacity);
     }
 
     /// <summary>An empty identity cannot name a zone.</summary>
@@ -174,6 +215,182 @@ public sealed class ZoneStateTests
 
         zone.BeginTick(new Tick(2), second);
         Assert.Same(second, zone.Content);
+    }
+
+    /// <summary>A tick without content cannot be simulated.</summary>
+    [Fact]
+    public void BeginTick_rejects_null_content()
+    {
+        var zone = NewZone();
+
+        Assert.Throws<ArgumentNullException>(() => zone.BeginTick(new Tick(1), null!));
+        Assert.False(zone.IsTickOpen);
+        Assert.Equal(0, zone.Tick.Value);
+        Assert.Same(ContentSnapshot.Empty, zone.Content);
+    }
+
+    /// <summary>A consumed tick cannot be simulated again.</summary>
+    [Fact]
+    public void BeginTick_rejects_a_repeated_tick()
+    {
+        var zone = NewZone();
+        zone.BeginTick(new Tick(4), ContentSnapshot.Empty);
+        zone.EndTick();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => zone.BeginTick(new Tick(4), ContentSnapshot.Empty));
+        Assert.False(zone.IsTickOpen);
+        Assert.Equal(4, zone.Tick.Value);
+        Assert.Equal(1, zone.Journal.Count);
+    }
+
+    /// <summary>The starting tick can be simulated once and never again.</summary>
+    [Fact]
+    public void BeginTick_accepts_the_current_tick_only_once()
+    {
+        var zone = NewZone();
+        zone.BeginTick(Tick.Zero, ContentSnapshot.Empty);
+        zone.EndTick();
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => zone.BeginTick(Tick.Zero, ContentSnapshot.Empty));
+        Assert.Equal(0, zone.Tick.Value);
+        Assert.Equal(1, zone.Journal.Count);
+    }
+
+    /// <summary>Repeating a tick that is still open is rejected before time advances.</summary>
+    [Fact]
+    public void BeginTick_rejects_the_same_tick_twice_in_one_cycle()
+    {
+        var zone = NewZone();
+
+        zone.BeginTick(new Tick(6), ContentSnapshot.Empty);
+
+        Assert.Throws<InvalidOperationException>(() => zone.BeginTick(new Tick(6), ContentSnapshot.Empty));
+        Assert.Equal(6, zone.Tick.Value);
+        Assert.True(zone.IsTickOpen);
+    }
+
+    /// <summary>Each completed tick appends exactly one frame.</summary>
+    [Fact]
+    public void Each_tick_appends_exactly_one_frame()
+    {
+        var zone = NewZone(journalCapacity: 8);
+
+        for (var tick = 1; tick <= 3; tick++)
+        {
+            zone.BeginTick(new Tick(tick), ContentSnapshot.Empty);
+            zone.EndTick();
+        }
+
+        Assert.Equal(3, zone.Journal.Count);
+        Assert.True(zone.Journal.TryGetSince(Tick.Zero, out var frames));
+        Assert.Equal([1L, 2L, 3L], frames.Select(static frame => frame.Tick.Value).ToArray());
+    }
+
+    /// <summary>A rejected append leaves the tick open, and AbortTick unwedges it without a frame.</summary>
+    [Fact]
+    public void A_rejected_append_is_recoverable_through_AbortTick()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(new ReplicationFrame(new Tick(5), [], []));
+        var zone = new ZoneState(Zone, new World(), ContentSnapshot.Empty, new ZoneSpatialIndex(), journal);
+
+        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
+        _ = zone.World.Create(Key);
+
+        Assert.Throws<ArgumentException>(() => zone.EndTick());
+        Assert.True(zone.IsTickOpen);
+        Assert.Equal(1, journal.Count);
+
+        zone.AbortTick();
+
+        Assert.False(zone.IsTickOpen);
+        Assert.Equal(1, journal.Count);
+        Assert.Equal(0, zone.World.Changes.DirtyCount);
+        Assert.Empty(zone.World.Changes.StructuralChanges.ToArray());
+
+        zone.BeginTick(new Tick(6), ContentSnapshot.Empty);
+        zone.EndTick();
+        Assert.Equal(2, journal.Count);
+        Assert.Equal(6, journal.Latest!.Value.Tick.Value);
+    }
+
+    /// <summary>Aborting without an open tick is a caller error, like ending one.</summary>
+    [Fact]
+    public void AbortTick_requires_an_open_tick()
+    {
+        var zone = NewZone();
+
+        Assert.Throws<InvalidOperationException>(() => zone.AbortTick());
+    }
+
+    /// <summary>Aborting consumes the tick: the zone never rewinds time.</summary>
+    [Fact]
+    public void AbortTick_does_not_rewind_the_tick()
+    {
+        var zone = NewZone();
+        zone.BeginTick(new Tick(2), ContentSnapshot.Empty);
+
+        zone.AbortTick();
+
+        Assert.Equal(2, zone.Tick.Value);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => zone.BeginTick(new Tick(2), ContentSnapshot.Empty));
+
+        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
+        zone.EndTick();
+        Assert.Equal(1, zone.Journal.Count);
+    }
+
+    /// <summary>The same zone, tick, and stream always produce the same sequence.</summary>
+    [Fact]
+    public void Random_streams_are_deterministic()
+    {
+        var first = NewZone(worldSeed: 42);
+        var second = NewZone(worldSeed: 42);
+        var tick = new Tick(9);
+
+        Assert.Equal(
+            Draw(first, tick, RandomStream.Loot, 4),
+            Draw(second, tick, RandomStream.Loot, 4));
+        Assert.Equal(first.Random.Seed(tick, RandomStream.Loot), second.Random.Seed(tick, RandomStream.Loot));
+    }
+
+    /// <summary>Different world seeds, zones, and ticks produce different sequences.</summary>
+    [Fact]
+    public void Random_streams_vary_with_the_seed_zone_and_tick()
+    {
+        var tick = new Tick(3);
+        var baseline = Draw(NewZone(worldSeed: 1), tick, RandomStream.Loot, 4);
+
+        Assert.NotEqual(baseline, Draw(NewZone(worldSeed: 2), tick, RandomStream.Loot, 4));
+        Assert.NotEqual(baseline, Draw(NewZone(worldSeed: 1), tick.Next, RandomStream.Loot, 4));
+
+        var otherZone = new ZoneState(
+            OtherZone,
+            new World(),
+            ContentSnapshot.Empty,
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(),
+            worldSeed: 1);
+        Assert.NotEqual(baseline, Draw(otherZone, tick, RandomStream.Loot, 4));
+    }
+
+    /// <summary>Each named stream advances independently of the others.</summary>
+    [Fact]
+    public void Random_streams_are_isolated_from_each_other()
+    {
+        var tick = new Tick(3);
+        var zone = NewZone(worldSeed: 7);
+
+        var loot = Draw(zone, tick, RandomStream.Loot, 6);
+        var ai = Draw(zone, tick, RandomStream.Ai, 6);
+        var aiAfterLoot = Draw(NewZone(worldSeed: 7), tick, RandomStream.Ai, 6);
+
+        Assert.NotEqual(loot, ai);
+        Assert.Equal(ai, aiAfterLoot);
+        Assert.NotEqual(zone.Random.Seed(tick, RandomStream.Loot), zone.Random.Seed(tick, RandomStream.Ai));
     }
 
     /// <summary>Two zones that apply the same operations produce byte-identical frames.</summary>

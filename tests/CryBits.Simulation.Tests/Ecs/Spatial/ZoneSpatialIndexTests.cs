@@ -323,30 +323,51 @@ public sealed class ZoneSpatialIndexTests
         Assert.Null(index.FindBlockingEntity(Map, new TilePosition(4, 4)));
     }
 
-    /// <summary>Two collidable entities cannot block the same tile.</summary>
+    /// <summary>Two collidable entities cannot block the same tile: the existing occupant keeps it.</summary>
     [Fact]
     public void Add_rejects_duplicate_occupancy()
     {
         var index = new ZoneSpatialIndex();
-        index.Add(new EntityHandle(1, 1), Place(4, 4), collidable: true);
+        var first = new EntityHandle(1, 1);
+        var second = new EntityHandle(2, 1);
+        index.Add(first, Place(4, 4), collidable: true);
 
+#if DEBUG
         Assert.Throws<InvalidOperationException>(
-            () => index.Add(new EntityHandle(2, 1), Place(4, 4), collidable: true));
+            () => index.Add(second, Place(4, 4), collidable: true));
         Assert.Equal(1, index.Count);
+#else
+        // Release builds resolve the invariant failure in favour of the entity that already blocks the
+        // tile: the newcomer is still indexed, but it does not block.
+        index.Add(second, Place(4, 4), collidable: true);
+        Assert.Equal(2, index.Count);
+#endif
+
+        Assert.Equal(first, index.FindBlockingEntity(Map, new TilePosition(4, 4)));
     }
 
-    /// <summary>Moving onto a tile that another collidable entity blocks is rejected.</summary>
+    /// <summary>Moving onto a tile that another collidable entity blocks leaves the occupant in place.</summary>
     [Fact]
     public void Move_rejects_duplicate_occupancy()
     {
         var index = new ZoneSpatialIndex();
         var mover = new EntityHandle(1, 1);
+        var blocker = new EntityHandle(2, 1);
         index.Add(mover, Place(1, 1), collidable: true);
-        index.Add(new EntityHandle(2, 1), Place(9, 9), collidable: true);
+        index.Add(blocker, Place(9, 9), collidable: true);
 
+#if DEBUG
         Assert.Throws<InvalidOperationException>(
             () => index.Move(mover, Place(1, 1), Place(9, 9), collidable: true));
         Assert.Equal(mover, index.FindBlockingEntity(Map, new TilePosition(1, 1)));
+#else
+        // Release builds keep the occupant and index the mover as non-blocking: it leaves the tile it
+        // came from, and the destination still belongs to the entity that was already there.
+        index.Move(mover, Place(1, 1), Place(9, 9), collidable: true);
+        Assert.Null(index.FindBlockingEntity(Map, new TilePosition(1, 1)));
+#endif
+
+        Assert.Equal(blocker, index.FindBlockingEntity(Map, new TilePosition(9, 9)));
     }
 
     /// <summary>A non-collidable entity cannot become collidable on a tile that is already blocked.</summary>
@@ -359,9 +380,90 @@ public sealed class ZoneSpatialIndexTests
         index.Add(ghost, Place(4, 4), collidable: false);
         index.Add(blocker, Place(4, 4), collidable: true);
 
+#if DEBUG
         Assert.Throws<InvalidOperationException>(
             () => index.Move(ghost, Place(4, 4), Place(4, 4), collidable: true));
+#else
+        // Release builds keep the occupant, so the promotion of the ghost does not take the tile.
+        index.Move(ghost, Place(4, 4), Place(4, 4), collidable: true);
+#endif
+
         Assert.Equal(blocker, index.FindBlockingEntity(Map, new TilePosition(4, 4)));
+        Assert.Equal(2, index.Count);
+    }
+
+    /// <summary>Demoting on the same tile frees the tile instead of leaving a stale blocker.</summary>
+    [Fact]
+    public void Move_demoting_on_the_same_tile_frees_occupancy()
+    {
+        var world = NewWorld();
+        var index = new ZoneSpatialIndex();
+        var handle = Spawn(world, 4, 4);
+        var position = world.Read<Position>(handle);
+        index.Add(handle, position, collidable: true);
+
+        index.Move(handle, position, position, collidable: false);
+
+        Assert.Null(index.FindBlockingEntity(Map, new TilePosition(4, 4)));
+        Assert.Equal([handle], index.QueryChunk(new ChunkCoord(0, 0)).ToArray());
+        index.Validate(world);
+    }
+
+    /// <summary>Promoting on the same tile claims the tile exactly once.</summary>
+    [Fact]
+    public void Move_promoting_on_the_same_tile_claims_occupancy()
+    {
+        var world = NewWorld();
+        var index = new ZoneSpatialIndex();
+        var handle = Spawn(world, 4, 4);
+        var position = world.Read<Position>(handle);
+        index.Add(handle, position, collidable: false);
+
+        index.Move(handle, position, position, collidable: true);
+
+        Assert.Equal(handle, index.FindBlockingEntity(Map, new TilePosition(4, 4)));
+        index.Validate(world);
+
+        index.Move(handle, position, position, collidable: true);
+        Assert.Equal(handle, index.FindBlockingEntity(Map, new TilePosition(4, 4)));
+        index.Validate(world);
+    }
+
+    /// <summary>A handle removed after a same-tile demote leaves no dead occupancy behind.</summary>
+    [Fact]
+    public void Remove_after_a_same_tile_demote_leaves_no_occupancy()
+    {
+        var world = NewWorld();
+        var index = new ZoneSpatialIndex();
+        var handle = Spawn(world, 4, 4);
+        var position = world.Read<Position>(handle);
+        index.Add(handle, position, collidable: true);
+        index.Move(handle, position, position, collidable: false);
+        Assert.True(world.Destroy(handle));
+
+        index.Remove(handle);
+
+        Assert.Equal(0, index.Count);
+        Assert.Null(index.FindBlockingEntity(Map, new TilePosition(4, 4)));
+        index.Validate(world);
+    }
+
+    /// <summary>A tile freed by a demote can be claimed by another collidable entity.</summary>
+    [Fact]
+    public void A_tile_freed_by_a_demote_can_be_claimed_again()
+    {
+        var index = new ZoneSpatialIndex();
+        var demoted = new EntityHandle(1, 1);
+        var newcomer = new EntityHandle(2, 1);
+        index.Add(demoted, Place(4, 4), collidable: true);
+
+        index.Move(demoted, Place(4, 4), Place(4, 4), collidable: false);
+        index.Add(newcomer, Place(4, 4), collidable: true);
+
+        Assert.Equal(newcomer, index.FindBlockingEntity(Map, new TilePosition(4, 4)));
+
+        index.Remove(demoted);
+        Assert.Equal(newcomer, index.FindBlockingEntity(Map, new TilePosition(4, 4)));
     }
 
     /// <summary>Clear removes buckets, index entries, and occupancy.</summary>
@@ -454,6 +556,137 @@ public sealed class ZoneSpatialIndexTests
         index.Validate(world);
         Assert.Equal(handle, index.FindBlockingEntity(Map, new TilePosition(2, 2)));
         Assert.Null(index.FindBlockingEntity(Map, new TilePosition(1, 1)));
+    }
+
+    /// <summary>A map-scoped chunk query excludes an adjacent map that shares the same tile.</summary>
+    [Fact]
+    public void QueryChunk_by_map_excludes_an_adjacent_map()
+    {
+        var index = new ZoneSpatialIndex();
+        var here = new EntityHandle(1, 1);
+        var elsewhere = new EntityHandle(2, 1);
+        index.Add(here, Place(3, 3), collidable: false);
+        index.Add(elsewhere, Place(3, 3, OtherMap), collidable: false);
+
+        Assert.Equal([here], index.QueryChunk(Map, new ChunkCoord(0, 0)).ToArray());
+        Assert.Equal([elsewhere], index.QueryChunk(OtherMap, new ChunkCoord(0, 0)).ToArray());
+        Assert.Equal([here, elsewhere], index.QueryChunk(new ChunkCoord(0, 0)).ToArray());
+    }
+
+    /// <summary>A map-scoped AABB excludes an adjacent map that shares the same tile bounds.</summary>
+    [Fact]
+    public void QueryAabb_by_map_excludes_an_adjacent_map()
+    {
+        var index = new ZoneSpatialIndex();
+        var here = new EntityHandle(1, 1);
+        var elsewhere = new EntityHandle(2, 1);
+        index.Add(here, Place(5, 5), collidable: false);
+        index.Add(elsewhere, Place(5, 5, OtherMap), collidable: false);
+
+        var results = new List<EntityHandle>();
+        index.QueryAabb(Map, new TileRect(0, 0, 10, 10), results);
+        Assert.Equal([here], results.ToArray());
+
+        index.QueryAabb(OtherMap, new TileRect(0, 0, 10, 10), results);
+        Assert.Equal([elsewhere], results.ToArray());
+
+        index.QueryAabb(new TileRect(0, 0, 10, 10), results);
+        Assert.Equal([here, elsewhere], results.ToArray());
+    }
+
+    /// <summary>A map-scoped radius query excludes an adjacent map that shares the centre tile.</summary>
+    [Fact]
+    public void QueryRadius_by_map_excludes_an_adjacent_map()
+    {
+        var index = new ZoneSpatialIndex();
+        var here = new EntityHandle(1, 1);
+        var elsewhere = new EntityHandle(2, 1);
+        index.Add(here, Place(5, 5), collidable: false);
+        index.Add(elsewhere, Place(6, 5, OtherMap), collidable: false);
+
+        var results = new List<EntityHandle>();
+        index.QueryRadius(Map, new TilePosition(5, 5), 2, results);
+        Assert.Equal([here], results.ToArray());
+
+        index.QueryRadius(OtherMap, new TilePosition(5, 5), 2, results);
+        Assert.Equal([elsewhere], results.ToArray());
+
+        index.QueryRadius(new TilePosition(5, 5), 2, results);
+        Assert.Equal([here, elsewhere], results.ToArray());
+    }
+
+    /// <summary>A map-scoped query for an empty map returns nothing and replaces the result list.</summary>
+    [Fact]
+    public void Map_scoped_queries_return_nothing_for_a_map_without_entities()
+    {
+        var index = new ZoneSpatialIndex();
+        index.Add(new EntityHandle(1, 1), Place(5, 5), collidable: false);
+        var results = new List<EntityHandle> { new(99, 9) };
+
+        Assert.Empty(index.QueryChunk(OtherMap, new ChunkCoord(0, 0)).ToArray());
+
+        index.QueryAabb(OtherMap, new TileRect(0, 0, 10, 10), results);
+        Assert.Empty(results);
+
+        results.Add(new EntityHandle(99, 9));
+        index.QueryRadius(OtherMap, new TilePosition(5, 5), 3, results);
+        Assert.Empty(results);
+
+        index.QueryAabb(Map, TileRect.Zero, results);
+        Assert.Empty(results);
+    }
+
+    /// <summary>A leaked occupancy that points at no indexed entity is caught by Validate.</summary>
+    [Fact]
+    public void Validate_catches_orphaned_occupancy()
+    {
+        var world = NewWorld();
+        var index = new ZoneSpatialIndex();
+
+        // No public call can produce an orphan once release and claim are symmetric, so the state is
+        // injected through the private map. The sweep exists precisely to catch the class of bug that
+        // used to leak it, and it has to be shown to fire on one.
+        InsertOccupancy(index, Map, new TilePosition(1, 1), new EntityHandle(9, 1));
+
+        Assert.Throws<InvalidOperationException>(() => index.Validate(world));
+    }
+
+    /// <summary>An occupancy key that disagrees with the indexed tile of its handle is caught by Validate.</summary>
+    [Fact]
+    public void Validate_catches_occupancy_at_the_wrong_tile()
+    {
+        var world = NewWorld();
+        var index = new ZoneSpatialIndex();
+        var handle = Spawn(world, 4, 4);
+        index.Add(handle, world.Read<Position>(handle), collidable: true);
+
+        InsertOccupancy(index, Map, new TilePosition(7, 7), handle);
+
+        Assert.Throws<InvalidOperationException>(() => index.Validate(world));
+    }
+
+    /// <summary>Injects an occupancy entry that no public call can create.</summary>
+    /// <param name="index">The index to corrupt.</param>
+    /// <param name="map">The map of the injected key.</param>
+    /// <param name="tile">The tile of the injected key.</param>
+    /// <param name="handle">The handle the injected key resolves to.</param>
+    private static void InsertOccupancy(ZoneSpatialIndex index, MapId map, TilePosition tile, EntityHandle handle)
+    {
+        var field = typeof(ZoneSpatialIndex).GetField(
+            "_occupancy",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(field);
+
+        var occupancy = (System.Collections.IDictionary)field.GetValue(index)!;
+        var keyType = field.FieldType.GetGenericArguments()[0];
+        var constructor = keyType
+            .GetConstructors(System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.Public
+                | System.Reflection.BindingFlags.NonPublic)
+            .Single();
+        var key = constructor.Invoke([map, tile]);
+
+        occupancy.Add(key, handle);
     }
 
     /// <summary>Two indexes built in different insertion orders answer queries identically.</summary>

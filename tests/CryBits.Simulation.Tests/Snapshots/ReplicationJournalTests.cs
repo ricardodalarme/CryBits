@@ -160,13 +160,23 @@ public sealed class ReplicationJournalTests
         Assert.Empty(frames);
     }
 
-    /// <summary>An empty journal reports no gap so the first baseline can be adopted.</summary>
+    /// <summary>An empty journal reports no gap for tick zero, the baseline it can actually prove.</summary>
     [Fact]
     public void TryGetSince_on_an_empty_journal_is_true_and_empty()
     {
         var journal = new ReplicationJournal();
 
         Assert.True(journal.TryGetSince(new Tick(0), out var frames));
+        Assert.Empty(frames);
+    }
+
+    /// <summary>A journal that never appended cannot prove a positive baseline is in sync.</summary>
+    [Fact]
+    public void TryGetSince_on_a_fresh_journal_rejects_a_positive_baseline()
+    {
+        var journal = new ReplicationJournal();
+
+        Assert.False(journal.TryGetSince(new Tick(1), out var frames));
         Assert.Empty(frames);
     }
 
@@ -246,9 +256,12 @@ public sealed class ReplicationJournalTests
         Assert.Empty(journal.Latest!.Value.Structural);
     }
 
-    /// <summary>Clear removes every retained frame and resets the window.</summary>
+    /// <summary>
+    /// Clear removes every retained frame and keeps the append watermark, so a baseline behind the
+    /// cleared window is refused instead of being reported as in sync.
+    /// </summary>
     [Fact]
-    public void Clear_empties_the_journal()
+    public void Clear_empties_the_journal_but_keeps_the_watermark()
     {
         var journal = new ReplicationJournal(2);
         journal.Append(Frame(1, Change(1, 1)));
@@ -258,8 +271,43 @@ public sealed class ReplicationJournalTests
 
         Assert.Null(journal.Latest);
         Assert.Equal(0, journal.Count);
-        Assert.True(journal.TryGetSince(new Tick(0), out var frames));
+        Assert.True(journal.TryGetSince(new Tick(2), out var frames));
         Assert.Empty(frames);
+    }
+
+    /// <summary>After a clear, a baseline behind the cleared frames leaves an unservable gap.</summary>
+    [Fact]
+    public void TryGetSince_after_clear_rejects_a_baseline_behind_the_cleared_frames()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(Frame(1));
+        journal.Append(Frame(2));
+        journal.Clear();
+
+        Assert.False(journal.TryGetSince(new Tick(0), out var frames));
+        Assert.Empty(frames);
+        Assert.False(journal.TryGetSince(new Tick(1), out _));
+        Assert.False(journal.TryGetSince(new Tick(3), out _));
+        Assert.True(journal.TryGetSince(new Tick(2), out _));
+    }
+
+    /// <summary>An append after a clear restarts the window at the new frame, not at tick zero.</summary>
+    [Fact]
+    public void TryGetSince_after_clear_and_append_uses_the_new_window()
+    {
+        var journal = new ReplicationJournal(4);
+        journal.Append(Frame(2));
+        journal.Clear();
+
+        journal.Append(Frame(9));
+
+        Assert.True(journal.TryGetSince(new Tick(8), out var frames));
+        Assert.Equal([9L], Ticks(frames));
+
+        Assert.False(journal.TryGetSince(new Tick(7), out frames));
+        Assert.Empty(frames);
+
+        Assert.False(journal.TryGetSince(new Tick(0), out _));
     }
 
     /// <summary>A full ring evicts the oldest frame and still serves the newest window.</summary>

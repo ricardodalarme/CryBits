@@ -26,9 +26,24 @@ namespace CryBits.Simulation.Ecs.Spatial;
 /// </remarks>
 public sealed class ZoneSpatialIndex
 {
+    /// <summary>Orders occupancy keys so an invariant failure names the same leaked tile every run.</summary>
+    private static readonly Comparer<OccupancyKey> OccupancyOrder = Comparer<OccupancyKey>.Create(
+        static (left, right) =>
+        {
+            var comparison = left.Map.Value.CompareTo(right.Map.Value);
+            if (comparison != 0)
+            {
+                return comparison;
+            }
+
+            comparison = left.Tile.X.CompareTo(right.Tile.X);
+            return comparison != 0 ? comparison : left.Tile.Y.CompareTo(right.Tile.Y);
+        });
+
     private readonly Dictionary<ChunkCoord, Bucket> _buckets = [];
     private readonly Dictionary<EntityHandle, Entry> _entries = [];
     private readonly Dictionary<OccupancyKey, EntityHandle> _occupancy = [];
+    private EntityHandle[] _mapScratch = [];
 
     /// <summary>The number of indexed entities, collidable or not.</summary>
     public int Count => _entries.Count;
@@ -41,7 +56,9 @@ public sealed class ZoneSpatialIndex
     /// <exception cref="InvalidOperationException">The handle is already indexed.</exception>
     /// <remarks>
     /// Registering a collidable entity on a tile that another collidable entity already blocks is an
-    /// invariant failure: it throws in debug builds and logs a warning in release builds.
+    /// invariant failure: it throws in debug builds. In release builds the existing occupant keeps the
+    /// tile, a warning is traced, and the incoming entity is indexed as non-blocking, so a tile never
+    /// has two occupants and <see cref="Validate"/> keeps holding.
     /// </remarks>
     public void Add(EntityHandle handle, in Position position, bool collidable)
     {
@@ -56,18 +73,16 @@ public sealed class ZoneSpatialIndex
         }
 
         var chunk = ChunkCoord.FromTile(position.Tile);
-        if (collidable && _occupancy.ContainsKey(new OccupancyKey(position.Map, position.Tile)))
-        {
-            OnDuplicateOccupancy(handle, position.Map, position.Tile);
-        }
+        var key = new OccupancyKey(position.Map, position.Tile);
+        var blocks = collidable && (!_occupancy.ContainsKey(key) || TryClaimOccupiedTile(handle, position.Map, position.Tile));
 
         GetOrCreateBucket(chunk).Add(handle);
-        if (collidable)
+        if (blocks)
         {
-            _occupancy[new OccupancyKey(position.Map, position.Tile)] = handle;
+            _occupancy[key] = handle;
         }
 
-        _entries.Add(handle, new Entry(position.Map, position.Tile, chunk, collidable));
+        _entries.Add(handle, new Entry(position.Map, position.Tile, chunk, blocks));
     }
 
     /// <summary>Removes an indexed entity from its chunk and, when collidable, from tile occupancy.</summary>
@@ -98,9 +113,12 @@ public sealed class ZoneSpatialIndex
     /// The handle is not indexed, or <paramref name="oldPosition"/> does not match the indexed position.
     /// </exception>
     /// <remarks>
-    /// The chunk bucket only changes when the chunk changes, and tile occupancy only changes when the
-    /// map, tile, or collidability changes. Moving onto a tile that another collidable entity already
-    /// blocks is an invariant failure: it throws in debug builds and logs a warning in release builds.
+    /// The chunk bucket only changes when the chunk changes. Tile occupancy changes when the map, the
+    /// tile, or collidability changes, and the release is the exact mirror of the claim: an entity that
+    /// stops blocking on its own tile frees that tile in the same call, so a same-tile demote never
+    /// leaves a stale blocker behind. Moving onto a tile that another collidable entity already blocks
+    /// is an invariant failure: it throws in debug builds. In release builds the existing occupant keeps
+    /// the tile, a warning is traced, and the mover is indexed as non-blocking.
     /// </remarks>
     public void Move(EntityHandle handle, in Position oldPosition, in Position newPosition, bool collidable)
     {
@@ -116,12 +134,14 @@ public sealed class ZoneSpatialIndex
         }
 
         var newChunk = ChunkCoord.FromTile(newPosition.Tile);
+        var newKey = new OccupancyKey(newPosition.Map, newPosition.Tile);
         var tileChanged = entry.Map != newPosition.Map || entry.Tile != newPosition.Tile;
 
-        if (collidable && (tileChanged || !entry.Collidable)
-            && _occupancy.ContainsKey(new OccupancyKey(newPosition.Map, newPosition.Tile)))
+        var blocks = collidable;
+        if (collidable && (tileChanged || !entry.Collidable))
         {
-            OnDuplicateOccupancy(handle, newPosition.Map, newPosition.Tile);
+            blocks = !_occupancy.ContainsKey(newKey)
+                || TryClaimOccupiedTile(handle, newPosition.Map, newPosition.Tile);
         }
 
         if (entry.Chunk != newChunk)
@@ -130,17 +150,17 @@ public sealed class ZoneSpatialIndex
             GetOrCreateBucket(newChunk).Add(handle);
         }
 
-        if (entry.Collidable && tileChanged)
+        if (entry.Collidable && (tileChanged || !blocks))
         {
             _occupancy.Remove(new OccupancyKey(entry.Map, entry.Tile));
         }
 
-        if (collidable && (tileChanged || !entry.Collidable))
+        if (blocks && (tileChanged || !entry.Collidable))
         {
-            _occupancy[new OccupancyKey(newPosition.Map, newPosition.Tile)] = handle;
+            _occupancy[newKey] = handle;
         }
 
-        _entries[handle] = new Entry(newPosition.Map, newPosition.Tile, newChunk, collidable);
+        _entries[handle] = new Entry(newPosition.Map, newPosition.Tile, newChunk, blocks);
     }
 
     /// <summary>Gets the sorted handles whose tile falls in one chunk.</summary>
@@ -154,25 +174,69 @@ public sealed class ZoneSpatialIndex
             ? bucket.Handles
             : ReadOnlySpan<EntityHandle>.Empty;
 
+    /// <summary>Gets the sorted handles of one map whose tile falls in one chunk.</summary>
+    /// <param name="map">The map to query.</param>
+    /// <param name="chunk">The chunk to query.</param>
+    /// <returns>
+    /// The handles of <paramref name="map"/> in ascending order, or an empty span when the chunk holds
+    /// no entity of that map.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// Chunk buckets are shared by every map in the zone, so the unscoped <see cref="QueryChunk(ChunkCoord)"/>
+    /// returns handles of adjacent maps that happen to share tile coordinates. This overload narrows the
+    /// answer to one map.
+    /// </para>
+    /// <para>
+    /// The span is backed by a buffer the index reuses, so it is valid only until the next map-scoped
+    /// chunk query or the next mutation. Copy it when it has to outlive either.
+    /// </para>
+    /// </remarks>
+    public ReadOnlySpan<EntityHandle> QueryChunk(MapId map, ChunkCoord chunk)
+    {
+        if (!_buckets.TryGetValue(chunk, out var bucket))
+        {
+            return ReadOnlySpan<EntityHandle>.Empty;
+        }
+
+        var handles = bucket.Handles;
+        if (_mapScratch.Length < handles.Length)
+        {
+            _mapScratch = new EntityHandle[handles.Length];
+        }
+
+        var write = 0;
+        for (var i = 0; i < handles.Length; i++)
+        {
+            var handle = handles[i];
+            if (_entries[handle].Map == map)
+            {
+                _mapScratch[write++] = handle;
+            }
+        }
+
+        return _mapScratch.AsSpan(0, write);
+    }
+
     /// <summary>Collects the sorted handles whose tile is inside a tile rectangle.</summary>
     /// <param name="bounds">The half-open tile bounds to query.</param>
     /// <param name="results">The list that receives the handles. Its previous content is replaced.</param>
     /// <exception cref="ArgumentNullException"><paramref name="results"/> is <see langword="null"/>.</exception>
     /// <remarks>The results are ascending by handle, independent of bucket iteration order.</remarks>
-    public void QueryAabb(TileRect bounds, List<EntityHandle> results)
-    {
-        ArgumentNullException.ThrowIfNull(results);
-        results.Clear();
+    public void QueryAabb(TileRect bounds, List<EntityHandle> results) =>
+        QueryAabbCore(null, bounds, results);
 
-        if (bounds.IsEmpty)
-        {
-            return;
-        }
-
-        Collect(bounds, results);
-        FilterByTile(bounds, results);
-        results.Sort();
-    }
+    /// <summary>Collects the sorted handles of one map whose tile is inside a tile rectangle.</summary>
+    /// <param name="map">The map to query.</param>
+    /// <param name="bounds">The half-open tile bounds to query.</param>
+    /// <param name="results">The list that receives the handles. Its previous content is replaced.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="results"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// Bounds are tile coordinates, which adjacent maps can share; this overload excludes every other
+    /// map of the zone. Results are ascending by handle.
+    /// </remarks>
+    public void QueryAabb(MapId map, TileRect bounds, List<EntityHandle> results) =>
+        QueryAabbCore(map, bounds, results);
 
     /// <summary>Collects the sorted handles whose tile is within a square radius of a centre tile.</summary>
     /// <param name="center">The centre tile, included in the query.</param>
@@ -184,43 +248,22 @@ public sealed class ZoneSpatialIndex
     /// The radius is square, not circular: a tile is included when both coordinate deltas are at most
     /// <paramref name="radiusTiles"/>. Results are ascending by handle.
     /// </remarks>
-    public void QueryRadius(TilePosition center, int radiusTiles, List<EntityHandle> results)
-    {
-        ArgumentNullException.ThrowIfNull(results);
-        ArgumentOutOfRangeException.ThrowIfNegative(radiusTiles);
+    public void QueryRadius(TilePosition center, int radiusTiles, List<EntityHandle> results) =>
+        QueryRadiusCore(null, center, radiusTiles, results);
 
-        results.Clear();
-
-        var bounds = ToBounds(center, radiusTiles);
-        Collect(bounds, results);
-
-        var write = 0;
-        for (var read = 0; read < results.Count; read++)
-        {
-            var handle = results[read];
-            var tile = _entries[handle].Tile;
-            var dx = tile.X - (long)center.X;
-            var dy = tile.Y - (long)center.Y;
-            if (dx is < 0 ? -dx > radiusTiles : dx > radiusTiles)
-            {
-                continue;
-            }
-
-            if (dy is < 0 ? -dy > radiusTiles : dy > radiusTiles)
-            {
-                continue;
-            }
-
-            results[write++] = handle;
-        }
-
-        if (write < results.Count)
-        {
-            results.RemoveRange(write, results.Count - write);
-        }
-
-        results.Sort();
-    }
+    /// <summary>Collects the sorted handles of one map within a square radius of a centre tile.</summary>
+    /// <param name="map">The map to query.</param>
+    /// <param name="center">The centre tile, included in the query.</param>
+    /// <param name="radiusTiles">The radius in tiles, measured as a Chebyshev distance.</param>
+    /// <param name="results">The list that receives the handles. Its previous content is replaced.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="results"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="radiusTiles"/> is negative.</exception>
+    /// <remarks>
+    /// The radius is square, not circular, and only tiles of <paramref name="map"/> are considered, so a
+    /// neighbouring map that shares tile coordinates is never returned. Results are ascending by handle.
+    /// </remarks>
+    public void QueryRadius(MapId map, TilePosition center, int radiusTiles, List<EntityHandle> results) =>
+        QueryRadiusCore(map, center, radiusTiles, results);
 
     /// <summary>Finds the collidable entity that blocks a tile on a map.</summary>
     /// <param name="map">The map to test.</param>
@@ -245,11 +288,14 @@ public sealed class ZoneSpatialIndex
     /// <para>
     /// Every indexed entity must be alive, own a <see cref="Position"/>, and sit in the chunk bucket of
     /// that position. Every collidable entity must own its tile in occupancy, and no non-collidable
-    /// entity may occupy a tile. Every positioned entity in the world must be indexed.
+    /// entity may occupy a tile. Every occupancy value must resolve to an indexed, collidable entry on
+    /// exactly that map and tile, so a leaked or dead occupancy entry is caught even when no live entity
+    /// points at it. Every positioned entity in the world must be indexed.
     /// </para>
     /// <para>
-    /// This is a debug invariant, not a hot-path check: it walks every indexed entity and every live
-    /// entity, and it scans indexed handles in ascending order so the reported failure is deterministic.
+    /// This is a debug invariant, not a hot-path check: it walks every indexed entity, every occupancy
+    /// entry, and every live entity, and it scans handles and occupancy keys in ascending order so the
+    /// reported failure is deterministic.
     /// </para>
     /// </remarks>
     public void Validate(World world)
@@ -265,6 +311,18 @@ public sealed class ZoneSpatialIndex
             for (var i = 0; i < handles.Length; i++)
             {
                 ValidateEntry(world, handles[i]);
+            }
+        }
+
+        if (_occupancy.Count > 0)
+        {
+            var keys = new OccupancyKey[_occupancy.Count];
+            _occupancy.Keys.CopyTo(keys, 0);
+            Array.Sort(keys, OccupancyOrder);
+
+            for (var i = 0; i < keys.Length; i++)
+            {
+                ValidateOccupancy(keys[i], _occupancy[keys[i]]);
             }
         }
 
@@ -295,6 +353,67 @@ public sealed class ZoneSpatialIndex
         _ = y + size;
 
         return new TileRect(x, y, size, size);
+    }
+
+    /// <summary>Implements a rectangle query, optionally narrowed to one map.</summary>
+    private void QueryAabbCore(MapId? map, TileRect bounds, List<EntityHandle> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        results.Clear();
+
+        if (bounds.IsEmpty)
+        {
+            return;
+        }
+
+        Collect(bounds, results);
+        FilterByTile(bounds, map, results);
+        results.Sort();
+    }
+
+    /// <summary>Implements a square-radius query, optionally narrowed to one map.</summary>
+    private void QueryRadiusCore(MapId? map, TilePosition center, int radiusTiles, List<EntityHandle> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        ArgumentOutOfRangeException.ThrowIfNegative(radiusTiles);
+
+        results.Clear();
+
+        var bounds = ToBounds(center, radiusTiles);
+        Collect(bounds, results);
+
+        var write = 0;
+        for (var read = 0; read < results.Count; read++)
+        {
+            var handle = results[read];
+            var entry = _entries[handle];
+            if (map is { } expectedMap && entry.Map != expectedMap)
+            {
+                continue;
+            }
+
+            var tile = entry.Tile;
+            var dx = tile.X - (long)center.X;
+            var dy = tile.Y - (long)center.Y;
+            if (dx is < 0 ? -dx > radiusTiles : dx > radiusTiles)
+            {
+                continue;
+            }
+
+            if (dy is < 0 ? -dy > radiusTiles : dy > radiusTiles)
+            {
+                continue;
+            }
+
+            results[write++] = handle;
+        }
+
+        if (write < results.Count)
+        {
+            results.RemoveRange(write, results.Count - write);
+        }
+
+        results.Sort();
     }
 
     /// <summary>Verifies one indexed entry against the world and against the bucket and occupancy maps.</summary>
@@ -344,6 +463,29 @@ public sealed class ZoneSpatialIndex
         }
     }
 
+    /// <summary>Verifies one occupancy entry against the entries map.</summary>
+    /// <exception cref="InvalidOperationException">The occupancy points at a missing, non-collidable, or moved entity.</exception>
+    private void ValidateOccupancy(OccupancyKey key, EntityHandle handle)
+    {
+        if (!_entries.TryGetValue(handle, out var entry))
+        {
+            throw new InvalidOperationException(
+                $"The occupancy of {key.Map} {key.Tile} points at {handle}, which is not indexed.");
+        }
+
+        if (!entry.Collidable)
+        {
+            throw new InvalidOperationException(
+                $"The occupancy of {key.Map} {key.Tile} points at the non-collidable entity {handle}.");
+        }
+
+        if (entry.Map != key.Map || entry.Tile != key.Tile)
+        {
+            throw new InvalidOperationException(
+                $"The occupancy of {key.Map} {key.Tile} points at {handle}, which is indexed at {entry.Map} {entry.Tile}.");
+        }
+    }
+
     /// <summary>Appends every handle whose chunk intersects the bounds.</summary>
     /// <remarks>
     /// Chunk granularity is coarser than tile granularity, so the caller still has to filter by tile.
@@ -380,14 +522,16 @@ public sealed class ZoneSpatialIndex
         }
     }
 
-    /// <summary>Drops the collected handles whose tile lies outside the bounds.</summary>
-    private void FilterByTile(TileRect bounds, List<EntityHandle> results)
+    /// <summary>Drops the collected handles whose tile lies outside the bounds, or outside the map.</summary>
+    private void FilterByTile(TileRect bounds, MapId? map, List<EntityHandle> results)
     {
         var write = 0;
         for (var read = 0; read < results.Count; read++)
         {
             var handle = results[read];
-            if (!_entries.TryGetValue(handle, out var entry) || !bounds.Contains(entry.Tile))
+            if (!_entries.TryGetValue(handle, out var entry)
+                || !bounds.Contains(entry.Tile)
+                || (map is { } expectedMap && entry.Map != expectedMap))
             {
                 continue;
             }
@@ -429,15 +573,26 @@ public sealed class ZoneSpatialIndex
         }
     }
 
-    /// <summary>Reports a tile that a second collidable entity tried to occupy.</summary>
-    private static void OnDuplicateOccupancy(EntityHandle handle, MapId map, TilePosition tile)
+    /// <summary>Decides whether an entity may take a tile that another entity already blocks.</summary>
+    /// <returns>
+    /// <see langword="true"/> when the caller may take the tile; <see langword="false"/> when the existing
+    /// occupant keeps it.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">Always thrown in debug builds.</exception>
+    /// <remarks>
+    /// A duplicate occupancy is an invariant failure. Debug builds stop at the offending call. Release
+    /// builds keep the existing occupant, trace a warning, and index the incoming entity as non-blocking,
+    /// so a tile has exactly one occupant and the <see cref="Validate"/> invariant still holds.
+    /// </remarks>
+    private static bool TryClaimOccupiedTile(EntityHandle handle, MapId map, TilePosition tile)
     {
 #if DEBUG
         throw new InvalidOperationException(
             $"The collidable entity {handle} cannot occupy {map} {tile}: the tile is already occupied.");
 #else
         System.Diagnostics.Trace.TraceWarning(
-            $"Duplicate tile occupancy at map {map.Value} tile {tile.X},{tile.Y}; the last collidable handle wins.");
+            $"Duplicate tile occupancy at map {map.Value} tile {tile.X},{tile.Y}; the existing occupant is kept and {handle} is indexed as non-blocking.");
+        return false;
 #endif
     }
 

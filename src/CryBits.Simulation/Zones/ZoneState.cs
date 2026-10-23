@@ -14,30 +14,40 @@ namespace CryBits.Simulation.Zones;
 /// <remarks>
 /// <para>
 /// A zone is the unit of authoritative simulation ownership. It never shares a world, a spatial index,
-/// a journal, or a tick with another zone, and it references no other zone.
+/// a journal, a tick, or a random stream with another zone, and it references no other zone.
 /// </para>
 /// <para>
 /// The zone does not run systems yet. The scheduler executes them between <see cref="BeginTick"/> and
 /// <see cref="EndTick"/>; the zone only advances time, pins the content snapshot for the tick, and
-/// turns the world's change set into exactly one replication frame.
+/// turns the world's change set into exactly one replication frame. A tick that cannot be completed is
+/// released with <see cref="AbortTick"/>, never left open.
 /// </para>
 /// <para>
 /// The content snapshot is captured when a tick begins and cannot change while it runs. A publish that
 /// lands mid-tick becomes visible at the next <see cref="BeginTick"/>, never in the middle of a frame.
+/// </para>
+/// <para>
+/// Randomness is derived from <see cref="WorldSeed"/> through <see cref="Random"/>; see
+/// <see cref="ZoneRandomStreams"/> for why systems must not reach for process-wide random state.
 /// </para>
 /// </remarks>
 public sealed class ZoneState
 {
     private Tick _tick;
     private bool _tickOpen;
+    private bool _tickStarted;
 
     /// <summary>Initializes a zone with its own world, spatial index, and journal.</summary>
     /// <param name="id">The stable zone identity.</param>
     /// <param name="content">The content snapshot the zone starts on.</param>
+    /// <param name="worldSeed">
+    /// The world seed the zone derives its random streams from. Must be constant for the lifetime of the
+    /// world; hosts pass the real seed and only tests rely on the neutral zero default.
+    /// </param>
     /// <exception cref="ArgumentException"><paramref name="id"/> is <see cref="ZoneId.Empty"/>.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
-    public ZoneState(ZoneId id, ContentSnapshot content)
-        : this(id, new World(), content, new ZoneSpatialIndex(), new ReplicationJournal())
+    public ZoneState(ZoneId id, ContentSnapshot content, ulong worldSeed = 0)
+        : this(id, new World(), content, new ZoneSpatialIndex(), new ReplicationJournal(), worldSeed)
     {
     }
 
@@ -47,6 +57,10 @@ public sealed class ZoneState
     /// <param name="content">The content snapshot the zone starts on.</param>
     /// <param name="spatial">The spatial index of the zone.</param>
     /// <param name="journal">The replication journal of the zone.</param>
+    /// <param name="worldSeed">
+    /// The world seed the zone derives its random streams from. Must be constant for the lifetime of the
+    /// world; hosts pass the real seed and only tests rely on the neutral zero default.
+    /// </param>
     /// <exception cref="ArgumentException"><paramref name="id"/> is <see cref="ZoneId.Empty"/>.</exception>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <remarks>
@@ -58,7 +72,8 @@ public sealed class ZoneState
         World world,
         ContentSnapshot content,
         ZoneSpatialIndex spatial,
-        ReplicationJournal journal)
+        ReplicationJournal journal,
+        ulong worldSeed = 0)
     {
         if (id.IsEmpty)
         {
@@ -75,11 +90,24 @@ public sealed class ZoneState
         Content = content;
         Spatial = spatial;
         Journal = journal;
+        WorldSeed = worldSeed;
+        Random = new ZoneRandomStreams(worldSeed, id);
         _tick = world.Tick;
     }
 
     /// <summary>The stable identity of the zone.</summary>
     public ZoneId Id { get; }
+
+    /// <summary>The world seed the zone derives its random streams from.</summary>
+    public ulong WorldSeed { get; }
+
+    /// <summary>The deterministic random streams of the zone.</summary>
+    /// <remarks>
+    /// Systems derive every draw from here with <see cref="ZoneRandomStreams.For"/> instead of using
+    /// <c>Random.Shared</c>, an unseeded <c>System.Random</c>, or any other process state. See
+    /// <see cref="ZoneRandomStreams"/> for why the stream must be per zone, per tick, and per system.
+    /// </remarks>
+    public ZoneRandomStreams Random { get; }
 
     /// <summary>The world the zone owns.</summary>
     public World World { get; }
@@ -96,7 +124,10 @@ public sealed class ZoneState
     /// <summary>The current simulation tick.</summary>
     public Tick Tick => _tick;
 
-    /// <summary>Returns <see langword="true"/> between <see cref="BeginTick"/> and <see cref="EndTick"/>.</summary>
+    /// <summary>
+    /// Returns <see langword="true"/> between <see cref="BeginTick"/> and <see cref="EndTick"/> or
+    /// <see cref="AbortTick"/>.
+    /// </summary>
     public bool IsTickOpen => _tickOpen;
 
     /// <summary>Begins a tick, advances time, and pins the content snapshot for the tick.</summary>
@@ -105,21 +136,37 @@ public sealed class ZoneState
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">A tick is already in progress.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="tick"/> precedes the current tick.
+    /// <paramref name="tick"/> has already been consumed, precedes the current tick, or does not advance
+    /// past it.
     /// </exception>
+    /// <remarks>
+    /// The very first tick may equal the world's starting tick, so a zone can begin at
+    /// <see cref="Tick.Zero"/>. Every later tick must increase: re-beginning a consumed tick would append
+    /// a second frame for a tick the journal already holds, which would then fail at
+    /// <see cref="EndTick"/> and leave the tick open.
+    /// </remarks>
     public void BeginTick(Tick tick, ContentSnapshot content)
     {
         ArgumentNullException.ThrowIfNull(content);
 
         if (_tickOpen)
         {
-            throw new InvalidOperationException("A tick is already in progress; call EndTick first.");
+            throw new InvalidOperationException("A tick is already in progress; call EndTick or AbortTick first.");
+        }
+
+        if (_tickStarted && tick.Value <= _tick.Value)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(tick),
+                tick.Value,
+                $"The tick must advance past {_tick.Value}; {tick.Value} was already consumed.");
         }
 
         World.AdvanceTick(tick);
         _tick = tick;
         Content = content;
         _tickOpen = true;
+        _tickStarted = true;
     }
 
     /// <summary>Ends the tick by appending exactly one frame and clearing the change set.</summary>
@@ -137,6 +184,30 @@ public sealed class ZoneState
         }
 
         Journal.Append(BuildFrame());
+        World.Changes.Clear();
+        _tickOpen = false;
+    }
+
+    /// <summary>Abandons the open tick without appending a frame and discards its changes.</summary>
+    /// <exception cref="InvalidOperationException">No tick is in progress.</exception>
+    /// <remarks>
+    /// <para>
+    /// The escape hatch for a scheduler that failed mid-tick: the half-run changes are dropped instead of
+    /// replicated, and the zone is left able to begin the next tick. It is also the recovery path when
+    /// <see cref="EndTick"/> rejects its append, so <see cref="IsTickOpen"/> can never wedge.
+    /// </para>
+    /// <para>
+    /// The aborted tick still counts as consumed time: the zone's tick is not rewound, so the next
+    /// <see cref="BeginTick"/> must advance past it.
+    /// </para>
+    /// </remarks>
+    public void AbortTick()
+    {
+        if (!_tickOpen)
+        {
+            throw new InvalidOperationException("No tick is in progress; call BeginTick first.");
+        }
+
         World.Changes.Clear();
         _tickOpen = false;
     }
