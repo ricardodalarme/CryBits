@@ -364,6 +364,22 @@ public sealed class StreamFrameTests
     }
 
     [Fact]
+    public void ReadFirst_FatalFailure_ConsumesNoBytes()
+    {
+        byte[] payload = FrameTestData.Payload(32);
+        FrameHeader header = FrameTestData.Header(MessageChannel.Commands, FrameFlags.None, payload);
+        byte[] encoded = FrameTestData.EncodeStream(header, payload);
+        encoded[FrameCodec.StreamHeaderLength] ^= 0xFF;
+
+        FrameReadResult result = FrameCodec.ReadFirst(FrameTestData.Sequence(encoded), out long bytesConsumed);
+
+        Assert.False(result.Success);
+        Assert.Equal(FrameErrorCode.CrcMismatch, result.Error!.Value.Code);
+        Assert.Equal(0, bytesConsumed);
+        Assert.Equal(0, result.BytesConsumed);
+    }
+
+    [Fact]
     public void Write_RejectsNullWriter()
     {
         byte[] payload = FrameTestData.Payload(4);

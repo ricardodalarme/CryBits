@@ -26,8 +26,11 @@ namespace CryBits.Protocol.Handshake;
 /// </para>
 /// <para>
 /// A rejection received from the peer goes through <see cref="AcceptProtocolError"/>
-/// instead: it is recorded verbatim and terminates the session without sending a
-/// reply, because a peer rejection is a fact rather than a local violation.
+/// instead: it is recorded and terminates the session without sending a reply,
+/// because a peer rejection is a fact rather than a local violation. A peer
+/// rejection is session-fatal in every state, including
+/// <see cref="ClientHandshakeState.Active"/>; protocol v1 defines no survivable
+/// rejection code.
 /// </para>
 /// </remarks>
 public sealed class ClientHandshake
@@ -37,7 +40,7 @@ public sealed class ClientHandshake
     private readonly ClientHandshakeOptions _options;
     private Guid[] _characters = NoCharacters;
     private ProtocolRejection? _error;
-    private bool _peerTerminated;
+    private CloseReason _closeReason;
 
     /// <summary>Initializes a client handshake in <see cref="ClientHandshakeState.Connecting"/>.</summary>
     /// <param name="options">Handshake configuration.</param>
@@ -190,7 +193,7 @@ public sealed class ClientHandshake
 
         if (compatibility != CompatibilityResult.Compatible)
         {
-            return Fail(ProtocolCompatibility.ToError(compatibility));
+            return Fail(ProtocolCompatibility.ToRejection(compatibility));
         }
 
         SessionToken = hello.SessionToken;
@@ -337,6 +340,13 @@ public sealed class ClientHandshake
             return step;
         }
 
+        if (ready.ZoneId == Guid.Empty)
+        {
+            return Fail(
+                ProtocolErrorCode.BadFrame,
+                "ZoneReady did not name a zone.");
+        }
+
         if (ready.ContentRevision != ContentRevision)
         {
             return Fail(
@@ -378,37 +388,42 @@ public sealed class ClientHandshake
     /// </summary>
     /// <param name="message">Decoded <c>ProtocolError</c> received from the peer.</param>
     /// <returns>
-    /// A terminal <see cref="HandshakeAction.Terminated"/> step carrying the peer's
-    /// reason, or the first stored reason when the session was already closed.
+    /// A terminal <see cref="HandshakeAction.Terminated"/> step carrying the first
+    /// recorded reason. The step never uses <see cref="HandshakeAction.Reject"/>.
     /// </returns>
     /// <remarks>
     /// <para>
-    /// The reason is preserved through
-    /// <see cref="ProtocolRejection.FromMessage"/>; an unknown wire code becomes
-    /// <see cref="ProtocolErrorCode.Internal"/> with the raw code kept in
-    /// <see cref="ProtocolRejection.Detail"/>. The step is
-    /// <see cref="HandshakeAction.Terminated"/>, not
-    /// <see cref="HandshakeAction.Reject"/>, so the caller closes the transport
-    /// without sending another <c>ProtocolError</c>.
+    /// This call is legal in every state, including
+    /// <see cref="ClientHandshakeState.Active"/> and an already closed session: a
+    /// peer rejection is always session-fatal in protocol v1. It never returns
+    /// <see cref="HandshakeAction.Reject"/>, because a receiver must never answer
+    /// a peer <c>ProtocolError</c> with another one.
     /// </para>
     /// <para>
-    /// Closing is idempotent: a second call never replaces the first reason. Peer
-    /// detail is untrusted and must never be logged verbatim.
+    /// The reason is preserved through <see cref="ProtocolRejection.FromMessage"/>,
+    /// but the first recorded reason always wins: a local violation or timeout
+    /// that closed the session first is not reclassified as a peer reply. An
+    /// unknown wire code becomes <see cref="ProtocolErrorCode.Internal"/> with the
+    /// raw code kept in <see cref="ProtocolRejection.Detail"/>.
+    /// </para>
+    /// <para>
+    /// Peer detail is untrusted: it is sanitized and bounded by
+    /// <see cref="ProtocolRejection.FromMessage"/> and must never be logged
+    /// verbatim.
     /// </para>
     /// </remarks>
     public HandshakeStep AcceptProtocolError(in Messages.ProtocolError message)
     {
-        if (State == ClientHandshakeState.Closed)
+        _error ??= ProtocolRejection.FromMessage(message);
+        _closeReason = CloseReason.Peer;
+
+        if (State != ClientHandshakeState.Closed)
         {
-            return AlreadyClosed();
+            State = ClientHandshakeState.Closed;
+            Deadline = long.MaxValue;
         }
 
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(message);
-        _peerTerminated = true;
-        State = ClientHandshakeState.Closed;
-        Deadline = long.MaxValue;
-        _error = rejection;
-        return new HandshakeStep(HandshakeAction.Terminated, rejection);
+        return new HandshakeStep(HandshakeAction.Terminated, _error);
     }
 
     /// <summary>Checks that a command may be sent right now.</summary>
@@ -466,6 +481,7 @@ public sealed class ClientHandshake
         {
             State = ClientHandshakeState.Closed;
             Deadline = long.MaxValue;
+            _closeReason = CloseReason.Local;
         }
 
         return HandshakeStep.Continue;
@@ -529,11 +545,22 @@ public sealed class ClientHandshake
 
     private HandshakeStep AlreadyClosed()
     {
-        // A peer-terminated session stays terminated: the caller must never answer
-        // the peer's rejection with a rejection of its own.
-        return new HandshakeStep(
-            _peerTerminated ? HandshakeAction.Terminated : HandshakeAction.Reject,
-            _error ?? new ProtocolRejection(ProtocolErrorCode.InvalidState, "The client handshake is already closed."));
+        if (_closeReason == CloseReason.Peer)
+        {
+            // A peer-terminated session stays terminated: the caller must never
+            // answer the peer's rejection with a rejection of its own.
+            return new HandshakeStep(HandshakeAction.Terminated, _error);
+        }
+
+        if (_error is null)
+        {
+            // A clean local Close() left nothing to report and nothing to send;
+            // returning Reject here would fabricate an InvalidState the peer
+            // never caused.
+            return HandshakeStep.Continue;
+        }
+
+        return new HandshakeStep(HandshakeAction.Reject, _error);
     }
 
     private HandshakeStep Fail(ProtocolErrorCode code, string detail)
@@ -544,8 +571,22 @@ public sealed class ClientHandshake
     private HandshakeStep Fail(ProtocolRejection error)
     {
         _error = error;
+        _closeReason = CloseReason.Local;
         State = ClientHandshakeState.Closed;
         Deadline = long.MaxValue;
         return new HandshakeStep(HandshakeAction.Reject, error);
+    }
+
+    /// <summary>Why the machine is closed; decides what a late call may answer.</summary>
+    private enum CloseReason : byte
+    {
+        /// <summary>The session is open.</summary>
+        None = 0,
+
+        /// <summary>A local decision closed the session; a recorded violation is answered.</summary>
+        Local = 1,
+
+        /// <summary>The peer rejected the session; it is never answered.</summary>
+        Peer = 2,
     }
 }

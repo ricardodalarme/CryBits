@@ -390,4 +390,121 @@ public sealed class ClientHandshakeTests
             HandshakeTestData.ContentRevision,
             0)));
     }
+
+    [Fact]
+    public void AcceptProtocolError_AfterLocalDeadlineFailure_TerminatesWithTheLocalReason()
+    {
+        ClientHandshake client = HandshakeTestData.NewClient(deadline: 10);
+        client.Begin();
+        HandshakeStep timeout = client.CheckDeadline(10);
+        Assert.True(timeout.IsRejected);
+        ProtocolRejection local = client.Error!.Value;
+
+        HandshakeStep step = client.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.Timeout,
+            "peer echoes the timeout"));
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.True(step.IsTerminated);
+        Assert.False(step.IsRejected);
+        Assert.Equal(local, step.Error!.Value);
+        Assert.DoesNotContain("peer echoes the timeout", step.Error!.Value.Detail, StringComparison.Ordinal);
+        Assert.Equal(step.Error, client.Error);
+    }
+
+    [Fact]
+    public void AcceptProtocolError_AfterCleanClose_TerminatesWithoutSynthesizedInvalidState()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.Active);
+        Assert.Equal(HandshakeStep.Continue, client.Close());
+        Assert.Null(client.Error);
+
+        HandshakeStep step = client.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.ContentMismatch,
+            "peer closed with content mismatch"));
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.True(step.IsTerminated);
+        Assert.False(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.ContentMismatch, step.Error!.Value.Code);
+        Assert.NotEqual(ProtocolErrorCode.InvalidState, step.Error!.Value.Code);
+        Assert.Equal(step.Error, client.Error);
+    }
+
+    [Fact]
+    public void AcceptProtocolError_InActive_IsSessionFatal()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.Active);
+
+        HandshakeStep step = client.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.RateLimited,
+            "peer gave up"));
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.Equal(ProtocolErrorCode.RateLimited, step.Error!.Value.Code);
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+        Assert.False(client.CanSendCommand);
+        Assert.False(client.CanReceiveSnapshot);
+        Assert.Throws<InvalidOperationException>(() => client.RequestCommand());
+    }
+
+    [Fact]
+    public void CheckDeadline_AfterPeerTermination_ReportsThePeerReasonNotATimeout()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingAuthResult);
+        client.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.AuthFailed,
+            "peer refused the credentials"));
+
+        HandshakeStep step = client.CheckDeadline(long.MaxValue);
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.False(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.AuthFailed, step.Error!.Value.Code);
+        Assert.Equal("peer refused the credentials", step.Error!.Value.Detail);
+    }
+
+    [Fact]
+    public void CleanClose_LeavesLaterCallsSilent()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingServerHello);
+        Assert.Equal(HandshakeStep.Continue, client.Close());
+
+        HandshakeStep deadline = client.CheckDeadline(0);
+        HandshakeStep late = client.AcceptServerHello(HandshakeTestData.ServerHello(), 0, 100);
+
+        Assert.Equal(HandshakeStep.Continue, deadline);
+        Assert.Equal(HandshakeAction.None, late.Action);
+        Assert.Null(late.Error);
+        Assert.Null(client.Error);
+        Assert.True(client.IsClosed);
+    }
+
+    [Fact]
+    public void RequestCommand_AfterCleanClose_ThrowsAndMutatesNothing()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.Active);
+        client.Close();
+
+        Assert.Throws<InvalidOperationException>(() => client.RequestCommand());
+
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+        Assert.Null(client.Error);
+        Assert.True(client.IsClosed);
+    }
+
+    [Fact]
+    public void SubmitZoneReady_EmptyZoneId_Rejects()
+    {
+        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.LoadingContent);
+        var ready = new ZoneReady(Guid.Empty, HandshakeTestData.ContentRevision);
+
+        HandshakeStep step = client.SubmitZoneReady(ready, 0, 100);
+
+        Assert.True(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.BadFrame, step.Error!.Value.Code);
+        Assert.Contains("zone", step.Error!.Value.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ClientHandshakeState.Closed, client.State);
+        Assert.Equal(Guid.Empty, client.ZoneId);
+    }
 }

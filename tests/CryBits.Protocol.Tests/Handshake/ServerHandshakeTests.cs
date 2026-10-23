@@ -1,5 +1,6 @@
 using CryBits.Protocol.Handshake;
 using CryBits.Protocol.Messages;
+using ProtocolRejection = CryBits.Protocol.Errors.ProtocolRejection;
 using ProtocolErrorCode = CryBits.Protocol.Errors.ProtocolErrorCode;
 
 namespace CryBits.Protocol.Tests.Handshake;
@@ -396,5 +397,124 @@ public sealed class ServerHandshakeTests
             1,
             0,
             0)));
+    }
+
+    [Fact]
+    public void Constructor_RequiresNonZeroSnapshotRate()
+    {
+        Assert.Throws<ArgumentException>(() => new ServerHandshake(new ServerHandshakeOptions(
+            HandshakeTestData.Version,
+            HandshakeTestData.SchemaHash,
+            HandshakeTestData.SessionToken,
+            30,
+            0,
+            HandshakeTestData.ContentRevision,
+            HandshakeTestData.ManifestHash,
+            1,
+            0,
+            0)));
+    }
+
+    [Fact]
+    public void SubmitAuthResult_ServerRefusal_ClosesAfterSend()
+    {
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
+        server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100);
+
+        HandshakeStep step = server.SubmitAuthResult(HandshakeTestData.AuthFailure(5), 0, 100);
+
+        // The caller writes the AuthResult, then closes: the verdict is the payload,
+        // not a ProtocolError, so the step carries no Error and is not a rejection.
+        Assert.Equal(HandshakeAction.SendAuthResult, step.Action);
+        Assert.Null(step.Error);
+        Assert.False(step.IsRejected);
+        Assert.False(step.IsTerminated);
+        Assert.True(step.CloseAfterSend);
+        Assert.Equal(ServerHandshakeState.Closed, server.State);
+        Assert.Equal(ProtocolErrorCode.AuthFailed, server.Error!.Value.Code);
+    }
+
+    [Fact]
+    public void FailedLoginEcho_TerminatesWithoutASecondProtocolError()
+    {
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
+        server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100);
+        HandshakeStep refusal = server.SubmitAuthResult(HandshakeTestData.AuthFailure(5), 0, 100);
+        Assert.True(refusal.CloseAfterSend);
+        ProtocolRejection local = server.Error!.Value;
+
+        // The client echoes the failed login back as a ProtocolError.
+        HandshakeStep step = server.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.AuthFailed,
+            "login failed"));
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.True(step.IsTerminated);
+        Assert.False(step.IsRejected);
+        Assert.False(step.CloseAfterSend);
+        Assert.Equal(local, step.Error!.Value);
+        Assert.Equal(step.Error, server.Error);
+    }
+
+    [Fact]
+    public void AcceptProtocolError_InActive_IsSessionFatal()
+    {
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.Active);
+
+        HandshakeStep step = server.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.Internal,
+            "peer gave up"));
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.Equal(ProtocolErrorCode.Internal, step.Error!.Value.Code);
+        Assert.Equal(ServerHandshakeState.Closed, server.State);
+        Assert.False(server.CanSendSnapshot);
+        Assert.False(server.CanAcceptCommand);
+    }
+
+    [Fact]
+    public void CheckDeadline_AfterPeerTermination_ReportsThePeerReasonNotATimeout()
+    {
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingZoneReady);
+        server.AcceptProtocolError(new CryBits.Protocol.Messages.ProtocolError(
+            (ushort)ProtocolErrorCode.ContentMismatch,
+            "peer cannot load the content"));
+
+        HandshakeStep step = server.CheckDeadline(long.MaxValue);
+
+        Assert.Equal(HandshakeAction.Terminated, step.Action);
+        Assert.False(step.IsRejected);
+        Assert.Equal(ProtocolErrorCode.ContentMismatch, step.Error!.Value.Code);
+        Assert.Equal("peer cannot load the content", step.Error!.Value.Detail);
+    }
+
+    [Fact]
+    public void CleanClose_LeavesLaterCallsSilent()
+    {
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingZoneReady);
+        Assert.Equal(HandshakeStep.Continue, server.Close());
+
+        HandshakeStep deadline = server.CheckDeadline(0);
+        HandshakeStep late = server.AcceptZoneReady(HandshakeTestData.ZoneReady(), 0);
+
+        Assert.Equal(HandshakeStep.Continue, deadline);
+        Assert.Equal(HandshakeAction.None, late.Action);
+        Assert.Null(late.Error);
+        Assert.Null(server.Error);
+        Assert.True(server.IsClosed);
+    }
+
+    [Fact]
+    public void RequestSnapshotAndCommand_AfterCleanClose_ThrowAndMutateNothing()
+    {
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.Closed);
+
+        Assert.Throws<InvalidOperationException>(() => server.RequestSnapshot());
+        Assert.Throws<InvalidOperationException>(() => server.RequestCommand());
+
+        Assert.Equal(ServerHandshakeState.Closed, server.State);
+        Assert.Null(server.Error);
+        Assert.False(server.CanSendSnapshot);
+        Assert.False(server.CanAcceptCommand);
     }
 }

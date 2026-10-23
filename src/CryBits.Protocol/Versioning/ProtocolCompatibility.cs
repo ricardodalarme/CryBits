@@ -79,7 +79,7 @@ public static class ProtocolCompatibility
     /// <paramref name="result"/> is <see cref="CompatibilityResult.Compatible"/>,
     /// which has no rejection.
     /// </exception>
-    public static ProtocolRejection ToError(CompatibilityResult result)
+    public static ProtocolRejection ToRejection(CompatibilityResult result)
     {
         switch (result)
         {

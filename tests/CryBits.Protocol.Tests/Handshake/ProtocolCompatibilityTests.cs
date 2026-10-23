@@ -107,37 +107,37 @@ public sealed class ProtocolCompatibilityTests
     }
 
     [Fact]
-    public void ToError_MajorMismatch_IsVersionMismatch()
+    public void ToRejection_MajorMismatch_IsVersionMismatch()
     {
-        var error = ProtocolCompatibility.ToError(CompatibilityResult.MajorMismatch);
+        var error = ProtocolCompatibility.ToRejection(CompatibilityResult.MajorMismatch);
 
         Assert.Equal(ProtocolErrorCode.VersionMismatch, error.Code);
         Assert.Contains("major version", error.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ToError_SchemaMismatch_IsSchemaMismatchWithBuildText()
+    public void ToRejection_SchemaMismatch_IsSchemaMismatchWithBuildText()
     {
-        var error = ProtocolCompatibility.ToError(CompatibilityResult.SchemaMismatch);
+        var error = ProtocolCompatibility.ToRejection(CompatibilityResult.SchemaMismatch);
 
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, error.Code);
         Assert.Contains("build mismatch", error.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ToError_MissingCapability_IsVersionMismatch()
+    public void ToRejection_MissingCapability_IsVersionMismatch()
     {
-        var error = ProtocolCompatibility.ToError(CompatibilityResult.MissingCapability);
+        var error = ProtocolCompatibility.ToRejection(CompatibilityResult.MissingCapability);
 
         Assert.Equal(ProtocolErrorCode.VersionMismatch, error.Code);
         Assert.Contains("capability", error.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ToError_Compatible_Throws()
+    public void ToRejection_Compatible_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ProtocolCompatibility.ToError(CompatibilityResult.Compatible));
+            () => ProtocolCompatibility.ToRejection(CompatibilityResult.Compatible));
     }
 
     [Fact]

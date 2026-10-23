@@ -53,7 +53,11 @@ public sealed class FrameSequence
 
     /// <summary>Returns the sequence number the next call to <see cref="Next"/> would produce.</summary>
     /// <param name="channel">Channel whose lane is inspected.</param>
-    /// <returns>The next sequence number for <paramref name="channel"/>.</returns>
+    /// <returns>
+    /// The next sequence number for <paramref name="channel"/>. Once a lane has
+    /// reached <see cref="uint.MaxValue"/> it stays there and the following
+    /// <see cref="Next"/> throws instead of wrapping.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="channel"/> is not a declared channel.</exception>
     public uint Peek(MessageChannel channel)
     {

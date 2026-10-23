@@ -13,7 +13,16 @@ public enum ProtocolErrorCode : ushort
     /// <summary>No failure. Never sent on the wire.</summary>
     None = 0,
 
-    /// <summary>The frame header, payload bounds, or checksum was invalid.</summary>
+    /// <summary>
+    /// The frame header, payload bounds, or checksum was invalid, or a decoded
+    /// payload field is semantically invalid.
+    /// </summary>
+    /// <remarks>
+    /// The second case covers a structurally valid frame whose field values cannot
+    /// be satisfied, such as a zero zone id, an empty session token, or a zero
+    /// announced rate. No separate wire code exists for it: the peer sent a payload
+    /// this build must not retry.
+    /// </remarks>
     BadFrame = 1,
 
     /// <summary>The message id is not declared by the protocol schema.</summary>
@@ -67,29 +76,54 @@ public enum ProtocolErrorCode : ushort
 /// into an error.
 /// </para>
 /// <para>
-/// A detail received from a peer is untrusted. Never log a peer
-/// <see cref="Detail"/> verbatim: it may echo secrets, contain control characters,
-/// or be arbitrarily long. Log the numeric code and, when needed, a bounded,
-/// re-encoded excerpt; mapping an unknown wire code keeps the raw value in the
-/// detail so local diagnosis still shows what the peer sent. This rule binds the
-/// W7 server logging pass.
+/// A detail received from a peer is untrusted. <see cref="FromMessage"/> sanitizes
+/// control characters and caps the retained text at
+/// <see cref="MaxPeerDetailLength"/> characters, and <see cref="ToString"/> applies
+/// the same bound, so the "never log a peer detail verbatim" rule is self-enforcing
+/// for values built through this type. Log the numeric code and, when needed, the
+/// bounded excerpt; mapping an unknown wire code keeps the raw value at the start of
+/// the detail so local diagnosis still shows what the peer sent.
 /// </para>
 /// </remarks>
 public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string Detail)
 {
+    /// <summary>
+    /// Longest peer-supplied detail retained by <see cref="FromMessage"/> and
+    /// re-emitted by <see cref="ToString"/>, in characters.
+    /// </summary>
+    public const int MaxPeerDetailLength = 200;
+
+    private const string TruncationMarker = "...";
+
     /// <summary>The numeric value written into the wire message.</summary>
     public ushort WireCode => (ushort)Code;
 
-    /// <summary>Builds a rejection from a framing failure.</summary>
+    /// <summary>Builds a rejection from a fatal framing failure.</summary>
     /// <param name="error">Framing failure to translate.</param>
     /// <returns>A rejection whose code classifies the framing failure.</returns>
+    /// <remarks>
+    /// Only fatal frame failures are accepted. <see cref="Framing.FrameErrorCode.TruncatedHeader"/>
+    /// and <see cref="Framing.FrameErrorCode.TruncatedPayload"/> mean "the input is
+    /// incomplete, read more bytes and retry", so translating them into a rejection
+    /// would turn a partial read into a connection failure.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="error"/> is not a fatal framing failure.
+    /// </exception>
     public static ProtocolRejection FromFrame(in Framing.FrameError error)
     {
         ProtocolErrorCode code = error.Code switch
         {
             Framing.FrameErrorCode.UnknownMessage => ProtocolErrorCode.UnknownMessage,
             Framing.FrameErrorCode.UnknownChannel => ProtocolErrorCode.BadFrame,
-            _ => ProtocolErrorCode.BadFrame,
+            Framing.FrameErrorCode.OversizePayload => ProtocolErrorCode.BadFrame,
+            Framing.FrameErrorCode.CrcMismatch => ProtocolErrorCode.BadFrame,
+            Framing.FrameErrorCode.UnknownFlags => ProtocolErrorCode.BadFrame,
+            Framing.FrameErrorCode.TrailingBytes => ProtocolErrorCode.BadFrame,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(error),
+                error.Code,
+                "Only fatal framing failures can be reported to the peer; truncated input means read more bytes."),
         };
 
         return new ProtocolRejection(code, error.Detail);
@@ -111,13 +145,16 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
     /// mistaken for a known failure.
     /// </returns>
     /// <remarks>
-    /// The returned detail is peer-supplied and untrusted; callers must follow the
-    /// no-verbatim-logging rule documented on this type.
+    /// The peer detail is sanitized and bounded here, at the boundary: control
+    /// characters become <c>?</c> and only
+    /// <see cref="MaxPeerDetailLength"/> characters survive, followed by
+    /// <c>...</c> when the peer sent more. The numeric code is kept exactly as
+    /// received. The result is still untrusted and must not be logged verbatim.
     /// </remarks>
     public static ProtocolRejection FromMessage(in ProtocolErrorMessage message)
     {
         ushort wire = message.Code;
-        string detail = message.Detail ?? string.Empty;
+        string detail = SanitizeDetail(message.Detail);
 
         if (wire is >= 1 and <= (ushort)ProtocolErrorCode.Internal)
         {
@@ -126,13 +163,38 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
 
         return new ProtocolRejection(
             ProtocolErrorCode.Internal,
-            "Unknown peer error code " + wire.ToString(CultureInfo.InvariantCulture) + ": " + detail);
+            SanitizeDetail(
+                "Unknown peer error code " + wire.ToString(CultureInfo.InvariantCulture) + ": " + detail));
     }
 
-    /// <summary>Returns the code and detail.</summary>
+    /// <summary>Returns the code and a bounded, sanitized detail.</summary>
     /// <returns>A deterministic description of the rejection.</returns>
+    /// <remarks>
+    /// The detail is bounded even for a value constructed directly, so a log sink
+    /// that formats a rejection cannot emit unbounded peer text.
+    /// </remarks>
     public override string ToString()
     {
-        return Code.ToString() + ": " + (Detail ?? string.Empty);
+        return Code.ToString() + ": " + SanitizeDetail(Detail);
+    }
+
+    private static string SanitizeDetail(string? detail)
+    {
+        if (string.IsNullOrEmpty(detail))
+        {
+            return string.Empty;
+        }
+
+        int length = detail.Length < MaxPeerDetailLength ? detail.Length : MaxPeerDetailLength;
+        var chars = new char[length];
+        for (int i = 0; i < length; i++)
+        {
+            char value = detail[i];
+            chars[i] = char.IsControl(value) ? '?' : value;
+        }
+
+        return detail.Length > MaxPeerDetailLength
+            ? new string(chars) + TruncationMarker
+            : new string(chars);
     }
 }
