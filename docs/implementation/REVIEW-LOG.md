@@ -10,6 +10,12 @@ is [`STATUS.md`](STATUS.md).
 | W1-B | 5 (`b88ddac9`..`7bc23f66`) | 591 | `@oracle` | PASS WITH WARNINGS → PASS | XxHash tail safety, StateHasher framing, FixedString copy/layout, DiagnosticBag encapsulation, and replay-contract tests fixed; merged at `7bc23f66`. |
 | W5-A | 4 (`17dcccb4`..`9c190610`) | 789 | `@oracle` | FAIL → PASS | Reserved ranges now coalesce canonically; frontend gate, default/type validation, recovery, diagnostics ordering, and flag rules added. Merged at `9c190610`. |
 | W2-A | 5 (`3c04973b`..`34397891`) | 879 | `@oracle` | PASS WITH WARNINGS → PASS | Localization semantics/determinism, 30 Hz rule defaults, progression overflow, asset validation, ImmutableArray normalization, parity fields, and the ParamName fix are merged at `34397891`. |
+| W2-B | 4 (`662471db`..`7c0b22f8`) | 1049 | `@oracle` | PASS WITH WARNINGS → PASS | Manifest/payload validation, tile-geometry inverses, canonical attribute order, palette/placement invariants, and map tests are merged at `7c0b22f8`. |
+| W3-A | 3 (`887b9a2e`..`4235597a`) | 976 | `@oracle` | PASS WITH WARNINGS → PASS | ItemStack amount invariants, stable field hashing, slot-span copy helpers, target sentinels, catalog policy, and golden-size tests are merged at `4235597a`. |
+| W5-E | 3 + remediation | 940 | `@oracle` | FAIL | Receive-window overshoot, reliable-ordered wedge, unbounded reassembly, metric/draw-order/close-reason gaps. Remediation in flight. |
+| W5-B | 4 + remediation | 920 | `@oracle` | FAIL | Duplicate enum labels, invalid C# names, namespace collisions, structured array support, hash32, merged schema hash, channel table, decode contract. Combined schema/generator remediation in flight. |
+| W6-A | 3 + remediation | 974 | `@oracle` | FAIL | Party leader invariant, account/party concurrency, password redaction, outbox retry state, content activation, version ownership. Remediation in flight. |
+| W2-C | 1 | 1056 | `@oracle` | review in flight | Immutable content snapshot. |
 
 ## Review standards
 

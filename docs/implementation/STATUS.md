@@ -39,7 +39,7 @@
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
-| W2-C | `IN_PROGRESS` | W2-A, W2-B | `feat/w2-c-content-snapshot`; immutable snapshot. |
+| W2-C | `REVIEW` | W2-A, W2-B | `feat/w2-c-content-snapshot`; 1056 tests; Oracle in flight. |
 | W2-D | `BLOCKED` | W2-C | Validation. |
 | W2-E | `BLOCKED` | W2-C | Bundle format. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
@@ -70,7 +70,7 @@
 | W5-E | `IN_PROGRESS` | W1-B | Oracle FAIL; loopback window/reassembly remediation in flight. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
-| W6-A | `REVIEW` | W1-B, W2-A | `feat/w6-a-persistence-models`; 974 tests; Oracle in flight. |
+| W6-A | `REVIEW` | W1-B, W2-A | Oracle FAIL; durable-invariant/concurrency remediation in flight. |
 | W6-B | `BLOCKED` | W6-A | EF Core model/providers. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |
