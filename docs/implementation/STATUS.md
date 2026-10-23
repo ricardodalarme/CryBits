@@ -65,7 +65,7 @@
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
-| W5-C | `IN_PROGRESS` | W5-B | `feat/w5-c-framing-handshake`; first real .cbs build. |
+| W5-C | `REVIEW` | W5-B | 1926 tests; first real .cbs build green; Oracle in flight. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `BLOCKED` | W5-E, W5-C | QUIC transport. |
