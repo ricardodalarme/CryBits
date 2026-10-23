@@ -69,29 +69,53 @@ public readonly record struct FrameReadResult(
 
 Add `.cbs` files under `protocol/`:
 
-- `common.cbs`: `ProtocolVersion`, `ProtocolCapabilities`.
+- `common.cbs`: `struct ProtocolVersion`, `enum ProtocolCapabilities`.
 - `handshake.cbs`: `ClientHello`, `ServerHello`, `ProtocolError`.
-- `auth.cbs`: `Authenticate`, `AuthResult`, `CharacterSummary`,
+- `auth.cbs`: `Authenticate`, `AuthResult`, `struct CharacterSummary`,
   `SelectCharacter`, `ContentManifest`, `ZoneReady`.
+
+All files declare the same package (`crybits.protocol`). The schema hash is
+computed over the merged canonical document, so moving a declaration between
+files does not change it.
 
 Required fields (exact ids are assigned append-only in the files):
 
-- `ClientHello`: major, minor, schema_hash (uuid), client_version (string),
-  content_revision (uuid), capabilities (u64).
-- `ServerHello`: session_token (uuid), tick_rate (u16), snapshot_rate (u16),
-  content_manifest_hash (uuid), server_tick (u64), capabilities (u64).
-- `Authenticate`: username (string), password (string), client_nonce (uuid).
-- `AuthResult`: account_id (uuid), characters (array<CharacterSummary, 8>),
-  error_code (u16).
-- `CharacterSummary`: character_id (uuid), name (string), class_id (uuid),
-  level (u16).
-- `SelectCharacter`: character_id (uuid).
-- `ContentManifest`: content_revision (uuid), asset_count (u32),
-  manifest_hash (uuid).
-- `ZoneReady`: zone_id (uuid), content_revision (uuid).
-- `ProtocolError`: code (u16), detail (string).
+- `ClientHello`: version (`ProtocolVersion`), schema_hash (`hash32`),
+  client_version (`string`), content_revision (`uuid`), capabilities (`u64`).
+- `ServerHello`: session_token (`uuid`), tick_rate (`u16`), snapshot_rate
+  (`u16`), content_manifest_hash (`hash32`), server_tick (`u64`),
+  capabilities (`u64`).
+- `Authenticate`: username (`string`), password (`string`), client_nonce
+  (`uuid`).
+- `AuthResult`: account_id (`uuid`), characters
+  (`array<CharacterSummary, 8>`), error_code (`u16`).
+- `CharacterSummary` (a `struct`, embedded by value): character_id (`uuid`),
+  name (`string`), class_id (`uuid`), level (`u16`).
+- `SelectCharacter`: character_id (`uuid`).
+- `ContentManifest`: content_revision (`uuid`), asset_count (`u32`),
+  manifest_hash (`hash32`).
+- `ZoneReady`: zone_id (`uuid`), content_revision (`uuid`).
+- `ProtocolError`: code (`u16`), detail (`string`).
 
-No password is ever logged. TLS is assumed to protect the transport.
+`hash32` is a 32-byte SHA-256 identity and maps to `ContentHash`; it is not a
+`uuid`.  No password is ever logged. TLS is assumed to protect the transport.
+
+### Generated code contracts consumed here
+
+- Exceptions live in `CryBits.Protocol.Errors`
+  (`ProtocolDecodeException`, `ProtocolEncodeException`, `ProtocolDecodeError`,
+  `ProtocolDecodeErrorCode`). Messages and structs live in
+  `CryBits.Protocol.Messages`.
+- `MessageRegistry.TryRead(ushort id, ReadOnlySpan<byte> payload, out object?
+  message, out ProtocolDecodeError error)` never throws for a known id with a
+  malformed payload or for an unknown id; use it in the handshake and framing
+  paths. The three-argument overload still throws.
+- `MessageChannels.Of(ushort id)` returns the schema-declared channel as a
+  `MessageChannel?` (`Control`, `Commands`, `Bulk`, `Snapshots`), or
+  `null` for an unknown id. `TryGet` is available when no allocation is wanted.
+- Structs are written by value with `WriteTo` and read with `ReadFrom` (a
+  standalone payload) or the generated internal `ReadFromCore` (an embedded
+  payload cursor).
 
 ## Versioning
 
