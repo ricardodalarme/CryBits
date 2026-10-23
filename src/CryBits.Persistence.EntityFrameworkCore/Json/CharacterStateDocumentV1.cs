@@ -1,0 +1,95 @@
+namespace CryBits.Persistence.EntityFrameworkCore.Json;
+
+/// <summary>
+/// The version 1 durable character document.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This DTO is the storage format, not the engine model: it exists so a future schema can migrate an
+/// older document without touching <see cref="Models.CharacterState"/>. Every enum is stored as its
+/// stable name, never as a number, so reordering an engine enum can never corrupt a saved character.
+/// </para>
+/// <para>
+/// The document is serialized by a source-generated <see cref="CharacterStateJsonContext"/>; no
+/// reflection-based serializer runs at runtime.
+/// </para>
+/// </remarks>
+/// <param name="SchemaVersion">The durable document schema version.</param>
+/// <param name="Zone">The zone identity.</param>
+/// <param name="Map">The map identity.</param>
+/// <param name="TileX">The tile X coordinate.</param>
+/// <param name="TileY">The tile Y coordinate.</param>
+/// <param name="WorldX">The world X position in sub-tile units.</param>
+/// <param name="WorldY">The world Y position in sub-tile units.</param>
+/// <param name="Facing">The stable <see cref="Core.Math.Direction"/> name.</param>
+/// <param name="ClassId">The class identity.</param>
+/// <param name="DisplayName">The character display name.</param>
+/// <param name="Level">The character level.</param>
+/// <param name="Experience">The accumulated experience.</param>
+/// <param name="StatPoints">The unspent attribute points.</param>
+/// <param name="AllocatedStats">The spent attribute points.</param>
+/// <param name="Vitals">The current and maximum hit and magic points.</param>
+/// <param name="Inventory">The inventory slots.</param>
+/// <param name="Equipment">The equipment slots.</param>
+/// <param name="Hotbar">The hotbar bindings.</param>
+/// <param name="PartyId">The durable party, or <see langword="null"/>.</param>
+/// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
+/// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
+internal sealed record CharacterStateDocumentV1(
+    int SchemaVersion,
+    Guid Zone,
+    Guid Map,
+    int TileX,
+    int TileY,
+    int WorldX,
+    int WorldY,
+    string Facing,
+    Guid ClassId,
+    string DisplayName,
+    int Level,
+    long Experience,
+    int StatPoints,
+    StatDocument AllocatedStats,
+    VitalsDocument Vitals,
+    InventorySlotDocument[] Inventory,
+    EquipmentSlotDocument[] Equipment,
+    HotbarSlotDocument[] Hotbar,
+    Guid? PartyId,
+    long PlayedTicks,
+    DateTimeOffset LastSeenAt);
+
+/// <summary>The storage shape of a stat block.</summary>
+/// <param name="Strength">Physical power.</param>
+/// <param name="Endurance">Physical resilience.</param>
+/// <param name="Intelligence">Magical power and knowledge.</param>
+/// <param name="Agility">Speed and precision.</param>
+/// <param name="Will">Mental resilience and magical defense.</param>
+internal sealed record StatDocument(
+    int Strength,
+    int Endurance,
+    int Intelligence,
+    int Agility,
+    int Will);
+
+/// <summary>The storage shape of a hit and magic point pool.</summary>
+/// <param name="Hp">Current hit points.</param>
+/// <param name="Mp">Current magic points.</param>
+/// <param name="MaxHp">Maximum hit points.</param>
+/// <param name="MaxMp">Maximum magic points.</param>
+internal sealed record VitalsDocument(int Hp, int Mp, int MaxHp, int MaxMp);
+
+/// <summary>The storage shape of one inventory slot.</summary>
+/// <param name="Slot">The zero-based slot index.</param>
+/// <param name="Item">The item identity, or the empty identity.</param>
+/// <param name="Amount">The stack size.</param>
+internal sealed record InventorySlotDocument(int Slot, Guid Item, int Amount);
+
+/// <summary>The storage shape of one equipment slot.</summary>
+/// <param name="Slot">The stable <see cref="Content.Definitions.EquipmentSlot"/> name.</param>
+/// <param name="Item">The equipped item identity, or the empty identity.</param>
+internal sealed record EquipmentSlotDocument(string Slot, Guid Item);
+
+/// <summary>The storage shape of one hotbar binding.</summary>
+/// <param name="Slot">The zero-based hotbar slot index.</param>
+/// <param name="Item">The bound item identity, or the empty identity.</param>
+internal sealed record HotbarSlotDocument(int Slot, Guid Item);

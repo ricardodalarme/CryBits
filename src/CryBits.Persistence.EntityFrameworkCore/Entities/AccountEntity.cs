@@ -1,0 +1,41 @@
+namespace CryBits.Persistence.EntityFrameworkCore.Entities;
+
+/// <summary>
+/// The stored shape of an <see cref="Models.AccountRecord"/>.
+/// </summary>
+/// <remarks>
+/// Entity classes are mutable because the provider materializes them. They never leave this assembly:
+/// repositories map them to and from the immutable durable records.
+/// </remarks>
+public sealed class AccountEntity
+{
+    /// <summary>The account identity.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>The unique normalized username used for lookups.</summary>
+    public string UsernameNormalized { get; set; } = string.Empty;
+
+    /// <summary>The username spelling shown to the player.</summary>
+    public string UsernameDisplay { get; set; } = string.Empty;
+
+    /// <summary>The password hash in the format named by <see cref="PasswordScheme"/>.</summary>
+    public string PasswordHash { get; set; } = string.Empty;
+
+    /// <summary>The stable name of the password hashing scheme.</summary>
+    public string PasswordScheme { get; set; } = string.Empty;
+
+    /// <summary>The provider-defined access level flags.</summary>
+    public short Access { get; set; }
+
+    /// <summary>The provider-defined account status flags.</summary>
+    public short Status { get; set; }
+
+    /// <summary>The optimistic concurrency token.</summary>
+    public long Version { get; set; }
+
+    /// <summary>When the account was created.</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When the account was last changed.</summary>
+    public DateTimeOffset UpdatedAt { get; set; }
+}

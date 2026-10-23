@@ -1,0 +1,246 @@
+using CryBits.Persistence.EntityFrameworkCore.Entities;
+using CryBits.Persistence.Outbox;
+using Microsoft.EntityFrameworkCore;
+
+namespace CryBits.Persistence.EntityFrameworkCore.Model;
+
+/// <summary>
+/// Builds the shared durable relational model for both providers.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The two providers differ only in column types (<c>jsonb</c> versus <c>TEXT</c>), so a single model
+/// definition keyed by <see cref="PersistenceProvider"/> keeps the migrations honest: a column added
+/// once is added for both providers.
+/// </para>
+/// <para>
+/// The model deliberately stores no navigation from characters to their state document. The document is
+/// one JSON column owned by the character row.
+/// </para>
+/// </remarks>
+internal static class CryBitsModel
+{
+    /// <summary>The PostgreSQL advisory lock key used while migrating.</summary>
+    internal const long MigrationLockKey = 0x43727942_4D696772; // "CryBMigr"
+
+    /// <summary>Applies every entity configuration to the model.</summary>
+    /// <param name="modelBuilder">The model being built.</param>
+    /// <param name="provider">The provider that will execute the model.</param>
+    public static void Configure(ModelBuilder modelBuilder, PersistenceProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        var types = new ColumnTypes(provider);
+        ConfigureAccounts(modelBuilder, types);
+        ConfigureCharacters(modelBuilder, types);
+        ConfigureParties(modelBuilder);
+        ConfigureContentRevisions(modelBuilder, types);
+        ConfigureOutbox(modelBuilder, types);
+    }
+
+    private static void ConfigureAccounts(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<AccountEntity>();
+        entity.ToTable("accounts", table =>
+        {
+            table.HasCheckConstraint("ck_accounts_version", "\"Version\" >= 0");
+            table.HasCheckConstraint(
+                "ck_accounts_username_normalized",
+                "length(\"UsernameNormalized\") > 0");
+        });
+
+        entity.HasKey(account => account.Id).HasName("pk_accounts");
+        entity.Property(account => account.Id).ValueGeneratedNever();
+        entity.Property(account => account.UsernameNormalized).HasMaxLength(64).IsRequired();
+        entity.Property(account => account.UsernameDisplay).HasMaxLength(64).IsRequired();
+        entity.Property(account => account.PasswordHash).HasMaxLength(256).IsRequired();
+        entity.Property(account => account.PasswordScheme).HasMaxLength(64).IsRequired();
+        entity.Property(account => account.Access);
+        entity.Property(account => account.Status);
+        entity.Property(account => account.Version).IsConcurrencyToken();
+        entity.Property(account => account.CreatedAt).HasColumnType(types.Timestamp);
+        entity.Property(account => account.UpdatedAt).HasColumnType(types.Timestamp);
+
+        entity.HasIndex(account => account.UsernameNormalized)
+            .IsUnique()
+            .HasDatabaseName("ux_accounts_username_normalized");
+    }
+
+    private static void ConfigureCharacters(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<CharacterEntity>();
+        entity.ToTable("characters", table =>
+        {
+            table.HasCheckConstraint("ck_characters_version", "\"Version\" >= 0");
+            table.HasCheckConstraint("ck_characters_state_schema_version", "\"StateSchemaVersion\" >= 1");
+            table.HasCheckConstraint("ck_characters_name_normalized", "length(\"NameNormalized\") > 0");
+        });
+
+        entity.HasKey(character => character.Id).HasName("pk_characters");
+        entity.Property(character => character.Id).ValueGeneratedNever();
+        entity.Property(character => character.NameNormalized).HasMaxLength(64).IsRequired();
+        entity.Property(character => character.NameDisplay).HasMaxLength(64).IsRequired();
+        entity.Property(character => character.ClassId);
+        entity.Property(character => character.StateJson).HasColumnType(types.Json).IsRequired();
+        entity.Property(character => character.StateSchemaVersion);
+        entity.Property(character => character.ContentRevision);
+        entity.Property(character => character.Version).IsConcurrencyToken();
+        entity.Property(character => character.CreatedAt).HasColumnType(types.Timestamp);
+        entity.Property(character => character.UpdatedAt).HasColumnType(types.Timestamp);
+        entity.Property(character => character.LastSeenAt).HasColumnType(types.Timestamp);
+
+        entity.HasIndex(character => character.NameNormalized)
+            .IsUnique()
+            .HasDatabaseName("ux_characters_name_normalized");
+        entity.HasIndex(character => character.AccountId)
+            .HasDatabaseName("ix_characters_account_id");
+
+        entity.HasOne<AccountEntity>()
+            .WithMany()
+            .HasForeignKey(character => character.AccountId)
+            .HasConstraintName("fk_characters_accounts")
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigureParties(ModelBuilder modelBuilder)
+    {
+        var party = modelBuilder.Entity<PartyEntity>();
+        party.ToTable("parties", table =>
+        {
+            table.HasCheckConstraint("ck_parties_version", "\"Version\" >= 0");
+        });
+
+        party.HasKey(value => value.Id).HasName("pk_parties");
+        party.Property(value => value.Id).ValueGeneratedNever();
+        party.Property(value => value.Version).IsConcurrencyToken();
+        party.HasOne(value => value.LeaderCharacter)
+            .WithMany()
+            .HasForeignKey(value => value.LeaderCharacterId)
+            .HasConstraintName("fk_parties_leader_character")
+            .OnDelete(DeleteBehavior.Restrict);
+        party.HasIndex(value => value.LeaderCharacterId)
+            .HasDatabaseName("ix_parties_leader_character_id");
+
+        var member = modelBuilder.Entity<PartyMemberEntity>();
+        member.ToTable("party_members");
+        member.HasKey(value => new { value.PartyId, value.CharacterId }).HasName("pk_party_members");
+        member.Property(value => value.PartyId).ValueGeneratedNever();
+        member.Property(value => value.CharacterId).ValueGeneratedNever();
+        member.HasOne(value => value.Party)
+            .WithMany(value => value.Members)
+            .HasForeignKey(value => value.PartyId)
+            .HasConstraintName("fk_party_members_parties")
+            .OnDelete(DeleteBehavior.Cascade);
+        member.HasOne(value => value.Character)
+            .WithMany()
+            .HasForeignKey(value => value.CharacterId)
+            .HasConstraintName("fk_party_members_characters")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        member.HasIndex(value => value.CharacterId)
+            .IsUnique()
+            .HasDatabaseName("ux_party_members_character_id");
+        member.HasIndex(value => value.PartyId)
+            .HasDatabaseName("ix_party_members_party_id");
+    }
+
+    private static void ConfigureContentRevisions(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<ContentRevisionEntity>();
+        entity.ToTable("content_revisions", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_content_revisions_status",
+                "\"Status\" IN ('Draft', 'Validated', 'Published', 'Live', 'Archived')");
+            table.HasCheckConstraint(
+                "ck_content_revisions_draft_has_no_promotion",
+                "\"Status\" <> 'Draft' OR \"PromotedAt\" IS NULL");
+            table.HasCheckConstraint(
+                "ck_content_revisions_live_has_promotion",
+                "\"Status\" <> 'Live' OR \"PromotedAt\" IS NOT NULL");
+            table.HasCheckConstraint(
+                "ck_content_revisions_parent_not_self",
+                "\"ParentId\" IS NULL OR \"ParentId\" <> \"Id\"");
+            table.HasCheckConstraint(
+                "ck_content_revisions_schema_hash",
+                "length(\"SchemaHash\") = 64");
+            table.HasCheckConstraint(
+                "ck_content_revisions_manifest_hash",
+                "length(\"ManifestHash\") = 64");
+        });
+
+        entity.HasKey(revision => revision.Id).HasName("pk_content_revisions");
+        entity.Property(revision => revision.Id).ValueGeneratedNever();
+        entity.Property(revision => revision.Status).HasMaxLength(32).IsRequired();
+        entity.Property(revision => revision.SchemaHash).HasMaxLength(64).IsRequired();
+        entity.Property(revision => revision.ManifestHash).HasMaxLength(64).IsRequired();
+        entity.Property(revision => revision.BundleUri).HasMaxLength(512).IsRequired();
+        entity.Property(revision => revision.CreatedAt).HasColumnType(types.Timestamp);
+        entity.Property(revision => revision.PromotedAt).HasColumnType(types.Timestamp);
+
+        entity.HasOne(revision => revision.Parent)
+            .WithMany()
+            .HasForeignKey(revision => revision.ParentId)
+            .HasConstraintName("fk_content_revisions_parent")
+            .OnDelete(DeleteBehavior.Restrict);
+        entity.HasIndex(revision => revision.ParentId)
+            .HasDatabaseName("ix_content_revisions_parent_id");
+
+        entity.HasIndex(revision => revision.Status)
+            .HasDatabaseName("ix_content_revisions_status");
+        entity.HasIndex(revision => revision.CreatedAt)
+            .HasDatabaseName("ix_content_revisions_created_at");
+        entity.HasIndex(revision => revision.Status)
+            .IsUnique()
+            .HasFilter("\"Status\" = 'Live'")
+            .HasDatabaseName("ux_content_revisions_live");
+    }
+
+    private static void ConfigureOutbox(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<OutboxMessageEntity>();
+        entity.ToTable("outbox_messages", table =>
+        {
+            table.HasCheckConstraint("ck_outbox_messages_attempts", "\"Attempts\" >= 0");
+            table.HasCheckConstraint(
+                "ck_outbox_messages_attempts_max",
+                $"\"Attempts\" <= {OutboxMessage.MaxAttempts}");
+        });
+
+        entity.HasKey(message => message.Id).HasName("pk_outbox_messages");
+        entity.Property(message => message.Id).ValueGeneratedNever();
+        entity.Property(message => message.Type).HasMaxLength(128).IsRequired();
+        entity.Property(message => message.PayloadJson).HasColumnType(types.Json).IsRequired();
+        entity.Property(message => message.OccurredAt).HasColumnType(types.Timestamp);
+        entity.Property(message => message.ProcessedAt).HasColumnType(types.Timestamp);
+        entity.Property(message => message.NextAttemptAt).HasColumnType(types.Timestamp);
+        entity.Property(message => message.LastError).HasMaxLength(2048);
+        entity.Property(message => message.DeadLetteredAt).HasColumnType(types.Timestamp);
+
+        entity.HasIndex(message => new
+        {
+            message.ProcessedAt,
+            message.DeadLetteredAt,
+            message.NextAttemptAt,
+            message.OccurredAt,
+            message.Id,
+        })
+            .HasDatabaseName("ix_outbox_messages_pending");
+    }
+
+    /// <summary>The provider-specific column types of the shared model.</summary>
+    private readonly record struct ColumnTypes(PersistenceProvider Provider)
+    {
+        /// <summary>The UTC timestamp column type.</summary>
+        public string Timestamp => UtcTimestamp(Provider);
+
+        /// <summary>The opaque JSON document column type.</summary>
+        public string Json => Provider == PersistenceProvider.Postgres ? "jsonb" : "TEXT";
+
+        /// <summary>Returns the UTC timestamp column type of a provider.</summary>
+        /// <param name="provider">The provider.</param>
+        /// <returns><c>timestamptz</c> on PostgreSQL, integer UTC ticks on SQLite.</returns>
+        public static string UtcTimestamp(PersistenceProvider provider) =>
+            provider == PersistenceProvider.Postgres ? "timestamptz" : "INTEGER";
+    }
+}
