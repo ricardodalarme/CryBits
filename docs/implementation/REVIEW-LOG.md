@@ -15,7 +15,13 @@ is [`STATUS.md`](STATUS.md).
 | W5-E | 3 + remediation | 940 | `@oracle` | FAIL | Receive-window overshoot, reliable-ordered wedge, unbounded reassembly, metric/draw-order/close-reason gaps. Remediation in flight. |
 | W5-B | 4 + remediation | 920 | `@oracle` | FAIL | Duplicate enum labels, invalid C# names, namespace collisions, structured array support, hash32, merged schema hash, channel table, decode contract. Combined schema/generator remediation in flight. |
 | W6-A | 3 + remediation | 974 | `@oracle` | FAIL | Party leader invariant, account/party concurrency, password redaction, outbox retry state, content activation, version ownership. Remediation in flight. |
-| W2-C | 1 | 1056 | `@oracle` | review in flight | Immutable content snapshot. |
+| W2-C | 2 | 1056 | `@oracle` | PASS WITH WARNINGS → PASS | Empty-revision guard, singleton catalog sharing, and WithRevision idempotence merged at `b0859eba`. |
+| W6-A | 5 | 1018 | `@oracle` | FAIL → PASS | Party leader revalidation, version ownership, password redaction, outbox retry state, single-Live activation, JSON round-trip, and structural equality merged after the focused re-review. |
+| W2-D | 2 | 1211 | `@oracle` | review in flight | Content validation rules. |
+| W2-E | 3 | 1204 | `@oracle` | review in flight | Deterministic content bundles. |
+| W5-E | 4 | 970 | `@oracle` | re-review in flight | Loopback window/reassembly hardening. |
+| W3-B | 4 | 1247 | `@oracle` | re-review in flight | Structured command validation. |
+| W4-A | 4 | 1237 | `@oracle` | re-review in flight | Destroyed-slot isolation and ECS mutation gateway. |
 
 ## Review standards
 
