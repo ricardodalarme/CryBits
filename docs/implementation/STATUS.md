@@ -1,0 +1,108 @@
+# Implementation Status
+
+> Live ledger. Updated only on `main` after a work package is integrated.
+> Last updated: 2026-10-23.
+
+## Legend
+
+| Status | Meaning |
+|---|---|
+| `MERGED` | On `main`, gated, reviewed. |
+| `READY` | Dependencies merged; can start now. |
+| `IN_PROGRESS` | A lane is active. |
+| `REVIEW` | Lane complete; review or integration pending. |
+| `BLOCKED` | Waiting on a dependency. |
+| `TODO` | Not started, dependencies not yet satisfied. |
+| `CANCELLED` | Intentionally dropped (record why). |
+
+## Wave 1 — Foundations
+
+| ID | Status | Owner / lane | Evidence |
+|---|---|---|---|
+| W0-1 | `MERGED` | orchestrator | `6bf15334` |
+| W0-2 | `MERGED` | orchestrator | `f3c40be4`; legacy build green |
+| W0-3 | `MERGED` | orchestrator | artifacts output; strict target props |
+| W0-4 | `MERGED` | orchestrator | `eng/lane-*.sh`, `eng/gates.sh` |
+| W0-5 | `MERGED` | orchestrator | `.github/workflows/build.yml` matrix |
+| W0-6 | `MERGED` | orchestrator | this directory |
+| W1-A | `READY` | — | — |
+| W1-B | `BLOCKED` | — | waits on W1-A |
+| W1-C | `BLOCKED` | — | waits on W1-B |
+
+## Full ledger
+
+| ID | Status | Depends | Notes |
+|---|---|---|---|
+| W1-A | `READY` | W0-3 | Core identity, math, time. |
+| W1-B | `BLOCKED` | W1-A | Core determinism, collections, results, hashing, diagnostics. |
+| W1-C | `BLOCKED` | W1-B | Oracle gate. |
+| W2-A | `BLOCKED` | W1-B | Definition model. |
+| W2-B | `BLOCKED` | W1-B | Map/chunk model. |
+| W2-C | `BLOCKED` | W2-A, W2-B | Catalogs/snapshot. |
+| W2-D | `BLOCKED` | W2-C | Validation. |
+| W2-E | `BLOCKED` | W2-C | Bundle format. |
+| W2-F | `BLOCKED` | W2-E | Compiler. |
+| W2-G | `BLOCKED` | W2-F | Workspace. |
+| W2-H | `BLOCKED` | W2-G | Store/service. |
+| W2-I | `BLOCKED` | W2-H | Client/CLI. |
+| W3-A | `BLOCKED` | W1-B, W2-A | Component schema. |
+| W3-B | `BLOCKED` | W3-A | Commands/events/snapshots. |
+| W3-C | `BLOCKED` | W3-B, W2-B | Movement kernel. |
+| W3-D | `BLOCKED` | W3-C | Pathfinding. |
+| W3-E | `BLOCKED` | W3-D | Movement tests. |
+| W4-A | `BLOCKED` | W3-A | Entity table. |
+| W4-B | `BLOCKED` | W4-A | Component columns/writers. |
+| W4-C | `BLOCKED` | W4-B | Queries/change sets. |
+| W4-D | `BLOCKED` | W4-C | Zones/spatial/journal. |
+| W4-E | `BLOCKED` | W4-D | System graph. |
+| W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
+| W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
+| W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
+| W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
+| W4-J | `BLOCKED` | W4-H, W4-I | Party/trade/presence/handoff. |
+| W4-K | `BLOCKED` | W4-J | Character snapshots. |
+| W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
+| W5-A | `BLOCKED` | W1-B | Schema parser. |
+| W5-B | `BLOCKED` | W5-A | Roslyn generator. |
+| W5-C | `BLOCKED` | W5-B | Framing/handshake. |
+| W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
+| W5-E | `BLOCKED` | W1-B | Transport interfaces/loopback. |
+| W5-F | `BLOCKED` | W5-E | QUIC transport. |
+| W5-G | `BLOCKED` | W5-F | Protocol tests. |
+| W6-A | `BLOCKED` | W1-B, W2-A | Durable models/contracts. |
+| W6-B | `BLOCKED` | W6-A | EF Core model/providers. |
+| W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
+| W6-D | `BLOCKED` | W6-C | Durability tests. |
+| W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host. |
+| W7-B | `BLOCKED` | W7-A | Session actors. |
+| W7-C | `BLOCKED` | W7-B, W6-C | Auth/characters. |
+| W7-D | `BLOCKED` | W7-C | Tick/ingress. |
+| W7-E | `BLOCKED` | W7-D, W4-D | Interest. |
+| W7-F | `BLOCKED` | W7-E, W5-D | Replication/keyframes. |
+| W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
+| W7-H | `BLOCKED` | W7-G | Persistence integration. |
+| W7-I | `BLOCKED` | W7-H | Admin/observability. |
+| W7-J | `BLOCKED` | W7-I | Multi-client integration. |
+| W8-A | `BLOCKED` | W3-B | Presentation/replica. |
+| W8-B | `BLOCKED` | W8-A, W5-C | Client runtime/cache. |
+| W8-C | `BLOCKED` | W8-B, W3-C | Prediction/reconciliation. |
+| W8-D | `BLOCKED` | W8-A | Rendering abstraction. |
+| W8-E | `BLOCKED` | W8-D | MonoGame backend. |
+| W8-F | `BLOCKED` | W8-B | Audio/input. |
+| W8-G | `BLOCKED` | W8-C, W8-D | Avalonia UI. |
+| W8-H | `BLOCKED` | W8-G, W7-A | Client/offline hosts. |
+| W8-I | `BLOCKED` | W8-H | Headless UI tests. |
+| W9-A | `BLOCKED` | W2-G | Editor shell. |
+| W9-B | `BLOCKED` | W9-A, W2-B | Map editor/Skia. |
+| W9-C | `BLOCKED` | W9-A, W2-A | Definition/tileset editors. |
+| W9-D | `BLOCKED` | W9-A, W8-G | HUD/theme editors. |
+| W9-E | `BLOCKED` | W9-C | Localization/validation. |
+| W9-F | `BLOCKED` | W9-E, W2-H | Publish UI. |
+| W9-G | `BLOCKED` | W9-F | Editor verification. |
+| W10-A | `BLOCKED` | W1-A | Architecture tests. |
+| W10-B | `BLOCKED` | W4-L | Determinism CI. |
+| W10-C | `BLOCKED` | W5-G, W7-J | Fault injection. |
+| W10-D | `BLOCKED` | W4-L, W7-F | Benchmarks. |
+| W10-E | `BLOCKED` | W7-J, W8-I, W9-G | Parity matrix. |
+| W10-F | `BLOCKED` | W10-E | Legacy removal. |
+| W10-G | `BLOCKED` | W10-F | Release pipeline. |
