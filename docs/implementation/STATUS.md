@@ -40,21 +40,21 @@
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
-| W2-D | `IN_PROGRESS` | W2-C | `feat/w2-d-content-validation`; validation rules. |
-| W2-E | `IN_PROGRESS` | W2-C | `feat/w2-e-content-bundle`; deterministic bundle. |
+| W2-D | `REVIEW` | W2-C | Oracle FAIL; palette/animation remediation in flight. |
+| W2-E | `REVIEW` | W2-C | Oracle PASS WITH WARNINGS; byte-format hardening in flight. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
-| W3-B | `REVIEW` | W3-A | Oracle PASS WITH WARNINGS; structured command-validation hardening in flight. |
-| W3-C | `BLOCKED` | W3-B, W2-B | Movement kernel. |
-| W3-D | `BLOCKED` | W3-C | Pathfinding. |
+| W3-B | `MERGED` | W3-A | `9acce69e`; commands/events/snapshot contracts. |
+| W3-C | `IN_PROGRESS` | W3-B, W2-B | `feat/w3-c-movement`; deterministic movement kernel. |
+| W3-D | `IN_PROGRESS` | W3-C | Same lane; deterministic A* pathfinding. |
 | W3-E | `BLOCKED` | W3-D | Movement tests. |
-| W4-A | `REVIEW` | W3-A | Oracle FAIL; destroyed-slot/gateway hardening in flight. |
+| W4-A | `MERGED` | W3-A | `3c9ac485`; ECS entity table/columns/queries. |
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
-| W4-D | `BLOCKED` | W4-C | Zones/spatial/journal. |
+| W4-D | `IN_PROGRESS` | W4-C | `feat/w4-d-zone-spatial-journal`; zones/spatial/journal. |
 | W4-E | `BLOCKED` | W4-D | System graph. |
 | W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
@@ -64,10 +64,10 @@
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
-| W5-B | `REVIEW` | W5-A | Final generator hardening for duplicate wire ids and name gaps in flight. |
+| W5-B | `REVIEW` | W5-A | Final re-review in flight; duplicate-id/name/codec hardening applied. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
-| W5-E | `IN_PROGRESS` | W1-B | Oracle FAIL; loopback window/reassembly remediation in flight. |
+| W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |

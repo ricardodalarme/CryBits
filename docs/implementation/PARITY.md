@@ -8,14 +8,14 @@ its target packages and current status.
 |---|---|---|---|
 | Classes, items, NPCs, shops, tilesets | `CryBits.Definitions` | W2-A | Review |
 | Map/chunk model and collision | `CryBits.Persistence`, `CryBits.Client` | W2-B | In progress |
-| Content bundle and compiler | `ContentService`, JSON loaders | W2-E, W2-F | Blocked on W2-C |
+| Content bundle and compiler | `ContentService`, JSON loaders | W2-E, W2-F | W2-E in review |
 | Content workspace and service | Editor live content | W2-G, W2-H, W2-I | Blocked |
-| Content validation | scattered editor checks | W2-D | Blocked on W2-C |
+| Content validation | scattered editor checks | W2-D | In review |
 | Component/command/event contracts | `CryBits.Protocol`, `CryBits.Simulation` | W3-A, W3-B | W3-A in progress |
-| Movement kernel | `MovementSystem` | W3-C | Blocked |
-| Pathfinding | `Pathfinder` | W3-D | Blocked |
+| Movement kernel | `MovementSystem` | W3-C | In progress |
+| Pathfinding | `Pathfinder` | W3-D | In progress |
 | ECS entity/component storage | `EntityRegistry`, `World` | W4-A..C | Blocked on W3-A |
-| Zone/spatial/replication journal | `ChunkGrid`, `InterestManager` | W4-D | Blocked |
+| Zone/spatial/replication journal | `ChunkGrid`, `InterestManager` | W4-D | In progress |
 | System scheduling | `HostPipelineBuilder` list | W4-E | Blocked |
 | Command/event buffers | `WorldEvents`, intents | W4-F | Blocked |
 | Combat, vitals, death, XP | `Simulation/Systems` | W4-G | Blocked |
@@ -30,7 +30,7 @@ its target packages and current status.
 | Transport abstraction/loopback | `CryBits.Transport` | W5-E | In progress |
 | QUIC transport | LiteNetLib | W5-F | Blocked on W5-E |
 | Durable models/contracts | linq2db entities | W6-A | In progress |
-| EF Core providers/migrations | `CheckExistence` | W6-B | Blocked on W6-A |
+| EF Core providers/migrations | `CheckExistence` | W6-B | In progress |
 | Server composition/host | `Host`, `Server` | W7-A | Blocked |
 | Sessions/auth/characters | static host services | W7-B, W7-C | Blocked |
 | Tick/ingress | `WorldHost.Tick` | W7-D | Blocked |
