@@ -59,5 +59,46 @@ public sealed class OutboxMessageTests
         Assert.Throws<ArgumentException>(() => TestData.Outbox(type: " "));
         Assert.Throws<ArgumentException>(() => TestData.Outbox() with { PayloadJson = "" });
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Outbox() with { Attempts = -1 });
+        Assert.Throws<ArgumentException>(() => TestData.Outbox() with { LastError = " " });
+    }
+
+    /// <summary>A failed attempt on a processed message is a programming error, never silent.</summary>
+    [Fact]
+    public void Record_failed_attempt_on_processed_message_throws()
+    {
+        var processed = TestData.Outbox().MarkProcessed(TestData.Updated);
+
+        Assert.Throws<InvalidOperationException>(() => processed.RecordFailedAttempt());
+        Assert.Throws<InvalidOperationException>(() => processed.RecordFailedAttempt(TestData.Updated));
+        Assert.Equal(0, processed.Attempts);
+    }
+
+    /// <summary>Retry metadata is durable and poison state is terminal.</summary>
+    [Fact]
+    public void Retry_metadata_and_dead_letter_state_are_durable()
+    {
+        var message = TestData.Outbox();
+
+        var retried = message.RecordFailedAttempt(
+            TestData.Updated,
+            TestData.Updated.AddMinutes(1),
+            "broker offline");
+
+        Assert.Equal(1, retried.Attempts);
+        Assert.Equal(TestData.Updated.AddMinutes(1), retried.NextAttemptAt);
+        Assert.Equal("broker offline", retried.LastError);
+        Assert.False(retried.IsDeadLettered);
+
+        var dead = retried;
+        for (var attempt = 2; attempt <= OutboxMessage.MaxAttempts; attempt++)
+        {
+            dead = dead.RecordFailedAttempt(TestData.Updated, null, "still offline");
+        }
+
+        Assert.Equal(OutboxMessage.MaxAttempts, dead.Attempts);
+        Assert.True(dead.IsDeadLettered);
+        Assert.Equal(TestData.Updated, dead.DeadLetteredAt);
+        Assert.Null(dead.NextAttemptAt);
+        Assert.Throws<InvalidOperationException>(() => dead.RecordFailedAttempt(TestData.Updated));
     }
 }

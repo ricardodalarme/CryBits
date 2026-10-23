@@ -18,8 +18,23 @@ public sealed class AccountRecordTests
         Assert.Equal("bcrypt", account.PasswordScheme);
         Assert.Equal(1, account.Access);
         Assert.Equal(1, account.Status);
+        Assert.Equal(0, account.Version);
         Assert.Equal(TestData.Created, account.CreatedAt);
         Assert.Equal(TestData.Created, account.UpdatedAt);
+    }
+
+    /// <summary>Credential material never appears in the record text.</summary>
+    [Fact]
+    public void To_string_redacts_credentials()
+    {
+        var account = TestData.Account();
+
+        var text = account.ToString();
+
+        Assert.DoesNotContain("hash:alice", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("bcrypt", text, StringComparison.Ordinal);
+        Assert.Contains("alice", text, StringComparison.Ordinal);
+        Assert.Contains("Version = 0", text, StringComparison.Ordinal);
     }
 
     /// <summary>A <c>with</c> expression produces a new value and leaves the original untouched.</summary>
@@ -45,6 +60,8 @@ public sealed class AccountRecordTests
         Assert.Throws<ArgumentException>(() => TestData.Account(usernameNormalized: "alice", usernameDisplay: " "));
         Assert.Throws<ArgumentException>(() => TestData.Account() with { PasswordHash = "" });
         Assert.Throws<ArgumentException>(() => TestData.Account() with { PasswordScheme = "" });
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Account(version: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Account() with { Version = -1 });
     }
 
     /// <summary>Accounts compare by durable value, not by reference.</summary>

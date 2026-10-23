@@ -124,10 +124,13 @@ public sealed class CharacterRepositoryTests
         await repository.CreateAsync(second, TestContext.Current.CancellationToken);
 
         var renamed = await repository.UpdateAsync(
-            second.WithState(second.State, TestData.Revision, TestData.Updated, null) with
+            second.WithState(
+                second.State with { DisplayName = first.NameDisplay },
+                TestData.Revision,
+                TestData.Updated,
+                null) with
             {
                 NameNormalized = first.NameNormalized,
-                NameDisplay = first.NameDisplay,
             },
             second.Version, TestContext.Current.CancellationToken);
 
@@ -195,5 +198,59 @@ public sealed class CharacterRepositoryTests
         var reuse = await repository.CreateAsync(
             TestData.Character(id: TestData.OtherCharacterId, nameDisplay: "Aria Again"), TestContext.Current.CancellationToken);
         Assert.True(reuse.IsSuccess);
+    }
+
+    /// <summary>The repository owns the version increment; a mismatched record version is rejected.</summary>
+    [Fact]
+    public async Task Inconsistent_or_negative_version_is_invalid_state()
+    {
+        var repository = new InMemoryCharacterRepository();
+        var character = TestData.Character();
+        await repository.CreateAsync(character, TestContext.Current.CancellationToken);
+
+        var inconsistent = await repository.UpdateAsync(character with { Version = 1 }, 0, TestContext.Current.CancellationToken);
+        var negative = await repository.UpdateAsync(character, -1, TestContext.Current.CancellationToken);
+
+        Assert.Equal(PersistenceErrors.InvalidState, inconsistent.Error.Code);
+        Assert.Equal(PersistenceErrors.InvalidState, negative.Error.Code);
+        Assert.Equal(0, (await repository.GetAsync(TestData.CharacterId, TestContext.Current.CancellationToken)).Value.Version);
+    }
+
+    /// <summary>The stored record is the only source of the next version.</summary>
+    [Fact]
+    public async Task Repeated_updates_advance_the_repository_version()
+    {
+        var repository = new InMemoryCharacterRepository();
+        var character = TestData.Character();
+        await repository.CreateAsync(character, TestContext.Current.CancellationToken);
+
+        for (var expected = 0; expected < 3; expected++)
+        {
+            var next = character.WithState(
+                character.State with { Level = character.State.Level + 1 },
+                TestData.Revision,
+                TestData.Updated,
+                null);
+            var updated = await repository.UpdateAsync(next, expected, TestContext.Current.CancellationToken);
+
+            Assert.True(updated.IsSuccess);
+            Assert.Equal(expected + 1, updated.Value.Version);
+            character = updated.Value;
+        }
+    }
+
+    /// <summary>A pre-cancelled token cancels every character operation before any storage work.</summary>
+    [Fact]
+    public async Task Cancelled_token_is_observed_on_every_member()
+    {
+        var repository = new InMemoryCharacterRepository();
+        var token = new CancellationToken(canceled: true);
+        var character = TestData.Character();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.GetAsync(character.Id, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.ListByAccountAsync(TestData.AccountId, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.CreateAsync(character, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.UpdateAsync(character, 0, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.DeleteAsync(character.Id, token));
     }
 }

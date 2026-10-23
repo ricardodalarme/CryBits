@@ -14,10 +14,22 @@ namespace CryBits.Persistence.Repositories;
 /// </para>
 /// <para>
 /// <see cref="UpdateAsync"/> is optimistic: the caller passes the version it read and the repository
-/// stores version + 1. A stale version returns <c>persistence.conflict</c> and leaves the stored record
-/// untouched. A duplicate <see cref="CharacterRecord.NameNormalized"/> returns
-/// <c>persistence.duplicate</c>.
+/// stores version + 1. The repository is the only owner of the increment:
+/// <see cref="CharacterRecord.WithState"/> deliberately leaves <see cref="CharacterRecord.Version"/>
+/// unchanged, so the passed record must carry the expected version. A mismatch between
+/// <see cref="CharacterRecord.Version"/> and <c>expectedVersion</c> is
+/// <c>persistence.invalid_state</c>; a stale stored version is <c>persistence.conflict</c> and leaves
+/// the stored record untouched.
 /// </para>
+/// <para>Failure matrix:</para>
+/// <list type="bullet">
+///   <item><description><c>persistence.not_found</c>: read, update, or delete of a missing character.</description></item>
+///   <item><description><c>persistence.conflict</c>: the stored version differs from <c>expectedVersion</c>.</description></item>
+///   <item><description><c>persistence.duplicate</c>: create or rename collides on the normalized name.</description></item>
+///   <item><description><c>persistence.invalid_state</c>: negative or inconsistent expected/record version, or a row/document mismatch that reached storage.</description></item>
+///   <item><description><c>persistence.unavailable</c>: storage cannot be reached.</description></item>
+///   <item><description><see cref="OperationCanceledException"/>: the supplied token is cancelled before the call completes.</description></item>
+/// </list>
 /// </remarks>
 public interface ICharacterRepository
 {
@@ -48,14 +60,18 @@ public interface ICharacterRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>Stores a new state document at the next optimistic version.</summary>
-    /// <param name="record">The record to store; its <see cref="CharacterRecord.Version"/> is ignored.</param>
+    /// <param name="record">
+    /// The record to store. Its <see cref="CharacterRecord.Version"/> must equal
+    /// <c>expectedVersion</c>; the repository is the only writer of the increment.
+    /// </param>
     /// <param name="expectedVersion">The version the caller read.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>
     /// The stored record with <see cref="CharacterRecord.Version"/> incremented,
-    /// <c>persistence.conflict</c> when the stored version differs from <paramref name="expectedVersion"/>,
-    /// <c>persistence.not_found</c> when the character does not exist, or <c>persistence.duplicate</c>
-    /// when the normalized name is already held by another character.
+    /// <c>persistence.conflict</c> when the stored version differs from <c>expectedVersion</c>,
+    /// <c>persistence.not_found</c> when the character does not exist, <c>persistence.invalid_state</c>
+    /// when the record version is inconsistent or negative, or <c>persistence.duplicate</c> when the
+    /// normalized name is already held by another character.
     /// </returns>
     Task<Result<CharacterRecord>> UpdateAsync(
         CharacterRecord record,

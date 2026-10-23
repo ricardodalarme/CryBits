@@ -81,4 +81,36 @@ public sealed class ContentRevisionRecordTests
         Assert.Equal(ContentRevisionStatus.Validated, promoted.Status);
         Assert.Equal(TestData.Updated, promoted.PromotedAt);
     }
+
+    /// <summary>Draft, live, and parent lifecycle rules are enforced at construction.</summary>
+    [Fact]
+    public void Lifecycle_metadata_is_validated()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            TestData.RevisionRecord(status: ContentRevisionStatus.Draft, promotedAt: TestData.Updated));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.RevisionRecord(status: ContentRevisionStatus.Live));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.RevisionRecord(id: TestData.Revision.Value, parentId: TestData.Revision.Value));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.RevisionRecord() with { ParentId = TestData.Revision.Value });
+    }
+
+    /// <summary>Assigning a live status without a timestamp, or a draft with one, is rejected.</summary>
+    [Fact]
+    public void Lifecycle_metadata_is_validated_through_with()
+    {
+        var draft = TestData.RevisionRecord();
+        var live = TestData.RevisionRecord(status: ContentRevisionStatus.Live, promotedAt: TestData.Updated);
+
+        Assert.Throws<ArgumentException>(() => draft with { Status = ContentRevisionStatus.Live });
+        Assert.Throws<ArgumentException>(() =>
+            live with { PromotedAt = null });
+        Assert.Throws<ArgumentException>(() =>
+            live with { Status = ContentRevisionStatus.Draft });
+
+        var promotedTogether = draft.WithPromotion(ContentRevisionStatus.Live, TestData.Updated);
+        Assert.True(promotedTogether.IsLive);
+        Assert.Equal(TestData.Updated, promotedTogether.PromotedAt);
+    }
 }

@@ -1,6 +1,8 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CryBits.Persistence.Tests.Models;
 
@@ -158,5 +160,77 @@ public sealed class CharacterStateTests
         Assert.False(state.Hotbar.IsDefault);
         Assert.Equal(InventorySlotState.Capacity, 30);
         Assert.Equal(HotbarSlotState.Capacity, 10);
+    }
+
+    /// <summary>Zone, map, level, progression counters, and vitals are bounded durable data.</summary>
+    [Fact]
+    public void Location_progression_and_vitals_are_validated()
+    {
+        var state = TestData.State();
+
+        Assert.Throws<ArgumentException>(() => state with { Zone = ZoneId.Empty });
+        Assert.Throws<ArgumentException>(() => state with { Map = MapId.Empty });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { Level = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { Experience = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { StatPoints = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { PlayedTicks = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(101, 40, 100, 50) });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(80, 51, 100, 50) });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(-1, 40, 100, 50) });
+        Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(80, 40, -1, 50) });
+        Assert.Throws<ArgumentException>(() => state with { PartyId = Guid.Empty });
+    }
+
+    /// <summary>Record equality is reference-based for the arrays; ContentEquals is structural.</summary>
+    [Fact]
+    public void Content_equality_is_structural_for_slot_arrays()
+    {
+        var first = TestData.State();
+        var second = TestData.State();
+
+        Assert.NotEqual(first, second);
+        Assert.True(first.ContentEquals(second));
+
+        var changed = second with
+        {
+            Inventory = [new InventorySlotState(0, TestData.ItemId, 6)],
+        };
+
+        Assert.False(first.ContentEquals(changed));
+        Assert.False(first.ContentEquals(null));
+    }
+
+    /// <summary>The document round-trips through System.Text.Json with the pinned enum and slot shape.</summary>
+    [Fact]
+    public void Json_round_trip_preserves_slots_enums_and_schema_version()
+    {
+        var state = TestData.State() with
+        {
+            Inventory =
+            [
+                new InventorySlotState(0, TestData.ItemId, 5),
+                new InventorySlotState(4, ContentId<ItemDefinition>.Empty, 0),
+            ],
+            Equipment = [new EquipmentSlotState(EquipmentSlot.Armor, TestData.ItemId)],
+            Hotbar = [new HotbarSlotState(2, TestData.ItemId)],
+        };
+        var options = new JsonSerializerOptions
+        {
+            Converters = { new JsonStringEnumConverter() },
+        };
+
+        var json = JsonSerializer.Serialize(state, options);
+        var restored = JsonSerializer.Deserialize<CharacterState>(json, options);
+
+        Assert.NotNull(restored);
+        Assert.True(state.ContentEquals(restored));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, restored.SchemaVersion);
+        Assert.Equal(2, restored.Inventory.Length);
+        Assert.Equal(4, restored.Inventory[1].Slot);
+        Assert.Equal(EquipmentSlot.Armor, restored.Equipment[0].Slot);
+        Assert.Equal(2, restored.Hotbar[0].Slot);
+        Assert.Contains("\"Facing\":\"Down\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"Slot\":\"Armor\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"SchemaVersion\":1", json, StringComparison.Ordinal);
     }
 }

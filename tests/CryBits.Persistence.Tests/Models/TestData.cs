@@ -65,11 +65,13 @@ internal static class TestData
     /// <param name="usernameNormalized">The normalized username.</param>
     /// <param name="usernameDisplay">The display username.</param>
     /// <param name="id">The account identity.</param>
+    /// <param name="version">The optimistic version.</param>
     /// <returns>The account record.</returns>
     public static AccountRecord Account(
         string usernameNormalized = "alice",
         string usernameDisplay = "Alice",
-        Guid? id = null) =>
+        Guid? id = null,
+        long version = 0) =>
         new(
             id ?? AccountId,
             usernameNormalized,
@@ -78,6 +80,7 @@ internal static class TestData
             "bcrypt",
             1,
             1,
+            version,
             Created,
             Created);
 
@@ -137,7 +140,7 @@ internal static class TestData
         Guid? accountId = null,
         DateTimeOffset? updatedAt = null)
     {
-        var document = state ?? State();
+        var document = state ?? State(displayName: nameDisplay);
         return new CharacterRecord(
             id ?? CharacterId,
             accountId ?? AccountId,
@@ -157,18 +160,21 @@ internal static class TestData
     /// <param name="id">The party identity.</param>
     /// <param name="leader">The leader identity, or <see langword="null"/> for the fixture leader.</param>
     /// <param name="members">The members, or <see langword="default"/> for the leader alone.</param>
+    /// <param name="version">The optimistic version.</param>
     /// <returns>The party record.</returns>
     public static PartyRecord Party(
         Guid? id = null,
         Guid? leader = null,
-        ImmutableArray<Guid> members = default)
+        ImmutableArray<Guid> members = default,
+        long version = 0)
     {
         var leaderId = leader ?? CharacterId;
         return new PartyRecord(
             id ?? PartyId,
             leaderId,
             Created,
-            members.IsDefault ? [leaderId] : members);
+            members.IsDefault ? [leaderId] : members,
+            version);
     }
 
     /// <summary>Creates a valid content revision.</summary>

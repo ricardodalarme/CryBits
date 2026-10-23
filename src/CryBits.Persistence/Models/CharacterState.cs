@@ -77,12 +77,19 @@ public sealed record CharacterState(
     public const int MaxDisplayNameLength = 64;
 
     private readonly int _schemaVersion = ValidateSchemaVersion(SchemaVersion);
+    private readonly ZoneId _zone = RequireZone(Zone);
+    private readonly MapId _map = RequireMap(Map);
     private readonly ContentId<ClassDefinition> _classId = RequireClassId(ClassId);
     private readonly string _displayName = ValidateDisplayName(DisplayName);
+    private readonly int _level = ValidateLevel(Level);
+    private readonly long _experience = ValidateNonNegative(Experience, nameof(Experience));
+    private readonly int _statPoints = ValidateNonNegative(StatPoints, nameof(StatPoints));
+    private readonly Vitals _vitals = ValidateVitals(Vitals);
     private readonly ImmutableArray<InventorySlotState> _inventory = NormalizeInventory(Inventory);
     private readonly ImmutableArray<EquipmentSlotState> _equipment = NormalizeEquipment(Equipment);
     private readonly ImmutableArray<HotbarSlotState> _hotbar = NormalizeHotbar(Hotbar);
     private readonly Guid? _partyId = ModelValidation.OptionalId(PartyId, nameof(PartyId));
+    private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>The durable document schema version.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -94,12 +101,62 @@ public sealed record CharacterState(
         init => _schemaVersion = ValidateSchemaVersion(value);
     }
 
+    /// <summary>The zone the character was last in.</summary>
+    /// <exception cref="ArgumentException">The identity is empty.</exception>
+    public ZoneId Zone
+    {
+        get => _zone;
+        init => _zone = RequireZone(value);
+    }
+
+    /// <summary>The map the character was last on.</summary>
+    /// <exception cref="ArgumentException">The identity is empty.</exception>
+    public MapId Map
+    {
+        get => _map;
+        init => _map = RequireMap(value);
+    }
+
     /// <summary>The character's class.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
     public ContentId<ClassDefinition> ClassId
     {
         get => _classId;
         init => _classId = RequireClassId(value);
+    }
+
+    /// <summary>The character's level.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is below 1.</exception>
+    public int Level
+    {
+        get => _level;
+        init => _level = ValidateLevel(value);
+    }
+
+    /// <summary>The character's accumulated experience.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long Experience
+    {
+        get => _experience;
+        init => _experience = ValidateNonNegative(value, nameof(Experience));
+    }
+
+    /// <summary>The unspent attribute points.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public int StatPoints
+    {
+        get => _statPoints;
+        init => _statPoints = ValidateNonNegative(value, nameof(StatPoints));
+    }
+
+    /// <summary>The current and maximum hit and magic points.</summary>
+    /// <exception cref="ArgumentException">
+    /// A maximum is negative or a current pool is outside <c>0..maximum</c>.
+    /// </exception>
+    public Vitals Vitals
+    {
+        get => _vitals;
+        init => _vitals = ValidateVitals(value);
     }
 
     /// <summary>The character's display name.</summary>
@@ -148,8 +205,93 @@ public sealed record CharacterState(
         init => _partyId = ModelValidation.OptionalId(value, nameof(PartyId));
     }
 
+    /// <summary>The total played time in authoritative ticks.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long PlayedTicks
+    {
+        get => _playedTicks;
+        init => _playedTicks = ValidateNonNegative(value, nameof(PlayedTicks));
+    }
+
     /// <summary>Returns <see langword="true"/> when the document uses the current schema version.</summary>
     public bool IsCurrentSchemaVersion => SchemaVersion == CurrentSchemaVersion;
+
+    /// <summary>
+    /// Compares two documents by content, including the slot arrays.
+    /// </summary>
+    /// <param name="other">The document to compare with.</param>
+    /// <returns><see langword="true"/> when every durable field and slot is equal.</returns>
+    /// <remarks>
+    /// Record equality (<c>==</c>) compares <see cref="ImmutableArray{T}"/> values by reference, so it
+    /// must never be used for dirty or skip-save checks. Use this method instead.
+    /// </remarks>
+    public bool ContentEquals(CharacterState? other) =>
+        other is not null
+        && SchemaVersion == other.SchemaVersion
+        && Zone == other.Zone
+        && Map == other.Map
+        && Tile == other.Tile
+        && World == other.World
+        && Facing == other.Facing
+        && ClassId == other.ClassId
+        && string.Equals(DisplayName, other.DisplayName, StringComparison.Ordinal)
+        && Level == other.Level
+        && Experience == other.Experience
+        && StatPoints == other.StatPoints
+        && AllocatedStats == other.AllocatedStats
+        && Vitals == other.Vitals
+        && Inventory.SequenceEqual(other.Inventory)
+        && Equipment.SequenceEqual(other.Equipment)
+        && Hotbar.SequenceEqual(other.Hotbar)
+        && PartyId == other.PartyId
+        && PlayedTicks == other.PlayedTicks
+        && LastSeenAt == other.LastSeenAt;
+
+    private static ZoneId RequireZone(ZoneId value) =>
+        value.IsEmpty
+            ? throw new ArgumentException("A durable character state must name a zone.", nameof(Zone))
+            : value;
+
+    private static MapId RequireMap(MapId value) =>
+        value.IsEmpty
+            ? throw new ArgumentException("A durable character state must name a map.", nameof(Map))
+            : value;
+
+    private static int ValidateLevel(int value) =>
+        value < 1
+            ? throw new ArgumentOutOfRangeException(nameof(Level), value, "The character level must be at least 1.")
+            : value;
+
+    private static long ValidateNonNegative(long value, string parameterName) =>
+        value < 0
+            ? throw new ArgumentOutOfRangeException(parameterName, value, "The value must not be negative.")
+            : value;
+
+    private static int ValidateNonNegative(int value, string parameterName) =>
+        value < 0
+            ? throw new ArgumentOutOfRangeException(parameterName, value, "The value must not be negative.")
+            : value;
+
+    private static Vitals ValidateVitals(Vitals value)
+    {
+        if (value.MaxHp < 0 || value.MaxMp < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(Vitals),
+                value,
+                "The maximum vitals must not be negative.");
+        }
+
+        if (value.Hp < 0 || value.Hp > value.MaxHp || value.Mp < 0 || value.Mp > value.MaxMp)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(Vitals),
+                value,
+                "The current vitals must be within 0..maximum.");
+        }
+
+        return value;
+    }
 
     private static ContentId<ClassDefinition> RequireClassId(ContentId<ClassDefinition> value) =>
         value.IsEmpty

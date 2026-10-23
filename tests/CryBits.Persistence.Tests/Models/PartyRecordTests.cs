@@ -112,4 +112,76 @@ public sealed class PartyRecordTests
         Assert.True(removed.Value.IsLeader(TestData.CharacterId));
         Assert.Equal(2, party.MemberCount);
     }
+
+    /// <summary>A with expression cannot install a leader who is not a member.</summary>
+    [Fact]
+    public void Leader_must_remain_a_member_through_with()
+    {
+        var party = TestData.Party(members: [TestData.CharacterId, TestData.OtherCharacterId]);
+
+        Assert.Throws<ArgumentException>(() => party with { LeaderCharacterId = TestData.ThirdCharacterId });
+        Assert.Throws<ArgumentException>(() => party with { MemberCharacterIds = [TestData.OtherCharacterId] });
+        Assert.Equal(TestData.CharacterId, party.LeaderCharacterId);
+    }
+
+    /// <summary>Leadership changes go through TransferLeadership and only accept members.</summary>
+    [Fact]
+    public void Transfer_leadership_requires_a_member()
+    {
+        var party = TestData.Party(members: [TestData.CharacterId, TestData.OtherCharacterId]);
+
+        var nonMember = party.TransferLeadership(TestData.ThirdCharacterId);
+        var empty = party.TransferLeadership(Guid.Empty);
+        var transferred = party.TransferLeadership(TestData.OtherCharacterId);
+        var repeated = transferred.Value.TransferLeadership(TestData.OtherCharacterId);
+
+        Assert.Equal(PersistenceErrors.InvalidState, nonMember.Error.Code);
+        Assert.Equal(PersistenceErrors.InvalidState, empty.Error.Code);
+        Assert.True(transferred.IsSuccess);
+        Assert.True(transferred.Value.IsLeader(TestData.OtherCharacterId));
+        Assert.Equal(TestData.CharacterId, party.LeaderCharacterId);
+        Assert.Equal(0, transferred.Value.Version);
+        Assert.Same(transferred.Value, repeated.Value);
+    }
+
+    /// <summary>The roster is normalized to a deterministic order and round-trips by content.</summary>
+    [Fact]
+    public void Roster_order_is_deterministic_and_structural_comparison_is_content_based()
+    {
+        var ascending = TestData.Party(
+            members: [TestData.CharacterId, TestData.OtherCharacterId, TestData.ThirdCharacterId]);
+        var descending = TestData.Party(
+            members: [TestData.ThirdCharacterId, TestData.OtherCharacterId, TestData.CharacterId]);
+
+        Assert.Equal(ascending.MemberCharacterIds, descending.MemberCharacterIds);
+        Assert.Equal(
+            ascending.MemberCharacterIds.OrderBy(member => member),
+            ascending.MemberCharacterIds);
+        Assert.NotEqual(ascending, TestData.Party(
+            members: [TestData.CharacterId, TestData.OtherCharacterId, TestData.ThirdCharacterId]));
+        Assert.True(ascending.ContentEquals(TestData.Party(
+            members: [TestData.ThirdCharacterId, TestData.OtherCharacterId, TestData.CharacterId])));
+    }
+
+    /// <summary>Adding a member preserves the normalized roster order.</summary>
+    [Fact]
+    public void Added_members_keep_the_roster_ordered()
+    {
+        var party = TestData.Party();
+        var withOther = party.AddMember(TestData.OtherCharacterId).Value;
+        var withThird = withOther.AddMember(TestData.ThirdCharacterId).Value;
+
+        Assert.Equal(
+            withThird.MemberCharacterIds.OrderBy(member => member),
+            withThird.MemberCharacterIds);
+        Assert.Equal(0, withThird.Version);
+    }
+
+    /// <summary>The version token cannot be negative.</summary>
+    [Fact]
+    public void Negative_version_is_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Party(version: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Party() with { Version = -1 });
+    }
 }

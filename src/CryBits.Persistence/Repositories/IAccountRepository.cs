@@ -12,9 +12,20 @@ namespace CryBits.Persistence.Repositories;
 /// persistence workers; no member may be called on the simulation tick thread.
 /// </para>
 /// <para>
-/// Expected failures are result values with stable <see cref="PersistenceErrors"/> codes. A duplicate
-/// <see cref="AccountRecord.UsernameNormalized"/> yields <c>persistence.duplicate</c>.
+/// Expected failures are result values with stable <see cref="PersistenceErrors"/> codes. Updates are
+/// optimistic: the caller cites the <see cref="AccountRecord.Version"/> it read and the repository
+/// stores <c>Version + 1</c>. A record whose version differs from <c>expectedVersion</c>
+/// is rejected with <c>persistence.invalid_state</c> instead of being written under the wrong token.
 /// </para>
+/// <para>Failure matrix:</para>
+/// <list type="bullet">
+///   <item><description><c>persistence.not_found</c>: lookup or update of a missing account.</description></item>
+///   <item><description><c>persistence.conflict</c>: update cites a stale <c>expectedVersion</c>.</description></item>
+///   <item><description><c>persistence.duplicate</c>: create or rename collides on the normalized username.</description></item>
+///   <item><description><c>persistence.invalid_state</c>: the record version disagrees with the expected version.</description></item>
+///   <item><description><c>persistence.unavailable</c>: storage cannot be reached.</description></item>
+///   <item><description><see cref="OperationCanceledException"/>: the supplied token is cancelled before the call completes.</description></item>
+/// </list>
 /// </remarks>
 public interface IAccountRepository
 {
@@ -44,14 +55,19 @@ public interface IAccountRepository
         AccountRecord account,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Updates an existing account.</summary>
-    /// <param name="account">The full account to store.</param>
+    /// <summary>Updates an existing account at the next optimistic version.</summary>
+    /// <param name="account">The full account to store. Its <see cref="AccountRecord.Version"/> must equal <c>expectedVersion</c>.</param>
+    /// <param name="expectedVersion">The version the caller read.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>
-    /// The stored account, <c>persistence.not_found</c> when it does not exist, or
-    /// <c>persistence.duplicate</c> when another account already holds the normalized username.
+    /// The stored account with <see cref="AccountRecord.Version"/> incremented,
+    /// <c>persistence.not_found</c> when it does not exist, <c>persistence.conflict</c> when the stored
+    /// version differs from <c>expectedVersion</c>, <c>persistence.invalid_state</c> when
+    /// the record version is inconsistent, or <c>persistence.duplicate</c> when another account
+    /// already holds the normalized username.
     /// </returns>
     Task<Result<AccountRecord>> UpdateAsync(
         AccountRecord account,
+        long expectedVersion,
         CancellationToken cancellationToken = default);
 }

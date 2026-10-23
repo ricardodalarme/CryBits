@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace CryBits.Persistence.Models;
 
 /// <summary>
@@ -6,13 +8,15 @@ namespace CryBits.Persistence.Models;
 /// <remarks>
 /// <para>
 /// <see cref="UsernameNormalized"/> is the unique key used for login lookups; the display spelling is
-/// kept separately so the account can show its original casing. The account record carries no
-/// version because credential changes are already serialized by the storage provider's unique key
-/// and are not subject to cross-process optimistic updates.
+/// kept separately so the account can show its original casing. <see cref="Version"/> is the
+/// optimistic concurrency token: an update is expected to cite the version it read and the repository
+/// stores <c>Version + 1</c>, so a stale credential or status write fails with
+/// <c>persistence.conflict</c> instead of overwriting a newer row.
 /// </para>
 /// <para>
 /// Password material is opaque here: <see cref="PasswordHash"/> and <see cref="PasswordScheme"/> are
-/// produced and verified by the authentication boundary, never by the persistence layer.
+/// produced and verified by the authentication boundary, never by the persistence layer. Both are
+/// redacted from <see cref="ToString"/> so an accidental log line cannot leak credential material.
 /// </para>
 /// </remarks>
 /// <param name="Id">The account identity.</param>
@@ -22,6 +26,7 @@ namespace CryBits.Persistence.Models;
 /// <param name="PasswordScheme">The stable name of the password hashing scheme.</param>
 /// <param name="Access">The provider-defined access level flags.</param>
 /// <param name="Status">The provider-defined account status flags.</param>
+/// <param name="Version">The optimistic concurrency token.</param>
 /// <param name="CreatedAt">When the account was created.</param>
 /// <param name="UpdatedAt">When the account was last changed.</param>
 public sealed record AccountRecord(
@@ -32,6 +37,7 @@ public sealed record AccountRecord(
     string PasswordScheme,
     short Access,
     short Status,
+    long Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
@@ -40,6 +46,7 @@ public sealed record AccountRecord(
     private readonly string _usernameDisplay = ModelValidation.RequireText(UsernameDisplay, nameof(UsernameDisplay));
     private readonly string _passwordHash = ModelValidation.RequireText(PasswordHash, nameof(PasswordHash));
     private readonly string _passwordScheme = ModelValidation.RequireText(PasswordScheme, nameof(PasswordScheme));
+    private readonly long _version = ValidateVersion(Version);
 
     /// <summary>The account identity.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
@@ -80,4 +87,42 @@ public sealed record AccountRecord(
         get => _passwordScheme;
         init => _passwordScheme = ModelValidation.RequireText(value, nameof(PasswordScheme));
     }
+
+    /// <summary>The optimistic concurrency token.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long Version
+    {
+        get => _version;
+        init => _version = ValidateVersion(value);
+    }
+
+    /// <summary>Writes the non-sensitive account shape, redacting credential material.</summary>
+    /// <param name="builder">The record text builder.</param>
+    /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Id = ");
+        builder.Append(Id);
+        builder.Append(", UsernameNormalized = ");
+        builder.Append(UsernameNormalized);
+        builder.Append(", UsernameDisplay = ");
+        builder.Append(UsernameDisplay);
+        builder.Append(", Access = ");
+        builder.Append(Access);
+        builder.Append(", Status = ");
+        builder.Append(Status);
+        builder.Append(", Version = ");
+        builder.Append(Version);
+        builder.Append(", CreatedAt = ");
+        builder.Append(CreatedAt);
+        builder.Append(", UpdatedAt = ");
+        builder.Append(UpdatedAt);
+        builder.Append(", PasswordHash = ***, PasswordScheme = ***");
+        return true;
+    }
+
+    private static long ValidateVersion(long value) =>
+        value < 0
+            ? throw new ArgumentOutOfRangeException(nameof(Version), value, "The version must not be negative.")
+            : value;
 }
