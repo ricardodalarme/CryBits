@@ -11,6 +11,7 @@ on:
       - synchronize
       - reopened
       - ready_for_review
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,3 +49,28 @@ jobs:
 
       - name: Test
         run: dotnet test CryBits.slnx -c Debug --no-build --nologo
+
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Restore
+        run: dotnet restore CryBits.slnx
+
+      - name: Vulnerable packages
+        run: dotnet list CryBits.slnx package --vulnerable --include-transitive
+
+      - name: Deprecated packages
+        run: dotnet list CryBits.slnx package --deprecated
