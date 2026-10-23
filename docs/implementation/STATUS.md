@@ -37,7 +37,7 @@
 | W1-A | `MERGED` | W0-3 | `51b9aacc`; identity, math, time. |
 | W1-B | `MERGED` | W1-A | `7bc23f66`; determinism, collections, results, hashing, diagnostics. |
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
-| W2-A | `READY` | W1-B | Definition model. |
+| W2-A | `REVIEW` | W1-B | Lane green (647 tests); Oracle review in flight. |
 | W2-B | `BLOCKED` | W1-B | Map/chunk model. |
 | W2-C | `BLOCKED` | W2-A, W2-B | Catalogs/snapshot. |
 | W2-D | `BLOCKED` | W2-C | Validation. |
@@ -63,8 +63,8 @@
 | W4-J | `BLOCKED` | W4-H, W4-I | Party/trade/presence/handoff. |
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
-| W5-A | `IN_PROGRESS` | W1-B | `feat/w5-a-protocol-schema`; schema parser/canonicalizer. |
-| W5-B | `BLOCKED` | W5-A | Roslyn generator. |
+| W5-A | `REVIEW` | W1-B | Lane green (723 tests); Oracle FAIL on reserved-range canonicalization; remediation in flight. |
+| W5-B | `BLOCKED` | W5-A | Wire-message generator; waits on W5-A remediation. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
 | W5-E | `BLOCKED` | W1-B | Transport interfaces/loopback. |
