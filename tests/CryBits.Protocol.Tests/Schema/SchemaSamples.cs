@@ -64,7 +64,7 @@ internal static class SchemaSamples
             On = 1;
         }
 
-        component Tint(id = 2, flags = replicated | server_only) {
+        component Tint(id = 2, flags = server_only | persistent) {
             1: u8 red;
             2: u8 green;
             3: Mode mode;
@@ -96,7 +96,7 @@ internal static class SchemaSamples
         }
 
         // components after events
-        component Tint(id = 2, flags = server_only | replicated) {
+        component Tint(id = 2, flags = persistent | server_only) {
             reserved 20, 9-12;
             3: Mode mode;
             2: u8 green;

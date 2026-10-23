@@ -8,7 +8,7 @@ public sealed class SchemaValidationResult
 {
     /// <summary>Initializes a new validation result.</summary>
     /// <param name="document">The validated document.</param>
-    /// <param name="diagnostics">Diagnostics in declaration order. The sequence is copied.</param>
+    /// <param name="diagnostics">Diagnostics ordered by source position, then by diagnostic code. The sequence is copied.</param>
     public SchemaValidationResult(SchemaDocument document, IReadOnlyList<SchemaDiagnostic> diagnostics)
     {
         Document = document ?? throw new ArgumentNullException(nameof(document));
@@ -29,7 +29,7 @@ public sealed class SchemaValidationResult
     /// <summary>The validated document.</summary>
     public SchemaDocument Document { get; }
 
-    /// <summary>Diagnostics in declaration order.</summary>
+    /// <summary>Diagnostics ordered by source position, then by diagnostic code.</summary>
     public IReadOnlyList<SchemaDiagnostic> Diagnostics { get; }
 
     /// <summary>Returns whether validation produced no error diagnostics.</summary>

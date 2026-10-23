@@ -181,7 +181,7 @@ public sealed class SchemaLexer
                 span));
         }
 
-        _tokens.Add(new SchemaToken(SchemaTokenKind.Number, _text.Substring(start, length), span, value));
+        _tokens.Add(new SchemaToken(SchemaTokenKind.Number, _text.Substring(start, length), span, value, overflow));
     }
 
     private void SkipLineComment()

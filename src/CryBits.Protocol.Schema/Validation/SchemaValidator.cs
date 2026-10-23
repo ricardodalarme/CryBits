@@ -1,6 +1,7 @@
 using CryBits.Protocol.Schema.Model;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace CryBits.Protocol.Schema.Validation;
 
@@ -12,7 +13,7 @@ public static class SchemaValidator
 {
     /// <summary>Validates a schema document.</summary>
     /// <param name="document">Document to validate.</param>
-    /// <returns>The document together with every diagnostic found, in declaration order.</returns>
+    /// <returns>The document together with every diagnostic found, ordered by source position, then by diagnostic code.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="document"/> is <see langword="null"/>.</exception>
     public static SchemaValidationResult Validate(SchemaDocument document)
     {
@@ -22,31 +23,33 @@ public static class SchemaValidator
         }
 
         var diagnostics = new List<SchemaDiagnostic>();
-        var enumNames = CollectEnumNames(document);
+        Dictionary<string, EnumDeclaration> enums = CollectEnums(document);
 
         ValidateDeclarationNames(document, diagnostics);
         ValidateIds(document, diagnostics);
 
         for (int i = 0; i < document.Declarations.Count; i++)
         {
-            ValidateDeclaration(document.Declarations[i], enumNames, diagnostics);
+            ValidateDeclaration(document.Declarations[i], enums, diagnostics);
         }
 
+        SchemaDiagnosticOrder.Sort(diagnostics);
         return new SchemaValidationResult(document, diagnostics);
     }
 
-    private static HashSet<string> CollectEnumNames(SchemaDocument document)
+    private static Dictionary<string, EnumDeclaration> CollectEnums(SchemaDocument document)
     {
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var enums = new Dictionary<string, EnumDeclaration>(StringComparer.Ordinal);
         for (int i = 0; i < document.Declarations.Count; i++)
         {
-            if (document.Declarations[i] is EnumDeclaration enumDeclaration)
+            if (document.Declarations[i] is EnumDeclaration enumDeclaration
+                && !enums.ContainsKey(enumDeclaration.Name))
             {
-                names.Add(enumDeclaration.Name);
+                enums.Add(enumDeclaration.Name, enumDeclaration);
             }
         }
 
-        return names;
+        return enums;
     }
 
     private static void ValidateDeclarationNames(SchemaDocument document, List<SchemaDiagnostic> diagnostics)
@@ -169,7 +172,7 @@ public static class SchemaValidator
 
     private static void ValidateDeclaration(
         SchemaDeclaration declaration,
-        HashSet<string> enumNames,
+        Dictionary<string, EnumDeclaration> enums,
         List<SchemaDiagnostic> diagnostics)
     {
         if (declaration is EnumDeclaration enumDeclaration)
@@ -186,21 +189,45 @@ public static class SchemaValidator
                 message.Span));
         }
 
-        if (declaration is ComponentDeclaration component && (component.Flags & ~FlagMask) != 0)
+        if (declaration is ComponentDeclaration component)
         {
-            diagnostics.Add(new SchemaDiagnostic(
-                SchemaDiagnosticCodes.FlagInvalid,
-                SchemaSeverity.Error,
-                "Component '" + component.Name + "' uses an unknown flag.",
-                component.Span));
+            if ((component.Flags & ~FlagMask) != 0)
+            {
+                diagnostics.Add(new SchemaDiagnostic(
+                    SchemaDiagnosticCodes.FlagInvalid,
+                    SchemaSeverity.Error,
+                    "Component '" + component.Name + "' uses an unknown flag.",
+                    component.Span));
+            }
+
+            if ((component.Flags & ComponentFlags.ServerOnly) != 0
+                && (component.Flags & ComponentFlags.Replicated) != 0)
+            {
+                diagnostics.Add(new SchemaDiagnostic(
+                    SchemaDiagnosticCodes.FlagConflict,
+                    SchemaSeverity.Error,
+                    "Component '" + component.Name + "' combines 'server_only' with 'replicated'; "
+                        + "'server_only' implies the component is not replicated.",
+                    component.Span));
+            }
         }
 
-        ValidateFields(declaration, diagnostics);
+        ValidateFields(declaration, enums, diagnostics);
 
         for (int i = 0; i < declaration.Fields.Count; i++)
         {
             var field = declaration.Fields[i];
-            ValidateType(field.Type, enumNames, field.Span, insideArray: false, insideOptional: false, diagnostics);
+            bool nestingReported = false;
+            ValidateType(
+                field.Type,
+                enums,
+                field.Span,
+                insideArray: false,
+                insideOptional: false,
+                arrayViaOptional: false,
+                depth: 0,
+                ref nestingReported,
+                diagnostics);
         }
     }
 
@@ -226,7 +253,10 @@ public static class SchemaValidator
         }
     }
 
-    private static void ValidateFields(SchemaDeclaration declaration, List<SchemaDiagnostic> diagnostics)
+    private static void ValidateFields(
+        SchemaDeclaration declaration,
+        Dictionary<string, EnumDeclaration> enums,
+        List<SchemaDiagnostic> diagnostics)
     {
         var ids = new Dictionary<int, FieldDeclaration>();
         var names = new Dictionary<string, FieldDeclaration>(StringComparer.Ordinal);
@@ -234,6 +264,11 @@ public static class SchemaValidator
         for (int i = 0; i < declaration.Fields.Count; i++)
         {
             var field = declaration.Fields[i];
+
+            if (field.DefaultValue != null)
+            {
+                ValidateDefaultValue(field, enums, diagnostics);
+            }
 
             if (field.Id == 0)
             {
@@ -283,6 +318,190 @@ public static class SchemaValidator
         }
 
         ValidateReservedRanges(declaration, diagnostics);
+    }
+
+    /// <summary>
+    /// Validates a field default against the field type. Defaults are literal text:
+    /// <c>true</c>/<c>false</c> for <c>bool</c>, a decimal literal in the primitive's
+    /// range for integer primitives, and a declared member value for named enums.
+    /// </summary>
+    private static void ValidateDefaultValue(
+        FieldDeclaration field,
+        Dictionary<string, EnumDeclaration> enums,
+        List<SchemaDiagnostic> diagnostics)
+    {
+        string text = field.DefaultValue!;
+
+        switch (field.Type.TypeKind)
+        {
+            case TypeReferenceKind.Primitive:
+                var primitive = ((PrimitiveTypeReference)field.Type).Primitive;
+                if (primitive == PrimitiveKind.Bool)
+                {
+                    if (!string.Equals(text, "true", StringComparison.Ordinal)
+                        && !string.Equals(text, "false", StringComparison.Ordinal))
+                    {
+                        AddDefaultDiagnostic(field, text, "bool", "'true' or 'false'", diagnostics);
+                    }
+
+                    return;
+                }
+
+                if (!TryGetIntegerRange(primitive, out long minimum, out long maximum))
+                {
+                    return;
+                }
+
+                if (!TryParseInteger(text, out long value) || value < minimum || value > maximum)
+                {
+                    AddDefaultDiagnostic(
+                        field,
+                        text,
+                        PrimitiveName(primitive),
+                        "an integer between " + Format(minimum) + " and " + Format(maximum),
+                        diagnostics);
+                }
+
+                return;
+
+            case TypeReferenceKind.Named:
+                var named = (NamedTypeReference)field.Type;
+                if (!enums.TryGetValue(named.Name, out EnumDeclaration? enumDeclaration))
+                {
+                    // The unresolved named type itself is reported separately.
+                    return;
+                }
+
+                if (!TryParseInteger(text, out long enumValue) || !ContainsValue(enumDeclaration, enumValue))
+                {
+                    AddDefaultDiagnostic(
+                        field,
+                        text,
+                        enumDeclaration.Name,
+                        "a declared member value",
+                        diagnostics);
+                }
+
+                return;
+
+            default:
+                // Other type kinds cannot be represented by a literal default; the
+                // parser only admits numeric and boolean literals, so nothing to check.
+                return;
+        }
+    }
+
+    private static void AddDefaultDiagnostic(
+        FieldDeclaration field,
+        string text,
+        string typeName,
+        string expectation,
+        List<SchemaDiagnostic> diagnostics)
+    {
+        diagnostics.Add(new SchemaDiagnostic(
+            SchemaDiagnosticCodes.FieldInvalidDefault,
+            SchemaSeverity.Error,
+            "Default value '" + text + "' of field '" + field.Name + "' is not valid for type '"
+                + typeName + "'; expected " + expectation + ".",
+            field.Span));
+    }
+
+    private static bool TryParseInteger(string text, out long value)
+    {
+        return long.TryParse(
+            text,
+            NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture,
+            out value);
+    }
+
+    private static bool ContainsValue(EnumDeclaration declaration, long value)
+    {
+        for (int i = 0; i < declaration.Members.Count; i++)
+        {
+            if (declaration.Members[i].Value == value)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryGetIntegerRange(PrimitiveKind kind, out long minimum, out long maximum)
+    {
+        switch (kind)
+        {
+            case PrimitiveKind.U8:
+                minimum = 0;
+                maximum = byte.MaxValue;
+                return true;
+            case PrimitiveKind.U16:
+                minimum = 0;
+                maximum = ushort.MaxValue;
+                return true;
+            case PrimitiveKind.U32:
+                minimum = 0;
+                maximum = uint.MaxValue;
+                return true;
+            case PrimitiveKind.U64:
+                minimum = 0;
+                maximum = long.MaxValue;
+                return true;
+            case PrimitiveKind.I8:
+                minimum = sbyte.MinValue;
+                maximum = sbyte.MaxValue;
+                return true;
+            case PrimitiveKind.I16:
+                minimum = short.MinValue;
+                maximum = short.MaxValue;
+                return true;
+            case PrimitiveKind.I32:
+                minimum = int.MinValue;
+                maximum = int.MaxValue;
+                return true;
+            case PrimitiveKind.I64:
+                minimum = long.MinValue;
+                maximum = long.MaxValue;
+                return true;
+            default:
+                minimum = 0;
+                maximum = 0;
+                return false;
+        }
+    }
+
+    private static string PrimitiveName(PrimitiveKind kind)
+    {
+        switch (kind)
+        {
+            case PrimitiveKind.U8:
+                return "u8";
+            case PrimitiveKind.U16:
+                return "u16";
+            case PrimitiveKind.U32:
+                return "u32";
+            case PrimitiveKind.U64:
+                return "u64";
+            case PrimitiveKind.I8:
+                return "i8";
+            case PrimitiveKind.I16:
+                return "i16";
+            case PrimitiveKind.I32:
+                return "i32";
+            case PrimitiveKind.I64:
+                return "i64";
+            case PrimitiveKind.Bool:
+                return "bool";
+            case PrimitiveKind.String:
+                return "string";
+            case PrimitiveKind.Bytes:
+                return "bytes";
+            case PrimitiveKind.Uuid:
+                return "uuid";
+            default:
+                return kind.ToString();
+        }
     }
 
     private static void ValidateReservedRanges(SchemaDeclaration declaration, List<SchemaDiagnostic> diagnostics)
@@ -346,12 +565,30 @@ public static class SchemaValidator
 
     private static void ValidateType(
         TypeReference type,
-        HashSet<string> enumNames,
+        Dictionary<string, EnumDeclaration> enums,
         SourceSpan span,
         bool insideArray,
         bool insideOptional,
+        bool arrayViaOptional,
+        int depth,
+        ref bool nestingReported,
         List<SchemaDiagnostic> diagnostics)
     {
+        if (depth > SchemaLimits.TypeNestingMax)
+        {
+            if (!nestingReported)
+            {
+                nestingReported = true;
+                diagnostics.Add(new SchemaDiagnostic(
+                    SchemaDiagnosticCodes.TypeNestingTooDeep,
+                    SchemaSeverity.Error,
+                    "Type nesting exceeds the maximum of " + Format(SchemaLimits.TypeNestingMax) + " levels.",
+                    span));
+            }
+
+            return;
+        }
+
         switch (type.TypeKind)
         {
             case TypeReferenceKind.Primitive:
@@ -361,7 +598,7 @@ public static class SchemaValidator
 
             case TypeReferenceKind.Named:
                 var named = (NamedTypeReference)type;
-                if (!enumNames.Contains(named.Name))
+                if (!enums.ContainsKey(named.Name))
                 {
                     diagnostics.Add(new SchemaDiagnostic(
                         SchemaDiagnosticCodes.TypeUnknownNamedType,
@@ -384,16 +621,42 @@ public static class SchemaValidator
                         span));
                 }
 
-                if (!insideArray && array.Element.TypeKind == TypeReferenceKind.Array)
+                if (!nestingReported)
                 {
-                    diagnostics.Add(new SchemaDiagnostic(
-                        SchemaDiagnosticCodes.TypeArrayOfArray,
-                        SchemaSeverity.Error,
-                        "Arrays cannot directly contain another array.",
-                        span));
+                    // Direct array-of-array and an array reached inside an array only
+                    // through 'optional' are both rejected: neither has a fixed wire
+                    // size. Report at most one nesting diagnostic per field chain.
+                    if (!insideArray && array.Element.TypeKind == TypeReferenceKind.Array)
+                    {
+                        nestingReported = true;
+                        diagnostics.Add(new SchemaDiagnostic(
+                            SchemaDiagnosticCodes.TypeArrayOfArray,
+                            SchemaSeverity.Error,
+                            "Arrays cannot directly contain another array.",
+                            span));
+                    }
+                    else if (arrayViaOptional)
+                    {
+                        nestingReported = true;
+                        diagnostics.Add(new SchemaDiagnostic(
+                            SchemaDiagnosticCodes.TypeArrayThroughOptional,
+                            SchemaSeverity.Error,
+                            "An array cannot be nested inside another array through 'optional'; "
+                                + "an optional array element has no fixed wire size.",
+                            span));
+                    }
                 }
 
-                ValidateType(array.Element, enumNames, span, insideArray: true, insideOptional, diagnostics);
+                ValidateType(
+                    array.Element,
+                    enums,
+                    span,
+                    insideArray: true,
+                    insideOptional: false,
+                    arrayViaOptional: false,
+                    depth: depth + 1,
+                    ref nestingReported,
+                    diagnostics);
                 return;
 
             case TypeReferenceKind.Optional:
@@ -407,7 +670,16 @@ public static class SchemaValidator
                         span));
                 }
 
-                ValidateType(optional.Element, enumNames, span, insideArray, insideOptional: true, diagnostics);
+                ValidateType(
+                    optional.Element,
+                    enums,
+                    span,
+                    insideArray,
+                    insideOptional: true,
+                    arrayViaOptional: arrayViaOptional || insideArray,
+                    depth: depth + 1,
+                    ref nestingReported,
+                    diagnostics);
                 return;
 
             case TypeReferenceKind.FixedString:
@@ -442,8 +714,8 @@ public static class SchemaValidator
             || channel == ChannelKind.Snapshots;
     }
 
-    private static string Format(int value)
+    private static string Format(long value)
     {
-        return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return value.ToString(CultureInfo.InvariantCulture);
     }
 }

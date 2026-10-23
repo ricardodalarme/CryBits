@@ -32,4 +32,11 @@ public static class SchemaLimits
 
     /// <summary>Largest permitted fixed string length.</summary>
     public const int FixedStringLengthMax = 4096;
+
+    /// <summary>
+    /// Largest permitted nesting depth of a type reference. Deeper nesting is
+    /// reported as <see cref="SchemaDiagnosticCodes.TypeNestingTooDeep"/> instead of
+    /// recursing without bound.
+    /// </summary>
+    public const int TypeNestingMax = 32;
 }

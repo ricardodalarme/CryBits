@@ -11,12 +11,22 @@ public readonly struct SchemaToken
     /// <param name="text">Token text as it appears in source.</param>
     /// <param name="span">Source location.</param>
     /// <param name="numberValue">Numeric value for number tokens; zero otherwise.</param>
-    public SchemaToken(SchemaTokenKind kind, string text, SourceSpan span, long numberValue)
+    /// <param name="numberOverflowed">
+    /// <see langword="true"/> when the literal does not fit in a signed 64-bit integer and
+    /// <paramref name="numberValue"/> is only a clamped placeholder.
+    /// </param>
+    public SchemaToken(
+        SchemaTokenKind kind,
+        string text,
+        SourceSpan span,
+        long numberValue,
+        bool numberOverflowed = false)
     {
         Kind = kind;
         Text = text ?? throw new ArgumentNullException(nameof(text));
         Span = span;
         NumberValue = numberValue;
+        NumberOverflowed = numberOverflowed;
     }
 
     /// <summary>Token kind.</summary>
@@ -30,6 +40,13 @@ public readonly struct SchemaToken
 
     /// <summary>Numeric value for number tokens; zero otherwise.</summary>
     public long NumberValue { get; }
+
+    /// <summary>
+    /// <see langword="true"/> when a numeric literal did not fit in a signed 64-bit
+    /// integer. The lexer already reported <see cref="SchemaDiagnosticCodes.LexNumberTooLarge"/>
+    /// and <see cref="NumberValue"/> is a clamped placeholder that must not be used.
+    /// </summary>
+    public bool NumberOverflowed { get; }
 
     /// <summary>Returns whether this token is an identifier with the exact given text.</summary>
     /// <param name="text">Identifier text to compare using ordinal comparison.</param>

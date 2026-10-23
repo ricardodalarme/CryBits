@@ -8,7 +8,7 @@ public sealed class SchemaParseResult
 {
     /// <summary>Initializes a new parse result.</summary>
     /// <param name="document">Best-effort parsed document, or <see langword="null"/> when nothing could be parsed.</param>
-    /// <param name="diagnostics">Diagnostics in source order. The sequence is copied.</param>
+    /// <param name="diagnostics">Diagnostics ordered by source position, then by diagnostic code. The sequence is copied.</param>
     public SchemaParseResult(SchemaDocument? document, IReadOnlyList<SchemaDiagnostic> diagnostics)
     {
         if (diagnostics is null)
@@ -29,7 +29,7 @@ public sealed class SchemaParseResult
     /// <summary>Best-effort parsed document, or <see langword="null"/> when nothing could be parsed.</summary>
     public SchemaDocument? Document { get; }
 
-    /// <summary>Diagnostics in source order.</summary>
+    /// <summary>Diagnostics ordered by source position, then by diagnostic code.</summary>
     public IReadOnlyList<SchemaDiagnostic> Diagnostics { get; }
 
     /// <summary>Returns whether parsing produced no error diagnostics.</summary>

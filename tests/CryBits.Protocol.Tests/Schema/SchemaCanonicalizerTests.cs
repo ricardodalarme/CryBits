@@ -15,7 +15,7 @@ public sealed class SchemaCanonicalizerTests
           On = 1;
         }
 
-        component Tint(id = 2, flags = replicated | server_only) {
+        component Tint(id = 2, flags = server_only | persistent) {
           1: u8 red;
           2: u8 green;
           3: Mode mode;
@@ -175,6 +175,107 @@ public sealed class SchemaCanonicalizerTests
     public void Canonicalize_NullDocument_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => SchemaCanonicalizer.Canonicalize(null!));
+    }
+
+    [Theory]
+    [InlineData("reserved 10-12;", "10-12")]
+    [InlineData("reserved 10, 11, 12;", "10-12")]
+    [InlineData("reserved 12, 11, 10;", "10-12")]
+    [InlineData("reserved 010-012;", "10-12")]
+    [InlineData("reserved 10-12, 13;", "10-13")]
+    [InlineData("reserved 10-13;", "10-13")]
+    [InlineData("reserved 13, 10-12;", "10-13")]
+    [InlineData("reserved 10-12, 11-13;", "10-13")]
+    public void Canonicalize_ReservedRangeSpellings_ProduceIdenticalText(string reserved, string canonicalRange)
+    {
+        var document = RequireDocument("message M(id = 1) { " + reserved + " }");
+
+        string text = SchemaCanonicalizer.Canonicalize(document);
+
+        Assert.Equal(
+            "message M(id = 1, channel = control) {\n  reserved " + canonicalRange + ";\n}\n",
+            text);
+    }
+
+    [Fact]
+    public void Canonicalize_ReservedRangeEquivalents_ShareOneCanonicalText()
+    {
+        string[] spellings =
+        {
+            "reserved 10-12, 13;",
+            "reserved 10, 11, 12, 13;",
+            "reserved 10-13;",
+            "reserved 13, 10-12;",
+        };
+
+        string expected = SchemaCanonicalizer.Canonicalize(
+            RequireDocument("message M(id = 1) { " + spellings[0] + " }"));
+        for (int i = 1; i < spellings.Length; i++)
+        {
+            Assert.Equal(
+                expected,
+                SchemaCanonicalizer.Canonicalize(
+                    RequireDocument("message M(id = 1) { " + spellings[i] + " }")));
+        }
+
+        Assert.Contains("reserved 10-13;", expected);
+    }
+
+    [Fact]
+    public void Canonicalize_ReservedRanges_CoalescedIntoMaximalRanges()
+    {
+        var document = RequireDocument("message M(id = 1) { reserved 1, 2, 4-6, 7, 9, 20-22, 22-25; }");
+
+        string text = SchemaCanonicalizer.Canonicalize(document);
+
+        Assert.Equal(
+            "message M(id = 1, channel = control) {\n  reserved 1-2, 4-7, 9, 20-25;\n}\n",
+            text);
+    }
+
+    [Fact]
+    public void Canonicalize_PackageOnlyDocument_EndsWithSingleNewline()
+    {
+        var document = RequireDocument("package only.here;");
+
+        string text = SchemaCanonicalizer.Canonicalize(document);
+
+        Assert.Equal("package only.here;\n", text);
+        Assert.DoesNotContain("\n\n", text);
+    }
+
+    [Fact]
+    public void Canonicalize_DeclarationWithoutId_Throws()
+    {
+        var parsed = SchemaParser.Parse("message A() { }");
+        Assert.NotNull(parsed.Document);
+
+        Assert.Throws<InvalidOperationException>(() => SchemaCanonicalizer.Canonicalize(parsed.Document!));
+    }
+
+    [Fact]
+    public void Canonicalize_HandBuiltDeclarationWithoutId_Throws()
+    {
+        var declaration = new CommandDeclaration(
+            "A",
+            null,
+            Array.Empty<FieldDeclaration>(),
+            Array.Empty<ReservedRange>(),
+            new SourceSpan(0, 7, 1, 1));
+        var document = new SchemaDocument(null, new SchemaDeclaration[] { declaration });
+
+        Assert.Throws<InvalidOperationException>(() => SchemaCanonicalizer.Canonicalize(document));
+    }
+
+    [Fact]
+    public void Canonicalize_CrlfFullSample_MatchesLfText()
+    {
+        string lf = SchemaCanonicalizer.Canonicalize(RequireDocument(SchemaSamples.Full));
+        string crlf = SchemaCanonicalizer.Canonicalize(
+            RequireDocument(SchemaSamples.Full.Replace("\n", "\r\n")));
+
+        Assert.Equal(lf, crlf);
+        Assert.DoesNotContain("\r", crlf);
     }
 
     [Fact]

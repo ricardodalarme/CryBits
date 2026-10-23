@@ -222,6 +222,208 @@ public sealed class SchemaValidatorTests
     }
 
     [Fact]
+    public void Validate_OptionalOfArray_IsAllowed()
+    {
+        var result = ValidateSource("message A(id = 1) { 1: optional<array<u8, 3>> x; }");
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void Validate_ArrayThroughOptional_ReportsDiagnostic()
+    {
+        var result = ValidateSource("message A(id = 1) { 1: array<optional<array<u8, 2>>, 3> x; }");
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(SchemaDiagnosticCodes.TypeArrayThroughOptional, diagnostic.Code);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_ArrayThroughOptionalWithFactory_ReportsDiagnostic()
+    {
+        var result = ValidateSource(
+            "message A(id = 1) { 1: array<optional<optional<array<u8, 2>>>, 3> x; }");
+
+        Assert.Contains(
+            result.Diagnostics,
+            diagnostic => diagnostic.Code == SchemaDiagnosticCodes.TypeArrayThroughOptional);
+    }
+
+    [Fact]
+    public void Validate_TypeNestingBeyondLimit_ReportsStructuredDiagnostic()
+    {
+        TypeReference type = new PrimitiveTypeReference(PrimitiveKind.U8);
+        for (int i = 0; i < SchemaLimits.TypeNestingMax + 8; i++)
+        {
+            type = new OptionalTypeReference(type);
+        }
+
+        var document = new SchemaDocument(
+            null,
+            new SchemaDeclaration[]
+            {
+                new MessageDeclaration(
+                    "A",
+                    1,
+                    ChannelKind.Control,
+                    new[]
+                    {
+                        new FieldDeclaration(1, "x", type, null, new SourceSpan(0, 1, 1, 1)),
+                    },
+                    Array.Empty<ReservedRange>(),
+                    new SourceSpan(0, 7, 1, 1)),
+            });
+
+        var result = SchemaValidator.Validate(document);
+
+        var diagnostic = Assert.Single(
+            result.Diagnostics,
+            item => item.Code == SchemaDiagnosticCodes.TypeNestingTooDeep);
+        Assert.False(result.IsValid);
+        Assert.Equal(SchemaSeverity.Error, diagnostic.Severity);
+    }
+
+    [Fact]
+    public void Validate_ServerOnlyWithReplicated_ReportsFlagConflict()
+    {
+        var document = new SchemaDocument(
+            null,
+            new SchemaDeclaration[]
+            {
+                new ComponentDeclaration(
+                    "C",
+                    1,
+                    ComponentFlags.Replicated | ComponentFlags.ServerOnly,
+                    Array.Empty<FieldDeclaration>(),
+                    Array.Empty<ReservedRange>(),
+                    new SourceSpan(0, 9, 1, 1)),
+            });
+
+        var result = SchemaValidator.Validate(document);
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(SchemaDiagnosticCodes.FlagConflict, diagnostic.Code);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_ServerOnlyWithPersistent_IsAllowed()
+    {
+        var document = new SchemaDocument(
+            null,
+            new SchemaDeclaration[]
+            {
+                new ComponentDeclaration(
+                    "C",
+                    1,
+                    ComponentFlags.ServerOnly | ComponentFlags.Persistent,
+                    Array.Empty<FieldDeclaration>(),
+                    Array.Empty<ReservedRange>(),
+                    new SourceSpan(0, 9, 1, 1)),
+            });
+
+        Assert.True(SchemaValidator.Validate(document).IsValid);
+    }
+
+    [Fact]
+    public void Validate_UpperBoundaryValues_AreAccepted()
+    {
+        var result = ValidateSource(
+            "enum Max { Top = 2147483647; }\n"
+            + "component C(id = 65535) { 1: u8 x; }\n"
+            + "message M(id = 65535, channel = bulk) {\n"
+            + "  1: array<u8, 65535> wide;\n"
+            + "  2: array<u8, 1> narrow;\n"
+            + "  3: fixed_string<4096> longText;\n"
+            + "  4: fixed_string<1> shortText;\n"
+            + "  5: Max top = 2147483647;\n"
+            + "  536870911: u8 lastFieldId;\n"
+            + "  reserved 536870910;\n"
+            + "}");
+
+        Assert.True(result.IsValid);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("message A(id = 1) { 1: bool b = 2; }")]
+    [InlineData("message A(id = 1) { 1: u8 x = 300; }")]
+    [InlineData("message A(id = 1) { 1: u8 x = true; }")]
+    [InlineData("message A(id = 1) { 1: i8 x = 200; }")]
+    [InlineData("enum E { A = 1; }\nmessage M(id = 1) { 1: E e = 7; }")]
+    public void Validate_InvalidDefaultValue_ReportsDiagnostic(string text)
+    {
+        var result = ValidateSource(text);
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(SchemaDiagnosticCodes.FieldInvalidDefault, diagnostic.Code);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_ValidDefaultValues_AreAccepted()
+    {
+        var result = ValidateSource(
+            "enum E { A = 1; B = 2; }\n"
+            + "message M(id = 1) {\n"
+            + "  1: bool b = false;\n"
+            + "  2: u8 u8Max = 255;\n"
+            + "  3: i8 i8Max = 127;\n"
+            + "  4: u16 u16Max = 65535;\n"
+            + "  5: u64 zero = 0;\n"
+            + "  6: E e = 2;\n"
+            + "}");
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_IsValid_IsFalseWhenErrorsExist()
+    {
+        var result = ValidateSource("message A(id = 0) { }");
+
+        Assert.False(result.IsValid);
+        Assert.NotEmpty(result.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("message A() { }")]
+    [InlineData("component A() { }")]
+    [InlineData("command A() { }")]
+    [InlineData("event A() { }")]
+    public void Validate_MissingId_ReportsIdMissingForEveryContainerKind(string text)
+    {
+        var result = ValidateSource(text);
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(SchemaDiagnosticCodes.IdMissing, diagnostic.Code);
+    }
+
+    [Fact]
+    public void Validate_Diagnostics_AreSortedBySourcePosition()
+    {
+        var result = ValidateSource("message A(id = 1) { 1: Missing x; }\nmessage B(id = 1) { }");
+
+        Assert.Equal(2, result.Diagnostics.Count);
+        Assert.Equal(SchemaDiagnosticCodes.TypeUnknownNamedType, result.Diagnostics[0].Code);
+        Assert.Equal(SchemaDiagnosticCodes.DuplicateWireId, result.Diagnostics[1].Code);
+        Assert.True(result.Diagnostics[0].Span.Start < result.Diagnostics[1].Span.Start);
+    }
+
+    [Fact]
+    public void Validate_DiagnosticsAtSamePosition_AreSortedByCode()
+    {
+        var result = ValidateSource(
+            "message A(id = 1) { 1: array<array<u8, 2>, 3> x; reserved 1-5; }");
+
+        Assert.Equal(2, result.Diagnostics.Count);
+        Assert.Equal(SchemaDiagnosticCodes.ReservedFieldOverlap, result.Diagnostics[0].Code);
+        Assert.Equal(SchemaDiagnosticCodes.TypeArrayOfArray, result.Diagnostics[1].Code);
+        Assert.Equal(result.Diagnostics[0].Span.Start, result.Diagnostics[1].Span.Start);
+    }
+
+    [Fact]
     public void Validate_ReservedRangeInverted_ReportsDiagnostic()
     {
         var result = ValidateSource("message A(id = 1) { reserved 5-3; }");

@@ -15,16 +15,24 @@ namespace CryBits.Protocol.Schema.Canonicalization;
 /// </summary>
 /// <remarks>
 /// Declarations are ordered by kind (enums, components, messages, commands, events)
-/// and then by name; fields by id; enum members by value then name; flags and
-/// reserved ranges are sorted. The document is expected to be valid; hand-constructed
-/// documents with undefined enum values may throw <see cref="ArgumentOutOfRangeException"/>.
+/// and then by name; fields by id; enum members by value then name; flags are
+/// sorted and reserved ranges are sorted and coalesced into maximal ranges, so
+/// <c>10-12</c>, <c>10, 11, 12</c>, <c>10-12, 13</c>, and <c>10-13</c> all produce
+/// the same text. The document must be semantically valid; documents whose
+/// declarations require an id but have none are rejected instead of emitting a
+/// placeholder. Hand-constructed documents with undefined enum values may still
+/// throw <see cref="ArgumentOutOfRangeException"/>.
 /// </remarks>
 public static class SchemaCanonicalizer
 {
     /// <summary>Canonicalizes a schema document.</summary>
     /// <param name="document">Document to canonicalize.</param>
-    /// <returns>Deterministic schema text using <c>\n</c> line endings and a trailing newline.</returns>
+    /// <returns>Deterministic schema text using <c>\n</c> line endings and exactly one trailing newline.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="document"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A declaration that requires an id (component, message, command, or event) has
+    /// no id. Canonical text is never synthesized from an invalid document.
+    /// </exception>
     public static string Canonicalize(SchemaDocument document)
     {
         if (document is null)
@@ -32,51 +40,52 @@ public static class SchemaCanonicalizer
             throw new ArgumentNullException(nameof(document));
         }
 
-        var builder = new StringBuilder();
-
+        var blocks = new List<string>(document.Declarations.Count + 1);
         if (!string.IsNullOrEmpty(document.Package))
         {
-            builder.Append("package ").Append(document.Package).Append(';').Append('\n').Append('\n');
+            blocks.Add("package " + document.Package + ";");
         }
 
         var declarations = new List<SchemaDeclaration>(document.Declarations);
         declarations.Sort(CompareDeclarations);
-
         for (int i = 0; i < declarations.Count; i++)
         {
-            if (i > 0)
-            {
-                builder.Append('\n');
-            }
-
-            WriteDeclaration(builder, declarations[i]);
+            blocks.Add(WriteDeclaration(declarations[i]));
         }
 
-        return builder.ToString();
+        if (blocks.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        return string.Join("\n\n", blocks) + "\n";
     }
 
-    private static void WriteDeclaration(StringBuilder builder, SchemaDeclaration declaration)
+    private static string WriteDeclaration(SchemaDeclaration declaration)
     {
+        var builder = new StringBuilder();
         switch (declaration.DeclarationKind)
         {
             case SchemaDeclarationKind.Enum:
                 WriteEnum(builder, (EnumDeclaration)declaration);
-                return;
+                break;
             case SchemaDeclarationKind.Component:
                 WriteComponent(builder, (ComponentDeclaration)declaration);
-                return;
+                break;
             case SchemaDeclarationKind.Message:
                 WriteMessage(builder, (MessageDeclaration)declaration);
-                return;
+                break;
             case SchemaDeclarationKind.Command:
                 WriteContainer(builder, "command", declaration, HeaderWithId(declaration));
-                return;
+                break;
             case SchemaDeclarationKind.Event:
                 WriteContainer(builder, "event", declaration, HeaderWithId(declaration));
-                return;
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(declaration), declaration.DeclarationKind, "Unknown declaration kind.");
         }
+
+        return builder.ToString();
     }
 
     private static void WriteEnum(StringBuilder builder, EnumDeclaration declaration)
@@ -91,13 +100,13 @@ public static class SchemaCanonicalizer
                 .Append(Format(members[i].Value)).Append(";\n");
         }
 
-        builder.Append("}\n");
+        builder.Append('}');
     }
 
     private static void WriteComponent(StringBuilder builder, ComponentDeclaration declaration)
     {
         var header = new StringBuilder("(id = ");
-        header.Append(FormatId(declaration.Id));
+        header.Append(FormatId(declaration));
         AppendFlags(header, declaration.Flags);
         header.Append(')');
         WriteContainer(builder, "component", declaration, header.ToString());
@@ -105,7 +114,7 @@ public static class SchemaCanonicalizer
 
     private static void WriteMessage(StringBuilder builder, MessageDeclaration declaration)
     {
-        string header = "(id = " + FormatId(declaration.Id)
+        string header = "(id = " + FormatId(declaration)
             + ", channel = " + SchemaKeywords.ChannelName(declaration.Channel) + ")";
         WriteContainer(builder, "message", declaration, header);
     }
@@ -118,7 +127,7 @@ public static class SchemaCanonicalizer
     {
         builder.Append(keyword).Append(' ').Append(declaration.Name).Append(header).Append(" {\n");
         WriteBody(builder, declaration);
-        builder.Append("}\n");
+        builder.Append('}');
     }
 
     private static void WriteBody(StringBuilder builder, SchemaDeclaration declaration)
@@ -139,8 +148,7 @@ public static class SchemaCanonicalizer
             builder.Append(";\n");
         }
 
-        var ranges = new List<ReservedRange>(declaration.ReservedRanges);
-        ranges.Sort(CompareRanges);
+        var ranges = CoalesceRanges(declaration.ReservedRanges);
         if (ranges.Count > 0)
         {
             builder.Append("  reserved ");
@@ -161,6 +169,41 @@ public static class SchemaCanonicalizer
 
             builder.Append(";\n");
         }
+    }
+
+    /// <summary>
+    /// Sorts reserved ranges and coalesces every overlapping or adjacent group into
+    /// one maximal range. Coalescing is what makes <c>10-12</c>, <c>10, 11, 12</c>,
+    /// <c>10-12, 13</c>, and <c>10-13</c> produce identical canonical text.
+    /// </summary>
+    private static List<ReservedRange> CoalesceRanges(IReadOnlyList<ReservedRange> source)
+    {
+        var ranges = new List<ReservedRange>(source);
+        ranges.Sort(CompareRanges);
+
+        var coalesced = new List<ReservedRange>(ranges.Count);
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            ReservedRange current = ranges[i];
+            if (coalesced.Count == 0)
+            {
+                coalesced.Add(current);
+                continue;
+            }
+
+            ReservedRange previous = coalesced[coalesced.Count - 1];
+            if ((long)current.Start <= (long)previous.End + 1)
+            {
+                int end = current.End > previous.End ? current.End : previous.End;
+                coalesced[coalesced.Count - 1] = new ReservedRange(previous.Start, end);
+            }
+            else
+            {
+                coalesced.Add(current);
+            }
+        }
+
+        return coalesced;
     }
 
     private static void WriteType(StringBuilder builder, TypeReference type)
@@ -234,12 +277,19 @@ public static class SchemaCanonicalizer
 
     private static string HeaderWithId(SchemaDeclaration declaration)
     {
-        return "(id = " + FormatId(declaration.Id) + ")";
+        return "(id = " + FormatId(declaration) + ")";
     }
 
-    private static string FormatId(int? id)
+    private static string FormatId(SchemaDeclaration declaration)
     {
-        return id.HasValue ? Format(id.Value) : "0";
+        if (!declaration.Id.HasValue)
+        {
+            throw new InvalidOperationException(
+                "The " + declaration.DeclarationKind.ToString().ToLowerInvariant() + " '"
+                    + declaration.Name + "' has no id and cannot be canonicalized.");
+        }
+
+        return Format(declaration.Id.Value);
     }
 
     private static string Format(int value)

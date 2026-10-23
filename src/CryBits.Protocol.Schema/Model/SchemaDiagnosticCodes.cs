@@ -54,6 +54,12 @@ public static class SchemaDiagnosticCodes
     /// <summary>An <c>asset_id</c> type was given generic arguments.</summary>
     public const string ParseUnexpectedGenericArguments = "schema.parse.unexpected_generic_arguments";
 
+    /// <summary>
+    /// A declaration name uses a grammar keyword, a primitive type name, or another
+    /// reserved word.
+    /// </summary>
+    public const string ParseReservedName = "schema.parse.reserved_name";
+
     /// <summary>A message channel name is not one of the four channel kinds.</summary>
     public const string ChannelInvalid = "schema.channel.invalid";
 
@@ -62,6 +68,12 @@ public static class SchemaDiagnosticCodes
 
     /// <summary>A component flag was listed more than once.</summary>
     public const string FlagDuplicate = "schema.flag.duplicate";
+
+    /// <summary>
+    /// A component combines <c>server_only</c> with <c>replicated</c>.
+    /// <c>server_only</c> implies the component is not replicated.
+    /// </summary>
+    public const string FlagConflict = "schema.flag.conflict";
 
     /// <summary>Two declarations share a name.</summary>
     public const string DuplicateDeclarationName = "schema.duplicate.declaration_name";
@@ -110,6 +122,20 @@ public static class SchemaDiagnosticCodes
 
     /// <summary>An <c>array</c> directly wraps another <c>array</c>.</summary>
     public const string TypeArrayOfArray = "schema.type.array_of_array";
+
+    /// <summary>
+    /// An <c>array</c> is reachable inside another array through <c>optional</c>. An
+    /// optional array element has no fixed wire size, so nesting an array under an
+    /// array only through <c>optional</c> is rejected (for example
+    /// <c>array&lt;optional&lt;array&lt;u8, 2&gt;&gt;, 3&gt;</c>).
+    /// </summary>
+    public const string TypeArrayThroughOptional = "schema.type.array_through_optional";
+
+    /// <summary>A type reference is nested deeper than <see cref="SchemaLimits.TypeNestingMax"/>.</summary>
+    public const string TypeNestingTooDeep = "schema.type.nesting_too_deep";
+
+    /// <summary>A field default value is not representable by the field type.</summary>
+    public const string FieldInvalidDefault = "schema.field.invalid_default";
 
     /// <summary>A reserved range starts after it ends.</summary>
     public const string ReservedInvalidRange = "schema.reserved.invalid_range";

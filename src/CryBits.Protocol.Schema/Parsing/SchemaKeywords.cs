@@ -15,6 +15,44 @@ internal static class SchemaKeywords
             || string.Equals(text, "event", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Returns whether an identifier is a grammar keyword, primitive type name, or
+    /// other reserved word that must not be used as a declaration name.
+    /// </summary>
+    internal static bool IsReservedName(string text)
+    {
+        if (IsDeclarationKeyword(text))
+        {
+            return true;
+        }
+
+        switch (text)
+        {
+            case "package":
+            case "reserved":
+            case "array":
+            case "optional":
+            case "fixed_string":
+            case "content_id":
+            case "asset_id":
+            case "id":
+            case "channel":
+            case "flags":
+            case "control":
+            case "commands":
+            case "bulk":
+            case "snapshots":
+            case "replicated":
+            case "server_only":
+            case "persistent":
+            case "true":
+            case "false":
+                return true;
+            default:
+                return TryParsePrimitive(text, out _);
+        }
+    }
+
     internal static bool TryParsePrimitive(string text, out PrimitiveKind kind)
     {
         switch (text)

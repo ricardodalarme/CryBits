@@ -28,10 +28,11 @@ public static class SchemaParser
         var lexer = new SchemaLexer(text);
         var tokens = lexer.Tokenize();
 
-        var diagnostics = new List<SchemaDiagnostic>(lexer.Diagnostics.Count);
-        for (int i = 0; i < lexer.Diagnostics.Count; i++)
+        IReadOnlyList<SchemaDiagnostic> lexDiagnostics = lexer.Diagnostics;
+        var diagnostics = new List<SchemaDiagnostic>(lexDiagnostics.Count);
+        for (int i = 0; i < lexDiagnostics.Count; i++)
         {
-            diagnostics.Add(lexer.Diagnostics[i]);
+            diagnostics.Add(lexDiagnostics[i]);
         }
 
         var filtered = new List<SchemaToken>(tokens.Count);
@@ -63,6 +64,23 @@ internal sealed class SchemaParserEngine
 
     private SchemaToken Current => _tokens[_index];
 
+    /// <summary>
+    /// Returns whether the parser is positioned at the start of a declaration. Used
+    /// inside a body as evidence that the body's closing <c>}</c> is missing: a
+    /// declaration keyword alone is not enough because member and field names may
+    /// legally collide with keywords, but a keyword followed by a name starts a
+    /// declaration.
+    /// </summary>
+    private bool IsDeclarationStart()
+    {
+        if (Current.Kind != SchemaTokenKind.Identifier || !SchemaKeywords.IsDeclarationKeyword(Current.Text))
+        {
+            return false;
+        }
+
+        return _index + 1 < _tokens.Length && _tokens[_index + 1].Kind == SchemaTokenKind.Identifier;
+    }
+
     internal SchemaParseResult Run()
     {
         string? package = null;
@@ -88,6 +106,7 @@ internal sealed class SchemaParserEngine
             }
         }
 
+        SchemaDiagnosticOrder.Sort(_diagnostics);
         return new SchemaParseResult(new SchemaDocument(package, declarations), _diagnostics);
     }
 
@@ -172,6 +191,14 @@ internal sealed class SchemaParserEngine
         var members = new List<EnumMember>();
         while (Current.Kind != SchemaTokenKind.EndOfFile && Current.Kind != SchemaTokenKind.CloseBrace)
         {
+            if (IsDeclarationStart())
+            {
+                // A declaration cannot start inside an enum body: the closing '}' is
+                // missing. Stop here so the following declaration survives; the body-end
+                // check reports the missing brace exactly once.
+                break;
+            }
+
             if (Current.Kind != SchemaTokenKind.Identifier)
             {
                 Error(SchemaDiagnosticCodes.ParseExpectedIdentifier, "Expected an enum member name but found " + Current + ".");
@@ -323,7 +350,17 @@ internal sealed class SchemaParserEngine
             return null;
         }
 
-        return Advance();
+        var token = Advance();
+        if (SchemaKeywords.IsReservedName(token.Text))
+        {
+            Error(
+                SchemaDiagnosticCodes.ParseReservedName,
+                "'" + token.Text + "' is a reserved word and cannot be used as a " + keyword + " name.",
+                token.Span);
+            return null;
+        }
+
+        return token;
     }
 
     private bool BeginBody(string declarationDescription)
@@ -504,6 +541,8 @@ internal sealed class SchemaParserEngine
         flags = ComponentFlags.None;
         bool success = true;
         var seen = new List<ComponentFlags>();
+        SourceSpan? firstSpan = null;
+        SourceSpan lastSpan = default;
 
         while (true)
         {
@@ -533,12 +572,26 @@ internal sealed class SchemaParserEngine
                 flags |= flag;
             }
 
+            firstSpan ??= token.Span;
+            lastSpan = token.Span;
+
             if (Current.Kind != SchemaTokenKind.Pipe)
             {
                 break;
             }
 
             Advance();
+        }
+
+        if ((flags & ComponentFlags.ServerOnly) != 0 && (flags & ComponentFlags.Replicated) != 0)
+        {
+            SourceSpan span = firstSpan ?? lastSpan;
+            Error(
+                SchemaDiagnosticCodes.FlagConflict,
+                "'server_only' implies the component is not replicated; "
+                    + "'replicated' and 'server_only' cannot be combined.",
+                new SourceSpan(span.Start, lastSpan.End - span.Start, span.Line, span.Column));
+            success = false;
         }
 
         return success;
@@ -553,6 +606,14 @@ internal sealed class SchemaParserEngine
     {
         while (Current.Kind != SchemaTokenKind.EndOfFile && Current.Kind != SchemaTokenKind.CloseBrace)
         {
+            if (IsDeclarationStart())
+            {
+                // A declaration cannot start inside a field body: the closing '}' is
+                // missing. Resume at the declaration so it is parsed instead of being
+                // consumed as a bogus field; ExpectBodyEnd reports the missing brace once.
+                break;
+            }
+
             if (Current.Kind == SchemaTokenKind.Number)
             {
                 var field = ParseField();
@@ -642,6 +703,13 @@ internal sealed class SchemaParserEngine
         if (Current.Kind == SchemaTokenKind.Number)
         {
             var token = Advance();
+            if (token.NumberOverflowed)
+            {
+                // The lexer already reported schema.lex.number_too_large; the clamped
+                // placeholder must never become a canonical default value.
+                return null;
+            }
+
             return token.NumberValue.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -719,8 +787,16 @@ internal sealed class SchemaParserEngine
 
     // ----- types -------------------------------------------------------------
 
-    private TypeReference? ParseTypeReference()
+    private TypeReference? ParseTypeReference(int depth = 0)
     {
+        if (depth > SchemaLimits.TypeNestingMax)
+        {
+            Error(
+                SchemaDiagnosticCodes.TypeNestingTooDeep,
+                "Type nesting exceeds the maximum of " + SchemaLimits.TypeNestingMax.ToString(CultureInfo.InvariantCulture) + " levels.");
+            return null;
+        }
+
         if (Current.Kind != SchemaTokenKind.Identifier)
         {
             Error(SchemaDiagnosticCodes.ParseExpectedType, "Expected a type but found " + Current + ".");
@@ -748,9 +824,9 @@ internal sealed class SchemaParserEngine
 
                 return new AssetIdTypeReference();
             case "array":
-                return ParseArrayType();
+                return ParseArrayType(depth);
             case "optional":
-                return ParseOptionalType();
+                return ParseOptionalType(depth);
             case "fixed_string":
                 return ParseFixedStringType();
             case "content_id":
@@ -774,7 +850,7 @@ internal sealed class SchemaParserEngine
         return new NamedTypeReference(name);
     }
 
-    private TypeReference? ParseArrayType()
+    private TypeReference? ParseArrayType(int depth)
     {
         if (!Match(SchemaTokenKind.LessThan))
         {
@@ -782,7 +858,7 @@ internal sealed class SchemaParserEngine
             return null;
         }
 
-        var element = ParseTypeReference();
+        var element = ParseTypeReference(depth + 1);
         if (element == null)
         {
             return null;
@@ -815,7 +891,7 @@ internal sealed class SchemaParserEngine
         return new ArrayTypeReference(element, length.Value);
     }
 
-    private TypeReference? ParseOptionalType()
+    private TypeReference? ParseOptionalType(int depth)
     {
         if (!Match(SchemaTokenKind.LessThan))
         {
@@ -823,7 +899,7 @@ internal sealed class SchemaParserEngine
             return null;
         }
 
-        var element = ParseTypeReference();
+        var element = ParseTypeReference(depth + 1);
         if (element == null)
         {
             return null;
@@ -925,6 +1001,13 @@ internal sealed class SchemaParserEngine
 
     private int? ReadInt32(SchemaToken token, string description)
     {
+        if (token.NumberOverflowed)
+        {
+            // The lexer already reported schema.lex.number_too_large for this literal;
+            // do not add a second range diagnostic and never use the clamped value.
+            return null;
+        }
+
         if (token.NumberValue > int.MaxValue)
         {
             Error(

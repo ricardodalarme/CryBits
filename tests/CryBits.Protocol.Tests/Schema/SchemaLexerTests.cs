@@ -137,6 +137,18 @@ public sealed class SchemaLexerTests
     }
 
     [Fact]
+    public void Tokenize_OverflowingNumber_MarksTokenAndReportsOnce()
+    {
+        var lexer = new SchemaLexer("99999999999999999999999999");
+        var tokens = lexer.Tokenize();
+
+        var diagnostic = Assert.Single(lexer.Diagnostics);
+        Assert.Equal(SchemaDiagnosticCodes.LexNumberTooLarge, diagnostic.Code);
+        Assert.True(tokens[0].NumberOverflowed);
+        Assert.NotEqual(0, tokens[0].Span.Length);
+    }
+
+    [Fact]
     public void Tokenize_NullText_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => new SchemaLexer(null!));
