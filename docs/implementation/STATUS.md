@@ -42,7 +42,7 @@
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `MERGED` | W2-C | `b3db3fab`; validation rules after palette/animation/manifest hardening. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
-| W2-F | `REVIEW` | W2-E, W2-D | Oracle FAIL: reachable throw paths and zero-frame WAV; remediation in flight. |
+| W2-F | `REVIEW` | W2-E, W2-D | 2655 tests; diagnostics/path/byte-identity remediation complete; focused re-review in flight. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
