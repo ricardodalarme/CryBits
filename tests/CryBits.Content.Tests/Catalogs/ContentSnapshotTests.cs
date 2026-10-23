@@ -199,6 +199,72 @@ public sealed class ContentSnapshotTests
         Assert.Equal("missing.key", snapshot.Localization.Get(new LocalizationKey("missing.key")));
     }
 
+    /// <summary>An empty revision is rejected when the snapshot holds content.</summary>
+    [Fact]
+    public void Construction_rejects_an_empty_revision_when_content_is_present()
+    {
+        var exception = Assert.Throws<ArgumentException>(
+            () => CreateSnapshot(revision: ContentRevision.Empty));
+
+        Assert.Equal("revision", exception.ParamName);
+    }
+
+    /// <summary>An empty revision is valid for a completely empty snapshot.</summary>
+    [Fact]
+    public void Construction_accepts_an_empty_revision_for_an_empty_snapshot()
+    {
+        var snapshot = new ContentSnapshot(
+            ContentRevision.Empty,
+            ContentSchemaVersion.Current,
+            DefinitionSet.Empty,
+            MapCatalog.Empty,
+            AssetCatalog.Empty,
+            GameRules.Default,
+            LocalizationSet.Empty);
+
+        Assert.True(snapshot.Revision.IsEmpty);
+        Assert.Same(DefinitionSet.Empty, snapshot.Definitions);
+        Assert.Same(MapCatalog.Empty, snapshot.Maps);
+        Assert.Same(AssetCatalog.Empty, snapshot.Assets);
+        Assert.Same(LocalizationSet.Empty, snapshot.Localization);
+    }
+
+    /// <summary>The empty snapshot shares the singleton catalogs.</summary>
+    [Fact]
+    public void Empty_snapshot_shares_singleton_catalogs()
+    {
+        Assert.Same(ContentSnapshot.Empty, ContentSnapshot.Empty);
+        Assert.Same(DefinitionSet.Empty, ContentSnapshot.Empty.Definitions);
+        Assert.Same(MapCatalog.Empty, ContentSnapshot.Empty.Maps);
+        Assert.Same(AssetCatalog.Empty, ContentSnapshot.Empty.Assets);
+        Assert.Same(LocalizationSet.Empty, ContentSnapshot.Empty.Localization);
+    }
+
+    /// <summary>Re-issuing the same revision keeps every catalog reference.</summary>
+    [Fact]
+    public void WithRevision_is_idempotent_for_the_same_revision()
+    {
+        var snapshot = CreateSnapshot();
+        var updated = snapshot.WithRevision(snapshot.Revision);
+
+        Assert.NotSame(snapshot, updated);
+        Assert.Equal(snapshot.Revision, updated.Revision);
+        Assert.Same(snapshot.Definitions, updated.Definitions);
+        Assert.Same(snapshot.Maps, updated.Maps);
+        Assert.Same(snapshot.Assets, updated.Assets);
+        Assert.Same(snapshot.Localization, updated.Localization);
+        Assert.Equal(snapshot.SchemaVersion, updated.SchemaVersion);
+    }
+
+    /// <summary>WithRevision cannot erase the identity of a non-empty snapshot.</summary>
+    [Fact]
+    public void WithRevision_rejects_an_empty_revision_when_content_is_present()
+    {
+        var snapshot = CreateSnapshot();
+
+        Assert.Throws<ArgumentException>(() => snapshot.WithRevision(ContentRevision.Empty));
+    }
+
     /// <summary>Creates a snapshot whose catalogs all contain at least one entry.</summary>
     /// <param name="revision">The revision, or <see langword="null"/> for the test revision.</param>
     /// <param name="schemaVersion">The schema version, or <see langword="null"/> for the current one.</param>

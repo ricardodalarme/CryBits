@@ -48,7 +48,8 @@ public sealed class ContentSnapshot
     /// <summary>Creates a snapshot from its revision, schema version, and catalogs.</summary>
     /// <param name="revision">
     /// The published revision the catalogs belong to. <see cref="ContentRevision.Empty"/> is allowed
-    /// for an unpublished or empty snapshot.
+    /// only when the snapshot is empty; a snapshot that holds any definition, map, asset, or
+    /// localization entry must carry a non-empty revision.
     /// </param>
     /// <param name="schemaVersion">The content model version. Must be positive.</param>
     /// <param name="definitions">The definition set.</param>
@@ -59,6 +60,9 @@ public sealed class ContentSnapshot
     /// <exception cref="ArgumentNullException">A catalog argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="schemaVersion"/> is not positive.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="revision"/> is empty while the snapshot holds content.
     /// </exception>
     public ContentSnapshot(
         ContentRevision revision,
@@ -74,6 +78,13 @@ public sealed class ContentSnapshot
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(localization);
+
+        if (revision.IsEmpty && HasContent(definitions, maps, assets, localization))
+        {
+            throw new ArgumentException(
+                "A non-empty content snapshot requires a non-empty content revision.",
+                nameof(revision));
+        }
 
         Revision = revision;
         SchemaVersion = schemaVersion;
@@ -117,4 +128,18 @@ public sealed class ContentSnapshot
     /// </remarks>
     public ContentSnapshot WithRevision(ContentRevision revision) =>
         new(revision, SchemaVersion, Definitions, Maps, Assets, Rules, Localization);
+
+    private static bool HasContent(
+        DefinitionSet definitions,
+        MapCatalog maps,
+        AssetCatalog assets,
+        LocalizationSet localization) =>
+        definitions.Classes.Count > 0 ||
+        definitions.Items.Count > 0 ||
+        definitions.Npcs.Count > 0 ||
+        definitions.Shops.Count > 0 ||
+        definitions.Tilesets.Count > 0 ||
+        maps.Count > 0 ||
+        assets.Count > 0 ||
+        localization.Locales.Count > 0;
 }
