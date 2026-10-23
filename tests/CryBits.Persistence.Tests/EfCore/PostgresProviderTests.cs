@@ -1,0 +1,280 @@
+using CryBits.Persistence.EntityFrameworkCore.Schema;
+using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
+using Microsoft.EntityFrameworkCore;
+
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+namespace CryBits.Persistence.Tests.EfCore;
+
+/// <summary>
+/// The provider matrix against a real PostgreSQL server, skipped when Docker is unavailable.
+/// </summary>
+/// <remarks>
+/// The class shares one container and resets its tables per test, so it runs sequentially. Every test
+/// would also pass on SQLite; these exercise the PostgreSQL-specific parts: <c>jsonb</c>,
+/// <c>timestamptz</c>, SQLSTATE duplicate mapping, the filtered single-live index, and the advisory-lock
+/// migration path.
+/// </remarks>
+public sealed class PostgresProviderTests
+{
+    [Fact]
+    public async Task Migrations_ApplyFromEmptyAndAreIdempotent()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await database.MigrateAsync();
+
+        await using var context = database.CreateContext();
+        var verify = await EfPersistenceSchema.VerifyAsync(context);
+
+        Assert.True(verify.IsSuccess, verify.IsFailure ? verify.Error.Message : null);
+        var applied = await context.Database.GetAppliedMigrationsAsync();
+        Assert.NotEmpty(applied);
+
+        await database.MigrateAsync();
+        var again = await context.Database.GetAppliedMigrationsAsync();
+        Assert.Equal([.. applied], [.. again]);
+    }
+
+    [Fact]
+    public async Task Account_DuplicateMapsToDuplicateAndConflictIsDetected()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+
+        Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
+
+        var duplicate = await store.Accounts.CreateAsync(TestData.Account(id: TestData.OtherAccountId));
+        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
+
+        var winner = await store.Accounts.UpdateAsync(
+            TestData.Account() with { PasswordHash = "hash:winner", UpdatedAt = TestData.Updated },
+            expectedVersion: 0);
+        Assert.True(winner.IsSuccess);
+
+        var loser = await store.Accounts.UpdateAsync(
+            TestData.Account() with { PasswordHash = "hash:loser", UpdatedAt = TestData.Updated },
+            expectedVersion: 0);
+        Assert.Equal(PersistenceErrors.Conflict, loser.Error.Code);
+
+        var stored = await store.Accounts.GetAsync(TestData.AccountId);
+        Assert.Equal("hash:winner", stored.Value.PasswordHash);
+        Assert.Equal(1, stored.Value.Version);
+    }
+
+    [Fact]
+    public async Task Character_JsonbRoundTripsTheWholeDocument()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var character = TestData.Character(state: ProviderTestData.RichState());
+        await database.SeedAsync(character);
+
+        await using var context = database.CreateContext();
+        var columnType = await context.Database
+            .SqlQueryRaw<string>(
+                """
+                SELECT data_type AS Value
+                FROM information_schema.columns
+                WHERE table_name = 'characters' AND column_name = 'StateJson'
+                """)
+            .SingleAsync();
+        Assert.Equal("jsonb", columnType);
+
+        await using var store = database.CreateStore();
+        var stored = await store.Characters.GetAsync(character.Id);
+        Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Message : null);
+        Assert.True(character.State.ContentEquals(stored.Value.State));
+    }
+
+    [Fact]
+    public async Task Character_NoLostUpdate()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var character = TestData.Character();
+        await database.SeedAsync(character);
+
+        await using var first = database.CreateStore();
+        await using var second = database.CreateStore();
+        var firstView = await first.Characters.GetAsync(character.Id);
+        var secondView = await second.Characters.GetAsync(character.Id);
+
+        var winner = await first.Characters.UpdateAsync(
+            firstView.Value.WithState(
+                firstView.Value.State with { Level = 6 },
+                firstView.Value.ContentRevision,
+                TestData.Updated,
+                null),
+            firstView.Value.Version);
+        Assert.True(winner.IsSuccess);
+
+        var loser = await second.Characters.UpdateAsync(
+            secondView.Value.WithState(
+                secondView.Value.State with { Level = 7 },
+                secondView.Value.ContentRevision,
+                TestData.Updated,
+                null),
+            secondView.Value.Version);
+        Assert.Equal(PersistenceErrors.Conflict, loser.Error.Code);
+
+        var reloaded = await first.Characters.GetAsync(character.Id);
+        Assert.Equal(6, reloaded.Value.State.Level);
+        Assert.Equal(1, reloaded.Value.Version);
+    }
+
+    [Fact]
+    public async Task Party_EnforcesOnePartyPerCharacter()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await database.SeedTwoCharactersAsync(TestData.CharacterId, TestData.OtherCharacterId);
+
+        await using var store = database.CreateStore();
+        Assert.True((await store.Parties.CreateAsync(TestData.Party())).IsSuccess);
+
+        var other = TestData.Party(
+            id: Guid.Parse("66666666-0000-0000-0000-0000000000bb"),
+            leader: TestData.OtherCharacterId,
+            members: [TestData.CharacterId, TestData.OtherCharacterId]);
+        var duplicate = await store.Parties.CreateAsync(other);
+
+        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
+        var member = await store.Parties.AddMemberAsync(
+            TestData.PartyId,
+            TestData.OtherCharacterId,
+            expectedVersion: 0);
+        Assert.True(member.IsSuccess);
+        Assert.Equal(1, member.Value.Version);
+    }
+
+    [Fact]
+    public async Task Outbox_EnqueueProcessAndRetry()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var message = TestData.Outbox();
+        Assert.True((await store.Outbox.EnqueueAsync(message)).IsSuccess);
+
+        var duplicate = await store.Outbox.EnqueueAsync(message);
+        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
+
+        var retryAt = TestData.Updated.AddMinutes(1);
+        Assert.True((await store.Outbox.MarkFailedAsync(
+            message.Id,
+            TestData.Updated,
+            "transport down",
+            retryAt)).IsSuccess);
+
+        await using var context = database.CreateContext();
+        var row = await context.OutboxMessages.FindAsync(message.Id);
+        Assert.NotNull(row);
+        Assert.Equal(1, row.Attempts);
+        Assert.Equal(retryAt, row.NextAttemptAt);
+        Assert.Empty((await store.Outbox.DequeueBatchAsync(10)).Value);
+
+        for (var attempt = 1; attempt < OutboxMessage.MaxAttempts; attempt++)
+        {
+            Assert.True((await store.Outbox.MarkFailedAsync(message.Id, TestData.Updated, "still down")).IsSuccess);
+        }
+
+        await using var reloaded = database.CreateContext();
+        var poisoned = await reloaded.OutboxMessages.FindAsync(message.Id);
+        Assert.NotNull(poisoned);
+        Assert.NotNull(poisoned.DeadLetteredAt);
+        Assert.Equal(OutboxMessage.MaxAttempts, poisoned.Attempts);
+    }
+
+    [Fact]
+    public async Task ContentRevisions_KeepASingleLiveRevision()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await database.SeedAsync(ProviderTestData.Revision(ProviderTestData.RevisionA));
+        await database.SeedAsync(ProviderTestData.Revision(
+            ProviderTestData.RevisionB,
+            createdAt: TestData.Created.AddHours(1)));
+
+        await using var store = database.CreateStore();
+        Assert.True((await store.ContentRevisions.ActivateAsync(
+            ProviderTestData.RevisionA.Value,
+            TestData.Updated)).IsSuccess);
+
+        var second = await store.ContentRevisions.ActivateAsync(
+            ProviderTestData.RevisionB.Value,
+            TestData.Updated.AddMinutes(1));
+        Assert.True(second.IsSuccess, second.IsFailure ? second.Error.Message : null);
+
+        var live = await store.ContentRevisions.ListAsync(ContentRevisionStatus.Live);
+        Assert.Single(live.Value);
+        Assert.Equal(ProviderTestData.RevisionB.Value, live.Value[0].Id);
+
+        var verify = await EfPersistenceSchema.VerifyLiveRevisionAsync(
+            database.CreateContext(),
+            ProviderTestData.RevisionB,
+            ProviderTestData.SchemaHash);
+        Assert.True(verify.IsSuccess, verify.IsFailure ? verify.Error.Message : null);
+    }
+
+    [Fact]
+    public async Task Transaction_CommitAndRollback()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+
+        var committed = await store.UnitOfWork.BeginTransactionAsync();
+        Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
+        Assert.True((await committed.Value.CommitAsync()).IsSuccess);
+        await committed.Value.DisposeAsync();
+        Assert.True((await store.Accounts.GetAsync(TestData.AccountId)).IsSuccess);
+
+        var rolledBack = await store.UnitOfWork.BeginTransactionAsync();
+        Assert.True((await store.Accounts.CreateAsync(
+            TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bob", usernameDisplay: "Bob"))).IsSuccess);
+        Assert.True((await rolledBack.Value.RollbackAsync()).IsSuccess);
+        await rolledBack.Value.DisposeAsync();
+
+        var missing = await store.Accounts.GetAsync(TestData.OtherAccountId);
+        Assert.Equal(PersistenceErrors.NotFound, missing.Error.Code);
+    }
+
+    [Fact]
+    public async Task Restart_ReadsTheLatestCommittedSnapshot()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var character = TestData.Character();
+        await database.SeedAsync(character);
+
+        await using (var first = database.CreateStore())
+        {
+            var loaded = await first.Characters.GetAsync(character.Id);
+            var saved = await first.Characters.UpdateAsync(
+                loaded.Value.WithState(
+                    loaded.Value.State with { Level = 15 },
+                    loaded.Value.ContentRevision,
+                    TestData.Updated,
+                    TestData.Updated),
+                loaded.Value.Version);
+            Assert.True(saved.IsSuccess);
+        }
+
+        await using var restarted = database.CreateStore();
+        var reloaded = await restarted.Characters.GetAsync(character.Id);
+        Assert.Equal(15, reloaded.Value.State.Level);
+        Assert.Equal(1, reloaded.Value.Version);
+    }
+
+    [Fact]
+    public async Task DuplicateCharacterName_MapsToDuplicate()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var account = TestData.Account();
+        await database.SeedAsync(TestData.Character(), account);
+
+        await using var store = database.CreateStore();
+        var duplicate = await store.Characters.CreateAsync(
+            TestData.Character(
+                id: TestData.OtherCharacterId,
+                accountId: account.Id,
+                nameNormalized: "aria",
+                nameDisplay: "Aria"));
+
+        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
+    }
+}

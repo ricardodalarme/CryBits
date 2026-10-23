@@ -1,0 +1,152 @@
+using CryBits.Persistence.Models;
+
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+namespace CryBits.Persistence.Tests.EfCore;
+
+/// <summary>
+/// Account persistence against a real SQLite file.
+/// </summary>
+public sealed class SqliteAccountRepositoryTests
+{
+    [Fact]
+    public async Task Create_Get_Find_RoundTrips()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+
+        var created = await store.Accounts.CreateAsync(TestData.Account());
+        Assert.True(created.IsSuccess, Failure(created));
+
+        var byId = await store.Accounts.GetAsync(TestData.AccountId);
+        var byName = await store.Accounts.FindByNormalizedUsernameAsync("alice");
+
+        Assert.True(byId.IsSuccess);
+        Assert.True(byName.IsSuccess);
+        Assert.Equal(created.Value, byId.Value);
+        Assert.Equal(created.Value, byName.Value);
+        Assert.Equal("Alice", byName.Value.UsernameDisplay);
+    }
+
+    [Fact]
+    public async Task Create_MapsAUniqueUsernameToDuplicate()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
+
+        var duplicate = await store.Accounts.CreateAsync(
+            TestData.Account(id: TestData.OtherAccountId));
+
+        Assert.True(duplicate.IsFailure);
+        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
+    }
+
+    [Fact]
+    public async Task Update_AdvancesTheVersion()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var created = await store.Accounts.CreateAsync(TestData.Account());
+        Assert.True(created.IsSuccess);
+
+        var updated = created.Value with
+        {
+            PasswordHash = "hash:changed",
+            UpdatedAt = TestData.Updated,
+        };
+        var result = await store.Accounts.UpdateAsync(updated, created.Value.Version);
+
+        Assert.True(result.IsSuccess, Failure(result));
+        Assert.Equal(1, result.Value.Version);
+        Assert.Equal("hash:changed", result.Value.PasswordHash);
+
+        var reloaded = await store.Accounts.GetAsync(TestData.AccountId);
+        Assert.True(reloaded.IsSuccess);
+        Assert.Equal(result.Value, reloaded.Value);
+    }
+
+    [Fact]
+    public async Task Update_WithAStaleVersion_ConflictsAndLeavesTheRowUnchanged()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var created = await store.Accounts.CreateAsync(TestData.Account());
+        Assert.True(created.IsSuccess);
+
+        var winner = await store.Accounts.UpdateAsync(
+            created.Value with { PasswordHash = "hash:winner", UpdatedAt = TestData.Updated },
+            expectedVersion: 0);
+        Assert.True(winner.IsSuccess);
+
+        var loser = await store.Accounts.UpdateAsync(
+            created.Value with { PasswordHash = "hash:loser", UpdatedAt = TestData.Updated.AddMinutes(1) },
+            expectedVersion: 0);
+
+        Assert.True(loser.IsFailure);
+        Assert.Equal(PersistenceErrors.Conflict, loser.Error.Code);
+
+        var stored = await store.Accounts.GetAsync(TestData.AccountId);
+        Assert.Equal("hash:winner", stored.Value.PasswordHash);
+        Assert.Equal(1, stored.Value.Version);
+    }
+
+    [Fact]
+    public async Task Update_RejectsARecordVersionThatDisagreesWithTheExpectedVersion()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var created = await store.Accounts.CreateAsync(TestData.Account());
+        Assert.True(created.IsSuccess);
+
+        var result = await store.Accounts.UpdateAsync(created.Value, expectedVersion: 3);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Update_MissingAccount_ReturnsNotFound()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+
+        var result = await store.Accounts.UpdateAsync(TestData.Account(), expectedVersion: 0);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.NotFound, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Update_RenameCollision_MapsToDuplicate()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
+        Assert.True((await store.Accounts.CreateAsync(
+            TestData.Account(id: TestData.OtherAccountId, usernameNormalized: "bob", usernameDisplay: "Bob"))).IsSuccess);
+
+        var stored = await store.Accounts.GetAsync(TestData.OtherAccountId);
+        var result = await store.Accounts.UpdateAsync(
+            stored.Value with { UsernameNormalized = "alice", UpdatedAt = TestData.Updated },
+            stored.Value.Version);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.Duplicate, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ReadsAndWrites_HonourCancellation()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await store.Accounts.GetAsync(TestData.AccountId, cancelled.Token));
+    }
+
+    private static string? Failure<T>(CryBits.Core.Results.Result<T> result) =>
+        result.IsFailure ? result.Error.Message : null;
+}
