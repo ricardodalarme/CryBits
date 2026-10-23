@@ -1,0 +1,1006 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Globalization;
+using CryBits.Core.Ids;
+
+namespace CryBits.Protocol.Snapshots;
+
+/// <summary>
+/// Encodes and decodes zone snapshots and their delta records.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The wire layout is little-endian and starts with a fixed
+/// <see cref="HeaderSize"/>-byte header, followed by the alias table, the spawn
+/// section, the update section, and the despawn section. Each section starts
+/// with a <c>u16</c> count. Every record uses a fixed prefix followed by its
+/// component set.
+/// </para>
+/// <para>
+/// A component set is a sequence of <c>u16 componentId, u16 length, bytes</c>
+/// entries. The codec validates the envelope, the duplicate ids, and the mask
+/// consistency, but leaves each component body opaque: the simulation owns the
+/// component payload format. Component ids this build does not know are skipped
+/// safely, which keeps older clients forward-compatible. Aliases this client has
+/// never seen are rejected when a <see cref="SnapshotAliasTable"/> is supplied.
+/// </para>
+/// <para>
+/// Decoding never throws for malformed input: every failure becomes a
+/// <see cref="SnapshotReadResult"/> with a <see cref="SnapshotError"/>. Encoding
+/// throws <see cref="ArgumentException"/> for an inconsistent caller-supplied
+/// snapshot, because that is a caller defect rather than untrusted input.
+/// </para>
+/// </remarks>
+public static class SnapshotCodec
+{
+    /// <summary>Size of the fixed snapshot header in bytes.</summary>
+    public const int HeaderSize = 37;
+
+    /// <summary>Largest snapshot payload the codec accepts (1 MiB).</summary>
+    public const int MaxSnapshotBytes = 1024 * 1024;
+
+    private const int AliasEntrySize = 20;
+    private const int SpawnPrefixSize = 7;
+    private const int UpdatePrefixSize = 14;
+    private const int DespawnEntrySize = 4;
+    private const int ComponentEntryHeaderSize = 4;
+
+    private const SnapshotFlags KnownFlags =
+        SnapshotFlags.Keyframe | SnapshotFlags.Fragment | SnapshotFlags.HasSocial;
+
+    /// <summary>Encodes one snapshot with the default limits.</summary>
+    /// <param name="writer">Destination buffer writer.</param>
+    /// <param name="header">Snapshot header.</param>
+    /// <param name="spawns">Spawn records, in wire order.</param>
+    /// <param name="updates">Update records, in wire order.</param>
+    /// <param name="despawns">Despawn records, in wire order.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The snapshot is inconsistent with the wire contract.</exception>
+    public static void Write(
+        IBufferWriter<byte> writer,
+        in SnapshotHeader header,
+        ReadOnlySpan<EntitySpawnSnapshot> spawns,
+        ReadOnlySpan<EntityUpdateSnapshot> updates,
+        ReadOnlySpan<EntityDespawnSnapshot> despawns)
+    {
+        Write(writer, header, spawns, updates, despawns, SnapshotCodecOptions.Default);
+    }
+
+    /// <summary>Encodes one snapshot with explicit limits.</summary>
+    /// <param name="writer">Destination buffer writer.</param>
+    /// <param name="header">Snapshot header.</param>
+    /// <param name="spawns">Spawn records, in wire order.</param>
+    /// <param name="updates">Update records, in wire order.</param>
+    /// <param name="despawns">Despawn records, in wire order.</param>
+    /// <param name="options">Encoder limits and replication policy.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The snapshot is inconsistent with the wire contract.</exception>
+    public static void Write(
+        IBufferWriter<byte> writer,
+        in SnapshotHeader header,
+        ReadOnlySpan<EntitySpawnSnapshot> spawns,
+        ReadOnlySpan<EntityUpdateSnapshot> updates,
+        ReadOnlySpan<EntityDespawnSnapshot> despawns,
+        SnapshotCodecOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ValidateOptions(options);
+
+        if ((header.Flags & ~KnownFlags) != 0)
+        {
+            throw new ArgumentException("Unknown snapshot flag " + header.Flags + ".", nameof(header));
+        }
+
+        ValidateSectionCount(nameof(spawns), spawns.Length, options);
+        ValidateSectionCount(nameof(updates), updates.Length, options);
+        ValidateSectionCount(nameof(despawns), despawns.Length, options);
+
+        var aliases = new Dictionary<uint, EntityKey>(spawns.Length);
+        var seen = new HashSet<uint>(spawns.Length);
+        long total = HeaderSize + (3 * sizeof(ushort));
+
+        for (int i = 0; i < spawns.Length; i++)
+        {
+            EntitySpawnSnapshot spawn = spawns[i];
+            if (spawn.Id.IsNone)
+            {
+                throw new ArgumentException("A spawn cannot use the none alias.", nameof(spawns));
+            }
+
+            if (!Enum.IsDefined(spawn.Kind))
+            {
+                throw new ArgumentException("Unknown entity kind " + spawn.Kind + ".", nameof(spawns));
+            }
+
+            if (!seen.Add(spawn.Id.Value))
+            {
+                throw new ArgumentException(
+                    "Alias " + spawn.Id + " appears in more than one spawn.",
+                    nameof(spawns));
+            }
+
+            if (aliases.TryGetValue(spawn.Id.Value, out EntityKey existing) && existing != spawn.Key)
+            {
+                throw new ArgumentException(
+                    "Alias " + spawn.Id + " is bound to two different entity keys.",
+                    nameof(spawns));
+            }
+
+            aliases[spawn.Id.Value] = spawn.Key;
+
+            ulong knownMask = ScanComponentsForWrite(spawn.Components.Span, options, nameof(spawns));
+            ulong required = options.SpawnPolicy.RequiredMask(spawn.Kind);
+            if ((knownMask & required) != required)
+            {
+                throw new ArgumentException(
+                    "A " + spawn.Kind + " spawn is missing required component mask 0x"
+                        + (required & ~knownMask).ToString("x", CultureInfo.InvariantCulture) + ".",
+                    nameof(spawns));
+            }
+
+            total = checked(total + SpawnPrefixSize + spawn.Components.Length);
+        }
+
+        total = checked(total + (aliases.Count * (long)AliasEntrySize));
+
+        seen.Clear();
+        seen.EnsureCapacity(updates.Length);
+        for (int i = 0; i < updates.Length; i++)
+        {
+            EntityUpdateSnapshot update = updates[i];
+            if (update.Id.IsNone)
+            {
+                throw new ArgumentException("An update cannot use the none alias.", nameof(updates));
+            }
+
+            if (!seen.Add(update.Id.Value))
+            {
+                throw new ArgumentException(
+                    "Alias " + update.Id + " appears in more than one update.",
+                    nameof(updates));
+            }
+
+            ulong knownMask = ScanComponentsForWrite(update.Components.Span, options, nameof(updates));
+            if ((knownMask & ~update.ComponentMask) != 0)
+            {
+                throw new ArgumentException(
+                    "Alias " + update.Id + " carries a component its changed mask does not declare.",
+                    nameof(updates));
+            }
+
+            total = checked(total + UpdatePrefixSize + update.Components.Length);
+        }
+
+        seen.Clear();
+        seen.EnsureCapacity(despawns.Length);
+        for (int i = 0; i < despawns.Length; i++)
+        {
+            EntityDespawnSnapshot despawn = despawns[i];
+            if (despawn.Id.IsNone)
+            {
+                throw new ArgumentException("A despawn cannot use the none alias.", nameof(despawns));
+            }
+
+            if (!seen.Add(despawn.Id.Value))
+            {
+                throw new ArgumentException(
+                    "Alias " + despawn.Id + " appears in more than one despawn.",
+                    nameof(despawns));
+            }
+
+            total = checked(total + DespawnEntrySize);
+        }
+
+        if (total > options.MaxSnapshotBytes)
+        {
+            throw new ArgumentException(
+                "The snapshot needs " + total.ToString(CultureInfo.InvariantCulture)
+                    + " byte(s), exceeding the " + options.MaxSnapshotBytes.ToString(CultureInfo.InvariantCulture)
+                    + "-byte limit.",
+                nameof(spawns));
+        }
+
+        Span<byte> destination = writer.GetSpan((int)total);
+        int offset = WriteHeader(destination, header, aliases.Count);
+        offset = WriteAliases(destination, offset, aliases);
+        offset = WriteSpawns(destination, offset, spawns);
+        offset = WriteUpdates(destination, offset, updates);
+        offset = WriteDespawns(destination, offset, despawns);
+        writer.Advance(offset);
+    }
+
+    /// <summary>Decodes one snapshot with the default limits.</summary>
+    /// <param name="payload">Snapshot payload, exactly as encoded.</param>
+    /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
+    public static SnapshotReadResult Read(ReadOnlySequence<byte> payload)
+    {
+        return ReadCore(payload, null, SnapshotCodecOptions.Default);
+    }
+
+    /// <summary>Decodes one snapshot with explicit limits.</summary>
+    /// <param name="payload">Snapshot payload, exactly as encoded.</param>
+    /// <param name="options">Decoder limits and replication policy.</param>
+    /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
+    public static SnapshotReadResult Read(ReadOnlySequence<byte> payload, SnapshotCodecOptions options)
+    {
+        return ReadCore(payload, null, options);
+    }
+
+    /// <summary>
+    /// Decodes one snapshot and validates referenced aliases against the session
+    /// alias table.
+    /// </summary>
+    /// <param name="payload">Snapshot payload, exactly as encoded.</param>
+    /// <param name="aliases">
+    /// Session alias table. Spawn aliases in this payload are added only when the
+    /// whole snapshot decoded successfully.
+    /// </param>
+    /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
+    /// <remarks>
+    /// Use this overload on a client that maintains replica state: an update or
+    /// despawn for an alias the client has never seen is a protocol error, while a
+    /// spawn introduces the alias. Without a table the codec can only validate the
+    /// payload internally, because a delta legitimately references aliases created
+    /// by earlier snapshots.
+    /// </remarks>
+    public static SnapshotReadResult Read(ReadOnlySequence<byte> payload, SnapshotAliasTable aliases)
+    {
+        ArgumentNullException.ThrowIfNull(aliases);
+        return ReadCore(payload, aliases, SnapshotCodecOptions.Default);
+    }
+
+    /// <summary>Decodes one snapshot with explicit limits and a session alias table.</summary>
+    /// <param name="payload">Snapshot payload, exactly as encoded.</param>
+    /// <param name="aliases">Session alias table used to reject unknown aliases.</param>
+    /// <param name="options">Decoder limits and replication policy.</param>
+    /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
+    public static SnapshotReadResult Read(
+        ReadOnlySequence<byte> payload,
+        SnapshotAliasTable aliases,
+        SnapshotCodecOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(aliases);
+        return ReadCore(payload, aliases, options);
+    }
+
+    private static SnapshotReadResult ReadCore(
+        ReadOnlySequence<byte> payload,
+        SnapshotAliasTable? aliasTable,
+        SnapshotCodecOptions options)
+    {
+        ValidateOptions(options);
+
+        if (payload.Length > options.MaxSnapshotBytes)
+        {
+            return Failure(
+                SnapshotErrorCode.OversizeSnapshot,
+                "The payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture)
+                    + " byte(s), exceeding the " + options.MaxSnapshotBytes.ToString(CultureInfo.InvariantCulture)
+                    + "-byte limit.");
+        }
+
+        ReadOnlySpan<byte> span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
+        var cursor = new Cursor(span);
+
+        if (!TryReadHeader(ref cursor, out SnapshotHeader header, out SnapshotError? error))
+        {
+            return Failure(error);
+        }
+
+        if (!TryReadAliases(ref cursor, options, out Dictionary<uint, EntityKey> payloadAliases, out error))
+        {
+            return Failure(error);
+        }
+
+        if (!TryReadSpawns(
+                ref cursor,
+                options,
+                payloadAliases,
+                aliasTable,
+                out EntitySpawnSnapshot[] spawns,
+                out error))
+        {
+            return Failure(error);
+        }
+
+        if (!TryReadUpdates(
+                ref cursor,
+                options,
+                payloadAliases,
+                aliasTable,
+                out EntityUpdateSnapshot[] updates,
+                out error))
+        {
+            return Failure(error);
+        }
+
+        if (!TryReadDespawns(ref cursor, options, payloadAliases, aliasTable, out EntityDespawnSnapshot[] despawns, out error))
+        {
+            return Failure(error);
+        }
+
+        if (cursor.Remaining != 0)
+        {
+            return Failure(
+                SnapshotErrorCode.TrailingBytes,
+                "The snapshot ends with " + cursor.Remaining.ToString(CultureInfo.InvariantCulture)
+                    + " undeclared byte(s).");
+        }
+
+        aliasTable?.Add(payloadAliases);
+
+        return new SnapshotReadResult(
+            true,
+            header,
+            spawns,
+            updates,
+            despawns,
+            null);
+    }
+
+    private static bool TryReadHeader(
+        ref Cursor cursor,
+        out SnapshotHeader header,
+        out SnapshotError? error)
+    {
+        header = default;
+        error = null;
+
+        if (cursor.Remaining < HeaderSize)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.TruncatedHeader,
+                "A snapshot header needs " + HeaderSize.ToString(CultureInfo.InvariantCulture)
+                    + " byte(s) but the payload carries " + cursor.Remaining.ToString(CultureInfo.InvariantCulture) + ".");
+            return false;
+        }
+
+        cursor.ReadUInt64(out ulong serverTick);
+        cursor.ReadUInt32(out uint snapshotSequence);
+        cursor.ReadUInt32(out uint baselineSequence);
+        cursor.ReadUInt32(out uint ackInputSequence);
+        cursor.ReadBytes(16, out ReadOnlySpan<byte> zone);
+        cursor.ReadUInt8(out byte flags);
+
+        var typedFlags = (SnapshotFlags)flags;
+        if ((typedFlags & ~KnownFlags) != 0)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.UnknownFlags,
+                "Flags 0x" + flags.ToString("x2", CultureInfo.InvariantCulture)
+                    + " set a bit this protocol version does not define.");
+            return false;
+        }
+
+        header = new SnapshotHeader(
+            serverTick,
+            snapshotSequence,
+            baselineSequence,
+            ackInputSequence,
+            new ZoneId(new Guid(zone)),
+            typedFlags);
+        return true;
+    }
+
+    private static bool TryReadAliases(
+        ref Cursor cursor,
+        SnapshotCodecOptions options,
+        out Dictionary<uint, EntityKey> aliases,
+        out SnapshotError? error)
+    {
+        aliases = new Dictionary<uint, EntityKey>();
+        error = null;
+
+        if (!TryReadCount(ref cursor, options, out int count, out error))
+        {
+            return false;
+        }
+
+        if ((long)count * AliasEntrySize > cursor.Remaining)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.TruncatedPayload,
+                "The alias table declares " + count.ToString(CultureInfo.InvariantCulture)
+                    + " entr(ies) but the payload is too short.");
+            return false;
+        }
+
+        aliases.EnsureCapacity(count);
+        for (int i = 0; i < count; i++)
+        {
+            cursor.ReadUInt32(out uint id);
+            cursor.ReadBytes(16, out ReadOnlySpan<byte> key);
+            if (id == WireEntityId.None.Value)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.UnknownAlias,
+                    "The alias table contains the reserved none alias.");
+                return false;
+            }
+
+            if (!aliases.TryAdd(id, new EntityKey(new Guid(key))))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.DuplicateAlias,
+                    "Alias " + new WireEntityId(id) + " appears more than once in the alias table.");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TryReadSpawns(
+        ref Cursor cursor,
+        SnapshotCodecOptions options,
+        Dictionary<uint, EntityKey> payloadAliases,
+        SnapshotAliasTable? aliasTable,
+        out EntitySpawnSnapshot[] spawns,
+        out SnapshotError? error)
+    {
+        spawns = Array.Empty<EntitySpawnSnapshot>();
+        error = null;
+
+        if (!TryReadCount(ref cursor, options, out int count, out error))
+        {
+            return false;
+        }
+
+        if ((long)count * SpawnPrefixSize > cursor.Remaining)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.TruncatedPayload,
+                "The spawn section declares " + count.ToString(CultureInfo.InvariantCulture)
+                    + " record(s) but the payload is too short.");
+            return false;
+        }
+
+        var result = new EntitySpawnSnapshot[count];
+        var seen = new HashSet<uint>(count);
+        for (int i = 0; i < count; i++)
+        {
+            cursor.ReadUInt32(out uint id);
+            cursor.ReadUInt8(out byte kindByte);
+            var kind = (EntityKind)kindByte;
+            if (!Enum.IsDefined(kind))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.UnknownKind,
+                    "Spawn " + new WireEntityId(id) + " declares unknown entity kind " + kindByte.ToString(CultureInfo.InvariantCulture) + ".");
+                return false;
+            }
+
+            if (!seen.Add(id))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.DuplicateEntity,
+                    "Alias " + new WireEntityId(id) + " appears in more than one spawn.");
+                return false;
+            }
+
+            if (!payloadAliases.TryGetValue(id, out EntityKey key))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.UnknownAlias,
+                    "Spawn " + new WireEntityId(id) + " has no alias record in this snapshot.");
+                return false;
+            }
+
+            if (aliasTable is not null
+                && aliasTable.TryGet(new WireEntityId(id), out EntityKey known)
+                && known != key)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.DuplicateAlias,
+                    "Spawn " + new WireEntityId(id) + " rebinds an alias without an explicit despawn.");
+                return false;
+            }
+
+            if (!cursor.TryReadComponentSet(options, out ReadOnlyMemory<byte> components, out ulong knownMask, out error))
+            {
+                return false;
+            }
+
+            ulong required = options.SpawnPolicy.RequiredMask(kind);
+            if ((knownMask & required) != required)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.SpawnMissingRequiredComponent,
+                    "A " + kind + " spawn is missing required component mask 0x"
+                        + (required & ~knownMask).ToString("x", CultureInfo.InvariantCulture) + ".");
+                return false;
+            }
+
+            result[i] = new EntitySpawnSnapshot(new WireEntityId(id), key, kind, components);
+        }
+
+        spawns = result;
+        return true;
+    }
+
+    private static bool TryReadUpdates(
+        ref Cursor cursor,
+        SnapshotCodecOptions options,
+        Dictionary<uint, EntityKey> payloadAliases,
+        SnapshotAliasTable? aliasTable,
+        out EntityUpdateSnapshot[] updates,
+        out SnapshotError? error)
+    {
+        updates = Array.Empty<EntityUpdateSnapshot>();
+        error = null;
+
+        if (!TryReadCount(ref cursor, options, out int count, out error))
+        {
+            return false;
+        }
+
+        if ((long)count * UpdatePrefixSize > cursor.Remaining)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.TruncatedPayload,
+                "The update section declares " + count.ToString(CultureInfo.InvariantCulture)
+                    + " record(s) but the payload is too short.");
+            return false;
+        }
+
+        var result = new EntityUpdateSnapshot[count];
+        var seen = new HashSet<uint>(count);
+        for (int i = 0; i < count; i++)
+        {
+            cursor.ReadUInt32(out uint id);
+            cursor.ReadUInt64(out ulong mask);
+
+            if (!seen.Add(id))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.DuplicateEntity,
+                    "Alias " + new WireEntityId(id) + " appears in more than one update.");
+                return false;
+            }
+
+            if (aliasTable is not null && !IsKnownAlias(id, payloadAliases, aliasTable))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.UnknownAlias,
+                    "Update " + new WireEntityId(id) + " refers to an alias this receiver has never seen.");
+                return false;
+            }
+
+            if (!cursor.TryReadComponentSet(options, out ReadOnlyMemory<byte> components, out ulong knownMask, out error))
+            {
+                return false;
+            }
+
+            if ((knownMask & ~mask) != 0)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.ComponentMaskMismatch,
+                    "Update " + new WireEntityId(id) + " carries a component its changed mask does not declare.");
+                return false;
+            }
+
+            result[i] = new EntityUpdateSnapshot(new WireEntityId(id), mask, components);
+        }
+
+        updates = result;
+        return true;
+    }
+
+    private static bool TryReadDespawns(
+        ref Cursor cursor,
+        SnapshotCodecOptions options,
+        Dictionary<uint, EntityKey> payloadAliases,
+        SnapshotAliasTable? aliasTable,
+        out EntityDespawnSnapshot[] despawns,
+        out SnapshotError? error)
+    {
+        despawns = Array.Empty<EntityDespawnSnapshot>();
+        error = null;
+
+        if (!TryReadCount(ref cursor, options, out int count, out error))
+        {
+            return false;
+        }
+
+        if ((long)count * DespawnEntrySize > cursor.Remaining)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.TruncatedPayload,
+                "The despawn section declares " + count.ToString(CultureInfo.InvariantCulture)
+                    + " record(s) but the payload is too short.");
+            return false;
+        }
+
+        var result = new EntityDespawnSnapshot[count];
+        var seen = new HashSet<uint>(count);
+        for (int i = 0; i < count; i++)
+        {
+            cursor.ReadUInt32(out uint id);
+            if (!seen.Add(id))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.DuplicateEntity,
+                    "Alias " + new WireEntityId(id) + " appears in more than one despawn.");
+                return false;
+            }
+
+            if (aliasTable is not null && !IsKnownAlias(id, payloadAliases, aliasTable))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.UnknownAlias,
+                    "Despawn " + new WireEntityId(id) + " refers to an alias this receiver has never seen.");
+                return false;
+            }
+
+            result[i] = new EntityDespawnSnapshot(new WireEntityId(id));
+        }
+
+        despawns = result;
+        return true;
+    }
+
+    private static bool IsKnownAlias(
+        uint id,
+        Dictionary<uint, EntityKey> payloadAliases,
+        SnapshotAliasTable aliasTable)
+    {
+        return payloadAliases.ContainsKey(id) || aliasTable.TryGet(new WireEntityId(id), out _);
+    }
+
+    private static bool TryReadCount(
+        ref Cursor cursor,
+        SnapshotCodecOptions options,
+        out int count,
+        out SnapshotError? error)
+    {
+        error = null;
+        if (cursor.Remaining < sizeof(ushort))
+        {
+            count = 0;
+            error = new SnapshotError(
+                SnapshotErrorCode.TruncatedPayload,
+                "A section count is missing from the payload.");
+            return false;
+        }
+
+        cursor.ReadUInt16(out ushort rawCount);
+        count = rawCount;
+        if (count > options.MaxEntitiesPerSection)
+        {
+            error = new SnapshotError(
+                SnapshotErrorCode.TooManyEntities,
+                "A section declares " + count.ToString(CultureInfo.InvariantCulture)
+                    + " record(s), exceeding the " + options.MaxEntitiesPerSection.ToString(CultureInfo.InvariantCulture)
+                    + "-record limit.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static int WriteHeader(Span<byte> destination, in SnapshotHeader header, int aliasCount)
+    {
+        int offset = 0;
+        BinaryPrimitives.WriteUInt64LittleEndian(destination.Slice(offset), header.ServerTick);
+        offset += sizeof(ulong);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), header.SnapshotSequence);
+        offset += sizeof(uint);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), header.BaselineSequence);
+        offset += sizeof(uint);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), header.AckInputSequence);
+        offset += sizeof(uint);
+
+        if (!header.Zone.Value.TryWriteBytes(destination.Slice(offset, 16)))
+        {
+            throw new ArgumentException("The zone identity could not be encoded.", nameof(header));
+        }
+
+        offset += 16;
+        destination[offset] = (byte)header.Flags;
+        offset++;
+        BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), (ushort)aliasCount);
+        return offset + sizeof(ushort);
+    }
+
+    private static int WriteAliases(Span<byte> destination, int offset, Dictionary<uint, EntityKey> aliases)
+    {
+        uint[] ids = new uint[aliases.Count];
+        aliases.Keys.CopyTo(ids, 0);
+        Array.Sort(ids);
+
+        foreach (uint id in ids)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), id);
+            offset += sizeof(uint);
+            if (!aliases[id].Value.TryWriteBytes(destination.Slice(offset, 16)))
+            {
+                throw new ArgumentException("An entity key could not be encoded.", nameof(aliases));
+            }
+
+            offset += 16;
+        }
+
+        return offset;
+    }
+
+    private static int WriteSpawns(Span<byte> destination, int offset, ReadOnlySpan<EntitySpawnSnapshot> spawns)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), (ushort)spawns.Length);
+        offset += sizeof(ushort);
+
+        for (int i = 0; i < spawns.Length; i++)
+        {
+            EntitySpawnSnapshot spawn = spawns[i];
+            BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), spawn.Id.Value);
+            offset += sizeof(uint);
+            destination[offset] = (byte)spawn.Kind;
+            offset++;
+            BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), checked((ushort)spawn.Components.Length));
+            offset += sizeof(ushort);
+            spawn.Components.Span.CopyTo(destination.Slice(offset));
+            offset += spawn.Components.Length;
+        }
+
+        return offset;
+    }
+
+    private static int WriteUpdates(Span<byte> destination, int offset, ReadOnlySpan<EntityUpdateSnapshot> updates)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), (ushort)updates.Length);
+        offset += sizeof(ushort);
+
+        for (int i = 0; i < updates.Length; i++)
+        {
+            EntityUpdateSnapshot update = updates[i];
+            BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), update.Id.Value);
+            offset += sizeof(uint);
+            BinaryPrimitives.WriteUInt64LittleEndian(destination.Slice(offset), update.ComponentMask);
+            offset += sizeof(ulong);
+            BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), checked((ushort)update.Components.Length));
+            offset += sizeof(ushort);
+            update.Components.Span.CopyTo(destination.Slice(offset));
+            offset += update.Components.Length;
+        }
+
+        return offset;
+    }
+
+    private static int WriteDespawns(Span<byte> destination, int offset, ReadOnlySpan<EntityDespawnSnapshot> despawns)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), (ushort)despawns.Length);
+        offset += sizeof(ushort);
+
+        for (int i = 0; i < despawns.Length; i++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), despawns[i].Id.Value);
+            offset += sizeof(uint);
+        }
+
+        return offset;
+    }
+
+    private static ulong ScanComponentsForWrite(
+        ReadOnlySpan<byte> components,
+        SnapshotCodecOptions options,
+        string parameterName)
+    {
+        if (!TryScanComponents(
+                components,
+                options.MaxComponentsPerEntity,
+                out ulong knownMask,
+                out _,
+                out SnapshotError? error))
+        {
+            throw new ArgumentException(error?.ToString() ?? "Invalid component set.", parameterName);
+        }
+
+        return knownMask;
+    }
+
+    private static bool TryScanComponents(
+        ReadOnlySpan<byte> components,
+        int maxComponents,
+        out ulong knownMask,
+        out int count,
+        out SnapshotError? error)
+    {
+        knownMask = 0;
+        count = 0;
+        error = null;
+
+        int offset = 0;
+        while (offset < components.Length)
+        {
+            if (components.Length - offset < ComponentEntryHeaderSize)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.TruncatedComponent,
+                    "A component entry at offset " + offset.ToString(CultureInfo.InvariantCulture)
+                        + " is shorter than its header.");
+                return false;
+            }
+
+            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(components.Slice(offset));
+            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(components.Slice(offset + sizeof(ushort)));
+            offset += ComponentEntryHeaderSize;
+
+            if (length > components.Length - offset)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.TruncatedComponent,
+                    "Component " + id.ToString(CultureInfo.InvariantCulture)
+                        + " declares " + length.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but only " + (components.Length - offset).ToString(CultureInfo.InvariantCulture)
+                        + " remain.");
+                return false;
+            }
+
+            count++;
+            if (count > maxComponents)
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.TooManyComponents,
+                    "A component set declares more than " + maxComponents.ToString(CultureInfo.InvariantCulture) + " component(s).");
+                return false;
+            }
+
+            if (SnapshotComponentId.IsKnown(id))
+            {
+                ulong bit = SnapshotComponentId.Mask(id);
+                if ((knownMask & bit) != 0)
+                {
+                    error = new SnapshotError(
+                        SnapshotErrorCode.DuplicateComponent,
+                        "Component " + id.ToString(CultureInfo.InvariantCulture) + " appears more than once in the set.");
+                    return false;
+                }
+
+                knownMask |= bit;
+            }
+
+            offset += length;
+        }
+
+        return true;
+    }
+
+    private static void ValidateSectionCount(string name, int count, SnapshotCodecOptions options)
+    {
+        if (count > options.MaxEntitiesPerSection)
+        {
+            throw new ArgumentOutOfRangeException(
+                name,
+                count,
+                "A snapshot section may carry at most "
+                    + options.MaxEntitiesPerSection.ToString(CultureInfo.InvariantCulture) + " record(s).");
+        }
+    }
+
+    private static void ValidateOptions(SnapshotCodecOptions options)
+    {
+        if (options.MaxSnapshotBytes is <= 0 or > MaxSnapshotBytes)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.MaxSnapshotBytes,
+                "The snapshot size limit must be between 1 and " + MaxSnapshotBytes.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
+        if (options.MaxEntitiesPerSection is <= 0 or > ushort.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.MaxEntitiesPerSection,
+                "The entity limit must be between 1 and " + ushort.MaxValue.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
+        if (options.MaxComponentsPerEntity is <= 0 or > ushort.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.MaxComponentsPerEntity,
+                "The component limit must be between 1 and " + ushort.MaxValue.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
+        ArgumentNullException.ThrowIfNull(options.SpawnPolicy);
+    }
+
+    private static SnapshotReadResult Failure(SnapshotError? error)
+    {
+        return new SnapshotReadResult(
+            false,
+            default,
+            Array.Empty<EntitySpawnSnapshot>(),
+            Array.Empty<EntityUpdateSnapshot>(),
+            Array.Empty<EntityDespawnSnapshot>(),
+            error);
+    }
+
+    private static SnapshotReadResult Failure(SnapshotErrorCode code, string detail)
+    {
+        return Failure(new SnapshotError(code, detail));
+    }
+
+    private ref struct Cursor
+    {
+        private readonly ReadOnlySpan<byte> _span;
+        private int _offset;
+
+        public Cursor(ReadOnlySpan<byte> span)
+        {
+            _span = span;
+            _offset = 0;
+        }
+
+        public readonly int Remaining => _span.Length - _offset;
+
+        public void ReadUInt8(out byte value)
+        {
+            value = _span[_offset];
+            _offset++;
+        }
+
+        public void ReadUInt16(out ushort value)
+        {
+            value = BinaryPrimitives.ReadUInt16LittleEndian(_span.Slice(_offset));
+            _offset += sizeof(ushort);
+        }
+
+        public void ReadUInt32(out uint value)
+        {
+            value = BinaryPrimitives.ReadUInt32LittleEndian(_span.Slice(_offset));
+            _offset += sizeof(uint);
+        }
+
+        public void ReadUInt64(out ulong value)
+        {
+            value = BinaryPrimitives.ReadUInt64LittleEndian(_span.Slice(_offset));
+            _offset += sizeof(ulong);
+        }
+
+        public void ReadBytes(int length, out ReadOnlySpan<byte> value)
+        {
+            value = _span.Slice(_offset, length);
+            _offset += length;
+        }
+
+        public bool TryReadComponentSet(
+            SnapshotCodecOptions options,
+            out ReadOnlyMemory<byte> components,
+            out ulong knownMask,
+            out SnapshotError? error)
+        {
+            components = default;
+            if (Remaining < sizeof(ushort))
+            {
+                knownMask = 0;
+                error = new SnapshotError(
+                    SnapshotErrorCode.TruncatedComponent,
+                    "A component set is missing its length prefix.");
+                return false;
+            }
+
+            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(_span.Slice(_offset));
+            _offset += sizeof(ushort);
+            if (length > Remaining)
+            {
+                knownMask = 0;
+                error = new SnapshotError(
+                    SnapshotErrorCode.TruncatedPayload,
+                    "A component set declares " + length.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s) but only " + Remaining.ToString(CultureInfo.InvariantCulture) + " remain.");
+                return false;
+            }
+
+            ReadOnlySpan<byte> body = _span.Slice(_offset, length);
+            _offset += length;
+            if (!TryScanComponents(body, options.MaxComponentsPerEntity, out knownMask, out _, out error))
+            {
+                return false;
+            }
+
+            components = body.ToArray();
+            return true;
+        }
+    }
+}
