@@ -45,6 +45,10 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
+    <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
+    <Project Path="src/CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
+    <Project Path="src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
+    <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
