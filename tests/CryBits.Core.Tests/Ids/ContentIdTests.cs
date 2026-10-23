@@ -29,15 +29,47 @@ public sealed class ContentIdTests
     }
 
     [Fact]
-    public void MarkerType_MakesIdentitiesIncomparableAcrossKinds()
+    public void New_ProducesDistinctIdentities()
+    {
+        Assert.NotEqual(ContentId<ItemDefinition>.New(), ContentId<ItemDefinition>.New());
+    }
+
+    [Fact]
+    public void New_ProducesDistinctIdentitiesAcrossMarkers()
+    {
+        Assert.NotEqual(ContentId<ItemDefinition>.New().Value, ContentId<NpcDefinition>.New().Value);
+    }
+
+    [Fact]
+    public void MarkerType_IsPartOfTheIdentityTypeAndItsComparableSurface()
     {
         var guid = Guid.CreateVersion7();
+        var itemId = new ContentId<ItemDefinition>(guid);
+        var npcId = new ContentId<NpcDefinition>(guid);
 
+        // The marker is inferred from the identity, so this test stops compiling if ContentId
+        // stops being generic over the definition kind.
+        Assert.Equal(typeof(ItemDefinition), MarkerTypeOf(itemId));
+        Assert.Equal(typeof(NpcDefinition), MarkerTypeOf(npcId));
+
+        // Phantom typing is a type-level guarantee: each closed identity is a distinct type whose
+        // comparison surface is closed over its own marker and cannot be substituted for another.
         Assert.NotEqual(typeof(ContentId<ItemDefinition>), typeof(ContentId<NpcDefinition>));
-        Assert.Equal(guid, new ContentId<ItemDefinition>(guid).Value);
-        Assert.Equal(guid, new ContentId<NpcDefinition>(guid).Value);
-        Assert.NotEqual(new ContentId<ItemDefinition>(guid), new ContentId<ItemDefinition>(Guid.CreateVersion7()));
+        Assert.Equal(typeof(ItemDefinition), typeof(ContentId<ItemDefinition>).GetGenericArguments()[0]);
+        Assert.Equal(typeof(NpcDefinition), typeof(ContentId<NpcDefinition>).GetGenericArguments()[0]);
+        Assert.Contains(
+            typeof(IComparable<ContentId<ItemDefinition>>),
+            typeof(ContentId<ItemDefinition>).GetInterfaces());
+        Assert.DoesNotContain(
+            typeof(IComparable<ContentId<NpcDefinition>>),
+            typeof(ContentId<ItemDefinition>).GetInterfaces());
+
+        // The runtime payload stays a plain Guid, so the marker costs nothing at runtime.
+        Assert.Equal(guid, itemId.Value);
+        Assert.Equal(guid, npcId.Value);
     }
+
+    private static Type MarkerTypeOf<T>(ContentId<T> _) => typeof(T);
 
     private sealed class ItemDefinition
     {

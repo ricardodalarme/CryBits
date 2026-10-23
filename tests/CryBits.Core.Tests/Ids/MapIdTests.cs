@@ -19,6 +19,12 @@ public sealed class MapIdTests
     }
 
     [Fact]
+    public void New_ProducesDistinctIdentities()
+    {
+        Assert.NotEqual(MapId.New(), MapId.New());
+    }
+
+    [Fact]
     public void CompareTo_OrdersByGuidValue()
     {
         var first = new MapId(Guid.Parse("00000000-0000-0000-0000-000000000001"));

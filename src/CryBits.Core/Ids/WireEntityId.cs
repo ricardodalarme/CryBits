@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CryBits.Core.Ids;
 
 /// <summary>
@@ -20,5 +22,7 @@ public readonly record struct WireEntityId(uint Value) : IComparable<WireEntityI
     public int CompareTo(WireEntityId other) => Value.CompareTo(other.Value);
 
     /// <inheritdoc />
-    public override string ToString() => IsNone ? "none" : $"{Value}";
+    /// <remarks>The numeric value is formatted with the invariant culture.</remarks>
+    public override string ToString() =>
+        IsNone ? "none" : string.Create(CultureInfo.InvariantCulture, $"{Value}");
 }

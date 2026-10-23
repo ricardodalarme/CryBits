@@ -1,4 +1,5 @@
 using CryBits.Core.Math;
+using System.Globalization;
 
 namespace CryBits.Core.Tests.Math;
 
@@ -54,9 +55,51 @@ public sealed class ChunkCoordTests
     }
 
     [Fact]
+    public void ToTileRect_RejectsChunksWhoseTileBoundsOverflow()
+    {
+        Assert.Throws<OverflowException>(() => new ChunkCoord(int.MaxValue, int.MaxValue).ToTileRect());
+        Assert.Throws<OverflowException>(() => new ChunkCoord(int.MinValue, int.MinValue).ToTileRect());
+
+        // The origin fits, but the exclusive edge of the chunk does not.
+        var boundaryChunk = new ChunkCoord(int.MaxValue / ChunkCoord.SizeInTiles, 0);
+
+        Assert.Throws<OverflowException>(() => boundaryChunk.ToTileRect());
+    }
+
+    [Fact]
+    public void ToTileRect_KeepsAValidRectangleAtTheLargestFittingChunk()
+    {
+        var chunk = new ChunkCoord((int.MaxValue / ChunkCoord.SizeInTiles) - 1, (int.MaxValue / ChunkCoord.SizeInTiles) - 1);
+        var rect = chunk.ToTileRect();
+
+        Assert.Equal(chunk.X * ChunkCoord.SizeInTiles, rect.X);
+        Assert.Equal((chunk.X + 1) * ChunkCoord.SizeInTiles, rect.Right);
+        Assert.Equal(chunk.Y * ChunkCoord.SizeInTiles, rect.Y);
+        Assert.Equal((chunk.Y + 1) * ChunkCoord.SizeInTiles, rect.Bottom);
+    }
+
+    [Fact]
     public void ToString_UsesCommaSeparatedCoordinates()
     {
         Assert.Equal("-2,3", new ChunkCoord(-2, 3).ToString());
+    }
+
+    [Fact]
+    public void ToString_UsesInvariantCultureEvenWhenTheCurrentCultureDiffers()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NegativeSign = "~";
+            CultureInfo.CurrentCulture = culture;
+
+            Assert.Equal("-2,3", new ChunkCoord(-2, 3).ToString());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     [Fact]

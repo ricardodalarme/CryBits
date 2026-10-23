@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CryBits.Core.Time;
 
 /// <summary>
@@ -77,7 +79,8 @@ public readonly record struct TickRate
     }
 
     /// <inheritdoc />
-    public override string ToString() => $"{Hertz}Hz";
+    /// <remarks>The text is formatted with the invariant culture.</remarks>
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Hertz}Hz");
 
     private void EnsureInitialized()
     {

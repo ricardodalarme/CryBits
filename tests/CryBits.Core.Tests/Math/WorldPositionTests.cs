@@ -29,6 +29,8 @@ public sealed class WorldPositionTests
     [InlineData(-1, -1, -1, -1)]
     [InlineData(-1024, -1024, -1, -1)]
     [InlineData(-1025, -1025, -2, -2)]
+    [InlineData(int.MaxValue, int.MaxValue, 2_097_151, 2_097_151)]
+    [InlineData(int.MinValue, int.MinValue, -2_097_152, -2_097_152)]
     public void ToTile_FloorsNegativeCoordinates(int worldX, int worldY, int expectedX, int expectedY)
     {
         Assert.Equal(new TilePosition(expectedX, expectedY), new WorldPosition(worldX, worldY).ToTile());
@@ -96,6 +98,11 @@ public sealed class WorldPositionTests
     [InlineData(0, 0, 10, 10, 2, 3, 7, 7)]
     [InlineData(-10, -10, 10, 10, 1, 4, -5, -5)]
     [InlineData(0, 0, 20, 20, 2, 1, 40, 40)]
+    [InlineData(0, 0, 10, 10, -1, 2, -5, -5)]
+    [InlineData(7, -9, 7, -9, 3, 5, 7, -9)]
+    [InlineData(0, 0, 10, 10, 3, 2, 15, 15)]
+    [InlineData(-10, -10, 10, 10, 1, 2, 0, 0)]
+    [InlineData(-10, -10, 10, 10, 3, 4, 5, 5)]
     public void Lerp_InterpolatesWithIntegerRounding(
         int fromX,
         int fromY,
@@ -118,6 +125,16 @@ public sealed class WorldPositionTests
         Assert.Equal(new WorldPosition(-1, -1), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(-1, -1), 1, 2));
         Assert.Equal(new WorldPosition(2, 2), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(3, 3), 1, 2));
         Assert.Equal(new WorldPosition(-2, -2), WorldPosition.Lerp(WorldPosition.Zero, new WorldPosition(-3, -3), 1, 2));
+    }
+
+    [Fact]
+    public void Lerp_ResolvesTiesTowardTheTarget()
+    {
+        // The scaled delta, not the final coordinate, is rounded half away from zero.
+        Assert.Equal(new WorldPosition(2, 2), WorldPosition.Lerp(new WorldPosition(1, 1), new WorldPosition(2, 2), 1, 2));
+        Assert.Equal(new WorldPosition(-2, -2), WorldPosition.Lerp(new WorldPosition(-1, -1), new WorldPosition(-2, -2), 1, 2));
+        Assert.Equal(new WorldPosition(2, 2), WorldPosition.Lerp(new WorldPosition(3, 3), new WorldPosition(2, 2), 1, 2));
+        Assert.Equal(new WorldPosition(-2, -2), WorldPosition.Lerp(new WorldPosition(-3, -3), new WorldPosition(-2, -2), 1, 2));
     }
 
     [Theory]

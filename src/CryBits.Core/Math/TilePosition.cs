@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CryBits.Core.Math;
 
 /// <summary>
@@ -57,5 +59,5 @@ public readonly record struct TilePosition(int X, int Y)
     public static TilePosition FromWorld(WorldPosition position) => position.ToTile();
 
     /// <inheritdoc />
-    public override string ToString() => $"{X},{Y}";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{X},{Y}");
 }

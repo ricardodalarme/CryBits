@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CryBits.Core.Math;
 
 /// <summary>
@@ -5,7 +7,9 @@ namespace CryBits.Core.Math;
 /// </summary>
 /// <remarks>
 /// <see cref="Right"/> and <see cref="Bottom"/> are exclusive edges. A rectangle with a
-/// non-positive width or height is empty and contains and intersects nothing.
+/// non-positive width or height is empty and contains and intersects nothing. Coordinates and
+/// extents are <see cref="int"/> values, but an edge whose sum does not fit in an
+/// <see cref="int"/> is an overflow error rather than a wrapped value.
 /// </remarks>
 /// <param name="X">The left edge, inclusive.</param>
 /// <param name="Y">The top edge, inclusive.</param>
@@ -17,10 +21,18 @@ public readonly record struct TileRect(int X, int Y, int Width, int Height)
     public static readonly TileRect Zero = new(0, 0, 0, 0);
 
     /// <summary>Gets the right edge, exclusive.</summary>
-    public int Right => X + Width;
+    /// <exception cref="OverflowException">The sum is outside the <see cref="int"/> range.</exception>
+    public int Right => checked(X + Width);
 
     /// <summary>Gets the bottom edge, exclusive.</summary>
-    public int Bottom => Y + Height;
+    /// <exception cref="OverflowException">The sum is outside the <see cref="int"/> range.</exception>
+    public int Bottom => checked(Y + Height);
+
+    /// <summary>Gets the right edge in 64-bit arithmetic, so it never overflows.</summary>
+    private long RightEdge => (long)X + Width;
+
+    /// <summary>Gets the bottom edge in 64-bit arithmetic, so it never overflows.</summary>
+    private long BottomEdge => (long)Y + Height;
 
     /// <summary>Returns <see langword="true"/> when the rectangle covers no tiles.</summary>
     public bool IsEmpty => Width <= 0 || Height <= 0;
@@ -31,20 +43,24 @@ public readonly record struct TileRect(int X, int Y, int Width, int Height)
     public bool Contains(TilePosition position) =>
         !IsEmpty
         && position.X >= X
-        && position.X < Right
+        && position.X < RightEdge
         && position.Y >= Y
-        && position.Y < Bottom;
+        && position.Y < BottomEdge;
 
     /// <summary>Determines whether two rectangles share at least one tile.</summary>
     /// <param name="other">The rectangle to test against.</param>
     /// <returns><see langword="true"/> when the rectangles overlap; touching edges do not count.</returns>
+    /// <remarks>
+    /// The comparison runs in 64-bit arithmetic, so a rectangle whose exclusive edge overflows an
+    /// <see cref="int"/> still intersects itself and its neighbours correctly.
+    /// </remarks>
     public bool Intersects(TileRect other) =>
         !IsEmpty
         && !other.IsEmpty
-        && X < other.Right
-        && other.X < Right
-        && Y < other.Bottom
-        && other.Y < Bottom;
+        && X < other.RightEdge
+        && other.X < RightEdge
+        && Y < other.BottomEdge
+        && other.Y < BottomEdge;
 
     /// <summary>Builds the tile rectangle covered by an inclusive range of chunks.</summary>
     /// <param name="min">The chunk with the lowest coordinates, inclusive.</param>
@@ -67,13 +83,20 @@ public readonly record struct TileRect(int X, int Y, int Width, int Height)
         var width = checked((int)(((long)max.X - min.X + 1) * ChunkCoord.SizeInTiles));
         var height = checked((int)(((long)max.Y - min.Y + 1) * ChunkCoord.SizeInTiles));
 
-        return new TileRect(
-            checked(min.X * ChunkCoord.SizeInTiles),
-            checked(min.Y * ChunkCoord.SizeInTiles),
-            width,
-            height);
+        checked
+        {
+            var x = min.X * ChunkCoord.SizeInTiles;
+            var y = min.Y * ChunkCoord.SizeInTiles;
+
+            // Validate the exclusive edges eagerly so the rectangle is never left in a state
+            // where Right or Bottom would overflow when a caller reads them.
+            _ = x + width;
+            _ = y + height;
+
+            return new TileRect(x, y, width, height);
+        }
     }
 
     /// <inheritdoc />
-    public override string ToString() => $"{X},{Y},{Width},{Height}";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{X},{Y},{Width},{Height}");
 }

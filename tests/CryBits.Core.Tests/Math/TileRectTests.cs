@@ -1,4 +1,5 @@
 using CryBits.Core.Math;
+using System.Globalization;
 
 namespace CryBits.Core.Tests.Math;
 
@@ -19,6 +20,37 @@ public sealed class TileRectTests
 
         Assert.Equal(6, rect.Right);
         Assert.Equal(8, rect.Bottom);
+    }
+
+    [Fact]
+    public void RightAndBottom_RejectOverflowInsteadOfWrapping()
+    {
+        var rect = new TileRect(int.MaxValue, int.MaxValue, 5, 5);
+
+        Assert.Equal(5, rect.Width);
+        Assert.Throws<OverflowException>(() => rect.Right);
+        Assert.Throws<OverflowException>(() => rect.Bottom);
+    }
+
+    [Fact]
+    public void Contains_HandlesRectanglesWhoseExclusiveEdgeOverflows()
+    {
+        var rect = new TileRect(int.MaxValue - 2, int.MaxValue - 2, 5, 5);
+
+        Assert.False(rect.IsEmpty);
+        Assert.True(rect.Contains(new TilePosition(int.MaxValue - 2, int.MaxValue - 2)));
+        Assert.True(rect.Contains(new TilePosition(int.MaxValue, int.MaxValue)));
+        Assert.False(rect.Contains(new TilePosition(int.MaxValue - 3, int.MaxValue - 3)));
+    }
+
+    [Fact]
+    public void Intersects_IsTrueForASelfIntersectionWhenTheExclusiveEdgeOverflows()
+    {
+        var rect = new TileRect(int.MaxValue - 2, int.MaxValue - 2, 5, 5);
+
+        Assert.True(rect.Intersects(rect));
+        Assert.True(rect.Intersects(new TileRect(int.MaxValue, int.MaxValue, 1, 1)));
+        Assert.False(rect.Intersects(new TileRect(int.MaxValue - 3, 0, 1, 1)));
     }
 
     [Theory]
@@ -122,6 +154,47 @@ public sealed class TileRectTests
             () => TileRect.FromChunks(new ChunkCoord(1, 0), new ChunkCoord(0, 0)));
         Assert.Throws<ArgumentException>(
             () => TileRect.FromChunks(new ChunkCoord(0, 1), new ChunkCoord(0, 0)));
+    }
+
+    [Fact]
+    public void FromChunks_RejectsRangesWhoseExclusiveEdgeOverflows()
+    {
+        // The origin (2_147_483_616) and the width (32) each fit in an int, but their sum does not.
+        var chunk = new ChunkCoord(int.MaxValue / ChunkCoord.SizeInTiles, 0);
+
+        Assert.Throws<OverflowException>(() => TileRect.FromChunks(chunk, chunk));
+    }
+
+    [Fact]
+    public void FromChunks_RejectsOriginsOutsideTheIntRange()
+    {
+        var chunk = new ChunkCoord(int.MaxValue, int.MaxValue);
+
+        Assert.Throws<OverflowException>(() => TileRect.FromChunks(chunk, chunk));
+    }
+
+    [Fact]
+    public void ToString_UsesInvariantCultureEvenWhenTheCurrentCultureDiffers()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NegativeSign = "~";
+            CultureInfo.CurrentCulture = culture;
+
+            Assert.Equal("-2,3,4,5", new TileRect(-2, 3, 4, 5).ToString());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
+    public void ToString_UsesCommaSeparatedComponents()
+    {
+        Assert.Equal("2,-3,4,5", new TileRect(2, -3, 4, 5).ToString());
     }
 
     [Fact]

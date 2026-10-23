@@ -13,6 +13,11 @@ public readonly record struct AssetId(Guid Value) : IComparable<AssetId>
 
     /// <summary>Creates a new, time-ordered UUIDv7 asset identity.</summary>
     /// <returns>A non-empty <see cref="AssetId"/>.</returns>
+    /// <remarks>
+    /// Creation is an authority and ingress-boundary operation; the simulation tick must not call
+    /// <see cref="New"/>. UUIDv7 ordering is not a deterministic tiebreaker and must not be used as
+    /// iteration order in authoritative simulation.
+    /// </remarks>
     public static AssetId New() => new(Guid.CreateVersion7());
 
     /// <inheritdoc />

@@ -1,4 +1,5 @@
 using CryBits.Core.Math;
+using System.Globalization;
 
 namespace CryBits.Core.Tests.Math;
 
@@ -100,6 +101,24 @@ public sealed class TilePositionTests
     public void ToString_UsesCommaSeparatedCoordinates()
     {
         Assert.Equal("2,-3", new TilePosition(2, -3).ToString());
+    }
+
+    [Fact]
+    public void ToString_UsesInvariantCultureEvenWhenTheCurrentCultureDiffers()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NegativeSign = "~";
+            CultureInfo.CurrentCulture = culture;
+
+            Assert.Equal("2,-3", new TilePosition(2, -3).ToString());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     [Fact]

@@ -19,6 +19,12 @@ public sealed class AssetIdTests
     }
 
     [Fact]
+    public void New_ProducesDistinctIdentities()
+    {
+        Assert.NotEqual(AssetId.New(), AssetId.New());
+    }
+
+    [Fact]
     public void CompareTo_OrdersByGuidValue()
     {
         var first = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000001"));

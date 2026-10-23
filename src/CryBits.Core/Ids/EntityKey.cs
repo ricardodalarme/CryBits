@@ -18,6 +18,11 @@ public readonly record struct EntityKey(Guid Value) : IComparable<EntityKey>
 
     /// <summary>Creates a new, time-ordered UUIDv7 entity key.</summary>
     /// <returns>A non-empty <see cref="EntityKey"/>.</returns>
+    /// <remarks>
+    /// Creation is an authority and ingress-boundary operation; the simulation tick must not call
+    /// <see cref="New"/>. UUIDv7 ordering is not a deterministic tiebreaker and must not be used as
+    /// iteration order in authoritative simulation.
+    /// </remarks>
     public static EntityKey New() => new(Guid.CreateVersion7());
 
     /// <inheritdoc />

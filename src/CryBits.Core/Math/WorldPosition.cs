@@ -50,8 +50,13 @@ public readonly record struct WorldPosition(int X, int Y)
     /// <param name="numerator">The numerator of the interpolation factor.</param>
     /// <param name="denominator">The denominator of the interpolation factor. Must be positive.</param>
     /// <returns>
-    /// The interpolated position, rounding halves away from zero. A factor outside 0..1 extrapolates.
+    /// The interpolated position. A factor outside 0..1 extrapolates.
     /// </returns>
+    /// <remarks>
+    /// The scaled delta from <paramref name="from"/> to <paramref name="to"/> is rounded half away
+    /// from zero, so an exact tie resolves toward <paramref name="to"/>. That is not the same as
+    /// rounding the final coordinate away from zero.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="denominator"/> is not positive.</exception>
     /// <exception cref="OverflowException">A result component is outside the <see cref="int"/> range.</exception>
     public static WorldPosition Lerp(WorldPosition from, WorldPosition to, int numerator, int denominator)

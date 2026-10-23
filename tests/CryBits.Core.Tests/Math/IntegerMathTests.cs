@@ -15,9 +15,19 @@ public sealed class IntegerMathTests
     [InlineData(-1023, 1024, -1)]
     [InlineData(-1024, 1024, -1)]
     [InlineData(-1025, 1024, -2)]
+    [InlineData(int.MinValue, 1, int.MinValue)]
+    [InlineData(int.MinValue, 1024, -2_097_152)]
     public void FloorDiv_RoundsTowardNegativeInfinity(int value, int divisor, int expected)
     {
         Assert.Equal(expected, IntegerMath.FloorDiv(value, divisor));
+    }
+
+    [Fact]
+    public void FloorDiv_HandlesIntMinValueAtTheExactTileBoundary()
+    {
+        Assert.Equal(int.MinValue, IntegerMath.FloorDiv(int.MinValue, 1));
+        Assert.Equal(-2_097_152, IntegerMath.FloorDiv(int.MinValue, 1024));
+        Assert.Equal(-2_097_152, IntegerMath.FloorDiv(int.MinValue + 1, 1024));
     }
 
     [Fact]
@@ -42,9 +52,19 @@ public sealed class IntegerMathTests
     [InlineData(-8, 2, -4)]
     [InlineData(-1025, 1024, -1)]
     [InlineData(1025, 1024, 2)]
+    [InlineData(int.MinValue, 1, int.MinValue)]
+    [InlineData(int.MinValue, 1024, -2_097_152)]
     public void CeilDiv_RoundsTowardPositiveInfinity(int value, int divisor, int expected)
     {
         Assert.Equal(expected, IntegerMath.CeilDiv(value, divisor));
+    }
+
+    [Fact]
+    public void CeilDiv_HandlesIntMinValueAtTheExactTileBoundary()
+    {
+        Assert.Equal(int.MinValue, IntegerMath.CeilDiv(int.MinValue, 1));
+        Assert.Equal(-2_097_152, IntegerMath.CeilDiv(int.MinValue, 1024));
+        Assert.Equal(-2_097_151, IntegerMath.CeilDiv(int.MinValue + 1, 1024));
     }
 
     [Fact]
@@ -136,6 +156,15 @@ public sealed class IntegerMathTests
     }
 
     [Theory]
+    [InlineData(1_000_000_000_000_000_001L, 1_000_000_000L)] // 1_000_000_000^2 + 1
+    [InlineData(1_000_000_002_000_000_000L, 1_000_000_000L)] // 1_000_000_001^2 - 1
+    [InlineData(9_223_372_036_854_775_806L, 3_037_000_499L)] // long.MaxValue - 1
+    public void Sqrt_FloorsLargeNonSquares(long value, long expected)
+    {
+        Assert.Equal(expected, IntegerMath.Sqrt(value));
+    }
+
+    [Theory]
     [InlineData(-1)]
     [InlineData(long.MinValue)]
     public void Sqrt_RejectsNegativeValues(long value)
@@ -161,11 +190,25 @@ public sealed class IntegerMathTests
         Assert.Throws<ArgumentOutOfRangeException>(() => IntegerMath.MulDiv(1, 1, 0));
     }
 
+    [Theory]
+    [InlineData(1000, 3, -2, -1500)]
+    [InlineData(-1000, 3, -2, 1500)]
+    [InlineData(1000, -3, -2, 1500)]
+    [InlineData(1, 1, int.MaxValue, 0)]
+    [InlineData(int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue)]
+    [InlineData(int.MinValue, -1, 2, 1_073_741_824)]
+    public void MulDiv_HandlesNegativeAndExtremeDivisors(int value, int multiplier, int divisor, int expected)
+    {
+        Assert.Equal(expected, IntegerMath.MulDiv(value, multiplier, divisor));
+    }
+
     [Fact]
     public void MulDiv_ThrowsWhenResultDoesNotFit()
     {
         Assert.Throws<OverflowException>(() => IntegerMath.MulDiv(int.MaxValue, 2, 1));
         Assert.Throws<OverflowException>(() => IntegerMath.MulDiv(int.MaxValue, 3, 2));
+        Assert.Throws<OverflowException>(() => IntegerMath.MulDiv(int.MinValue, -1, 1));
+        Assert.Throws<OverflowException>(() => IntegerMath.MulDiv(int.MinValue, int.MinValue, 1));
     }
 
     [Theory]

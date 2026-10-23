@@ -19,6 +19,12 @@ public sealed class ContentRevisionTests
     }
 
     [Fact]
+    public void New_ProducesDistinctRevisions()
+    {
+        Assert.NotEqual(ContentRevision.New(), ContentRevision.New());
+    }
+
+    [Fact]
     public void CompareTo_OrdersByGuidValue()
     {
         var first = new ContentRevision(Guid.Parse("00000000-0000-0000-0000-000000000001"));

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CryBits.Core.Math;
 
 /// <summary>
@@ -27,10 +29,27 @@ public readonly record struct ChunkCoord(int X, int Y)
 
     /// <summary>Converts this chunk to the tile rectangle it covers.</summary>
     /// <returns>The chunk's tile bounds.</returns>
-    /// <exception cref="OverflowException">The bounds are outside the <see cref="int"/> range.</exception>
-    public TileRect ToTileRect() =>
-        new(checked(X * SizeInTiles), checked(Y * SizeInTiles), SizeInTiles, SizeInTiles);
+    /// <exception cref="OverflowException">
+    /// The origin or the exclusive edge is outside the <see cref="int"/> range.
+    /// </exception>
+    /// <remarks>
+    /// The whole rectangle is validated before it is returned, so the result never has an
+    /// overflowing <see cref="TileRect.Right"/> or <see cref="TileRect.Bottom"/>.
+    /// </remarks>
+    public TileRect ToTileRect()
+    {
+        checked
+        {
+            var x = X * SizeInTiles;
+            var y = Y * SizeInTiles;
+
+            _ = x + SizeInTiles;
+            _ = y + SizeInTiles;
+
+            return new TileRect(x, y, SizeInTiles, SizeInTiles);
+        }
+    }
 
     /// <inheritdoc />
-    public override string ToString() => $"{X},{Y}";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{X},{Y}");
 }
