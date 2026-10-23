@@ -17,11 +17,11 @@ is [`STATUS.md`](STATUS.md).
 | W6-A | 3 + remediation | 974 | `@oracle` | FAIL | Party leader invariant, account/party concurrency, password redaction, outbox retry state, content activation, version ownership. Remediation in flight. |
 | W2-C | 2 | 1056 | `@oracle` | PASS WITH WARNINGS → PASS | Empty-revision guard, singleton catalog sharing, and WithRevision idempotence merged at `b0859eba`. |
 | W6-A | 5 | 1018 | `@oracle` | FAIL → PASS | Party leader revalidation, version ownership, password redaction, outbox retry state, single-Live activation, JSON round-trip, and structural equality merged after the focused re-review. |
-| W2-D | 2 | 1211 | `@oracle` | review in flight | Content validation rules. |
-| W2-E | 3 | 1204 | `@oracle` | review in flight | Deterministic content bundles. |
-| W5-E | 4 | 970 | `@oracle` | re-review in flight | Loopback window/reassembly hardening. |
-| W3-B | 4 | 1247 | `@oracle` | re-review in flight | Structured command validation. |
-| W4-A | 4 | 1237 | `@oracle` | re-review in flight | Destroyed-slot isolation and ECS mutation gateway. |
+| W2-D | 2 | 1211 | `@oracle` | FAIL | Missing palette-index and animated-frame validation; remediation in flight. |
+| W2-E | 3 | 1204 | `@oracle` | PASS WITH WARNINGS | Magic byte order, aggregate decompression bound, canonical UUID bytes, and section ordering need hardening before W2-F. Remediation in flight. |
+| W5-E | 4 | 970 | `@oracle` | FAIL → PASS | Receive-window reservation, reliable-no-drop, bounded reassembly, metrics, close reason, and draw-order fixes merged at `a1721843`. Residual latency/byte-budget warnings noted for W5-F. |
+| W3-B | 4 | 1247 | `@oracle` | PASS WITH WARNINGS → PASS | Structured `CommandValidationException`/ingress mapping, `InvalidMessage`, fragment cap, blittability/no-attribute tests merged at `9acce69e`. Enum doc drift to reconcile. |
+| W4-A | 4 | 1237 | `@oracle` | FAIL → PASS | Destroyed-slot `Forget`, write-scope structural guard, internalized mutators, tick advance, handle lookup, and `Create`/`CreateExternal` merged at `3c9ac485`. Residual write-scope atomicity/spec drift noted for W4-B. |
 
 ## Review standards
 
