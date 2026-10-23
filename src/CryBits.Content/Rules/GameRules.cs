@@ -9,8 +9,11 @@ namespace CryBits.Content.Rules;
 /// them with integer arithmetic so every host reaches the same result.
 /// </para>
 /// <para>
-/// A <see langword="default"/> instance is invalid because every nested rule rejects its default
-/// values. Use <see cref="Default"/> or construct each rule explicitly.
+/// The struct is a plain value type and the compiler-generated default is <em>not</em> a valid rule
+/// set; it has zero speeds, zero progression, and a zero attack reach. Construct it explicitly or
+/// use <see cref="Default"/>. Check <see cref="IsInitialized"/> before using a value received from
+/// untrusted or unvalidated input. Content validation (W2-C/W2-D) owns the full field-level checks;
+/// this property only distinguishes an inert default from a constructed rule set.
 /// </para>
 /// </remarks>
 /// <param name="Movement">The movement tunables.</param>
@@ -31,17 +34,36 @@ public readonly record struct GameRules(
     /// The baseline rules used by an empty content snapshot.
     /// </summary>
     /// <remarks>
-    /// Walk 32 and run 64 world units per tick with a 3:2 diagonal cost, base damage 10, 5% critical
-    /// chance at 1500 per mille, a 10-tick attack cooldown and one-tile reach, regeneration every 30
-    /// ticks, experience 100 growing by 1500 per mille up to level 99, three attribute points per
-    /// level with full party sharing, neutral loot and buy multipliers, and a half-price sell
-    /// multiplier.
+    /// Values are tuned for the 30 Hz authoritative tick: walk 64 and run 128 world units per tick
+    /// with a 3:2 diagonal cost, base damage 10, a 5% critical chance (50 per mille) at a 150% damage
+    /// multiplier (1500 per mille), a 23-tick attack cooldown and one-tile reach, regeneration every
+    /// 30 ticks, level 1 experience 100 growing by 150 per mille up to level 99, three attribute
+    /// points per level with full party sharing, neutral loot and buy multipliers, and a half-price
+    /// sell multiplier.
     /// </remarks>
     public static GameRules Default { get; } = new(
-        new MovementRules(32, 64, 3, 2),
-        new CombatRules(10, 1, 50, 1500, 10, 1),
+        new MovementRules(64, 128, 3, 2),
+        new CombatRules(10, 1, 50, 1500, 23, 1),
         new VitalsRules(30, 1, 1),
-        new ProgressionRules(100, 1500, 99, 3, 100),
+        new ProgressionRules(100, 150, 99, 3, 100),
         new LootRules(1000),
         new ShopRules(1000, 500));
+
+    /// <summary>
+    /// Returns <see langword="true"/> when the rule set was constructed rather than defaulted.
+    /// </summary>
+    /// <remarks>
+    /// This does not re-run the range validation of every nested rule and does not replace W2-D
+    /// content validation. It only answers whether the value carries a usable movement, combat, and
+    /// progression configuration, which is exactly what <c>default(GameRules)</c> lacks.
+    /// </remarks>
+    public bool IsInitialized =>
+        Movement.WalkUnitsPerTick > 0 &&
+        Movement.RunUnitsPerTick >= Movement.WalkUnitsPerTick &&
+        Movement.DiagonalCostNumerator > 0 &&
+        Movement.DiagonalCostDenominator > 0 &&
+        Combat.CriticalMultiplierPerMille >= 1000 &&
+        Combat.AttackRangeTiles > 0 &&
+        Progression.BaseExperience > 0 &&
+        Progression.MaxLevel > 0;
 }

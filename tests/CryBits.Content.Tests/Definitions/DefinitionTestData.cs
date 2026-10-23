@@ -54,6 +54,7 @@ internal static class DefinitionTestData
             Name = new LocalizationKey("class.warrior.name"),
             Description = new LocalizationKey("class.warrior.description"),
             Sprite = AssetId,
+            FemaleSprite = OtherAssetId,
             AllowedGenders = Gender.Unisex,
             BaseStats = new StatBlock(5, 4, 3, 2, 1),
             BaseVitals = new Vitals(100, 50, 100, 50),
@@ -76,6 +77,7 @@ internal static class DefinitionTestData
             Stackable = true,
             MaxStack = 99,
             Price = 25,
+            PotionExperience = 15,
             Modifiers = [new AttributeModifier(AttributeKind.Intelligence, 2)],
             PotionEffects = [new PotionEffect(VitalKind.Hp, 30, 0)],
         };
@@ -94,6 +96,8 @@ internal static class DefinitionTestData
             Vitals = new Vitals(20, 0, 20, 0),
             AggroRangeTiles = 4,
             MovementSpeed = 8,
+            ExperienceReward = 40,
+            Dialogue = new LocalizationKey("npc.slime.dialogue"),
             Drops = [new LootEntry(ItemId, 500, 1, 2)],
             RespawnSeconds = 30,
         };

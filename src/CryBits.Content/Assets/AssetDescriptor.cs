@@ -1,6 +1,6 @@
-using System.Collections.Immutable;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Assets;
 
@@ -16,17 +16,24 @@ public sealed record AssetDescriptor
     /// <summary>Creates an asset descriptor.</summary>
     /// <param name="id">The stable asset identity. Must not be empty.</param>
     /// <param name="kind">The kind of asset.</param>
-    /// <param name="contentHash">The hash of the asset bytes.</param>
-    /// <param name="width">The pixel width of the asset, or zero for non-visual assets.</param>
-    /// <param name="height">The pixel height of the asset, or zero for non-visual assets.</param>
-    /// <param name="pivotX">The horizontal pivot in pixels.</param>
-    /// <param name="pivotY">The vertical pivot in pixels.</param>
-    /// <param name="atlasPage">The atlas page index, or zero when the asset is not atlased.</param>
+    /// <param name="contentHash">The hash of the asset bytes. Must not be <see cref="ContentHash.Empty"/>.</param>
+    /// <param name="width">The pixel width of the asset, or zero for non-visual assets. Must not be negative.</param>
+    /// <param name="height">The pixel height of the asset, or zero for non-visual assets. Must not be negative.</param>
+    /// <param name="pivotX">The horizontal pivot in pixels. Must not be negative.</param>
+    /// <param name="pivotY">The vertical pivot in pixels. Must not be negative.</param>
+    /// <param name="atlasPage">The atlas page index, or zero when the asset is not atlased. Must not be negative.</param>
     /// <param name="frames">
     /// The animation frames, or the default value to mean no frames. A default value is stored as an
-    /// empty array.
+    /// empty array. Every frame must have positive dimensions and duration, a non-negative origin, and
+    /// must fit inside the sheet when <paramref name="width"/> and <paramref name="height"/> are known.
     /// </param>
-    /// <exception cref="ArgumentException"><paramref name="id"/> is empty.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="id"/> is empty, <paramref name="contentHash"/> is
+    /// <see cref="ContentHash.Empty"/>, or a frame is invalid.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A dimension, pivot, or atlas page is negative.
+    /// </exception>
     public AssetDescriptor(
         AssetId id,
         AssetKind kind,
@@ -43,6 +50,20 @@ public sealed record AssetDescriptor
             throw new ArgumentException("An asset descriptor requires a non-empty asset identity.", nameof(id));
         }
 
+        if (contentHash == ContentHash.Empty)
+        {
+            throw new ArgumentException(
+                "An asset descriptor requires a non-empty content hash.",
+                nameof(contentHash));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        ArgumentOutOfRangeException.ThrowIfNegative(pivotX);
+        ArgumentOutOfRangeException.ThrowIfNegative(pivotY);
+        ArgumentOutOfRangeException.ThrowIfNegative(atlasPage);
+        ValidateFrames(frames, width, height);
+
         Id = id;
         Kind = kind;
         ContentHash = contentHash;
@@ -51,7 +72,7 @@ public sealed record AssetDescriptor
         PivotX = pivotX;
         PivotY = pivotY;
         AtlasPage = atlasPage;
-        Frames = frames.IsDefault ? [] : frames;
+        Frames = ContentArrays.Normalize(frames);
     }
 
     /// <summary>The stable asset identity.</summary>
@@ -80,4 +101,46 @@ public sealed record AssetDescriptor
 
     /// <summary>The animation frames, empty for a single-frame asset.</summary>
     public ImmutableArray<AnimationFrame> Frames { get; }
+
+    private static void ValidateFrames(ImmutableArray<AnimationFrame> frames, int width, int height)
+    {
+        if (frames.IsDefault)
+        {
+            return;
+        }
+
+        var hasKnownSheet = width > 0 && height > 0;
+        foreach (var frame in frames)
+        {
+            if (frame.Width <= 0 || frame.Height <= 0)
+            {
+                throw new ArgumentException(
+                    "Every animation frame must have a positive width and height.",
+                    nameof(frames));
+            }
+
+            if (frame.DurationTicks <= 0)
+            {
+                throw new ArgumentException(
+                    "Every animation frame must last at least one tick.",
+                    nameof(frames));
+            }
+
+            if (frame.X < 0 || frame.Y < 0)
+            {
+                throw new ArgumentException(
+                    "Every animation frame must start at a non-negative coordinate.",
+                    nameof(frames));
+            }
+
+            if (hasKnownSheet &&
+                ((long)frame.X + frame.Width > width || (long)frame.Y + frame.Height > height))
+            {
+                throw new ArgumentException(
+                    FormattableString.Invariant(
+                        $"The animation frame ({frame.X}, {frame.Y}, {frame.Width}x{frame.Height}) does not fit inside the {width}x{height} sheet."),
+                    nameof(frames));
+            }
+        }
+    }
 }

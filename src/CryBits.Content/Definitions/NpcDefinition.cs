@@ -1,5 +1,6 @@
-using System.Collections.Immutable;
+using CryBits.Content.Localization;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -9,6 +10,8 @@ namespace CryBits.Content.Definitions;
 public sealed record NpcDefinition : Definition<NpcDefinition>
 {
     private readonly ContentId<ShopDefinition>? _shop;
+    private readonly long _experienceReward;
+    private readonly ImmutableArray<LootEntry> _drops = [];
 
     /// <summary>The asset used to render the NPC.</summary>
     public required AssetId Sprite { get; init; }
@@ -28,8 +31,30 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     /// <summary>The movement speed in world units per tick.</summary>
     public required int MovementSpeed { get; init; }
 
+    /// <summary>The experience granted to a character that defeats the NPC. Zero grants none.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long ExperienceReward
+    {
+        get => _experienceReward;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _experienceReward = value;
+        }
+    }
+
     /// <summary>The independently rolled loot table of the NPC.</summary>
-    public ImmutableArray<LootEntry> Drops { get; init; } = [];
+    public ImmutableArray<LootEntry> Drops
+    {
+        get => _drops;
+        init => _drops = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>
+    /// The localization key of the dialogue shown when a character talks to the NPC, or
+    /// <see langword="null"/> when the NPC has no dialogue.
+    /// </summary>
+    public LocalizationKey? Dialogue { get; init; }
 
     /// <summary>
     /// The shop the NPC opens when talked to, or <see langword="null"/> when it has no shop.

@@ -7,8 +7,14 @@ namespace CryBits.Content.Localization;
 /// The immutable localization entries of one locale.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A catalog only answers questions about its own locale. Locale fallback is the responsibility of
 /// <see cref="LocalizationSet"/>.
+/// </para>
+/// <para>
+/// Bundle serialization must iterate <see cref="EntriesSortedByKey"/> (or <see cref="SortedKeys"/>)
+/// rather than the raw dictionary, so the emitted entry order is identical in every process.
+/// </para>
 /// </remarks>
 public sealed record LocalizationCatalog
 {
@@ -24,6 +30,24 @@ public sealed record LocalizationCatalog
 
         Locale = locale;
         Entries = entries;
+
+        var keys = new LocalizationKey[entries.Count];
+        var index = 0;
+        foreach (var key in entries.Keys)
+        {
+            keys[index++] = key;
+        }
+
+        Array.Sort(keys, static (left, right) => left.CompareTo(right));
+        SortedKeys = ImmutableArray.Create(keys);
+
+        var sortedEntries = ImmutableArray.CreateBuilder<KeyValuePair<LocalizationKey, string>>(keys.Length);
+        foreach (var key in keys)
+        {
+            sortedEntries.Add(new KeyValuePair<LocalizationKey, string>(key, entries[key]));
+        }
+
+        EntriesSortedByKey = sortedEntries.MoveToImmutable();
     }
 
     /// <summary>The locale code of this catalog.</summary>
@@ -31,6 +55,14 @@ public sealed record LocalizationCatalog
 
     /// <summary>The localized text indexed by key.</summary>
     public ImmutableDictionary<LocalizationKey, string> Entries { get; }
+
+    /// <summary>The keys in deterministic ordinal order.</summary>
+    /// <remarks>Use this order when serializing a localization bundle.</remarks>
+    public ImmutableArray<LocalizationKey> SortedKeys { get; }
+
+    /// <summary>The entries in deterministic key order.</summary>
+    /// <remarks>Use this order when serializing a localization bundle.</remarks>
+    public ImmutableArray<KeyValuePair<LocalizationKey, string>> EntriesSortedByKey { get; }
 
     /// <summary>The number of entries in the catalog.</summary>
     public int Count => Entries.Count;

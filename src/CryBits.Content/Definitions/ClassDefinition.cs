@@ -1,6 +1,6 @@
-using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -9,8 +9,32 @@ namespace CryBits.Content.Definitions;
 /// </summary>
 public sealed record ClassDefinition : Definition<ClassDefinition>
 {
-    /// <summary>The asset used to render the class avatar.</summary>
+    private readonly AssetId? _femaleSprite;
+    private readonly ImmutableArray<ItemStackDefinition> _startingItems = [];
+
+    /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
     public required AssetId Sprite { get; init; }
+
+    /// <summary>
+    /// The asset used to render the female avatar, or <see langword="null"/> to reuse
+    /// <see cref="Sprite"/> for female characters.
+    /// </summary>
+    /// <exception cref="ArgumentException">The value is an empty <see cref="AssetId"/>.</exception>
+    public AssetId? FemaleSprite
+    {
+        get => _femaleSprite;
+        init
+        {
+            if (value is { IsEmpty: true })
+            {
+                throw new ArgumentException(
+                    "An optional female sprite reference must be null or a non-empty asset identity.",
+                    nameof(FemaleSprite));
+            }
+
+            _femaleSprite = value;
+        }
+    }
 
     /// <summary>The genders that may select this class.</summary>
     public required Gender AllowedGenders { get; init; }
@@ -22,7 +46,11 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     public required Vitals BaseVitals { get; init; }
 
     /// <summary>The items a new character of this class receives.</summary>
-    public ImmutableArray<ItemStackDefinition> StartingItems { get; init; } = [];
+    public ImmutableArray<ItemStackDefinition> StartingItems
+    {
+        get => _startingItems;
+        init => _startingItems = ContentArrays.Normalize(value);
+    }
 
     /// <summary>The map a new character of this class spawns on.</summary>
     public required MapId StartMap { get; init; }

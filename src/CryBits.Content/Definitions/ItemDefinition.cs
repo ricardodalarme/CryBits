@@ -1,5 +1,5 @@
-using System.Collections.Immutable;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -9,6 +9,9 @@ namespace CryBits.Content.Definitions;
 public sealed record ItemDefinition : Definition<ItemDefinition>
 {
     private readonly ContentId<ClassDefinition>? _requiredClass;
+    private readonly long _potionExperience;
+    private readonly ImmutableArray<AttributeModifier> _modifiers = [];
+    private readonly ImmutableArray<PotionEffect> _potionEffects = [];
 
     /// <summary>The asset used to draw the item icon.</summary>
     public required AssetId Icon { get; init; }
@@ -48,9 +51,31 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     /// <summary>The base purchase price in currency units.</summary>
     public required int Price { get; init; }
 
+    /// <summary>
+    /// The experience granted when the item is consumed, or zero when consuming it grants none.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    public long PotionExperience
+    {
+        get => _potionExperience;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _potionExperience = value;
+        }
+    }
+
     /// <summary>The attribute changes the item grants while equipped.</summary>
-    public ImmutableArray<AttributeModifier> Modifiers { get; init; } = [];
+    public ImmutableArray<AttributeModifier> Modifiers
+    {
+        get => _modifiers;
+        init => _modifiers = ContentArrays.Normalize(value);
+    }
 
     /// <summary>The timed vital changes applied when the item is consumed.</summary>
-    public ImmutableArray<PotionEffect> PotionEffects { get; init; } = [];
+    public ImmutableArray<PotionEffect> PotionEffects
+    {
+        get => _potionEffects;
+        init => _potionEffects = ContentArrays.Normalize(value);
+    }
 }

@@ -1,6 +1,7 @@
-using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Content.Catalogs;
 
@@ -23,6 +24,7 @@ public sealed class DefinitionCatalog<T>
     where T : Definition<T>
 {
     private readonly T[] _sorted;
+    private readonly ReadOnlyCollection<T> _items;
     private readonly Dictionary<ContentId<T>, T> _byId;
 
     /// <summary>Creates a catalog from a sequence of definitions.</summary>
@@ -75,6 +77,7 @@ public sealed class DefinitionCatalog<T>
         }
 
         _sorted = sorted;
+        _items = Array.AsReadOnly(sorted);
         _byId = byId;
     }
 
@@ -86,6 +89,13 @@ public sealed class DefinitionCatalog<T>
 
     /// <summary>The definitions in ascending identity order.</summary>
     public ReadOnlySpan<T> All => _sorted;
+
+    /// <summary>The definitions in ascending identity order as a read-only list.</summary>
+    /// <remarks>
+    /// This is the ergonomic surface for consumers that need an <see cref="IReadOnlyList{T}"/> (for
+    /// example serialization or editor binding). It exposes the same order as <see cref="All"/>.
+    /// </remarks>
+    public IReadOnlyList<T> Items => _items;
 
     /// <summary>Gets one definition by identity.</summary>
     /// <param name="id">The identity to look up.</param>

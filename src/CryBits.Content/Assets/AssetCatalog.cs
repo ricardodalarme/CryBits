@@ -1,5 +1,6 @@
-using System.Diagnostics.CodeAnalysis;
 using CryBits.Core.Ids;
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Content.Assets;
 
@@ -13,6 +14,7 @@ namespace CryBits.Content.Assets;
 public sealed class AssetCatalog
 {
     private readonly AssetDescriptor[] _sorted;
+    private readonly ReadOnlyCollection<AssetDescriptor> _items;
     private readonly Dictionary<AssetId, AssetDescriptor> _byId;
 
     /// <summary>Creates a catalog from a sequence of asset descriptors.</summary>
@@ -54,6 +56,7 @@ public sealed class AssetCatalog
         }
 
         _sorted = sorted;
+        _items = Array.AsReadOnly(sorted);
         _byId = byId;
     }
 
@@ -65,6 +68,13 @@ public sealed class AssetCatalog
 
     /// <summary>The descriptors in ascending identity order.</summary>
     public ReadOnlySpan<AssetDescriptor> All => _sorted;
+
+    /// <summary>The descriptors in ascending identity order as a read-only list.</summary>
+    /// <remarks>
+    /// This is the ergonomic surface for consumers that need an <see cref="IReadOnlyList{T}"/>. It
+    /// exposes the same order as <see cref="All"/>.
+    /// </remarks>
+    public IReadOnlyList<AssetDescriptor> Items => _items;
 
     /// <summary>Gets one asset descriptor by identity.</summary>
     /// <param name="id">The asset identity to look up.</param>

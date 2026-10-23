@@ -11,8 +11,8 @@ public sealed class GameRulesTests
     {
         var rules = GameRules.Default;
 
-        Assert.Equal(32, rules.Movement.WalkUnitsPerTick);
-        Assert.Equal(64, rules.Movement.RunUnitsPerTick);
+        Assert.Equal(64, rules.Movement.WalkUnitsPerTick);
+        Assert.Equal(128, rules.Movement.RunUnitsPerTick);
         Assert.Equal(3, rules.Movement.DiagonalCostNumerator);
         Assert.Equal(2, rules.Movement.DiagonalCostDenominator);
 
@@ -20,7 +20,7 @@ public sealed class GameRulesTests
         Assert.Equal(1, rules.Combat.DefenseScale);
         Assert.Equal(50, rules.Combat.CriticalChancePerMille);
         Assert.Equal(1500, rules.Combat.CriticalMultiplierPerMille);
-        Assert.Equal(10, rules.Combat.AttackCooldownTicks);
+        Assert.Equal(23, rules.Combat.AttackCooldownTicks);
         Assert.Equal(1, rules.Combat.AttackRangeTiles);
 
         Assert.Equal(30, rules.Vitals.RegenIntervalTicks);
@@ -28,7 +28,7 @@ public sealed class GameRulesTests
         Assert.Equal(1, rules.Vitals.MpPerRegen);
 
         Assert.Equal(100, rules.Progression.BaseExperience);
-        Assert.Equal(1500, rules.Progression.ExperienceGrowthPerMille);
+        Assert.Equal(150, rules.Progression.ExperienceGrowthPerMille);
         Assert.Equal(99, rules.Progression.MaxLevel);
         Assert.Equal(3, rules.Progression.StatPointsPerLevel);
         Assert.Equal(100, rules.Progression.PartySharePercent);
@@ -36,6 +36,74 @@ public sealed class GameRulesTests
         Assert.Equal(1000, rules.Loot.GlobalChanceMultiplierPerMille);
         Assert.Equal(1000, rules.Shops.BuyMultiplierPerMille);
         Assert.Equal(500, rules.Shops.SellMultiplierPerMille);
+    }
+
+    /// <summary>The default rule set is initialized, and defaulted nested rules are detected.</summary>
+    [Fact]
+    public void IsInitialized_distinguishes_default_rules()
+    {
+        Assert.True(GameRules.Default.IsInitialized);
+        Assert.False(default(GameRules).IsInitialized);
+
+        Assert.False((GameRules.Default with { Movement = default }).IsInitialized);
+        Assert.False((GameRules.Default with { Combat = default }).IsInitialized);
+        Assert.False((GameRules.Default with { Progression = default }).IsInitialized);
+
+        var withDefaultMovement = new GameRules(
+            default,
+            GameRules.Default.Combat,
+            GameRules.Default.Vitals,
+            GameRules.Default.Progression,
+            GameRules.Default.Loot,
+            GameRules.Default.Shops);
+        Assert.False(withDefaultMovement.IsInitialized);
+
+        var withValidZeroCosts = new GameRules(
+            new MovementRules(1, 1, 1, 1),
+            new CombatRules(0, 0, 0, 1000, 0, 1),
+            new VitalsRules(0, 0, 0),
+            new ProgressionRules(1, 0, 1, 0, 0),
+            new LootRules(0),
+            new ShopRules(0, 0));
+        Assert.True(withValidZeroCosts.IsInitialized);
+    }
+
+    /// <summary>The default progression curve fits in a 64-bit integer at level 99.</summary>
+    [Fact]
+    public void Default_progression_curve_fits_in_long()
+    {
+        var rules = GameRules.Default.Progression;
+        var expected = (long)rules.BaseExperience;
+
+        for (var level = 1; level < rules.MaxLevel; level++)
+        {
+            expected = expected * (1000L + rules.ExperienceGrowthPerMille) / 1000;
+        }
+
+        Assert.Equal(expected, rules.ExperienceToReachMaxLevel);
+        Assert.True(rules.ExperienceToReachMaxLevel > rules.BaseExperience);
+        Assert.True(rules.ExperienceToReachMaxLevel < long.MaxValue);
+    }
+
+    /// <summary>Progression rejects a curve that overflows or an unsupported maximum level.</summary>
+    [Fact]
+    public void Progression_rejects_overflowing_curve_and_unsupported_level()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _ = new ProgressionRules(1_000_000, 1000, 99, 3, 100));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _ = new ProgressionRules(1, 0, ProgressionRules.MaxSupportedLevel + 1, 0, 0));
+    }
+
+    /// <summary>The default attack cooldown is tuned for the 30 Hz authoritative tick.</summary>
+    [Fact]
+    public void Default_cooldown_matches_thirty_hertz_baseline()
+    {
+        var rules = GameRules.Default;
+
+        Assert.Equal(23, rules.Combat.AttackCooldownTicks);
+        Assert.True(rules.Movement.WalkUnitsPerTick < rules.Movement.RunUnitsPerTick);
+        Assert.True(rules.Movement.RunUnitsPerTick < 2 * 1024);
     }
 
     /// <summary>Movement rules reject impossible speeds and cost ratios.</summary>

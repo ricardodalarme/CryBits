@@ -1,7 +1,7 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Tests.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Content.Tests.Definitions;
 
 namespace CryBits.Content.Tests.Assets;
 
@@ -60,6 +60,79 @@ public sealed class AssetTests
             0));
     }
 
+    /// <summary>An asset descriptor rejects an empty content hash.</summary>
+    [Fact]
+    public void Asset_descriptor_rejects_empty_content_hash()
+    {
+        Assert.Throws<ArgumentException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId,
+            AssetKind.Texture,
+            ContentHash.Empty,
+            32,
+            32,
+            0,
+            0,
+            0));
+    }
+
+    /// <summary>An asset descriptor rejects negative size, pivot, and atlas page values.</summary>
+    [Fact]
+    public void Asset_descriptor_rejects_negative_metadata()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), -1, 32, 0, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, -1, 0, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, -1, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, 0, -1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId, AssetKind.Texture, ContentHash.FromUtf8("texture"), 32, 32, 0, 0, -1));
+    }
+
+    /// <summary>Animation frames must have positive dimensions, duration, and a valid origin.</summary>
+    [Fact]
+    public void Asset_descriptor_rejects_invalid_frames()
+    {
+        static AssetDescriptor Create(AnimationFrame frame) => new(
+            DefinitionTestData.AssetId,
+            AssetKind.Animation,
+            ContentHash.FromUtf8("animation"),
+            32,
+            32,
+            0,
+            0,
+            0,
+            [frame]);
+
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, 0, 0, 32, 1)));
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, 0, 32, 0, 1)));
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, 0, 32, 32, 0)));
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(-1, 0, 32, 32, 1)));
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, -1, 32, 32, 1)));
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(1, 0, 32, 32, 1)));
+        Assert.Throws<ArgumentException>(() => Create(new AnimationFrame(0, 1, 32, 32, 1)));
+    }
+
+    /// <summary>A frame may exceed an unknown sheet size for non-visual assets.</summary>
+    [Fact]
+    public void Asset_descriptor_allows_frames_when_sheet_size_is_unknown()
+    {
+        var descriptor = new AssetDescriptor(
+            DefinitionTestData.AssetId,
+            AssetKind.Font,
+            ContentHash.FromUtf8("font"),
+            0,
+            0,
+            0,
+            0,
+            0,
+            [new AnimationFrame(0, 0, 32, 32, 1)]);
+
+        Assert.Single(descriptor.Frames);
+    }
+
     /// <summary>The catalog looks up descriptors by identity.</summary>
     [Fact]
     public void Asset_catalog_looks_up_by_identity()
@@ -94,6 +167,30 @@ public sealed class AssetTests
         Assert.Equal(low, catalog.All[0].Id);
         Assert.Equal(middle, catalog.All[1].Id);
         Assert.Equal(high, catalog.All[2].Id);
+    }
+
+    /// <summary>The items surface exposes the same deterministic order as the span surface.</summary>
+    [Fact]
+    public void Asset_catalog_items_match_all_order()
+    {
+        var low = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000001"));
+        var high = new AssetId(Guid.Parse("00000000-0000-0000-0000-000000000002"));
+
+        var forward = new AssetCatalog(
+        [
+            DefinitionTestData.CreateAsset(low),
+            DefinitionTestData.CreateAsset(high),
+        ]);
+        var reversed = new AssetCatalog(
+        [
+            DefinitionTestData.CreateAsset(high),
+            DefinitionTestData.CreateAsset(low),
+        ]);
+
+        Assert.Equal(low, forward.Items[0].Id);
+        Assert.Equal(high, forward.Items[1].Id);
+        Assert.Equal(forward.Items.Select(asset => asset.Id), reversed.Items.Select(asset => asset.Id));
+        Assert.Empty(AssetCatalog.Empty.Items);
     }
 
     /// <summary>A missing identity returns false and no descriptor.</summary>

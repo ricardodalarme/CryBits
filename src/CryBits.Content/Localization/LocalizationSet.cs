@@ -13,7 +13,14 @@ namespace CryBits.Content.Localization;
 /// validation can report it.
 /// </para>
 /// <para>
+/// A non-empty set must contain a catalog for <see cref="FallbackLocale"/>; otherwise a key could be
+/// resolved only in some locales and content validation would be ambiguous. An empty set is the one
+/// allowed exception, so <see cref="Empty"/> remains valid. Construction throws
+/// <see cref="ArgumentException"/> when the rule is violated.
+/// </para>
+/// <para>
 /// Locale codes are compared ordinally and the set holds no mutable state.
+/// <see cref="SortedLocales"/> is the deterministic iteration order; serialize bundles in that order.
 /// </para>
 /// </remarks>
 public sealed record LocalizationSet
@@ -29,7 +36,8 @@ public sealed record LocalizationSet
     /// <exception cref="ArgumentNullException"><paramref name="locales"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="fallbackLocale"/> is empty or whitespace, a catalog is <see langword="null"/>,
-    /// or a catalog locale differs from its dictionary key.
+    /// a catalog locale differs from its dictionary key, or a non-empty set has no catalog for
+    /// <paramref name="fallbackLocale"/>.
     /// </exception>
     public LocalizationSet(
         ImmutableDictionary<string, LocalizationCatalog> locales,
@@ -56,8 +64,26 @@ public sealed record LocalizationSet
             }
         }
 
+        if (locales.Count > 0 && !locales.ContainsKey(fallbackLocale))
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"The fallback locale '{fallbackLocale}' must exist in a non-empty localization set."),
+                nameof(fallbackLocale));
+        }
+
+        var localeCodes = new string[locales.Count];
+        var index = 0;
+        foreach (var locale in locales.Keys)
+        {
+            localeCodes[index++] = locale;
+        }
+
+        Array.Sort(localeCodes, StringComparer.Ordinal);
+
         Locales = locales;
         FallbackLocale = fallbackLocale;
+        SortedLocales = ImmutableArray.Create(localeCodes);
     }
 
     /// <summary>The catalogs indexed by locale code.</summary>
@@ -65,6 +91,10 @@ public sealed record LocalizationSet
 
     /// <summary>The locale consulted when the requested locale misses a key.</summary>
     public string FallbackLocale { get; }
+
+    /// <summary>The locale codes in deterministic ordinal order.</summary>
+    /// <remarks>Use this order when serializing a localization bundle.</remarks>
+    public ImmutableArray<string> SortedLocales { get; }
 
     /// <summary>Gets localized text using the fallback locale as the requested locale.</summary>
     /// <param name="key">The key to resolve.</param>
@@ -117,23 +147,32 @@ public sealed record LocalizationSet
         return false;
     }
 
-    /// <summary>Returns <see langword="true"/> when any locale defines the key.</summary>
+    /// <summary>Returns <see langword="true"/> when the fallback locale defines the key.</summary>
     /// <param name="key">The key to check.</param>
-    /// <returns><see langword="true"/> when at least one catalog contains the key.</returns>
+    /// <returns><see langword="true"/> when the <see cref="FallbackLocale"/> catalog contains the key.</returns>
     /// <remarks>
-    /// This is the check content validation uses to report missing keys; it does not apply locale
-    /// fallback because the question is whether the key exists at all.
+    /// <para>
+    /// This is the completeness check content validation uses: every definition name and description
+    /// must exist in the fallback locale, because that locale is the one every other locale falls back
+    /// to. A key that exists only in a non-fallback locale is therefore not complete.
+    /// </para>
+    /// <para>
+    /// Use <see cref="ContainsInLocale"/> when a specific locale must be checked instead, and
+    /// <see cref="TryGet(LocalizationKey, string, out string)"/> when fallback resolution is wanted.
+    /// </para>
     /// </remarks>
-    public bool HasKey(LocalizationKey key)
-    {
-        foreach (var pair in Locales)
-        {
-            if (pair.Value.Contains(key))
-            {
-                return true;
-            }
-        }
+    public bool HasKey(LocalizationKey key) =>
+        Locales.TryGetValue(FallbackLocale, out var fallback) && fallback.Contains(key);
 
-        return false;
+    /// <summary>Returns <see langword="true"/> when a specific locale defines the key.</summary>
+    /// <param name="key">The key to check.</param>
+    /// <param name="locale">The locale code to inspect. No fallback is applied.</param>
+    /// <returns><see langword="true"/> when that locale exists and defines the key.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="locale"/> is <see langword="null"/>.</exception>
+    public bool ContainsInLocale(LocalizationKey key, string locale)
+    {
+        ArgumentNullException.ThrowIfNull(locale);
+
+        return Locales.TryGetValue(locale, out var catalog) && catalog.Contains(key);
     }
 }

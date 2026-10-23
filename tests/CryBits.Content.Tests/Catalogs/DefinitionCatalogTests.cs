@@ -57,6 +57,52 @@ public sealed class DefinitionCatalogTests
         Assert.Equal(catalog.All.ToArray(), secondPass);
     }
 
+    /// <summary>Two catalogs built in different insertion orders expose identical order.</summary>
+    [Fact]
+    public void Catalogs_are_deterministic_across_instances()
+    {
+        var low = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000001"));
+        var middle = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000002"));
+        var high = new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000003"));
+
+        var forward = new DefinitionCatalog<ItemDefinition>(
+        [
+            DefinitionTestData.CreateItem(low),
+            DefinitionTestData.CreateItem(middle),
+            DefinitionTestData.CreateItem(high),
+        ]);
+
+        var reversed = new DefinitionCatalog<ItemDefinition>(
+        [
+            DefinitionTestData.CreateItem(high),
+            DefinitionTestData.CreateItem(low),
+            DefinitionTestData.CreateItem(middle),
+        ]);
+
+        Assert.Equal(
+            forward.All.ToArray().Select(item => item.Id),
+            reversed.All.ToArray().Select(item => item.Id));
+        Assert.Equal(
+            forward.Items.Select(item => item.Id),
+            reversed.Items.Select(item => item.Id));
+    }
+
+    /// <summary>The items surface exposes the same order as the span surface.</summary>
+    [Fact]
+    public void Catalog_items_matches_all_order()
+    {
+        var catalog = new DefinitionCatalog<ItemDefinition>(
+        [
+            DefinitionTestData.CreateItem(new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000002"))),
+            DefinitionTestData.CreateItem(new ContentId<ItemDefinition>(Guid.Parse("00000000-0000-0000-0000-000000000001"))),
+        ]);
+
+        Assert.Equal(2, catalog.Items.Count);
+        Assert.Equal(catalog.All[0].Id, catalog.Items[0].Id);
+        Assert.Equal(catalog.All[1].Id, catalog.Items[1].Id);
+        Assert.Empty(DefinitionCatalog<ItemDefinition>.Empty.Items);
+    }
+
     /// <summary>Duplicate identities are rejected at construction.</summary>
     [Fact]
     public void Catalog_rejects_duplicate_identities()

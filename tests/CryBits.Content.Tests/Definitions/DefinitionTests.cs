@@ -1,11 +1,13 @@
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.Collections;
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace CryBits.Content.Tests.Definitions;
 
@@ -49,6 +51,7 @@ public sealed class DefinitionTests
         Assert.Equal("class.warrior.name", definition.Name.Value);
         Assert.Equal("class.warrior.description", definition.Description?.Value);
         Assert.Equal(DefinitionTestData.AssetId, definition.Sprite);
+        Assert.Equal(DefinitionTestData.OtherAssetId, definition.FemaleSprite);
         Assert.Equal(Gender.Unisex, definition.AllowedGenders);
         Assert.Equal(new StatBlock(5, 4, 3, 2, 1), definition.BaseStats);
         Assert.Equal(new Vitals(100, 50, 100, 50), definition.BaseVitals);
@@ -72,6 +75,7 @@ public sealed class DefinitionTests
         Assert.Null(definition.EquipSlot);
         Assert.Null(definition.RequiredClass);
         Assert.Equal(25, definition.Price);
+        Assert.Equal(15, definition.PotionExperience);
         Assert.Single(definition.Modifiers);
         Assert.Equal(new AttributeModifier(AttributeKind.Intelligence, 2), definition.Modifiers[0]);
         Assert.Single(definition.PotionEffects);
@@ -87,6 +91,8 @@ public sealed class DefinitionTests
         Assert.Equal(NpcBehavior.Aggressive, definition.Behavior);
         Assert.Equal(4, definition.AggroRangeTiles);
         Assert.Equal(8, definition.MovementSpeed);
+        Assert.Equal(40, definition.ExperienceReward);
+        Assert.Equal("npc.slime.dialogue", definition.Dialogue?.Value);
         Assert.Null(definition.Shop);
         Assert.Single(definition.Drops);
         Assert.Equal(500, definition.Drops[0].ChancePerMille);
@@ -152,6 +158,156 @@ public sealed class DefinitionTests
         var characterClass = DefinitionTestData.CreateClass() with { StartingItems = [] };
         Assert.False(characterClass.StartingItems.IsDefault);
         Assert.Empty(characterClass.StartingItems);
+    }
+
+    /// <summary>A <c>with</c> expression that assigns a default array still yields an empty array.</summary>
+    [Fact]
+    public void With_default_array_normalizes_to_empty()
+    {
+        var item = DefinitionTestData.CreateItem() with
+        {
+            Modifiers = default,
+            PotionEffects = default,
+        };
+
+        Assert.False(item.Modifiers.IsDefault);
+        Assert.Empty(item.Modifiers);
+        Assert.False(item.PotionEffects.IsDefault);
+        Assert.Empty(item.PotionEffects);
+
+        var npc = DefinitionTestData.CreateNpc() with { Drops = default };
+        Assert.False(npc.Drops.IsDefault);
+        Assert.Empty(npc.Drops);
+
+        var shop = DefinitionTestData.CreateShop() with { Items = default };
+        Assert.False(shop.Items.IsDefault);
+        Assert.Empty(shop.Items);
+
+        var tileset = DefinitionTestData.CreateTileset() with { Tiles = default };
+        Assert.False(tileset.Tiles.IsDefault);
+        Assert.Empty(tileset.Tiles);
+
+        var characterClass = DefinitionTestData.CreateClass() with { StartingItems = default };
+        Assert.False(characterClass.StartingItems.IsDefault);
+        Assert.Empty(characterClass.StartingItems);
+    }
+
+    /// <summary>Every definition type is sealed so no mutable subclass can exist.</summary>
+    /// <param name="definitionType">The definition type to inspect.</param>
+    [Theory]
+    [InlineData(typeof(ClassDefinition))]
+    [InlineData(typeof(ItemDefinition))]
+    [InlineData(typeof(NpcDefinition))]
+    [InlineData(typeof(ShopDefinition))]
+    [InlineData(typeof(TilesetDefinition))]
+    [InlineData(typeof(AssetDescriptor))]
+    public void Definitions_are_sealed(Type definitionType)
+    {
+        Assert.True(definitionType.IsSealed);
+    }
+
+    /// <summary>Every definition collection property is an immutable array.</summary>
+    /// <param name="definitionType">The definition type to inspect.</param>
+    [Theory]
+    [InlineData(typeof(ClassDefinition))]
+    [InlineData(typeof(ItemDefinition))]
+    [InlineData(typeof(NpcDefinition))]
+    [InlineData(typeof(ShopDefinition))]
+    [InlineData(typeof(TilesetDefinition))]
+    public void Definition_collections_are_immutable_arrays(Type definitionType)
+    {
+        var collections = definitionType
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property =>
+                property.PropertyType != typeof(string) &&
+                typeof(IEnumerable).IsAssignableFrom(property.PropertyType))
+            .ToArray();
+
+        Assert.NotEmpty(collections);
+        foreach (var property in collections)
+        {
+            Assert.True(property.PropertyType.IsGenericType, property.Name);
+            Assert.Equal(
+                typeof(ImmutableArray<>),
+                property.PropertyType.GetGenericTypeDefinition());
+        }
+    }
+
+    /// <summary>A negative potion duration is invalid, while a negative amount models a damage potion.</summary>
+    [Fact]
+    public void Potion_effect_validates_amount_and_duration()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => _ = new PotionEffect(VitalKind.Hp, 10, -1));
+
+        var damage = new PotionEffect(VitalKind.Hp, -10, 0);
+        Assert.Equal(-10, damage.Amount);
+        Assert.Equal(0, damage.DurationTicks);
+    }
+
+    /// <summary>An optional female sprite accepts null and rejects an empty identity.</summary>
+    [Fact]
+    public void Optional_female_sprite_accepts_null_and_rejects_empty()
+    {
+        var definition = DefinitionTestData.CreateClass();
+        var withoutFemaleSprite = definition with { FemaleSprite = null };
+
+        Assert.Null(withoutFemaleSprite.FemaleSprite);
+        Assert.Throws<ArgumentException>(() =>
+        {
+            _ = definition with { FemaleSprite = AssetId.Empty };
+        });
+    }
+
+    /// <summary>Optional parity fields default to absent and reject impossible values.</summary>
+    [Fact]
+    public void Parity_fields_are_optional_and_validated()
+    {
+        var npc = DefinitionTestData.CreateNpc() with
+        {
+            Dialogue = null,
+            ExperienceReward = 0,
+        };
+        Assert.Null(npc.Dialogue);
+        Assert.Equal(0, npc.ExperienceReward);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        {
+            _ = DefinitionTestData.CreateNpc() with { ExperienceReward = -1 };
+        });
+
+        var item = DefinitionTestData.CreateItem() with { PotionExperience = 0 };
+        Assert.Equal(0, item.PotionExperience);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        {
+            _ = DefinitionTestData.CreateItem() with { PotionExperience = -1 };
+        });
+    }
+
+    /// <summary>Duplicate tileset tile indices are detected.</summary>
+    [Fact]
+    public void Tileset_duplicate_tile_indices_are_detected()
+    {
+        var unique = DefinitionTestData.CreateTileset();
+        Assert.False(unique.HasDuplicateTileIndices());
+
+        var duplicate = unique with
+        {
+            Tiles =
+            [
+                new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+                new TilesetTile(0, 32, 0, 32, 32, false, TileFlags.None),
+            ],
+        };
+        Assert.True(duplicate.HasDuplicateTileIndices());
+
+        var single = unique with
+        {
+            Tiles = [new TilesetTile(4, 0, 0, 32, 32, false, TileFlags.None)],
+        };
+        Assert.False(single.HasDuplicateTileIndices());
+
+        var empty = unique with { Tiles = default };
+        Assert.False(empty.HasDuplicateTileIndices());
     }
 
     /// <summary>An optional class reference accepts null but rejects an empty identity.</summary>
