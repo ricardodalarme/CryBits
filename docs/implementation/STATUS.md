@@ -26,16 +26,16 @@
 | W0-5 | `MERGED` | orchestrator | `.github/workflows/build.yml` matrix |
 | W0-6 | `MERGED` | orchestrator | this directory |
 | W0-7 | `MERGED` | orchestrator | `AGENTS.md`, `docs/agent-playbook/`, rewritten skills/agents |
-| W1-A | `READY` | — | — |
-| W1-B | `BLOCKED` | — | waits on W1-A |
+| W1-A | `MERGED` | `feat/w1-a-core-identity` | `51b9aacc`; 310 tests; Oracle PASS (2 reviews) |
+| W1-B | `READY` | — | Core determinism, collections, hashing, diagnostics |
 | W1-C | `BLOCKED` | — | waits on W1-B |
 
 ## Full ledger
 
 | ID | Status | Depends | Notes |
 |---|---|---|---|
-| W1-A | `READY` | W0-3 | Core identity, math, time. |
-| W1-B | `BLOCKED` | W1-A | Core determinism, collections, results, hashing, diagnostics. |
+| W1-A | `MERGED` | W0-3 | `51b9aacc`; identity, math, time. |
+| W1-B | `READY` | W1-A | Core determinism, collections, results, hashing, diagnostics. |
 | W1-C | `BLOCKED` | W1-B | Oracle gate. |
 | W2-A | `BLOCKED` | W1-B | Definition model. |
 | W2-B | `BLOCKED` | W1-B | Map/chunk model. |
