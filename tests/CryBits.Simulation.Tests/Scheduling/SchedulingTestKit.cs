@@ -23,6 +23,9 @@ internal static class SchedulingTestKit
     /// <summary>The world seed every scheduling context derives its streams from.</summary>
     internal const ulong WorldSeed = 4242UL;
 
+    /// <summary>The content snapshot whose revision matches the tick context of every scheduling test.</summary>
+    internal static readonly ContentSnapshot Content = ContentSnapshot.Empty.WithRevision(Revision);
+
     /// <summary>Creates a world with the three scheduling component types registered.</summary>
     internal static World NewWorld()
     {
@@ -41,7 +44,7 @@ internal static class SchedulingTestKit
     {
         return new SystemContext(
             world,
-            ContentSnapshot.Empty,
+            Content,
             new TickContext(new Tick(tick), new TickRate(20), Revision, WorldSeed),
             new ZoneSpatialIndex(),
             new ReplicationJournal(8),

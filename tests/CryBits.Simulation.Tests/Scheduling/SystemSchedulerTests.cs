@@ -299,7 +299,7 @@ public sealed class SystemSchedulerTests
 
         Assert.Equal(9, probe.Tick);
         Assert.Same(_world, probe.World);
-        Assert.Same(ContentSnapshot.Empty, probe.Content);
+        Assert.Same(SchedulingTestKit.Content, probe.Content);
     }
 
     /// <summary>
