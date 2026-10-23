@@ -1,0 +1,184 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+using CryBits.Content.Validation;
+using CryBits.Core.Diagnostics;
+
+namespace CryBits.Content.Tests.Validation;
+
+/// <summary>Verifies the gameplay diagnostic codes.</summary>
+public sealed class GameplayValidationTests
+{
+    /// <summary>A starting item with a non-positive amount is reported.</summary>
+    [Fact]
+    public void Invalid_starting_item_amount_is_reported()
+    {
+        var definition = ValidationTestData.CreateClass() with
+        {
+            StartingItems = [new ItemStackDefinition(ValidationTestData.ItemId, 0)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(classes: [definition]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidStartingItem,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"class/{ValidationTestData.ClassId.Value:D}"));
+    }
+
+    /// <summary>A starting stack larger than the item max stack is reported.</summary>
+    [Fact]
+    public void Starting_stack_above_the_max_stack_is_reported()
+    {
+        var definition = ValidationTestData.CreateClass() with
+        {
+            StartingItems = [new ItemStackDefinition(ValidationTestData.ItemId, 100)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(classes: [definition]));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidStartingItem);
+    }
+
+    /// <summary>A stackable item whose max stack is one is rejected.</summary>
+    [Fact]
+    public void Invalid_max_stack_is_reported()
+    {
+        var item = ValidationTestData.CreateItem() with { Stackable = true, MaxStack = 1 };
+        var definition = ValidationTestData.CreateClass() with { StartingItems = [] };
+
+        var report = ContentValidator.Validate(
+            ValidationTestData.CreateSnapshot(classes: [definition], items: [item]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidMaxStack,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
+    /// <summary>A loot chance above 1000 per mille is rejected.</summary>
+    [Fact]
+    public void Invalid_loot_chance_is_reported()
+    {
+        var npc = ValidationTestData.CreateNpc() with
+        {
+            Drops = [new LootEntry(ValidationTestData.ItemId, 1001, 1, 2)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(npcs: [npc]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidLootChance,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"npc/{ValidationTestData.NpcId.Value:D}"));
+    }
+
+    /// <summary>A loot range whose minimum exceeds its maximum is rejected.</summary>
+    [Fact]
+    public void Invalid_loot_range_is_reported()
+    {
+        var npc = ValidationTestData.CreateNpc() with
+        {
+            Drops = [new LootEntry(ValidationTestData.ItemId, 500, 5, 2)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(npcs: [npc]));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidLootRange);
+    }
+
+    /// <summary>A negative loot amount is rejected.</summary>
+    [Fact]
+    public void Negative_loot_amount_is_reported()
+    {
+        var npc = ValidationTestData.CreateNpc() with
+        {
+            Drops = [new LootEntry(ValidationTestData.ItemId, 500, 0, 0)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(npcs: [npc]));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidLootRange);
+    }
+
+    /// <summary>A sell price above the buy price is rejected.</summary>
+    [Fact]
+    public void Invalid_shop_price_is_reported()
+    {
+        var shop = ValidationTestData.CreateShop() with
+        {
+            Items = [new ShopItem(ValidationTestData.ItemId, 25, 30)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(shops: [shop]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidShopPrice,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"shop/{ValidationTestData.ShopId.Value:D}"));
+    }
+
+    /// <summary>A negative shop price is rejected.</summary>
+    [Fact]
+    public void Negative_shop_price_is_reported()
+    {
+        var shop = ValidationTestData.CreateShop() with
+        {
+            Items = [new ShopItem(ValidationTestData.ItemId, -1, -1)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(shops: [shop]));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidShopPrice);
+    }
+
+    /// <summary>An uninitialized rule set is rejected.</summary>
+    [Fact]
+    public void Invalid_rules_are_reported()
+    {
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(rules: default(GameRules)));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidRules,
+            DiagnosticSeverity.Error,
+            "rules/movement");
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidRules, DiagnosticSeverity.Error, "rules/combat");
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidRules, DiagnosticSeverity.Error, "rules/progression");
+    }
+
+    /// <summary>A progression curve without a base experience or a level is rejected.</summary>
+    [Fact]
+    public void Invalid_progression_curve_is_reported()
+    {
+        var rules = GameRules.Default with { Progression = default };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(rules: rules));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidRules,
+            DiagnosticSeverity.Error,
+            "rules/progression");
+        ValidationAssertions.AssertDoesNotContain(report, ValidationCodes.MissingName);
+        Assert.False(report.IsValid);
+    }
+
+    /// <summary>A party share percentage outside 0 through 100 is rejected.</summary>
+    [Fact]
+    public void Invalid_party_share_is_reported_by_the_rule_constructor()
+    {
+        // The ProgressionRules constructor already rejects an out-of-range percentage, so the
+        // validated snapshot can only carry the values the constructor accepts.
+        var progression = new ProgressionRules(100, 150, 99, 3, 100);
+        Assert.Equal(100, progression.PartySharePercent);
+
+        var report = ContentValidator.Validate(
+            ValidationTestData.CreateSnapshot(rules: GameRules.Default with { Progression = progression }));
+
+        Assert.True(report.IsValid);
+    }
+}

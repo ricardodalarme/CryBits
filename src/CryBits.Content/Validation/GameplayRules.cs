@@ -1,0 +1,241 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+
+namespace CryBits.Content.Validation;
+
+/// <summary>
+/// Gameplay rules: starting inventory, stack limits, loot ranges, shop prices, and rule tunables.
+/// </summary>
+/// <remarks>
+/// These rules encode the balance invariants a definition can hold without any cross-catalog lookup.
+/// Reference existence is reported by <see cref="ReferenceRules"/>; this group only judges the values
+/// once the reference resolves.
+/// </remarks>
+internal static class GameplayRules
+{
+    /// <summary>Runs the gameplay rules.</summary>
+    /// <param name="context">The validation context.</param>
+    internal static void Validate(ValidationContext context)
+    {
+        foreach (var definition in context.Definitions.Classes.All)
+        {
+            ValidateClass(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Items.All)
+        {
+            ValidateItem(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Npcs.All)
+        {
+            ValidateNpc(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Shops.All)
+        {
+            ValidateShop(context, definition);
+        }
+
+        ValidateRules(context);
+    }
+
+    private static void ValidateClass(ValidationContext context, ClassDefinition definition)
+    {
+        var source = ValidationSources.Definition("class", definition.Id.Value);
+
+        foreach (var stack in definition.StartingItems)
+        {
+            if (stack.Amount <= 0)
+            {
+                context.Error(
+                    ValidationCodes.InvalidStartingItem,
+                    FormattableString.Invariant(
+                        $"A starting item amount must be positive, but the stack of '{stack.Item.Value:D}' carries {stack.Amount}."),
+                    source);
+                continue;
+            }
+
+            if (!context.TryGetItem(stack.Item, out var item))
+            {
+                continue;
+            }
+
+            if (stack.Amount > item.MaxStack)
+            {
+                context.Error(
+                    ValidationCodes.InvalidStartingItem,
+                    FormattableString.Invariant(
+                        $"The starting stack of '{stack.Item.Value:D}' carries {stack.Amount} but the item max stack is {item.MaxStack}."),
+                    source);
+            }
+
+            if (item.Kind == ItemKind.Equipment && item.EquipSlot is null)
+            {
+                context.Error(
+                    ValidationCodes.InvalidStartingItem,
+                    FormattableString.Invariant(
+                        $"The starting equipment item '{stack.Item.Value:D}' does not declare an equipment slot."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateItem(ValidationContext context, ItemDefinition definition)
+    {
+        var source = ValidationSources.Definition("item", definition.Id.Value);
+
+        if (definition.MaxStack < 1)
+        {
+            context.Error(
+                ValidationCodes.InvalidMaxStack,
+                FormattableString.Invariant(
+                    $"The item max stack must be at least 1, but it is {definition.MaxStack}."),
+                source);
+            return;
+        }
+
+        if (definition.Stackable && definition.MaxStack <= 1)
+        {
+            context.Error(
+                ValidationCodes.InvalidMaxStack,
+                "A stackable item must have a max stack greater than 1.",
+                source);
+        }
+    }
+
+    private static void ValidateNpc(ValidationContext context, NpcDefinition definition)
+    {
+        var source = ValidationSources.Definition("npc", definition.Id.Value);
+
+        foreach (var drop in definition.Drops)
+        {
+            if (drop.ChancePerMille is < 0 or > 1000)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLootChance,
+                    FormattableString.Invariant(
+                        $"The loot chance must be between 0 and 1000 per mille, but it is {drop.ChancePerMille}."),
+                    source);
+            }
+
+            if (drop.MinAmount <= 0 || drop.MinAmount > drop.MaxAmount)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLootRange,
+                    FormattableString.Invariant(
+                        $"The loot amount range {drop.MinAmount}..{drop.MaxAmount} must be positive and non-empty."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateShop(ValidationContext context, ShopDefinition definition)
+    {
+        var source = ValidationSources.Definition("shop", definition.Id.Value);
+
+        foreach (var entry in definition.Items)
+        {
+            if (entry.BuyPrice < 0 || entry.SellPrice < 0)
+            {
+                context.Error(
+                    ValidationCodes.InvalidShopPrice,
+                    FormattableString.Invariant(
+                        $"The shop prices for '{entry.Item.Value:D}' must not be negative, but buy is {entry.BuyPrice} and sell is {entry.SellPrice}."),
+                    source);
+                continue;
+            }
+
+            if (entry.SellPrice > entry.BuyPrice)
+            {
+                context.Error(
+                    ValidationCodes.InvalidShopPrice,
+                    FormattableString.Invariant(
+                        $"The sell price {entry.SellPrice} of '{entry.Item.Value:D}' exceeds the buy price {entry.BuyPrice}."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateRules(ValidationContext context)
+    {
+        var rules = context.Rules;
+
+        ValidateMovement(context, rules.Movement);
+        ValidateCombat(context, rules.Combat);
+        ValidateVitals(context, rules.Vitals);
+        ValidateProgression(context, rules.Progression);
+        ValidateLoot(context, rules.Loot);
+        ValidateShops(context, rules.Shops);
+    }
+
+    private static void ValidateMovement(ValidationContext context, MovementRules movement)
+    {
+        var source = ValidationSources.Rules("movement");
+
+        Check(context, movement.WalkUnitsPerTick > 0, source, "the walk speed must be positive");
+        Check(context, movement.RunUnitsPerTick >= movement.WalkUnitsPerTick, source, "the run speed must not be below the walk speed");
+        Check(context, movement.DiagonalCostNumerator > 0, source, "the diagonal cost numerator must be positive");
+        Check(context, movement.DiagonalCostDenominator > 0, source, "the diagonal cost denominator must be positive");
+    }
+
+    private static void ValidateCombat(ValidationContext context, CombatRules combat)
+    {
+        var source = ValidationSources.Rules("combat");
+
+        Check(context, combat.BaseDamage >= 0, source, "the base damage must not be negative");
+        Check(context, combat.DefenseScale >= 0, source, "the defense scale must not be negative");
+        Check(context, combat.CriticalChancePerMille is >= 0 and <= 1000, source, "the critical chance must be between 0 and 1000 per mille");
+        Check(context, combat.CriticalMultiplierPerMille >= 1000, source, "the critical multiplier must be at least 1000 per mille");
+        Check(context, combat.AttackCooldownTicks >= 0, source, "the attack cooldown must not be negative");
+        Check(context, combat.AttackRangeTiles > 0, source, "the attack range must be positive");
+    }
+
+    private static void ValidateVitals(ValidationContext context, VitalsRules vitals)
+    {
+        var source = ValidationSources.Rules("vitals");
+
+        Check(context, vitals.RegenIntervalTicks >= 0, source, "the regeneration interval must not be negative");
+        Check(context, vitals.HpPerRegen >= 0, source, "the hit points per regeneration pass must not be negative");
+        Check(context, vitals.MpPerRegen >= 0, source, "the magic points per regeneration pass must not be negative");
+    }
+
+    private static void ValidateProgression(ValidationContext context, ProgressionRules progression)
+    {
+        var source = ValidationSources.Rules("progression");
+
+        Check(context, progression.BaseExperience > 0, source, "the base experience must be positive");
+        Check(context, progression.ExperienceGrowthPerMille >= 0, source, "the experience growth must not be negative");
+        Check(context, progression.MaxLevel is >= 1 and <= ProgressionRules.MaxSupportedLevel, source, "the maximum level must be between 1 and the supported maximum");
+        Check(context, progression.StatPointsPerLevel >= 0, source, "the stat points per level must not be negative");
+        Check(context, progression.PartySharePercent is >= 0 and <= 100, source, "the party share percentage must be between 0 and 100");
+    }
+
+    private static void ValidateLoot(ValidationContext context, LootRules loot)
+    {
+        Check(
+            context,
+            loot.GlobalChanceMultiplierPerMille >= 0,
+            ValidationSources.Rules("loot"),
+            "the global chance multiplier must not be negative");
+    }
+
+    private static void ValidateShops(ValidationContext context, ShopRules shops)
+    {
+        var source = ValidationSources.Rules("shops");
+
+        Check(context, shops.BuyMultiplierPerMille >= 0, source, "the buy multiplier must not be negative");
+        Check(context, shops.SellMultiplierPerMille >= 0, source, "the sell multiplier must not be negative");
+    }
+
+    private static void Check(ValidationContext context, bool condition, string source, string requirement)
+    {
+        if (!condition)
+        {
+            context.Error(
+                ValidationCodes.InvalidRules,
+                FormattableString.Invariant($"Invalid game rule: {requirement}."),
+                source);
+        }
+    }
+}

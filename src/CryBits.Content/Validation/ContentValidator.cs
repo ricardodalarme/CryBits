@@ -39,6 +39,9 @@ public static class ContentValidator
 
         IdentityRules.Validate(context);
         ReferenceRules.Validate(context);
+        SpatialRules.Validate(context);
+        GameplayRules.Validate(context);
+        AssetRules.Validate(context);
         LocalizationRules.Validate(context);
 
         return context.ToReport();
