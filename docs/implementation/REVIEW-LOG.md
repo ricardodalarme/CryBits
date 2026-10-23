@@ -45,5 +45,5 @@ is [`STATUS.md`](STATUS.md).
 | W4-E | 3 | 2313 | `@oracle` | review in flight | System graph/scheduler plus journal abort/watermark. |
 | W5-D | 3 | 2346 | `@oracle` | review in flight | Snapshot/delta/keyframe protocol. |
 | W5-F | — | — | — | in progress | QUIC transport. |
-| W2-F | — | — | — | in progress | Content compiler and asset pipeline. |
+| W2-F | 4 | 2291 | `@oracle` | review in flight | Content compiler, deterministic atlases, map chunk codec, golden bundle. |
 | W5-C2 | 1 | 2301 | `@oracle` | review in flight | Handshake rejection path, option/schema validation, channel policy, frozen schema hash. |

@@ -42,7 +42,7 @@
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `REVIEW` | W2-C | Oracle FAIL; palette/animation remediation in flight. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
-| W2-F | `IN_PROGRESS` | W2-E, W2-D | `feat/w2-f-content-compiler`; compiler/assets. |
+| W2-F | `REVIEW` | W2-E, W2-D | 2291 tests; compiler/assets/golden bundle; Oracle in flight. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
