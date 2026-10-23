@@ -56,7 +56,7 @@
 | W4-C | `MERGED` | W4-B | Covered by the W4-A lane (`3c9ac485`); queries + change sets. |
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
 | W4-E | `MERGED` | W4-D | `2356595b`; system graph/scheduler + journal abort/watermark. |
-| W4-F | `READY` | W4-E | Buffers/structural commands; boundary hook available. |
+| W4-F | `IN_PROGRESS` | W4-E | `feat/w4-f-command-event-buffers`; command/event/structural buffers. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
 | W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
 | W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
