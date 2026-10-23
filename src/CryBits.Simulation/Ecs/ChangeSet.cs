@@ -18,8 +18,9 @@ namespace CryBits.Simulation.Ecs;
 /// <para>
 /// Structural changes are recorded but do not by themselves add the entity to
 /// <see cref="DirtyIndices"/>: a spawn or despawn is already described by its structural record, and a
-/// component add or remove carries no value to encode. This keeps a destroyed slot's stale mask from
-/// leaking into the entity that later reuses the slot within the same tick.
+/// component add or remove carries no value to encode. Because slot indices are reused, a destroyed
+/// entity's mask is forgotten through <see cref="Forget"/> so that the next entity in the same slot
+/// cannot inherit stale component bits.
 /// </para>
 /// </remarks>
 public sealed class ChangeSet
@@ -96,6 +97,43 @@ public sealed class ChangeSet
         }
 
         _masks[entityIndex].Set(componentId);
+    }
+
+    /// <summary>Forgets every change recorded for an entity index.</summary>
+    /// <param name="entityIndex">The entity slot index whose record must be dropped.</param>
+    /// <remarks>
+    /// The mask is cleared and the index is swap-removed from <see cref="DirtyIndices"/>, so a slot
+    /// that is destroyed and reused within the same tick starts with no inherited component bits.
+    /// Indices that are not dirty, or that lie beyond the tracked capacity, are ignored.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="entityIndex"/> is negative.</exception>
+    public void Forget(int entityIndex)
+    {
+        if (entityIndex < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(entityIndex), entityIndex, "The entity index must not be negative.");
+        }
+
+        if ((uint)entityIndex >= (uint)_dirty.Length || !_dirty[entityIndex])
+        {
+            return;
+        }
+
+        _dirty[entityIndex] = false;
+        _masks[entityIndex] = default;
+
+        for (var i = 0; i < _dirtyCount; i++)
+        {
+            if (_dirtyIndices[i] != entityIndex)
+            {
+                continue;
+            }
+
+            _dirtyIndices[i] = _dirtyIndices[_dirtyCount - 1];
+            _dirtyIndices[_dirtyCount - 1] = 0;
+            _dirtyCount--;
+            return;
+        }
     }
 
     /// <summary>Appends a structural change for this tick.</summary>

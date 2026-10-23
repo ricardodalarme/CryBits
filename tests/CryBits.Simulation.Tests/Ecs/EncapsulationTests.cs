@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using System.Reflection;
 
@@ -81,5 +82,81 @@ public sealed class EncapsulationTests
         Assert.Equal(typeof(ReadOnlySpan<>), structural.PropertyType.GetGenericTypeDefinition());
         Assert.True(typeof(World).GetProperty(nameof(World.Revision))!.CanRead);
         Assert.False(typeof(World).GetProperty(nameof(World.Revision))!.CanWrite);
+    }
+
+    /// <summary>Column mutators are assembly-internal; only reads and diagnostics stay public.</summary>
+    [Fact]
+    public void Column_mutators_are_not_publicly_callable()
+    {
+        var publicMethods = typeof(ComponentColumn<>)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Select(method => method.Name)
+            .ToArray();
+
+        Assert.DoesNotContain("Add", publicMethods);
+        Assert.DoesNotContain("Remove", publicMethods);
+        Assert.DoesNotContain("Clear", publicMethods);
+        Assert.DoesNotContain("SetRevision", publicMethods);
+        Assert.DoesNotContain("GetRef", publicMethods);
+
+        Assert.Contains(nameof(ComponentColumn<TestPosition>.Read), publicMethods);
+        Assert.Contains(nameof(ComponentColumn<TestPosition>.Has), publicMethods);
+        Assert.Contains(nameof(ComponentColumn<TestPosition>.Revision), publicMethods);
+    }
+
+    /// <summary>Entity-table mutators are assembly-internal; read and diagnostic surfaces stay public.</summary>
+    [Fact]
+    public void Entity_table_mutators_are_not_publicly_callable()
+    {
+        var publicMethods = typeof(EntityTable)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Select(method => method.Name)
+            .ToArray();
+
+        Assert.DoesNotContain("Create", publicMethods);
+        Assert.DoesNotContain("Destroy", publicMethods);
+        Assert.DoesNotContain("AddToSignature", publicMethods);
+        Assert.DoesNotContain("RemoveFromSignature", publicMethods);
+
+        Assert.Contains(nameof(EntityTable.TryGetHandle), publicMethods);
+        Assert.Contains(nameof(EntityTable.Signature), publicMethods);
+        Assert.Contains(nameof(EntityTable.IsAlive), publicMethods);
+    }
+
+    /// <summary>The non-generic column interface carries no mutator at all.</summary>
+    [Fact]
+    public void Non_generic_column_interface_is_read_only()
+    {
+        var publicMethods = typeof(IComponentColumn)
+            .GetMethods()
+            .Select(method => method.Name)
+            .ToArray();
+
+        Assert.DoesNotContain("Remove", publicMethods);
+        Assert.DoesNotContain("Clear", publicMethods);
+        Assert.Contains(nameof(IComponentColumn.Has), publicMethods);
+        Assert.Contains(nameof(IComponentColumn.Revision), publicMethods);
+    }
+
+    /// <summary>Entity creation is explicit: a deterministic key or the named ingress factory.</summary>
+    [Fact]
+    public void World_creation_requires_a_key_or_the_external_factory()
+    {
+        Assert.NotNull(typeof(World).GetMethod(nameof(World.Create), [typeof(EntityKey)]));
+        Assert.Null(typeof(World).GetMethod(nameof(World.Create), Type.EmptyTypes));
+        Assert.NotNull(typeof(World).GetMethod(nameof(World.CreateExternal), Type.EmptyTypes));
+    }
+
+    /// <summary>Tick advancement is internal so the public surface stays get-only.</summary>
+    [Fact]
+    public void World_tick_advancement_is_not_public()
+    {
+        var publicMethods = typeof(World)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Select(method => method.Name)
+            .ToArray();
+
+        Assert.DoesNotContain("AdvanceTick", publicMethods);
+        Assert.False(typeof(World).GetProperty(nameof(World.Tick))!.CanWrite);
     }
 }

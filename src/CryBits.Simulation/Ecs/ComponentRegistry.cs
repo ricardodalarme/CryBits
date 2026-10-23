@@ -123,7 +123,7 @@ public sealed class ComponentRegistry
     {
         for (var i = 0; i < _ordered.Count; i++)
         {
-            _ordered[i].Clear();
+            ((IComponentColumnMutator)_ordered[i]).ClearOwners();
         }
 
         _byId.Clear();
@@ -137,7 +137,7 @@ public sealed class ComponentRegistry
     {
         for (var i = 0; i < _ordered.Count; i++)
         {
-            _ordered[i].Remove(handle);
+            ((IComponentColumnMutator)_ordered[i]).RemoveOwner(handle);
         }
     }
 }

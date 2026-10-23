@@ -109,4 +109,61 @@ public sealed class ChangeSetTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => changes.EnsureCapacity(-1));
     }
+
+    /// <summary>Mark grows the tracking arrays on demand without an explicit capacity call.</summary>
+    [Fact]
+    public void Mark_grows_capacity_without_an_explicit_ensure()
+    {
+        var changes = new ChangeSet();
+
+        changes.Mark(4096, 5);
+
+        Assert.Equal(1, changes.DirtyCount);
+        Assert.Equal(4096, changes.DirtyIndices[0]);
+        Assert.True(changes.ComponentMask(4096).Has(5));
+        Assert.True(changes.ComponentMask(4095).IsEmpty);
+        Assert.True(changes.ComponentMask(4097).IsEmpty);
+    }
+
+    /// <summary>Forget drops the mask and swap-removes the index from the dirty set.</summary>
+    [Fact]
+    public void Forget_clears_the_mask_and_swap_removes_the_index()
+    {
+        var changes = new ChangeSet();
+        changes.Mark(4, 1);
+        changes.Mark(9, 2);
+        changes.Mark(4, 3);
+
+        changes.Forget(4);
+
+        Assert.Equal(1, changes.DirtyCount);
+        Assert.Equal([9], changes.DirtyIndices.ToArray());
+        Assert.True(changes.ComponentMask(4).IsEmpty);
+        Assert.True(changes.ComponentMask(9).Has(2));
+
+        // Forgetting an index that is not dirty, or lies beyond the capacity, changes nothing.
+        changes.Forget(4);
+        changes.Forget(1000);
+        Assert.Equal(1, changes.DirtyCount);
+        Assert.Equal([9], changes.DirtyIndices.ToArray());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => changes.Forget(-1));
+    }
+
+    /// <summary>A forgotten index can be marked again and becomes dirty exactly once.</summary>
+    [Fact]
+    public void Forget_allows_the_same_index_to_be_marked_again()
+    {
+        var changes = new ChangeSet();
+        changes.Mark(2, 1);
+        changes.Forget(2);
+
+        changes.Mark(2, 7);
+
+        Assert.Equal(1, changes.DirtyCount);
+        Assert.Equal([2], changes.DirtyIndices.ToArray());
+        Assert.Equal(1, changes.ComponentMask(2).Count);
+        Assert.True(changes.ComponentMask(2).Has(7));
+        Assert.False(changes.ComponentMask(2).Has(1));
+    }
 }

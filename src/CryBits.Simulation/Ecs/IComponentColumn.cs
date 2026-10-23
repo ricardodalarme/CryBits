@@ -7,8 +7,15 @@ namespace CryBits.Simulation.Ecs;
 /// every component of an entity without knowing its type.
 /// </summary>
 /// <remarks>
-/// The interface deliberately exposes no value accessor. Component values can only be read through
-/// <see cref="ComponentColumn{T}.Read"/> and written through a scoped writer.
+/// <para>
+/// The interface deliberately exposes no value accessor and no mutator. Component values can only be
+/// read through <see cref="ComponentColumn{T}.Read"/> and written through a scoped writer, and every
+/// structural change goes through <see cref="World"/>.
+/// </para>
+/// <para>
+/// The assembly-internal <see cref="IComponentColumnMutator"/> carries the teardown operations that
+/// <see cref="ComponentRegistry"/> needs; it is not part of the public surface.
+/// </para>
 /// </remarks>
 public interface IComponentColumn
 {
@@ -26,16 +33,26 @@ public interface IComponentColumn
     /// <returns><see langword="true"/> when the component is present for that handle.</returns>
     bool Has(EntityHandle handle);
 
-    /// <summary>Removes the component from an entity.</summary>
-    /// <param name="handle">The entity handle to remove from.</param>
-    /// <returns><see langword="true"/> when the component was present and has been removed.</returns>
-    bool Remove(EntityHandle handle);
-
     /// <summary>Gets the last revision written for an entity's component.</summary>
     /// <param name="handle">The entity handle to inspect.</param>
     /// <returns>The revision, or zero when the component is absent.</returns>
     ulong Revision(EntityHandle handle);
+}
 
-    /// <summary>Removes every value while keeping the allocated capacity.</summary>
-    void Clear();
+/// <summary>
+/// The assembly-internal mutation surface of a component column, used only for world teardown.
+/// </summary>
+/// <remarks>
+/// Keeping these operations off <see cref="IComponentColumn"/> means a caller cannot remove or clear
+/// component data through a registry lookup and bypass signature, revision, and change tracking.
+/// </remarks>
+internal interface IComponentColumnMutator
+{
+    /// <summary>Removes the component from an entity without updating the entity signature.</summary>
+    /// <param name="handle">The entity handle to remove from.</param>
+    /// <returns><see langword="true"/> when the component was present and has been removed.</returns>
+    bool RemoveOwner(EntityHandle handle);
+
+    /// <summary>Removes every value from the column.</summary>
+    void ClearOwners();
 }

@@ -99,15 +99,35 @@ public sealed class ComponentRegistryTests
     [Fact]
     public void Clear_removes_registrations_and_values()
     {
-        var registry = new ComponentRegistry();
-        var column = registry.Register<TestPosition>(1);
-        column.Add(new EntityHandle(0, 1), new TestPosition(5, 5));
+        var world = new World();
+        var column = world.Components.Register<TestPosition>(1);
+        var handle = world.Create(EntityKey.New());
+        _ = world.Add(handle, new TestPosition(5, 5));
 
-        registry.Clear();
+        world.Components.Clear();
 
-        Assert.Empty(registry.All);
-        Assert.False(registry.TryGet<TestPosition>(out _));
+        Assert.Empty(world.Components.All);
+        Assert.False(world.Components.TryGet<TestPosition>(out _));
         Assert.Equal(0, column.Count);
-        Assert.Throws<KeyNotFoundException>(() => registry.Get(1));
+        Assert.Throws<KeyNotFoundException>(() => world.Components.Get(1));
+    }
+
+    /// <summary>A cleared registry can be re-registered, and adds before registration fail loudly.</summary>
+    [Fact]
+    public void Clear_then_register_allows_reuse_and_add_before_registration_throws()
+    {
+        var world = new World();
+        world.Components.Register<TestPosition>(1);
+        var handle = world.Create(EntityKey.New());
+
+        world.Components.Clear();
+
+        Assert.Throws<KeyNotFoundException>(() => world.Add(handle, new TestPosition(1, 1)));
+
+        var column = world.Components.Register<TestPosition>(1);
+
+        Assert.Equal(0, column.Count);
+        Assert.True(world.Add(handle, new TestPosition(1, 1)));
+        Assert.Equal(1, column.Count);
     }
 }

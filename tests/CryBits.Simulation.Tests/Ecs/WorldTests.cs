@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
+using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
 
@@ -37,13 +38,13 @@ public sealed class WorldTests
         Assert.Equal(0, changes[0].ComponentId);
     }
 
-    /// <summary>Create without a key generates a non-empty deterministic-boundary identity.</summary>
+    /// <summary>CreateExternal generates a non-empty identity for ingress-created entities.</summary>
     [Fact]
-    public void Create_without_a_key_generates_one()
+    public void CreateExternal_generates_a_key()
     {
         var world = NewWorld();
 
-        var handle = world.Create();
+        var handle = world.CreateExternal();
 
         Assert.False(world.Entities.Key(handle).IsEmpty);
     }
@@ -63,7 +64,7 @@ public sealed class WorldTests
     public void Add_updates_the_signature_and_records_the_change()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
 
         Assert.True(world.Add(handle, new TestPosition(4, 5)));
 
@@ -84,7 +85,7 @@ public sealed class WorldTests
     public void Add_rejects_duplicates_and_dead_entities()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         Assert.True(world.Add(handle, new TestPosition(1, 1)));
 
         Assert.False(world.Add(handle, new TestPosition(2, 2)));
@@ -99,13 +100,16 @@ public sealed class WorldTests
     public void Add_requires_a_registered_component()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
 
         Assert.Throws<KeyNotFoundException>(() =>
         {
             _ = world.Add(handle, new UnregisteredComponent(1));
         });
-        Assert.False(world.Has<UnregisteredComponent>(handle));
+        Assert.Throws<KeyNotFoundException>(() =>
+        {
+            _ = world.Has<UnregisteredComponent>(handle);
+        });
     }
 
     /// <summary>Remove clears the signature bit, drops the value, and records the removal.</summary>
@@ -113,7 +117,7 @@ public sealed class WorldTests
     public void Remove_clears_the_signature_and_records_the_change()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         _ = world.Add(handle, new TestPosition(8, 9));
 
         Assert.True(world.Remove<TestPosition>(handle));
@@ -133,7 +137,7 @@ public sealed class WorldTests
     public void Remove_returns_false_when_absent()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
 
         Assert.False(world.Remove<TestPosition>(handle));
 
@@ -146,7 +150,7 @@ public sealed class WorldTests
     public void Destroy_removes_all_components_and_records_a_despawn()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         var key = world.Entities.Key(handle);
         _ = world.Add(handle, new TestPosition(1, 2));
         _ = world.Add(handle, new TestVelocity(3, 4));
@@ -175,7 +179,7 @@ public sealed class WorldTests
     public void Write_bumps_revisions_and_marks_the_component()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         _ = world.Add(handle, new TestPosition(1, 1));
 
         using (var scope = world.Write<TestPosition>(handle))
@@ -206,7 +210,7 @@ public sealed class WorldTests
     public void Writes_to_different_components_accumulate_a_mask()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         _ = world.Add(handle, new TestPosition(0, 0));
         _ = world.Add(handle, new TestVelocity(0, 0));
 
@@ -233,7 +237,7 @@ public sealed class WorldTests
     public void Reads_do_not_record_changes()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         _ = world.Add(handle, new TestPosition(1, 2));
         world.Changes.Clear();
 
@@ -257,7 +261,7 @@ public sealed class WorldTests
     public void Write_and_read_require_a_live_entity_with_the_component()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
 
         Assert.Throws<InvalidOperationException>(() =>
         {
@@ -280,20 +284,27 @@ public sealed class WorldTests
         });
     }
 
-    /// <summary>Has reports false for dead entities and unregistered components.</summary>
+    /// <summary>Has throws for an unregistered component type, like Add, Read, Write, and Query.</summary>
     [Fact]
-    public void Has_is_safe_for_dead_entities_and_unknown_components()
+    public void Has_throws_for_unregistered_components_and_is_false_for_dead_entities()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         _ = world.Add(handle, new TestPosition(1, 1));
 
         Assert.True(world.Has<TestPosition>(handle));
         Assert.False(world.Has<TestVelocity>(handle));
-        Assert.False(world.Has<UnregisteredComponent>(handle));
+        Assert.Throws<KeyNotFoundException>(() =>
+        {
+            _ = world.Has<UnregisteredComponent>(handle);
+        });
 
         _ = world.Destroy(handle);
         Assert.False(world.Has<TestPosition>(handle));
+        Assert.Throws<KeyNotFoundException>(() =>
+        {
+            _ = world.Has<UnregisteredComponent>(handle);
+        });
     }
 
     /// <summary>A destroyed then reused slot does not resurrect the stale handle's components.</summary>
@@ -301,16 +312,179 @@ public sealed class WorldTests
     public void Reused_slots_do_not_inherit_stale_component_state()
     {
         var world = NewWorld();
-        var first = world.Create();
+        var first = world.CreateExternal();
         _ = world.Add(first, new TestPosition(4, 4));
         _ = world.Destroy(first);
 
-        var second = world.Create();
+        var second = world.CreateExternal();
 
         Assert.Equal(first.Index, second.Index);
         Assert.NotEqual(first.Generation, second.Generation);
         Assert.False(world.Has<TestPosition>(second));
         Assert.False(world.Entities.IsAlive(first));
+    }
+
+    /// <summary>A reused slot starts with an empty component signature.</summary>
+    [Fact]
+    public void Reused_slot_starts_with_an_empty_signature()
+    {
+        var world = NewWorld();
+        var first = world.Create(EntityKey.New());
+        _ = world.Add(first, new TestPosition(1, 1));
+        _ = world.Add(first, new TestVelocity(2, 2));
+        _ = world.Destroy(first);
+
+        var reused = world.CreateExternal();
+
+        Assert.Equal(first.Index, reused.Index);
+        Assert.True(world.Entities.Signature(reused).IsEmpty);
+    }
+
+    /// <summary>Destroy forgets the dirty mask of the index even when the slot is not reused.</summary>
+    [Fact]
+    public void Destroy_forgets_the_dirty_record_of_the_destroyed_slot()
+    {
+        var world = NewWorld();
+        var handle = world.CreateExternal();
+        _ = world.Add(handle, new TestPosition(1, 1));
+
+        using (var scope = world.Write<TestPosition>(handle))
+        {
+            scope.Value = new TestPosition(2, 2);
+        }
+
+        Assert.Equal(1, world.Changes.DirtyCount);
+        Assert.True(world.Changes.ComponentMask((int)handle.Index).Has(1));
+
+        Assert.True(world.Destroy(handle));
+
+        Assert.Equal(0, world.Changes.DirtyCount);
+        Assert.True(world.Changes.ComponentMask((int)handle.Index).IsEmpty);
+        Assert.Empty(world.Changes.DirtyIndices.ToArray());
+    }
+
+    /// <summary>
+    /// A write recorded before destruction must not leak into the entity that reuses the slot: the
+    /// reused index carries exactly the components written for the new entity.
+    /// </summary>
+    [Fact]
+    public void Destroyed_slot_mask_does_not_leak_into_a_reused_entity()
+    {
+        var world = NewWorld();
+        var destroyed = world.Create(EntityKey.New());
+        _ = world.Add(destroyed, new TestPosition(1, 1));
+
+        using (var scope = world.Write<TestPosition>(destroyed))
+        {
+            scope.Value = new TestPosition(2, 2);
+        }
+
+        Assert.True(world.Destroy(destroyed));
+
+        var reused = world.CreateExternal();
+        Assert.Equal(destroyed.Index, reused.Index);
+        Assert.NotEqual(destroyed.Generation, reused.Generation);
+
+        _ = world.Add(reused, new TestVelocity(3, 4));
+        using (var scope = world.Write<TestVelocity>(reused))
+        {
+            scope.Value = new TestVelocity(5, 6);
+        }
+
+        var index = (int)reused.Index;
+        var mask = world.Changes.ComponentMask(index);
+
+        Assert.Equal(1, mask.Count);
+        Assert.True(mask.Has(2));
+        Assert.False(mask.Has(1));
+        Assert.Equal([index], world.Changes.DirtyIndices.ToArray());
+        Assert.Equal(new TestVelocity(5, 6), world.Read<TestVelocity>(reused));
+    }
+
+    /// <summary>A stale handle cannot add, remove, write, read, or report components on a reused slot.</summary>
+    [Fact]
+    public void Stale_handles_cannot_mutate_a_reused_slot()
+    {
+        var world = NewWorld();
+        var stale = world.CreateExternal();
+        _ = world.Add(stale, new TestPosition(9, 9));
+        _ = world.Destroy(stale);
+
+        var reused = world.CreateExternal();
+        _ = world.Add(reused, new TestVelocity(1, 2));
+        Assert.Equal(stale.Index, reused.Index);
+
+        Assert.False(world.Add(stale, new TestPosition(3, 3)));
+        Assert.False(world.Remove<TestPosition>(stale));
+        Assert.False(world.Has<TestPosition>(stale));
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = world.Read<TestPosition>(stale);
+        });
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            using var scope = world.Write<TestPosition>(stale);
+        });
+
+        Assert.True(world.Has<TestVelocity>(reused));
+        Assert.False(world.Has<TestPosition>(reused));
+        Assert.Equal(new TestVelocity(1, 2), world.Read<TestVelocity>(reused));
+    }
+
+    /// <summary>A structural add on the same column invalidates an open write scope.</summary>
+    [Fact]
+    public void A_structural_add_inside_a_write_scope_is_rejected()
+    {
+        var world = NewWorld();
+        var scoped = world.CreateExternal();
+        var other = world.CreateExternal();
+        _ = world.Add(scoped, new TestPosition(1, 1));
+
+        var scope = world.Write<TestPosition>(scoped);
+        scope.Value = new TestPosition(2, 2);
+        Assert.True(world.Add(other, new TestPosition(3, 3)));
+
+        AssertScopeRejected(scope);
+
+        Assert.Equal(0UL, world.Revision);
+        Assert.Equal(0, world.Changes.DirtyCount);
+        Assert.Equal(0UL, world.Components.Get<TestPosition>().Revision(scoped));
+    }
+
+    /// <summary>Destroying the scoped entity invalidates an open write scope.</summary>
+    [Fact]
+    public void Destroy_inside_a_write_scope_is_rejected()
+    {
+        var world = NewWorld();
+        var handle = world.CreateExternal();
+        _ = world.Add(handle, new TestPosition(1, 1));
+
+        var scope = world.Write<TestPosition>(handle);
+        Assert.True(world.Destroy(handle));
+
+        AssertScopeRejected(scope);
+
+        Assert.Equal(0UL, world.Revision);
+        Assert.Equal(0, world.Changes.DirtyCount);
+        Assert.Equal(0UL, world.Components.Get<TestPosition>().Revision(handle));
+    }
+
+    /// <summary>Disposing a write scope twice commits exactly one revision and one dirty mark.</summary>
+    [Fact]
+    public void Write_scope_dispose_is_idempotent()
+    {
+        var world = NewWorld();
+        var handle = world.CreateExternal();
+        _ = world.Add(handle, new TestPosition(0, 0));
+
+        var scope = world.Write<TestPosition>(handle);
+        scope.Value = new TestPosition(1, 1);
+        scope.Dispose();
+        scope.Dispose();
+
+        Assert.Equal(1UL, world.Revision);
+        Assert.Equal(1UL, world.Components.Get<TestPosition>().Revision(handle));
+        Assert.Equal(1, world.Changes.DirtyCount);
     }
 
     /// <summary>The world starts at the requested tick and exposes it unchanged.</summary>
@@ -320,6 +494,23 @@ public sealed class WorldTests
         var world = new World(new CryBits.Core.Time.Tick(42));
 
         Assert.Equal(42, world.Tick.Value);
+    }
+
+    /// <summary>Tick advancement accepts a later tick and rejects moving backwards.</summary>
+    [Fact]
+    public void AdvanceTick_moves_forward_and_rejects_going_backwards()
+    {
+        var world = new World(new CryBits.Core.Time.Tick(7));
+        var advance = typeof(World).GetMethod("AdvanceTick", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(advance);
+
+        _ = advance.Invoke(world, [new CryBits.Core.Time.Tick(8)]);
+        Assert.Equal(8, world.Tick.Value);
+
+        var backwards = Assert.Throws<TargetInvocationException>(
+            () => advance.Invoke(world, [new CryBits.Core.Time.Tick(7)]));
+        Assert.IsType<ArgumentOutOfRangeException>(backwards.InnerException);
+        Assert.Equal(8, world.Tick.Value);
     }
 
     /// <summary>A representative component satisfies the unmanaged constraint of the world API.</summary>
@@ -334,6 +525,21 @@ public sealed class WorldTests
     private static void AcceptsUnmanaged<T>()
         where T : unmanaged
     {
+    }
+
+    private static void AssertScopeRejected(WriteScope<TestPosition> scope)
+    {
+        var threw = false;
+        try
+        {
+            scope.Dispose();
+        }
+        catch (InvalidOperationException)
+        {
+            threw = true;
+        }
+
+        Assert.True(threw, "The stale write scope was committed instead of rejected.");
     }
 
     private readonly record struct UnregisteredComponent(int Value);

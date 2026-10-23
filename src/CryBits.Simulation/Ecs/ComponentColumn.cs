@@ -18,7 +18,7 @@ namespace CryBits.Simulation.Ecs;
 /// and <see cref="GetRef"/> is internal so that only the scoped writer can mutate a value.
 /// </para>
 /// </remarks>
-public sealed class ComponentColumn<T> : IComponentColumn
+public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutator
     where T : unmanaged
 {
     private const int MinimumCapacity = 4;
@@ -29,6 +29,7 @@ public sealed class ComponentColumn<T> : IComponentColumn
     private T[] _values;
     private ulong[] _revisions;
     private int _count;
+    private ulong _structuralVersion;
 
     /// <summary>Initializes an empty column. Registration through <see cref="ComponentRegistry"/> is the only entry point.</summary>
     /// <param name="id">The stable component identity.</param>
@@ -58,12 +59,21 @@ public sealed class ComponentColumn<T> : IComponentColumn
     /// <remarks>The span is a view over internal storage: take it fresh after every mutation.</remarks>
     public ReadOnlySpan<EntityHandle> Owners => _owners.AsSpan(0, _count);
 
+    /// <summary>The number of structural mutations applied to this column.</summary>
+    /// <remarks>
+    /// Every add, remove, clear, and array growth increments the version. An open
+    /// <see cref="WriteScope{T}"/> captures it so that a structural change made while the scope is open
+    /// is detected instead of silently committing to a moved or reallocated value slot.
+    /// </remarks>
+    internal ulong StructuralVersion => _structuralVersion;
+
     /// <summary>Adds the component to an entity.</summary>
     /// <param name="handle">The entity handle that will own the component.</param>
     /// <param name="value">The initial value.</param>
     /// <exception cref="ArgumentException"><paramref name="handle"/> is <see cref="EntityHandle.None"/>.</exception>
     /// <exception cref="InvalidOperationException">The slot already holds a component for a handle.</exception>
-    public void Add(EntityHandle handle, in T value)
+    /// <remarks>Internal on purpose: components are added through <see cref="World.Add{T}"/>.</remarks>
+    internal void Add(EntityHandle handle, in T value)
     {
         if (handle.IsNone)
         {
@@ -85,6 +95,7 @@ public sealed class ComponentColumn<T> : IComponentColumn
         _revisions[_count] = 0;
         _sparse[slot] = _count;
         _count++;
+        _structuralVersion++;
     }
 
     /// <inheritdoc />
@@ -93,7 +104,8 @@ public sealed class ComponentColumn<T> : IComponentColumn
     /// <summary>Removes the component from an entity and repairs the sparse map.</summary>
     /// <param name="handle">The entity handle to remove from.</param>
     /// <returns><see langword="true"/> when the component was present and has been removed.</returns>
-    public bool Remove(EntityHandle handle)
+    /// <remarks>Internal on purpose: components are removed through <see cref="World.Remove{T}"/>.</remarks>
+    internal bool Remove(EntityHandle handle)
     {
         if (!TryGetDense(handle, out var dense))
         {
@@ -114,6 +126,7 @@ public sealed class ComponentColumn<T> : IComponentColumn
         _revisions[last] = 0;
         _sparse[(int)handle.Index] = -1;
         _count--;
+        _structuralVersion++;
         return true;
     }
 
@@ -159,7 +172,11 @@ public sealed class ComponentColumn<T> : IComponentColumn
     /// <param name="handle">The entity handle to update.</param>
     /// <param name="revision">The new revision.</param>
     /// <exception cref="InvalidOperationException">The component is not present on the entity.</exception>
-    public void SetRevision(EntityHandle handle, ulong revision)
+    /// <remarks>
+    /// Internal on purpose: revisions are assigned by <see cref="World"/> when a scoped write commits,
+    /// so no caller can advance tracking metadata without marking the entity dirty.
+    /// </remarks>
+    internal void SetRevision(EntityHandle handle, ulong revision)
     {
         if (!TryGetDense(handle, out var dense))
         {
@@ -171,8 +188,14 @@ public sealed class ComponentColumn<T> : IComponentColumn
     }
 
     /// <inheritdoc />
-    public void Clear()
+    /// <remarks>Internal on purpose: the registry clears columns during world teardown.</remarks>
+    void IComponentColumnMutator.ClearOwners() => Clear();
+
+    /// <summary>Removes every value while keeping the allocated capacity.</summary>
+    internal void Clear()
     {
+        _structuralVersion++;
+
         for (var i = 0; i < _count; i++)
         {
             _sparse[(int)_owners[i].Index] = -1;
@@ -183,6 +206,47 @@ public sealed class ComponentColumn<T> : IComponentColumn
         Array.Clear(_revisions, 0, _count);
         _count = 0;
     }
+
+    /// <summary>Resolves a handle to its dense index without throwing.</summary>
+    /// <param name="handle">The entity handle to resolve.</param>
+    /// <returns>The dense index, or <c>-1</c> when the component is absent or the handle is stale.</returns>
+    internal int DenseIndex(EntityHandle handle) => TryGetDense(handle, out var dense) ? dense : -1;
+
+    /// <summary>Resolves a handle to its dense index or throws.</summary>
+    /// <param name="handle">The entity handle to resolve.</param>
+    /// <returns>The dense index of the entity's component.</returns>
+    /// <exception cref="InvalidOperationException">The component is not present on the entity.</exception>
+    internal int RequireDenseIndex(EntityHandle handle)
+    {
+        if (!TryGetDense(handle, out var dense))
+        {
+            throw new InvalidOperationException(
+                $"The component {_id} is not present on the entity {handle}.");
+        }
+
+        return dense;
+    }
+
+    /// <summary>Rejects a commit when the column moved or reallocated the scoped value slot.</summary>
+    /// <param name="handle">The entity the scope was opened for.</param>
+    /// <param name="denseIndex">The dense index captured when the scope was opened.</param>
+    /// <param name="structuralVersion">The column version captured when the scope was opened.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The column changed structurally, so the scoped reference no longer identifies this entity's value.
+    /// </exception>
+    internal void ThrowIfScopeIsStale(EntityHandle handle, int denseIndex, ulong structuralVersion)
+    {
+        if (_structuralVersion == structuralVersion && DenseIndex(handle) == denseIndex)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"The component column {_id} changed structurally while a write scope for {handle} was open; the write was not committed.");
+    }
+
+    /// <inheritdoc />
+    bool IComponentColumnMutator.RemoveOwner(EntityHandle handle) => Remove(handle);
 
     /// <summary>Resolves a handle to its dense index, validating bounds, presence, and generation.</summary>
     private bool TryGetDense(EntityHandle handle, out int dense)
@@ -229,6 +293,7 @@ public sealed class ComponentColumn<T> : IComponentColumn
         var previous = _sparse.Length;
         Array.Resize(ref _sparse, capacity);
         _sparse.AsSpan(previous).Fill(-1);
+        _structuralVersion++;
     }
 
     /// <summary>Grows the dense arrays so that one more value fits.</summary>
@@ -253,5 +318,6 @@ public sealed class ComponentColumn<T> : IComponentColumn
         Array.Resize(ref _owners, capacity);
         Array.Resize(ref _values, capacity);
         Array.Resize(ref _revisions, capacity);
+        _structuralVersion++;
     }
 }

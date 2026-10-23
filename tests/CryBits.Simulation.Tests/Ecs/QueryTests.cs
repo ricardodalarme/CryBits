@@ -62,7 +62,7 @@ public sealed class QueryTests
         var handles = new EntityHandle[5];
         for (var i = 0; i < handles.Length; i++)
         {
-            handles[i] = world.Create();
+            handles[i] = world.CreateExternal();
             _ = world.Add(handles[i], new TestPosition(i, i));
         }
 
@@ -86,7 +86,7 @@ public sealed class QueryTests
         var handles = new EntityHandle[6];
         for (var i = 0; i < handles.Length; i++)
         {
-            handles[i] = world.Create();
+            handles[i] = world.CreateExternal();
             _ = world.Add(handles[i], new TestPosition(i, i));
         }
 
@@ -95,7 +95,7 @@ public sealed class QueryTests
 
         Assert.Equal([0u, 1u, 3u, 5u], Indices(world.Query<TestPosition>()));
 
-        var reused = world.Create();
+        var reused = world.CreateExternal();
         Assert.Equal(handles[4].Index, reused.Index);
         _ = world.Add(reused, new TestPosition(9, 9));
 
@@ -130,15 +130,56 @@ public sealed class QueryTests
     public void Queries_reflect_subsequent_structural_changes()
     {
         var world = NewWorld();
-        var handle = world.Create();
+        var handle = world.CreateExternal();
         _ = world.Add(handle, new TestPosition(0, 0));
 
         Assert.Equal([0u], Indices(world.Query<TestPosition>()));
 
-        var second = world.Create();
+        var second = world.CreateExternal();
         _ = world.Add(second, new TestPosition(1, 1));
 
         Assert.Equal([0u, 1u], Indices(world.Query<TestPosition>()));
+    }
+
+    /// <summary>Warmed queries allocate nothing on the current thread.</summary>
+    [Fact]
+    public void Queries_do_not_allocate_after_warm_up()
+    {
+        var world = NewWorld();
+        for (var i = 0; i < 64; i++)
+        {
+            var handle = world.CreateExternal();
+            _ = world.Add(handle, new TestPosition(i, i));
+            _ = world.Add(handle, new TestVelocity(i, i));
+        }
+
+        for (var i = 0; i < 16; i++)
+        {
+            _ = Consume(world);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var iterated = 0;
+        for (var i = 0; i < 100; i++)
+        {
+            iterated += Consume(world);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(6400, iterated);
+        Assert.Equal(0, allocated);
+    }
+
+    private static int Consume(World world)
+    {
+        var count = 0;
+        foreach (var _ in world.Query<TestPosition, TestVelocity>())
+        {
+            count++;
+        }
+
+        return count;
     }
 
     private readonly record struct UnregisteredComponent(int Value);

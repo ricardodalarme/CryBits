@@ -19,7 +19,8 @@ namespace CryBits.Simulation.Ecs;
 /// </para>
 /// <para>
 /// The table never exposes its mutable arrays. Signatures are returned by value and can only be
-/// changed through <see cref="AddToSignature"/> and <see cref="RemoveFromSignature"/>.
+/// changed through <see cref="AddToSignature"/> and <see cref="RemoveFromSignature"/>, which are
+/// assembly-internal so that <see cref="World"/> is the only mutation entry point.
 /// </para>
 /// </remarks>
 public sealed class EntityTable
@@ -56,7 +57,8 @@ public sealed class EntityTable
     /// <param name="key">The stable identity to assign to the entity.</param>
     /// <returns>The generational handle of the new entity.</returns>
     /// <exception cref="ArgumentException"><paramref name="key"/> is <see cref="EntityKey.Empty"/>.</exception>
-    public EntityHandle Create(EntityKey key)
+    /// <remarks>Internal on purpose: entities are created through <see cref="World.Create"/>.</remarks>
+    internal EntityHandle Create(EntityKey key)
     {
         if (key.IsEmpty)
         {
@@ -89,9 +91,10 @@ public sealed class EntityTable
     /// <returns><see langword="true"/> when the handle was alive and has been destroyed.</returns>
     /// <remarks>
     /// The caller is responsible for removing components before destroying the entity; a stale or
-    /// already-destroyed handle returns <see langword="false"/> and changes nothing.
+    /// already-destroyed handle returns <see langword="false"/> and changes nothing. Internal on
+    /// purpose: entities are destroyed through <see cref="World.Destroy"/>.
     /// </remarks>
-    public bool Destroy(EntityHandle handle)
+    internal bool Destroy(EntityHandle handle)
     {
         if (!TryResolve(handle, out var index))
         {
@@ -143,7 +146,7 @@ public sealed class EntityTable
     /// <param name="componentId">The component identity, from 1 to 255 inclusive.</param>
     /// <exception cref="InvalidOperationException"><paramref name="handle"/> is stale or dead.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="componentId"/> is 0 or 256 or greater.</exception>
-    public void AddToSignature(EntityHandle handle, ushort componentId)
+    internal void AddToSignature(EntityHandle handle, ushort componentId)
     {
         var index = Resolve(handle);
         ValidateComponentId(componentId);
@@ -155,11 +158,36 @@ public sealed class EntityTable
     /// <param name="componentId">The component identity, from 1 to 255 inclusive.</param>
     /// <exception cref="InvalidOperationException"><paramref name="handle"/> is stale or dead.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="componentId"/> is 0 or 256 or greater.</exception>
-    public void RemoveFromSignature(EntityHandle handle, ushort componentId)
+    internal void RemoveFromSignature(EntityHandle handle, ushort componentId)
     {
         var index = Resolve(handle);
         ValidateComponentId(componentId);
         _signatures[index].Clear(componentId);
+    }
+
+    /// <summary>Tries to resolve a slot index to the handle of the entity that currently occupies it.</summary>
+    /// <param name="entityIndex">The slot index to resolve.</param>
+    /// <param name="handle">The current live handle, or <see cref="EntityHandle.None"/> when the slot is out of range, free, or retired.</param>
+    /// <returns><see langword="true"/> when the slot holds a live entity.</returns>
+    /// <remarks>
+    /// This is the supported way for change-set consumers to turn a dirty slot index into a handle
+    /// without guessing the generation. A slot index alone never authorizes a mutation.
+    /// </remarks>
+    public bool TryGetHandle(int entityIndex, out EntityHandle handle)
+    {
+        handle = EntityHandle.None;
+        if ((uint)entityIndex >= (uint)_capacity)
+        {
+            return false;
+        }
+
+        if ((_flags[entityIndex] & EntityFlags.Alive) == 0)
+        {
+            return false;
+        }
+
+        handle = new EntityHandle((uint)entityIndex, _generations[entityIndex]);
+        return true;
     }
 
     /// <summary>Creates an enumerator over the live entities in ascending slot order.</summary>

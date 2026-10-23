@@ -1,23 +1,31 @@
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
+using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
 
 /// <summary>Verifies sparse-set storage, swap-back removal, revisions, and stale-handle rejection.</summary>
 public sealed class ComponentColumnTests
 {
-    private static ComponentColumn<TestPosition> NewColumn() =>
-        new ComponentRegistry().Register<TestPosition>(1);
+    private static World NewWorld()
+    {
+        var world = new World();
+        world.Components.Register<TestPosition>(1);
+        world.Components.Register<TestVelocity>(2);
+        world.Components.Register<TestHealth>(3);
+        return world;
+    }
 
     /// <summary>Adding stores the value, the owner, and a zero revision.</summary>
     [Fact]
     public void Add_stores_value_owner_and_initial_revision()
     {
-        var column = NewColumn();
-        var handle = new EntityHandle(3, 1);
+        var world = NewWorld();
+        var handle = world.Create(EntityKey.New());
 
-        column.Add(handle, new TestPosition(7, 9));
+        Assert.True(world.Add(handle, new TestPosition(7, 9)));
 
+        var column = world.Components.Get<TestPosition>();
         Assert.Equal(1, column.Count);
         Assert.True(column.Has(handle));
         Assert.Equal(new TestPosition(7, 9), column.Read(handle));
@@ -30,36 +38,43 @@ public sealed class ComponentColumnTests
     [Fact]
     public void Add_rejects_a_duplicate_component()
     {
-        var column = NewColumn();
-        var handle = new EntityHandle(0, 1);
-        column.Add(handle, new TestPosition(1, 1));
+        var world = NewWorld();
+        var handle = world.Create(EntityKey.New());
+        var column = world.Components.Get<TestPosition>();
+        _ = world.Add(handle, new TestPosition(1, 1));
 
-        Assert.Throws<InvalidOperationException>(() => column.Add(handle, new TestPosition(2, 2)));
+        Assert.False(world.Add(handle, new TestPosition(2, 2)));
+        Assert.IsType<InvalidOperationException>(InvokeInternal(column, "Add", handle, new TestPosition(2, 2)));
         Assert.Equal(1, column.Count);
+        Assert.Equal(new TestPosition(1, 1), column.Read(handle));
     }
 
     /// <summary>None is not a valid column owner.</summary>
     [Fact]
     public void Add_rejects_none()
     {
-        var column = NewColumn();
+        var world = NewWorld();
+        var column = world.Components.Get<TestPosition>();
 
-        Assert.Throws<ArgumentException>(() => column.Add(EntityHandle.None, new TestPosition(0, 0)));
+        Assert.False(world.Add(EntityHandle.None, new TestPosition(0, 0)));
+        Assert.IsType<ArgumentException>(InvokeInternal(column, "Add", EntityHandle.None, new TestPosition(0, 0)));
+        Assert.Equal(0, column.Count);
     }
 
     /// <summary>Removal swaps the last dense entry into the freed slot and repairs the sparse map.</summary>
     [Fact]
     public void Remove_swaps_back_and_repairs_sparse()
     {
-        var column = NewColumn();
-        var first = new EntityHandle(0, 1);
-        var second = new EntityHandle(1, 1);
-        var third = new EntityHandle(2, 1);
-        column.Add(first, new TestPosition(10, 10));
-        column.Add(second, new TestPosition(20, 20));
-        column.Add(third, new TestPosition(30, 30));
+        var world = NewWorld();
+        var column = world.Components.Get<TestPosition>();
+        var first = world.Create(EntityKey.New());
+        var second = world.Create(EntityKey.New());
+        var third = world.Create(EntityKey.New());
+        _ = world.Add(first, new TestPosition(10, 10));
+        _ = world.Add(second, new TestPosition(20, 20));
+        _ = world.Add(third, new TestPosition(30, 30));
 
-        Assert.True(column.Remove(second));
+        Assert.True(world.Remove<TestPosition>(second));
 
         Assert.Equal(2, column.Count);
         Assert.False(column.Has(second));
@@ -67,7 +82,7 @@ public sealed class ComponentColumnTests
         Assert.Equal(new TestPosition(30, 30), column.Read(third));
         Assert.Equal(third, column.Owners[1]);
 
-        column.Add(second, new TestPosition(40, 40));
+        Assert.True(world.Add(second, new TestPosition(40, 40)));
         Assert.Equal(new TestPosition(40, 40), column.Read(second));
         Assert.Equal(3, column.Count);
     }
@@ -76,36 +91,46 @@ public sealed class ComponentColumnTests
     [Fact]
     public void Remove_returns_false_when_absent()
     {
-        var column = NewColumn();
+        var world = NewWorld();
+        var handle = world.Create(EntityKey.New());
 
-        Assert.False(column.Remove(new EntityHandle(0, 1)));
-        Assert.False(column.Remove(EntityHandle.None));
-        Assert.Equal(0, column.Count);
+        Assert.False(world.Remove<TestPosition>(handle));
+
+        _ = world.Destroy(handle);
+        Assert.False(world.Remove<TestPosition>(handle));
+        Assert.Equal(0, world.Components.Get<TestPosition>().Count);
     }
 
     /// <summary>Reading an absent component is a programmer error.</summary>
     [Fact]
     public void Read_throws_when_absent()
     {
-        var column = NewColumn();
+        var world = NewWorld();
+        var handle = world.Create(EntityKey.New());
 
-        Assert.Throws<InvalidOperationException>(() => column.Read(new EntityHandle(0, 1)));
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = world.Read<TestPosition>(handle);
+        });
     }
 
     /// <summary>A stale generation of the same slot never aliases the current owner.</summary>
     [Fact]
     public void Stale_handle_does_not_see_the_component()
     {
-        var column = NewColumn();
-        var current = new EntityHandle(5, 2);
-        column.Add(current, new TestPosition(1, 1));
-        var stale = new EntityHandle(5, 1);
+        var world = NewWorld();
+        var column = world.Components.Get<TestPosition>();
+        var stale = world.Create(EntityKey.New());
+        _ = world.Destroy(stale);
+        var current = world.CreateExternal();
+        _ = world.Add(current, new TestPosition(1, 1));
+        Assert.Equal(stale.Index, current.Index);
 
         Assert.True(column.Has(current));
         Assert.False(column.Has(stale));
         Assert.Equal(0UL, column.Revision(stale));
         Assert.Throws<InvalidOperationException>(() => column.Read(stale));
-        Assert.False(column.Remove(stale));
+        Assert.False(world.Remove<TestPosition>(stale));
         Assert.Equal(1, column.Count);
     }
 
@@ -113,34 +138,42 @@ public sealed class ComponentColumnTests
     [Fact]
     public void Revisions_are_stored_per_entity()
     {
-        var column = NewColumn();
-        var first = new EntityHandle(0, 1);
-        var second = new EntityHandle(1, 1);
-        column.Add(first, new TestPosition(1, 1));
-        column.Add(second, new TestPosition(2, 2));
+        var world = NewWorld();
+        var column = world.Components.Get<TestPosition>();
+        var first = world.Create(EntityKey.New());
+        var second = world.Create(EntityKey.New());
+        _ = world.Add(first, new TestPosition(1, 1));
+        _ = world.Add(second, new TestPosition(2, 2));
 
-        column.SetRevision(first, 42);
+        using (var scope = world.Write<TestPosition>(first))
+        {
+            scope.Value = new TestPosition(3, 3);
+        }
 
-        Assert.Equal(42UL, column.Revision(first));
+        Assert.Equal(1UL, column.Revision(first));
         Assert.Equal(0UL, column.Revision(second));
-        Assert.Throws<InvalidOperationException>(() => column.SetRevision(new EntityHandle(9, 1), 1));
+        Assert.IsType<InvalidOperationException>(
+            InvokeInternal(column, "SetRevision", new EntityHandle(9, 1), 1UL));
     }
 
     /// <summary>Columns grow by doubling and keep every value addressable.</summary>
     [Fact]
     public void Columns_grow_and_keep_every_value_addressable()
     {
-        var column = NewColumn();
+        var world = NewWorld();
+        var column = world.Components.Get<TestPosition>();
+        var handles = new EntityHandle[300];
 
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < handles.Length; i++)
         {
-            column.Add(new EntityHandle((uint)i, 1), new TestPosition(i, -i));
+            handles[i] = world.Create(EntityKey.New());
+            Assert.True(world.Add(handles[i], new TestPosition(i, -i)));
         }
 
         Assert.Equal(300, column.Count);
-        for (var i = 0; i < 300; i++)
+        for (var i = 0; i < handles.Length; i++)
         {
-            Assert.Equal(new TestPosition(i, -i), column.Read(new EntityHandle((uint)i, 1)));
+            Assert.Equal(new TestPosition(i, -i), column.Read(handles[i]));
         }
     }
 
@@ -148,38 +181,58 @@ public sealed class ComponentColumnTests
     [Fact]
     public void Clear_empties_the_column()
     {
-        var column = NewColumn();
-        var handle = new EntityHandle(0, 1);
-        column.Add(handle, new TestPosition(1, 2));
-        column.SetRevision(handle, 7);
+        var world = NewWorld();
+        var column = world.Components.Get<TestPosition>();
+        var handle = world.Create(EntityKey.New());
+        _ = world.Add(handle, new TestPosition(1, 2));
 
-        column.Clear();
+        using (var scope = world.Write<TestPosition>(handle))
+        {
+            scope.Value = new TestPosition(3, 4);
+        }
+
+        Assert.Equal(1UL, column.Revision(handle));
+
+        world.Components.Clear();
 
         Assert.Equal(0, column.Count);
         Assert.False(column.Has(handle));
         Assert.Equal(0, column.Values.Length);
         Assert.Equal(0, column.Owners.Length);
 
-        column.Add(handle, new TestPosition(3, 4));
-        Assert.Equal(new TestPosition(3, 4), column.Read(handle));
+        var registered = world.Components.Register<TestPosition>(1);
+        Assert.True(world.Add(handle, new TestPosition(5, 6)));
+        Assert.Equal(new TestPosition(5, 6), registered.Read(handle));
     }
 
-    /// <summary>The non-generic interface exposes identity, count, presence, and removal only.</summary>
+    /// <summary>The non-generic interface exposes identity, count, presence, and revision only.</summary>
     [Fact]
     public void Non_generic_interface_exposes_no_values()
     {
-        var registry = new ComponentRegistry();
-        var column = registry.Register<TestPosition>(4);
-        var handle = new EntityHandle(1, 1);
-        column.Add(handle, new TestPosition(2, 3));
+        var world = NewWorld();
+        var handle = world.Create(EntityKey.New());
+        _ = world.Add(handle, new TestPosition(2, 3));
 
-        IComponentColumn generic = registry.Get(4);
+        IComponentColumn generic = world.Components.Get(1);
 
-        Assert.Equal(4, generic.Id);
+        Assert.Equal(1, generic.Id);
         Assert.Equal(typeof(TestPosition), generic.ComponentType);
         Assert.Equal(1, generic.Count);
         Assert.True(generic.Has(handle));
-        Assert.True(generic.Remove(handle));
+        Assert.Equal(0UL, generic.Revision(handle));
+
+        Assert.True(world.Remove<TestPosition>(handle));
         Assert.Equal(0, generic.Count);
+    }
+
+    /// <summary>Invokes an assembly-internal column operation to prove its guard still rejects misuse.</summary>
+    private static Exception InvokeInternal(object column, string methodName, params object?[] args)
+    {
+        var method = typeof(ComponentColumn<TestPosition>)
+            .GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(method);
+
+        var exception = Assert.Throws<TargetInvocationException>(() => method.Invoke(column, args));
+        return exception.InnerException!;
     }
 }

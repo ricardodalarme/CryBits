@@ -20,6 +20,7 @@ namespace CryBits.Simulation.Ecs;
 public sealed class World
 {
     private ulong _revision;
+    private Tick _tick;
 
     /// <summary>Initializes a world at <see cref="Tick.Zero"/>.</summary>
     public World()
@@ -31,7 +32,7 @@ public sealed class World
     /// <param name="tick">The tick the world starts at.</param>
     public World(Tick tick)
     {
-        Tick = tick;
+        _tick = tick;
         Entities = new EntityTable();
         Components = new ComponentRegistry();
         Changes = new ChangeSet();
@@ -50,28 +51,29 @@ public sealed class World
     public ulong Revision => _revision;
 
     /// <summary>The simulation tick this world represents.</summary>
-    public Tick Tick { get; }
+    public Tick Tick => _tick;
 
-    /// <summary>Creates an entity and records a spawn.</summary>
-    /// <param name="key">
-    /// The deterministic identity to assign, or <see langword="null"/> to create one with
-    /// <see cref="EntityKey.New"/>. Authoritative spawners pass an explicit key.
-    /// </param>
+    /// <summary>Creates an entity with an explicit deterministic key and records a spawn.</summary>
+    /// <param name="key">The deterministic identity to assign. Authoritative spawners pass an explicit key.</param>
     /// <returns>The handle of the new entity.</returns>
     /// <exception cref="ArgumentException"><paramref name="key"/> is <see cref="EntityKey.Empty"/>.</exception>
-    public EntityHandle Create(EntityKey? key = null)
+    public EntityHandle Create(EntityKey key)
     {
-        var identity = key ?? EntityKey.New();
-        if (identity.IsEmpty)
+        if (key.IsEmpty)
         {
             throw new ArgumentException("An entity key must not be empty.", nameof(key));
         }
 
-        var handle = Entities.Create(identity);
-        Changes.EnsureCapacity(Entities.Capacity);
-        Changes.MarkStructural(new StructuralChange(StructuralChangeKind.Spawned, handle, identity, 0));
-        return handle;
+        return CreateCore(key);
     }
+
+    /// <summary>Creates an entity for an ingress that has no deterministic key yet.</summary>
+    /// <returns>The handle of the new entity, with a fresh <see cref="EntityKey.New"/> identity.</returns>
+    /// <remarks>
+    /// Authoritative spawns pass an explicit key through <see cref="Create(EntityKey)"/>; this
+    /// ingress-only factory keeps the non-deterministic key creation out of the simulation tick.
+    /// </remarks>
+    public EntityHandle CreateExternal() => CreateCore(EntityKey.New());
 
     /// <summary>Destroys an entity, removes every component, and records a despawn.</summary>
     /// <param name="handle">The handle to destroy.</param>
@@ -86,6 +88,7 @@ public sealed class World
         var key = Entities.Key(handle);
         Components.RemoveAll(handle);
         _ = Entities.Destroy(handle);
+        Changes.Forget((int)handle.Index);
         Changes.MarkStructural(new StructuralChange(StructuralChangeKind.Despawned, handle, key, 0));
         return true;
     }
@@ -136,12 +139,12 @@ public sealed class World
     /// <typeparam name="T">The unmanaged component type.</typeparam>
     /// <param name="handle">The handle of the entity.</param>
     /// <returns><see langword="true"/> when the entity is alive and owns the component.</returns>
+    /// <exception cref="KeyNotFoundException">The component type is not registered.</exception>
     public bool Has<T>(EntityHandle handle)
         where T : unmanaged
     {
-        return Entities.IsAlive(handle)
-            && Components.TryGet<T>(out var column)
-            && column.Has(handle);
+        var column = Components.Get<T>();
+        return Entities.IsAlive(handle) && column.Has(handle);
     }
 
     /// <summary>Reads a component without allowing mutation.</summary>
@@ -172,7 +175,15 @@ public sealed class World
     {
         ThrowIfNotAlive(handle);
         var column = Components.Get<T>();
-        return new WriteScope<T>(ref column.GetRef(handle), this, column, handle);
+        var denseIndex = column.RequireDenseIndex(handle);
+        var structuralVersion = column.StructuralVersion;
+        return new WriteScope<T>(
+            ref column.GetRef(handle),
+            this,
+            column,
+            handle,
+            denseIndex,
+            structuralVersion);
     }
 
     /// <summary>Creates an ascending-slot query over entities that own one component.</summary>
@@ -226,6 +237,35 @@ public sealed class World
         column.SetRevision(handle, _revision);
         Entities.AddToSignature(handle, column.Id);
         Changes.Mark((int)handle.Index, column.Id);
+    }
+
+    /// <summary>Advances the world to a later simulation tick.</summary>
+    /// <param name="tick">The tick that is about to be simulated.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tick"/> precedes <see cref="Tick"/>.</exception>
+    /// <remarks>
+    /// Internal so that the zone driver owns time while the public surface keeps <see cref="Tick"/>
+    /// get-only. The tick never moves backwards.
+    /// </remarks>
+    internal void AdvanceTick(Tick tick)
+    {
+        if (tick.Value < _tick.Value)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(tick),
+                tick.Value,
+                $"The tick must not move backwards from {_tick.Value}.");
+        }
+
+        _tick = tick;
+    }
+
+    /// <summary>Creates an entity in a free or new slot and records the spawn.</summary>
+    private EntityHandle CreateCore(EntityKey key)
+    {
+        var handle = Entities.Create(key);
+        Changes.EnsureCapacity(Entities.Capacity);
+        Changes.MarkStructural(new StructuralChange(StructuralChangeKind.Spawned, handle, key, 0));
+        return handle;
     }
 
     /// <summary>Rejects operations on a handle that is stale, dead, or never existed.</summary>
