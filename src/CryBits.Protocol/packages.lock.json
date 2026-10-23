@@ -4,6 +4,9 @@
     "net11.0": {
       "crybits.core": {
         "type": "Project"
+      },
+      "crybits.protocol.schema": {
+        "type": "Project"
       }
     }
   }

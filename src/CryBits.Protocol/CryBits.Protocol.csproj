@@ -8,5 +8,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
   </ItemGroup>
 </Project>
