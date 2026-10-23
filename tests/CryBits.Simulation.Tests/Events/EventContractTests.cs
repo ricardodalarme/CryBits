@@ -146,6 +146,19 @@ public sealed class EventContractTests
         Assert.Equal(Tick, fact.Tick);
     }
 
+    /// <summary>
+    /// A command that never carried a usable sequence is still rejectable: the zero sequence is legal on
+    /// the rejection fact even though no client command may carry it.
+    /// </summary>
+    [Fact]
+    public void Command_rejected_allows_the_zero_sequence()
+    {
+        var fact = new CommandRejectedEvent(Entity, 0, CommandRejectionReason.InvalidSequence, Tick);
+
+        Assert.Equal(0u, fact.Sequence);
+        Assert.Equal(CommandRejectionReason.InvalidSequence, fact.Reason);
+    }
+
     /// <summary>A chat event carries the bounded text exactly as the server accepted it.</summary>
     [Fact]
     public void Chat_message_preserves_the_text()

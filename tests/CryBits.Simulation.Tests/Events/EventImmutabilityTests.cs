@@ -21,10 +21,7 @@ public sealed class EventImmutabilityTests
     [Fact]
     public void Every_event_is_immutable_value_data()
     {
-        var eventTypes = typeof(EntitySpawnedEvent).Assembly.GetTypes()
-            .Where(type => type.Namespace == EventsNamespace && type.IsValueType && !type.IsEnum)
-            .ToArray();
-
+        var eventTypes = EventTypes();
         Assert.NotEmpty(eventTypes);
 
         foreach (var type in eventTypes)
@@ -54,16 +51,46 @@ public sealed class EventImmutabilityTests
     [Fact]
     public void No_event_field_is_managed()
     {
-        var eventTypes = typeof(EntitySpawnedEvent).Assembly.GetTypes()
-            .Where(type => type.Namespace == EventsNamespace && type.IsValueType && !type.IsEnum);
-
-        foreach (var type in eventTypes)
+        foreach (var type in EventTypes())
         {
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
                 Assert.True(
                     field.FieldType.IsValueType,
                     $"{type.Name}.{field.Name} must be an inline value type.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// An event is reference-free, including in its nested values, so a tick's events can be collected
+    /// in a pooled buffer with no GC tracking and replayed by value.
+    /// </summary>
+    [Fact]
+    public void No_event_type_contains_references()
+    {
+        foreach (var type in EventTypes())
+        {
+            Assert.False(
+                ContainsReferences(type),
+                $"{type.Name} must not contain a reference; events are buffered and replayed by value.");
+        }
+    }
+
+    /// <summary>
+    /// No event declares serialization metadata. Encoding belongs to the protocol package, so a
+    /// contract type that carries a serializer attribute has crossed the boundary.
+    /// </summary>
+    [Fact]
+    public void No_event_type_declares_serialization_attributes()
+    {
+        foreach (var type in EventTypes())
+        {
+            AssertNoSerializationAttribute(type);
+
+            foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                AssertNoSerializationAttribute(member);
             }
         }
     }
@@ -91,6 +118,49 @@ public sealed class EventImmutabilityTests
 
         Assert.Equal(6, fact.Message.Length);
         Assert.Equal("inline", fact.Message.ToString());
+    }
+
+    private static Type[] EventTypes() =>
+        typeof(EntitySpawnedEvent).Assembly.GetTypes()
+            .Where(type => type.Namespace == EventsNamespace && type.IsValueType && !type.IsEnum)
+            .ToArray();
+
+    private static bool ContainsReferences(Type type) =>
+        (bool)typeof(RuntimeHelpers)
+            .GetMethod(nameof(RuntimeHelpers.IsReferenceOrContainsReferences))!
+            .MakeGenericMethod(type)
+            .Invoke(null, null)!;
+
+    private static void AssertNoSerializationAttribute(MemberInfo member)
+    {
+        foreach (var attribute in member.GetCustomAttributes(inherit: false))
+        {
+            Assert.False(
+                IsSerializationAttribute(attribute),
+                $"{member.DeclaringType?.Name}.{member.Name} must not carry {attribute.GetType().Name}.");
+        }
+    }
+
+    private static bool IsSerializationAttribute(object attribute)
+    {
+        var attributeType = attribute.GetType();
+        var ns = attributeType.Namespace ?? string.Empty;
+
+        if (ns.StartsWith("System.Runtime.Serialization", StringComparison.Ordinal)
+            || ns.StartsWith("System.Text.Json", StringComparison.Ordinal)
+            || ns.StartsWith("Newtonsoft", StringComparison.Ordinal)
+            || ns.StartsWith("MemoryPack", StringComparison.Ordinal)
+            || ns.StartsWith("MessagePack", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var name = attributeType.Name;
+        return name.Contains("Serialize", StringComparison.Ordinal)
+            || name.Contains("Json", StringComparison.Ordinal)
+            || name.Contains("DataContract", StringComparison.Ordinal)
+            || name.Contains("DataMember", StringComparison.Ordinal)
+            || name.Contains("KnownType", StringComparison.Ordinal);
     }
 
     private static bool IsManagedCollection(Type type) =>

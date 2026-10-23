@@ -9,7 +9,8 @@ namespace CryBits.Simulation.Tests.Commands;
 
 /// <summary>
 /// Verifies the invariants every client command shares: a non-zero sequence, a real actor, and
-/// command-specific range checks.
+/// command-specific range checks. Every guard reports a structured
+/// <see cref="CommandRejectionReason"/> so ingress can turn the failure into a rejection event.
 /// </summary>
 public sealed class CommandValidationTests
 {
@@ -53,10 +54,10 @@ public sealed class CommandValidationTests
     {
         foreach (var factory in Factories)
         {
-            var exception = Record.Exception(() => factory.Create(Actor, 0));
+            var exception = Assert.Throws<CommandValidationException>(() => factory.Create(Actor, 0));
 
-            Assert.True(exception is ArgumentOutOfRangeException, $"{factory.Name} must reject sequence zero.");
-            Assert.Equal("sequence", ((ArgumentOutOfRangeException)exception!).ParamName);
+            Assert.Equal(CommandRejectionReason.InvalidSequence, exception.Reason);
+            Assert.False(string.IsNullOrWhiteSpace(exception.Message));
         }
     }
 
@@ -82,9 +83,9 @@ public sealed class CommandValidationTests
     {
         foreach (var factory in Factories)
         {
-            var exception = Record.Exception(() => factory.Create(EntityHandle.None, 1));
+            var exception = Assert.Throws<CommandValidationException>(() => factory.Create(EntityHandle.None, 1));
 
-            Assert.True(exception is ArgumentOutOfRangeException, $"{factory.Name} must reject a none actor.");
+            Assert.Equal(CommandRejectionReason.OutOfRange, exception.Reason);
         }
     }
 
@@ -108,18 +109,25 @@ public sealed class CommandValidationTests
     [Fact]
     public void Move_command_requires_a_cardinal_direction()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new MoveCommand(Actor, 1, Direction.None, MovementMode.Walk));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new MoveCommand(Actor, 1, (Direction)9, MovementMode.Walk));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new MoveCommand(Actor, 1, Direction.None, MovementMode.Walk)).Reason);
+
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new MoveCommand(Actor, 1, (Direction)9, MovementMode.Walk)).Reason);
     }
 
     /// <summary>An undefined movement mode is a programming error, not a mode.</summary>
     [Fact]
     public void Move_command_requires_a_defined_movement_mode()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new MoveCommand(Actor, 1, Direction.Up, (MovementMode)2));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new MoveCommand(Actor, 1, Direction.Up, (MovementMode)2)).Reason);
     }
 
     /// <summary>Inventory slot commands reject both the negative and the one-past-the-end slot.</summary>
@@ -128,10 +136,18 @@ public sealed class CommandValidationTests
     {
         foreach (var slot in new[] { -1, InventoryState.Capacity })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new UseItemCommand(Actor, 1, slot));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new EquipCommand(Actor, 1, slot));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new DropItemCommand(Actor, 1, slot, 1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new TradeOfferCommand(Actor, 1, Target, slot, 1));
+            Assert.Equal(
+                CommandRejectionReason.OutOfRange,
+                Assert.Throws<CommandValidationException>(() => new UseItemCommand(Actor, 1, slot)).Reason);
+            Assert.Equal(
+                CommandRejectionReason.OutOfRange,
+                Assert.Throws<CommandValidationException>(() => new EquipCommand(Actor, 1, slot)).Reason);
+            Assert.Equal(
+                CommandRejectionReason.OutOfRange,
+                Assert.Throws<CommandValidationException>(() => new DropItemCommand(Actor, 1, slot, 1)).Reason);
+            Assert.Equal(
+                CommandRejectionReason.OutOfRange,
+                Assert.Throws<CommandValidationException>(() => new TradeOfferCommand(Actor, 1, Target, slot, 1)).Reason);
         }
     }
 
@@ -141,7 +157,9 @@ public sealed class CommandValidationTests
     {
         foreach (var slot in new[] { -1, HotbarState.Capacity })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new UseHotbarCommand(Actor, 1, slot));
+            Assert.Equal(
+                CommandRejectionReason.OutOfRange,
+                Assert.Throws<CommandValidationException>(() => new UseHotbarCommand(Actor, 1, slot)).Reason);
         }
     }
 
@@ -164,8 +182,10 @@ public sealed class CommandValidationTests
     [Fact]
     public void Unequip_rejects_an_undefined_equipment_slot()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new UnequipCommand(Actor, 1, (EquipmentSlot)6));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new UnequipCommand(Actor, 1, (EquipmentSlot)6)).Reason);
     }
 
     /// <summary>Amounts are quantities, so zero and negative values are rejected.</summary>
@@ -175,56 +195,121 @@ public sealed class CommandValidationTests
     [InlineData(-1)]
     public void Amount_commands_reject_non_positive_amounts(int amount)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new DropItemCommand(Actor, 1, 0, amount));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ShopBuyCommand(Actor, 1, Shop, Item, amount));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ShopSellCommand(Actor, 1, Shop, Item, amount));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeOfferCommand(Actor, 1, Target, 0, amount));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new DropItemCommand(Actor, 1, 0, amount)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new ShopBuyCommand(Actor, 1, Shop, Item, amount)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new ShopSellCommand(Actor, 1, Shop, Item, amount)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new TradeOfferCommand(Actor, 1, Target, 0, amount)).Reason);
     }
 
     /// <summary>Target-bearing commands reject the explicit absent-entity sentinel.</summary>
     [Fact]
     public void Target_commands_reject_the_none_handle()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AttackCommand(Actor, 1, EntityHandle.None));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PickupItemCommand(Actor, 1, EntityHandle.None));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PartyInviteCommand(Actor, 1, EntityHandle.None));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new PartyAcceptCommand(Actor, 1, EntityHandle.None));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeInviteCommand(Actor, 1, EntityHandle.None));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeOfferCommand(Actor, 1, EntityHandle.None, 0, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeConfirmCommand(Actor, 1, EntityHandle.None));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new TradeCancelCommand(Actor, 1, EntityHandle.None));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new AttackCommand(Actor, 1, EntityHandle.None)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new PickupItemCommand(Actor, 1, EntityHandle.None)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new PartyInviteCommand(Actor, 1, EntityHandle.None)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new PartyAcceptCommand(Actor, 1, EntityHandle.None)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new TradeInviteCommand(Actor, 1, EntityHandle.None)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new TradeOfferCommand(Actor, 1, EntityHandle.None, 0, 1)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new TradeConfirmCommand(Actor, 1, EntityHandle.None)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(() => new TradeCancelCommand(Actor, 1, EntityHandle.None)).Reason);
     }
 
     /// <summary>Shop commands need both content identities.</summary>
     [Fact]
     public void Shop_commands_reject_empty_content_identities()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ShopBuyCommand(Actor, 1, ContentId<ShopDefinition>.Empty, Item, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ShopBuyCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ShopSellCommand(Actor, 1, ContentId<ShopDefinition>.Empty, Item, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ShopSellCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new ShopBuyCommand(Actor, 1, ContentId<ShopDefinition>.Empty, Item, 1)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new ShopBuyCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new ShopSellCommand(Actor, 1, ContentId<ShopDefinition>.Empty, Item, 1)).Reason);
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new ShopSellCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1)).Reason);
     }
 
     /// <summary>A warp always has a destination map.</summary>
     [Fact]
     public void Warp_rejects_an_empty_map()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new WarpCommand(Actor, 1, MapId.Empty, TilePosition.Zero));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new WarpCommand(Actor, 1, MapId.Empty, TilePosition.Zero)).Reason);
     }
 
-    /// <summary>A chat command needs a defined channel and a non-empty message.</summary>
+    /// <summary>A chat command needs a defined channel and a message with visible text.</summary>
     [Fact]
     public void Chat_rejects_an_undefined_channel_and_empty_text()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ChatCommand(Actor, 1, (ChatChannel)6, Message, TargetName));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ChatCommand(Actor, 1, ChatChannel.Local, default, TargetName));
+        Assert.Equal(
+            CommandRejectionReason.OutOfRange,
+            Assert.Throws<CommandValidationException>(
+                () => new ChatCommand(Actor, 1, (ChatChannel)6, Message, TargetName)).Reason);
+
+        Assert.Equal(
+            CommandRejectionReason.InvalidMessage,
+            Assert.Throws<CommandValidationException>(
+                () => new ChatCommand(Actor, 1, ChatChannel.Local, default, TargetName)).Reason);
+    }
+
+    /// <summary>Whitespace-only text is as unusable as an empty body and reports the same reason.</summary>
+    /// <param name="text">The unusable body.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    [InlineData("\r\n")]
+    [InlineData(" \t\r\n")]
+    public void Chat_rejects_whitespace_only_text(string text)
+    {
+        Assert.Equal(
+            CommandRejectionReason.InvalidMessage,
+            Assert.Throws<CommandValidationException>(
+                () => new ChatCommand(Actor, 1, ChatChannel.Local, FixedString256.From(text), TargetName)).Reason);
+    }
+
+    /// <summary>Text with a visible character is accepted even when it is padded with whitespace.</summary>
+    [Fact]
+    public void Chat_accepts_text_with_a_visible_character()
+    {
+        var command = new ChatCommand(Actor, 1, ChatChannel.Local, FixedString256.From("  ok  "), TargetName);
+
+        Assert.Equal(FixedString256.From("  ok  "), command.Message);
     }
 
     /// <summary>The validated payload of each command survives construction.</summary>

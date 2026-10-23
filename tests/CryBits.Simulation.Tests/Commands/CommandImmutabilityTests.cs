@@ -17,10 +17,7 @@ public sealed class CommandImmutabilityTests
     [Fact]
     public void Every_command_is_immutable_value_data()
     {
-        var commandTypes = typeof(MoveCommand).Assembly.GetTypes()
-            .Where(type => type.Namespace == CommandsNamespace && type.IsValueType && !type.IsEnum)
-            .ToArray();
-
+        var commandTypes = CommandTypes();
         Assert.NotEmpty(commandTypes);
 
         foreach (var type in commandTypes)
@@ -48,10 +45,7 @@ public sealed class CommandImmutabilityTests
     [Fact]
     public void No_command_field_is_managed()
     {
-        var commandTypes = typeof(MoveCommand).Assembly.GetTypes()
-            .Where(type => type.Namespace == CommandsNamespace && type.IsValueType && !type.IsEnum);
-
-        foreach (var type in commandTypes)
+        foreach (var type in CommandTypes())
         {
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
@@ -60,6 +54,82 @@ public sealed class CommandImmutabilityTests
                     $"{type.Name}.{field.Name} must be an unmanaged or inline value type.");
             }
         }
+    }
+
+    /// <summary>
+    /// A command is reference-free, including in its nested values, so it can live in a pooled ring
+    /// buffer with no GC tracking and can be copied by value without aliasing.
+    /// </summary>
+    [Fact]
+    public void No_command_type_contains_references()
+    {
+        foreach (var type in CommandTypes())
+        {
+            Assert.False(
+                ContainsReferences(type),
+                $"{type.Name} must not contain a reference; commands are copied and buffered by value.");
+        }
+    }
+
+    /// <summary>
+    /// No command declares serialization metadata. Encoding belongs to the protocol package, so a
+    /// contract type that carries a serializer attribute has crossed the boundary.
+    /// </summary>
+    [Fact]
+    public void No_command_type_declares_serialization_attributes()
+    {
+        foreach (var type in CommandTypes())
+        {
+            AssertNoSerializationAttribute(type);
+
+            foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                AssertNoSerializationAttribute(member);
+            }
+        }
+    }
+
+    private static Type[] CommandTypes() =>
+        typeof(MoveCommand).Assembly.GetTypes()
+            .Where(type => type.Namespace == CommandsNamespace && type.IsValueType && !type.IsEnum)
+            .ToArray();
+
+    private static bool ContainsReferences(Type type) =>
+        (bool)typeof(RuntimeHelpers)
+            .GetMethod(nameof(RuntimeHelpers.IsReferenceOrContainsReferences))!
+            .MakeGenericMethod(type)
+            .Invoke(null, null)!;
+
+    private static void AssertNoSerializationAttribute(MemberInfo member)
+    {
+        foreach (var attribute in member.GetCustomAttributes(inherit: false))
+        {
+            Assert.False(
+                IsSerializationAttribute(attribute),
+                $"{member.DeclaringType?.Name}.{member.Name} must not carry {attribute.GetType().Name}.");
+        }
+    }
+
+    private static bool IsSerializationAttribute(object attribute)
+    {
+        var attributeType = attribute.GetType();
+        var ns = attributeType.Namespace ?? string.Empty;
+
+        if (ns.StartsWith("System.Runtime.Serialization", StringComparison.Ordinal)
+            || ns.StartsWith("System.Text.Json", StringComparison.Ordinal)
+            || ns.StartsWith("Newtonsoft", StringComparison.Ordinal)
+            || ns.StartsWith("MemoryPack", StringComparison.Ordinal)
+            || ns.StartsWith("MessagePack", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var name = attributeType.Name;
+        return name.Contains("Serialize", StringComparison.Ordinal)
+            || name.Contains("Json", StringComparison.Ordinal)
+            || name.Contains("DataContract", StringComparison.Ordinal)
+            || name.Contains("DataMember", StringComparison.Ordinal)
+            || name.Contains("KnownType", StringComparison.Ordinal);
     }
 
     private static bool IsManagedCollection(Type type) =>

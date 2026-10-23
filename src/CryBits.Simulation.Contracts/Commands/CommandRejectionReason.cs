@@ -45,4 +45,7 @@ public enum CommandRejectionReason
 
     /// <summary>The client sequence is zero or not monotonic.</summary>
     InvalidSequence = 11,
+
+    /// <summary>The message body is unusable: empty, whitespace, or otherwise unfilterable text.</summary>
+    InvalidMessage = 12,
 }

@@ -16,6 +16,10 @@ namespace CryBits.Simulation.Contracts.Snapshots;
 /// instead of a delta. <see cref="AckInputSequence"/> is the last command sequence the server processed
 /// for this client, which the client uses for reconciliation.
 /// </para>
+/// <para>
+/// <see cref="Flags"/> is <see cref="SnapshotFlags.None"/> in a default header, so a header that was never
+/// filled in claims neither a keyframe, a fragment, nor social data rather than an undefined state.
+/// </para>
 /// </remarks>
 /// <param name="ServerTick">The simulation tick the snapshot was built on.</param>
 /// <param name="SnapshotSequence">The monotonically increasing sequence of this snapshot.</param>

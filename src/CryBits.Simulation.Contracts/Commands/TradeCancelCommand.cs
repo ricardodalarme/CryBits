@@ -14,7 +14,7 @@ public readonly record struct TradeCancelCommand
     /// <param name="actor">The player that cancels the trade.</param>
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="target">The other participant; must be a concrete handle.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, or <paramref name="actor"/> or <paramref name="target"/> is
     /// <see cref="EntityHandle.None"/>.
     /// </exception>

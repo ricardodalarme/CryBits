@@ -16,7 +16,7 @@ public readonly record struct UseItemCommand
     /// <param name="actor">The entity that uses the item.</param>
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="inventorySlot">The zero-based inventory slot to use.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, <paramref name="actor"/> is
     /// <see cref="EntityHandle.None"/>, or <paramref name="inventorySlot"/> is outside
     /// <see cref="InventoryState.Capacity"/>.

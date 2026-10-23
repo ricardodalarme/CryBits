@@ -7,9 +7,19 @@ namespace CryBits.Simulation.Contracts.Commands;
 /// A request to warp the acting entity to a tile on another map.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A warp is normally a server decision or a map edge transition. A client-issued warp is authorized
 /// and bounded by the movement rules, and is rejected unless the entity is actually allowed to travel
 /// to the destination.
+/// </para>
+/// <para>
+/// Because the destination is a map and a tile the client names, the server never trusts the values: it
+/// authorizes the warp against the entity's position, the map's links, and the session's ownership of the
+/// actor, and answers with <c>EntityWarpedEvent</c> or a <c>CommandRejectedEvent</c> carrying
+/// <see cref="CommandRejectionReason.Unauthorized"/>,
+/// <see cref="CommandRejectionReason.OutOfRangeTarget"/>, or a state reason. Teleporting without that
+/// authorization is a server decision, not this command.
+/// </para>
 /// </remarks>
 public readonly record struct WarpCommand
 {
@@ -18,7 +28,7 @@ public readonly record struct WarpCommand
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="map">The destination map; must not be empty.</param>
     /// <param name="position">The destination tile.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, <paramref name="actor"/> is
     /// <see cref="EntityHandle.None"/>, or <paramref name="map"/> is empty.
     /// </exception>

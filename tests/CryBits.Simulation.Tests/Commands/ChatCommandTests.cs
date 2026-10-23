@@ -50,4 +50,35 @@ public sealed class ChatCommandTests
         Assert.Equal(FixedString256.Capacity, truncated.Message.Length);
         Assert.Equal(truncated, exact);
     }
+
+    /// <summary>The cap is 256 bytes, so a multi-byte message holds fewer characters than the byte count.</summary>
+    [Fact]
+    public void Chat_text_is_capped_at_256_bytes_not_characters()
+    {
+        var multibyte = new string('é', 200);
+
+        var command = new ChatCommand(Actor, 1, ChatChannel.Local, FixedString256.From(multibyte), default);
+
+        Assert.Equal(FixedString256.Capacity, command.Message.Length);
+        Assert.Equal(FixedString256.Capacity / 2, command.Message.ToString().Length);
+    }
+
+    /// <summary>
+    /// The contract accepts <see cref="ChatChannel.System"/> so server notices share the type. A client
+    /// sending it is not a construction error: gameplay rejects it with
+    /// <see cref="CommandRejectionReason.Unauthorized"/> and emits a rejection event.
+    /// </summary>
+    [Fact]
+    public void The_system_channel_constructs_for_server_notices()
+    {
+        var notice = new ChatCommand(
+            Actor,
+            1,
+            ChatChannel.System,
+            FixedString256.From("server restarting"),
+            default);
+
+        Assert.Equal(ChatChannel.System, notice.Channel);
+        Assert.Equal(FixedString256.From("server restarting"), notice.Message);
+    }
 }

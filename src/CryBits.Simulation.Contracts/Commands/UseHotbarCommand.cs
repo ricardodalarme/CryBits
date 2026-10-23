@@ -16,7 +16,7 @@ public readonly record struct UseHotbarCommand
     /// <param name="actor">The entity that triggers the binding.</param>
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="hotbarSlot">The zero-based hotbar binding to trigger.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, <paramref name="actor"/> is
     /// <see cref="EntityHandle.None"/>, or <paramref name="hotbarSlot"/> is outside
     /// <see cref="HotbarState.Capacity"/>.

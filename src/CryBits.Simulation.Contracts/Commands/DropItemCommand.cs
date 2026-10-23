@@ -17,7 +17,7 @@ public readonly record struct DropItemCommand
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="inventorySlot">The zero-based inventory slot to drop from.</param>
     /// <param name="amount">The number of items to drop; must be positive.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, <paramref name="actor"/> is
     /// <see cref="EntityHandle.None"/>, <paramref name="inventorySlot"/> is outside
     /// <see cref="InventoryState.Capacity"/>, or <paramref name="amount"/> is zero or negative.

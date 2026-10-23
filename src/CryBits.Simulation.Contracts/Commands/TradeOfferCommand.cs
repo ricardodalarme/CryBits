@@ -18,7 +18,7 @@ public readonly record struct TradeOfferCommand
     /// <param name="target">The other participant; must be a concrete handle.</param>
     /// <param name="inventorySlot">The zero-based inventory slot to offer from.</param>
     /// <param name="amount">The number of items to offer; must be positive.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, <paramref name="actor"/> or <paramref name="target"/> is
     /// <see cref="EntityHandle.None"/>, <paramref name="inventorySlot"/> is outside
     /// <see cref="InventoryState.Capacity"/>, or <paramref name="amount"/> is zero or negative.

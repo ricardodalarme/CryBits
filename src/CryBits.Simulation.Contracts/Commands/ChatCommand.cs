@@ -9,12 +9,20 @@ namespace CryBits.Simulation.Contracts.Commands;
 /// <remarks>
 /// <para>
 /// The chat system applies rate limits, filters, and channel permissions; a client may not select
-/// <see cref="ChatChannel.System"/>, which is reserved for server notices.
+/// <see cref="ChatChannel.System"/>, which is reserved for server notices. The contract accepts the
+/// channel so server-authored notices can use the same type, and gameplay rejects a client-sent
+/// <see cref="ChatChannel.System"/> with
+/// <see cref="CommandRejectionReason.Unauthorized"/> through a
+/// <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/>.
 /// </para>
 /// <para>
-/// <see cref="TargetName"/> is only meaningful for <see cref="ChatChannel.Private"/>. The text is
-/// bounded by <see cref="FixedString256"/> and the name by <see cref="FixedString64"/>, so the command
-/// carries no managed string.
+/// Chat text is capped at 256 UTF-8 bytes by <see cref="FixedString256"/>, never at 256 characters:
+/// <see cref="FixedString256.From"/> truncates on a byte boundary without splitting a multi-byte
+/// sequence, so a multi-byte message holds fewer characters than the byte cap. The name is bounded by
+/// <see cref="FixedString64"/>, so the command carries no managed string.
+/// </para>
+/// <para>
+/// <see cref="TargetName"/> is only meaningful for <see cref="ChatChannel.Private"/>.
 /// </para>
 /// </remarks>
 public readonly record struct ChatCommand
@@ -23,12 +31,15 @@ public readonly record struct ChatCommand
     /// <param name="actor">The entity that sends the message.</param>
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="channel">The channel to send on.</param>
-    /// <param name="message">The message text; must not be empty.</param>
+    /// <param name="message">The message text; must not be empty or only whitespace.</param>
     /// <param name="targetName">The recipient name for a private message, otherwise empty.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="sequence"/> is zero, <paramref name="actor"/> is
+    /// <exception cref="CommandValidationException">
+    /// <paramref name="sequence"/> is zero (with
+    /// <see cref="CommandRejectionReason.InvalidSequence"/>), <paramref name="actor"/> is
     /// <see cref="EntityHandle.None"/>, <paramref name="channel"/> is not a defined
-    /// <see cref="ChatChannel"/>, or <paramref name="message"/> is empty.
+    /// <see cref="ChatChannel"/> (both with <see cref="CommandRejectionReason.OutOfRange"/>), or
+    /// <paramref name="message"/> is empty or only whitespace (with
+    /// <see cref="CommandRejectionReason.InvalidMessage"/>).
     /// </exception>
     public ChatCommand(
         EntityHandle actor,
@@ -40,11 +51,7 @@ public readonly record struct ChatCommand
         CommandGuard.Sequence(sequence);
         CommandGuard.Required(actor, nameof(actor));
         CommandGuard.Defined(channel, nameof(channel));
-
-        if (message.IsEmpty)
-        {
-            throw new ArgumentOutOfRangeException(nameof(message), message, "A chat message must not be empty.");
-        }
+        CommandGuard.NonBlank(message, nameof(message));
 
         Actor = actor;
         Sequence = sequence;

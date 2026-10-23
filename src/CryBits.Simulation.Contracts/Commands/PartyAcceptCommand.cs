@@ -15,7 +15,7 @@ public readonly record struct PartyAcceptCommand
     /// <param name="actor">The player that accepts the invite.</param>
     /// <param name="sequence">The monotonic client sequence; must be non-zero.</param>
     /// <param name="leader">The player that sent the invite; must be a concrete handle.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, or <paramref name="actor"/> or <paramref name="leader"/> is
     /// <see cref="EntityHandle.None"/>.
     /// </exception>

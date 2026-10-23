@@ -18,7 +18,7 @@ public readonly record struct ShopSellCommand
     /// <param name="shop">The shop definition the entity has open; must not be empty.</param>
     /// <param name="item">The item definition to sell; must not be empty.</param>
     /// <param name="amount">The number of items to sell; must be positive.</param>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="CommandValidationException">
     /// <paramref name="sequence"/> is zero, <paramref name="actor"/> is
     /// <see cref="EntityHandle.None"/>, <paramref name="shop"/> or <paramref name="item"/> is empty, or
     /// <paramref name="amount"/> is zero or negative.
