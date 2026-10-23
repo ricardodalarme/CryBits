@@ -1,0 +1,85 @@
+using CryBits.Core.Hashing;
+
+namespace CryBits.Core.Collections;
+
+/// <summary>
+/// A bounded UTF-8 string of at most 32 bytes, stored inline.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The value owns a <see cref="Capacity"/>-byte buffer and a byte length, so it has no managed
+/// references and can live inside unmanaged components. The type is immutable once created.
+/// </para>
+/// <para>
+/// <see cref="From"/> truncates text that does not fit and never splits a UTF-8 multi-byte sequence,
+/// so the stored bytes are always valid UTF-8.
+/// </para>
+/// </remarks>
+public readonly struct FixedString32 : IEquatable<FixedString32>
+{
+    /// <summary>The maximum number of UTF-8 bytes the value can hold.</summary>
+    public const int Capacity = 32;
+
+    private readonly Utf8Buffer32 _buffer;
+    private readonly byte _length;
+
+    private FixedString32(Utf8Buffer32 buffer, int length)
+    {
+        _buffer = buffer;
+        _length = (byte)length;
+    }
+
+    /// <summary>The number of UTF-8 bytes stored.</summary>
+    public int Length => _length;
+
+    /// <summary>Returns <see langword="true"/> when the value holds no bytes.</summary>
+    public bool IsEmpty => _length == 0;
+
+    /// <summary>Creates a value from a string, truncating it to fit.</summary>
+    /// <param name="value">The text to store. Must not be <see langword="null"/>.</param>
+    /// <returns>The encoded value.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    /// <remarks>Truncation stops before a multi-byte sequence rather than splitting it.</remarks>
+    public static FixedString32 From(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        var buffer = default(Utf8Buffer32);
+        var length = FixedStringText.Encode(value, buffer.GetSpan());
+        return new FixedString32(buffer, length);
+    }
+
+    /// <summary>Gets the stored UTF-8 bytes.</summary>
+    /// <returns>A span over the stored bytes.</returns>
+    /// <remarks>
+    /// The span points at this value's storage. Copy the value into a local before taking a span from a
+    /// temporary or a property result, and never keep the span beyond the value's lifetime.
+    /// </remarks>
+    public ReadOnlySpan<byte> AsSpan() => _buffer.GetReadOnlySpan()[.._length];
+
+    /// <summary>Decodes the stored bytes into a string.</summary>
+    /// <returns>The stored text.</returns>
+    public override string ToString() => FixedStringText.Decode(AsSpan());
+
+    /// <inheritdoc />
+    public bool Equals(FixedString32 other) => AsSpan().SequenceEqual(other.AsSpan());
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is FixedString32 other && Equals(other);
+
+    /// <summary>Returns a stable hash code of the stored bytes.</summary>
+    /// <returns>A hash code that is identical in every process and on every platform.</returns>
+    public override int GetHashCode() => unchecked((int)XxHash64.Hash(AsSpan()));
+
+    /// <summary>Compares two values for equality.</summary>
+    /// <param name="left">The first value.</param>
+    /// <param name="right">The second value.</param>
+    /// <returns><see langword="true"/> when the stored bytes are identical.</returns>
+    public static bool operator ==(FixedString32 left, FixedString32 right) => left.Equals(right);
+
+    /// <summary>Compares two values for inequality.</summary>
+    /// <param name="left">The first value.</param>
+    /// <param name="right">The second value.</param>
+    /// <returns><see langword="true"/> when the stored bytes differ.</returns>
+    public static bool operator !=(FixedString32 left, FixedString32 right) => !left.Equals(right);
+}
