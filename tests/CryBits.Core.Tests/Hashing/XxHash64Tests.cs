@@ -3,6 +3,10 @@ using CryBits.Core.Hashing;
 
 namespace CryBits.Core.Tests.Hashing;
 
+// The expected digests in this file are a permanent replay contract. They pin the exact xxHash64
+// output that state fingerprints, content identity, and every stored digest depend on. Never
+// regenerate them to make a change pass: if one fails, the hash changed and the existing digests
+// must be migrated instead.
 public sealed class XxHash64Tests
 {
     [Fact]
@@ -125,5 +129,25 @@ public sealed class XxHash64Tests
     public void Hash_SeededEmptyInputDependsOnTheSeed()
     {
         Assert.NotEqual(XxHash64.Hash([], 1), XxHash64.Hash([], 2));
+    }
+
+    [Theory]
+    [InlineData(1 << 20, 0x56CC6397A0A35D33UL)]
+    [InlineData((1 << 20) + 3, 0xD0B8ED81455A77FBUL)]
+    [InlineData((1 << 20) + 5, 0x9D3706378E3348EDUL)]
+    [InlineData((1 << 20) + 7, 0xBFE6954B71956788UL)]
+    [InlineData((1 << 20) + 8, 0x29AA038C09901EEBUL)]
+    public void Hash_LargeSpan_MatchesReferenceValues(int length, ulong expected)
+    {
+        // A megabyte exercises thousands of stripes plus every tail shape (no tail, 4-byte tail,
+        // and 1..3 trailing bytes) without approaching the >2 GiB int-overflow edge, which cannot be
+        // allocated in a unit test and is covered by the subtraction arithmetic in the tail loops.
+        var data = new byte[length];
+        for (var i = 0; i < data.Length; i++)
+        {
+            data[i] = (byte)(((i * 7) + 3) % 251);
+        }
+
+        Assert.Equal(expected, XxHash64.Hash(data));
     }
 }

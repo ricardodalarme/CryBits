@@ -4,6 +4,9 @@ using CryBits.Core.Time;
 
 namespace CryBits.Core.Tests.Determinism;
 
+// The expected seeds in this file are a permanent replay contract. They pin the exact seed that
+// every tick, zone, and stream derives from. Never regenerate them to make a change pass: if one
+// fails, the derivation changed and recorded replays would diverge.
 public sealed class DeterministicSeedTests
 {
     private static readonly ZoneId Zone = new(Guid.Parse("11111111-2222-3333-4444-555555555555"));

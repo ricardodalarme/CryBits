@@ -193,6 +193,80 @@ public sealed class SparseSetTests
     }
 
     [Fact]
+    public void InterleavedSmallAndLargeIds_SurviveRemovals()
+    {
+        var set = new SparseSet<int>();
+        int[] ids = [0, 5, 100_000, 7, 250_000, 1, 65_537];
+        foreach (var id in ids)
+        {
+            set.Add(id, id * 2);
+        }
+
+        Assert.True(set.Remove(100_000));
+        Assert.True(set.Remove(0));
+        Assert.True(set.Remove(65_537));
+
+        int[] remaining = [5, 7, 250_000, 1];
+
+        Assert.Equal(remaining.Length, set.Count);
+        Assert.False(set.Contains(100_000));
+        Assert.False(set.Contains(0));
+        Assert.False(set.Contains(65_537));
+        Assert.False(set.Remove(100_000));
+
+        foreach (var id in remaining)
+        {
+            Assert.True(set.TryGet(id, out var value));
+            Assert.Equal(id * 2, value);
+        }
+
+        Assert.Equal(remaining.Length, set.DenseIds.Length);
+        Assert.Equal(remaining.Length, set.DenseValues.Length);
+
+        var denseIds = set.DenseIds.ToArray();
+        Assert.Equal(remaining.Length, denseIds.Distinct().Count());
+        Assert.All(denseIds, id => Assert.Contains(id, remaining));
+
+        for (var dense = 0; dense < set.Count; dense++)
+        {
+            Assert.Equal(set.IdAt(dense) * 2, set.GetAt(dense));
+        }
+
+        set.Add(100_000, 1);
+
+        Assert.Equal(remaining.Length + 1, set.Count);
+        Assert.True(set.TryGet(100_000, out var restored));
+        Assert.Equal(1, restored);
+    }
+
+    [Fact]
+    public void Remove_AfterClear_ReportsAbsentAndKeepsTheSetEmpty()
+    {
+        var set = new SparseSet<int>();
+        for (var id = 0; id < 8; id++)
+        {
+            set.Add(id, id);
+        }
+
+        set.Clear();
+
+        for (var id = 0; id < 8; id++)
+        {
+            Assert.False(set.Remove(id));
+            Assert.False(set.Contains(id));
+        }
+
+        Assert.Equal(0, set.Count);
+        Assert.Empty(set.DenseIds.ToArray());
+
+        set.Add(3, 33);
+
+        Assert.Equal(1, set.Count);
+        Assert.True(set.Remove(3));
+        Assert.Equal(0, set.Count);
+    }
+
+    [Fact]
     public void GetAtAndIdAt_RejectOutOfRangeDenseIndices()
     {
         var set = new SparseSet<int>();

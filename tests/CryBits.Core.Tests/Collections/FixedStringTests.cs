@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using CryBits.Core.Collections;
 
@@ -196,6 +197,93 @@ public sealed class FixedStringTests
         AssertUnmanaged<FixedString256>();
     }
 
+    [Fact]
+    public void Layout_SizesMatchTheDeclaredContract()
+    {
+        // Inline byte buffer plus the length field, with no padding. Component layouts, protocol
+        // frames, and content snapshots depend on these exact sizes.
+        Assert.Equal(FixedString32.Capacity + 1, Unsafe.SizeOf<FixedString32>());
+        Assert.Equal(FixedString64.Capacity + 1, Unsafe.SizeOf<FixedString64>());
+        Assert.Equal(FixedString256.Capacity + 2, Unsafe.SizeOf<FixedString256>());
+
+        Assert.Equal(33, Unsafe.SizeOf<FixedString32>());
+        Assert.Equal(65, Unsafe.SizeOf<FixedString64>());
+        Assert.Equal(258, Unsafe.SizeOf<FixedString256>());
+    }
+
+    [Fact]
+    public void CopyTo_WritesTheStoredBytes()
+    {
+        var value = FixedString64.From("player one");
+        var destination = new byte[FixedString64.Capacity];
+
+        value.CopyTo(destination);
+
+        Assert.Equal(Encoding.UTF8.GetBytes("player one"), destination[..value.Length]);
+        Assert.All(destination[value.Length..], stored => Assert.Equal(0, stored));
+    }
+
+    [Fact]
+    public void TryCopyTo_RejectsAShortDestinationWithoutWriting()
+    {
+        var value = FixedString32.From("player");
+        var destination = new byte[value.Length - 1];
+
+        Assert.False(value.TryCopyTo(destination));
+        Assert.All(destination, stored => Assert.Equal(0, stored));
+        Assert.Throws<ArgumentException>(() => value.CopyTo(destination));
+    }
+
+    [Fact]
+    public void CopyTo_WorksOnAByValuePropertyResult()
+    {
+        // Copying from a property result is the intended alternative to holding AsSpan() on the copy.
+        var destination = new byte[FixedString32.Capacity];
+
+        PropertyValue.CopyTo(destination);
+
+        Assert.Equal(Encoding.UTF8.GetBytes("property"), destination[..PropertyValue.Length]);
+    }
+
+    [Fact]
+    public void CopyTo_CopiesEmptyValuesAsZeroBytes()
+    {
+        var value = FixedString32.From(string.Empty);
+        var destination = new byte[4];
+
+        value.CopyTo(destination);
+
+        Assert.True(value.IsEmpty);
+        Assert.All(destination, stored => Assert.Equal(0, stored));
+    }
+
+    [Fact]
+    public void LoneSurrogate_IsEncodedAsTheReplacementCharacter()
+    {
+        var value = FixedString32.From("\uD800");
+
+        Assert.Equal(3, value.Length);
+        Assert.Equal("\uFFFD", value.ToString());
+        Assert.Equal([0xEF, 0xBF, 0xBD], value.AsSpan().ToArray());
+    }
+
+    [Fact]
+    public void LoneSurrogates_InLongInput_StillProduceValidUtf8()
+    {
+        var source = string.Concat(Enumerable.Repeat("\uD800", 40)) + new string('é', 40);
+
+        var narrow = FixedString32.From(source);
+        AssertBytesAreValidUtf8(narrow.AsSpan(), narrow.ToString(), FixedString32.Capacity);
+
+        var medium = FixedString64.From(source);
+        AssertBytesAreValidUtf8(medium.AsSpan(), medium.ToString(), FixedString64.Capacity);
+
+        var wide = FixedString256.From(source);
+        AssertBytesAreValidUtf8(wide.AsSpan(), wide.ToString(), FixedString256.Capacity);
+    }
+
+    private static FixedString32 PropertyValue => FixedString32.From("property");
+
     private static void AssertDecodesWithoutReplacement(FixedString32 value) =>
         AssertValidUtf8(value.AsSpan(), value.ToString(), FixedString32.Capacity);
 
@@ -204,6 +292,12 @@ public sealed class FixedStringTests
 
     private static void AssertDecodesWithoutReplacement(FixedString256 value) =>
         AssertValidUtf8(value.AsSpan(), value.ToString(), FixedString256.Capacity);
+
+    private static void AssertBytesAreValidUtf8(ReadOnlySpan<byte> span, string decoded, int capacity)
+    {
+        Assert.InRange(span.Length, 0, capacity);
+        Assert.Equal(span.ToArray(), Encoding.UTF8.GetBytes(decoded));
+    }
 
     private static void AssertValidUtf8(ReadOnlySpan<byte> span, string decoded, int capacity)
     {

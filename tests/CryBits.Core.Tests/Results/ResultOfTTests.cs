@@ -45,6 +45,39 @@ public sealed class ResultOfTTests
     }
 
     [Fact]
+    public void Value_OnAReferenceTypeFailureThrows()
+    {
+        // A reference-type success value defaults to null, so the failure path must throw instead of
+        // silently returning null and masking the error.
+        var result = Result<string>.Fail(Missing);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => _ = result.Value);
+        Assert.Contains(Missing.Code, exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Fail_AcceptsTheDefaultError()
+    {
+        var result = Result<int>.Fail(default);
+
+        Assert.True(result.IsFailure);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(default(Error), result.Error);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => _ = result.Value);
+        Assert.Contains("carries no value", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ok_AllowsNullForAnyReferenceType()
+    {
+        var result = Result<string>.Ok(null!);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value);
+    }
+
+    [Fact]
     public void Error_OnSuccessThrows()
     {
         var result = Result<int>.Ok(1);

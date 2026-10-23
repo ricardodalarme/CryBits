@@ -13,8 +13,11 @@ namespace CryBits.Core.Collections;
 /// </para>
 /// <para>
 /// Removal swaps the last element into the removed slot and repairs the sparse map, so dense order is
-/// not insertion order and must never be relied on for authoritative iteration. Use
-/// <see cref="DenseIds"/> to iterate deterministically.
+/// not insertion order. Dense order is deterministic for a given mutation history, but it is not
+/// canonical: two sets holding the same ids can order them differently depending on how they were
+/// built. Replaying the same mutation history into <see cref="DenseIds"/> is therefore reproducible,
+/// but the order must never be treated as canonical. For state hashing or any other canonical output,
+/// sort by entity key or iterate ids in ascending order instead.
 /// </para>
 /// <para>
 /// The sparse map grows with the largest id ever used, not with <see cref="Count"/>. Ids are expected

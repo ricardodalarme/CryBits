@@ -4,6 +4,9 @@ using CryBits.Core.Hashing;
 
 namespace CryBits.Core.Tests.Hashing;
 
+// The expected values in this file are a permanent replay contract. They pin the exact state
+// fingerprint that desync detection and stored replays depend on. Never regenerate them to make a
+// change pass: if one fails, the hasher changed and the existing fingerprints must be migrated.
 public sealed class StateHasherTests
 {
     private static ulong HashBytes(params byte[] data)
@@ -221,6 +224,154 @@ public sealed class StateHasherTests
         var hasher = new StateHasher();
 
         Assert.Throws<ArgumentNullException>(() => hasher.Append((string)null!));
+    }
+
+    [Fact]
+    public void Append_RawStringsAreAmbiguousWithoutFraming()
+    {
+        var split = new StateHasher();
+        split.Append("ab");
+        split.Append("c");
+
+        var other = new StateHasher();
+        other.Append("a");
+        other.Append("bc");
+
+        // Locked behavior: the raw overload appends UTF-8 bytes with no length or delimiter, so
+        // field boundaries are invisible. Callers that hash variable-length fields must frame them.
+        Assert.Equal(split.Value, other.Value);
+    }
+
+    [Fact]
+    public void AppendLengthPrefixed_DistinguishesFieldBoundaries()
+    {
+        var split = new StateHasher();
+        split.AppendLengthPrefixed("ab");
+        split.AppendLengthPrefixed("c");
+
+        var other = new StateHasher();
+        other.AppendLengthPrefixed("a");
+        other.AppendLengthPrefixed("bc");
+
+        Assert.NotEqual(split.Value, other.Value);
+    }
+
+    [Fact]
+    public void AppendLengthPrefixed_EqualsTheLengthWordThenTheUtf8Bytes()
+    {
+        const string Text = "héllo, 世界 🎮";
+        var bytes = Encoding.UTF8.GetBytes(Text);
+
+        var framed = new StateHasher();
+        framed.AppendLengthPrefixed(Text);
+
+        var expected = new StateHasher();
+        expected.Append((uint)bytes.Length);
+        expected.Append(bytes);
+
+        Assert.Equal(expected.Value, framed.Value);
+    }
+
+    [Fact]
+    public void AppendLengthPrefixed_HandlesStringsLongerThanTheStackBuffer()
+    {
+        var text = new string('x', 1000);
+        var bytes = Encoding.UTF8.GetBytes(text);
+
+        var framed = new StateHasher();
+        framed.AppendLengthPrefixed(text);
+
+        var expected = new StateHasher();
+        expected.Append((uint)bytes.Length);
+        expected.Append(bytes);
+
+        Assert.Equal(expected.Value, framed.Value);
+    }
+
+    [Fact]
+    public void AppendLengthPrefixed_EmptyStringAppendsAZeroLength()
+    {
+        var nothing = new StateHasher();
+        var empty = new StateHasher();
+        empty.AppendLengthPrefixed(string.Empty);
+
+        var zeroLength = new StateHasher();
+        zeroLength.Append(0u);
+
+        Assert.NotEqual(nothing.Value, empty.Value);
+        Assert.Equal(zeroLength.Value, empty.Value);
+    }
+
+    [Fact]
+    public void AppendLengthPrefixed_RejectsNull()
+    {
+        var hasher = new StateHasher();
+
+        Assert.Throws<ArgumentNullException>(() => hasher.AppendLengthPrefixed(null!));
+    }
+
+    [Fact]
+    public void AppendTag_AppendsTheLittleEndianTagBytes()
+    {
+        var tagged = new StateHasher();
+        tagged.AppendTag(0x01020304u);
+
+        Assert.Equal(HashBytes(0x04, 0x03, 0x02, 0x01), tagged.Value);
+    }
+
+    [Fact]
+    public void AppendTag_SeparatesIdenticalFieldSequences()
+    {
+        var loot = new StateHasher();
+        loot.AppendTag(1u);
+        loot.Append(7UL);
+
+        var ai = new StateHasher();
+        ai.AppendTag(2u);
+        ai.Append(7UL);
+
+        Assert.NotEqual(loot.Value, ai.Value);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Append_PartialWordTail_IsGroupingInvariant(int split)
+    {
+        byte[] data = [1, 2, 3, 4, 5, 6, 7, 8];
+
+        var oneShot = new StateHasher();
+        oneShot.Append(data);
+
+        var splitHasher = new StateHasher();
+        splitHasher.Append(data.AsSpan(0, split));
+        var partial = splitHasher.Value;
+        splitHasher.Append(data.AsSpan(split));
+
+        Assert.Equal(oneShot.Value, splitHasher.Value);
+        Assert.NotEqual(partial, splitHasher.Value);
+    }
+
+    [Fact]
+    public void Append_EveryPrefixLengthHasDistinctValue()
+    {
+        // Covers the 1..7 pending-byte tails and the aligned words: a tail must never collide with a
+        // shorter tail, a full word, or the empty hasher.
+        var seen = new HashSet<ulong>();
+        var hasher = new StateHasher();
+
+        Assert.True(seen.Add(hasher.Value));
+        for (var i = 1; i <= 16; i++)
+        {
+            hasher.Append((byte)i);
+
+            Assert.True(seen.Add(hasher.Value), $"Prefix length {i} collided with an earlier prefix.");
+        }
     }
 
     [Fact]

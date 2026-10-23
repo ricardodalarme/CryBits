@@ -90,6 +90,37 @@ public sealed class DiagnosticBagTests
     }
 
     [Fact]
+    public void Items_IsAReadOnlyViewThatCannotBeCastToAList()
+    {
+        var bag = new DiagnosticBag();
+        bag.Add(Error("a"));
+
+        Assert.IsType<System.Collections.ObjectModel.ReadOnlyCollection<Diagnostic>>(bag.Items);
+        Assert.False(bag.Items is List<Diagnostic>);
+        Assert.Single(bag.Items);
+
+        // The view stays live, so a caller that keeps it sees later additions.
+        bag.Add(Info("b"));
+
+        Assert.Equal(2, bag.Items.Count);
+        Assert.Equal(bag.Count, bag.Items.Count);
+    }
+
+    [Fact]
+    public void Items_ReflectsClear()
+    {
+        var bag = new DiagnosticBag();
+        bag.AddRange([Error("a"), Warning("b")]);
+        var items = bag.Items;
+
+        bag.Clear();
+
+        Assert.Empty(items);
+        Assert.Empty(bag.Items);
+        Assert.Equal(0, bag.Count);
+    }
+
+    [Fact]
     public void AddRange_RejectsNull()
     {
         var bag = new DiagnosticBag();

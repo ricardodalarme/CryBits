@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace CryBits.Core.Diagnostics;
 
 /// <summary>
@@ -16,11 +18,16 @@ namespace CryBits.Core.Diagnostics;
 public sealed class DiagnosticBag
 {
     private readonly List<Diagnostic> _items = [];
+    private ReadOnlyCollection<Diagnostic>? _itemsView;
     private int _errorCount;
     private int _warningCount;
 
     /// <summary>The diagnostics in insertion order.</summary>
-    public IReadOnlyList<Diagnostic> Items => _items;
+    /// <remarks>
+    /// The value is a live read-only view: it reflects later <see cref="Add"/> and
+    /// <see cref="Clear"/> calls, and it cannot be cast back to a mutable list to bypass the counts.
+    /// </remarks>
+    public IReadOnlyList<Diagnostic> Items => _itemsView ??= _items.AsReadOnly();
 
     /// <summary>The total number of diagnostics.</summary>
     public int Count => _items.Count;

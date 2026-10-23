@@ -71,14 +71,18 @@ public static class XxHash64
 
             accumulator += (ulong)length;
 
-            while (offset + 8 <= length)
+            // The tail loops compare `length - offset` instead of `offset + 8` / `offset + 4`.
+            // `offset` is an int, so on a span longer than 2 GiB a wrapped `offset + 8` could turn
+            // negative and either skip a stripe that is present or read past the end. The subtraction
+            // form cannot overflow, because `0 <= offset <= length` holds throughout the loop.
+            while (length - offset >= 8)
             {
                 accumulator ^= Round(0, BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]));
                 accumulator = (BitOperations.RotateLeft(accumulator, 27) * Prime1) + Prime4;
                 offset += 8;
             }
 
-            if (offset + 4 <= length)
+            if (length - offset >= 4)
             {
                 accumulator ^= BinaryPrimitives.ReadUInt32LittleEndian(data[offset..]) * Prime1;
                 accumulator = (BitOperations.RotateLeft(accumulator, 23) * Prime2) + Prime3;

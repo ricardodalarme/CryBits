@@ -3,6 +3,9 @@ using CryBits.Core.Determinism;
 
 namespace CryBits.Core.Tests.Determinism;
 
+// The expected vectors in this file are a permanent replay contract. They pin the exact xoshiro256**
+// sequence that recorded replays re-execute. Never regenerate them to make a change pass: if one
+// fails, the generator changed and every stored replay must be migrated.
 public sealed class DeterministicRandomTests
 {
     private static ulong[] Draw(DeterministicRandom random, int count)
@@ -326,6 +329,168 @@ public sealed class DeterministicRandomTests
 
         Assert.Throws<ArgumentException>(() => random.Restore(default));
         Assert.Throws<ArgumentException>(() => random.Restore(new DeterministicRandomState(0, 0, 0, 0)));
+    }
+
+    [Fact]
+    public void Restore_MatchesThePublishedXoshiro256StarStarVector()
+    {
+        // s = {1, 2, 3, 4} is the vector printed by the reference xoshiro256** C implementation, so
+        // this pins the generator against a foreign implementation rather than against itself.
+        var random = DeterministicRandom.Create(1);
+        random.Restore(new DeterministicRandomState(1, 2, 3, 4));
+
+        Assert.Equal(
+            Expected("2d00", "0", "5a007080", "10e0000000009d80", "10e0b61ce1009d80"),
+            Draw(random, 5));
+    }
+
+    [Fact]
+    public void Restore_AcceptsAStateWithASingleNonZeroWord()
+    {
+        var random = DeterministicRandom.Create(1);
+        random.Restore(new DeterministicRandomState(1, 0, 0, 0));
+
+        Assert.Equal(0UL, random.NextUInt64());
+        Assert.Equal(5760UL, random.NextUInt64());
+    }
+
+    [Fact]
+    public void Create_AcceptsTheMaximumSeed()
+    {
+        var random = DeterministicRandom.Create(ulong.MaxValue);
+
+        Assert.False(random.Capture().IsZero);
+
+        var draws = Draw(random, 8);
+        Assert.Contains(draws, value => value != 0);
+        Assert.Equal(draws, Draw(DeterministicRandom.Create(ulong.MaxValue), 8));
+    }
+
+    [Fact]
+    public void Fork_SameInstanceAndStreamId_ProducesEqualChildren()
+    {
+        var parent = DeterministicRandom.Create(70);
+
+        var first = parent.Fork(RandomStream.Loot);
+        var second = parent.Fork(RandomStream.Loot);
+
+        Assert.Equal(Draw(first, 8), Draw(second, 8));
+    }
+
+    [Fact]
+    public void Fork_AtDifferentPositions_ProducesDifferentChildren()
+    {
+        var parent = DeterministicRandom.Create(71);
+        var early = parent.Fork(RandomStream.Loot);
+
+        _ = parent.NextUInt64();
+        var late = parent.Fork(RandomStream.Loot);
+
+        Assert.NotEqual(Draw(early, 8), Draw(late, 8));
+    }
+
+    [Theory]
+    [InlineData(0UL)]
+    [InlineData(ulong.MaxValue)]
+    public void Fork_AcceptsBoundaryStreamIds(ulong streamId)
+    {
+        var parent = DeterministicRandom.Create(72);
+        var before = parent.Capture();
+
+        var child = parent.Fork(streamId);
+
+        Assert.Equal(before, parent.Capture());
+        Assert.False(child.Capture().IsZero);
+        Assert.NotEqual(Draw(parent.Fork(streamId), 8), Draw(parent, 8));
+    }
+
+    [Fact]
+    public void NextInt32_WithARejectionHeavyBound_MatchesAManualRawDrawSimulation()
+    {
+        // The rejection threshold is ~1.4e9 for this bound, so roughly a third of raw draws are
+        // rejected. Comparing result and capture against the manual loop proves the sampler consumes
+        // exactly the draws a replay would.
+        const int Bound = 1_431_655_766;
+        var actual = DeterministicRandom.Create(20261023);
+        var expected = DeterministicRandom.Create(20261023);
+        var threshold = unchecked((0u - (uint)Bound) % (uint)Bound);
+
+        Assert.NotEqual(0u, threshold);
+
+        for (var i = 0; i < 64; i++)
+        {
+            uint candidate;
+            do
+            {
+                candidate = expected.NextUInt32();
+            }
+            while (candidate < threshold);
+
+            Assert.Equal((int)(candidate % (uint)Bound), actual.NextInt32(Bound));
+            Assert.Equal(expected.Capture(), actual.Capture());
+        }
+    }
+
+    [Fact]
+    public void NextInt64_WithARejectionHeavyRange_MatchesAManualRawDrawSimulation()
+    {
+        const long MinInclusive = -(1L << 62);
+        const long MaxExclusive = (1L << 62) + 1;
+        var range = unchecked((ulong)(MaxExclusive - MinInclusive));
+        var minBits = unchecked((ulong)MinInclusive);
+        var actual = DeterministicRandom.Create(20261024);
+        var expected = DeterministicRandom.Create(20261024);
+        var threshold = unchecked((0UL - range) % range);
+
+        Assert.NotEqual(0UL, threshold);
+
+        for (var i = 0; i < 64; i++)
+        {
+            ulong candidate;
+            do
+            {
+                candidate = expected.NextUInt64();
+            }
+            while (candidate < threshold);
+
+            var expectedValue = (long)(minBits + (candidate % range));
+            var actualValue = actual.NextInt64(MinInclusive, MaxExclusive);
+
+            Assert.Equal(expectedValue, actualValue);
+            Assert.InRange(actualValue, MinInclusive, MaxExclusive - 1);
+            Assert.Equal(expected.Capture(), actual.Capture());
+        }
+    }
+
+    [Fact]
+    public void NextBool_AtTheMaximumDenominator_IsAlwaysTrueAndConsumesOneRangeRequest()
+    {
+        var actual = DeterministicRandom.Create(23);
+        var expected = DeterministicRandom.Create(23);
+
+        for (var i = 0; i < 64; i++)
+        {
+            Assert.True(actual.NextBool(int.MaxValue, int.MaxValue));
+            _ = expected.NextInt32(int.MaxValue);
+
+            Assert.Equal(expected.Capture(), actual.Capture());
+        }
+    }
+
+    [Fact]
+    public void NextBool_DrawParityWithNextInt32_HoldsForAHighThresholdBound()
+    {
+        const int Bound = 1_431_655_766;
+        var actual = DeterministicRandom.Create(24);
+        var expected = DeterministicRandom.Create(24);
+
+        for (var i = 0; i < 64; i++)
+        {
+            var drawn = expected.NextInt32(Bound);
+
+            Assert.Equal(drawn < Bound - 1, actual.NextBool(Bound - 1, Bound));
+            Assert.Equal(expected.Capture(), actual.Capture());
+        }
     }
 
     [Fact]

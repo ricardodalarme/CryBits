@@ -21,7 +21,6 @@ public struct BitSet256 : IEquatable<BitSet256>
     public const int Capacity = 256;
 
     private const int WordBits = 64;
-    private const int WordCount = Capacity / WordBits;
 
     private ulong _w0;
     private ulong _w1;

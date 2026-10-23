@@ -57,6 +57,31 @@ public readonly struct FixedString64 : IEquatable<FixedString64>
     /// </remarks>
     public ReadOnlySpan<byte> AsSpan() => _buffer.GetReadOnlySpan()[.._length];
 
+    /// <summary>Copies the stored UTF-8 bytes into a destination span.</summary>
+    /// <param name="destination">The destination. Must be at least <see cref="Length"/> bytes long.</param>
+    /// <exception cref="ArgumentException"><paramref name="destination"/> is shorter than <see cref="Length"/>.</exception>
+    /// <remarks>
+    /// Prefer this over keeping a span from <see cref="AsSpan"/> when the source is a by-value property:
+    /// the copy owns no reference to this value's inline storage.
+    /// </remarks>
+    public void CopyTo(Span<byte> destination)
+    {
+        if (!TryCopyTo(destination))
+        {
+            throw new ArgumentException(
+                $"The destination must be at least {_length} bytes long.",
+                nameof(destination));
+        }
+    }
+
+    /// <summary>Tries to copy the stored UTF-8 bytes into a destination span.</summary>
+    /// <param name="destination">The destination span.</param>
+    /// <returns>
+    /// <see langword="true"/> when the bytes fit; otherwise <see langword="false"/> and the destination
+    /// is left unchanged.
+    /// </returns>
+    public bool TryCopyTo(Span<byte> destination) => AsSpan().TryCopyTo(destination);
+
     /// <summary>Decodes the stored bytes into a string.</summary>
     /// <returns>The stored text.</returns>
     public override string ToString() => FixedStringText.Decode(AsSpan());

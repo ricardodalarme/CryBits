@@ -154,6 +154,50 @@ public sealed class BitSet256Tests
     }
 
     [Fact]
+    public void UnionWith_SelfIsIdempotent()
+    {
+        var set = new BitSet256();
+        set.Set(1);
+        set.Set(64);
+        set.Set(255);
+
+        set.UnionWith(set);
+
+        Assert.Equal([1, 64, 255], Enumerate(set));
+        Assert.Equal(3, set.Count);
+    }
+
+    [Fact]
+    public void ExceptWith_SelfEmptiesTheSet()
+    {
+        var set = new BitSet256();
+        set.Set(0);
+        set.Set(128);
+        set.Set(255);
+
+        set.ExceptWith(set);
+
+        Assert.True(set.IsEmpty);
+        Assert.Equal(0, set.Count);
+        Assert.Empty(Enumerate(set));
+    }
+
+    [Fact]
+    public void IntersectWith_DefaultEmptiesTheSet()
+    {
+        var set = new BitSet256();
+        set.Set(7);
+        set.Set(200);
+
+        var empty = default(BitSet256);
+        set.IntersectWith(empty);
+
+        Assert.True(set.IsEmpty);
+        Assert.Equal(0, set.Count);
+        Assert.Empty(Enumerate(set));
+    }
+
+    [Fact]
     public void Enumerate_ReturnsSetBitsInAscendingOrder()
     {
         var set = new BitSet256();

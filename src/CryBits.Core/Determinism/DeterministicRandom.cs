@@ -12,10 +12,12 @@ namespace CryBits.Core.Determinism;
 /// <see cref="Create"/>, or fork an independent child stream with <see cref="Fork"/>.
 /// </para>
 /// <para>
-/// The generator advances in place, so the type is a mutable value type. Copying an instance copies
-/// the position in the stream, and the two copies then produce identical output. That makes the
-/// generator safe to pass by value into a scope that needs a private stream, but it also means two
-/// copies never share progress.
+/// The generator advances in place, so the type is a mutable value type. Pass it by
+/// <see langword="ref"/>, keep it in a mutable local, or store it in a mutable field. A copy made for a
+/// <see langword="readonly"/> field, a by-value property getter, or a by-value parameter advances only
+/// that copy, so the caller's stream silently repeats the draw it already produced. Copying is
+/// deliberate and well defined: a copy starts at the same position, which is useful for speculative
+/// work that must not disturb the parent, but the two copies never share progress.
 /// </para>
 /// <para>
 /// The type never touches <see cref="System.Random"/>, the wall clock, or object hash codes, so a
@@ -174,8 +176,11 @@ public struct DeterministicRandom
     /// <c>[0, <paramref name="denominator"/>]</c>.
     /// </exception>
     /// <remarks>
-    /// Always consumes exactly one range draw, even for the certain outcomes 0 and
-    /// <paramref name="denominator"/>, so stream position never depends on the outcome.
+    /// Calls <see cref="NextInt32"/> exactly once, so it makes exactly one range request whatever the
+    /// outcome, including the certain outcomes 0 and <paramref name="denominator"/>. That one request may
+    /// consume several 32-bit outputs through rejection sampling, but the number consumed depends only on
+    /// the generator state and <paramref name="denominator"/>, never on the returned value, so the stream
+    /// position after the call is outcome-independent.
     /// </remarks>
     public bool NextBool(int numerator, int denominator)
     {

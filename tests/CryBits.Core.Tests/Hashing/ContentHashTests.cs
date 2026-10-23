@@ -34,6 +34,28 @@ public sealed class ContentHashTests
         Assert.Equal(HelloWorldSha256, ContentHash.FromUtf8("hello world").ToHex());
     }
 
+    [Theory]
+    [InlineData(55, "1deace58c745f3ecadde68a5923f494c3703fa73f0306483ccb898a5826e8d70")]
+    [InlineData(56, "06dbe23685750e4d3881ded95047abaf93fa8f9c5d3501dc57c717a72ff1398e")]
+    [InlineData(64, "dfa798724b1a8014994f363e5da7474ed26ce3757fb29e07aa47ad5a9352d37b")]
+    [InlineData(65, "dd2eab5a5507d7717c63ce953d9ac61752c21e664425ad1227054722a0d97f69")]
+    public void From_Sha256PaddingBoundaries_MatchTheReferenceDigest(int length, string expected)
+    {
+        // 55 bytes is the largest single-block message, 56 forces a second padding block, and 64/65
+        // straddle the block size, so the wrapping around SHA-256 is pinned at both edges.
+        var data = new byte[length];
+        for (var i = 0; i < data.Length; i++)
+        {
+            data[i] = (byte)(((i * 7) + 3) % 251);
+        }
+
+        var hash = ContentHash.From(data);
+
+        Assert.Equal(expected, hash.ToHex());
+        Assert.Equal(hash, ContentHash.Parse(expected));
+        Assert.NotEqual(ContentHash.Empty, hash);
+    }
+
     [Fact]
     public void FromUtf8_MatchesTheUtf8Bytes()
     {
@@ -160,6 +182,19 @@ public sealed class ContentHashTests
         var hash = ContentHash.FromUtf8("value");
 
         Assert.NotEqual(hash, ContentHash.Combine(hash, hash));
+    }
+
+    [Fact]
+    public void Combine_OfTwoEmptyHashes_IsTheSha256OfSixtyFourZeroBytes()
+    {
+        // The empty identity is all zeros, so combining two of them hashes a 64-byte zero buffer
+        // rather than short-circuiting to Empty.
+        var combined = ContentHash.Combine(ContentHash.Empty, ContentHash.Empty);
+
+        Assert.Equal(
+            "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+            combined.ToHex());
+        Assert.NotEqual(ContentHash.Empty, combined);
     }
 
     [Fact]

@@ -18,6 +18,14 @@ namespace CryBits.Core.Hashing;
 /// different endianness. Values are mixed with 64-bit unsigned arithmetic only.
 /// </para>
 /// <para>
+/// The hasher is a raw byte stream with no field boundaries. <see cref="Append(string)"/> appends the
+/// UTF-8 bytes alone, so concatenation is ambiguous: appending <c>"ab"</c> then <c>"c"</c> produces the
+/// same value as appending <c>"a"</c> then <c>"bc"</c>. A caller that hashes variable-length strings
+/// next to other fields must frame them; use <see cref="AppendLengthPrefixed"/> for state fields, or
+/// <see cref="AppendTag"/> where a fixed discriminator is enough. The raw overload is kept unchanged so
+/// existing digests stay valid.
+/// </para>
+/// <para>
 /// This is a fingerprint for desync detection, not a cryptographic digest. Use
 /// <see cref="ContentHash"/> when identity must be collision-resistant.
 /// </para>
@@ -147,6 +155,56 @@ public struct StateHasher
 
         Append(Encoding.UTF8.GetBytes(value));
     }
+
+    /// <summary>Appends the UTF-8 encoding of a string framed by its byte length.</summary>
+    /// <param name="value">The string to append. Must not be <see langword="null"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// <para>
+    /// The byte length is appended first as a little-endian <see cref="uint"/>, then the UTF-8 bytes,
+    /// so two adjacent length-prefixed strings can always be told apart. Use this overload for
+    /// variable-length state fields such as names, chat text, and asset paths.
+    /// </para>
+    /// <para>
+    /// An empty string appends a single zero length word and never appends nothing. A
+    /// <see langword="null"/> string is rejected rather than silently encoded as empty, so callers
+    /// cannot mistake one for the other. Invalid UTF-16 is replaced with U+FFFD exactly as
+    /// <see cref="Encoding.UTF8"/> does.
+    /// </para>
+    /// </remarks>
+    public void AppendLengthPrefixed(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (value.Length == 0)
+        {
+            Append(0u);
+            return;
+        }
+
+        if (value.Length <= 256)
+        {
+            Span<byte> buffer = stackalloc byte[1024];
+            var written = Encoding.UTF8.GetBytes(value, buffer);
+            Append((uint)written);
+            Append(buffer[..written]);
+            return;
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(value);
+        Append((uint)bytes.Length);
+        Append(bytes);
+    }
+
+    /// <summary>Appends a 32-bit domain tag in little-endian order.</summary>
+    /// <param name="tag">The tag, typically a stream id or a field discriminator.</param>
+    /// <remarks>
+    /// A tag keeps two otherwise identical field sequences apart, for example the same entity state
+    /// hashed for a different <see cref="CryBits.Core.Determinism.RandomStream"/>. It appends exactly
+    /// the four little-endian bytes of <see cref="Append(uint)"/>; the separate name records the intent
+    /// at the call site so unframed field sequences are easy to spot in review.
+    /// </remarks>
+    public void AppendTag(uint tag) => Append(tag);
 
     /// <summary>Resets the hasher to its initial state.</summary>
     public void Reset()
