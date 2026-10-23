@@ -256,14 +256,15 @@ public sealed record CharacterRecord(
     {
         ArgumentNullException.ThrowIfNull(state);
 
-        var document = lastSeenAt is null ? state : state with { LastSeenAt = lastSeenAt.Value };
+        var effectiveLastSeenAt = lastSeenAt ?? state.LastSeenAt;
+        var document = state with { LastSeenAt = effectiveLastSeenAt };
 
         return this with
         {
             State = document,
             ContentRevision = contentRevision,
             UpdatedAt = updatedAt,
-            LastSeenAt = lastSeenAt,
+            LastSeenAt = effectiveLastSeenAt,
         };
     }
 
@@ -271,7 +272,8 @@ public sealed record CharacterRecord(
     /// <param name="party">The authoritative party, or <see langword="null"/> when the character has none.</param>
     /// <returns><see langword="true"/> when <see cref="CharacterState.PartyId"/> agrees with the party.</returns>
     /// <remarks>Membership itself is authoritative on <see cref="PartyRecord"/>, never on the document.</remarks>
-    public bool IsPartyConsistentWith(PartyRecord? party) => State.PartyId == party?.Id;
+    public bool IsPartyConsistentWith(PartyRecord? party) =>
+        State.PartyId == party?.Id && (party is null || party.IsMember(Id));
 
     /// <summary>Reconciles the document party reference with the authoritative party record.</summary>
     /// <param name="party">The authoritative party, or <see langword="null"/> when the character has none.</param>
@@ -282,6 +284,13 @@ public sealed record CharacterRecord(
     /// </remarks>
     public CharacterRecord WithParty(PartyRecord? party)
     {
+        if (party is not null && !party.IsMember(Id))
+        {
+            throw new ArgumentException(
+                "The character must be a member of the party it references.",
+                nameof(party));
+        }
+
         var partyId = party?.Id;
         return State.PartyId == partyId
             ? this

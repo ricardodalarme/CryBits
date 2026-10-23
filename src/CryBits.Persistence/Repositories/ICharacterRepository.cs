@@ -26,7 +26,7 @@ namespace CryBits.Persistence.Repositories;
 ///   <item><description><c>persistence.not_found</c>: read, update, or delete of a missing character.</description></item>
 ///   <item><description><c>persistence.conflict</c>: the stored version differs from <c>expectedVersion</c>.</description></item>
 ///   <item><description><c>persistence.duplicate</c>: create or rename collides on the normalized name.</description></item>
-///   <item><description><c>persistence.invalid_state</c>: negative or inconsistent expected/record version, or a row/document mismatch that reached storage.</description></item>
+///   <item><description><c>persistence.invalid_state</c>: negative or inconsistent expected/record version, or a row/document mismatch (the provider maps record construction failure to this code).</description></item>
 ///   <item><description><c>persistence.unavailable</c>: storage cannot be reached.</description></item>
 ///   <item><description><see cref="OperationCanceledException"/>: the supplied token is cancelled before the call completes.</description></item>
 /// </list>
