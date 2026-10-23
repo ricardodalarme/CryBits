@@ -1,0 +1,231 @@
+using System.Xml.Linq;
+
+namespace CryBits.Tests.Architecture;
+
+/// <summary>
+/// Enforces the target project graph, legacy isolation, forbidden dependencies,
+/// and shared build settings. The rules are intentionally explicit: adding a new
+/// target project requires registering its allowed edges here.
+/// </summary>
+public sealed class ArchitectureRules
+{
+    private static readonly IReadOnlyDictionary<string, string[]> AllowedReferences =
+        new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["CryBits.Core"] = [],
+            ["CryBits.Content"] = ["CryBits.Core"],
+            ["CryBits.Content.Format"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Content.Compiler"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format"],
+            ["CryBits.Content.Workspace"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler"],
+            ["CryBits.Content.Store"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format"],
+            ["CryBits.Content.Service.Contracts"] = [],
+            ["CryBits.Content.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Workspace", "CryBits.Content.Service.Contracts"],
+            ["CryBits.Content.Service"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Workspace", "CryBits.Content.Store", "CryBits.Content.Service.Contracts"],
+            ["CryBits.Content.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Store"],
+            ["CryBits.Protocol"] = ["CryBits.Core"],
+            ["CryBits.Net"] = ["CryBits.Core"],
+            ["CryBits.Simulation.Contracts"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Simulation.Movement"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts"],
+            ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement"],
+            ["CryBits.Simulation.Harness"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Simulation"],
+            ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Persistence.EntityFrameworkCore"] = ["CryBits.Core", "CryBits.Content", "CryBits.Persistence"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Store", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation", "CryBits.Persistence"],
+            ["CryBits.Server.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Store", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence", "CryBits.Persistence.EntityFrameworkCore", "CryBits.Server"],
+            ["CryBits.Server.Host"] = ["CryBits.Server.Composition"],
+            ["CryBits.Presentation"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Client.Runtime"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Presentation", "CryBits.Audio", "CryBits.Input"],
+            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation"],
+            ["CryBits.Rendering.MonoGame"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation", "CryBits.Rendering"],
+            ["CryBits.Rendering.Skia"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation", "CryBits.Rendering"],
+            ["CryBits.Audio"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Audio.MonoGame"] = ["CryBits.Core", "CryBits.Content", "CryBits.Audio"],
+            ["CryBits.Input"] = ["CryBits.Core"],
+            ["CryBits.UI"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Client.UI"] = ["CryBits.Core", "CryBits.Content", "CryBits.Client.Runtime", "CryBits.Presentation", "CryBits.UI"],
+            ["CryBits.Client.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Protocol", "CryBits.Net", "CryBits.Client.Runtime", "CryBits.Client.UI", "CryBits.UI", "CryBits.Presentation", "CryBits.Rendering", "CryBits.Rendering.MonoGame", "CryBits.Audio", "CryBits.Audio.MonoGame", "CryBits.Input"],
+            ["CryBits.Client.Host"] = ["CryBits.Client.Composition"],
+            ["CryBits.Offline.Host"] = ["CryBits.Client.Composition", "CryBits.Server.Composition"],
+            ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Content.Client", "CryBits.Content.Compiler", "CryBits.UI", "CryBits.Rendering", "CryBits.Rendering.Skia", "CryBits.Simulation.Harness"],
+        };
+
+    private static readonly string[] ForbiddenPackages =
+        ["SFML", "Iguina", "MemoryPack", "linq2db", "LiteNetLib"];
+
+    private static readonly string[] ForbiddenSourceTokens =
+        ["using SFML", "using Iguina", "MemoryPackable", "using LinqToDB", "using LiteNetLib"];
+
+    [Fact]
+    public void TargetProjects_HaveRegisteredAndAllowedReferences()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in TargetProjects(root))
+        {
+            var name = Path.GetFileNameWithoutExtension(project);
+            if (!AllowedReferences.TryGetValue(name, out var allowed))
+            {
+                failures.Add($"{name}: project is not registered in AllowedReferences.");
+                continue;
+            }
+
+            foreach (var reference in ProjectReferences(project))
+            {
+                var referenceName = Path.GetFileNameWithoutExtension(reference);
+                if (referenceName.StartsWith("CryBits.Legacy", StringComparison.Ordinal))
+                {
+                    failures.Add($"{name}: must not reference legacy project {referenceName}.");
+                }
+                else if (!allowed.Contains(referenceName, StringComparer.Ordinal))
+                {
+                    failures.Add($"{name}: reference to {referenceName} is not allowed by the layer graph.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void TargetProjects_DoNotUseForbiddenPackages()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in TargetProjects(root))
+        {
+            var name = Path.GetFileNameWithoutExtension(project);
+            foreach (var package in PackageReferences(project))
+            {
+                if (ForbiddenPackages.Any(forbidden => package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
+                {
+                    failures.Add($"{name}: forbidden package {package}.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void TargetSources_DoNotContainForbiddenStackTokens()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in TargetProjects(root))
+        {
+            var directory = Path.GetDirectoryName(project)!;
+            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
+                    file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var text = File.ReadAllText(file);
+                foreach (var token in ForbiddenSourceTokens)
+                {
+                    if (text.Contains(token, StringComparison.Ordinal))
+                    {
+                        failures.Add($"{Path.GetRelativePath(root, file)}: forbidden token '{token}'.");
+                    }
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void TargetProjects_DoNotUseInternalsVisibleTo()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in TargetProjects(root))
+        {
+            var text = File.ReadAllText(project);
+            if (text.Contains("InternalsVisibleTo", StringComparison.Ordinal))
+            {
+                failures.Add($"{Path.GetRelativePath(root, project)}: product assemblies must not use InternalsVisibleTo.");
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void TargetProjects_ImportStrictBuildSettings()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in TargetProjects(root))
+        {
+            var text = File.ReadAllText(project);
+            if (!text.Contains("eng/Engine.Build.props", StringComparison.Ordinal) &&
+                !text.Contains("eng\\Engine.Build.props", StringComparison.Ordinal))
+            {
+                failures.Add($"{Path.GetRelativePath(root, project)}: must import eng/Engine.Build.props.");
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void EveryTargetProject_IsInTheSolution()
+    {
+        var root = FindRepositoryRoot();
+        var solution = XDocument.Load(Path.Combine(root, "CryBits.slnx"));
+        var solutionPaths = solution.Descendants("Project")
+            .Select(element => element.Attribute("Path")?.Value)
+            .Where(path => path is not null)
+            .Select(path => Path.GetFullPath(Path.Combine(root, path!)))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var failures = TargetProjects(root)
+            .Where(project => !solutionPaths.Contains(project))
+            .Select(project => $"{Path.GetRelativePath(root, project)} is not in CryBits.slnx.")
+            .ToList();
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    private static string[] TargetProjects(string root) =>
+        Directory.EnumerateFiles(Path.Combine(root, "src"), "CryBits.*.csproj", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}legacy{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToArray();
+
+    private static string[] ProjectReferences(string project) =>
+        XDocument.Load(project).Descendants("ProjectReference")
+            .Select(element => element.Attribute("Include")?.Value)
+            .Where(value => value is not null)
+            .Select(value => Path.GetFileName(value!))
+            .ToArray();
+
+    private static string[] PackageReferences(string project) =>
+        XDocument.Load(project).Descendants("PackageReference")
+            .Select(element => element.Attribute("Include")?.Value)
+            .Where(value => value is not null)
+            .ToArray()!;
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "CryBits.slnx")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate the repository root (CryBits.slnx).");
+    }
+}
