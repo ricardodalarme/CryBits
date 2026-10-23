@@ -47,11 +47,11 @@
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
-| W3-B | `REVIEW` | W3-A | `feat/w3-b-commands-events`; 1202 tests; Oracle in flight. |
+| W3-B | `REVIEW` | W3-A | Oracle PASS WITH WARNINGS; structured command-validation hardening in flight. |
 | W3-C | `BLOCKED` | W3-B, W2-B | Movement kernel. |
 | W3-D | `BLOCKED` | W3-C | Pathfinding. |
 | W3-E | `BLOCKED` | W3-D | Movement tests. |
-| W4-A | `REVIEW` | W3-A | `feat/w4-a-ecs-core`; 1206 tests; Oracle in flight. |
+| W4-A | `REVIEW` | W3-A | Oracle FAIL; destroyed-slot/gateway hardening in flight. |
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
 | W4-D | `BLOCKED` | W4-C | Zones/spatial/journal. |
@@ -64,7 +64,7 @@
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
-| W5-B | `REVIEW` | W5-A | Oracle FAIL; combined schema/generator remediation in flight. |
+| W5-B | `REVIEW` | W5-A | Final generator hardening for duplicate wire ids and name gaps in flight. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
 | W5-E | `IN_PROGRESS` | W1-B | Oracle FAIL; loopback window/reassembly remediation in flight. |
