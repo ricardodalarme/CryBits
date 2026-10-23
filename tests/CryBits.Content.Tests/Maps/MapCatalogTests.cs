@@ -77,4 +77,20 @@ public sealed class MapCatalogTests
         Assert.Throws<ArgumentNullException>(() => new MapCatalog(null!));
         Assert.Throws<ArgumentException>(() => new MapCatalog([null!]));
     }
+
+    /// <summary>The list view matches the span view and preserves identity order.</summary>
+    [Fact]
+    public void Items_matches_the_sorted_span()
+    {
+        var catalog = new MapCatalog(
+        [
+            MapTestData.CreateContent(MapTestData.OtherMapId),
+            MapTestData.CreateContent(MapTestData.MapId),
+        ]);
+
+        Assert.Equal(2, catalog.Items.Count);
+        Assert.Equal(catalog.All.ToArray(), catalog.Items);
+        Assert.Same(catalog.Get(MapTestData.MapId), catalog.Items[0]);
+        Assert.Same(catalog.Get(MapTestData.OtherMapId), catalog.Items[1]);
+    }
 }

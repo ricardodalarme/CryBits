@@ -81,6 +81,9 @@ public sealed class MapCatalog
     /// <summary>The maps in ascending identity order.</summary>
     public ReadOnlySpan<MapContent> All => _sorted;
 
+    /// <summary>The maps in ascending identity order, for consumers that prefer a list interface.</summary>
+    public IReadOnlyList<MapContent> Items => _sorted;
+
     /// <summary>Gets one map by identity.</summary>
     /// <param name="id">The map identity to look up.</param>
     /// <returns>The matching map.</returns>

@@ -77,6 +77,19 @@ public sealed class ChunkIndexTests
         Assert.Throws<ArgumentException>(() => new ChunkIndex(entries));
     }
 
+    /// <summary>Duplicate coordinates are rejected when their hashes disagree.</summary>
+    [Fact]
+    public void Duplicate_coordinates_with_different_hashes_are_rejected()
+    {
+        ChunkEntry[] entries =
+        [
+            new(new ChunkCoord(-4, 5), ContentHash.FromUtf8("first")),
+            new(new ChunkCoord(-4, 5), ContentHash.FromUtf8("second")),
+        ];
+
+        Assert.Throws<ArgumentException>(() => new ChunkIndex(entries));
+    }
+
     /// <summary>Distinct coordinates sharing an axis are not duplicates.</summary>
     [Fact]
     public void Coordinates_differing_on_one_axis_are_distinct()

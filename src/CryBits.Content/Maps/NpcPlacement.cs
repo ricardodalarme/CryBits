@@ -14,8 +14,10 @@ namespace CryBits.Content.Maps;
 /// the definition for this placement only. Placements never fork the NPC definition.
 /// </para>
 /// <para>
-/// The placement references the NPC definition by identity; resolving the reference and validating
-/// the range are content-validation concerns.
+/// The placement references the NPC definition by identity. <see cref="ResolveRespawnSeconds"/>
+/// requires the definition to carry the placement's <see cref="Npc"/> identity and throws when it does
+/// not, so a mismatched definition cannot silently supply another NPC's delay. Resolving the reference
+/// and validating the range are otherwise content-validation concerns.
 /// </para>
 /// </remarks>
 public sealed record NpcPlacement
@@ -71,9 +73,22 @@ public sealed record NpcPlacement
     /// <paramref name="definition"/>'s <see cref="NpcDefinition.RespawnSeconds"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="definition"/>'s identity differs from <see cref="Npc"/>. The placement and the
+    /// definition must describe the same NPC.
+    /// </exception>
     public int ResolveRespawnSeconds(NpcDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
+
+        if (definition.Id != Npc)
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"The NPC definition '{definition.Id.Value:D}' does not match the placement NPC '{Npc.Value:D}'."),
+                nameof(definition));
+        }
+
         return RespawnSeconds >= 0 ? RespawnSeconds : definition.RespawnSeconds;
     }
 }

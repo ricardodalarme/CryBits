@@ -2,6 +2,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Maps;
 
@@ -121,5 +122,79 @@ public sealed class MapDefinitionTests
     {
         Assert.Equal(ushort.MaxValue, MapDefinition.MaxAssetPaletteLength);
         Assert.Equal(65535, MapDefinition.MaxAssetPaletteLength);
+    }
+
+    /// <summary>A palette exactly at the limit is accepted and one entry beyond is rejected.</summary>
+    [Fact]
+    public void Palette_limit_is_enforced_at_the_boundary()
+    {
+        var atLimit = ImmutableArray.CreateRange(
+            Enumerable.Repeat(MapTestData.AssetId, MapDefinition.MaxAssetPaletteLength));
+        var definition = MapTestData.CreateDefinition() with { AssetPalette = atLimit };
+
+        Assert.Equal(MapDefinition.MaxAssetPaletteLength, definition.AssetPaletteLength);
+        Assert.True(definition.IsValidAssetIndex(MapDefinition.MaxAssetPaletteLength - 1));
+        Assert.False(definition.IsValidAssetIndex(MapDefinition.MaxAssetPaletteLength));
+
+        var beyondLimit = ImmutableArray.CreateRange(
+            Enumerable.Repeat(MapTestData.AssetId, MapDefinition.MaxAssetPaletteLength + 1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => CreateDefinitionWithPalette(beyondLimit));
+    }
+
+    /// <summary>Creates a definition with an explicit palette.</summary>
+    /// <param name="palette">The palette to assign.</param>
+    /// <returns>A definition carrying the palette.</returns>
+    private static MapDefinition CreateDefinitionWithPalette(ImmutableArray<AssetId> palette) =>
+        MapTestData.CreateDefinition() with { AssetPalette = palette };
+
+    /// <summary>A <c>with</c> expression that defaults a collection normalizes it to empty.</summary>
+    [Fact]
+    public void With_expressions_normalize_default_collections()
+    {
+        var definition = MapTestData.CreateDefinition() with
+        {
+            AssetPalette = default,
+            Chunks = null!,
+            Spawns = default,
+            Npcs = default,
+            Warps = default,
+        };
+
+        Assert.False(definition.AssetPalette.IsDefault);
+        Assert.Empty(definition.AssetPalette);
+        Assert.Equal(0, definition.AssetPaletteLength);
+        Assert.Same(ChunkIndex.Empty, definition.Chunks);
+        Assert.False(definition.Spawns.IsDefault);
+        Assert.Empty(definition.Spawns);
+        Assert.False(definition.Npcs.IsDefault);
+        Assert.Empty(definition.Npcs);
+        Assert.False(definition.Warps.IsDefault);
+        Assert.Empty(definition.Warps);
+    }
+
+    /// <summary>
+    /// Warps and spawns are the authored source of truth; the per-tile mirror is derived data.
+    /// </summary>
+    [Fact]
+    public void Authored_collections_are_the_canonical_source()
+    {
+        var definition = MapTestData.CreateDefinition();
+
+        Assert.Single(definition.Warps);
+        Assert.Single(definition.Spawns);
+        Assert.Single(definition.Npcs);
+
+        // Materializing the compiler mirror does not mutate or replace the authored collections.
+        var mirrored = new TileAttribute
+        {
+            Warp = definition.Warps[0].Target,
+            Spawn = definition.Spawns[0],
+        };
+
+        Assert.Equal(definition.Warps[0].Target, mirrored.Warp);
+        Assert.Equal<SpawnPoint?>(definition.Spawns[0], mirrored.Spawn);
+        Assert.Single(definition.Warps);
+        Assert.Single(definition.Spawns);
     }
 }

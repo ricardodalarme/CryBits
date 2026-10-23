@@ -107,4 +107,90 @@ public sealed class TileGeometryTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => TileGeometry.GlobalTile(new ChunkCoord(0, 0), 1024));
     }
+
+    /// <summary>Global coordinates convert back to their local index in positive and negative chunks.</summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(2, 3)]
+    [InlineData(-1, -1)]
+    [InlineData(-2, 3)]
+    [InlineData(7, -9)]
+    public void Global_tiles_round_trip_through_local_geometry(int chunkX, int chunkY)
+    {
+        var chunk = new ChunkCoord(chunkX, chunkY);
+
+        for (var localIndex = 0; localIndex < TileGeometry.TilesPerChunk; localIndex++)
+        {
+            var global = TileGeometry.GlobalTile(chunk, localIndex);
+
+            Assert.Equal(chunk, TileGeometry.ChunkOf(global));
+            Assert.Equal(localIndex, TileGeometry.LocalIndex(global));
+            Assert.Equal(TileGeometry.LocalX(localIndex), TileGeometry.LocalX(global));
+            Assert.Equal(TileGeometry.LocalY(localIndex), TileGeometry.LocalY(global));
+        }
+    }
+
+    /// <summary>Local coordinates of a global tile are always inside the chunk, including negative tiles.</summary>
+    [Theory]
+    [InlineData(-32, -32, 0, 0)]
+    [InlineData(-1, -1, 31, 31)]
+    [InlineData(-33, -32, 31, 0)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(31, 31, 31, 31)]
+    [InlineData(32, 0, 0, 0)]
+    public void Global_tiles_map_to_chunk_local_coordinates(int x, int y, int expectedX, int expectedY)
+    {
+        var position = new TilePosition(x, y);
+
+        Assert.Equal(expectedX, TileGeometry.LocalX(position));
+        Assert.Equal(expectedY, TileGeometry.LocalY(position));
+        Assert.Equal(TileGeometry.LocalIndex(expectedX, expectedY), TileGeometry.LocalIndex(position));
+        Assert.Equal(ChunkCoord.FromTile(position), TileGeometry.ChunkOf(position));
+    }
+
+    /// <summary>The coordinate overload agrees with the local-index overload.</summary>
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(31, 31, 1023)]
+    [InlineData(4, 9, 292)]
+    public void Global_tile_coordinate_overload_agrees(int localX, int localY, int expectedLocalIndex)
+    {
+        var chunk = new ChunkCoord(-3, 2);
+        var expected = TileGeometry.GlobalTile(chunk, expectedLocalIndex);
+
+        Assert.Equal(expected, TileGeometry.GlobalTile(chunk, localX, localY));
+        Assert.Equal(expectedLocalIndex, TileGeometry.LocalIndex(expected));
+    }
+
+    /// <summary>A chunk origin outside the int range overflows instead of wrapping.</summary>
+    [Fact]
+    public void Global_tile_overflow_is_an_error()
+    {
+        const int maxChunk = (int.MaxValue / TileGeometry.ChunkSizeInTiles) + 1;
+        const int minChunk = (int.MinValue / TileGeometry.ChunkSizeInTiles) - 1;
+
+        Assert.Throws<OverflowException>(
+            () => TileGeometry.GlobalTile(new ChunkCoord(maxChunk, 0), 0));
+        Assert.Throws<OverflowException>(
+            () => TileGeometry.GlobalTile(new ChunkCoord(0, maxChunk), 0));
+        Assert.Throws<OverflowException>(
+            () => TileGeometry.GlobalTile(new ChunkCoord(minChunk, 0), 0));
+        Assert.Throws<OverflowException>(
+            () => TileGeometry.GlobalTile(new ChunkCoord(0, minChunk), 0));
+    }
+
+    /// <summary>The extreme representable chunk still resolves without overflow.</summary>
+    [Fact]
+    public void Extreme_representable_chunk_resolves()
+    {
+        var maxChunk = int.MaxValue / TileGeometry.ChunkSizeInTiles;
+        var minChunk = int.MinValue / TileGeometry.ChunkSizeInTiles;
+
+        Assert.Equal(
+            new TilePosition((maxChunk * TileGeometry.ChunkSizeInTiles) + 31, 31),
+            TileGeometry.GlobalTile(new ChunkCoord(maxChunk, 0), TileGeometry.TilesPerChunk - 1));
+        Assert.Equal(
+            new TilePosition(int.MinValue, int.MinValue),
+            TileGeometry.GlobalTile(new ChunkCoord(minChunk, minChunk), 0));
+    }
 }

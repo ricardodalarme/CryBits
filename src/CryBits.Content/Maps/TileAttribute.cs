@@ -16,6 +16,13 @@ namespace CryBits.Content.Maps;
 /// <see cref="CollisionMask"/>; <see cref="Blocked"/> is the authoring marker that the compiler
 /// folds into that mask.
 /// </para>
+/// <para>
+/// <see cref="Warp"/> and <see cref="Spawn"/> are a per-tile mirror of the canonical authored
+/// <see cref="MapDefinition.Warps"/>, <see cref="MapDefinition.Spawns"/>, and
+/// <see cref="MapDefinition.Npcs"/> collections. The content compiler materializes the mirror from
+/// those arrays so runtime collision and spawn lookup can answer from a tile without scanning the
+/// definition; authoring tools edit the definition collections, never the mirror.
+/// </para>
 /// </remarks>
 public sealed record TileAttribute
 {

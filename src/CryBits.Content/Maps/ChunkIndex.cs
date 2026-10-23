@@ -13,8 +13,9 @@ namespace CryBits.Content.Maps;
 /// coordinates: one chunk coordinate identifies exactly one chunk.
 /// </para>
 /// <para>
-/// The index stores metadata only. Chunk payloads live in <see cref="MapContent"/>; a coordinate that
-/// is present here but absent there is an empty chunk and is simply not stored.
+/// The index stores metadata only. Chunk payloads live in <see cref="MapContent"/>. A publishable map
+/// pairs every entry with a payload whose hash matches and lists every payload, so an empty chunk is
+/// absent from both sides; <see cref="MapContent.ValidateManifest"/> enforces that bijection.
 /// </para>
 /// </remarks>
 public sealed class ChunkIndex

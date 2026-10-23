@@ -54,31 +54,42 @@ internal static class MapTestData
     /// <summary>Creates a chunk with empty layers, an empty mask, and optional attributes.</summary>
     /// <param name="coord">The chunk coordinate.</param>
     /// <param name="attributes">The sparse attributes, or <see langword="null"/> for none.</param>
+    /// <param name="hash">The content hash, or <see langword="null"/> for the coordinate-derived hash.</param>
     /// <returns>A chunk payload.</returns>
     public static MapChunk CreateChunk(
         ChunkCoord coord,
-        ImmutableDictionary<int, TileAttribute>? attributes = null) =>
+        ImmutableDictionary<int, TileAttribute>? attributes = null,
+        ContentHash? hash = null) =>
         new(
             coord,
             revision: 1,
-            ContentHash.FromUtf8(FormattableString.Invariant($"chunk-{coord.X}-{coord.Y}")),
+            hash ?? DefaultChunkHash(coord),
             TileLayer.Empty,
             TileLayer.Empty,
             CollisionMask.Empty,
             attributes);
 
+    /// <summary>Creates the coordinate-derived content hash used by <see cref="CreateChunk"/>.</summary>
+    /// <param name="coord">The chunk coordinate.</param>
+    /// <returns>A deterministic content hash.</returns>
+    public static ContentHash DefaultChunkHash(ChunkCoord coord) =>
+        ContentHash.FromUtf8(FormattableString.Invariant($"chunk-{coord.X}-{coord.Y}"));
+
     /// <summary>Creates published map content from chunk payloads.</summary>
     /// <param name="id">The map identity to use, or <see langword="null"/> for the default.</param>
     /// <param name="chunks">The chunk payloads to include.</param>
-    /// <returns>Published map content.</returns>
+    /// <returns>Published map content whose manifest is derived from the payloads.</returns>
     public static MapContent CreateContent(MapId? id = null, params MapChunk[] chunks)
     {
         var builder = ImmutableDictionary.CreateBuilder<ChunkCoord, MapChunk>();
+        var entries = new List<ChunkEntry>(chunks.Length);
         foreach (var chunk in chunks)
         {
             builder.Add(chunk.Coord, chunk);
+            entries.Add(new ChunkEntry(chunk.Coord, chunk.Hash));
         }
 
-        return new MapContent(CreateDefinition(id), builder.ToImmutable());
+        var definition = CreateDefinition(id) with { Chunks = new ChunkIndex(entries) };
+        return new MapContent(definition, builder.ToImmutable());
     }
 }

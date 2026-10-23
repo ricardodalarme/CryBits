@@ -87,4 +87,21 @@ public sealed class TileAttributeTests
         Assert.Equal(first, second);
         Assert.NotEqual(first, new TileAttribute { Blocked = true, Light = 3, Trigger = "a" });
     }
+
+    /// <summary>A default warp target is representable but is not an absence marker.</summary>
+    [Fact]
+    public void Default_warp_target_is_representable()
+    {
+        var target = default(WarpTarget);
+
+        Assert.Equal(MapId.Empty, target.Map);
+        Assert.Equal(TilePosition.Zero, target.Position);
+        Assert.Equal(Direction.None, target.Facing);
+
+        var attribute = new TileAttribute { Warp = target };
+
+        Assert.True(attribute.Warp.HasValue);
+        Assert.Equal(target, attribute.Warp!.Value);
+        Assert.False(attribute.IsEmpty);
+    }
 }

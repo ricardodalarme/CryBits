@@ -8,9 +8,11 @@ namespace CryBits.Content.Maps;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The mask is stored as 16 little-endian <see cref="ulong"/> words: tile local index <c>i</c> is
-/// bit <c>i % 64</c> of word <c>i / 64</c>, using the same row-major local index as
-/// <see cref="TileGeometry.LocalIndex"/>. A set bit means the tile blocks movement.
+/// The mask is stored as 16 <see cref="ulong"/> words in ascending local-index order: tile local index
+/// <c>i</c> is bit <c>i % 64</c> of word <c>i / 64</c>, counting bits from the least-significant bit,
+/// using the same row-major local index as <see cref="TileGeometry.LocalIndex(int, int)"/>. A set bit
+/// means the tile blocks movement. The value is an in-memory bit mask, not a byte-order-sensitive wire
+/// representation; a serializer that emits the words must fix its own endianness.
 /// </para>
 /// <para>
 /// Instances are immutable. <see cref="WithBlocked"/> returns a new mask and never mutates the
@@ -27,7 +29,7 @@ public sealed class CollisionMask
 
     private readonly ImmutableArray<ulong> _words;
 
-    /// <summary>Creates a collision mask from little-endian words.</summary>
+    /// <summary>Creates a collision mask from words in ascending local-index order.</summary>
     /// <param name="words">The words to copy. Must contain exactly <see cref="WordCount"/> entries.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="words"/> does not contain exactly <see cref="WordCount"/> entries.
@@ -96,14 +98,8 @@ public sealed class CollisionMask
             return this;
         }
 
-        var words = new ulong[WordCount];
-        for (var i = 0; i < WordCount; i++)
-        {
-            words[i] = _words[i];
-        }
-
-        words[wordIndex] = blocked ? current | bit : current & ~bit;
-        return new CollisionMask(ImmutableArray.CreateRange(words));
+        var updated = blocked ? current | bit : current & ~bit;
+        return new CollisionMask(_words.SetItem(wordIndex, updated));
     }
 
     /// <summary>Writes the mask words to a destination span.</summary>

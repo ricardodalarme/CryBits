@@ -16,12 +16,26 @@ namespace CryBits.Content.Maps;
 /// </para>
 /// <para>
 /// <see cref="AssetPalette"/> is map-scoped and shared by every chunk and both tile layers; every
-/// <see cref="TileLayer.AssetIndex"/> is an index into it. The palette is limited to
-/// <see cref="MaxAssetPaletteLength"/> entries because indices are <see cref="ushort"/> values.
+/// <see cref="TileLayer.AssetIndex"/> is an index into it. The initializer rejects a palette longer
+/// than <see cref="MaxAssetPaletteLength"/> entries, because indices are <see cref="ushort"/> values;
+/// W2-D validates that every authored index addresses the palette.
 /// </para>
 /// <para>
-/// The definition holds no mutable state and performs no I/O. Reference integrity, bounds coverage,
-/// and palette index validation are content-validation concerns, not construction guards.
+/// <see cref="Warps"/> and <see cref="Spawns"/> are the authored source of truth for map traversal and
+/// spawn sites. <see cref="TileAttribute.Warp"/> and <see cref="TileAttribute.Spawn"/> are a
+/// per-tile mirror that the content compiler materializes from these arrays for runtime
+/// <c>IMapCollision</c> and spawn lookup; the mirror is derived data and never the authoritative
+/// authored record.
+/// </para>
+/// <para>
+/// The definition is a <see langword="record"/>, so its compiler-generated equality compares the
+/// arrays by reference, not by content. Record equality is therefore not content equality: compare
+/// <see cref="MapChunk.Hash"/> or the bundle's content hash when deciding whether two snapshots are
+/// the same content.
+/// </para>
+/// <para>
+/// The definition holds no mutable state and performs no I/O. Reference integrity and bounds coverage
+/// are content-validation concerns, not construction guards.
 /// </para>
 /// </remarks>
 public sealed record MapDefinition
@@ -54,34 +68,68 @@ public sealed record MapDefinition
     /// The map-scoped asset palette. Every tile asset index in every chunk and layer indexes this
     /// array.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The palette contains more than <see cref="MaxAssetPaletteLength"/> entries.
+    /// </exception>
+    /// <remarks>
+    /// A <c>with { AssetPalette = default }</c> expression is normalized to an empty palette.
+    /// </remarks>
     public ImmutableArray<AssetId> AssetPalette
     {
         get => _assetPalette;
-        init => _assetPalette = ContentArrays.Normalize(value);
+        init
+        {
+            var palette = ContentArrays.Normalize(value);
+            if (palette.Length > MaxAssetPaletteLength)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(AssetPalette),
+                    palette.Length,
+                    FormattableString.Invariant(
+                        $"An asset palette cannot contain more than {MaxAssetPaletteLength} entries, but it contains {palette.Length}."));
+            }
+
+            _assetPalette = palette;
+        }
     }
 
-    /// <summary>The manifest of the chunks that belong to the map.</summary>
+    /// <summary>
+    /// The manifest of the chunks that belong to the map, in ascending coordinate order.
+    /// </summary>
+    /// <remarks>
+    /// A publishable map pairs every entry with a payload whose hash matches; see
+    /// <see cref="MapContent.ValidateManifest"/>. An empty chunk is absent from the manifest.
+    /// </remarks>
     public ChunkIndex Chunks
     {
         get => _chunks;
         init => _chunks = value ?? ChunkIndex.Empty;
     }
 
-    /// <summary>The named spawn points of the map.</summary>
+    /// <summary>The named spawn points of the map, the authored source of truth for spawn sites.</summary>
+    /// <remarks>
+    /// The per-tile <see cref="TileAttribute.Spawn"/> mirror is materialized by the compiler.
+    /// </remarks>
     public ImmutableArray<SpawnPoint> Spawns
     {
         get => _spawns;
         init => _spawns = ContentArrays.Normalize(value);
     }
 
-    /// <summary>The NPC placements of the map.</summary>
+    /// <summary>The NPC placements of the map, the authored source of truth for NPC spawns.</summary>
+    /// <remarks>
+    /// The per-tile <see cref="TileAttribute.Spawn"/> mirror is materialized by the compiler.
+    /// </remarks>
     public ImmutableArray<NpcPlacement> Npcs
     {
         get => _npcs;
         init => _npcs = ContentArrays.Normalize(value);
     }
 
-    /// <summary>The directed warp edges of the map.</summary>
+    /// <summary>The directed warp edges of the map, the authored source of truth for warps.</summary>
+    /// <remarks>
+    /// The per-tile <see cref="TileAttribute.Warp"/> mirror is materialized by the compiler.
+    /// </remarks>
     public ImmutableArray<WarpEdge> Warps
     {
         get => _warps;

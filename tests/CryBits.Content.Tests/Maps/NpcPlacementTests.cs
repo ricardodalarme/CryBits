@@ -1,5 +1,7 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Tests.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Tests.Maps;
@@ -63,6 +65,28 @@ public sealed class NpcPlacementTests
         var placement = new NpcPlacement(DefinitionTestData.NpcId, TilePosition.Zero);
 
         Assert.Throws<ArgumentNullException>(() => placement.ResolveRespawnSeconds(null!));
+    }
+
+    /// <summary>Resolving against a different NPC definition is rejected.</summary>
+    [Fact]
+    public void Resolve_rejects_a_definition_with_a_different_identity()
+    {
+        var otherId = new ContentId<NpcDefinition>(Guid.Parse("33333333-3333-3333-3333-333333333334"));
+        var placement = new NpcPlacement(DefinitionTestData.NpcId, new TilePosition(2, 3));
+        var definition = DefinitionTestData.CreateNpc(otherId);
+
+        var exception = Assert.Throws<ArgumentException>(() => placement.ResolveRespawnSeconds(definition));
+        Assert.Equal("definition", exception.ParamName);
+    }
+
+    /// <summary>Resolving still works when the override is explicit and the identities match.</summary>
+    [Fact]
+    public void Resolve_accepts_the_matching_definition()
+    {
+        var placement = new NpcPlacement(DefinitionTestData.NpcId, TilePosition.Zero, 12);
+        var definition = DefinitionTestData.CreateNpc();
+
+        Assert.Equal(12, placement.ResolveRespawnSeconds(definition));
     }
 
     /// <summary>Placements compare by value.</summary>

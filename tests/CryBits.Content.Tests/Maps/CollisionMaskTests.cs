@@ -154,4 +154,71 @@ public sealed class CollisionMaskTests
             Assert.Equal(0UL, word);
         }
     }
+
+    /// <summary>The word boundary between bits 63 and 64 addresses distinct tiles.</summary>
+    [Fact]
+    public void Word_boundary_bits_are_distinct()
+    {
+        // Local index 63 is (31, 1); local index 64 is (0, 2).
+        var mask = CollisionMask.Empty
+            .WithBlocked(31, 1, true)
+            .WithBlocked(0, 2, true);
+
+        Assert.Equal(2, mask.Count);
+        Assert.True(mask.IsBlocked(31, 1));
+        Assert.True(mask.IsBlocked(0, 2));
+
+        Span<ulong> words = stackalloc ulong[CollisionMask.WordCount];
+        mask.WriteTo(words);
+        Assert.Equal(1UL << 63, words[0]);
+        Assert.Equal(1UL, words[1]);
+    }
+
+    /// <summary>Clearing one bit leaves its neighbours in the same and adjacent words set.</summary>
+    [Fact]
+    public void Clearing_a_bit_preserves_its_neighbours()
+    {
+        // Indices 62, 63, 64, and 65 are (30, 1), (31, 1), (0, 2), and (1, 2).
+        var mask = CollisionMask.Empty
+            .WithBlocked(30, 1, true)
+            .WithBlocked(31, 1, true)
+            .WithBlocked(0, 2, true)
+            .WithBlocked(1, 2, true);
+
+        var cleared = mask.WithBlocked(31, 1, false);
+
+        Assert.Equal(3, cleared.Count);
+        Assert.False(cleared.IsBlocked(31, 1));
+        Assert.True(cleared.IsBlocked(30, 1));
+        Assert.True(cleared.IsBlocked(0, 2));
+        Assert.True(cleared.IsBlocked(1, 2));
+
+        Span<ulong> words = stackalloc ulong[CollisionMask.WordCount];
+        cleared.WriteTo(words);
+        Assert.Equal(1UL << 62, words[0]);
+        Assert.Equal(0b11UL, words[1]);
+
+        Assert.True(mask.IsBlocked(31, 1));
+    }
+
+    /// <summary>Writing into a longer span leaves the tail untouched.</summary>
+    [Fact]
+    public void Write_to_a_longer_span_leaves_the_tail_untouched()
+    {
+        var mask = CollisionMask.Empty.WithBlocked(0, 0, true);
+
+        var words = new ulong[CollisionMask.WordCount + 4];
+        for (var i = CollisionMask.WordCount; i < words.Length; i++)
+        {
+            words[i] = 0xDEAD_BEEF_0000_0000UL + (ulong)i;
+        }
+
+        mask.WriteTo(words);
+
+        Assert.Equal(1UL, words[0]);
+        for (var i = CollisionMask.WordCount; i < words.Length; i++)
+        {
+            Assert.Equal(0xDEAD_BEEF_0000_0000UL + (ulong)i, words[i]);
+        }
+    }
 }

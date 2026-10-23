@@ -14,6 +14,15 @@ namespace CryBits.Content.Maps;
 /// <para>
 /// All helpers are integer-only and mirror <see cref="ChunkCoord.FromTile"/> and
 /// <see cref="ChunkCoord.ToTileRect"/>, so negative chunk coordinates work without special cases.
+/// Global-to-local conversion floors negative tiles through <see cref="ChunkCoord.FromTile"/>;
+/// it never uses the remainder operator, which truncates toward zero.
+/// </para>
+/// <para>
+/// The conversions round-trip: for any chunk and local index,
+/// <c>ChunkOf(GlobalTile(chunk, index)) == chunk</c> and
+/// <c>LocalIndex(GlobalTile(chunk, index)) == index</c>. <see cref="GlobalTile(ChunkCoord, int)"/>
+/// is checked, so a chunk origin outside the <see cref="int"/> range is an
+/// <see cref="OverflowException"/> rather than a wrapped tile.
 /// </para>
 /// </remarks>
 public static class TileGeometry
@@ -65,6 +74,43 @@ public static class TileGeometry
     public static bool ChunkContains(ChunkCoord chunk, TilePosition position) =>
         ChunkCoord.FromTile(position) == chunk;
 
+    /// <summary>Gets the chunk that contains a global tile.</summary>
+    /// <param name="position">The global tile position.</param>
+    /// <returns>The containing chunk, computed with floor division for negative tiles.</returns>
+    public static ChunkCoord ChunkOf(TilePosition position) => ChunkCoord.FromTile(position);
+
+    /// <summary>Converts a global tile position to an index inside its chunk.</summary>
+    /// <param name="position">The global tile position.</param>
+    /// <returns>The row-major local tile index in the range 0 through 1023.</returns>
+    public static int LocalIndex(TilePosition position) =>
+        (LocalY(position) * ChunkSizeInTiles) + LocalX(position);
+
+    /// <summary>Gets the horizontal chunk-local coordinate of a global tile.</summary>
+    /// <param name="position">The global tile position.</param>
+    /// <returns>The horizontal coordinate in the range 0 through 31.</returns>
+    public static int LocalX(TilePosition position) =>
+        position.X - (ChunkCoord.FromTile(position).X * ChunkSizeInTiles);
+
+    /// <summary>Gets the vertical chunk-local coordinate of a global tile.</summary>
+    /// <param name="position">The global tile position.</param>
+    /// <returns>The vertical coordinate in the range 0 through 31.</returns>
+    public static int LocalY(TilePosition position) =>
+        position.Y - (ChunkCoord.FromTile(position).Y * ChunkSizeInTiles);
+
+    /// <summary>Converts chunk-local coordinates to a global tile position.</summary>
+    /// <param name="chunk">The chunk that owns the tile.</param>
+    /// <param name="localX">The horizontal tile index inside the chunk, from 0 through 31.</param>
+    /// <param name="localY">The vertical tile index inside the chunk, from 0 through 31.</param>
+    /// <returns>The global tile position.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="localX"/> or <paramref name="localY"/> is outside the chunk.
+    /// </exception>
+    /// <exception cref="OverflowException">
+    /// The global coordinate is outside the <see cref="int"/> range.
+    /// </exception>
+    public static TilePosition GlobalTile(ChunkCoord chunk, int localX, int localY) =>
+        GlobalTile(chunk, LocalIndex(localX, localY));
+
     /// <summary>Converts a chunk-local tile index to a global tile position.</summary>
     /// <param name="chunk">The chunk that owns the tile.</param>
     /// <param name="localIndex">The local tile index in the range 0 through 1023.</param>
@@ -73,6 +119,11 @@ public static class TileGeometry
     /// <exception cref="OverflowException">
     /// The global coordinate is outside the <see cref="int"/> range.
     /// </exception>
+    /// <remarks>
+    /// The result round-trips through <see cref="ChunkOf"/> and <see cref="LocalIndex(TilePosition)"/>.
+    /// The multiplication and addition are checked, so an extreme chunk index such as
+    /// <c>int.MaxValue / 32 + 1</c> throws instead of wrapping to a negative tile.
+    /// </remarks>
     public static TilePosition GlobalTile(ChunkCoord chunk, int localIndex)
     {
         var localX = LocalX(localIndex);
