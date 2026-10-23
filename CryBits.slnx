@@ -53,5 +53,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
     <Project Path="tests/CryBits.Tests.Architecture/CryBits.Tests.Architecture.csproj" />
+    <Project Path="tests/CryBits.Content.Tests/CryBits.Content.Tests.csproj" />
+    <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
   </Folder>
 </Solution>
