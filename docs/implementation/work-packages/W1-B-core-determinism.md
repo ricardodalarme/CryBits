@@ -30,7 +30,7 @@ larger generators.
 
 ### `DeterministicRandom`
 
-`readonly struct` implementing xoshiro256**:
+mutable `struct` with private state implementing xoshiro256** (see ADR-019; in-place advance is required):
 
 - `Create(ulong seed)` — fill four state words with SplitMix64.
 - `Fork(ulong streamId)` — derive an independent generator deterministically
@@ -41,6 +41,8 @@ larger generators.
 - `NextInt64(long minInclusive, long maxExclusive)` — unbiased, overflow-safe.
 - `NextBool(int numerator, int denominator)` — validate `0 <= numerator <= denominator`.
 - `Capture()` / `Restore(DeterministicRandomState)` for replay.
+- Passing the generator by `ref` or keeping it in a mutable local is the
+  supported usage; copies diverge independently.
 - `DeterministicRandomState` is a `readonly record struct` with four `ulong`
   words and no hidden mutable state.
 - No `System.Random`, no `Guid.NewGuid`, no hashing of objects.
@@ -140,8 +142,9 @@ Four `ulong` words:
 
 - `Error(string Code, string Message)`
 - `Result`: `IsSuccess`, `Error`, `Ok()`, `Fail(Error)`
-- `Result<T>`: `IsSuccess`, `Value`, `Error`, `Ok(T)`, `Fail(Error)`
-- Accessing `Value` on failure throws `InvalidOperationException`.
+- `Result<T>`: `IsSuccess`, `IsFailure`, `Value`, `Error`, `Ok(T)`, `Fail(Error)`
+- `default(Result)` and `default(Result<T>)` are failures (fail-closed).
+- Accessing `Value` on failure or `Error` on success throws `InvalidOperationException`.
 - No exceptions for expected control flow.
 
 ### `DiagnosticSeverity`, `Diagnostic`, `DiagnosticBag`

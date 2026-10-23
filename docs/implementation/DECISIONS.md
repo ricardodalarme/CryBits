@@ -234,3 +234,62 @@ driver uses a monotonic deadline with integer tick counts, never an accumulated
 | Package | Reviewer | Verdict | Notes |
 |---|---|---|---|
 | W1-A | `@oracle` | PASS WITH WARNINGS | No blockers. Hardening pass queued for rect-edge overflow, invariant `ToString`, ID creation docs, `TickContext` validation, and edge-case tests. |
+
+## ADR-019 — Deterministic RNG is a mutable struct
+
+**Status:** accepted · 2026-10-23
+
+`SplitMix64` and `DeterministicRandom` are mutable `struct`s with private state.
+The spec's `readonly struct` wording was a placeholder; in-place advance is
+required by the `Next*` contract and `Capture`/`Restore` replay. Value
+semantics are intentional: a copy diverges independently. Callers must pass the
+generator by `ref` or keep it in a mutable local; never store it in a `readonly`
+field or a by-value property when advance is expected.
+
+`Fork` folds the 256-bit parent state into a 64-bit fingerprint; it is a
+deterministic stream splitter for gameplay, not a cryptographic separator.
+
+## ADR-020 — `Result` is fail-closed
+
+**Status:** accepted · 2026-10-23
+
+`default(Result)` and `default(Result<T>)` are failures. `Value` on a failure and
+`Error` on a success throw `InvalidOperationException`. `IsFailure` complements
+`IsSuccess`. Zero-initialized state must never read as success.
+
+## ADR-021 — `StateHasher.Append(string)` is raw; frame fields explicitly
+
+**Status:** accepted · 2026-10-23
+
+`Append(string)` appends raw UTF-8 with no length prefix, so concatenation is
+ambiguous (`"ab"+"c"` equals `"a"+"bc"`). This is deliberate for byte-stream
+compatibility. State fields that could be concatenated must use
+`AppendLengthPrefixed(string)` or `AppendTag(uint)` before the value. The raw
+behavior is locked by a test so it is not "fixed" accidentally.
+
+## ADR-022 — Fixed strings are inline, rune-safe, and copyable
+
+**Status:** accepted · 2026-10-23
+
+`FixedString32/64/256` are inline UTF-8 value types with stable sizes (33/65/258
+bytes). Truncation never splits a multi-byte sequence. `AsSpan()` is valid only
+for the lifetime of the value; use `CopyTo`/`TryCopyTo` when the bytes must
+outlive a by-value property access. They are safe in unmanaged components.
+
+## ADR-023 — SparseSet dense order is not canonical
+
+**Status:** accepted · 2026-10-23
+
+`SparseSet<T>` dense order is deterministic only for a given mutation history.
+It is not canonical across save/load or storage reconstruction. Do not hash
+dense order directly; iterate ascending entity indices or sort by `EntityKey`
+for canonical state hashing.
+
+## ADR-024 — Frozen hash and RNG vectors are replay contracts
+
+**Status:** accepted · 2026-10-23
+
+The SplitMix64, xoshiro256**, xxHash64, StateHasher, DeterministicSeed, and
+SHA-256 goldens are permanent replay contracts. A behavior change requires an
+explicit versioning decision and a new contract; never regenerate expected
+values to make a failing test pass.
