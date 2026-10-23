@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -50,7 +51,8 @@ public sealed class IdentityValidationTests
 
     /// <summary>An enum field holding an undefined value is rejected.</summary>
     [Fact]
-    public void Undefined_enum_value_is_reported()    {
+    public void Undefined_enum_value_is_reported()
+    {
         var item = ValidationTestData.CreateItem() with { Kind = (ItemKind)99 };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
@@ -111,5 +113,64 @@ public sealed class IdentityValidationTests
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
 
         ValidationAssertions.AssertContains(report, ValidationCodes.UndefinedEnum);
+    }
+
+    /// <summary>An undefined attribute modifier kind is rejected.</summary>
+    [Fact]
+    public void Undefined_attribute_kind_is_reported()
+    {
+        var item = ValidationTestData.CreateItem() with
+        {
+            Modifiers = [new AttributeModifier((AttributeKind)99, 1)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.UndefinedEnum,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
+    /// <summary>An undefined potion vital kind is rejected.</summary>
+    [Fact]
+    public void Undefined_vital_kind_is_reported()
+    {
+        var item = ValidationTestData.CreateItem() with
+        {
+            PotionEffects = [new PotionEffect((VitalKind)99, 10, 0)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.UndefinedEnum,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
+    /// <summary>An undefined warp target facing is rejected.</summary>
+    [Fact]
+    public void Undefined_warp_facing_is_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with
+        {
+            Warps =
+            [
+                new WarpEdge(
+                    new TilePosition(12, 12),
+                    new WarpTarget(ValidationTestData.SecondMapId, new TilePosition(1, 1), (CryBits.Core.Math.Direction)99)),
+            ],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.UndefinedEnum,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/warp/12,12"));
     }
 }

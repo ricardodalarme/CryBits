@@ -9,9 +9,10 @@ namespace CryBits.Content.Validation;
 /// </summary>
 /// <remarks>
 /// A map with no usable bounds cannot be checked further, so it reports
-/// <see cref="ValidationCodes.EmptyBounds"/> and skips the remaining spatial rules. Every other map is
-/// checked against its own bounds and against the collision mask of the chunk that holds a tile, when
-/// that chunk is present.
+/// <see cref="ValidationCodes.EmptyBounds"/> and skips the remaining spatial rules. Bounds whose
+/// exclusive edge leaves the 32-bit tile range report <see cref="ValidationCodes.InvalidBounds"/>
+/// instead of silently disabling the chunk-bounds check. Every other map is checked against its own
+/// bounds and against the collision mask of the chunk that holds a tile, when that chunk is present.
 /// </remarks>
 internal static class SpatialRules
 {
@@ -37,19 +38,38 @@ internal static class SpatialRules
             return;
         }
 
+        var source = ValidationSources.Definition("class", definition.Id.Value);
+
         if (!map.Definition.Bounds.Contains(definition.StartPosition))
         {
             context.Error(
                 ValidationCodes.OutOfBounds,
                 FormattableString.Invariant(
                     $"The class start tile {definition.StartPosition} is outside the bounds of its starting map."),
-                ValidationSources.Definition("class", definition.Id.Value));
+                source);
+            return;
+        }
+
+        if (IsBlocked(map, definition.StartPosition))
+        {
+            context.Error(
+                ValidationCodes.BlockedTile,
+                FormattableString.Invariant(
+                    $"The class start tile {definition.StartPosition} is blocked on its starting map."),
+                source);
         }
     }
 
     private static void ValidateMap(ValidationContext context, MapContent map)
     {
         var definition = map.Definition;
+        var source = ValidationSources.Map(definition.Id);
+
+        if (!map.TryValidateManifest(out var manifestError))
+        {
+            context.Error(ValidationCodes.InvalidManifest, manifestError, source);
+        }
+
         var bounds = definition.Bounds;
 
         if (bounds.IsEmpty)
@@ -58,17 +78,27 @@ internal static class SpatialRules
                 ValidationCodes.EmptyBounds,
                 FormattableString.Invariant(
                     $"The map bounds must have a positive width and height, but they are {bounds.Width}x{bounds.Height}."),
-                ValidationSources.Map(definition.Id));
+                source);
             return;
         }
 
         var hasChunkRange = TryGetChunkRange(bounds, out var minChunk, out var maxChunk);
+
+        if (!hasChunkRange)
+        {
+            context.Error(
+                ValidationCodes.InvalidBounds,
+                FormattableString.Invariant(
+                    $"The map bounds {bounds.X},{bounds.Y} {bounds.Width}x{bounds.Height} extend past the 32-bit chunk grid, so the chunk bounds cannot be checked."),
+                source);
+        }
 
         ValidateChunks(context, map, hasChunkRange, minChunk, maxChunk);
         ValidateSpawns(context, map);
         ValidateNpcPlacements(context, map);
         ValidateWarps(context, map);
         ValidateAttributes(context, map);
+        ValidateMirrors(context, map);
     }
 
     private static void ValidateChunks(
@@ -88,7 +118,7 @@ internal static class SpatialRules
             }
         }
 
-        foreach (var coord in GetSortedChunkCoordinates(map))
+        foreach (var coord in MapIteration.SortedChunkCoordinates(map))
         {
             if (seen.Add(coord))
             {
@@ -217,7 +247,7 @@ internal static class SpatialRules
     {
         var mapId = map.Definition.Id;
 
-        foreach (var coord in GetSortedChunkCoordinates(map))
+        foreach (var coord in MapIteration.SortedChunkCoordinates(map))
         {
             var chunk = map.Chunks[coord];
             foreach (var pair in chunk.SortedAttributes)
@@ -247,6 +277,171 @@ internal static class SpatialRules
                             $"The attribute spawn mirror points at {spawn.Position} but the tile it is authored on is {tile}."),
                         source);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Compares the per-tile spawn and warp mirrors with the authored definition collections.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="TileAttribute.Spawn"/> and <see cref="TileAttribute.Warp"/> are derived data that the
+    /// content compiler materializes from <see cref="MapDefinition.Spawns"/>,
+    /// <see cref="MapDefinition.Npcs"/>, and <see cref="MapDefinition.Warps"/>. The authored arrays
+    /// stay authoritative, so a mirror that names no authored record and an authored record that has
+    /// no mirror are both reported as <see cref="ValidationCodes.InvalidAttribute"/>.
+    /// </para>
+    /// <para>
+    /// An absent chunk payload cannot carry a mirror, so an authored record in an absent chunk is
+    /// skipped rather than reported; the authored collection is still the source of truth there.
+    /// </para>
+    /// </remarks>
+    private static void ValidateMirrors(ValidationContext context, MapContent map)
+    {
+        var definition = map.Definition;
+
+        var spawnsByTile = new Dictionary<TilePosition, List<SpawnPoint>>();
+        foreach (var spawn in definition.Spawns)
+        {
+            if (!spawnsByTile.TryGetValue(spawn.Position, out var list))
+            {
+                list = [];
+                spawnsByTile.Add(spawn.Position, list);
+            }
+
+            list.Add(spawn);
+        }
+
+        var npcTiles = new HashSet<TilePosition>();
+        foreach (var placement in definition.Npcs)
+        {
+            npcTiles.Add(placement.Position);
+        }
+
+        var warpsByTile = new Dictionary<TilePosition, WarpTarget>();
+        foreach (var warp in definition.Warps)
+        {
+            warpsByTile[warp.From] = warp.Target;
+        }
+
+        ValidateMirrorAttributes(context, map, spawnsByTile, npcTiles, warpsByTile);
+        ValidateAuthoredMirrors(context, map);
+    }
+
+    private static void ValidateMirrorAttributes(
+        ValidationContext context,
+        MapContent map,
+        Dictionary<TilePosition, List<SpawnPoint>> spawnsByTile,
+        HashSet<TilePosition> npcTiles,
+        Dictionary<TilePosition, WarpTarget> warpsByTile)
+    {
+        foreach (var coord in MapIteration.SortedChunkCoordinates(map))
+        {
+            var chunk = map.Chunks[coord];
+            var source = ValidationSources.Chunk(map.Definition.Id, coord);
+
+            foreach (var pair in chunk.SortedAttributes)
+            {
+                if ((uint)pair.Key >= TileGeometry.TilesPerChunk
+                    || !TryGetGlobalTile(coord, pair.Key, out var tile))
+                {
+                    continue;
+                }
+
+                if (pair.Value.Spawn is { } spawn && spawn.Position == tile)
+                {
+                    if (spawn.Kind == SpawnKind.Npc)
+                    {
+                        if (!npcTiles.Contains(tile))
+                        {
+                            context.Error(
+                                ValidationCodes.InvalidAttribute,
+                                FormattableString.Invariant(
+                                    $"The spawn mirror at {tile} names no authored NPC placement."),
+                                source);
+                        }
+                    }
+                    else if (!spawnsByTile.TryGetValue(tile, out var authored) || !authored.Contains(spawn))
+                    {
+                        context.Error(
+                            ValidationCodes.InvalidAttribute,
+                            FormattableString.Invariant(
+                                $"The spawn mirror at {tile} does not match any authored spawn point."),
+                            source);
+                    }
+                }
+
+                if (pair.Value.Warp is { } warp
+                    && (!warpsByTile.TryGetValue(tile, out var target) || target != warp))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidAttribute,
+                        FormattableString.Invariant(
+                            $"The warp mirror at {tile} does not match any authored warp edge."),
+                        source);
+                }
+            }
+        }
+    }
+
+    private static void ValidateAuthoredMirrors(ValidationContext context, MapContent map)
+    {
+        var definition = map.Definition;
+
+        foreach (var spawn in definition.Spawns)
+        {
+            if (!map.TryGetChunk(ChunkCoord.FromTile(spawn.Position), out var chunk))
+            {
+                continue;
+            }
+
+            if (!chunk.TryGetAttribute(TileGeometry.LocalIndex(spawn.Position), out var attribute)
+                || attribute.Spawn != spawn)
+            {
+                context.Error(
+                    ValidationCodes.InvalidAttribute,
+                    FormattableString.Invariant(
+                        $"The authored spawn point {spawn.Id} at {spawn.Position} has no matching tile attribute spawn mirror."),
+                    ValidationSources.Spawn(definition.Id, spawn.Id));
+            }
+        }
+
+        foreach (var placement in definition.Npcs)
+        {
+            if (!map.TryGetChunk(ChunkCoord.FromTile(placement.Position), out var chunk))
+            {
+                continue;
+            }
+
+            if (!chunk.TryGetAttribute(TileGeometry.LocalIndex(placement.Position), out var attribute)
+                || attribute.Spawn is not { } mirror
+                || mirror.Kind != SpawnKind.Npc
+                || mirror.Position != placement.Position)
+            {
+                context.Error(
+                    ValidationCodes.InvalidAttribute,
+                    FormattableString.Invariant(
+                        $"The authored NPC placement at {placement.Position} has no matching tile attribute spawn mirror."),
+                    ValidationSources.NpcPlacement(definition.Id, placement.Position));
+            }
+        }
+
+        foreach (var warp in definition.Warps)
+        {
+            if (!map.TryGetChunk(ChunkCoord.FromTile(warp.From), out var chunk))
+            {
+                continue;
+            }
+
+            if (!chunk.TryGetAttribute(TileGeometry.LocalIndex(warp.From), out var attribute)
+                || attribute.Warp != warp.Target)
+            {
+                context.Error(
+                    ValidationCodes.InvalidAttribute,
+                    FormattableString.Invariant(
+                        $"The authored warp from {warp.From} has no matching tile attribute warp mirror."),
+                    ValidationSources.Warp(definition.Id, warp.From));
             }
         }
     }
@@ -297,22 +492,6 @@ internal static class SpatialRules
         min = ChunkCoord.FromTile(new TilePosition(bounds.X, bounds.Y));
         max = ChunkCoord.FromTile(new TilePosition((int)rightEdge, (int)bottomEdge));
         return true;
-    }
-
-    /// <summary>Returns the payload coordinates of a map in deterministic ascending order.</summary>
-    private static List<ChunkCoord> GetSortedChunkCoordinates(MapContent map)
-    {
-        var coords = new List<ChunkCoord>(map.Chunks.Count);
-        foreach (var pair in map.Chunks)
-        {
-            coords.Add(pair.Key);
-        }
-
-        coords.Sort(static (left, right) => left.X != right.X
-            ? left.X.CompareTo(right.X)
-            : left.Y.CompareTo(right.Y));
-
-        return coords;
     }
 
     /// <summary>Converts a chunk-local index to its global tile without overflowing.</summary>

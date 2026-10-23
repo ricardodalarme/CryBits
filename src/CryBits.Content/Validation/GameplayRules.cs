@@ -10,6 +10,14 @@ namespace CryBits.Content.Validation;
 /// These rules encode the balance invariants a definition can hold without any cross-catalog lookup.
 /// Reference existence is reported by <see cref="ReferenceRules"/>; this group only judges the values
 /// once the reference resolves.
+/// <para>
+/// Zero versus positive follows whether zero has a meaningful reading. Zero is accepted where it
+/// means "absent" or "off": aggro range, respawn delay, loot chance, regeneration amounts and
+/// interval, critical chance, attack cooldown, experience growth, and stat points per level. A value
+/// must be positive where zero would make the mechanic unusable: walk speed, diagonal costs, base
+/// experience, attack range, and max level. Damage and defense scale only need to be non-negative
+/// because zero is a valid "no bonus" tuning.
+/// </para>
 /// </remarks>
 internal static class GameplayRules
 {

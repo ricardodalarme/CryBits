@@ -256,4 +256,19 @@ public sealed class ValidationReportTests
         Assert.False(snapshot.Localization.HasKey(ValidationTestData.ItemNameKey));
         Assert.Equal(1, snapshot.Definitions.Items.Count);
     }
+
+    /// <summary>The report exposes its diagnostics through a read-only list.</summary>
+    [Fact]
+    public void Diagnostics_collection_is_read_only()
+    {
+        var report = ContentValidator.Validate(
+            ValidationTestData.CreateSnapshot(
+                items: [ValidationTestData.CreateItem() with { Icon = ValidationTestData.UnknownAssetId }]));
+
+        var diagnostics = Assert.IsAssignableFrom<IList<Diagnostic>>(report.Diagnostics);
+
+        Assert.True(diagnostics.IsReadOnly);
+        Assert.Throws<NotSupportedException>(
+            () => diagnostics.Add(new Diagnostic("content.test", DiagnosticSeverity.Error, "message")));
+    }
 }

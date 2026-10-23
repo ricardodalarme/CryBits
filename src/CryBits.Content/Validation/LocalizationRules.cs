@@ -14,7 +14,9 @@ namespace CryBits.Content.Validation;
 /// </para>
 /// <para>
 /// An empty or whitespace translation is a warning, not an error: the key exists and the content can
-/// still be published, but the rendered text is blank.
+/// still be validated, but the rendered text is blank. Whether a warning blocks publishing is the
+/// W2-H publish policy's decision; this validator only records the defect and never decides
+/// publishability from a warning.
 /// </para>
 /// </remarks>
 internal static class LocalizationRules

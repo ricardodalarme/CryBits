@@ -159,20 +159,20 @@ internal static class ValidationTestData
 
     /// <summary>Creates a valid class definition.</summary>
     /// <returns>A class that resolves every reference.</returns>
-    public static ClassDefinition CreateClass() =>        new()
-        {
-            Id = ClassId,
-            Name = ClassNameKey,
-            Description = ClassDescriptionKey,
-            Sprite = SpriteAssetId,
-            AllowedGenders = Gender.Unisex,
-            BaseStats = new StatBlock(5, 4, 3, 2, 1),
-            BaseVitals = new Vitals(100, 50, 100, 50),
-            StartingItems = [new ItemStackDefinition(ItemId, 3)],
-            StartMap = FirstMapId,
-            StartPosition = new TilePosition(10, 10),
-            StartDirection = Direction.Down,
-        };
+    public static ClassDefinition CreateClass() => new()
+    {
+        Id = ClassId,
+        Name = ClassNameKey,
+        Description = ClassDescriptionKey,
+        Sprite = SpriteAssetId,
+        AllowedGenders = Gender.Unisex,
+        BaseStats = new StatBlock(5, 4, 3, 2, 1),
+        BaseVitals = new Vitals(100, 50, 100, 50),
+        StartingItems = [new ItemStackDefinition(ItemId, 3)],
+        StartMap = FirstMapId,
+        StartPosition = new TilePosition(10, 10),
+        StartDirection = Direction.Down,
+    };
 
     /// <summary>Creates a valid item definition.</summary>
     /// <returns>An item that resolves its icon.</returns>
@@ -323,19 +323,25 @@ internal static class ValidationTestData
     /// <param name="definition">The definition to publish, or <see langword="null"/> for the fixture one.</param>
     /// <param name="chunks">The payloads, or <see langword="null"/> for the fixture chunk.</param>
     /// <returns>Published map content whose manifest matches the payloads.</returns>
-    public static MapContent CreateFirstMap(MapDefinition? definition = null, IEnumerable<MapChunk>? chunks = null) =>
-        CreateContent(
-            definition ?? CreateFirstDefinition(),
-            chunks ?? [CreateChunk(new ChunkCoord(0, 0), [FirstMapBlockedTile])]);
+    public static MapContent CreateFirstMap(MapDefinition? definition = null, IEnumerable<MapChunk>? chunks = null)
+    {
+        var resolved = definition ?? CreateFirstDefinition();
+        return CreateContent(
+            resolved,
+            chunks ?? [CreateChunkForDefinition(resolved, new ChunkCoord(0, 0), [FirstMapBlockedTile])]);
+    }
 
     /// <summary>Creates the second fixture map with its single blocked chunk.</summary>
     /// <param name="definition">The definition to publish, or <see langword="null"/> for the fixture one.</param>
     /// <param name="chunks">The payloads, or <see langword="null"/> for the fixture chunk.</param>
     /// <returns>Published map content whose manifest matches the payloads.</returns>
-    public static MapContent CreateSecondMap(MapDefinition? definition = null, IEnumerable<MapChunk>? chunks = null) =>
-        CreateContent(
-            definition ?? CreateSecondDefinition(),
-            chunks ?? [CreateChunk(new ChunkCoord(0, 0), [SecondMapBlockedTile])]);
+    public static MapContent CreateSecondMap(MapDefinition? definition = null, IEnumerable<MapChunk>? chunks = null)
+    {
+        var resolved = definition ?? CreateSecondDefinition();
+        return CreateContent(
+            resolved,
+            chunks ?? [CreateChunkForDefinition(resolved, new ChunkCoord(0, 0), [SecondMapBlockedTile])]);
+    }
 
     /// <summary>Publishes map content and derives the manifest from the payloads.</summary>
     /// <param name="definition">The map definition.</param>
@@ -354,15 +360,65 @@ internal static class ValidationTestData
         return new MapContent(definition with { Chunks = new ChunkIndex(entries) }, payloads.ToImmutable());
     }
 
+    /// <summary>Creates a chunk payload with the mirror attributes of a definition's authored records.</summary>
+    /// <param name="definition">The definition that owns the authored spawns, NPC placements, and warps.</param>
+    /// <param name="coord">The chunk coordinate.</param>
+    /// <param name="blockedTiles">The global tiles to block in the collision mask.</param>
+    /// <param name="ground">The ground layer, or <see langword="null"/> for an empty layer.</param>
+    /// <param name="fringe">The fringe layer, or <see langword="null"/> for an empty layer.</param>
+    /// <returns>A chunk payload whose attributes mirror the records that fall inside the chunk.</returns>
+    public static MapChunk CreateChunkForDefinition(
+        MapDefinition definition,
+        ChunkCoord coord,
+        IEnumerable<TilePosition>? blockedTiles = null,
+        TileLayer? ground = null,
+        TileLayer? fringe = null)
+    {
+        var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+
+        foreach (var spawn in definition.Spawns)
+        {
+            AddMirror(attributes, coord, spawn.Position, current => current with { Spawn = spawn });
+        }
+
+        foreach (var placement in definition.Npcs)
+        {
+            AddMirror(
+                attributes,
+                coord,
+                placement.Position,
+                current => current with
+                {
+                    Spawn = new SpawnPoint(0, placement.Position, Direction.Down, SpawnKind.Npc),
+                });
+        }
+
+        foreach (var warp in definition.Warps)
+        {
+            AddMirror(attributes, coord, warp.From, current => current with { Warp = warp.Target });
+        }
+
+        return CreateChunk(
+            coord,
+            blockedTiles,
+            attributes.Count == 0 ? null : attributes.ToImmutable(),
+            ground,
+            fringe);
+    }
+
     /// <summary>Creates a chunk payload with optional blocked tiles and attributes.</summary>
     /// <param name="coord">The chunk coordinate.</param>
     /// <param name="blockedTiles">The global tiles to block in the collision mask.</param>
     /// <param name="attributes">The sparse attributes, or <see langword="null"/> for none.</param>
+    /// <param name="ground">The ground layer, or <see langword="null"/> for an empty layer.</param>
+    /// <param name="fringe">The fringe layer, or <see langword="null"/> for an empty layer.</param>
     /// <returns>A chunk payload.</returns>
     public static MapChunk CreateChunk(
         ChunkCoord coord,
         IEnumerable<TilePosition>? blockedTiles = null,
-        ImmutableDictionary<int, TileAttribute>? attributes = null)
+        ImmutableDictionary<int, TileAttribute>? attributes = null,
+        TileLayer? ground = null,
+        TileLayer? fringe = null)
     {
         var collision = CollisionMask.Empty;
         var count = 0;
@@ -384,10 +440,53 @@ internal static class ValidationTestData
             coord,
             revision: 1,
             hash,
-            TileLayer.Empty,
-            TileLayer.Empty,
+            ground ?? TileLayer.Empty,
+            fringe ?? TileLayer.Empty,
             collision,
             attributes);
+    }
+
+    /// <summary>Creates a complete tile layer whose every tile carries the same asset index and flags.</summary>
+    /// <param name="assetIndex">The palette index stored in every tile.</param>
+    /// <param name="flags">The flags stored in every tile.</param>
+    /// <returns>A complete 32×32 tile layer.</returns>
+    public static TileLayer CreateLayer(ushort assetIndex, TileFlags flags = TileFlags.None)
+    {
+        var indices = ImmutableArray.CreateBuilder<ushort>(TileLayer.Length);
+        var sourceX = ImmutableArray.CreateBuilder<byte>(TileLayer.Length);
+        var sourceY = ImmutableArray.CreateBuilder<byte>(TileLayer.Length);
+        var tileFlags = ImmutableArray.CreateBuilder<TileFlags>(TileLayer.Length);
+
+        for (var i = 0; i < TileLayer.Length; i++)
+        {
+            indices.Add(assetIndex);
+            sourceX.Add(0);
+            sourceY.Add(0);
+            tileFlags.Add(flags);
+        }
+
+        return new TileLayer(
+            indices.MoveToImmutable(),
+            sourceX.MoveToImmutable(),
+            sourceY.MoveToImmutable(),
+            tileFlags.MoveToImmutable());
+    }
+
+    /// <summary>Adds or merges one mirror attribute when the position belongs to the chunk.</summary>
+    private static void AddMirror(
+        ImmutableDictionary<int, TileAttribute>.Builder attributes,
+        ChunkCoord coord,
+        TilePosition position,
+        Func<TileAttribute, TileAttribute> merge)
+    {
+        if (ChunkCoord.FromTile(position) != coord)
+        {
+            return;
+        }
+
+        var localIndex = TileGeometry.LocalIndex(position);
+        var current = attributes.TryGetValue(localIndex, out var attribute) ? attribute : TileAttribute.Empty;
+        attributes[localIndex] = merge(current);
     }
 
     /// <summary>Creates the fallback locale entries every fixture key resolves from.</summary>

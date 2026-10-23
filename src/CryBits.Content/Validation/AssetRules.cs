@@ -1,5 +1,9 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Validation;
 
@@ -9,7 +13,8 @@ namespace CryBits.Content.Validation;
 /// <remarks>
 /// <see cref="AssetDescriptor"/> already rejects most malformed input at construction. Validation
 /// re-checks the metadata at the snapshot boundary and adds the rules a descriptor cannot enforce on
-/// its own, such as requiring positive dimensions for every visual asset kind.
+/// its own, such as requiring positive dimensions for every visual asset kind and requiring an
+/// animation asset or an animated tile to resolve frames (ADR-027).
 /// </remarks>
 internal static class AssetRules
 {
@@ -22,11 +27,24 @@ internal static class AssetRules
             ValidateDescriptor(context, asset);
             ValidateFrames(context, asset);
         }
+
+        foreach (var map in context.Maps.All)
+        {
+            ValidateAnimatedTiles(context, map);
+        }
     }
 
     private static void ValidateDescriptor(ValidationContext context, AssetDescriptor asset)
     {
         var source = ValidationSources.Asset(asset.Id);
+
+        if (!Enum.IsDefined(asset.Kind))
+        {
+            context.Error(
+                ValidationCodes.UndefinedEnum,
+                FormattableString.Invariant($"The asset kind value '{asset.Kind}' is not defined by its enum."),
+                source);
+        }
 
         if (asset.ContentHash == ContentHash.Empty)
         {
@@ -73,12 +91,20 @@ internal static class AssetRules
 
     private static void ValidateFrames(ValidationContext context, AssetDescriptor asset)
     {
+        var source = ValidationSources.Asset(asset.Id);
+
+        if (asset.Kind == AssetKind.Animation && asset.Frames.Length == 0)
+        {
+            context.Error(
+                ValidationCodes.AnimatedWithoutFrames,
+                "An Animation asset must declare at least one animation frame.",
+                source);
+        }
+
         if (asset.Frames.Length == 0)
         {
             return;
         }
-
-        var source = ValidationSources.Asset(asset.Id);
 
         if (asset.Width <= 0 || asset.Height <= 0)
         {
@@ -129,6 +155,61 @@ internal static class AssetRules
                         $"The animation frame {frame.X},{frame.Y},{frame.Width}x{frame.Height} does not fit inside the {asset.Width}x{asset.Height} sheet."),
                     source);
             }
+        }
+    }
+
+    /// <summary>Validates that every tile flagged animated resolves an asset that declares frames.</summary>
+    /// <remarks>
+    /// An out-of-range palette index and a missing palette asset are reported by
+    /// <see cref="ReferenceRules"/>; this rule only judges assets that resolve, so one defect yields
+    /// one diagnostic.
+    /// </remarks>
+    private static void ValidateAnimatedTiles(ValidationContext context, MapContent map)
+    {
+        var palette = map.Definition.AssetPalette;
+
+        foreach (var coord in MapIteration.SortedChunkCoordinates(map))
+        {
+            var chunk = map.Chunks[coord];
+            ValidateAnimatedLayer(context, map, coord, chunk.Ground, palette);
+            ValidateAnimatedLayer(context, map, coord, chunk.Fringe, palette);
+        }
+    }
+
+    private static void ValidateAnimatedLayer(
+        ValidationContext context,
+        MapContent map,
+        ChunkCoord coord,
+        TileLayer layer,
+        ImmutableArray<AssetId> palette)
+    {
+        if (layer.IsEmpty)
+        {
+            return;
+        }
+
+        var reported = new HashSet<ushort>();
+        for (var i = 0; i < layer.AssetIndex.Length; i++)
+        {
+            if ((layer.Flags[i] & TileFlags.Animated) == 0)
+            {
+                continue;
+            }
+
+            var index = layer.AssetIndex[i];
+            if (!map.Definition.IsValidAssetIndex(index)
+                || !context.Assets.TryGet(palette[index], out var asset)
+                || asset.Frames.Length > 0
+                || !reported.Add(index))
+            {
+                continue;
+            }
+
+            context.Error(
+                ValidationCodes.AnimatedWithoutFrames,
+                FormattableString.Invariant(
+                    $"The animated tile references the asset '{palette[index].Value:D}', which declares no animation frames."),
+                ValidationSources.Chunk(map.Definition.Id, coord));
         }
     }
 

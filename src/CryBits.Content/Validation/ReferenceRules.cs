@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Validation;
 
@@ -148,6 +149,8 @@ internal static class ReferenceRules
         var definition = map.Definition;
         var source = ValidationSources.Map(definition.Id);
 
+        ValidateChunkLayers(context, map);
+
         foreach (var asset in definition.AssetPalette)
         {
             ValidateAsset(context, asset, source, "asset palette entry");
@@ -185,6 +188,55 @@ internal static class ReferenceRules
                         $"The warp destination map '{warp.Target.Map.Value:D}' does not exist in the map catalog."),
                     ValidationSources.Warp(definition.Id, warp.From));
             }
+        }
+    }
+
+    /// <summary>Validates every tile asset index against the map's map-scoped palette.</summary>
+    /// <remarks>
+    /// An index addresses the palette, not the asset catalog directly (ADR-025). Empty layers carry
+    /// no tiles and are skipped. Each distinct out-of-range index is reported once per layer, so a
+    /// uniformly broken layer produces one pointer instead of 1024 identical diagnostics.
+    /// </remarks>
+    private static void ValidateChunkLayers(ValidationContext context, MapContent map)
+    {
+        var paletteLength = map.Definition.AssetPaletteLength;
+
+        foreach (var coord in MapIteration.SortedChunkCoordinates(map))
+        {
+            var chunk = map.Chunks[coord];
+            ValidateLayer(context, map, coord, chunk.Ground, "ground", paletteLength);
+            ValidateLayer(context, map, coord, chunk.Fringe, "fringe", paletteLength);
+        }
+    }
+
+    private static void ValidateLayer(
+        ValidationContext context,
+        MapContent map,
+        ChunkCoord coord,
+        TileLayer layer,
+        string layerName,
+        int paletteLength)
+    {
+        if (layer.IsEmpty)
+        {
+            return;
+        }
+
+        var source = ValidationSources.Chunk(map.Definition.Id, coord);
+        var reported = new HashSet<ushort>();
+
+        foreach (var index in layer.AssetIndex)
+        {
+            if (map.Definition.IsValidAssetIndex(index) || !reported.Add(index))
+            {
+                continue;
+            }
+
+            context.Error(
+                ValidationCodes.InvalidPaletteIndex,
+                FormattableString.Invariant(
+                    $"The {layerName} layer asset index {index} is outside the {paletteLength}-entry map asset palette."),
+                source);
         }
     }
 

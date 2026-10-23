@@ -137,4 +137,106 @@ public sealed class ReferenceValidationTests
             DiagnosticSeverity.Error,
             FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"));
     }
+
+    /// <summary>A tile index equal to the palette length is outside the palette.</summary>
+    [Fact]
+    public void Palette_index_equal_to_the_palette_length_is_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition();
+        var layer = ValidationTestData.CreateLayer((ushort)definition.AssetPaletteLength);
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidPaletteIndex,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"));
+    }
+
+    /// <summary>A populated layer on a map with an empty palette reports its first index.</summary>
+    [Fact]
+    public void Empty_palette_with_a_populated_layer_is_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with { AssetPalette = [] };
+        var layer = ValidationTestData.CreateLayer(0);
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.InvalidPaletteIndex, DiagnosticSeverity.Error);
+    }
+
+    /// <summary>The final palette entry is a valid index.</summary>
+    [Fact]
+    public void Last_valid_palette_index_is_accepted()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with
+        {
+            AssetPalette = [ValidationTestData.TilesetTextureAssetId, ValidationTestData.IconAssetId],
+        };
+
+        var layer = ValidationTestData.CreateLayer(1);
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
+
+        ValidationAssertions.AssertDoesNotContain(report, ValidationCodes.InvalidPaletteIndex);
+    }
+
+    /// <summary>Repeated invalid indices in one layer collapse into a single diagnostic.</summary>
+    [Fact]
+    public void Duplicate_palette_indices_in_one_layer_are_reported_once()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition();
+        var layer = ValidationTestData.CreateLayer(7);
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
+
+        var count = report.Diagnostics.Count(
+            diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
+        Assert.Equal(1, count);
+    }
+
+    /// <summary>Palette diagnostics are ordered by their chunk source.</summary>
+    [Fact]
+    public void Palette_diagnostics_are_ordered_by_chunk_source()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition();
+        var layer = ValidationTestData.CreateLayer(7);
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(1, 0), ground: layer),
+            ValidationTestData.CreateChunkForDefinition(definition, new ChunkCoord(0, 0), ground: layer),
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition, chunks));
+
+        var sources = report.Diagnostics
+            .Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex)
+            .Select(diagnostic => diagnostic.Source)
+            .ToList();
+
+        Assert.Equal(
+            [
+                FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"),
+                FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/1,0"),
+            ],
+            sources);
+        ValidationAssertions.AssertCanonicalOrder(report.Diagnostics);
+    }
 }

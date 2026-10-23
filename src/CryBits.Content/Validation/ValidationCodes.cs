@@ -11,8 +11,9 @@ namespace CryBits.Content.Validation;
 /// </para>
 /// <para>
 /// Areas group the rules that produce them: <c>identity</c> for schema and identity invariants,
-/// <c>reference</c> for cross-catalog references, <c>spatial</c> for map geometry, <c>gameplay</c>
-/// for balance limits, <c>asset</c> for asset metadata, and <c>localization</c> for text keys.
+/// <c>reference</c> for cross-catalog references, <c>map</c> for map manifest consistency,
+/// <c>spatial</c> for map geometry, <c>gameplay</c> for balance limits, <c>asset</c> for asset
+/// metadata, and <c>localization</c> for text keys.
 /// </para>
 /// </remarks>
 public static class ValidationCodes
@@ -56,8 +57,17 @@ public static class ValidationCodes
     /// <summary>An asset reference does not exist in the asset catalog.</summary>
     public const string MissingAsset = "content.reference.missing-asset";
 
+    /// <summary>A tile layer asset index does not address the map's asset palette.</summary>
+    public const string InvalidPaletteIndex = "content.reference.invalid-palette-index";
+
+    /// <summary>A map chunk manifest and its chunk payloads disagree.</summary>
+    public const string InvalidManifest = "content.map.invalid-manifest";
+
     /// <summary>A map has no usable tile bounds.</summary>
     public const string EmptyBounds = "content.spatial.empty-bounds";
+
+    /// <summary>A map bounds rectangle cannot be represented on the 32-bit chunk grid.</summary>
+    public const string InvalidBounds = "content.spatial.invalid-bounds";
 
     /// <summary>A spawn, NPC placement, warp source, or warp destination is outside the map bounds.</summary>
     public const string OutOfBounds = "content.spatial.out-of-bounds";
@@ -94,6 +104,9 @@ public static class ValidationCodes
 
     /// <summary>An animation frame cannot be placed on its asset.</summary>
     public const string InvalidFrame = "content.asset.invalid-frame";
+
+    /// <summary>An animated asset, or a tile marked animated, has no animation frames.</summary>
+    public const string AnimatedWithoutFrames = "content.asset.animated-without-frames";
 
     /// <summary>A localization key referenced by content is missing from the fallback locale.</summary>
     public const string MissingKey = "content.localization.missing-key";
