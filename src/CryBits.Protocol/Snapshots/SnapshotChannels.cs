@@ -18,6 +18,13 @@ namespace CryBits.Protocol.Snapshots;
 /// <see cref="MessageChannel.Control"/>. A response may carry a full zone
 /// snapshot and therefore falls back to <see cref="MessageChannel.Bulk"/>.
 /// </para>
+/// <para>
+/// Known limitation for W7-F: ids 9 and 10 are reserved here but are not declared
+/// by <c>protocol/*.cbs</c> yet, so <see cref="MessageChannels.TryGet"/> rejects
+/// them and <c>FrameCodec</c> cannot carry a
+/// keyframe message. The fallbacks keep this package testable in the meantime;
+/// W7-F must add the schema declarations before keyframes travel on a real frame.
+/// </para>
 /// </remarks>
 public static class SnapshotChannels
 {

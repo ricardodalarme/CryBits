@@ -10,11 +10,16 @@ namespace CryBits.Protocol.Snapshots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The wire layout is little-endian and starts with a fixed
-/// <see cref="HeaderSize"/>-byte header, followed by the alias table, the spawn
-/// section, the update section, and the despawn section. Each section starts
-/// with a <c>u16</c> count. Every record uses a fixed prefix followed by its
-/// component set.
+/// The wire layout is little-endian and starts with the fixed
+/// <see cref="HeaderSize"/>-byte header fields (server tick through flags),
+/// immediately followed by the <c>u16</c> alias count, the alias entries, the
+/// <c>u16</c> spawn count and spawn records, the <c>u16</c> update count and
+/// update records, and finally the <c>u16</c> despawn count and despawn records.
+/// The four section counts are part of the header prefix, so the encoded size is
+/// <see cref="HeaderSize"/> plus four <c>u16</c> counts plus the records. Every
+/// record uses a fixed prefix followed by its component set. An alias appears in
+/// at most one of the spawn, update, and despawn sections: a snapshot that spawns
+/// and also updates or despawns the same alias is ambiguous and rejected.
 /// </para>
 /// <para>
 /// A component set is a sequence of <c>u16 componentId, u16 length, bytes</c>
@@ -25,6 +30,20 @@ namespace CryBits.Protocol.Snapshots;
 /// never seen are rejected when a <see cref="SnapshotAliasTable"/> is supplied.
 /// </para>
 /// <para>
+/// Decoding is side-effect free: it validates against a supplied
+/// <see cref="SnapshotAliasTable"/> but never mutates it, because a decoded
+/// snapshot may still be superseded or rejected by
+/// <see cref="SnapshotBaselineTracker"/>. The caller commits the replica alias
+/// table with <see cref="SnapshotAliasTable.Apply(in SnapshotReadResult)"/> only
+/// after the snapshot is applied, which removes despawned aliases and keeps the
+/// table from growing without bound.
+/// </para>
+/// <para>
+/// This codec only frames the opaque component bodies. The inventory changed-field
+/// mask and every component-body payload format are owned by W7-F and W4-H; the
+/// protocol layer treats a body as bytes and never interprets it.
+/// </para>
+/// <para>
 /// Decoding never throws for malformed input: every failure becomes a
 /// <see cref="SnapshotReadResult"/> with a <see cref="SnapshotError"/>. Encoding
 /// throws <see cref="ArgumentException"/> for an inconsistent caller-supplied
@@ -33,7 +52,14 @@ namespace CryBits.Protocol.Snapshots;
 /// </remarks>
 public static class SnapshotCodec
 {
-    /// <summary>Size of the fixed snapshot header in bytes.</summary>
+    /// <summary>
+    /// Size of the fixed snapshot header fields in bytes: <c>u64 server_tick,
+    /// u32 snapshot_seq, u32 baseline_seq, u32 ack_input_seq, uuid zone_id,
+    /// u8 flags</c>. The prefix emitted before the alias entries is 39 bytes: these
+    /// fields plus the <c>u16</c> alias count. The full header prefix is
+    /// <see cref="HeaderSize"/> + <c>4 * sizeof(ushort)</c> (45) bytes because the
+    /// spawn, update, and despawn section counts follow the alias entries.
+    /// </summary>
     public const int HeaderSize = 37;
 
     /// <summary>Largest snapshot payload the codec accepts (1 MiB).</summary>
@@ -44,6 +70,7 @@ public static class SnapshotCodec
     private const int UpdatePrefixSize = 14;
     private const int DespawnEntrySize = 4;
     private const int ComponentEntryHeaderSize = 4;
+    private const int SectionCountSize = sizeof(ushort);
 
     private const SnapshotFlags KnownFlags =
         SnapshotFlags.Keyframe | SnapshotFlags.Fragment | SnapshotFlags.HasSocial;
@@ -97,7 +124,7 @@ public static class SnapshotCodec
 
         var aliases = new Dictionary<uint, EntityKey>(spawns.Length);
         var seen = new HashSet<uint>(spawns.Length);
-        long total = HeaderSize + (3 * sizeof(ushort));
+        long total = HeaderSize + (4 * SectionCountSize);
 
         for (int i = 0; i < spawns.Length; i++)
         {
@@ -116,13 +143,6 @@ public static class SnapshotCodec
             {
                 throw new ArgumentException(
                     "Alias " + spawn.Id + " appears in more than one spawn.",
-                    nameof(spawns));
-            }
-
-            if (aliases.TryGetValue(spawn.Id.Value, out EntityKey existing) && existing != spawn.Key)
-            {
-                throw new ArgumentException(
-                    "Alias " + spawn.Id + " is bound to two different entity keys.",
                     nameof(spawns));
             }
 
@@ -153,6 +173,13 @@ public static class SnapshotCodec
                 throw new ArgumentException("An update cannot use the none alias.", nameof(updates));
             }
 
+            if (aliases.ContainsKey(update.Id.Value))
+            {
+                throw new ArgumentException(
+                    "Alias " + update.Id + " appears in both the spawn and update sections.",
+                    nameof(updates));
+            }
+
             if (!seen.Add(update.Id.Value))
             {
                 throw new ArgumentException(
@@ -161,10 +188,10 @@ public static class SnapshotCodec
             }
 
             ulong knownMask = ScanComponentsForWrite(update.Components.Span, options, nameof(updates));
-            if ((knownMask & ~update.ComponentMask) != 0)
+            if (knownMask != update.ComponentMask)
             {
                 throw new ArgumentException(
-                    "Alias " + update.Id + " carries a component its changed mask does not declare.",
+                    "Alias " + update.Id + " carries a changed-component mask that does not match its component set.",
                     nameof(updates));
             }
 
@@ -179,6 +206,13 @@ public static class SnapshotCodec
             if (despawn.Id.IsNone)
             {
                 throw new ArgumentException("A despawn cannot use the none alias.", nameof(despawns));
+            }
+
+            if (aliases.ContainsKey(despawn.Id.Value))
+            {
+                throw new ArgumentException(
+                    "Alias " + despawn.Id + " appears in both the spawn and despawn sections.",
+                    nameof(despawns));
             }
 
             if (!seen.Add(despawn.Id.Value))
@@ -200,12 +234,20 @@ public static class SnapshotCodec
                 nameof(spawns));
         }
 
-        Span<byte> destination = writer.GetSpan((int)total);
+        int requested = checked((int)total);
+        Span<byte> destination = writer.GetSpan(requested);
         int offset = WriteHeader(destination, header, aliases.Count);
         offset = WriteAliases(destination, offset, aliases);
         offset = WriteSpawns(destination, offset, spawns);
         offset = WriteUpdates(destination, offset, updates);
         offset = WriteDespawns(destination, offset, despawns);
+        if (offset != requested)
+        {
+            throw new InvalidOperationException(
+                "The snapshot encoder wrote " + offset.ToString(CultureInfo.InvariantCulture)
+                    + " byte(s) but reserved " + requested.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
         writer.Advance(offset);
     }
 
@@ -232,8 +274,10 @@ public static class SnapshotCodec
     /// </summary>
     /// <param name="payload">Snapshot payload, exactly as encoded.</param>
     /// <param name="aliases">
-    /// Session alias table. Spawn aliases in this payload are added only when the
-    /// whole snapshot decoded successfully.
+    /// Session alias table used to reject unknown aliases. Decoding never mutates
+    /// it; the caller commits the snapshot with
+    /// <see cref="SnapshotAliasTable.Apply(in SnapshotReadResult)"/> after it
+    /// survives the baseline check.
     /// </param>
     /// <returns>The decoded snapshot or a structured failure. Never throws for malformed input.</returns>
     /// <remarks>
@@ -241,7 +285,8 @@ public static class SnapshotCodec
     /// despawn for an alias the client has never seen is a protocol error, while a
     /// spawn introduces the alias. Without a table the codec can only validate the
     /// payload internally, because a delta legitimately references aliases created
-    /// by earlier snapshots.
+    /// by earlier snapshots. Decoding is side-effect free so a snapshot that the
+    /// baseline tracker later supersedes cannot leak alias bindings.
     /// </remarks>
     public static SnapshotReadResult Read(ReadOnlySequence<byte> payload, SnapshotAliasTable aliases)
     {
@@ -327,7 +372,10 @@ public static class SnapshotCodec
                     + " undeclared byte(s).");
         }
 
-        aliasTable?.Add(payloadAliases);
+        if (!TryValidateSectionConflicts(spawns, updates, despawns, out error))
+        {
+            return Failure(error);
+        }
 
         return new SnapshotReadResult(
             true,
@@ -336,6 +384,49 @@ public static class SnapshotCodec
             updates,
             despawns,
             null);
+    }
+
+    private static bool TryValidateSectionConflicts(
+        EntitySpawnSnapshot[] spawns,
+        EntityUpdateSnapshot[] updates,
+        EntityDespawnSnapshot[] despawns,
+        out SnapshotError? error)
+    {
+        error = null;
+        if (spawns.Length == 0)
+        {
+            return true;
+        }
+
+        var spawned = new HashSet<uint>(spawns.Length);
+        for (int i = 0; i < spawns.Length; i++)
+        {
+            spawned.Add(spawns[i].Id.Value);
+        }
+
+        for (int i = 0; i < updates.Length; i++)
+        {
+            if (spawned.Contains(updates[i].Id.Value))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.ConflictingAlias,
+                    "Alias " + updates[i].Id + " appears in both the spawn and update sections.");
+                return false;
+            }
+        }
+
+        for (int i = 0; i < despawns.Length; i++)
+        {
+            if (spawned.Contains(despawns[i].Id.Value))
+            {
+                error = new SnapshotError(
+                    SnapshotErrorCode.ConflictingAlias,
+                    "Alias " + despawns[i].Id + " appears in both the spawn and despawn sections.");
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool TryReadHeader(
@@ -571,11 +662,11 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if ((knownMask & ~mask) != 0)
+            if (knownMask != mask)
             {
                 error = new SnapshotError(
                     SnapshotErrorCode.ComponentMaskMismatch,
-                    "Update " + new WireEntityId(id) + " carries a component its changed mask does not declare.");
+                    "Update " + new WireEntityId(id) + " carries a changed-component mask that does not match its component set.");
                 return false;
             }
 
@@ -784,6 +875,15 @@ public static class SnapshotCodec
         SnapshotCodecOptions options,
         string parameterName)
     {
+        if (components.Length > ushort.MaxValue)
+        {
+            throw new ArgumentException(
+                "A component set carries " + components.Length.ToString(CultureInfo.InvariantCulture)
+                    + " byte(s), exceeding the " + ushort.MaxValue.ToString(CultureInfo.InvariantCulture)
+                    + "-byte length field.",
+                parameterName);
+        }
+
         if (!TryScanComponents(
                 components,
                 options.MaxComponentsPerEntity,

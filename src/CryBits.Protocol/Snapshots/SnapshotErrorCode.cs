@@ -79,4 +79,10 @@ public enum SnapshotErrorCode : byte
 
     /// <summary>A keyframe payload exceeds the reliable-transport limit.</summary>
     OversizeKeyframe = 23,
+
+    /// <summary>
+    /// The same alias appears in the spawn section and in the update or despawn
+    /// section, so the apply order would be ambiguous.
+    /// </summary>
+    ConflictingAlias = 24,
 }

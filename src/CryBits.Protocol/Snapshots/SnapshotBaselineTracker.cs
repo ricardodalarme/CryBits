@@ -12,6 +12,12 @@ namespace CryBits.Protocol.Snapshots;
 /// journal gap.
 /// </para>
 /// <para>
+/// The sequence is checked before the baseline: a duplicate or stale delta is
+/// <see cref="SnapshotApplyStatus.Superseded"/> even when it also names the wrong
+/// baseline, because no keyframe can make an obsolete snapshot applicable and a
+/// retransmit must not trigger a keyframe storm.
+/// </para>
+/// <para>
 /// Sequence comparison is wrap-aware for <see cref="uint"/> snapshots, but v1
 /// servers do not wrap in practice. The tracker never reads a clock.
 /// </para>
@@ -46,14 +52,14 @@ public sealed class SnapshotBaselineTracker
             return ApplyKeyframe(header.SnapshotSequence);
         }
 
+        if (HasBaseline && !IsNewer(header.SnapshotSequence, Baseline))
+        {
+            return new SnapshotApplyResult(SnapshotApplyStatus.Superseded, Baseline);
+        }
+
         if (!HasBaseline || header.BaselineSequence != Baseline)
         {
             return new SnapshotApplyResult(SnapshotApplyStatus.RequiresKeyframe, Baseline);
-        }
-
-        if (!IsNewer(header.SnapshotSequence, Baseline))
-        {
-            return new SnapshotApplyResult(SnapshotApplyStatus.Superseded, Baseline);
         }
 
         Baseline = header.SnapshotSequence;

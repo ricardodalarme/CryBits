@@ -9,9 +9,12 @@ namespace CryBits.Protocol.Snapshots;
 /// <para>
 /// A set is kept until every fragment arrived or the window expires. Fragments
 /// may arrive in any order; a duplicate fragment is idempotent and keeps the
-/// first bytes seen. A fragment for a snapshot newer than the newest pending set
-/// drops the older incomplete sets, so a slow or lossy link cannot pin memory on
-/// state the client will never apply.
+/// first bytes seen. A duplicate of an already completed set is also idempotent:
+/// it never produces the same snapshot twice. A fragment for a snapshot newer
+/// than the newest pending set drops the older incomplete sets, so a slow or
+/// lossy link cannot pin memory on state the client will never apply. Sequence
+/// comparison is wrap-aware, so a set after <see cref="uint.MaxValue"/> is
+/// accepted as newer than the one before it.
 /// </para>
 /// <para>
 /// Every malformed or out-of-window fragment becomes a structured
@@ -25,6 +28,8 @@ public sealed class SnapshotReassembler
     private readonly SnapshotReassemblyOptions _options;
     private uint _newestSequence;
     private bool _hasNewest;
+    private uint _completedSequence;
+    private bool _hasCompleted;
 
     /// <summary>Creates a reassembler with the default window.</summary>
     public SnapshotReassembler()
@@ -122,6 +127,13 @@ public sealed class SnapshotReassembler
             _hasNewest = true;
         }
 
+        if (_hasCompleted && fragment.SnapshotSequence == _completedSequence)
+        {
+            // A duplicate of a set that already completed is idempotent, not a new
+            // snapshot: never hand the same payload to the apply path twice.
+            return true;
+        }
+
         if (!_pending.TryGetValue(fragment.SnapshotSequence, out PendingSet? set))
         {
             if (_pending.Count >= _options.MaxPendingSets)
@@ -177,6 +189,8 @@ public sealed class SnapshotReassembler
         }
 
         _pending.Remove(fragment.SnapshotSequence);
+        _completedSequence = fragment.SnapshotSequence;
+        _hasCompleted = true;
         snapshot = new ReassembledSnapshot(fragment.SnapshotSequence, fragment.FragmentCount, payload);
         return true;
     }
@@ -216,6 +230,8 @@ public sealed class SnapshotReassembler
         _pending.Clear();
         _hasNewest = false;
         _newestSequence = 0;
+        _hasCompleted = false;
+        _completedSequence = 0;
     }
 
     private void DropOlderThan(uint sequence)

@@ -97,9 +97,9 @@ public sealed class SnapshotCodecTests
         ];
         EntityUpdateSnapshot[] updates =
         [
-            Update(1, SnapshotComponentId.Mask(SnapshotComponentId.Vitals), (SnapshotComponentId.Vitals, [9, 9])),
+            Update(3, SnapshotComponentId.Mask(SnapshotComponentId.Vitals), (SnapshotComponentId.Vitals, [9, 9])),
         ];
-        EntityDespawnSnapshot[] despawns = [Despawn(2)];
+        EntityDespawnSnapshot[] despawns = [Despawn(4)];
 
         SnapshotReadResult result = Decode(Encode(Header(sequence: 12, baseline: 11), spawns, updates, despawns));
 
@@ -108,7 +108,8 @@ public sealed class SnapshotCodecTests
         Assert.Equal(2u, result.Spawns[0].Id.Value);
         Assert.Equal(1u, result.Spawns[1].Id.Value);
         Assert.Single(result.Updates);
-        Assert.Equal(2u, Assert.Single(result.Despawns).Id.Value);
+        Assert.Equal(3u, Assert.Single(result.Updates).Id.Value);
+        Assert.Equal(4u, Assert.Single(result.Despawns).Id.Value);
     }
 
     [Fact]
@@ -121,11 +122,11 @@ public sealed class SnapshotCodecTests
         ];
         EntityUpdateSnapshot[] updates =
         [
-            Update(1, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [7])),
+            Update(3, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [7])),
         ];
 
-        byte[] first = Encode(Header(), spawns, updates, [Despawn(2)]);
-        byte[] second = Encode(Header(), spawns, updates, [Despawn(2)]);
+        byte[] first = Encode(Header(), spawns, updates, [Despawn(4)]);
+        byte[] second = Encode(Header(), spawns, updates, [Despawn(4)]);
 
         Assert.Equal(first, second);
     }
@@ -179,13 +180,16 @@ public sealed class SnapshotCodecTests
     }
 
     [Fact]
-    public void Spawn_AddsAliasToSessionTable()
+    public void Spawn_AddsAliasToSessionTableOnApply()
     {
         var aliases = new SnapshotAliasTable();
-
         SnapshotReadResult result = Decode(Encode(Header(), [Spawn(1, KeyOne)]), aliases);
 
         Assert.True(result.Success);
+        Assert.Equal(0, aliases.Count);
+
+        aliases.Apply(result);
+
         Assert.Equal(1, aliases.Count);
         Assert.True(aliases.TryGet(Alias(1), out EntityKey key));
         Assert.Equal(KeyOne, key);
@@ -385,8 +389,8 @@ public sealed class SnapshotCodecTests
         byte[] payload = Encode(
             Header(),
             [Spawn(1, KeyOne)],
-            [Update(1, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [1]))],
-            [Despawn(1)]);
+            [Update(3, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [1]))],
+            [Despawn(4)]);
 
         for (int length = 0; length < payload.Length; length++)
         {

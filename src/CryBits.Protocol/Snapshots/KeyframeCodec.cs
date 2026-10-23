@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using CryBits.Core.Ids;
+using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 
 namespace CryBits.Protocol.Snapshots;
@@ -18,7 +19,14 @@ namespace CryBits.Protocol.Snapshots;
 /// channel.
 /// </para>
 /// <para>
-/// Decoding never throws for malformed input. Encoding throws
+/// A response must still fit one reliable frame after its 24-byte header, so the
+/// effective keyframe payload is <see cref="MaxKeyframeBytes"/>
+/// (<see cref="FrameCodec.MaxPayloadLength"/> minus <see cref="ResponseHeaderSize"/>).
+/// A larger full-zone snapshot must be split with <see cref="SnapshotFragmenter"/>.
+/// </para>
+/// <para>
+/// Decoding never throws for malformed input and validates every declared length
+/// before it materializes a payload buffer. Encoding throws
 /// <see cref="ArgumentException"/> for an inconsistent caller-supplied value.
 /// </para>
 /// </remarks>
@@ -30,8 +38,12 @@ public static class KeyframeCodec
     /// <summary>Size of the fixed part of an encoded response in bytes.</summary>
     public const int ResponseHeaderSize = 24;
 
-    /// <summary>Largest keyframe payload a response may carry (1 MiB).</summary>
-    public const int MaxKeyframeBytes = SnapshotCodec.MaxSnapshotBytes;
+    /// <summary>
+    /// Largest keyframe payload a response may carry: the reliable-frame payload
+    /// limit minus the response header (<see cref="FrameCodec.MaxPayloadLength"/>
+    /// - <see cref="ResponseHeaderSize"/>).
+    /// </summary>
+    public const int MaxKeyframeBytes = FrameCodec.MaxPayloadLength - ResponseHeaderSize;
 
     /// <summary>Encodes one keyframe request.</summary>
     /// <param name="writer">Destination buffer writer.</param>
@@ -116,6 +128,11 @@ public static class KeyframeCodec
     /// <summary>Decodes one keyframe response.</summary>
     /// <param name="payload">Response bytes, exactly as encoded.</param>
     /// <returns>The decoded response or a structured failure. Never throws for malformed input.</returns>
+    /// <remarks>
+    /// Every length is validated against the outer payload length and
+    /// <see cref="MaxKeyframeBytes"/> before the body is copied, so an oversize or
+    /// inconsistent response never allocates a payload buffer.
+    /// </remarks>
     public static KeyframeResponseReadResult ReadResponse(ReadOnlySequence<byte> payload)
     {
         if (payload.Length < ResponseHeaderSize)
@@ -129,11 +146,24 @@ public static class KeyframeCodec
                         + " byte(s) but the payload carries " + payload.Length.ToString(CultureInfo.InvariantCulture) + "."));
         }
 
-        ReadOnlySpan<byte> span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
-        var zone = new ZoneId(new Guid(span.Slice(0, 16)));
-        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(16));
-        uint length = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(20));
-        long actual = span.Length - ResponseHeaderSize;
+        if (payload.Length > ResponseHeaderSize + MaxKeyframeBytes)
+        {
+            return new KeyframeResponseReadResult(
+                false,
+                default,
+                new SnapshotError(
+                    SnapshotErrorCode.OversizeKeyframe,
+                    "The keyframe response carries " + payload.Length.ToString(CultureInfo.InvariantCulture)
+                        + " byte(s), exceeding the " + (ResponseHeaderSize + MaxKeyframeBytes).ToString(CultureInfo.InvariantCulture)
+                        + "-byte encoded limit."));
+        }
+
+        Span<byte> header = stackalloc byte[ResponseHeaderSize];
+        payload.Slice(0, ResponseHeaderSize).CopyTo(header);
+        var zone = new ZoneId(new Guid(header.Slice(0, 16)));
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(16));
+        uint length = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(20));
+        long actual = payload.Length - ResponseHeaderSize;
 
         if (length > MaxKeyframeBytes)
         {
@@ -161,9 +191,11 @@ public static class KeyframeCodec
                         + " payload byte(s) but carries " + actual.ToString(CultureInfo.InvariantCulture) + "."));
         }
 
+        ReadOnlySequence<byte> body = payload.Slice(ResponseHeaderSize);
+        byte[] bytes = body.IsSingleSegment ? body.FirstSpan.ToArray() : body.ToArray();
         return new KeyframeResponseReadResult(
             true,
-            new KeyframeResponse(zone, sequence, span.Slice(ResponseHeaderSize).ToArray()),
+            new KeyframeResponse(zone, sequence, bytes),
             null);
     }
 

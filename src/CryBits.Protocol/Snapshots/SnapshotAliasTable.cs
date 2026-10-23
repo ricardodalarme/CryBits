@@ -12,10 +12,20 @@ namespace CryBits.Protocol.Snapshots;
 /// alias created by an earlier snapshot. Supplying the table to
 /// <see cref="SnapshotCodec.Read(ReadOnlySequence{byte}, SnapshotAliasTable)"/> lets
 /// the decoder reject an update or despawn for an alias the client has never seen.
+/// Decoding never mutates the table.
 /// </para>
 /// <para>
-/// A snapshot is applied to the table only after the whole payload decoded, so a
-/// malformed snapshot never leaves a partial alias binding behind.
+/// The table changes only when the caller commits an applied snapshot with
+/// <see cref="Apply(in SnapshotReadResult)"/>. Committing removes every alias the
+/// snapshot despawned, then binds its spawns, so the table tracks the live
+/// replica instead of growing forever and an alias can be reused after the
+/// server despawns it. A snapshot the baseline tracker supersedes never reaches
+/// <see cref="Apply(in SnapshotReadResult)"/> and therefore cannot leak a
+/// binding.
+/// </para>
+/// <para>
+/// Rebinding a still-bound alias to a different key is rejected: the server must
+/// send an explicit despawn before it reuses an alias for another entity.
 /// </para>
 /// </remarks>
 public sealed class SnapshotAliasTable
@@ -54,11 +64,45 @@ public sealed class SnapshotAliasTable
         _keys.Clear();
     }
 
-    internal void Add(Dictionary<uint, EntityKey> aliases)
+    /// <summary>
+    /// Commits a successfully applied snapshot to the replica alias table.
+    /// </summary>
+    /// <param name="snapshot">Decoded snapshot the caller is applying.</param>
+    /// <exception cref="ArgumentException">
+    /// The snapshot did not decode successfully, or a spawn rebinds a still-bound
+    /// alias to a different key without an explicit despawn in this snapshot.
+    /// </exception>
+    /// <remarks>
+    /// Call this only after the snapshot passed the baseline check and was applied:
+    /// decoding alone never mutates the table. Despawned aliases are removed before
+    /// spawns are bound, so a snapshot that despawns an alias may rebind it to a
+    /// different key.
+    /// </remarks>
+    public void Apply(in SnapshotReadResult snapshot)
     {
-        foreach (KeyValuePair<uint, EntityKey> alias in aliases)
+        if (!snapshot.Success)
         {
-            _keys[alias.Key] = alias.Value;
+            throw new ArgumentException(
+                "Only a successfully decoded snapshot can be applied to the alias table.",
+                nameof(snapshot));
+        }
+
+        for (int i = 0; i < snapshot.Despawns.Count; i++)
+        {
+            _keys.Remove(snapshot.Despawns[i].Id.Value);
+        }
+
+        for (int i = 0; i < snapshot.Spawns.Count; i++)
+        {
+            EntitySpawnSnapshot spawn = snapshot.Spawns[i];
+            if (_keys.TryGetValue(spawn.Id.Value, out EntityKey existing) && existing != spawn.Key)
+            {
+                throw new ArgumentException(
+                    "Alias " + spawn.Id + " rebinds a live alias to a different entity key without a despawn.",
+                    nameof(snapshot));
+            }
+
+            _keys[spawn.Id.Value] = spawn.Key;
         }
     }
 }

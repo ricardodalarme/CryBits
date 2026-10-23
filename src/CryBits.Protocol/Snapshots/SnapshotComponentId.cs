@@ -15,7 +15,14 @@ namespace CryBits.Protocol.Snapshots;
 /// <para>
 /// An update carries a 64-bit mask whose bit <c>1 &lt;&lt; (id - 1)</c> marks a
 /// changed component. Ids above 64 are forward-compatible: they travel in the
-/// component set but cannot be masked.
+/// component set but cannot be masked. An update mask must equal the set of known
+/// components it carries: extra declared bits with no component are a protocol
+/// error rather than a legal superset.
+/// </para>
+/// <para>
+/// This type only declares identities. The inventory changed-field mask and every
+/// component-body payload format are owned by W7-F and W4-H; the protocol codec
+/// never interprets a body.
 /// </para>
 /// </remarks>
 public static class SnapshotComponentId
@@ -38,10 +45,18 @@ public static class SnapshotComponentId
     /// <summary>Non-player character state.</summary>
     public const ushort NpcState = 6;
 
-    /// <summary>Path following state; server-only and never replicated.</summary>
+    /// <summary>
+    /// Path following state. Server-only: the default spawn policy never requires
+    /// it and the server normally filters it from observer snapshots, but the id
+    /// stays encodable so a server that replicates it can.
+    /// </summary>
     public const ushort PathFollow = 7;
 
-    /// <summary>Threat state; server-only and never replicated.</summary>
+    /// <summary>
+    /// Threat state. Server-only: the default spawn policy never requires it and
+    /// the server normally filters it from observer snapshots, but the id stays
+    /// encodable so a server that replicates it can.
+    /// </summary>
     public const ushort Aggro = 8;
 
     /// <summary>Combat state of an entity.</summary>
