@@ -47,3 +47,4 @@ is [`STATUS.md`](STATUS.md).
 | W5-F | 5 | 2363 | `@oracle` | FAIL | Snapshot channel unsendable: .NET 11 RC2 exposes no QUIC datagrams. ADR-039 moves snapshots to a coalesced reliable stream; timeout/close-reason/error-mapping fixes also required. |
 | W2-F | 5 | 2655 | `@oracle` | FAIL → re-review | Total diagnostics, path confinement, byte-neutral strict mode, atomic output, and MapChunkCodec normalization; focused re-review in flight. |
 | W5-C2 | 2 | 2339 | `@oracle` | FAIL → PASS | Terminal peer rejection in every state, close-origin tracking, `CloseAfterSend`, bounded/sanitized detail, fatal-only `FromFrame` merged at `828715aa`. Warnings for W7-B: auth-refusal late-call path and `IsTerminal` must still send a Reject payload. |
+| W4-F | 3 | 2623 | `@oracle` | review in flight | Typed command/event buffers, structural commands, scheduler boundary, SystemContext agreement checks. |
