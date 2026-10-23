@@ -5,6 +5,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
+# Roslyn caches analyzer load contexts per compiler server. Reset it so the wire
+# generator reloads its Protocol.Schema dependency when .cbs files are present.
+dotnet build-server shutdown >/dev/null 2>&1 || true
+
 echo "==> build: $root"
 dotnet build CryBits.slnx -c Debug --nologo
 
