@@ -1,0 +1,121 @@
+using CryBits.Content.Localization;
+
+namespace CryBits.Content.Validation;
+
+/// <summary>
+/// Localization rules: every referenced key resolves in the fallback locale and no translation is
+/// empty.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The fallback locale is the completeness baseline: a key that exists only in another locale cannot
+/// be resolved from every client, so it counts as missing. Missing keys are reported once per key,
+/// after a deterministic sweep of definitions and maps, because the fix is one catalog entry.
+/// </para>
+/// <para>
+/// An empty or whitespace translation is a warning, not an error: the key exists and the content can
+/// still be published, but the rendered text is blank.
+/// </para>
+/// </remarks>
+internal static class LocalizationRules
+{
+    /// <summary>Runs the localization rules.</summary>
+    /// <param name="context">The validation context.</param>
+    internal static void Validate(ValidationContext context)
+    {
+        ValidateTranslations(context);
+
+        foreach (var key in CollectReferencedKeys(context))
+        {
+            if (!context.Localization.HasKey(key))
+            {
+                context.Error(
+                    ValidationCodes.MissingKey,
+                    FormattableString.Invariant(
+                        $"The fallback locale '{context.Localization.FallbackLocale}' does not define the key '{key.Value}'."),
+                    key.Value);
+            }
+        }
+    }
+
+    private static void ValidateTranslations(ValidationContext context)
+    {
+        foreach (var locale in context.Localization.SortedLocales)
+        {
+            var catalog = context.Localization.Locales[locale];
+            foreach (var entry in catalog.EntriesSortedByKey)
+            {
+                if (!string.IsNullOrWhiteSpace(entry.Value))
+                {
+                    continue;
+                }
+
+                context.Warning(
+                    ValidationCodes.EmptyTranslation,
+                    FormattableString.Invariant(
+                        $"The locale '{locale}' defines the key '{entry.Key.Value}' with empty text."),
+                    entry.Key.Value);
+            }
+        }
+    }
+
+    private static List<LocalizationKey> CollectReferencedKeys(ValidationContext context)
+    {
+        var keys = new List<LocalizationKey>();
+        var seen = new HashSet<LocalizationKey>();
+
+        void Add(LocalizationKey key)
+        {
+            if (!key.IsEmpty && seen.Add(key))
+            {
+                keys.Add(key);
+            }
+        }
+
+        foreach (var definition in context.Definitions.Classes.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
+        foreach (var definition in context.Definitions.Items.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
+        foreach (var definition in context.Definitions.Npcs.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+            AddOptional(definition.Dialogue, Add);
+        }
+
+        foreach (var definition in context.Definitions.Shops.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
+        foreach (var definition in context.Definitions.Tilesets.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
+        foreach (var map in context.Maps.All)
+        {
+            Add(map.Definition.Name);
+        }
+
+        return keys;
+    }
+
+    private static void AddOptional(LocalizationKey? key, Action<LocalizationKey> add)
+    {
+        if (key is { } value)
+        {
+            add(value);
+        }
+    }
+}

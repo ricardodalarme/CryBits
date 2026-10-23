@@ -1,0 +1,115 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Content.Validation;
+using CryBits.Core.Diagnostics;
+
+namespace CryBits.Content.Tests.Validation;
+
+/// <summary>Verifies the identity and schema diagnostic codes.</summary>
+public sealed class IdentityValidationTests
+{
+    /// <summary>A definition without a name key is rejected.</summary>
+    [Fact]
+    public void Missing_name_is_reported()
+    {
+        var item = ValidationTestData.CreateItem() with { Name = default };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+
+        var diagnostic = ValidationAssertions.AssertContains(report, ValidationCodes.MissingName);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"),
+            diagnostic.Source);
+    }
+
+    /// <summary>A map without a zone identity is rejected.</summary>
+    [Fact]
+    public void Empty_zone_identity_is_reported()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with { Zone = CryBits.Core.Ids.ZoneId.Empty };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
+
+        var diagnostic = ValidationAssertions.AssertContains(report, ValidationCodes.MissingId);
+        Assert.Equal(
+            FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"),
+            diagnostic.Source);
+    }
+
+    /// <summary>Duplicate definition identities never reach validation: the catalog rejects them.</summary>
+    [Fact]
+    public void Duplicate_definition_identities_are_rejected_by_the_catalog()
+    {
+        var item = ValidationTestData.CreateItem();
+        var duplicate = item with { Name = new CryBits.Content.Localization.LocalizationKey("item.potion.copy") };
+
+        Assert.Throws<ArgumentException>(
+            () => new CryBits.Content.Catalogs.DefinitionCatalog<ItemDefinition>([item, duplicate]));
+    }
+
+    /// <summary>An enum field holding an undefined value is rejected.</summary>
+    [Fact]
+    public void Undefined_enum_value_is_reported()    {
+        var item = ValidationTestData.CreateItem() with { Kind = (ItemKind)99 };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.UndefinedEnum,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
+    /// <summary>A non-positive NPC movement speed is rejected.</summary>
+    [Fact]
+    public void Non_positive_limit_is_reported()
+    {
+        var npc = ValidationTestData.CreateNpc() with { MovementSpeed = 0 };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(npcs: [npc]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidLimit,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"npc/{ValidationTestData.NpcId.Value:D}"));
+    }
+
+    /// <summary>A tileset with two tiles sharing one index is rejected.</summary>
+    [Fact]
+    public void Duplicate_tileset_index_is_reported()
+    {
+        var tileset = ValidationTestData.CreateTileset() with
+        {
+            Tiles =
+            [
+                new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
+                new TilesetTile(0, 32, 0, 32, 32, true, TileFlags.None),
+            ],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.DuplicateTilesetIndex,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"tileset/{ValidationTestData.TilesetId.Value:D}"));
+    }
+
+    /// <summary>An enum flag outside the defined mask is rejected.</summary>
+    [Fact]
+    public void Undefined_tile_flag_is_reported()
+    {
+        var tileset = ValidationTestData.CreateTileset() with
+        {
+            Tiles = [new TilesetTile(0, 0, 0, 32, 32, false, (TileFlags)200)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(tilesets: [tileset]));
+
+        ValidationAssertions.AssertContains(report, ValidationCodes.UndefinedEnum);
+    }
+}

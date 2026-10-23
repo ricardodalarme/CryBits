@@ -1,0 +1,205 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+
+namespace CryBits.Content.Validation;
+
+/// <summary>
+/// Cross-catalog reference rules: every identity a definition or map names must resolve.
+/// </summary>
+/// <remarks>
+/// A missing reference is reported once per reference site, so an editor can point at the field that
+/// must change. The empty identity is treated as an unresolved reference rather than as a valid
+/// catalog entry, because no catalog accepts it.
+/// </remarks>
+internal static class ReferenceRules
+{
+    /// <summary>Runs the reference rules.</summary>
+    /// <param name="context">The validation context.</param>
+    internal static void Validate(ValidationContext context)
+    {
+        foreach (var definition in context.Definitions.Shops.All)
+        {
+            ValidateShop(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Items.All)
+        {
+            ValidateItem(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Npcs.All)
+        {
+            ValidateNpc(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Classes.All)
+        {
+            ValidateClass(context, definition);
+        }
+
+        foreach (var definition in context.Definitions.Tilesets.All)
+        {
+            ValidateTileset(context, definition);
+        }
+
+        foreach (var map in context.Maps.All)
+        {
+            ValidateMap(context, map);
+        }
+    }
+
+    private static void ValidateShop(ValidationContext context, ShopDefinition definition)
+    {
+        var source = Source("shop", definition.Id);
+        foreach (var entry in definition.Items)
+        {
+            if (!context.TryGetItem(entry.Item, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant(
+                        $"The shop offers the item '{entry.Item.Value:D}', which does not exist in the item catalog."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateItem(ValidationContext context, ItemDefinition definition)
+    {
+        var source = Source("item", definition.Id);
+        ValidateAsset(context, definition.Icon, source, "icon");
+
+        if (definition.RequiredClass is { } requiredClass && !context.TryGetClass(requiredClass, out _))
+        {
+            context.Error(
+                ValidationCodes.MissingClass,
+                FormattableString.Invariant(
+                    $"The required class '{requiredClass.Value:D}' does not exist in the class catalog."),
+                source);
+        }
+    }
+
+    private static void ValidateNpc(ValidationContext context, NpcDefinition definition)
+    {
+        var source = Source("npc", definition.Id);
+        ValidateAsset(context, definition.Sprite, source, "sprite");
+
+        if (definition.Shop is { } shop && !context.TryGetShop(shop, out _))
+        {
+            context.Error(
+                ValidationCodes.MissingShop,
+                FormattableString.Invariant($"The shop '{shop.Value:D}' does not exist in the shop catalog."),
+                source);
+        }
+
+        foreach (var drop in definition.Drops)
+        {
+            if (!context.TryGetItem(drop.Item, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant(
+                        $"The loot table references the item '{drop.Item.Value:D}', which does not exist in the item catalog."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateClass(ValidationContext context, ClassDefinition definition)
+    {
+        var source = Source("class", definition.Id);
+        ValidateAsset(context, definition.Sprite, source, "sprite");
+
+        if (definition.FemaleSprite is { } female)
+        {
+            ValidateAsset(context, female, source, "female sprite");
+        }
+
+        if (!context.TryGetMap(definition.StartMap, out _))
+        {
+            context.Error(
+                ValidationCodes.MissingMap,
+                FormattableString.Invariant(
+                    $"The starting map '{definition.StartMap.Value:D}' does not exist in the map catalog."),
+                source);
+        }
+
+        foreach (var stack in definition.StartingItems)
+        {
+            if (!context.TryGetItem(stack.Item, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingStartItem,
+                    FormattableString.Invariant(
+                        $"The starting item '{stack.Item.Value:D}' does not exist in the item catalog."),
+                    source);
+            }
+        }
+    }
+
+    private static void ValidateTileset(ValidationContext context, TilesetDefinition definition)
+    {
+        ValidateAsset(context, definition.Texture, Source("tileset", definition.Id), "texture");
+    }
+
+    private static void ValidateMap(ValidationContext context, MapContent map)
+    {
+        var definition = map.Definition;
+        var source = ValidationSources.Map(definition.Id);
+
+        foreach (var asset in definition.AssetPalette)
+        {
+            ValidateAsset(context, asset, source, "asset palette entry");
+        }
+
+        if (definition.Environment.Music is { } music)
+        {
+            ValidateAsset(context, music, source, "music");
+        }
+
+        if (definition.Environment.FogTexture is { } fog)
+        {
+            ValidateAsset(context, fog, source, "fog texture");
+        }
+
+        foreach (var placement in definition.Npcs)
+        {
+            if (!context.TryGetNpc(placement.Npc, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingNpc,
+                    FormattableString.Invariant(
+                        $"The NPC placement references the NPC '{placement.Npc.Value:D}', which does not exist in the NPC catalog."),
+                    ValidationSources.NpcPlacement(definition.Id, placement.Position));
+            }
+        }
+
+        foreach (var warp in definition.Warps)
+        {
+            if (!context.TryGetMap(warp.Target.Map, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingMap,
+                    FormattableString.Invariant(
+                        $"The warp destination map '{warp.Target.Map.Value:D}' does not exist in the map catalog."),
+                    ValidationSources.Warp(definition.Id, warp.From));
+            }
+        }
+    }
+
+    private static void ValidateAsset(ValidationContext context, AssetId id, string source, string reference)
+    {
+        if (!context.HasAsset(id))
+        {
+            context.Error(
+                ValidationCodes.MissingAsset,
+                FormattableString.Invariant(
+                    $"The {reference} asset '{id.Value:D}' does not exist in the asset catalog."),
+                source);
+        }
+    }
+
+    private static string Source<T>(string kind, ContentId<T> id) =>
+        ValidationSources.Definition(kind, id.Value);
+}

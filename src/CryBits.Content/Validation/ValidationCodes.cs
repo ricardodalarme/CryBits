@@ -1,0 +1,103 @@
+namespace CryBits.Content.Validation;
+
+/// <summary>
+/// The stable diagnostic codes reported by <see cref="ContentValidator"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Every code has the <c>content.&lt;area&gt;.&lt;rule&gt;</c> shape. The text is part of the tooling and
+/// editor contract and must never change once published; only the human-readable message may be
+/// reworded.
+/// </para>
+/// <para>
+/// Areas group the rules that produce them: <c>identity</c> for schema and identity invariants,
+/// <c>reference</c> for cross-catalog references, <c>spatial</c> for map geometry, <c>gameplay</c>
+/// for balance limits, <c>asset</c> for asset metadata, and <c>localization</c> for text keys.
+/// </para>
+/// </remarks>
+public static class ValidationCodes
+{
+    /// <summary>A definition or map has no display-name localization key.</summary>
+    public const string MissingName = "content.identity.missing-name";
+
+    /// <summary>A required identity is <c>Guid.Empty</c>.</summary>
+    public const string MissingId = "content.identity.empty-id";
+
+    /// <summary>Two entries of one catalog share an identity.</summary>
+    public const string DuplicateId = "content.identity.duplicate-id";
+
+    /// <summary>Two tiles of one tileset share a tile index.</summary>
+    public const string DuplicateTilesetIndex = "content.identity.duplicate-tileset-index";
+
+    /// <summary>An enum field holds a value that the enum does not define.</summary>
+    public const string UndefinedEnum = "content.identity.undefined-enum";
+
+    /// <summary>A numeric limit is outside its required range.</summary>
+    public const string InvalidLimit = "content.identity.invalid-limit";
+
+    /// <summary>A referenced item does not exist in the item catalog.</summary>
+    public const string MissingItem = "content.reference.missing-item";
+
+    /// <summary>A class starting item does not exist in the item catalog.</summary>
+    public const string MissingStartItem = "content.reference.missing-start-item";
+
+    /// <summary>A required class reference does not exist in the class catalog.</summary>
+    public const string MissingClass = "content.reference.missing-class";
+
+    /// <summary>A map NPC placement references an NPC that does not exist.</summary>
+    public const string MissingNpc = "content.reference.missing-npc";
+
+    /// <summary>An NPC shop reference does not exist in the shop catalog.</summary>
+    public const string MissingShop = "content.reference.missing-shop";
+
+    /// <summary>A map reference does not exist in the map catalog.</summary>
+    public const string MissingMap = "content.reference.missing-map";
+
+    /// <summary>An asset reference does not exist in the asset catalog.</summary>
+    public const string MissingAsset = "content.reference.missing-asset";
+
+    /// <summary>A map has no usable tile bounds.</summary>
+    public const string EmptyBounds = "content.spatial.empty-bounds";
+
+    /// <summary>A spawn, NPC placement, warp source, or warp destination is outside the map bounds.</summary>
+    public const string OutOfBounds = "content.spatial.out-of-bounds";
+
+    /// <summary>A chunk coordinate lies outside the map's chunk bounds.</summary>
+    public const string InvalidChunk = "content.spatial.invalid-chunk";
+
+    /// <summary>A spawn, NPC placement, or warp destination lands on a blocked tile.</summary>
+    public const string BlockedTile = "content.spatial.blocked-tile";
+
+    /// <summary>A chunk tile attribute is outside the chunk or disagrees with its tile.</summary>
+    public const string InvalidAttribute = "content.spatial.invalid-attribute";
+
+    /// <summary>A class starting item is invalid for the starting inventory.</summary>
+    public const string InvalidStartingItem = "content.gameplay.invalid-starting-item";
+
+    /// <summary>An item max stack is not usable.</summary>
+    public const string InvalidMaxStack = "content.gameplay.invalid-max-stack";
+
+    /// <summary>An NPC loot chance is outside 0 through 1000 per mille.</summary>
+    public const string InvalidLootChance = "content.gameplay.invalid-loot-chance";
+
+    /// <summary>An NPC loot amount range is empty or non-positive.</summary>
+    public const string InvalidLootRange = "content.gameplay.invalid-loot-range";
+
+    /// <summary>A shop buy or sell price is invalid.</summary>
+    public const string InvalidShopPrice = "content.gameplay.invalid-shop-price";
+
+    /// <summary>A game rule tunable is outside its required range.</summary>
+    public const string InvalidRules = "content.gameplay.invalid-rules";
+
+    /// <summary>An asset descriptor has invalid metadata.</summary>
+    public const string InvalidDescriptor = "content.asset.invalid-descriptor";
+
+    /// <summary>An animation frame cannot be placed on its asset.</summary>
+    public const string InvalidFrame = "content.asset.invalid-frame";
+
+    /// <summary>A localization key referenced by content is missing from the fallback locale.</summary>
+    public const string MissingKey = "content.localization.missing-key";
+
+    /// <summary>A locale defines a key with empty text.</summary>
+    public const string EmptyTranslation = "content.localization.empty-translation";
+}
