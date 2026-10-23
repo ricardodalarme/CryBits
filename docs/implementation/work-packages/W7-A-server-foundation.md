@@ -135,3 +135,15 @@ dotnet build CryBits.slnx -c Debug --nologo
 4. `feat(server): add host health shutdown and admin`
 
 Each body references `Refs: W7-A`, `W7-B`, or `W7-C`.
+
+## Peer rejection handling
+
+- A peer `ProtocolError` is terminal. Map it through
+  `ProtocolRejection.FromMessage`, record the reason once, and close the
+  session without replying.
+- Never log the peer-supplied `Detail` verbatim. Log the numeric code and a
+  bounded, sanitized snippet.
+- Branch on `HandshakeStep.Action`; `Error != null` does not by itself mean
+  "closed without sending". A refusal is sent, then the session closes.
+- A local guard misuse (`RequestSnapshot`/`RequestCommand` before the session
+  is ready) is a local invariant failure, not a peer protocol error.

@@ -114,3 +114,21 @@ dotnet build CryBits.slnx -c Debug --nologo
 4. `test(net): add quic integration and failure coverage`
 
 Each body references `Refs: W5-F`.
+
+## Transport-edge protocol rules
+
+The transport is the only place these cross-cutting invariants can be enforced.
+
+- `SendOptions.Channel` must equal `FrameHeader.Channel`. `MessageChannels.Of(id)`
+  is the authoritative declared channel; the frame channel byte is a routing
+  hint. Reject a mismatch before writing.
+- `FrameErrorCode.TruncatedHeader`/`TruncatedPayload` mean "read more bytes".
+  Every other frame error is fatal. Never close a healthy connection on a
+  partial read.
+- Map `CryBits.Net.ChannelKind` to the generated `MessageChannel` explicitly.
+  No raw enum casts.
+- `HandshakeStep.IsRejected`/`IsTerminated` are both terminal; a dispatcher must
+  use `IsTerminal` (or check both) and close the channel.
+- Never log a peer `ProtocolRejection.Detail` verbatim: it is untrusted,
+  unbounded, and may echo secrets or control characters. Log the numeric code
+  and a bounded snippet.
