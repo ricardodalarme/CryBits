@@ -42,8 +42,8 @@ is [`STATUS.md`](STATUS.md).
 | W5-C | 3 | 1926 | `@oracle` | PASS WITH WARNINGS | Framing, versioning, handshake, and first `.cbs` product build merged at `7aab1fd8`. Follow-up W5-C2: protocol-error receive path, option/schema validation, channel policy, frozen hash. |
 | W6-B | 5 | 2252 | `@oracle` | FAIL → PASS | Versioned saves, queue/due priorities, MaxConcurrentSaves, outbox backoff, corrupt-doc guards, ambient savepoints, VerifyAsync Result, advisory unlock merged at `617e27fe`. W6-C/D covered. Warnings: test asserts unavailable for a constraint violation; Pump dispatch is dictionary-order. |
 | W6-B Postgres | — | 10 skipped | `@oracle` | follow-up | `CRYBITS_REQUIRE_POSTGRES=1 ./eng/gates.sh` is mandatory before W7-H; unverified: jsonb, timestamptz, advisory lock, SQLSTATE 23505, filtered Live index, savepoint recovery. |
-| W4-E | 3 | 2313 | `@oracle` | PASS WITH WARNINGS | Boundary seam, registry binding, `InvalidateThrough` idempotence, context validation, and read/write hazard list hardening in flight. |
-| W5-D | 3 | 2346 | `@oracle` | FAIL | Encoder size undercount (2 bytes) and alias lifecycle (despawn never frees); remediation in flight. |
-| W5-F | — | — | — | in progress | QUIC transport. |
+| W4-E | 4 | 2335 | `@oracle` | PASS WITH WARNINGS → PASS | Boundary seam, registry binding, scoped invalidation, context validation, hazard list merged at `2356595b`. Follow-ups for W4-F: success-path-only boundary/abort reset, hazard ordering, tick/content/random agreement. |
+| W5-D | 4 | 2572 | `@oracle` | FAIL → re-review | Sizing, alias `Apply` lifecycle, strict masks, keyframe bounds, and 76 new cases; focused re-review in flight. |
+| W5-F | 5 | 2363 | `@oracle` | review in flight | QUIC transport, certificate pinning, channel frame policy, metrics. |
 | W2-F | 4 | 2291 | `@oracle` | review in flight | Content compiler, deterministic atlases, map chunk codec, golden bundle. |
-| W5-C2 | 1 | 2301 | `@oracle` | FAIL | `AcceptProtocolError` after Closed still returns Reject/synthesized InvalidState; remediation in flight. |
+| W5-C2 | 2 | 2339 | `@oracle` | FAIL → PASS | Terminal peer rejection in every state, close-origin tracking, `CloseAfterSend`, bounded/sanitized detail, fatal-only `FromFrame` merged at `828715aa`. Warnings for W7-B: auth-refusal late-call path and `IsTerminal` must still send a Reject payload. |

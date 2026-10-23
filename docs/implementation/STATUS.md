@@ -55,8 +55,8 @@
 | W4-B | `MERGED` | W4-A | Covered by the W4-A lane (`3c9ac485`); sparse-set columns + scoped writes. |
 | W4-C | `MERGED` | W4-B | Covered by the W4-A lane (`3c9ac485`); queries + change sets. |
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
-| W4-E | `REVIEW` | W4-D | Oracle PASS WITH WARNINGS; boundary/registry/invalidation hardening in flight. |
-| W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
+| W4-E | `MERGED` | W4-D | `2356595b`; system graph/scheduler + journal abort/watermark. |
+| W4-F | `READY` | W4-E | Buffers/structural commands; boundary hook available. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
 | W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
 | W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
@@ -66,10 +66,10 @@
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
-| W5-C2 | `REVIEW` | W5-C | Oracle FAIL; closed-state terminal-rejection remediation in flight. |
-| W5-D | `REVIEW` | W5-C, W3-B | Oracle FAIL; snapshot sizing/alias-lifecycle remediation in flight. |
+| W5-C2 | `MERGED` | W5-C | `828715aa`; terminal rejection, option validation, channel policy. |
+| W5-D | `REVIEW` | W5-C, W3-B | 2572 tests; sizing/alias remediation complete; focused re-review in flight. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
-| W5-F | `IN_PROGRESS` | W5-E, W5-C | `feat/w5-f-quic-transport`; QUIC streams/datagrams. |
+| W5-F | `REVIEW` | W5-E, W5-C | 2363 tests; QUIC transport; Oracle in flight. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
