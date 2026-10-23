@@ -41,7 +41,7 @@
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `REVIEW` | W2-C | Oracle FAIL; palette/animation remediation in flight. |
-| W2-E | `REVIEW` | W2-C | Oracle PASS WITH WARNINGS; byte-format hardening in flight. |
+| W2-E | `REVIEW` | W2-C | Byte-format hardening complete; focused re-review in flight. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
