@@ -25,6 +25,9 @@ public sealed class LoopbackSession : ISessionChannel
     public ConnectionMetrics Metrics =>
         _link.Metrics.ToMetrics(_link.RoundTrip.RoundTripMilliseconds, _link.RoundTrip.JitterMilliseconds);
 
+    /// <inheritdoc />
+    public TransportCloseReason? CloseReason => _link.IsClosed ? _link.CloseReason : null;
+
     /// <summary>The address this endpoint is bound to.</summary>
     public TransportAddress LocalAddress => _link.LocalAddress;
 
@@ -34,14 +37,13 @@ public sealed class LoopbackSession : ISessionChannel
     /// <summary>Returns <see langword="true"/> when the session no longer accepts payloads.</summary>
     public bool IsClosed => _link.IsClosed;
 
-    /// <summary>Why the session closed. Meaningful only once <see cref="IsClosed"/> is <see langword="true"/>.</summary>
-    public TransportCloseReason CloseReason => _link.CloseReason;
+    /// <summary>The number of partially reassembled messages this endpoint holds across all channels.</summary>
+    /// <remarks>Bounds are part of the transport contract: this never exceeds the sum of the channel capacities.</remarks>
+    public int PendingReassemblyCount => _link.PendingReassemblyCount;
 
     /// <inheritdoc />
     public async ValueTask SendAsync(ReadOnlyMemory<byte> payload, SendOptions options, CancellationToken ct)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
         if (!SendOptions.IsDefined(options.Channel))
         {
             throw new ArgumentOutOfRangeException(nameof(options), options.Channel, "The channel is not defined.");
@@ -59,8 +61,6 @@ public sealed class LoopbackSession : ISessionChannel
     /// <inheritdoc />
     public async ValueTask<TransportReceiveResult> ReceiveAsync(CancellationToken ct)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
         while (true)
         {
             if (_link.TryDequeueInbound(out var channel, out var payload))
@@ -87,6 +87,7 @@ public sealed class LoopbackSession : ISessionChannel
     }
 
     /// <inheritdoc />
+    /// <remarks>Disposing closes the session with <see cref="TransportCloseReason.Normal"/>; it is not a separate state.</remarks>
     public ValueTask DisposeAsync()
     {
         if (_disposed)

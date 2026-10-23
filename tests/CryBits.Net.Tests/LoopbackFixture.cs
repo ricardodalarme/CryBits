@@ -100,6 +100,38 @@ internal static class TestSessions
         }
     }
 
+    /// <summary>Receives payloads until the session stays idle for <paramref name="idleMilliseconds"/>.</summary>
+    /// <param name="session">The session to drain without closing it.</param>
+    /// <param name="idleMilliseconds">How long to wait for one more payload before declaring the queue empty.</param>
+    /// <returns>The payloads that were ready.</returns>
+    public static async Task<List<TransportReceiveResult>> DrainAvailableAsync(
+        ISessionChannel session,
+        int idleMilliseconds = 10)
+    {
+        var results = new List<TransportReceiveResult>();
+
+        while (true)
+        {
+            using var idle = new CancellationTokenSource(TimeSpan.FromMilliseconds(idleMilliseconds));
+
+            try
+            {
+                var result = await session.ReceiveAsync(idle.Token);
+
+                if (!result.Success)
+                {
+                    return results;
+                }
+
+                results.Add(result);
+            }
+            catch (OperationCanceledException)
+            {
+                return results;
+            }
+        }
+    }
+
     public static byte[] Payload(int value, int length = 4)
     {
         var payload = new byte[length];

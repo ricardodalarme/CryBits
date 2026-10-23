@@ -13,9 +13,24 @@ namespace CryBits.Net.Abstractions;
 /// policy never leaks across channels, so a saturated bulk stream cannot stall control traffic.
 /// </para>
 /// <para>
+/// Failures are reported asymmetrically. <see cref="ReceiveAsync"/> returns errors as values, because a
+/// caller already inspects a result on every receive. <see cref="SendAsync"/> returns no result, so a
+/// rejected send surfaces as <see cref="TransportException"/>; callers must branch on
+/// <see cref="TransportException.TransportErrorValue"/>'s code and never on its message text. A send
+/// under the <see cref="Channels.BackpressurePolicy.Await"/> policy may wait indefinitely while the peer
+/// stops receiving; only cancellation or close ends that wait, and it never reports
+/// <see cref="TransportErrorCode.Backpressure"/>.
+/// </para>
+/// <para>
 /// <see cref="CloseAsync"/> is idempotent and never throws for an already-closed session.
 /// <see cref="ReceiveAsync"/> returns payloads already queued, then reports
 /// <see cref="TransportErrorCode.Closed"/>; it never blocks forever on a closed session.
+/// </para>
+/// <para>
+/// Disposing the session closes it with <see cref="TransportCloseReason.Normal"/> and releases its
+/// queues. Afterwards <see cref="ReceiveAsync"/> drains what was already delivered and then reports
+/// <see cref="TransportErrorCode.Closed"/>, and <see cref="SendAsync"/> fails with the same code.
+/// Dispose is therefore a close, not an undefined state.
 /// </para>
 /// </remarks>
 public interface ISessionChannel : IAsyncDisposable
@@ -26,14 +41,18 @@ public interface ISessionChannel : IAsyncDisposable
     /// <summary>A snapshot of this session's traffic counters and round-trip estimates.</summary>
     ConnectionMetrics Metrics { get; }
 
+    /// <summary>Why the session closed, or <see langword="null"/> while it is open.</summary>
+    TransportCloseReason? CloseReason { get; }
+
     /// <summary>Queues one payload on its channel.</summary>
     /// <param name="payload">The opaque payload bytes. The transport copies them before returning.</param>
     /// <param name="options">The channel and delivery guarantee for the payload.</param>
     /// <param name="ct">Cancels a send that is waiting for queue space.</param>
     /// <returns>A task that completes when the payload is queued for transmission.</returns>
     /// <exception cref="TransportException">
-    /// The session is closed, or the channel policy rejected the payload with
-    /// <see cref="TransportErrorCode.Backpressure"/>.
+    /// The session is closed, the channel policy rejected the payload with
+    /// <see cref="TransportErrorCode.Backpressure"/>, or the channel is already bound to a different
+    /// <see cref="DeliveryMode"/>.
     /// </exception>
     ValueTask SendAsync(ReadOnlyMemory<byte> payload, SendOptions options, CancellationToken ct);
 

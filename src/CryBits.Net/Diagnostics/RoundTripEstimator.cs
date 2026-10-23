@@ -8,7 +8,7 @@ namespace CryBits.Net.Diagnostics;
 /// <c>(7 * rtt + sample) / 8</c> and the variation is <c>(3 * jitter + |rtt - sample|) / 4</c>. All
 /// arithmetic is integer, so the estimate never depends on floating-point rounding or a clock.
 /// </remarks>
-public struct RoundTripEstimator
+internal struct RoundTripEstimator
 {
     /// <summary>The smoothed round-trip time estimate in milliseconds.</summary>
     public int RoundTripMilliseconds { get; private set; }

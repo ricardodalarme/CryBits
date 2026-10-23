@@ -4,8 +4,17 @@ namespace CryBits.Net.Abstractions;
 /// The delivery guarantee applied to a payload on its channel.
 /// </summary>
 /// <remarks>
-/// The mode is chosen per send. A channel normally keeps one mode for its lifetime; mixing modes on a
-/// channel is allowed but the receiver then applies each mode's own ordering rules.
+/// <para>
+/// A channel is bound to the delivery mode of its first accepted payload for the lifetime of the
+/// session. A later send that requests a different mode on the same channel is rejected with
+/// <see cref="TransportErrorCode.Unsupported"/>, because changing the mode part-way through would
+/// change how sequence numbers, duplicate detection, and ordering interact mid-stream. Different
+/// channels keep independent modes.
+/// </para>
+/// <para>
+/// Mixing reliable and unreliable modes is a deliberate design error for the same reason: a receiver
+/// cannot safely deduplicate or resequence a sequence space whose guarantees changed underneath it.
+/// </para>
 /// </remarks>
 public enum DeliveryMode
 {

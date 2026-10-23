@@ -192,6 +192,7 @@ public sealed class LoopbackNetwork
         var fragmentCount = Math.Max(1, (message.Payload.Length + mtu - 1) / mtu);
         var reliable = SendOptions.IsReliable(message.Delivery);
         var retransmit = false;
+        var lostWholeMessage = false;
 
         for (var index = 0; index < fragmentCount; index++)
         {
@@ -209,7 +210,19 @@ public sealed class LoopbackNetwork
             {
                 source.Metrics.AddLost();
                 Record(source, channel, sequence, index, fragmentCount, length, TransportTraceEvent.Dropped);
-                retransmit |= reliable;
+
+                if (reliable)
+                {
+                    retransmit = true;
+                }
+                else
+                {
+                    // An unreliable message cannot be repaired: one lost fragment means the whole
+                    // message is undeliverable, so the receiver abandons it instead of holding a
+                    // reassembly that can never complete.
+                    lostWholeMessage = true;
+                }
+
                 continue;
             }
 
@@ -248,6 +261,11 @@ public sealed class LoopbackNetwork
                 faults.DelayTicks + faults.DuplicateDelayTicks,
                 ref _packetOrdinal);
             source.Metrics.AddSent(length);
+        }
+
+        if (lostWholeMessage)
+        {
+            target.Abort(channel, sequence);
         }
 
         if (retransmit)
@@ -388,11 +406,35 @@ public sealed class LoopbackNetwork
 
         var result = target.Accept(fragment);
 
-        if (result == InboundAcceptResult.Dropped)
+        switch (result)
         {
-            target.Metrics.AddLost();
-            Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Dropped);
-            return;
+            case InboundAcceptResult.Duplicate:
+                target.Metrics.AddDeduplicated();
+                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.SuppressedDuplicate);
+                return;
+
+            case InboundAcceptResult.Discarded:
+                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Discarded);
+                return;
+
+            case InboundAcceptResult.Malformed:
+                target.Metrics.AddLost();
+                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Malformed);
+                return;
+
+            case InboundAcceptResult.ProtocolError:
+                target.Metrics.AddLost();
+                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Dropped);
+
+                // A reliable message the receiver cannot accept is a broken contract, not a dropped
+                // datagram: close so both applications observe the failure instead of wedging.
+                CloseLink(target, TransportCloseReason.ProtocolError);
+                return;
+
+            case InboundAcceptResult.Dropped:
+                target.Metrics.AddLost();
+                Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Dropped);
+                return;
         }
 
         Record(target, packet.Channel, packet.Sequence, packet.FragmentIndex, packet.FragmentCount, packet.Length, TransportTraceEvent.Delivered);
@@ -406,7 +448,8 @@ public sealed class LoopbackNetwork
     /// <summary>Draws the fault outcome for one packet transmission.</summary>
     /// <remarks>
     /// Every draw happens in a fixed order for every packet, so the fault stream advances identically
-    /// regardless of which faults actually trigger.
+    /// regardless of which faults actually trigger. Probabilities only decide how a drawn value is
+    /// interpreted; they never decide whether a draw happens.
     /// </remarks>
     private FaultOutcome Draw(LoopbackLink source)
     {
@@ -415,16 +458,18 @@ public sealed class LoopbackNetwork
         var lossDraw = random.NextInt32(1000);
         var duplicateDraw = random.NextInt32(1000);
         var jitterDraw = random.NextInt32((int)_jitterMilliseconds + 1);
-        var reorderDraw = Options.ReorderPermille > 0 ? random.NextInt32(1000) : 0;
-        var reorderScale = reorderDraw < Options.ReorderPermille ? random.NextInt32(4) + 1 : 0;
+        var reorderDraw = random.NextInt32(1000);
+        var reorderScale = random.NextInt32(4) + 1;
+        var duplicateJitterDraw = random.NextInt32((int)_jitterMilliseconds + 1);
 
+        var reordered = reorderDraw < Options.ReorderPermille;
         var delayTicks = Options.Latency.Ticks
             + (jitterDraw * TimeSpan.TicksPerMillisecond)
-            + (reorderScale * _reorderDelayTicks);
+            + (reordered ? reorderScale * _reorderDelayTicks : 0);
 
         var duplicated = duplicateDraw < Options.DuplicationPermille;
         var duplicateDelayTicks = duplicated
-            ? delayTicks + (1 + random.NextInt32((int)_jitterMilliseconds + 1)) * TimeSpan.TicksPerMillisecond
+            ? delayTicks + (1 + duplicateJitterDraw) * TimeSpan.TicksPerMillisecond
             : 0;
 
         return new FaultOutcome(

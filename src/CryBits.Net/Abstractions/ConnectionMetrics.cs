@@ -10,6 +10,11 @@ namespace CryBits.Net.Abstractions;
 /// <param name="PacketsLost">Packets that never reached the application, including retransmission give-ups.</param>
 /// <param name="RoundTripMilliseconds">The smoothed round-trip time estimate in milliseconds.</param>
 /// <param name="JitterMilliseconds">The smoothed round-trip variation in milliseconds.</param>
+/// <param name="PacketsDeduplicated">
+/// Packets discarded because they duplicated a message the receiver had already delivered. They are
+/// deliberately not part of <paramref name="PacketsLost"/>: a duplicate proves the link works, while a
+/// loss proves it does not.
+/// </param>
 public readonly record struct ConnectionMetrics(
     long BytesSent,
     long BytesReceived,
@@ -17,4 +22,5 @@ public readonly record struct ConnectionMetrics(
     long PacketsReceived,
     long PacketsLost,
     int RoundTripMilliseconds,
-    int JitterMilliseconds);
+    int JitterMilliseconds,
+    long PacketsDeduplicated = 0);

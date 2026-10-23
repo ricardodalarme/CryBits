@@ -4,9 +4,24 @@ namespace CryBits.Net.Abstractions;
 /// The exception a transport throws when an expected failure cannot be returned as a value.
 /// </summary>
 /// <remarks>
-/// <see cref="ISessionChannel.SendAsync"/> has no value result, so a channel policy that rejects a
-/// payload, or a send that races a close, surfaces through this exception. Callers branch on
-/// <see cref="TransportError.Code"/>; the message is for diagnostics only.
+/// <para>
+/// Failures are asymmetric by contract. <see cref="ISessionChannel.ReceiveAsync"/> returns a
+/// <see cref="TransportReceiveResult"/> on every call, so its failures travel in
+/// <see cref="TransportReceiveResult.Error"/>. <see cref="ISessionChannel.SendAsync"/> has no value
+/// result, so a channel policy that rejects a payload, a channel already bound to another delivery
+/// mode, or a send that races a close surfaces through this exception.
+/// </para>
+/// <para>
+/// Callers branch on <see cref="TransportErrorValue"/>'s <see cref="TransportError.Code"/>; the message
+/// is for diagnostics only and is not a stable contract.
+/// </para>
+/// <para>
+/// Backpressure deviates from a strict error path: under
+/// <see cref="Channels.BackpressurePolicy.Await"/> a send waits for a free slot instead of throwing
+/// <see cref="TransportErrorCode.Backpressure"/>, and only <see cref="Channels.BackpressurePolicy.Reject"/>
+/// produces that code. The wait is bounded by the caller's cancellation token and the session lifetime,
+/// not by a timer.
+/// </para>
 /// </remarks>
 public sealed class TransportException : Exception
 {
@@ -50,4 +65,17 @@ public sealed class TransportException : Exception
         new(new TransportError(
             TransportErrorCode.Backpressure,
             $"The {channel} channel queue is full ({capacity} messages)."));
+
+    /// <summary>Creates the exception reported when a channel is reused with a different delivery mode.</summary>
+    /// <param name="channel">The channel already bound to another mode.</param>
+    /// <param name="bound">The mode the channel is bound to.</param>
+    /// <param name="requested">The conflicting mode the caller requested.</param>
+    /// <returns>An exception with <see cref="TransportErrorCode.Unsupported"/>.</returns>
+    public static TransportException DeliveryModeConflict(
+        ChannelKind channel,
+        DeliveryMode bound,
+        DeliveryMode requested) =>
+        new(new TransportError(
+            TransportErrorCode.Unsupported,
+            $"The {channel} channel is already bound to {bound} and cannot carry {requested}."));
 }

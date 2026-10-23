@@ -26,6 +26,11 @@ public sealed record LoopbackNetworkOptions
     public TimeSpan Latency { get; init; } = TimeSpan.Zero;
 
     /// <summary>The upper bound of the uniform jitter added to <see cref="Latency"/>.</summary>
+    /// <remarks>
+    /// Jitter is applied with whole-millisecond granularity: a value below one millisecond behaves as
+    /// zero, and the fractional part of any larger value is truncated. The upper bound is
+    /// <c>int.MaxValue - 1</c> milliseconds so the per-packet draw stays inside a 32-bit range.
+    /// </remarks>
     public TimeSpan Jitter { get; init; } = TimeSpan.Zero;
 
     /// <summary>How often a packet is lost, in permille.</summary>
@@ -95,9 +100,25 @@ public sealed record LoopbackNetworkOptions
             throw new ArgumentOutOfRangeException(nameof(Jitter), Jitter, "Jitter must not be negative.");
         }
 
+        if (Jitter.Ticks / TimeSpan.TicksPerMillisecond > int.MaxValue - 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(Jitter),
+                Jitter,
+                "Jitter must not exceed int.MaxValue - 1 whole milliseconds.");
+        }
+
         if (ReorderDelay < TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(ReorderDelay), ReorderDelay, "Reorder delay must not be negative.");
+        }
+
+        if (ReorderPermille > 0 && ReorderDelay <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(ReorderDelay),
+                ReorderDelay,
+                "A non-zero reorder probability requires a positive reorder delay.");
         }
 
         if (MaxTransmissionUnit <= 0)

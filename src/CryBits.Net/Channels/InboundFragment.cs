@@ -36,6 +36,18 @@ internal enum InboundAcceptResult
     /// <summary>The fragment was stored, but its message is incomplete.</summary>
     Buffered = 1,
 
-    /// <summary>The fragment or its message was discarded by the channel's sequencing rules.</summary>
+    /// <summary>The fragment was rejected by the channel's sequencing rules and counts as loss.</summary>
     Dropped = 2,
+
+    /// <summary>The fragment duplicated a message the channel already delivered; it is not loss.</summary>
+    Duplicate = 3,
+
+    /// <summary>The fragment belongs to a message the sender abandoned; it is neither delivered nor loss.</summary>
+    Discarded = 4,
+
+    /// <summary>The fragment metadata was inconsistent or exceeded the reassembly limits.</summary>
+    Malformed = 5,
+
+    /// <summary>A reliable message could not be accepted; the session must close with a protocol error.</summary>
+    ProtocolError = 6,
 }

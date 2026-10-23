@@ -24,6 +24,15 @@ public enum TransportTraceEvent
 
     /// <summary>The session closed.</summary>
     Closed = 5,
+
+    /// <summary>The receiver recognized a duplicate copy of an already-delivered message; it is not loss.</summary>
+    SuppressedDuplicate = 6,
+
+    /// <summary>A fragment failed validation or exceeded the reassembly limits, so its whole message was dropped.</summary>
+    Malformed = 7,
+
+    /// <summary>A fragment belonged to a message the sender had already abandoned, so it was ignored.</summary>
+    Discarded = 8,
 }
 
 /// <summary>

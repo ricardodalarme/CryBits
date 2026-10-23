@@ -20,6 +20,7 @@ internal sealed class LoopbackLink
 
     private readonly ChannelOutboundQueue[] _outbound;
     private readonly ChannelInboundBuffer[] _inbound;
+    private readonly DeliveryMode?[] _channelDelivery = new DeliveryMode?[ChannelCount];
     private readonly uint[] _sendSequence = new uint[ChannelCount];
     private readonly List<PendingRetransmit> _retransmits = [];
     private int _receiveCursor;
@@ -78,10 +79,10 @@ internal sealed class LoopbackLink
     public AsyncSignal ReceiveSignal { get; } = new();
 
     /// <summary>The traffic counters for this endpoint.</summary>
-    public TransportMetricsAccumulator Metrics;
+    internal TransportMetricsAccumulator Metrics;
 
     /// <summary>The round-trip estimator for this endpoint.</summary>
-    public RoundTripEstimator RoundTrip;
+    internal RoundTripEstimator RoundTrip;
 
     /// <summary>The deterministic fault stream for traffic this endpoint sends.</summary>
     public DeterministicRandom Faults;
@@ -91,6 +92,22 @@ internal sealed class LoopbackLink
 
     /// <summary>Why the session closed.</summary>
     public TransportCloseReason CloseReason { get; private set; } = TransportCloseReason.Normal;
+
+    /// <summary>The number of partially reassembled messages this endpoint holds across all channels.</summary>
+    public int PendingReassemblyCount
+    {
+        get
+        {
+            var total = 0;
+
+            foreach (var buffer in _inbound)
+            {
+                total += buffer.AssemblyCount;
+            }
+
+            return total;
+        }
+    }
 
     /// <summary>Throws when the session no longer accepts payloads.</summary>
     /// <exception cref="TransportException">The session is closed.</exception>
@@ -108,17 +125,42 @@ internal sealed class LoopbackLink
     /// <param name="payload">The opaque payload bytes.</param>
     /// <param name="ct">Cancels a wait for queue space.</param>
     /// <returns>A task that completes once the payload is queued.</returns>
-    public ValueTask EnqueueAsync(ChannelKind channel, DeliveryMode delivery, byte[] payload, CancellationToken ct) =>
-        _outbound[(int)channel].EnqueueAsync(
+    /// <exception cref="TransportException">The channel is already bound to another delivery mode.</exception>
+    public async ValueTask EnqueueAsync(
+        ChannelKind channel,
+        DeliveryMode delivery,
+        byte[] payload,
+        CancellationToken ct)
+    {
+        var slot = (int)channel;
+        var bound = _channelDelivery[slot];
+
+        if (bound is not null && bound != delivery)
+        {
+            throw TransportException.DeliveryModeConflict(channel, bound.Value, delivery);
+        }
+
+        await _outbound[slot].EnqueueAsync(
             new OutboundMessage(payload, delivery, Network.Now),
-            ct);
+            ct).ConfigureAwait(false);
+
+        _channelDelivery[slot] ??= delivery;
+    }
 
     /// <summary>
     /// Moves queued payloads into the virtual network, in channel order.
     /// </summary>
     /// <remarks>
-    /// A channel is drained only while the peer's receive window has room, so an application that stops
-    /// receiving pushes back on the sender instead of growing memory.
+    /// <para>
+    /// A payload is scheduled only after it reserves a slot in the peer's receive window, and the loop
+    /// stops as soon as no slot is free. The window therefore covers everything the peer holds plus
+    /// everything already on the wire, so a burst larger than the window is spread over several pumps
+    /// instead of being delivered past the peer's capacity and dropped.
+    /// </para>
+    /// <para>
+    /// The reservation covers one message for its whole lifetime, no matter how many fragments it
+    /// splits into or how often it is retransmitted.
+    /// </para>
     /// </remarks>
     public void Drain()
     {
@@ -131,12 +173,14 @@ internal sealed class LoopbackLink
         {
             var channel = (ChannelKind)index;
             var queue = _outbound[index];
-            var inbound = Peer._inbound[index];
+            var window = Peer._inbound[index];
 
-            while (inbound.HasRoom && queue.TryDequeue(out var message))
+            while (window.FreeSlots > 0 && queue.TryDequeue(out var message))
             {
                 _sendSequence[index] = unchecked(_sendSequence[index] + 1);
-                Network.Transmit(this, Peer, channel, _sendSequence[index], message, attempt: 1, message.EnqueuedAt);
+                var sequence = _sendSequence[index];
+                window.Reserve(sequence);
+                Network.Transmit(this, Peer, channel, sequence, message, attempt: 1, message.EnqueuedAt);
             }
 
             queue.SignalSpace();
@@ -188,8 +232,13 @@ internal sealed class LoopbackLink
 
     /// <summary>Accepts one inbound fragment on its channel.</summary>
     /// <param name="fragment">The received fragment.</param>
-    /// <returns>Whether the fragment completed a payload, was buffered, or was dropped.</returns>
+    /// <returns>Whether the fragment completed a payload, was buffered, or was discarded.</returns>
     public InboundAcceptResult Accept(in InboundFragment fragment) => _inbound[(int)fragment.Channel].Accept(fragment);
+
+    /// <summary>Releases the receive-window slot of a message the sender knows can never arrive intact.</summary>
+    /// <param name="channel">The channel of the message.</param>
+    /// <param name="sequence">The per-channel message sequence.</param>
+    public void Abort(ChannelKind channel, uint sequence) => _inbound[(int)channel].Abort(sequence);
 
     /// <summary>Takes the next payload waiting for the application, rotating across channels.</summary>
     /// <param name="channel">The channel the payload arrived on.</param>
