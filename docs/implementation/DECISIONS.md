@@ -321,3 +321,117 @@ to tune a single spawn without forking the NPC definition.
 `AssetDescriptor.Frames`. Schema v1 has no separate per-tile animation sequence.
 W2-D requires animated assets to declare at least one frame with a positive
 duration.
+
+## ADR-028 — `CryBits.Simulation.Movement` namespace shadows the `Movement` component
+
+**Status:** accepted · 2026-10-23
+
+The assembly/namespace `CryBits.Simulation.Movement` and the component type
+`CryBits.Simulation.Contracts.Components.Movement` share a name. Inside any
+`CryBits.Simulation.*` file the namespace segment wins, so the component cannot
+be referenced unqualified. Consumers must alias it:
+
+```csharp
+using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+```
+
+The assembly is not renamed: it is part of the target architecture. W4-G,
+W8-C, and future system code must use the alias.
+
+## ADR-029 — Movement arrival is revalidated by the system, not the kernel
+
+**Status:** accepted · 2026-10-23
+
+`MovementKernel.Start` validates occupancy only when a step begins. Two movers
+can therefore target the same tile and both complete. W4-G owns a per-zone
+destination claim table: claim on `Start`, release on completion/cancel, and
+revalidate on the completing tick. A conflict pauses or bumps the mover and
+emits a rejection/diagnostic. Duplicate occupancy remains an invariant failure
+in `ZoneSpatialIndex`.
+
+## ADR-030 — Paths are capped at `PathFollow.Capacity` (64)
+
+**Status:** accepted · 2026-10-23
+
+`Pathfinder` bounds discovered nodes, not path length. The kernel component
+packs at most 64 steps. A consumer must cap the search (`maxSteps`) or truncate
+and repath before `WithPath`; never pass a longer path. W4-I's NPC path system
+owns the repath policy.
+
+## ADR-031 — A missing published chunk is blocked
+
+**Status:** accepted · 2026-10-23
+
+If a tile is inside a map's bounds but its chunk is not published, the tile is
+treated as blocked. Empty chunks are omitted from bundles, so sparse maps have
+`void` areas that are not walkable. Content validation must not require every
+in-bounds tile to have a chunk; AI/pathing diagnostics should report
+`StartBlocked`/`GoalBlocked` for voids.
+
+## ADR-032 — Aborted ticks are never valid baselines
+
+**Status:** accepted · 2026-10-23
+
+`ZoneState.AbortTick` invalidates the journal through the aborted tick. A
+snapshot, keyframe, or join baseline must never be stamped with a tick that has
+no journal frame; use the next tick. Consumers with a pre-abort baseline get
+`TryGetSince == false` and must request a keyframe. `InvalidateThrough` keeps a
+monotonic invalid-through bound; frame clearing is not idempotent even though
+the bounds are.
+
+## ADR-033 — One system graph per zone; instances stateless or per-zone
+
+**Status:** accepted · 2026-10-23
+
+A `SystemGraph` is validated against one `ComponentRegistry` and bound to that
+world. `Execute` rejects a context from a different world. Systems must not
+carry cross-zone mutable state; a stateful system (destination claims, AI
+scratch) is instantiated per zone. The server's real `GlobalDomain` aggregate is
+`WorldCoordinator` in W7-D, not a phase in a per-zone graph.
+
+## ADR-034 — Snapshot wire DTOs are protocol-local mirrors
+
+**Status:** accepted · 2026-10-23
+
+`CryBits.Protocol` must not reference `Simulation.Contracts`, so snapshot DTOs,
+`EntityKind`, and `SnapshotComponentId` are hand-maintained mirrors. W7-F owns
+the mapping and the component-body codec. Numeric values are pinned by tests;
+a change to either side must update the mirror deliberately. Component bodies
+and inventory changed-field masks are W5-D-opaque and owned by W7-F/W4-H.
+
+## ADR-035 — Keyframe wire ids must be declared before framing
+
+**Status:** accepted · 2026-10-23
+
+`FrameCodec` rejects undeclared message ids. Snapshot keyframes reserve ids 9/10
+only protocol-locally; until `protocol/*.cbs` declares them, a keyframe cannot
+be framed. W7-F must add the declarations (append-only) before relying on the
+keyframe path.
+
+## ADR-036 — Peer rejection is terminal and its detail is untrusted
+
+**Status:** accepted · 2026-10-23
+
+A peer `ProtocolError` terminates the session exactly once, without a reply.
+`AcceptProtocolError` is terminal in every state, including Closed. Never log
+the peer-supplied `Detail` verbatim: log the numeric code and a bounded,
+sanitized snippet. Branch on `HandshakeStep.Action`, not on `Error != null`;
+`HandshakeStep.IsTerminal` covers both rejection and termination.
+
+## ADR-037 — Graphics/codec versions are format-relevant
+
+**Status:** accepted · 2026-10-23
+
+Content compilation pins SkiaSharp 3.119.4 and HarfBuzzSharp 8.3.1.3, aligned
+with the legacy editor graph because central transitive pinning couples them. A
+Skia/HarfBuzz update is a format event: regenerate the golden bundle and
+invalidate caches. A Zstd codec bump is likewise a bundle-format event.
+
+## ADR-038 — PostgreSQL-backed tests are mandatory before persistence integration
+
+**Status:** accepted · 2026-10-23
+
+SQLite covers the shared model, but jsonb, timestamptz, advisory locks, SQLSTATE
+23505 mapping, the filtered live-revision index, and savepoint recovery are
+PostgreSQL-only. `CRYBITS_REQUIRE_POSTGRES=1 ./eng/gates.sh` is mandatory before
+W7-H and before release; the switch turns a missing-Docker skip into a failure.
