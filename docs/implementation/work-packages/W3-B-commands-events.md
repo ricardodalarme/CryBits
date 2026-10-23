@@ -27,7 +27,7 @@ Enums:
 - `CommandRejectionReason`: `InvalidState`, `OutOfRange`, `NotVisible`,
   `OutOfRangeTarget`, `OnCooldown`, `NotEnoughCurrency`, `InventoryFull`,
   `ReservationConflict`, `RateLimited`, `Unauthorized`, `UnknownTarget`,
-  `InvalidSequence`
+  `InvalidSequence`, `InvalidMessage` (append-only; blank chat text).
 
 Commands:
 
@@ -57,6 +57,16 @@ Commands:
 
 All commands validate value ranges in constructors where practical. `Sequence`
 must be non-zero; zero is reserved for internal/system commands.
+
+Invalid client values throw `CommandValidationException(Reason, Message)`.
+Ingress catches it and emits `CommandRejectedEvent` with `ex.Reason`; it never
+tears down the session or aborts the tick. The boundary reasons are
+`InvalidSequence` (zero sequence), `OutOfRange` (absent identity, slot, amount,
+undefined enum, non-cardinal, empty identity), and `InvalidMessage` (blank
+chat). Gameplay verdicts use the remaining reasons. `ChatChannel.System` is
+constructible but client-unauthorized at gameplay. Chat is capped at 256
+UTF-8 bytes. `CommandRejectedEvent` may carry sequence 0 / an absent actor when
+the original message never had a usable identity.
 
 ## Events
 

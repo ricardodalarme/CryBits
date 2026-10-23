@@ -66,14 +66,18 @@ public sealed class ComponentColumn<T> : IComponentColumn where T : unmanaged
 
 Operations:
 
-- `void Add(EntityHandle handle, in T value)` (throws if present)
-- `bool Remove(EntityHandle handle)` (swap-back, repair sparse)
+- `internal void Add(EntityHandle handle, in T value)` (throws if present)
+- `internal bool Remove(EntityHandle handle)` (swap-back, repair sparse)
 - `bool Has(EntityHandle handle)`
 - `ref readonly T Read(EntityHandle handle)`
 - `internal ref T GetRef(EntityHandle handle)`
-- `void SetRevision(EntityHandle handle, ulong revision)`
+- `internal void SetRevision(EntityHandle handle, ulong revision)`
 - `ReadOnlySpan<T> Values`, `ReadOnlySpan<EntityHandle> Owners` for diagnostics
   and state hashing.
+- `internal ulong StructuralVersion`; bumped on add/remove/clear/growth so an
+  open write scope can detect structural drift.
+- Public `IComponentColumn` is read-only; mutation is the internal
+  `IComponentColumnMutator` surface used by `World`/`ComponentRegistry`.
 
 Arrays grow by doubling. No managed references in `T`. No LINQ in hot paths.
 
@@ -127,7 +131,8 @@ public sealed class World
     public ulong Revision { get; }
     public Tick Tick { get; }
 
-    public EntityHandle Create(EntityKey? key = null);
+    public EntityHandle Create(EntityKey key); // deterministic simulation spawn
+    public EntityHandle CreateExternal();      // ingress-only; EntityKey.New()
     public bool Destroy(EntityHandle handle);
 
     public bool Add<T>(EntityHandle handle, in T value) where T : unmanaged;
@@ -154,11 +159,18 @@ public ref struct WriteScope<T> where T : unmanaged
 
 - `Write<T>` requires the component to exist.
 - `Add<T>` updates the signature; `Remove<T>` clears it.
-- `Destroy` removes every registered component, marks despawn, and invalidates
-  the handle.
-- `Create` marks spawn. Callers may pass a deterministic key for NPCs/spawns;
-  otherwise `EntityKey.New()` is used for externally created entities.
-- No public method returns a mutable component reference without a scope.
+- `Destroy` removes every registered component, calls `ChangeSet.Forget` for the
+  slot, records despawn, and invalidates the handle.
+- `Create(EntityKey)` requires a non-empty deterministic key and marks spawn;
+  `CreateExternal()` is the only path that calls `EntityKey.New()`.
+- `Has<T>` throws `KeyNotFoundException` for an unregistered component, matching
+  `Add`/`Read`/`Write`/`Query`.
+- `EntityTable.TryGetHandle(int, out EntityHandle)` resolves `DirtyIndices` to
+  live handles; `internal AdvanceTick(Tick)` is the zone's clock advance.
+- No public method returns a mutable component reference without a scope. A
+  structural mutation inside an open scope is rejected before any revision or
+  dirty mutation; the write value may already have been assigned and the
+  exception is fatal to the tick.
 
 ## Queries
 
