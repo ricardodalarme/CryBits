@@ -350,7 +350,14 @@ public static class MapChunkCodec
         var flags = new TileFlags[TileLayer.Length];
         for (var i = 0; i < TileLayer.Length; i++)
         {
-            flags[i] = (TileFlags)payload[offset + i];
+            var raw = payload[offset + i];
+            if (!Enum.IsDefined(typeof(TileFlags), raw))
+            {
+                throw new InvalidDataException(
+                    FormattableString.Invariant($"A chunk layer tile flag value {raw} is not defined."));
+            }
+
+            flags[i] = (TileFlags)raw;
         }
 
         offset += TileLayer.Length;
@@ -380,7 +387,7 @@ public static class MapChunkCodec
             length += sizeof(int);
         }
 
-        if (attribute.Trigger is { } trigger)
+        if (TriggerOf(attribute) is { } trigger)
         {
             length += sizeof(ushort) + Encoding.UTF8.GetByteCount(trigger);
         }
@@ -414,7 +421,8 @@ public static class MapChunkCodec
             flags |= AttributeFlags.Light;
         }
 
-        if (attribute.Trigger is not null)
+        var trigger = TriggerOf(attribute);
+        if (trigger is not null)
         {
             flags |= AttributeFlags.Trigger;
         }
@@ -454,9 +462,9 @@ public static class MapChunkCodec
             offset += sizeof(int);
         }
 
-        if (attribute.Trigger is { } trigger)
+        if (trigger is { } triggerText)
         {
-            var bytes = Encoding.UTF8.GetBytes(trigger);
+            var bytes = Encoding.UTF8.GetBytes(triggerText);
             BinaryPrimitives.WriteUInt16LittleEndian(destination[offset..], checked((ushort)bytes.Length));
             offset += sizeof(ushort);
             bytes.CopyTo(destination[offset..]);
@@ -494,9 +502,18 @@ public static class MapChunkCodec
             offset += sizeof(int);
             var y = BinaryPrimitives.ReadInt32LittleEndian(payload[offset..]);
             offset += sizeof(int);
-            var facing = (Direction)payload[offset];
+            var rawFacing = payload[offset];
             offset += sizeof(byte);
-            warp = new WarpTarget(new CryBits.Core.Ids.MapId(map), new TilePosition(x, y), facing);
+            if (!Enum.IsDefined(typeof(Direction), (int)rawFacing))
+            {
+                throw new InvalidDataException(
+                    FormattableString.Invariant($"A warp facing value {rawFacing} is not defined."));
+            }
+
+            warp = new WarpTarget(
+                new CryBits.Core.Ids.MapId(map),
+                new TilePosition(x, y),
+                (Direction)rawFacing);
         }
 
         SpawnPoint? spawn = null;
@@ -509,11 +526,27 @@ public static class MapChunkCodec
             offset += sizeof(int);
             var y = BinaryPrimitives.ReadInt32LittleEndian(payload[offset..]);
             offset += sizeof(int);
-            var facing = (Direction)payload[offset];
+            var rawFacing = payload[offset];
             offset += sizeof(byte);
-            var kind = (SpawnKind)payload[offset];
+            var rawKind = payload[offset];
             offset += sizeof(byte);
-            spawn = new SpawnPoint(id, new TilePosition(x, y), facing, kind);
+            if (!Enum.IsDefined(typeof(Direction), (int)rawFacing))
+            {
+                throw new InvalidDataException(
+                    FormattableString.Invariant($"A spawn facing value {rawFacing} is not defined."));
+            }
+
+            if (!Enum.IsDefined(typeof(SpawnKind), (int)rawKind))
+            {
+                throw new InvalidDataException(
+                    FormattableString.Invariant($"A spawn kind value {rawKind} is not defined."));
+            }
+
+            spawn = new SpawnPoint(
+                id,
+                new TilePosition(x, y),
+                (Direction)rawFacing,
+                (SpawnKind)rawKind);
         }
 
         var light = 0;
@@ -552,6 +585,10 @@ public static class MapChunkCodec
                 Trigger = trigger,
             });
     }
+
+    /// <summary>Normalizes an authored trigger: empty text is no trigger at all.</summary>
+    private static string? TriggerOf(TileAttribute attribute) =>
+        string.IsNullOrEmpty(attribute.Trigger) ? null : attribute.Trigger;
 
     private static KeyValuePair<int, TileAttribute>[] SortAttributes(
         ImmutableDictionary<int, TileAttribute>? attributes)

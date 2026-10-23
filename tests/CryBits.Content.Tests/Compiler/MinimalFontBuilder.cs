@@ -103,7 +103,9 @@ internal static class MinimalFontBuilder
             WriteInt16(hmtx, 0);
         }
 
-        var cmap = BuildCmap(glyphs.Select(static glyph => glyph.Codepoint).Order().ToArray());
+        var codepoints = glyphs.Select(static glyph => glyph.Codepoint).Order().ToArray();
+        var cmap = BuildCmap(codepoints);
+        var kern = BuildKern(codepoints);
         var name = BuildName();
 
         var head = new byte[54];
@@ -188,6 +190,7 @@ internal static class MinimalFontBuilder
             ["head"] = head,
             ["hhea"] = hhea,
             ["hmtx"] = [.. hmtx],
+            ["kern"] = kern,
             ["loca"] = loca,
             ["maxp"] = maxp,
             ["name"] = name,
@@ -268,6 +271,72 @@ internal static class MinimalFontBuilder
         cmap.AddRange(cmapOffset);
         cmap.AddRange(subtable);
         return [.. cmap];
+    }
+
+    /// <summary>
+    /// Builds a legacy <c>kern</c> table with format 0 pairs, so the pipeline is exercised with real
+    /// non-zero kerning adjustments.
+    /// </summary>
+    /// <param name="codepoints">The ascending codepoints whose glyph ids are index + 1.</param>
+    /// <returns>The kern table bytes.</returns>
+    private static byte[] BuildKern(int[] codepoints)
+    {
+        var glyphIds = new Dictionary<int, ushort>(codepoints.Length);
+        for (var i = 0; i < codepoints.Length; i++)
+        {
+            glyphIds[codepoints[i]] = (ushort)(i + 1);
+        }
+
+        var pairs = new List<(ushort Left, ushort Right, short Value)>();
+        foreach (var (left, right, value) in new (int Left, int Right, short Value)[]
+                 {
+                     (0x41, 0x56, -40),
+                     (0x56, 0x41, -35),
+                     (0x54, 0x6F, -25),
+                 })
+        {
+            if (glyphIds.TryGetValue(left, out var leftId) && glyphIds.TryGetValue(right, out var rightId))
+            {
+                pairs.Add((leftId, rightId, value));
+            }
+        }
+
+        pairs.Sort(static (first, second) =>
+        {
+            var result = first.Left.CompareTo(second.Left);
+            return result != 0 ? result : first.Right.CompareTo(second.Right);
+        });
+
+        var power = 1;
+        var selector = 0;
+        while (power * 2 <= pairs.Count)
+        {
+            power *= 2;
+            selector++;
+        }
+
+        var subtableLength = 14 + (pairs.Count * 6);
+        var table = new byte[4 + subtableLength];
+        BinaryPrimitives.WriteUInt16BigEndian(table, 0);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(2), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(4), 0);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(6), (ushort)subtableLength);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(10), (ushort)pairs.Count);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(12), (ushort)(power * 6));
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(14), (ushort)selector);
+        BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(16), (ushort)((pairs.Count * 6) - (power * 6)));
+
+        var offset = 18;
+        foreach (var pair in pairs)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(offset), pair.Left);
+            BinaryPrimitives.WriteUInt16BigEndian(table.AsSpan(offset + 2), pair.Right);
+            BinaryPrimitives.WriteInt16BigEndian(table.AsSpan(offset + 4), pair.Value);
+            offset += 6;
+        }
+
+        return table;
     }
 
     private static byte[] BuildName()

@@ -93,20 +93,36 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
-        var authoring = AuthoringLoader.Load(request.AuthoringRoot, request.AssetRoot, diagnostics);
-        if (authoring is null)
+        LoadedAuthoring? authoring;
+        AssetSection assets;
+        SnapshotCompilation? compilation;
+        try
         {
+            authoring = AuthoringLoader.Load(request.AuthoringRoot, request.AssetRoot, diagnostics);
+            if (authoring is null)
+            {
+                return Failure(request, schemaHash, diagnostics);
+            }
+
+            assets = AssetPipeline.Compile(authoring.Assets, authoring.TextCodepoints, diagnostics);
+
+            compilation = ContentSnapshotFactory.Build(
+                authoring,
+                assets.Assets.Select(static asset => asset.Descriptor).ToImmutableArray(),
+                request.Revision,
+                request.SchemaVersion,
+                diagnostics);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.BundleFailed,
+                "The authoring workspace or its assets cannot be compiled.",
+                CompileSources.Document("."),
+                "Report this as a compiler defect.");
             return Failure(request, schemaHash, diagnostics);
         }
 
-        var assets = AssetPipeline.Compile(authoring.Assets, authoring.TextCodepoints, diagnostics);
-
-        var compilation = ContentSnapshotFactory.Build(
-            authoring,
-            assets.Assets.Select(static asset => asset.Descriptor).ToImmutableArray(),
-            request.Revision,
-            request.SchemaVersion,
-            diagnostics);
         if (compilation is null)
         {
             return Failure(request, schemaHash, diagnostics);
@@ -120,6 +136,12 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
+        // Counts are taken from the deduplicated, canonically ordered diagnostics so the metadata
+        // section is policy-independent: strict mode never changes a single bundle byte.
+        var orderedDiagnostics = diagnostics.ToImmutableSorted();
+        var errorCount = SeverityCount(orderedDiagnostics, DiagnosticSeverity.Error);
+        var warningCount = SeverityCount(orderedDiagnostics, DiagnosticSeverity.Warning);
+
         byte[] bytes;
         try
         {
@@ -128,15 +150,24 @@ public static class ContentCompiler
                 assets,
                 authoring,
                 schemaHash,
-                diagnostics.ErrorCount,
-                diagnostics.WarningCount,
-                request.Strict);
+                errorCount,
+                warningCount);
+        }
+        catch (BundleSectionTooLargeException exception)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.BundleFailed,
+                FormattableString.Invariant(
+                    $"The '{exception.SectionName}' section is {exception.Length} bytes, above the {exception.Limit}-byte bundle section limit."),
+                CompileSources.Document("."),
+                "Reduce the section content or raise the bundle format limit deliberately.");
+            return Failure(request, schemaHash, diagnostics);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.BundleFailed,
-                FormattableString.Invariant($"The bundle cannot be assembled: {exception.Message}"),
+                "The bundle cannot be assembled.",
                 CompileSources.Document("."),
                 "Report this as a compiler defect.");
             return Failure(request, schemaHash, diagnostics);
@@ -148,21 +179,13 @@ public static class ContentCompiler
         {
             try
             {
-                var output = Path.GetFullPath(request.OutputPath);
-                var directory = Path.GetDirectoryName(output);
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                File.WriteAllBytes(output, bytes);
-                bundlePath = output;
+                bundlePath = WriteAtomic(request.OutputPath, bytes);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.WriteFailed,
-                    FormattableString.Invariant($"The bundle cannot be written: {exception.Message}"),
+                    "The bundle cannot be written.",
                     CompileSources.Output(Path.GetFileName(request.OutputPath)),
                     "Check the output directory permissions and available space.");
                 return Failure(request, schemaHash, diagnostics);
@@ -186,8 +209,67 @@ public static class ContentCompiler
     /// schema version. A schema change is therefore a deliberate change to this function's input.
     /// </remarks>
     internal static ContentHash SchemaHash(ContentSchemaVersion schemaVersion) =>
-        ContentHash.FromUtf8(
-            FormattableString.Invariant($"crybits.content.schema.{schemaVersion.Value}"));
+        ContentSchemaIdentity.Compute(schemaVersion);
+
+    /// <summary>Counts the diagnostics of one severity in an already-ordered sequence.</summary>
+    private static int SeverityCount(ImmutableArray<Diagnostic> diagnostics, DiagnosticSeverity severity)
+    {
+        var count = 0;
+        foreach (var diagnostic in diagnostics)
+        {
+            if (diagnostic.Severity == severity)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Writes the bundle through a temporary sibling file and an atomic rename.</summary>
+    /// <param name="outputPath">The requested output path.</param>
+    /// <param name="bytes">The bundle bytes.</param>
+    /// <returns>The absolute path the bundle was moved to.</returns>
+    /// <remarks>
+    /// A partially written bundle must never be observable, because a content service could read it as
+    /// a published revision. The temporary file lives beside the target on the same volume, and it is
+    /// removed when the rename fails.
+    /// </remarks>
+    private static string WriteAtomic(string outputPath, byte[] bytes)
+    {
+        var output = Path.GetFullPath(outputPath);
+        var directory = Path.GetDirectoryName(output);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var temporary = output + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, output, overwrite: true);
+            return output;
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                try
+                {
+                    File.Delete(temporary);
+                }
+                catch (IOException)
+                {
+                    // A leftover temporary file is overwritten by the next compile.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // A leftover temporary file is overwritten by the next compile.
+                }
+            }
+        }
+    }
 
     /// <summary>Validates the request fields that are caller errors rather than content problems.</summary>
     private static bool ValidateRequest(ContentCompileRequest request, CompileDiagnosticBag diagnostics)
@@ -231,6 +313,16 @@ public static class ContentCompiler
                     $"The schema version {request.SchemaVersion.Value} is not positive."),
                 CompileSources.Document("."),
                 $"Use a positive schema version, normally {ContentSchemaVersion.Current.Value}.");
+            valid = false;
+        }
+        else if (request.SchemaVersion != ContentSchemaVersion.Current)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidRequest,
+                FormattableString.Invariant(
+                    $"The schema version {request.SchemaVersion.Value} is not implemented by this compiler; only version {ContentSchemaVersion.Current.Value} is."),
+                CompileSources.Document("."),
+                $"Compile against schema version {ContentSchemaVersion.Current.Value}.");
             valid = false;
         }
 

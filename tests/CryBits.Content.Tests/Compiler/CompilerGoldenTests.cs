@@ -46,9 +46,8 @@ public sealed class CompilerGoldenTests
     {
         var read = ContentBundleReader.Read(
             GoldenData.Bytes,
-            ContentHash.FromUtf8(
-                FormattableString.Invariant(
-                    $"crybits.content.schema.{CryBits.Content.Catalogs.ContentSchemaVersion.Current.Value}")));
+            CryBits.Content.Catalogs.ContentSchemaIdentity.Compute(
+                CryBits.Content.Catalogs.ContentSchemaVersion.Current));
 
         Assert.True(read.Success, read.Error?.Message);
         Assert.Equal(CompilerTestWorkspace.Revision, read.Bundle!.Revision);

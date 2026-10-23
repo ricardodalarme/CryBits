@@ -98,9 +98,9 @@ internal static class ContentSnapshotFactory
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidDocument,
-                FormattableString.Invariant($"The content snapshot cannot be constructed: {exception.Message}"),
+                "The content snapshot cannot be constructed.",
                 CompileSources.Document("definitions"),
-                "Correct the duplicate or empty identity named in the message.");
+                "Correct the duplicate or empty identity and recompile.");
             return null;
         }
     }

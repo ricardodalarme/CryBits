@@ -90,6 +90,113 @@ public sealed class MapChunkTests
         Assert.NotNull(error);
     }
 
+    /// <summary>An unknown chunk flag byte is rejected by the decoder.</summary>
+    [Fact]
+    public void MapChunkCodec_rejects_unknown_flags()
+    {
+        var payload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0),
+            1,
+            TileLayer.Empty,
+            TileLayer.Empty,
+            CollisionMask.Empty,
+            null);
+        payload[6] = 0x80;
+
+        Assert.False(MapChunkCodec.TryDecode(payload, out _, out var error));
+        Assert.NotNull(error);
+    }
+
+    /// <summary>Trailing bytes after the last declared field are rejected.</summary>
+    [Fact]
+    public void MapChunkCodec_rejects_trailing_bytes()
+    {
+        var payload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0),
+            1,
+            TileLayer.Empty,
+            TileLayer.Empty,
+            CollisionMask.Empty,
+            null);
+        var padded = new byte[payload.Length + 1];
+        payload.CopyTo(padded, 0);
+
+        Assert.False(MapChunkCodec.TryDecode(padded, out _, out var error));
+        Assert.Contains("trailing", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Attributes out of ascending local-index order are rejected.</summary>
+    [Fact]
+    public void MapChunkCodec_rejects_unsorted_attributes()
+    {
+        var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+        attributes[3] = new TileAttribute { Blocked = true };
+        attributes[7] = new TileAttribute { Blocked = true };
+        var payload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0),
+            1,
+            TileLayer.Empty,
+            TileLayer.Empty,
+            CollisionMask.Empty,
+            attributes.ToImmutable());
+
+        // Each attribute record is index (2 bytes) + flags (1 byte). Swap the two records.
+        const int first = 24;
+        const int second = 27;
+        (payload[first], payload[second]) = (payload[second], payload[first]);
+        (payload[first + 1], payload[second + 1]) = (payload[second + 1], payload[first + 1]);
+        (payload[first + 2], payload[second + 2]) = (payload[second + 2], payload[first + 2]);
+
+        Assert.False(MapChunkCodec.TryDecode(payload, out _, out var error));
+        Assert.Contains("sorted", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>An undefined directional enum byte is rejected on decode.</summary>
+    [Fact]
+    public void MapChunkCodec_rejects_an_undefined_enum_byte()
+    {
+        var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+        attributes[0] = new TileAttribute
+        {
+            Warp = new WarpTarget(
+                new CryBits.Core.Ids.MapId(Guid.Parse("77777777-0000-0000-0000-00000000000b")),
+                new TilePosition(1, 1),
+                Direction.Up),
+        };
+        var payload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0),
+            1,
+            TileLayer.Empty,
+            TileLayer.Empty,
+            CollisionMask.Empty,
+            attributes.ToImmutable());
+
+        // header 20 + count 4 + index 2 + flags 1 + guid 16 + x 4 + y 4 = the facing byte.
+        payload[51] = 99;
+
+        Assert.False(MapChunkCodec.TryDecode(payload, out _, out var error));
+        Assert.Contains("facing", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>An empty trigger string normalizes to no trigger, so encoding is stable.</summary>
+    [Fact]
+    public void MapChunkCodec_normalizes_an_empty_trigger()
+    {
+        var empty = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+        empty[0] = new TileAttribute { Trigger = string.Empty };
+        var absent = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+        absent[0] = new TileAttribute { Trigger = null };
+
+        var emptyPayload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0), 1, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty, empty.ToImmutable());
+        var absentPayload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0), 1, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty, absent.ToImmutable());
+
+        Assert.Equal(absentPayload, emptyPayload);
+        var decoded = MapChunkCodec.Decode(emptyPayload);
+        Assert.Null(decoded.Attributes[0].Trigger);
+    }
+
     /// <summary>An authored empty chunk is omitted from the bundle.</summary>
     [Fact]
     public void Compile_omits_empty_chunks()

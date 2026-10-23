@@ -85,7 +85,7 @@ internal static class AudioProcessor
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.MissingAssetFile,
-                FormattableString.Invariant($"The audio file cannot be read: {exception.Message}"),
+                "The audio file cannot be read.",
                 source,
                 "Check that the path is correct and the file is readable.");
             return null;
@@ -112,8 +112,38 @@ internal static class AudioProcessor
             return null;
         }
 
+        if (wav.SampleRate <= 0)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.AudioInvalid,
+                FormattableString.Invariant($"The WAV sample rate {wav.SampleRate} is not positive."),
+                source,
+                "Re-export the file at a positive sample rate.");
+            return null;
+        }
+
+        var sourceFrames = wav.Interleaved.Length / wav.Channels;
+        if (sourceFrames == 0)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.AudioInvalid,
+                "The WAV file contains no audio frames.",
+                source,
+                "Re-export the file with at least one PCM frame.");
+            return null;
+        }
+
         var samples = Resample(wav.Interleaved, wav.Channels, wav.SampleRate);
         var frameCount = samples.Length / wav.Channels;
+        if (frameCount == 0)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.AudioInvalid,
+                "The WAV file cannot be resampled to at least one frame.",
+                source,
+                "Re-export the file at a supported sample rate with at least one PCM frame.");
+            return null;
+        }
         var data = new byte[samples.Length * sizeof(short)];
         for (var i = 0; i < samples.Length; i++)
         {
@@ -155,9 +185,20 @@ internal static class AudioProcessor
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.MissingAssetFile,
-                FormattableString.Invariant($"The audio file cannot be read: {exception.Message}"),
+                "The audio file cannot be read.",
                 source,
                 "Check that the path is correct and the file is readable.");
+            return null;
+        }
+
+        if (bytes.Length < 4
+            || !bytes.AsSpan(0, 4).SequenceEqual("OggS"u8))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.AudioInvalid,
+                "The file is not an OGG container.",
+                source,
+                "Export the file as a valid OGG stream or convert it to WAV.");
             return null;
         }
 
@@ -233,6 +274,12 @@ internal static class AudioProcessor
         }
 
         var frameCount = samples.Length / channels;
+        if (frameCount <= 0)
+        {
+            // An empty source has nothing to interpolate; the caller rejects it before this point.
+            return [];
+        }
+
         var outputFrames = (int)(((long)frameCount * CanonicalSampleRate) / sampleRate);
         if (outputFrames <= 0)
         {
@@ -338,6 +385,13 @@ internal static class AudioProcessor
         if (format is not (1 or 3))
         {
             error = FormattableString.Invariant($"the sample format {format} is not PCM or IEEE float.");
+            return false;
+        }
+
+        if (format == 3 && bitsPerSample != 32)
+        {
+            error = FormattableString.Invariant(
+                $"the IEEE float format requires a 32-bit sample, not {bitsPerSample} bits.");
             return false;
         }
 

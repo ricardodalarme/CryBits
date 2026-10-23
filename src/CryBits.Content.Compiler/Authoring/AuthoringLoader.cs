@@ -5,8 +5,6 @@ using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 
 namespace CryBits.Content.Compiler.Authoring;
 
@@ -89,7 +87,7 @@ internal static class AuthoringLoader
             diagnostics.Error(
                 CompileDiagnosticCodes.MissingRoot,
                 "The authoring root does not exist.",
-                CompileSources.Document(authoringRoot),
+                CompileSources.Document("."),
                 "Point the request at the directory that holds rules.json and the authoring folders.");
             return null;
         }
@@ -101,10 +99,10 @@ internal static class AuthoringLoader
         var shops = new List<ShopDefinition>();
         var tilesets = new List<TilesetDefinition>();
 
-        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, DefinitionsDirectory))
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, DefinitionsDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = Read<DefinitionDocumentDto>(file, relative, AuthoringJsonContext.Default.DefinitionDocumentDto, diagnostics);
+            var document = AuthoringJson.Read(file, relative, AuthoringJsonContext.Default.DefinitionDocumentDto, diagnostics);
             if (document is null)
             {
                 continue;
@@ -119,10 +117,10 @@ internal static class AuthoringLoader
         }
 
         var maps = new List<MapMapper.MapDraft>();
-        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, MapsDirectory))
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, MapsDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = Read<MapDocumentDto>(file, relative, AuthoringJsonContext.Default.MapDocumentDto, diagnostics);
+            var document = AuthoringJson.Read(file, relative, AuthoringJsonContext.Default.MapDocumentDto, diagnostics);
             if (document is null)
             {
                 continue;
@@ -143,7 +141,7 @@ internal static class AuthoringLoader
 
         var uiDocuments = new List<UiDocumentLoader.UiDocument>();
         var uiIds = new HashSet<Guid>();
-        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, UiDirectory))
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, UiDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
             var document = UiDocumentLoader.Load(
@@ -207,7 +205,7 @@ internal static class AuthoringLoader
             return new RulesMapper.MappedRules(GameRules.Default, "en");
         }
 
-        var document = Read<RulesDocumentDto>(
+        var document = AuthoringJson.Read(
             path,
             RulesFileName,
             AuthoringJsonContext.Default.RulesDocumentDto,
@@ -225,10 +223,10 @@ internal static class AuthoringLoader
         out HashSet<int> textCodepoints)
     {
         var documents = new List<(string Path, LocalizationDocumentDto Document)>();
-        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, LocalizationDirectory))
+        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, LocalizationDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = Read<LocalizationDocumentDto>(
+            var document = AuthoringJson.Read(
                 file,
                 relative,
                 AuthoringJsonContext.Default.LocalizationDocumentDto,
@@ -247,60 +245,5 @@ internal static class AuthoringLoader
         }
 
         return mapped.Set;
-    }
-
-    /// <summary>Reads one JSON document, converting every failure into a diagnostic.</summary>
-    /// <typeparam name="T">The DTO type.</typeparam>
-    /// <param name="path">The absolute file path.</param>
-    /// <param name="relativePath">The root-relative path.</param>
-    /// <param name="typeInfo">The source-generated type metadata.</param>
-    /// <param name="diagnostics">The compile diagnostic bag.</param>
-    /// <returns>The parsed document, or <see langword="null"/> when it cannot be read.</returns>
-    private static T? Read<T>(
-        string path,
-        string relativePath,
-        JsonTypeInfo<T> typeInfo,
-        CompileDiagnosticBag diagnostics)
-        where T : class
-    {
-        var source = CompileSources.Document(relativePath);
-        byte[] bytes;
-        try
-        {
-            bytes = File.ReadAllBytes(path);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.ReadFailed,
-                FormattableString.Invariant($"The document cannot be read: {exception.Message}"),
-                source,
-                "Check the file permissions and recompile.");
-            return null;
-        }
-
-        try
-        {
-            var document = JsonSerializer.Deserialize(bytes, typeInfo);
-            if (document is null)
-            {
-                diagnostics.Error(
-                    CompileDiagnosticCodes.InvalidDocument,
-                    "The document is the JSON literal null.",
-                    source,
-                    "Replace the document with a JSON object.");
-            }
-
-            return document;
-        }
-        catch (JsonException exception)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.MalformedJson,
-                FormattableString.Invariant($"The document is not valid JSON: {exception.Message}"),
-                source,
-                "Correct the JSON syntax and recompile.");
-            return null;
-        }
     }
 }

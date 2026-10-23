@@ -101,7 +101,7 @@ internal static class MapCompiler
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidChunk,
-                    FormattableString.Invariant($"The chunk cannot be encoded: {exception.Message}"),
+                    "The chunk cannot be encoded.",
                     chunkSource,
                     "Correct the chunk layers, collision, or attributes and recompile.");
                 continue;
@@ -352,7 +352,7 @@ internal static class MapCompiler
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidChunk,
-                    FormattableString.Invariant($"The tile attribute is invalid: {exception.Message}"),
+                    "The tile attribute is invalid.",
                     source,
                     "Correct the attribute fields and recompile.");
                 continue;
@@ -458,7 +458,7 @@ internal static class MapCompiler
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidPalette,
                 FormattableString.Invariant(
-                    $"The {layerName} layer references palette index {index} at local tile {i}, but the palette has {definition.AssetPaletteLength} entries."),
+                    $"The {layerName} layer references palette index {index} at local tile {i}, but the palette has {definition.AssetPaletteLength} entries. Content validation reports the same condition as content.reference.invalid-palette-index."),
                 CompileSources.Chunk(definition.Id.Value, coord.X, coord.Y),
                 "Add the asset to the map palette or correct the layer index.");
             return;

@@ -312,6 +312,61 @@ internal sealed class WorkspaceFiles
         return bytes;
     }
 
+    /// <summary>Creates a deterministic JPEG.</summary>
+    /// <param name="width">The width.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="red">The red channel.</param>
+    /// <param name="green">The green channel.</param>
+    /// <param name="blue">The blue channel.</param>
+    /// <returns>The JPEG bytes.</returns>
+    public static byte[] JpegTexture(int width, int height, byte red, byte green, byte blue)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                bitmap.SetPixel(x, y, new SKColor(red, green, blue));
+            }
+        }
+
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+        return data.ToArray();
+    }
+
+    /// <summary>Creates a WAV file whose fmt chunk declares IEEE float samples.</summary>
+    /// <param name="sampleRate">The sample rate.</param>
+    /// <param name="channels">The channel count.</param>
+    /// <param name="frames">The frame count.</param>
+    /// <param name="bitsPerSample">The declared bits per sample.</param>
+    /// <returns>The WAV bytes.</returns>
+    public static byte[] FloatWav(int sampleRate, int channels, int frames, int bitsPerSample)
+    {
+        var bytesPerSample = bitsPerSample / 8;
+        var dataLength = frames * channels * bytesPerSample;
+        var bytes = new byte[44 + dataLength];
+        var span = bytes.AsSpan();
+        "RIFF"u8.CopyTo(span);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[4..], (uint)(36 + dataLength));
+        "WAVE"u8.CopyTo(span[8..]);
+        "fmt "u8.CopyTo(span[12..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[16..], 16);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[20..], 3);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[22..], (ushort)channels);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[24..], (uint)sampleRate);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+            span[28..],
+            (uint)(sampleRate * channels * bytesPerSample));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
+            span[32..],
+            (ushort)(channels * bytesPerSample));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(span[34..], (ushort)bitsPerSample);
+        "data"u8.CopyTo(span[36..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(span[40..], (uint)dataLength);
+        return bytes;
+    }
+
     /// <summary>Creates deterministic opaque OGG bytes.</summary>
     /// <returns>The OGG payload.</returns>
     public static byte[] Ogg()

@@ -4,7 +4,6 @@ using CryBits.Content.Compiler.Diagnostics;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Text;
-using System.Text.Json.Serialization.Metadata;
 
 namespace CryBits.Content.Compiler.Authoring;
 
@@ -47,7 +46,11 @@ internal static class AssetManifestLoader
             return [];
         }
 
-        var document = ReadManifest(path, diagnostics);
+        var document = AuthoringJson.Read(
+            path,
+            ManifestFileName,
+            AuthoringJsonContext.Default.AssetManifestDocumentDto,
+            diagnostics);
         if (document?.Assets is not { } entries || entries.Count == 0)
         {
             return [];
@@ -86,7 +89,22 @@ internal static class AssetManifestLoader
                 continue;
             }
 
-            var request = MapRequest(dto, kind, assetRoot, relative, entrySource, diagnostics);
+            if (!AuthoringPaths.TryResolve(assetRoot, relative, out var sourcePath, out var pathError))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    pathError!,
+                    entrySource,
+                    "Use a relative path such as 'textures/ui.png' that stays inside the asset root.");
+                continue;
+            }
+
+            var request = MapRequest(dto, kind, id, sourcePath, relative, entrySource, diagnostics);
+            if (request is null)
+            {
+                continue;
+            }
+
             if (byId.TryAdd(request.Id, request))
             {
                 continue;
@@ -106,10 +124,16 @@ internal static class AssetManifestLoader
     }
 
     /// <summary>Maps one manifest entry to an asset request.</summary>
-    private static AssetRequest MapRequest(
+    /// <remarks>
+    /// Pivot and frame values are validated here, before any descriptor exists, so a negative pivot or
+    /// a zero-size, zero-duration, negative-origin frame becomes an <c>invalid-value</c> diagnostic
+    /// instead of an exception from an <see cref="AssetDescriptor"/> constructor.
+    /// </remarks>
+    private static AssetRequest? MapRequest(
         AssetDto dto,
         AssetKind kind,
-        string assetRoot,
+        Guid id,
+        string sourcePath,
         string relative,
         string source,
         CompileDiagnosticBag diagnostics)
@@ -133,13 +157,35 @@ internal static class AssetManifestLoader
                 audioDto.LoopEnd)
             : null;
 
+        var pivotX = dto.PivotX ?? 0;
+        var pivotY = dto.PivotY ?? 0;
+        if (pivotX < 0)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The sprite pivot X {pivotX} is negative."),
+                source,
+                "Use a non-negative pivot offset in pixels.");
+            pivotX = 0;
+        }
+
+        if (pivotY < 0)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The sprite pivot Y {pivotY} is negative."),
+                source,
+                "Use a non-negative pivot offset in pixels.");
+            pivotY = 0;
+        }
+
         return new AssetRequest(
-            new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id")),
+            new AssetId(id),
             kind,
-            AuthoringPaths.Combine(assetRoot, relative),
+            sourcePath,
             relative,
-            dto.PivotX ?? 0,
-            dto.PivotY ?? 0,
+            pivotX,
+            pivotY,
             frames,
             fontSizes,
             fontCodepoints,
@@ -156,17 +202,72 @@ internal static class AssetManifestLoader
             return [];
         }
 
-        var frames = new AnimationFrame[dtos.Count];
+        var frames = new List<AnimationFrame>(dtos.Count);
         for (var i = 0; i < dtos.Count; i++)
         {
             var frameSource = CompileSources.Entry(source, FormattableString.Invariant($"frames[{i}]"));
             var dto = dtos[i];
-            frames[i] = new AnimationFrame(
-                AuthoringValues.Int(diagnostics, dto?.X, frameSource, "x"),
-                AuthoringValues.Int(diagnostics, dto?.Y, frameSource, "y"),
-                AuthoringValues.Int(diagnostics, dto?.Width, frameSource, "width"),
-                AuthoringValues.Int(diagnostics, dto?.Height, frameSource, "height"),
-                AuthoringValues.Int(diagnostics, dto?.DurationTicks, frameSource, "durationTicks"));
+            var x = AuthoringValues.Int(diagnostics, dto?.X, frameSource, "x");
+            var y = AuthoringValues.Int(diagnostics, dto?.Y, frameSource, "y");
+            var width = AuthoringValues.Int(diagnostics, dto?.Width, frameSource, "width");
+            var height = AuthoringValues.Int(diagnostics, dto?.Height, frameSource, "height");
+            var duration = AuthoringValues.Int(diagnostics, dto?.DurationTicks, frameSource, "durationTicks");
+
+            var valid = true;
+            if (x < 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The frame X origin {x} is negative."),
+                    frameSource,
+                    "Use a non-negative source X coordinate inside the texture.");
+                valid = false;
+            }
+
+            if (y < 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The frame Y origin {y} is negative."),
+                    frameSource,
+                    "Use a non-negative source Y coordinate inside the texture.");
+                valid = false;
+            }
+
+            if (width <= 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The frame width {width} is not positive."),
+                    frameSource,
+                    "Use a positive frame width in pixels.");
+                valid = false;
+            }
+
+            if (height <= 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The frame height {height} is not positive."),
+                    frameSource,
+                    "Use a positive frame height in pixels.");
+                valid = false;
+            }
+
+            if (duration <= 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The frame duration {duration} is not positive."),
+                    frameSource,
+                    "Use a positive duration in ticks.");
+                valid = false;
+            }
+
+            if (valid)
+            {
+                frames.Add(new AnimationFrame(x, y, width, height, duration));
+            }
         }
 
         return [.. frames];
@@ -321,37 +422,5 @@ internal static class AssetManifestLoader
         }
 
         return first <= last;
-    }
-
-    /// <summary>Reads and parses the manifest file.</summary>
-    private static AssetManifestDocumentDto? ReadManifest(string path, CompileDiagnosticBag diagnostics)
-    {
-        var source = CompileSources.Document(ManifestFileName);
-        try
-        {
-            var bytes = File.ReadAllBytes(path);
-            return System.Text.Json.JsonSerializer.Deserialize(
-                bytes,
-                (JsonTypeInfo<AssetManifestDocumentDto>)AuthoringJsonContext.Default.GetTypeInfo(
-                    typeof(AssetManifestDocumentDto))!);
-        }
-        catch (System.Text.Json.JsonException exception)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.MalformedJson,
-                FormattableString.Invariant($"The asset manifest is not valid JSON: {exception.Message}"),
-                source,
-                "Correct the JSON syntax and recompile.");
-            return null;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.ReadFailed,
-                FormattableString.Invariant($"The asset manifest cannot be read: {exception.Message}"),
-                source,
-                "Check the file permissions and recompile.");
-            return null;
-        }
     }
 }

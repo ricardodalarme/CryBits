@@ -128,11 +128,11 @@ internal static class LocalizationMapper
         {
             set = new LocalizationSet(builder.ToImmutable(), fallbackLocale);
         }
-        catch (ArgumentException exception)
+        catch (ArgumentException)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidDocument,
-                FormattableString.Invariant($"The localization set is invalid: {exception.Message}"),
+                "The localization set is invalid.",
                 CompileSources.Document("localization"),
                 FormattableString.Invariant($"Add a catalog for the fallback locale '{fallbackLocale}'."));
             set = LocalizationSet.Empty;

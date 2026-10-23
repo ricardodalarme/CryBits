@@ -356,7 +356,6 @@ internal static class ContentSectionWriters
         writer.WriteUInt32(checked((uint)metadata.UiDocumentCount));
         writer.WriteUInt32(checked((uint)metadata.ErrorCount));
         writer.WriteUInt32(checked((uint)metadata.WarningCount));
-        writer.WriteBool(metadata.Strict);
         return writer.ToArray();
     }
 
@@ -424,8 +423,12 @@ internal static class ContentSectionWriters
 /// <param name="LocaleCount">The number of locales.</param>
 /// <param name="UiDocumentCount">The number of UI documents.</param>
 /// <param name="ErrorCount">The number of error diagnostics.</param>
-/// <param name="WarningCount">The number of warning diagnostics.</param>
-/// <param name="Strict">Whether the compile ran in strict mode.</param>
+/// <param name="WarningCount">The number of deduplicated warning diagnostics.</param>
+/// <remarks>
+/// The metadata deliberately records no strict-mode flag: the bundle bytes are a function of the
+/// authored content and the compiled assets only, so compiling the same workspace in strict and
+/// non-strict mode cannot produce two different artifacts.
+/// </remarks>
 internal sealed record BundleMetadata(
     int SchemaVersion,
     int FormatVersion,
@@ -442,5 +445,4 @@ internal sealed record BundleMetadata(
     int LocaleCount,
     int UiDocumentCount,
     int ErrorCount,
-    int WarningCount,
-    bool Strict);
+    int WarningCount);

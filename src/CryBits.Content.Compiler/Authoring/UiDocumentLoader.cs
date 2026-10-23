@@ -56,7 +56,7 @@ internal static class UiDocumentLoader
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.ReadFailed,
-                FormattableString.Invariant($"The UI document cannot be read: {exception.Message}"),
+                "The UI document cannot be read.",
                 source,
                 "Check the file permissions and recompile.");
             return null;
@@ -69,9 +69,14 @@ internal static class UiDocumentLoader
         }
         catch (JsonException exception)
         {
+            var line = exception.LineNumber;
+            var position = exception.BytePositionInLine;
             diagnostics.Error(
                 CompileDiagnosticCodes.MalformedJson,
-                FormattableString.Invariant($"The UI document is not valid JSON: {exception.Message}"),
+                line is null || position is null
+                    ? "The UI document is not valid JSON."
+                    : FormattableString.Invariant(
+                        $"The UI document is not valid JSON at line {line + 1}, byte {position + 1}."),
                 source,
                 "Correct the JSON syntax and recompile.");
             return null;

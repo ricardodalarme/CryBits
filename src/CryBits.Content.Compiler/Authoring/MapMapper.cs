@@ -175,11 +175,11 @@ internal static class MapMapper
                     MapPosition(diagnostics, dto?.Position, placementSource, "position"),
                     dto?.RespawnSeconds ?? NpcPlacement.InheritedRespawnSeconds);
             }
-            catch (ArgumentOutOfRangeException exception)
+            catch (ArgumentOutOfRangeException)
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidValue,
-                    FormattableString.Invariant($"The NPC placement is invalid: {exception.Message}"),
+                    "The NPC placement is invalid.",
                     placementSource,
                     "Use -1 to inherit the definition's respawn delay or a non-negative override.");
                 placements[i] = new NpcPlacement(

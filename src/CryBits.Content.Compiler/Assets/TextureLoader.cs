@@ -49,57 +49,69 @@ internal static class TextureLoader
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.MissingAssetFile,
-                FormattableString.Invariant($"The texture cannot be read: {exception.Message}"),
+                "The texture cannot be read.",
                 source,
                 "Check that the path is correct and the file is readable.");
             return null;
         }
 
-        using var decoded = SKBitmap.Decode(bytes);
-        if (decoded is null)
+        try
+        {
+            using var decoded = SKBitmap.Decode(bytes);
+            if (decoded is null)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.AssetDecode,
+                    "The texture is not a readable PNG or JPEG image.",
+                    source,
+                    "Replace the file with a valid PNG or JPEG.");
+                return null;
+            }
+
+            if (decoded.Width <= 0 || decoded.Height <= 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.EmptyImage,
+                    FormattableString.Invariant(
+                        $"The texture has unusable dimensions {decoded.Width}x{decoded.Height}."),
+                    source,
+                    "Use an image with a positive width and height.");
+                return null;
+            }
+
+            using var converted = decoded.Copy(SKColorType.Rgba8888);
+            if (converted is null)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.AssetDecode,
+                    "The texture cannot be converted to RGBA8888.",
+                    source,
+                    "Re-export the image as a standard PNG or JPEG.");
+                return null;
+            }
+
+            var colors = converted.Pixels;
+            var rgba = new byte[colors.Length * 4];
+            for (var i = 0; i < colors.Length; i++)
+            {
+                var color = colors[i];
+                var offset = i * 4;
+                rgba[offset] = color.Red;
+                rgba[offset + 1] = color.Green;
+                rgba[offset + 2] = color.Blue;
+                rgba[offset + 3] = color.Alpha;
+            }
+
+            return new LoadedTexture(converted.Width, converted.Height, rgba, ContentHash.From(bytes));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.AssetDecode,
-                "The texture is not a readable PNG or JPEG image.",
+                "The texture cannot be decoded.",
                 source,
                 "Replace the file with a valid PNG or JPEG.");
             return null;
         }
-
-        if (decoded.Width <= 0 || decoded.Height <= 0)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.EmptyImage,
-                FormattableString.Invariant(
-                    $"The texture has unusable dimensions {decoded.Width}x{decoded.Height}."),
-                source,
-                "Use an image with a positive width and height.");
-            return null;
-        }
-
-        using var converted = decoded.Copy(SKColorType.Rgba8888);
-        if (converted is null)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.AssetDecode,
-                "The texture cannot be converted to RGBA8888.",
-                source,
-                "Re-export the image as a standard PNG or JPEG.");
-            return null;
-        }
-
-        var colors = converted.Pixels;
-        var rgba = new byte[colors.Length * 4];
-        for (var i = 0; i < colors.Length; i++)
-        {
-            var color = colors[i];
-            var offset = i * 4;
-            rgba[offset] = color.Red;
-            rgba[offset + 1] = color.Green;
-            rgba[offset + 2] = color.Blue;
-            rgba[offset + 3] = color.Alpha;
-        }
-
-        return new LoadedTexture(converted.Width, converted.Height, rgba, ContentHash.From(bytes));
     }
 }

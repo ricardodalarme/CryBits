@@ -37,7 +37,6 @@ internal static class ContentBundleAssembler
     /// <param name="schemaHash">The schema identity of the bundle.</param>
     /// <param name="errorCount">The number of error diagnostics.</param>
     /// <param name="warningCount">The number of warning diagnostics.</param>
-    /// <param name="strict">Whether the compile ran in strict mode.</param>
     /// <returns>The serialized bundle bytes.</returns>
     internal static byte[] Assemble(
         SnapshotCompilation compilation,
@@ -45,8 +44,7 @@ internal static class ContentBundleAssembler
         LoadedAuthoring authoring,
         ContentHash schemaHash,
         int errorCount,
-        int warningCount,
-        bool strict)
+        int warningCount)
     {
         ArgumentNullException.ThrowIfNull(compilation);
         ArgumentNullException.ThrowIfNull(assets);
@@ -75,14 +73,25 @@ internal static class ContentBundleAssembler
             snapshot.Localization.SortedLocales.Length,
             authoring.UiDocuments.Length,
             errorCount,
-            warningCount,
-            strict);
+            warningCount);
+
+        var assetPayload = AssetSectionCodec.Write(assets);
+        if (assetPayload.Length > ContentBundleFormat.MaxSectionPayloadLength)
+        {
+            // Realistic atlases can approach the 64 MiB single-section cap for very large projects.
+            // The compiler refuses the bundle with a measured diagnostic instead of letting the format
+            // constructor throw an opaque argument error. Raising the cap is a format event for W2-E.
+            throw new BundleSectionTooLargeException(
+                "assets",
+                assetPayload.Length,
+                ContentBundleFormat.MaxSectionPayloadLength);
+        }
 
         var sections = ImmutableArray.Create(
             new ContentSection(
                 ContentSectionId.Assets,
                 1,
-                AssetSectionCodec.Write(assets),
+                assetPayload,
                 false),
             new ContentSection(
                 ContentSectionId.Definitions,
@@ -118,4 +127,35 @@ internal static class ContentBundleAssembler
         var bundle = new ContentBundle(snapshot.Revision, schemaHash, sections);
         return ContentBundleWriter.Write(bundle);
     }
+}
+
+/// <summary>
+/// A section payload exceeds the fixed bundle section cap.
+/// </summary>
+/// <remarks>
+/// The compiler translates this into a measured <c>content.compile.bundle-failed</c> diagnostic. The
+/// 64 MiB cap is a W2-E format constant; changing it is a deliberate bundle format event.
+/// </remarks>
+internal sealed class BundleSectionTooLargeException : Exception
+{
+    /// <summary>Creates the exception for one oversized section.</summary>
+    /// <param name="sectionName">The section name.</param>
+    /// <param name="length">The measured payload length.</param>
+    /// <param name="limit">The format limit.</param>
+    public BundleSectionTooLargeException(string sectionName, int length, int limit)
+        : base($"The {sectionName} section exceeds the bundle format limit.")
+    {
+        SectionName = sectionName;
+        Length = length;
+        Limit = limit;
+    }
+
+    /// <summary>The section name.</summary>
+    public string SectionName { get; }
+
+    /// <summary>The measured payload length in bytes.</summary>
+    public int Length { get; }
+
+    /// <summary>The format limit in bytes.</summary>
+    public int Limit { get; }
 }

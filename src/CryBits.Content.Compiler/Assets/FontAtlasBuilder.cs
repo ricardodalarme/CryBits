@@ -3,6 +3,7 @@ using CryBits.Content.Compiler.Diagnostics;
 using CryBits.Core.Hashing;
 using HarfBuzzSharp;
 using SkiaSharp;
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
 
@@ -81,7 +82,7 @@ internal static class FontAtlasBuilder
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.MissingAssetFile,
-                FormattableString.Invariant($"The font cannot be read: {exception.Message}"),
+                "The font cannot be read.",
                 source,
                 "Check that the path is correct and the file is readable.");
             return null;
@@ -101,6 +102,8 @@ internal static class FontAtlasBuilder
         using var blob = Blob.FromFile(request.SourcePath);
         using var face = new Face(blob, 0);
         using var hbFont = new Font(face);
+        // OpenType functions expose the font's advances, extents, and legacy kern table.
+        hbFont.SetFunctionsOpenType();
         var unitsPerEm = typeface.UnitsPerEm > 0 ? typeface.UnitsPerEm : face.UnitsPerEm;
         if (unitsPerEm <= 0)
         {
@@ -237,7 +240,7 @@ internal static class FontAtlasBuilder
                 descent,
                 ascent + descent + lineGap,
                 ImmutableArray.Create(finalGlyphs),
-                BuildKerning(hbFont, font, codepoints, size, unitsPerEm)));
+                BuildKerning(hbFont, font, face, codepoints, size, unitsPerEm)));
         }
 
         var descriptor = new AssetDescriptor(
@@ -380,11 +383,13 @@ internal static class FontAtlasBuilder
     private static ImmutableArray<FontKerning> BuildKerning(
         Font hbFont,
         SKFont font,
+        Face face,
         List<int> codepoints,
         int size,
         int unitsPerEm)
     {
         var pairs = new List<FontKerning>();
+        var legacyKerning = ReadLegacyKerning(face);
         var limited = codepoints.Count > FullKerningCodepointLimit;
         foreach (var left in codepoints)
         {
@@ -412,10 +417,15 @@ internal static class FontAtlasBuilder
                     continue;
                 }
 
-                var adjustment = ScaleToPixels(
-                    hbFont.GetHorizontalGlyphKerning(leftGlyph, rightGlyph),
-                    size,
-                    unitsPerEm);
+                // HarfBuzz reports OpenType feature kerning; the legacy kern table is read directly
+                // because not every font build exposes it through the font functions.
+                var adjustmentUnits = hbFont.GetHorizontalGlyphKerning(leftGlyph, rightGlyph);
+                if (legacyKerning.TryGetValue(((ushort)leftGlyph, (ushort)rightGlyph), out var legacyValue))
+                {
+                    adjustmentUnits += legacyValue;
+                }
+
+                var adjustment = ScaleToPixels(adjustmentUnits, size, unitsPerEm);
                 if (adjustment != 0)
                 {
                     pairs.Add(new FontKerning(left, right, adjustment));
@@ -424,6 +434,62 @@ internal static class FontAtlasBuilder
         }
 
         return ImmutableArray.CreateRange(pairs);
+    }
+
+    /// <summary>Reads the legacy horizontal <c>kern</c> table (version 0, format 0 subtables).</summary>
+    /// <param name="face">The HarfBuzz face.</param>
+    /// <returns>The glyph-pair adjustments in font units.</returns>
+    private static Dictionary<(ushort Left, ushort Right), int> ReadLegacyKerning(Face face)
+    {
+        var pairs = new Dictionary<(ushort Left, ushort Right), int>();
+        using var blob = face.ReferenceTable(new Tag('k', 'e', 'r', 'n'));
+        var data = blob.AsSpan();
+        if (data.Length < 4 || BinaryPrimitives.ReadUInt16BigEndian(data) != 0)
+        {
+            return pairs;
+        }
+
+        var tableCount = BinaryPrimitives.ReadUInt16BigEndian(data[2..]);
+        var offset = 4;
+        for (var table = 0; table < tableCount; table++)
+        {
+            if (offset + 6 > data.Length)
+            {
+                break;
+            }
+
+            var length = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 2)..]);
+            var coverage = BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 4)..]);
+            var format = (coverage >> 8) & 0xFF;
+            var subtable = offset + 6;
+            if (format == 0 && (coverage & 1) != 0 && subtable + 8 <= data.Length)
+            {
+                var pairCount = BinaryPrimitives.ReadUInt16BigEndian(data[subtable..]);
+                var pairOffset = subtable + 8;
+                for (var i = 0; i < pairCount; i++)
+                {
+                    if (pairOffset + 6 > data.Length)
+                    {
+                        break;
+                    }
+
+                    var left = BinaryPrimitives.ReadUInt16BigEndian(data[pairOffset..]);
+                    var right = BinaryPrimitives.ReadUInt16BigEndian(data[(pairOffset + 2)..]);
+                    var value = BinaryPrimitives.ReadInt16BigEndian(data[(pairOffset + 4)..]);
+                    pairs[(left, right)] = value;
+                    pairOffset += 6;
+                }
+            }
+
+            if (length == 0)
+            {
+                break;
+            }
+
+            offset += length;
+        }
+
+        return pairs;
     }
 
     private static int ScaleToPixels(int fontUnits, int size, int unitsPerEm)

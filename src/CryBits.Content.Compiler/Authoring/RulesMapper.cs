@@ -74,7 +74,7 @@ internal static class RulesMapper
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
-                FormattableString.Invariant($"The '{group}' group is invalid: {exception.Message}"),
+                FormattableString.Invariant($"The '{group}' group is invalid."),
                 groupSource,
                 "Correct the tunable named in the message and recompile.");
             return fallback;

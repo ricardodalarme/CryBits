@@ -65,8 +65,12 @@ internal static class AssetPipeline
                 continue;
             }
 
-            var result = FontAtlasBuilder.Build(request, textCodepoints, pageIndex, diagnostics);
-            if (result is null)
+            if (!TryGuard(
+                    request.Id,
+                    () => FontAtlasBuilder.Build(request, textCodepoints, pageIndex, diagnostics),
+                    diagnostics,
+                    out var result)
+                || result is null)
             {
                 continue;
             }
@@ -98,12 +102,16 @@ internal static class AssetPipeline
                 continue;
             }
 
-            var processed = AudioProcessor.Process(
-                request.SourcePath,
-                request.Audio,
-                CompileSources.CompiledAsset(request.Id.Value),
-                diagnostics);
-            if (processed is not { } audio)
+            if (!TryGuard(
+                    request.Id,
+                    () => AudioProcessor.Process(
+                        request.SourcePath,
+                        request.Audio,
+                        CompileSources.CompiledAsset(request.Id.Value),
+                        diagnostics),
+                    diagnostics,
+                    out var processed)
+                || processed is not { } audio)
             {
                 continue;
             }
@@ -144,11 +152,15 @@ internal static class AssetPipeline
                 continue;
             }
 
-            var texture = TextureLoader.Load(
-                request.SourcePath,
-                CompileSources.CompiledAsset(request.Id.Value),
-                diagnostics);
-            if (texture is not { } value)
+            if (!TryGuard(
+                    request.Id,
+                    () => TextureLoader.Load(
+                        request.SourcePath,
+                        CompileSources.CompiledAsset(request.Id.Value),
+                        diagnostics),
+                    diagnostics,
+                    out var texture)
+                || texture is not { } value)
             {
                 continue;
             }
@@ -164,6 +176,11 @@ internal static class AssetPipeline
                 continue;
             }
 
+            if (!ValidateFrames(request, value, diagnostics))
+            {
+                continue;
+            }
+
             loaded.Add((request, value));
         }
 
@@ -176,6 +193,11 @@ internal static class AssetPipeline
         var placements = AtlasPacker.Pack(items, TexturePageWidth, TexturePageHeight);
         if (placements is null)
         {
+            diagnostics.Error(
+                CompileDiagnosticCodes.BundleFailed,
+                "The texture atlas cannot be packed into fixed pages.",
+                CompileSources.Document("assets.json"),
+                "Report this as a compiler defect.");
             return;
         }
 
@@ -261,6 +283,75 @@ internal static class AssetPipeline
                 page.Index);
 
             assets.Add(new CompiledAsset(id, descriptor, null, null, []));
+        }
+    }
+
+    /// <summary>Validates that every authored frame lies inside the decoded texture.</summary>
+    /// <param name="request">The asset request.</param>
+    /// <param name="texture">The decoded texture.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns><see langword="true"/> when every frame is inside the texture.</returns>
+    private static bool ValidateFrames(
+        AssetRequest request,
+        LoadedTexture texture,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (request.Frames.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        for (var i = 0; i < request.Frames.Length; i++)
+        {
+            var frame = request.Frames[i];
+            if (frame.X < 0
+                || frame.Y < 0
+                || frame.Width <= 0
+                || frame.Height <= 0
+                || frame.DurationTicks <= 0
+                || (long)frame.X + frame.Width > texture.Width
+                || (long)frame.Y + frame.Height > texture.Height)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant(
+                        $"The frame {i} at ({frame.X},{frame.Y}) with size {frame.Width}x{frame.Height} does not fit inside the {texture.Width}x{texture.Height} texture."),
+                    CompileSources.CompiledAsset(request.Id.Value),
+                    "Keep every frame inside the source texture and give it a positive size and duration.");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Runs one asset step and converts an unexpected failure into a diagnostic.</summary>
+    /// <typeparam name="T">The step result type.</typeparam>
+    /// <param name="id">The asset identity.</param>
+    /// <param name="action">The step to run.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="value">The step result when it completed.</param>
+    /// <returns><see langword="true"/> when the step completed without an unexpected exception.</returns>
+    private static bool TryGuard<T>(
+        AssetId id,
+        Func<T> action,
+        CompileDiagnosticBag diagnostics,
+        out T value)
+    {
+        try
+        {
+            value = action();
+            return true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The asset '{id.Value:D}' cannot be compiled."),
+                CompileSources.CompiledAsset(id.Value),
+                "Correct the asset file or its manifest metadata and recompile.");
+            value = default!;
+            return false;
         }
     }
 

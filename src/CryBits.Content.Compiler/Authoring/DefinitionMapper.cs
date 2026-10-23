@@ -512,9 +512,9 @@ internal static class DefinitionMapper
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
-                FormattableString.Invariant($"The entry is not valid {typeof(T).Name} content: {exception.Message}"),
+                FormattableString.Invariant($"The entry is not valid {typeof(T).Name} content."),
                 source,
-                "Correct the field named in the message and recompile.");
+                "Correct the fields of the entry and recompile.");
             value = default!;
             return false;
         }
