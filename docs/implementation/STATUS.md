@@ -67,7 +67,7 @@
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
 | W5-C2 | `MERGED` | W5-C | `828715aa`; terminal rejection, option validation, channel policy. |
-| W5-D | `REVIEW` | W5-C, W3-B | Second FAIL: unknown-maskable ids and keyframe alias rebind; remediation in flight. |
+| W5-D | `MERGED` | W5-C, W3-B | `5eaf2d6f`; snapshot/delta/fragmentation/keyframe codecs. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `REVIEW` | W5-E, W5-C | Oracle FAIL on the snapshot channel; reliable-stream coalescing rework in flight (ADR-039). |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
@@ -80,13 +80,13 @@
 | W7-C | `BLOCKED` | W7-B, W6-C | Auth/characters. |
 | W7-D | `BLOCKED` | W7-C | Tick/ingress. |
 | W7-E | `BLOCKED` | W7-D, W4-D | Interest. |
-| W7-F | `BLOCKED` | W7-E, W5-D | Replication/keyframes. |
+| W7-F | `BLOCKED` | W7-E, W5-D | Replication/keyframes; W5-D ready. |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `BLOCKED` | W7-G | Persistence integration. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
 | W7-J | `BLOCKED` | W7-I | Multi-client integration. |
-| W8-A | `BLOCKED` | W3-B | Presentation/replica. |
-| W8-B | `BLOCKED` | W8-A, W5-C | Client runtime/cache. |
+| W8-A | `IN_PROGRESS` | W5-D, W3-C | `feat/w8-a-client-replica`; replica/runtime/prediction. |
+| W8-B | `BLOCKED` | W8-A, W5-C | Client runtime/cache; folds into W8-A lane. |
 | W8-C | `BLOCKED` | W8-B, W3-C | Prediction/reconciliation. |
 | W8-D | `BLOCKED` | W8-A | Rendering abstraction. |
 | W8-E | `BLOCKED` | W8-D | MonoGame backend. |
