@@ -37,7 +37,7 @@
 | W1-A | `MERGED` | W0-3 | `51b9aacc`; identity, math, time. |
 | W1-B | `MERGED` | W1-A | `7bc23f66`; determinism, collections, results, hashing, diagnostics. |
 | W1-C | `MERGED` | W1-B | Oracle gate passed for W1-A/W1-B. |
-| W2-A | `REVIEW` | W1-B | Lane green (647 tests); Oracle review in flight. |
+| W2-A | `MERGED` | `feat/w2-a-content-definitions` | `34397891`; 879 tests; Oracle PASS (2 reviews) |
 | W2-B | `BLOCKED` | W1-B | Map/chunk model. |
 | W2-C | `BLOCKED` | W2-A, W2-B | Catalogs/snapshot. |
 | W2-D | `BLOCKED` | W2-C | Validation. |
@@ -46,7 +46,7 @@
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
-| W3-A | `BLOCKED` | W1-B, W2-A | Component schema. |
+| W3-A | `READY` | W1-B, W2-A | Component schema. |
 | W3-B | `BLOCKED` | W3-A | Commands/events/snapshots. |
 | W3-C | `BLOCKED` | W3-B, W2-B | Movement kernel. |
 | W3-D | `BLOCKED` | W3-C | Pathfinding. |
