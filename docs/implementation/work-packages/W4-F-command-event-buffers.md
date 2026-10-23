@@ -134,3 +134,30 @@ dotnet build CryBits.slnx -c Debug --nologo
 2. `feat(sim): add structural command buffer`
 
 Each body references `Refs: W4-F`.
+
+## Scheduler integration (W4-E boundary hook)
+
+W4-E now exposes an optional `ISystemPhaseBoundary` seam on `SystemGraph`
+(`OnPhaseEntering(SystemPhase)` / `OnPhaseCompleted(SystemPhase, in SystemContext)`),
+invoked once per executed phase by both `Execute` and `ExecutePhase`.
+
+The buffers must plug in there, not in each system:
+
+- `OnPhaseEntering`: `EventBuffer.BeginPhase()`; then apply any structural
+  commands released at the phase start.
+- `OnPhaseCompleted`: apply structural commands emitted during the phase, then
+  `EventBuffer.EndPhase()` so events become visible in the next phase.
+- A `BuffersPhaseBoundary` adapter (or equivalent) implements the seam and owns
+  both buffers plus the structural buffer.
+- `Execute` without a boundary is only valid when no buffers are attached; a
+  host that runs systems directly must not skip phase boundaries.
+- The boundary must be allocation-free per tick and must not mutate the world
+  except through structural command application.
+- Tests: a fake boundary records the enter/complete pairs; a two-phase scenario
+  proves an event emitted in phase N is readable in phase N+1 and not in N; a
+  structural spawn/destroy emitted in a phase is applied at the boundary and is
+  visible to the next phase's queries.
+
+`SystemContext` currently carries no buffer references; W4-F extends it
+additively (the type is a `readonly ref struct`). Do not change the W4-E graph
+API beyond what the seam requires.
