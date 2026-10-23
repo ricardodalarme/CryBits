@@ -1,0 +1,136 @@
+# W4-F — Typed Command, Event, and Structural Buffers
+
+**Branch:** `feat/w4-f-command-event-buffers` · **Worktree:** `.slim/worktrees/w4-f-command-event-buffers`
+
+## Scope
+
+- `src/CryBits.Simulation/Buffers/**`
+- `tests/CryBits.Simulation.Tests/Buffers/**`
+
+W4-C must be merged first. Do not edit the solution, props, packages, docs, or
+other projects.
+
+## Why typed buffers
+
+Commands are requests and events are facts. Neither may be represented as
+`Action<World>` closures or a single untyped payload union: closures allocate,
+hide ordering, and make replay/state hashing impossible. Buffers are typed,
+deterministic, and scheduler-owned.
+
+## CommandBuffer
+
+```csharp
+public sealed class CommandBuffer
+{
+    public int Count { get; }
+    public IReadOnlyList<Type> RegisteredTypes { get; }
+
+    public void Add<T>(in T command) where T : struct;
+    public ReadOnlySpan<T> Get<T>() where T : struct;
+    public void Clear();
+}
+```
+
+Rules:
+
+- Per-type insertion order is preserved exactly.
+- `Add<T>` stores into a typed `List<T>`; the erasure dictionary is only for
+  type lookup, never for iteration.
+- `Get<T>` returns a span over the typed list; it is valid until the next
+  `Add<T>`/`Clear`.
+- No boxing per command. No LINQ. No reflection at execution time.
+- Unknown type -> empty span.
+- Cross-type ordering is the scheduler's responsibility: ingress sorts client
+  commands by `(SessionId, Sequence)` before adding, and systems run in plan
+  order, so their emitted commands are appended deterministically.
+- `Clear` removes all typed lists.
+
+## EventBuffer
+
+```csharp
+public sealed class EventBuffer
+{
+    public int Phase { get; }
+
+    public void Emit<T>(in T evt) where T : struct;
+    public ReadOnlySpan<T> Read<T>() where T : struct;
+
+    public void BeginPhase();
+    public void EndPhase();
+    public void Clear();
+}
+```
+
+Rules:
+
+- Exactly two generations: current (readable) and next (write target).
+- Events emitted in phase N are readable in phase N+1 after `EndPhase()` swaps
+  and clears the old generation.
+- Same-phase visibility is not implicit. A system that needs same-phase events
+  must declare it; that mechanism is W4-G/W4-J, not this package.
+- Event order per type is emission order. Cross-type ordering is phase-defined.
+- No event is dropped by the swap; the old generation is cleared only after the
+  new phase begins.
+- `BeginPhase` increments `Phase` and prepares the next generation.
+- No boxing per event.
+
+## StructuralCommandBuffer
+
+Structural changes are commands, applied at phase boundaries:
+
+```csharp
+public readonly record struct SpawnEntityCommand(EntityKey Key);
+public readonly record struct DestroyEntityCommand(EntityHandle Handle);
+public readonly record struct AddComponentCommand<T>(EntityHandle Handle, T Value) where T : struct;
+public readonly record struct RemoveComponentCommand(EntityHandle Handle, ushort ComponentId);
+
+public sealed class StructuralCommandBuffer
+{
+    public int Count { get; }
+    public void Spawn(in SpawnEntityCommand command);
+    public void Destroy(in DestroyEntityCommand command);
+    public void AddComponent<T>(in AddComponentCommand<T> command) where T : struct;
+    public void RemoveComponent(in RemoveComponentCommand command);
+    public void Clear();
+}
+```
+
+Rules:
+
+- Insertion order is preserved across all structural command kinds.
+- The scheduler applies them at the declared boundary (typically start of tick
+  or end of phase), never in the middle of a system.
+- Applying a structural command may fail (dead handle, duplicate component).
+  Failures are recorded as `StructuralCommandRejected` diagnostics/events; they
+  never abort the tick.
+- Components added through this buffer go through the world write API, so
+  signatures, revisions, and change tracking stay correct.
+- The buffer does not hold closures or delegates.
+
+## Tests
+
+- Command per-type order and isolation; `Get<T>` unknown type empty; clear.
+- Event phase visibility: emit in phase 0, read after `EndPhase` in phase 1;
+  old generation cleared; per-type order preserved.
+- Structural command order across spawn/destroy/add/remove; apply through a
+  real `World` and verify signature/revision/change set; rejection of dead
+  handles and duplicate components.
+- Determinism: same command/event sequence produces identical buffer contents
+  regardless of dictionary/hash iteration.
+- No LINQ/reflection in the hot path (code inspection; no test can prove this).
+- `Clear` resets counts and spans.
+
+## Acceptance
+
+```bash
+dotnet build src/CryBits.Simulation/CryBits.Simulation.csproj -c Debug --nologo
+dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj -c Debug --nologo
+dotnet build CryBits.slnx -c Debug --nologo
+```
+
+## Commits
+
+1. `feat(sim): add typed command and event buffers`
+2. `feat(sim): add structural command buffer`
+
+Each body references `Refs: W4-F`.
