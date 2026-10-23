@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler.Assets;
 using CryBits.Content.Compiler.Authoring;
+using CryBits.Content.Compiler.Bundles;
 using CryBits.Content.Compiler.Diagnostics;
 using CryBits.Content.Compiler.Validation;
 using CryBits.Content.Validation;
@@ -119,13 +120,62 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
+        byte[] bytes;
+        try
+        {
+            bytes = ContentBundleAssembler.Assemble(
+                compilation,
+                assets,
+                authoring,
+                schemaHash,
+                diagnostics.ErrorCount,
+                diagnostics.WarningCount,
+                request.Strict);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.BundleFailed,
+                FormattableString.Invariant($"The bundle cannot be assembled: {exception.Message}"),
+                CompileSources.Document("."),
+                "Report this as a compiler defect.");
+            return Failure(request, schemaHash, diagnostics);
+        }
+
+        var bundleHash = ContentHash.From(bytes);
+        string? bundlePath = null;
+        if (!string.IsNullOrWhiteSpace(request.OutputPath))
+        {
+            try
+            {
+                var output = Path.GetFullPath(request.OutputPath);
+                var directory = Path.GetDirectoryName(output);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                File.WriteAllBytes(output, bytes);
+                bundlePath = output;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.WriteFailed,
+                    FormattableString.Invariant($"The bundle cannot be written: {exception.Message}"),
+                    CompileSources.Output(Path.GetFileName(request.OutputPath)),
+                    "Check the output directory permissions and available space.");
+                return Failure(request, schemaHash, diagnostics);
+            }
+        }
+
         return new ContentCompileResult(
             true,
             request.Revision,
-            ContentHash.Empty,
+            bundleHash,
             schemaHash,
             diagnostics.ToImmutableSorted(),
-            null);
+            bundlePath);
     }
 
     /// <summary>Computes the schema identity of a content model version.</summary>

@@ -1,0 +1,446 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Rules;
+using CryBits.Core.Ids;
+using System.Collections.Immutable;
+
+namespace CryBits.Content.Compiler.Bundles;
+
+/// <summary>
+/// Encodes the definitions, rules, localization, UI, metadata, and maps sections.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Every section is a compiler-owned binary container with a magic, a version, and fixed field order.
+/// Collections are written in the canonical order of the content model — definitions and maps by
+/// identity, localization by locale then key, UI documents by identity, chunks by manifest order — so
+/// two compiles of one snapshot produce identical payloads.
+/// </para>
+/// <para>
+/// No section stores a path, timestamp, machine name, or culture-dependent text. Display text appears
+/// only as the authored localization value it is.
+/// </para>
+/// </remarks>
+internal static class ContentSectionWriters
+{
+    private const uint DefinitionsMagic = 0x46454443; // "CDEF"
+    private const uint RulesMagic = 0x4C555243; // "CRUL"
+    private const uint LocalizationMagic = 0x434F4C43; // "CLOC"
+    private const uint UiMagic = 0x44495543; // "CUID"
+    private const uint MapsMagic = 0x50414D43; // "CMAP"
+    private const uint MetadataMagic = 0x54454D43; // "CMET"
+
+    /// <summary>Encodes the definitions section.</summary>
+    /// <param name="definitions">The definition set.</param>
+    /// <returns>The canonical payload.</returns>
+    internal static byte[] WriteDefinitions(DefinitionSet definitions)
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
+
+        var writer = new SectionWriter(4096);
+        writer.WriteUInt32(DefinitionsMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+
+        writer.WriteUInt32(checked((uint)definitions.Classes.Count));
+        foreach (var definition in definitions.Classes.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteGuid(definition.Sprite.Value);
+            WriteOptionalGuid(writer, definition.FemaleSprite?.Value);
+            writer.WriteUInt16(checked((ushort)definition.AllowedGenders));
+            WriteStats(writer, definition.BaseStats);
+            WriteVitals(writer, definition.BaseVitals);
+            writer.WriteUInt32(checked((uint)definition.StartingItems.Length));
+            foreach (var stack in definition.StartingItems)
+            {
+                writer.WriteGuid(stack.Item.Value);
+                writer.WriteInt32(stack.Amount);
+            }
+
+            writer.WriteGuid(definition.StartMap.Value);
+            writer.WriteInt32(definition.StartPosition.X);
+            writer.WriteInt32(definition.StartPosition.Y);
+            writer.WriteByte((byte)definition.StartDirection);
+        }
+
+        writer.WriteUInt32(checked((uint)definitions.Items.Count));
+        foreach (var definition in definitions.Items.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteGuid(definition.Icon.Value);
+            writer.WriteUInt16((ushort)definition.Kind);
+            writer.WriteBool(definition.Stackable);
+            writer.WriteInt32(definition.MaxStack);
+            writer.WriteUInt16(checked((ushort)(definition.EquipSlot is { } slot ? (int)slot + 1 : 0)));
+            WriteOptionalGuid(writer, definition.RequiredClass?.Value);
+            writer.WriteInt32(definition.Price);
+            writer.WriteUInt64(checked((ulong)definition.PotionExperience));
+            writer.WriteUInt32(checked((uint)definition.Modifiers.Length));
+            foreach (var modifier in definition.Modifiers)
+            {
+                writer.WriteByte((byte)modifier.Kind);
+                writer.WriteInt32(modifier.Amount);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.PotionEffects.Length));
+            foreach (var effect in definition.PotionEffects)
+            {
+                writer.WriteByte((byte)effect.Vital);
+                writer.WriteInt32(effect.Amount);
+                writer.WriteInt32(effect.DurationTicks);
+            }
+        }
+
+        writer.WriteUInt32(checked((uint)definitions.Npcs.Count));
+        foreach (var definition in definitions.Npcs.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteGuid(definition.Sprite.Value);
+            writer.WriteUInt16((ushort)definition.Behavior);
+            WriteStats(writer, definition.Stats);
+            WriteVitals(writer, definition.Vitals);
+            writer.WriteInt32(definition.AggroRangeTiles);
+            writer.WriteInt32(definition.MovementSpeed);
+            writer.WriteUInt64(checked((ulong)definition.ExperienceReward));
+            writer.WriteUInt32(checked((uint)definition.Drops.Length));
+            foreach (var drop in definition.Drops)
+            {
+                writer.WriteGuid(drop.Item.Value);
+                writer.WriteInt32(drop.ChancePerMille);
+                writer.WriteInt32(drop.MinAmount);
+                writer.WriteInt32(drop.MaxAmount);
+            }
+
+            WriteOptionalString(writer, definition.Dialogue);
+            WriteOptionalGuid(writer, definition.Shop?.Value);
+            writer.WriteInt32(definition.RespawnSeconds);
+        }
+
+        writer.WriteUInt32(checked((uint)definitions.Shops.Count));
+        foreach (var definition in definitions.Shops.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteUInt32(checked((uint)definition.Items.Length));
+            foreach (var item in definition.Items)
+            {
+                writer.WriteGuid(item.Item.Value);
+                writer.WriteInt32(item.BuyPrice);
+                writer.WriteInt32(item.SellPrice);
+            }
+        }
+
+        writer.WriteUInt32(checked((uint)definitions.Tilesets.Count));
+        foreach (var definition in definitions.Tilesets.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteGuid(definition.Texture.Value);
+            writer.WriteInt32(definition.TileWidth);
+            writer.WriteInt32(definition.TileHeight);
+            writer.WriteUInt32(checked((uint)definition.Tiles.Length));
+            foreach (var tile in definition.Tiles)
+            {
+                writer.WriteInt32(tile.Index);
+                writer.WriteInt32(tile.SourceX);
+                writer.WriteInt32(tile.SourceY);
+                writer.WriteInt32(tile.Width);
+                writer.WriteInt32(tile.Height);
+                writer.WriteBool(tile.Blocked);
+                writer.WriteByte((byte)tile.Flags);
+            }
+        }
+
+        return writer.ToArray();
+    }
+
+    /// <summary>Encodes the game rules section.</summary>
+    /// <param name="rules">The rule set.</param>
+    /// <returns>The canonical payload.</returns>
+    internal static byte[] WriteRules(GameRules rules)
+    {
+        var writer = new SectionWriter(128);
+        writer.WriteUInt32(RulesMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+
+        writer.WriteInt32(rules.Movement.WalkUnitsPerTick);
+        writer.WriteInt32(rules.Movement.RunUnitsPerTick);
+        writer.WriteInt32(rules.Movement.DiagonalCostNumerator);
+        writer.WriteInt32(rules.Movement.DiagonalCostDenominator);
+        writer.WriteInt32(rules.Combat.BaseDamage);
+        writer.WriteInt32(rules.Combat.DefenseScale);
+        writer.WriteInt32(rules.Combat.CriticalChancePerMille);
+        writer.WriteInt32(rules.Combat.CriticalMultiplierPerMille);
+        writer.WriteInt32(rules.Combat.AttackCooldownTicks);
+        writer.WriteInt32(rules.Combat.AttackRangeTiles);
+        writer.WriteInt32(rules.Vitals.RegenIntervalTicks);
+        writer.WriteInt32(rules.Vitals.HpPerRegen);
+        writer.WriteInt32(rules.Vitals.MpPerRegen);
+        writer.WriteInt32(rules.Progression.BaseExperience);
+        writer.WriteInt32(rules.Progression.ExperienceGrowthPerMille);
+        writer.WriteInt32(rules.Progression.MaxLevel);
+        writer.WriteInt32(rules.Progression.StatPointsPerLevel);
+        writer.WriteInt32(rules.Progression.PartySharePercent);
+        writer.WriteInt32(rules.Loot.GlobalChanceMultiplierPerMille);
+        writer.WriteInt32(rules.Shops.BuyMultiplierPerMille);
+        writer.WriteInt32(rules.Shops.SellMultiplierPerMille);
+        return writer.ToArray();
+    }
+
+    /// <summary>Encodes the localization section.</summary>
+    /// <param name="localization">The localization set.</param>
+    /// <returns>The canonical payload.</returns>
+    internal static byte[] WriteLocalization(LocalizationSet localization)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+
+        var writer = new SectionWriter(1024);
+        writer.WriteUInt32(LocalizationMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+        writer.WriteString(localization.FallbackLocale);
+        writer.WriteUInt32(checked((uint)localization.SortedLocales.Length));
+
+        foreach (var locale in localization.SortedLocales)
+        {
+            var catalog = localization.Locales[locale];
+            writer.WriteString(locale);
+            writer.WriteUInt32(checked((uint)catalog.Count));
+            foreach (var entry in catalog.EntriesSortedByKey)
+            {
+                writer.WriteString(entry.Key.Value);
+                writer.WriteString(entry.Value);
+            }
+        }
+
+        return writer.ToArray();
+    }
+
+    /// <summary>Encodes the UI documents section.</summary>
+    /// <param name="documents">The canonical documents in identity order.</param>
+    /// <returns>The canonical payload.</returns>
+    internal static byte[] WriteUiDocuments(IEnumerable<Authoring.UiDocumentLoader.UiDocument> documents)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+
+        var ordered = new List<Authoring.UiDocumentLoader.UiDocument>(documents);
+        ordered.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+
+        var writer = new SectionWriter(1024);
+        writer.WriteUInt32(UiMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+        writer.WriteUInt32(checked((uint)ordered.Count));
+        foreach (var document in ordered)
+        {
+            writer.WriteGuid(document.Id);
+            writer.WriteUInt32(checked((uint)document.Payload.Length));
+            writer.WriteBytes(document.Payload);
+        }
+
+        return writer.ToArray();
+    }
+
+    /// <summary>Encodes the maps section.</summary>
+    /// <param name="maps">The published maps in identity order.</param>
+    /// <param name="payloads">The encoded chunk payloads keyed by map identity.</param>
+    /// <returns>The canonical payload.</returns>
+    internal static byte[] WriteMaps(
+        IEnumerable<MapContent> maps,
+        IReadOnlyDictionary<MapId, ImmutableArray<Maps.CompiledMapChunk>> payloads)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        ArgumentNullException.ThrowIfNull(payloads);
+
+        var ordered = new List<MapContent>(maps);
+        ordered.Sort(static (left, right) => left.Definition.Id.CompareTo(right.Definition.Id));
+
+        var writer = new SectionWriter(4096);
+        writer.WriteUInt32(MapsMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+        writer.WriteUInt32(checked((uint)ordered.Count));
+
+        foreach (var map in ordered)
+        {
+            var definition = map.Definition;
+            writer.WriteGuid(definition.Id.Value);
+            writer.WriteGuid(definition.Zone.Value);
+            writer.WriteString(definition.Name.Value);
+            writer.WriteInt32(definition.Bounds.X);
+            writer.WriteInt32(definition.Bounds.Y);
+            writer.WriteInt32(definition.Bounds.Width);
+            writer.WriteInt32(definition.Bounds.Height);
+            WriteOptionalGuid(writer, definition.Environment.Music?.Value);
+            writer.WriteInt32(definition.Environment.AmbientLight);
+            writer.WriteUInt16((ushort)definition.Environment.Weather);
+            WriteOptionalGuid(writer, definition.Environment.FogTexture?.Value);
+
+            writer.WriteUInt32(checked((uint)definition.AssetPalette.Length));
+            foreach (var id in definition.AssetPalette)
+            {
+                writer.WriteGuid(id.Value);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Spawns.Length));
+            foreach (var spawn in definition.Spawns)
+            {
+                writer.WriteInt32(spawn.Id);
+                writer.WriteInt32(spawn.Position.X);
+                writer.WriteInt32(spawn.Position.Y);
+                writer.WriteByte((byte)spawn.Facing);
+                writer.WriteByte((byte)spawn.Kind);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Npcs.Length));
+            foreach (var placement in definition.Npcs)
+            {
+                writer.WriteGuid(placement.Npc.Value);
+                writer.WriteInt32(placement.Position.X);
+                writer.WriteInt32(placement.Position.Y);
+                writer.WriteInt32(placement.RespawnSeconds);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Warps.Length));
+            foreach (var warp in definition.Warps)
+            {
+                writer.WriteInt32(warp.From.X);
+                writer.WriteInt32(warp.From.Y);
+                writer.WriteGuid(warp.Target.Map.Value);
+                writer.WriteInt32(warp.Target.Position.X);
+                writer.WriteInt32(warp.Target.Position.Y);
+                writer.WriteByte((byte)warp.Target.Facing);
+            }
+
+            writer.WriteInt32(definition.Revision);
+
+            var chunks = payloads.TryGetValue(definition.Id, out var value) ? value : [];
+            writer.WriteUInt32(checked((uint)chunks.Length));
+            foreach (var chunk in chunks)
+            {
+                writer.WriteInt32(chunk.Coord.X);
+                writer.WriteInt32(chunk.Coord.Y);
+                writer.WriteUInt32(checked((uint)chunk.Payload.Length));
+                writer.WriteBytes(chunk.Payload);
+            }
+        }
+
+        return writer.ToArray();
+    }
+
+    /// <summary>Encodes the bundle metadata section.</summary>
+    /// <param name="metadata">The metadata to encode.</param>
+    /// <returns>The canonical payload.</returns>
+    internal static byte[] WriteMetadata(BundleMetadata metadata)
+    {
+        var writer = new SectionWriter(256);
+        writer.WriteUInt32(MetadataMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+        writer.WriteInt32(metadata.SchemaVersion);
+        writer.WriteUInt16(checked((ushort)metadata.FormatVersion));
+        writer.WriteUInt16(0);
+        writer.WriteString(metadata.CompilerId);
+        writer.WriteUInt32(checked((uint)metadata.ClassCount));
+        writer.WriteUInt32(checked((uint)metadata.ItemCount));
+        writer.WriteUInt32(checked((uint)metadata.NpcCount));
+        writer.WriteUInt32(checked((uint)metadata.ShopCount));
+        writer.WriteUInt32(checked((uint)metadata.TilesetCount));
+        writer.WriteUInt32(checked((uint)metadata.MapCount));
+        writer.WriteUInt32(checked((uint)metadata.AssetCount));
+        writer.WriteUInt32(checked((uint)metadata.PageCount));
+        writer.WriteUInt32(checked((uint)metadata.FontCount));
+        writer.WriteUInt32(checked((uint)metadata.LocaleCount));
+        writer.WriteUInt32(checked((uint)metadata.UiDocumentCount));
+        writer.WriteUInt32(checked((uint)metadata.ErrorCount));
+        writer.WriteUInt32(checked((uint)metadata.WarningCount));
+        writer.WriteBool(metadata.Strict);
+        return writer.ToArray();
+    }
+
+    private static void WriteCommon(
+        SectionWriter writer,
+        Guid id,
+        LocalizationKey name,
+        LocalizationKey? description)
+    {
+        writer.WriteGuid(id);
+        writer.WriteString(name.Value);
+        WriteOptionalString(writer, description);
+    }
+
+    private static void WriteOptionalString(SectionWriter writer, LocalizationKey? value)
+    {
+        if (value is { } key && !key.IsEmpty)
+        {
+            writer.WriteBool(true);
+            writer.WriteString(key.Value);
+        }
+        else
+        {
+            writer.WriteBool(false);
+        }
+    }
+
+    private static void WriteOptionalGuid(SectionWriter writer, Guid? value)
+    {
+        writer.WriteBool(value is not null);
+        writer.WriteGuid(value ?? Guid.Empty);
+    }
+
+    private static void WriteStats(SectionWriter writer, StatBlock stats)
+    {
+        writer.WriteInt32(stats.Strength);
+        writer.WriteInt32(stats.Endurance);
+        writer.WriteInt32(stats.Intelligence);
+        writer.WriteInt32(stats.Agility);
+        writer.WriteInt32(stats.Will);
+    }
+
+    private static void WriteVitals(SectionWriter writer, Vitals vitals)
+    {
+        writer.WriteInt32(vitals.Hp);
+        writer.WriteInt32(vitals.Mp);
+        writer.WriteInt32(vitals.MaxHp);
+        writer.WriteInt32(vitals.MaxMp);
+    }
+}
+
+/// <summary>The deterministic metadata recorded in a bundle.</summary>
+/// <param name="SchemaVersion">The content schema version.</param>
+/// <param name="FormatVersion">The content bundle format version.</param>
+/// <param name="CompilerId">The stable compiler identifier.</param>
+/// <param name="ClassCount">The number of classes.</param>
+/// <param name="ItemCount">The number of items.</param>
+/// <param name="NpcCount">The number of NPCs.</param>
+/// <param name="ShopCount">The number of shops.</param>
+/// <param name="TilesetCount">The number of tilesets.</param>
+/// <param name="MapCount">The number of maps.</param>
+/// <param name="AssetCount">The number of compiled assets.</param>
+/// <param name="PageCount">The number of atlas pages.</param>
+/// <param name="FontCount">The number of compiled fonts.</param>
+/// <param name="LocaleCount">The number of locales.</param>
+/// <param name="UiDocumentCount">The number of UI documents.</param>
+/// <param name="ErrorCount">The number of error diagnostics.</param>
+/// <param name="WarningCount">The number of warning diagnostics.</param>
+/// <param name="Strict">Whether the compile ran in strict mode.</param>
+internal sealed record BundleMetadata(
+    int SchemaVersion,
+    int FormatVersion,
+    string CompilerId,
+    int ClassCount,
+    int ItemCount,
+    int NpcCount,
+    int ShopCount,
+    int TilesetCount,
+    int MapCount,
+    int AssetCount,
+    int PageCount,
+    int FontCount,
+    int LocaleCount,
+    int UiDocumentCount,
+    int ErrorCount,
+    int WarningCount,
+    bool Strict);
