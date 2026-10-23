@@ -1,0 +1,179 @@
+# W5-C — Framing, Versioning, and Handshake
+
+**Branch:** `feat/w5-c-framing-handshake` · **Worktree:** `.slim/worktrees/w5-c-framing-handshake`
+
+## Scope
+
+- `src/CryBits.Protocol/Framing/**`
+- `src/CryBits.Protocol/Handshake/**`
+- `src/CryBits.Protocol/Versioning/**`
+- `src/CryBits.Protocol/Errors/**`
+- `protocol/**.cbs` (handshake/auth/common schemas)
+- `tests/CryBits.Protocol.Tests/Framing/**`
+- `tests/CryBits.Protocol.Tests/Handshake/**`
+
+W5-B must be merged first. Do not edit the solution, props, packages, docs, or
+other projects.
+
+## Framing
+
+Reliable streams are byte streams; every message is framed. Datagrams use the
+datagram boundary as the frame boundary.
+
+### Stream frame
+
+| Field | Type | Notes |
+|---|---|---|
+| PayloadLength | u32 | payload bytes, max 1 MiB (64 KiB for control) |
+| MessageId | u16 | generated stable id |
+| Flags | u8 | compressed/fragmented/responseRequired/keyframe |
+| Channel | u8 | control/commands/bulk/snapshots |
+| Sequence | u32 | per channel |
+| Crc32C | u32 | CRC32C over the payload |
+| Payload | bytes | |
+
+### Datagram frame
+
+Same header without `PayloadLength`; the datagram boundary supplies it.
+
+Rules:
+
+- Little-endian.
+- Reject unknown channel, unknown message id, oversize payload, CRC mismatch,
+  truncated header/payload, and trailing bytes.
+- CRC32C is over the payload only; TLS protects the header.
+- `IBufferWriter<byte>` writer; `ReadOnlySequence<byte>` reader.
+- No allocation for the header; payload slices are views.
+- `FrameSequence` per channel with monotonic `uint`; wrap is an error in v1.
+
+API:
+
+```csharp
+public readonly record struct FrameHeader(
+    uint PayloadLength, ushort MessageId, FrameFlags Flags,
+    ChannelKind Channel, uint Sequence, uint Crc32C);
+
+public static class FrameCodec
+{
+    public static void Write(IBufferWriter<byte> writer, in FrameHeader header,
+        ReadOnlySpan<byte> payload);
+    public static FrameReadResult Read(ReadOnlySequence<byte> input);
+}
+
+public readonly record struct FrameReadResult(
+    bool Success, FrameHeader Header, ReadOnlySequence<byte> Payload,
+    FrameError? Error);
+```
+
+## Handshake schemas
+
+Add `.cbs` files under `protocol/`:
+
+- `common.cbs`: `ProtocolVersion`, `ProtocolCapabilities`.
+- `handshake.cbs`: `ClientHello`, `ServerHello`, `ProtocolError`.
+- `auth.cbs`: `Authenticate`, `AuthResult`, `CharacterSummary`,
+  `SelectCharacter`, `ContentManifest`, `ZoneReady`.
+
+Required fields (exact ids are assigned append-only in the files):
+
+- `ClientHello`: major, minor, schema_hash (uuid), client_version (string),
+  content_revision (uuid), capabilities (u64).
+- `ServerHello`: session_token (uuid), tick_rate (u16), snapshot_rate (u16),
+  content_manifest_hash (uuid), server_tick (u64), capabilities (u64).
+- `Authenticate`: username (string), password (string), client_nonce (uuid).
+- `AuthResult`: account_id (uuid), characters (array<CharacterSummary, 8>),
+  error_code (u16).
+- `CharacterSummary`: character_id (uuid), name (string), class_id (uuid),
+  level (u16).
+- `SelectCharacter`: character_id (uuid).
+- `ContentManifest`: content_revision (uuid), asset_count (u32),
+  manifest_hash (uuid).
+- `ZoneReady`: zone_id (uuid), content_revision (uuid).
+- `ProtocolError`: code (u16), detail (string).
+
+No password is ever logged. TLS is assumed to protect the transport.
+
+## Versioning
+
+```csharp
+public readonly record struct ProtocolVersion(ushort Major, ushort Minor);
+
+public enum CompatibilityResult
+{
+    Compatible, MajorMismatch, SchemaMismatch, MissingCapability
+}
+
+public static class ProtocolCompatibility
+{
+    public static CompatibilityResult Check(
+        ProtocolVersion client, ProtocolVersion server,
+        ContentHash clientSchemaHash, ContentHash serverSchemaHash,
+        ulong requiredCapabilities, ulong clientCapabilities);
+}
+```
+
+Rules:
+
+- Major mismatch fatal.
+- Schema hash mismatch fatal with a clear build-mismatch error.
+- Minor mismatch allowed if the schema hash matches and required capabilities
+  are present.
+- Content revision mismatch is allowed; the client downloads the server's live
+  revision before `ZoneReady`.
+
+## Handshake state machine
+
+Client states: `Connecting`, `AwaitingServerHello`, `Authenticating`,
+`AwaitingAuthResult`, `SelectingCharacter`, `AwaitingContentManifest`,
+`LoadingContent`, `AwaitingZoneReady`, `Active`, `Closed`.
+
+Server states: `AwaitingClientHello`, `AwaitingAuthenticate`,
+`AwaitingSelectCharacter`, `AwaitingContentAck`, `AwaitingZoneReady`, `Active`,
+`Closed`.
+
+Rules:
+
+- Explicit transitions; invalid transition -> `ProtocolError` and close.
+- Timeouts are supplied by the caller as a deadline; the state machine does not
+  read the wall clock.
+- The server never sends a zone snapshot before `ZoneReady`.
+- The client never sends a command before `Active`.
+- Authentication and character loading happen off the tick; the state machine
+  only enqueues/accepts messages.
+- On disconnect, the state machine moves to `Closed` exactly once.
+
+## Errors
+
+`ProtocolErrorCode` stable values: `BadFrame`, `UnknownMessage`, `VersionMismatch`,
+`SchemaMismatch`, `AuthFailed`, `CharacterNotFound`, `ContentMismatch`,
+`InvalidState`, `RateLimited`, `Timeout`, `Internal`.
+
+## Tests
+
+- Frame header round-trip for every channel/flags combination.
+- CRC mismatch, truncated header/payload, oversize, trailing bytes, unknown
+  channel/message id -> structured error.
+- Datagram frame round-trip.
+- Handshake happy path for client and server; every invalid transition.
+- Major/schema mismatch fatal; minor mismatch with/without capability.
+- Content revision mismatch allowed.
+- No wall-clock access in the state machine (code inspection/test with a fake
+  deadline).
+- Generated handshake messages round-trip.
+- No password in any log/error string.
+
+## Acceptance
+
+```bash
+dotnet build src/CryBits.Protocol/CryBits.Protocol.csproj -c Debug --nologo
+dotnet test tests/CryBits.Protocol.Tests/CryBits.Protocol.Tests.csproj -c Debug --nologo
+dotnet build CryBits.slnx -c Debug --nologo
+```
+
+## Commits
+
+1. `feat(protocol): add stream and datagram framing`
+2. `feat(protocol): add protocol versioning and compatibility`
+3. `feat(protocol): add handshake state machines`
+
+Each body references `Refs: W5-C`.
