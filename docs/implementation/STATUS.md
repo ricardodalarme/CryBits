@@ -64,7 +64,7 @@
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | `feat/w5-a-protocol-schema` | `9c190610`; 789 tests; Oracle PASS (2 reviews) |
-| W5-B | `READY` | W5-A | Wire-message generator. |
+| W5-B | `IN_PROGRESS` | W5-A | `feat/w5-b-wire-generator`; wire generator. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
 | W5-E | `BLOCKED` | W1-B | Transport interfaces/loopback. |

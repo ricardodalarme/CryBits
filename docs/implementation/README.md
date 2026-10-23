@@ -15,6 +15,7 @@ worktree, subagent, and contributor.
 | [`WORK-BREAKDOWN.md`](WORK-BREAKDOWN.md) | Epics, work packages, dependencies, acceptance criteria. |
 | [`STATUS.md`](STATUS.md) | Live ledger. Single source of truth for what is done, in flight, or blocked. |
 | [`REVIEW-LOG.md`](REVIEW-LOG.md) | Reviewer verdicts, remediation outcomes, and integration SHAs. |
+| [`PARITY.md`](PARITY.md) | Functional parity matrix from legacy areas to target packages. |
 | [`DECISIONS.md`](DECISIONS.md) | Architecture and delivery decisions (ADR-style). |
 | [`CONVENTIONS.md`](CONVENTIONS.md) | Branch, commit, code, and review rules. |
 | [`PIPELINE.md`](PIPELINE.md) | Exact lane → review → rebase → fast-forward merge workflow. |
