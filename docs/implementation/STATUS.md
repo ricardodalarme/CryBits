@@ -67,7 +67,7 @@
 | W5-B | `REVIEW` | W5-A | Oracle FAIL; combined schema/generator remediation in flight. |
 | W5-C | `BLOCKED` | W5-B | Framing/handshake. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
-| W5-E | `IN_PROGRESS` | W1-B | `feat/w5-e-transport-abstractions`; implementation in flight. |
+| W5-E | `REVIEW` | W1-B | `feat/w5-e-transport-abstractions`; 940 tests; Oracle in flight. |
 | W5-F | `BLOCKED` | W5-E | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `REVIEW` | W1-B, W2-A | `feat/w6-a-persistence-models`; 974 tests; Oracle in flight. |
