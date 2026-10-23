@@ -16,4 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
 </Project>
