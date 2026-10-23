@@ -42,7 +42,8 @@ is [`STATUS.md`](STATUS.md).
 | W5-C | 3 | 1926 | `@oracle` | PASS WITH WARNINGS | Framing, versioning, handshake, and first `.cbs` product build merged at `7aab1fd8`. Follow-up W5-C2: protocol-error receive path, option/schema validation, channel policy, frozen hash. |
 | W6-B | 5 | 2252 | `@oracle` | FAIL → PASS | Versioned saves, queue/due priorities, MaxConcurrentSaves, outbox backoff, corrupt-doc guards, ambient savepoints, VerifyAsync Result, advisory unlock merged at `617e27fe`. W6-C/D covered. Warnings: test asserts unavailable for a constraint violation; Pump dispatch is dictionary-order. |
 | W6-B Postgres | — | 10 skipped | `@oracle` | follow-up | `CRYBITS_REQUIRE_POSTGRES=1 ./eng/gates.sh` is mandatory before W7-H; unverified: jsonb, timestamptz, advisory lock, SQLSTATE 23505, filtered Live index, savepoint recovery. |
-| W4-E | — | — | — | in progress | System graph/scheduler plus journal abort/watermark fixes. |
-| W5-D | — | — | — | in progress | Snapshot/delta/keyframe protocol. |
+| W4-E | 3 | 2313 | `@oracle` | review in flight | System graph/scheduler plus journal abort/watermark. |
+| W5-D | 3 | 2346 | `@oracle` | review in flight | Snapshot/delta/keyframe protocol. |
 | W5-F | — | — | — | in progress | QUIC transport. |
 | W2-F | — | — | — | in progress | Content compiler and asset pipeline. |
+| W5-C2 | 1 | 2301 | `@oracle` | review in flight | Handshake rejection path, option/schema validation, channel policy, frozen schema hash. |

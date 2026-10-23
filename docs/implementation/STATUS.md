@@ -55,7 +55,7 @@
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
-| W4-E | `IN_PROGRESS` | W4-D | `feat/w4-e-system-graph`; scheduler + journal abort/watermark. |
+| W4-E | `REVIEW` | W4-D | 2313 tests; scheduler + journal abort/watermark; Oracle in flight. |
 | W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
 | W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
@@ -66,8 +66,8 @@
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
-| W5-C2 | `IN_PROGRESS` | W5-C | `feat/w5-c2-handshake-hardening`; rejection/option/channel fixes. |
-| W5-D | `IN_PROGRESS` | W5-C, W3-B | `feat/w5-d-snapshot-protocol`; snapshot/keyframe codec. |
+| W5-C2 | `REVIEW` | W5-C | 2301 tests; rejection/option/channel fixes; Oracle in flight. |
+| W5-D | `REVIEW` | W5-C, W3-B | 2346 tests; snapshot/keyframe codec; Oracle in flight. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `IN_PROGRESS` | W5-E, W5-C | `feat/w5-f-quic-transport`; QUIC streams/datagrams. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
