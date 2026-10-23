@@ -19,6 +19,7 @@ public sealed class ProtocolSymbolCollisionTests
     [InlineData("ProtocolEncodeException")]
     [InlineData("ProtocolDecodeError")]
     [InlineData("ProtocolDecodeErrorCode")]
+    [InlineData("EncoderFallbackException")]
     public void DeclarationNamedAfterGeneratedType_ReportsCBG001(string name)
     {
         GeneratorRun run = GeneratorHarness.Run(

@@ -50,6 +50,7 @@ internal sealed class ProtocolModelBuilder
         "Convert",
         "CultureInfo",
         "DecoderFallbackException",
+        "EncoderFallbackException",
         "Guid",
         "IBufferWriter",
         "ReadOnlyMemory",
