@@ -12,7 +12,10 @@ docs, or other projects.
 
 ## Snapshot shape
 
-Use the contracts from `Simulation.Contracts.Snapshots`:
+Wire snapshot DTOs are Protocol-local (`CryBits.Protocol.Snapshots`). `CryBits.Protocol`
+must not reference `Simulation.Contracts` (layer inversion); the server maps its
+simulation snapshot contracts to these wire DTOs before encoding. The wire
+shapes are:
 
 ```text
 Snapshot
@@ -44,11 +47,26 @@ Rules:
 - `ack_input_seq` is the last client command sequence processed for that player.
 - Unknown component IDs are skipped safely (forward compatibility); unknown
   entity aliases are a protocol error.
+- The server maps `Simulation.Contracts` snapshot/event data to these wire
+  DTOs; no Simulation type is referenced by `CryBits.Protocol`.
+- `SnapshotFragment` count is 1..64.
 - No snapshot is sent for a zone the client has not marked `ZoneReady`.
 
 ## Codec API
 
 ```csharp
+public readonly record struct SnapshotHeader(
+    ulong ServerTick, uint SnapshotSequence, uint BaselineSequence,
+    uint AckInputSequence, ZoneId Zone, SnapshotFlags Flags);
+
+public readonly record struct EntitySpawnSnapshot(
+    WireEntityId Id, EntityKey Key, EntityKind Kind, ReadOnlyMemory<byte> Components);
+
+public readonly record struct EntityUpdateSnapshot(
+    WireEntityId Id, ulong ComponentMask, ReadOnlyMemory<byte> Components);
+
+public readonly record struct EntityDespawnSnapshot(WireEntityId Id);
+
 public static class SnapshotCodec
 {
     public static void Write(IBufferWriter<byte> writer, in SnapshotHeader header,
