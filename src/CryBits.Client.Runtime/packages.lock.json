@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "crybits.content": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.content.format": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "ZstdSharp.Port": "[0.8.8, )"
+        }
+      },
+      "crybits.core": {
+        "type": "Project"
+      },
+      "crybits.net": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.presentation": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Protocol.Schema": "[1.0.0, )"
+        }
+      },
+      "crybits.protocol.schema": {
+        "type": "Project"
+      },
+      "crybits.simulation.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.simulation.movement": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )"
+        }
+      },
+      "ZstdSharp.Port": {
+        "type": "CentralTransitive",
+        "requested": "[0.8.8, )",
+        "resolved": "0.8.8",
+        "contentHash": "UIDFkA5DC3en3tOJ3Mof11yBx9kUQLsaeo/oFdvN6Bbkr9E9+VCqfIadHci8cu+I51K2Sl7XYWVl2R/mA75NBQ=="
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Client.Runtime</RootNamespace>
+    <AssemblyName>CryBits.Client.Runtime</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Content.Format/CryBits.Content.Format.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Net/CryBits.Net.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
+    <ProjectReference Include="../CryBits.Presentation/CryBits.Presentation.csproj" />
+  </ItemGroup>
+</Project>

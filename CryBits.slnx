@@ -56,6 +56,7 @@
     <Project Path="src/CryBits.Persistence/CryBits.Persistence.csproj" />
     <Project Path="src/CryBits.Persistence.EntityFrameworkCore/CryBits.Persistence.EntityFrameworkCore.csproj" />
     <Project Path="src/CryBits.Presentation/CryBits.Presentation.csproj" />
+    <Project Path="src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
     <Project Path="src/CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
     <Project Path="src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
@@ -69,5 +70,6 @@
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
     <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />
     <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
+    <Project Path="tests/CryBits.Client.Tests/CryBits.Client.Tests.csproj" />
   </Folder>
 </Solution>
