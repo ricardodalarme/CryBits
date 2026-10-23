@@ -8,14 +8,14 @@ its target packages and current status.
 |---|---|---|---|
 | Classes, items, NPCs, shops, tilesets | `CryBits.Definitions` | W2-A | Review |
 | Map/chunk model and collision | `CryBits.Persistence`, `CryBits.Client` | W2-B | In progress |
-| Content bundle and compiler | `ContentService`, JSON loaders | W2-E, W2-F | W2-E in review |
+| Content bundle and compiler | `ContentService`, JSON loaders | W2-E, W2-F | W2-E merged; compiler pending |
 | Content workspace and service | Editor live content | W2-G, W2-H, W2-I | Blocked |
 | Content validation | scattered editor checks | W2-D | In review |
 | Component/command/event contracts | `CryBits.Protocol`, `CryBits.Simulation` | W3-A, W3-B | W3-A in progress |
-| Movement kernel | `MovementSystem` | W3-C | In progress |
-| Pathfinding | `Pathfinder` | W3-D | In progress |
+| Movement kernel | `MovementSystem` | W3-C | In review |
+| Pathfinding | `Pathfinder` | W3-D | In review |
 | ECS entity/component storage | `EntityRegistry`, `World` | W4-A..C | Blocked on W3-A |
-| Zone/spatial/replication journal | `ChunkGrid`, `InterestManager` | W4-D | In progress |
+| Zone/spatial/replication journal | `ChunkGrid`, `InterestManager` | W4-D | In review |
 | System scheduling | `HostPipelineBuilder` list | W4-E | Blocked |
 | Command/event buffers | `WorldEvents`, intents | W4-F | Blocked |
 | Combat, vitals, death, XP | `Simulation/Systems` | W4-G | Blocked |
@@ -24,13 +24,13 @@ its target packages and current status.
 | Party and trade | `Host/Services` dictionaries | W4-J | Blocked |
 | Character snapshots | `CharacterService`/JSON blob | W4-K | Blocked |
 | Deterministic harness/replay | none | W4-L | Blocked |
-| Wire schema and messages | `MemoryPack` union tags | W5-A, W5-B | W5-A merged; W5-B in progress |
-| Framing/versioning/handshake | `Transport`, `PacketDispatcher` | W5-C | Blocked on W5-B |
+| Wire schema and messages | `MemoryPack` union tags | W5-A, W5-B | W5-A/W5-B merged |
+| Framing/versioning/handshake | `Transport`, `PacketDispatcher` | W5-C | In progress |
 | Snapshots/deltas/keyframes | `InterestManager`, broken keyframe | W5-D | Blocked on W5-C/W3-B |
 | Transport abstraction/loopback | `CryBits.Transport` | W5-E | In progress |
 | QUIC transport | LiteNetLib | W5-F | Blocked on W5-E |
 | Durable models/contracts | linq2db entities | W6-A | In progress |
-| EF Core providers/migrations | `CheckExistence` | W6-B | In progress |
+| EF Core providers/migrations | `CheckExistence` | W6-B | In review |
 | Server composition/host | `Host`, `Server` | W7-A | Blocked |
 | Sessions/auth/characters | static host services | W7-B, W7-C | Blocked |
 | Tick/ingress | `WorldHost.Tick` | W7-D | Blocked |

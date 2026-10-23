@@ -41,20 +41,20 @@
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `REVIEW` | W2-C | Oracle FAIL; palette/animation remediation in flight. |
-| W2-E | `REVIEW` | W2-C | Byte-format hardening complete; focused re-review in flight. |
+| W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
 | W3-B | `MERGED` | W3-A | `9acce69e`; commands/events/snapshot contracts. |
-| W3-C | `IN_PROGRESS` | W3-B, W2-B | `feat/w3-c-movement`; deterministic movement kernel. |
-| W3-D | `IN_PROGRESS` | W3-C | Same lane; deterministic A* pathfinding. |
+| W3-C | `REVIEW` | W3-B, W2-B | movement kernel implemented; Oracle in flight. |
+| W3-D | `REVIEW` | W3-C | Same lane; A* implemented; Oracle in flight. |
 | W3-E | `BLOCKED` | W3-D | Movement tests. |
 | W4-A | `MERGED` | W3-A | `3c9ac485`; ECS entity table/columns/queries. |
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
-| W4-D | `IN_PROGRESS` | W4-C | `feat/w4-d-zone-spatial-journal`; zones/spatial/journal. |
+| W4-D | `REVIEW` | W4-C | zones/spatial/journal implemented; Oracle in flight. |
 | W4-E | `BLOCKED` | W4-D | System graph. |
 | W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
@@ -64,14 +64,14 @@
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
-| W5-B | `REVIEW` | W5-A | Final re-review in flight; duplicate-id/name/codec hardening applied. |
-| W5-C | `BLOCKED` | W5-B | Framing/handshake. |
+| W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
+| W5-C | `IN_PROGRESS` | W5-B | `feat/w5-c-framing-handshake`; first real .cbs build. |
 | W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
-| W5-F | `BLOCKED` | W5-E | QUIC transport. |
+| W5-F | `BLOCKED` | W5-E, W5-C | QUIC transport. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
-| W6-B | `IN_PROGRESS` | W6-A | `feat/w6-b-efcore-persistence`; EF Core model/providers/workers. |
+| W6-B | `REVIEW` | W6-A | EF Core provider/workers implemented; Oracle in flight. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |
 | W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host. |
