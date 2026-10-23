@@ -48,6 +48,7 @@
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
     <Project Path="src/CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <Project Path="src/CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
+    <Project Path="src/CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
     <Project Path="src/CryBits.Protocol/CryBits.Protocol.csproj" />
     <Project Path="src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />

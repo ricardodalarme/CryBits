@@ -201,6 +201,15 @@
           "ZstdSharp.Port": "[0.8.8, )"
         }
       },
+      "crybits.content.workspace": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Content.Compiler": "[1.0.0, )",
+          "CryBits.Content.Format": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.core": {
         "type": "Project"
       },
