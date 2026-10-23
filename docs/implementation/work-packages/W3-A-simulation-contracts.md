@@ -32,6 +32,10 @@ public static class ComponentId
     public const ushort Progression = 10;
     public const ushort Spawn = 11;
     public const ushort ZoneTransfer = 12;
+    public const ushort Inventory = 13;
+    public const ushort Equipment = 14;
+    public const ushort Hotbar = 15;
+    public const ushort ShopSession = 16;
 }
 ```
 
@@ -73,11 +77,25 @@ references (no `string`, `List<T>`, arrays, or class fields). Use
   int RespawnSeconds, long RespawnAtTick)`.
 - `ZoneTransfer(ZoneId TargetZone, MapId TargetMap, TilePosition TargetPosition,
   TransferState State)`. `TransferState`: `Requested`, `Ready`, `Committed`.
+- `SlotType`: `Inventory`, `Equipment`, `Hotbar`.
+- `ItemStack(ContentId<ItemDefinition> Item, int Amount)` with `Empty` and
+  `IsEmpty`.
+- `InventoryState` — up to 30 `ItemStack` slots in `[InlineArray(30)]`.
+  `GetSlot(int)`, `WithSlot(int, ItemStack)`, `WithAmount(int, int)`,
+  `ClearSlot(int)`, `ReadOnlySpan<ItemStack> Slots`. Immutable value semantics.
+- `EquipmentState` — one `ItemStack` per `EquipmentSlot` in
+  `[InlineArray(6)]`. `Get(EquipmentSlot)`, `With(EquipmentSlot, ItemStack)`,
+  `ReadOnlySpan<ItemStack> Slots`.
+- `HotbarState` — 10 `HotbarSlot(ContentId<ItemDefinition> Item, SlotType Type)`
+  entries in `[InlineArray(10)]`. `Get(int)`, `With(int, HotbarSlot)`.
+- `ShopSession(ContentId<ShopDefinition> Shop, bool Open)`.
 
 Each component has a schema registration with the correct stable ID, flags,
 and size. Position/Movement/Vitals/Appearance/PlayerProfile/NpcState/PathFollow/
-Aggro/Combat/Progression/Spawn/ZoneTransfer are replicated except where a
-component is explicitly server-only. `PathFollow` and `Aggro` are `ServerOnly`.
+Aggro/Combat/Progression/Spawn/ZoneTransfer/Inventory/Equipment/Hotbar/
+ShopSession are registered. `PathFollow` and `Aggro` are `ServerOnly`;
+inventory/equipment/hotbar are replicated and persistent; `ShopSession` is
+replicated and ephemeral.
 
 ## Tests
 
@@ -87,6 +105,10 @@ component is explicitly server-only. `PathFollow` and `Aggro` are `ServerOnly`.
   `Unsafe.SizeOf<T>()`.
 - `PathFollow` packs/unpacks 0, 1, 32, 63, and 64 directions correctly; invalid
   length rejected; `Advance` and `Remaining` behave.
+- Inventory/equipment/hotbar slot access, immutability, bounds rejection, and
+  `ItemStack.Empty` semantics.
+- All new components are `unmanaged` and their schema sizes match
+  `Unsafe.SizeOf<T>()`.
 - Default values are safe (no null references, no invalid enum crashes).
 - `PlayerProfile` uses `FixedString64` and can round-trip a name.
 
