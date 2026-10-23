@@ -1,0 +1,20 @@
+// Shared handshake primitives.
+//
+// The schema hash is computed over the merged canonical document, so moving a
+// declaration between files never changes the protocol identity.
+package crybits.game.v1;
+
+/// The wire version of the protocol a peer speaks.
+struct ProtocolVersion {
+    1: u16 major;
+    2: u16 minor;
+}
+
+/// Optional protocol features a peer can advertise during the handshake.
+enum ProtocolCapabilities {
+    None = 0;
+    Snapshots = 1;
+    Compression = 2;
+    ContentDelta = 4;
+    TickAcknowledgement = 8;
+}
