@@ -40,8 +40,8 @@
 | W2-A | `MERGED` | W1-B | `34397891`; definitions, assets, rules, localization, catalogs. |
 | W2-B | `MERGED` | W2-A | `7c0b22f8`; map/chunk model after hardening. |
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
-| W2-D | `READY` | W2-C | Validation. |
-| W2-E | `READY` | W2-C | Bundle format. |
+| W2-D | `IN_PROGRESS` | W2-C | `feat/w2-d-content-validation`; validation rules. |
+| W2-E | `IN_PROGRESS` | W2-C | `feat/w2-e-content-bundle`; deterministic bundle. |
 | W2-F | `BLOCKED` | W2-E | Compiler. |
 | W2-G | `BLOCKED` | W2-F | Workspace. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
