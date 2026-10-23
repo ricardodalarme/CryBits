@@ -68,7 +68,12 @@ public sealed partial class DeterminismGuardTests
 
             var text = File.ReadAllText(file);
 
-            if (socketPattern.IsMatch(text))
+            // Quic/ is the one place allowed to touch the platform socket stack. Every entry point
+            // probes QuicListener.IsSupported/QuicConnection.IsSupported before calling MsQuic.
+            var isQuicImplementation =
+                file.Contains($"{Path.DirectorySeparatorChar}Quic{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+
+            if (!isQuicImplementation && socketPattern.IsMatch(text))
             {
                 failures.Add($"{Path.GetRelativePath(root, file)}: uses a platform socket type.");
             }

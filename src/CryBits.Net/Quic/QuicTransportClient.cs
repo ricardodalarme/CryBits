@@ -1,0 +1,194 @@
+// System.Net.Quic is annotated with OS platform support even though the transport probes
+// QuicListener.IsSupported/QuicConnection.IsSupported at runtime. The guard runs before any call.
+#pragma warning disable CA1416
+
+using CryBits.Net.Abstractions;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Quic;
+using System.Net.Security;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+
+namespace CryBits.Net.Quic;
+
+/// <summary>
+/// Opens QUIC sessions with TLS 1.3, the CryBits ALPN, and optional SHA-256 certificate pinning.
+/// </summary>
+/// <remarks>
+/// A client either validates the platform chain or pins the server certificate fingerprint. A pin is an
+/// explicit trust decision, so a self-signed server certificate is usable when its SHA-256 digest is
+/// configured; without a pin, an untrusted chain is rejected and no partial session is created.
+/// </remarks>
+public sealed class QuicTransportClient : ITransportClient
+{
+    private readonly QuicTransportOptions _options;
+    private readonly ConcurrentDictionary<SessionId, QuicSessionChannel> _sessions = new();
+    private int _disposed;
+
+    /// <summary>Creates a client with the requested options.</summary>
+    /// <param name="options">The client configuration. It is validated on every connect.</param>
+    /// <exception cref="ArgumentException">A client setting is invalid.</exception>
+    public QuicTransportClient(QuicTransportOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _options = options;
+    }
+
+    /// <summary>The options this client connects with.</summary>
+    public QuicTransportOptions Options => _options;
+
+    /// <inheritdoc />
+    public async ValueTask<ISessionChannel> ConnectAsync(TransportAddress address, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        _options.ValidateForClient();
+        QuicTransportOptions.ValidateConnectAddress(address);
+
+        if (!QuicConnection.IsSupported)
+        {
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Unsupported,
+                "QUIC is not supported by this platform or runtime."));
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds));
+
+        QuicConnection connection;
+
+        try
+        {
+            connection = await QuicConnection.ConnectAsync(
+                CreateClientOptions(address),
+                timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (!ct.IsCancellationRequested)
+        {
+            throw new TransportException(
+                new TransportError(TransportErrorCode.Timeout, "The QUIC handshake timed out."),
+                exception);
+        }
+        catch (QuicException exception)
+        {
+            var failure = QuicErrorMapper.Map(exception);
+            throw new TransportException(failure.Error, failure.Cause ?? exception);
+        }
+        catch (Exception exception) when (exception is AuthenticationException or CryptographicException or IOException)
+        {
+            var failure = QuicErrorMapper.Map(exception);
+            throw new TransportException(failure.Error, failure.Cause ?? exception);
+        }
+
+        try
+        {
+            VerifyNegotiation(connection);
+
+            var session = await QuicSessionChannel.ConnectClientAsync(
+                connection,
+                _options,
+                RemoveSession,
+                ct).ConfigureAwait(false);
+
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                await session.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
+                throw TransportException.Closed(TransportCloseReason.Normal);
+            }
+
+            _sessions[session.Id] = session;
+            return session;
+        }
+        catch
+        {
+            await DisposeConnectionAsync(connection).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        foreach (var session in _sessions.Values)
+        {
+            await session.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
+        }
+
+        _sessions.Clear();
+    }
+
+    private QuicClientConnectionOptions CreateClientOptions(TransportAddress address)
+    {
+        EndPoint remote = IPAddress.TryParse(address.Host, out var ip)
+            ? new IPEndPoint(ip, address.Port)
+            : new DnsEndPoint(address.Host, address.Port);
+
+        return new QuicClientConnectionOptions
+        {
+            RemoteEndPoint = remote,
+            ClientAuthenticationOptions = new SslClientAuthenticationOptions
+            {
+                TargetHost = address.Host,
+                ApplicationProtocols = [new SslApplicationProtocol(_options.Alpn)],
+                EnabledSslProtocols = SslProtocols.Tls13,
+                CertificateRevocationCheckMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck,
+                RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+                    QuicCertificate.IsRemoteCertificateValid(certificate, errors, _options.PinnedServerFingerprint),
+            },
+            DefaultCloseErrorCode = QuicErrorMapper.NormalCloseCode,
+            DefaultStreamErrorCode = QuicErrorMapper.ProtocolErrorCloseCode,
+            MaxInboundBidirectionalStreams = _options.MaxBidirectionalStreams,
+            MaxInboundUnidirectionalStreams = _options.MaxUnidirectionalStreams,
+            IdleTimeout = TimeSpan.FromSeconds(_options.IdleTimeoutSeconds),
+            HandshakeTimeout = TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds),
+        };
+    }
+
+    private void VerifyNegotiation(QuicConnection connection)
+    {
+        var expected = new SslApplicationProtocol(_options.Alpn);
+
+        if (connection.NegotiatedApplicationProtocol != expected)
+        {
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Unsupported,
+                "The peer did not negotiate the CryBits ALPN."));
+        }
+
+        if (connection.SslProtocol is not (SslProtocols.None or SslProtocols.Tls13))
+        {
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Unsupported,
+                "The peer did not negotiate TLS 1.3."));
+        }
+    }
+
+    private static async ValueTask DisposeConnectionAsync(QuicConnection connection)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(1_000);
+            await connection.CloseAsync(QuicErrorMapper.ProtocolErrorCloseCode, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is QuicException or OperationCanceledException or ObjectDisposedException or InvalidOperationException or IOException)
+        {
+            // The connection is already closed.
+        }
+
+        try
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is ObjectDisposedException or QuicException or IOException)
+        {
+            // Idempotent disposal.
+        }
+    }
+
+    private void RemoveSession(QuicSessionChannel session) => _sessions.TryRemove(session.Id, out _);
+}
