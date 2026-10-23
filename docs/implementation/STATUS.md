@@ -54,8 +54,8 @@
 | W4-A | `MERGED` | W3-A | `3c9ac485`; ECS entity table/columns/queries. |
 | W4-B | `BLOCKED` | W4-A | Component columns/writers. |
 | W4-C | `BLOCKED` | W4-B | Queries/change sets. |
-| W4-D | `REVIEW` | W4-C | Oracle FAIL; occupancy/tick/RNG remediation complete; re-review in flight. |
-| W4-E | `BLOCKED` | W4-D | System graph. |
+| W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
+| W4-E | `IN_PROGRESS` | W4-D | `feat/w4-e-system-graph`; scheduler + journal abort/watermark. |
 | W4-F | `BLOCKED` | W4-E | Buffers/structural commands. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
 | W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
@@ -65,13 +65,14 @@
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
-| W5-C | `REVIEW` | W5-B | 1926 tests; first real .cbs build green; Oracle in flight. |
-| W5-D | `BLOCKED` | W5-C, W3-B | Snapshot protocol. |
+| W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
+| W5-C2 | `READY` | W5-C | Handshake rejection path, option validation, channel policy, schema-hash freeze. |
+| W5-D | `IN_PROGRESS` | W5-C, W3-B | `feat/w5-d-snapshot-protocol`; snapshot/keyframe codec. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
-| W5-F | `BLOCKED` | W5-E, W5-C | QUIC transport. |
+| W5-F | `IN_PROGRESS` | W5-E, W5-C | `feat/w5-f-quic-transport`; QUIC streams/datagrams. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
-| W6-B | `REVIEW` | W6-A | Oracle FAIL; worker-version/concurrency remediation in flight. |
+| W6-B | `REVIEW` | W6-A | remediation complete; focused re-review in flight. |
 | W6-C | `BLOCKED` | W6-B | Repositories/outbox/worker. |
 | W6-D | `BLOCKED` | W6-C | Durability tests. |
 | W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host. |

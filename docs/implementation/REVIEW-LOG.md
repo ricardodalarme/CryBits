@@ -37,3 +37,11 @@ is [`STATUS.md`](STATUS.md).
 | W3-C/D | 3 | 1607 | `@oracle` | PASS WITH WARNINGS | Movement kernel, collision adapter, and deterministic A* merged at `8efc305d`; path-length and arrival-collision rules handed to W4-G. |
 | W4-D | 3 | 1641 | `@oracle` | FAIL → re-review | Occupancy leak, journal watermark, tick wedge, map-scoped queries, and per-zone RNG hardening in flight. |
 | W6-B | 4 | 1406 | `@oracle` | FAIL | Character worker stops persisting live state after the first save; version bookkeeping plus queue/transaction hardening in flight. |
+
+| W4-D | 3 | 1641 | `@oracle` | FAIL → PASS | Occupancy demote/reuse, journal watermark, tick abort, map-scoped queries, and per-zone RNG merged at `44b4fd62`; W-N1/W-N2 are W4-E entry conditions. |
+| W5-C | 3 | 1926 | `@oracle` | PASS WITH WARNINGS | Framing, versioning, handshake, and first `.cbs` product build merged at `7aab1fd8`. Follow-up W5-C2: protocol-error receive path, option/schema validation, channel policy, frozen hash. |
+| W6-B | 5 | 2252 | `@oracle` | FAIL → re-review | Worker version bookkeeping, queue priority, concurrency bound, outbox backoff, corrupt-doc guards, savepoints, and Postgres-required switch. |
+| W4-E | — | — | — | in progress | System graph/scheduler plus journal abort/watermark fixes. |
+| W5-D | — | — | — | in progress | Snapshot/delta/keyframe protocol. |
+| W5-F | — | — | — | in progress | QUIC transport. |
+| W2-F | — | — | — | in progress | Content compiler and asset pipeline. |
