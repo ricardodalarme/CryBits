@@ -87,7 +87,9 @@ Types:
 - `TilesetTile(int Index, int SourceX, int SourceY, int Width, int Height,
   bool Blocked, TileFlags Flags)`.
 - `TilesetDefinition`: `AssetId Texture`, `int TileWidth`, `int TileHeight`,
-  `ImmutableArray<TilesetTile> Tiles`.
+  `ImmutableArray<TilesetTile> Tiles`. `TilesetTile.Index` must be unique;
+  W2-D validates it. Animated tiles resolve frames from the asset descriptor,
+  not from a per-tile sequence in schema v1.
 
 `TileFlags` is pre-existing in `CryBits.Content.Maps` and owned by the
 orchestrator. Do not recreate or edit it.

@@ -19,6 +19,9 @@ created by the orchestrator.
 
 - `TileFlags` is pre-existing in `CryBits.Content.Maps` and owned by the
   orchestrator. Do not recreate or edit it.
+- `TileFlags.Animated` means the renderer resolves frames from the referenced
+  asset's `AssetDescriptor.Frames`; there is no separate per-tile animation
+  sequence in schema v1. W2-D validates that animated assets have frames.
 - `TileLayer`: structure-of-arrays for a 32×32 chunk.
   - `ImmutableArray<ushort> AssetIndex`
   - `ImmutableArray<byte> SourceX`
@@ -36,14 +39,17 @@ created by the orchestrator.
 - `SpawnPoint(int Id, TilePosition Position, Direction Facing, SpawnKind Kind)`.
 - `SpawnKind`: `Player`, `Npc`, `Event`.
 - `NpcPlacement(ContentId<NpcDefinition> Npc, TilePosition Position, int RespawnSeconds)`.
-  This references `NpcDefinition` from W2-A; if it is not present yet, coordinate
-  with the orchestrator instead of duplicating it.
+  This references `NpcDefinition` from W2-A. `RespawnSeconds >= 0` overrides the
+  definition's respawn; `-1` inherits it. W2-D validates the range.
 - `WarpEdge(TilePosition From, WarpTarget Target)`.
 - `MapEnvironment(AssetId? Music, int AmbientLight, WeatherKind Weather,
   AssetId? FogTexture)`; `WeatherKind`: `None`, `Rain`, `Snow`, `Fog`, `Storm`.
 - `MapDefinition`:
   - `MapId Id`, `ZoneId Zone`, `LocalizationKey Name`, `TileRect Bounds`
   - `MapEnvironment Environment`
+  - `ImmutableArray<AssetId> AssetPalette` — map-scoped palette; every
+    `TileLayer.AssetIndex` is an index into this array. The palette is shared by
+    all chunks and both layers. Max 65535 entries; W2-D validates every index.
   - `ChunkIndex Chunks`
   - `ImmutableArray<SpawnPoint> Spawns`
   - `ImmutableArray<NpcPlacement> Npcs`

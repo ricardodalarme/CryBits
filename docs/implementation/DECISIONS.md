@@ -293,3 +293,31 @@ The SplitMix64, xoshiro256**, xxHash64, StateHasher, DeterministicSeed, and
 SHA-256 goldens are permanent replay contracts. A behavior change requires an
 explicit versioning decision and a new contract; never regenerate expected
 values to make a failing test pass.
+
+
+## ADR-025 — Map tile indices are map-scoped palette indices
+
+**Status:** accepted · 2026-10-23
+
+`MapDefinition.AssetPalette` is an immutable `ImmutableArray<AssetId>` shared by
+all chunks and layers. `TileLayer.AssetIndex` is a `ushort` index into that
+palette. This avoids duplicating asset IDs in every tile and gives the bundle
+compiler one canonical palette per map. W2-D validates every index and the
+palette length (max 65535).
+
+## ADR-026 — NPC placement respawn overrides the definition
+
+**Status:** accepted · 2026-10-23
+
+`NpcPlacement.RespawnSeconds >= 0` overrides `NpcDefinition.RespawnSeconds`;
+`-1` inherits the definition. Placements are authored per map and must be able
+to tune a single spawn without forking the NPC definition.
+
+## ADR-027 — Animated tiles resolve frames from the asset descriptor
+
+**Status:** accepted · 2026-10-23
+
+`TileFlags.Animated` means the renderer uses the referenced asset's
+`AssetDescriptor.Frames`. Schema v1 has no separate per-tile animation sequence.
+W2-D requires animated assets to declare at least one frame with a positive
+duration.
