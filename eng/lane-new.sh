@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Create an isolated worktree lane for a tracked work package.
+set -euo pipefail
+
+slug="${1:?usage: lane-new.sh <slug> [base]}"
+base="${2:-main}"
+
+[[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "invalid slug: $slug" >&2; exit 1; }
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+branch="feat/$slug"
+path="$root/.slim/worktrees/$slug"
+
+if git show-ref --verify --quiet "refs/heads/$branch"; then
+  echo "branch already exists: $branch" >&2
+  exit 1
+fi
+
+if [[ -e "$path" ]]; then
+  echo "worktree path already exists: $path" >&2
+  exit 1
+fi
+
+git worktree add -b "$branch" "$path" "$base"
+mkdir -p "$root/.slim"
+
+python3 - "$root" "$slug" "$branch" "$path" "$base" <<'PY'
+import json, sys
+from datetime import datetime, timezone
+from pathlib import Path
+root, slug, branch, path, base = sys.argv[1:]
+meta = Path(root) / '.slim' / 'worktrees.json'
+data = {'version': '1.0.0', 'updatedAt': datetime.now(timezone.utc).isoformat(), 'lanes': []}
+if meta.exists():
+    data = json.loads(meta.read_text())
+data['updatedAt'] = datetime.now(timezone.utc).isoformat()
+data['lanes'] = [lane for lane in data.get('lanes', []) if lane.get('slug') != slug]
+data['lanes'].append({
+    'slug': slug,
+    'branch': branch,
+    'path': path,
+    'base': base,
+    'purpose': '',
+    'owner': 'orchestrator',
+    'status': 'active',
+    'areas': [],
+    'createdAt': datetime.now(timezone.utc).isoformat(),
+})
+meta.write_text(json.dumps(data, indent=2) + '\n')
+PY
+
+echo "lane ready: $path"
+echo "branch:    $branch"

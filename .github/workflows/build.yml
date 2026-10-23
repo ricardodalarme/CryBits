@@ -5,7 +5,6 @@ on:
     branches:
       - main
       - stable
-
   pull_request:
     types:
       - opened
@@ -13,9 +12,25 @@ on:
       - reopened
       - ready_for_review
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    runs-on: [windows-latest]
+  build-test:
+    name: build-test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
     steps:
       - uses: actions/checkout@v6
 
@@ -25,5 +40,11 @@ jobs:
           dotnet-version: 11.0.x
           dotnet-quality: preview
 
-      - name: Build the Solution
-        run: dotnet build CryBits.slnx
+      - name: Restore
+        run: dotnet restore CryBits.slnx
+
+      - name: Build
+        run: dotnet build CryBits.slnx -c Debug --no-restore --nologo
+
+      - name: Test
+        run: dotnet test CryBits.slnx -c Debug --no-build --nologo

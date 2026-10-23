@@ -43,4 +43,10 @@
       <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
     </Project>
   </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
+  </Folder>
 </Solution>

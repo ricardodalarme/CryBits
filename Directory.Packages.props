@@ -57,4 +57,11 @@
   <ItemGroup Label="Tooling">
     <PackageVersion Include="CommandLineParser" Version="2.9.1" />
   </ItemGroup>
+
+  <ItemGroup Label="Engine testing">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
 </Project>
