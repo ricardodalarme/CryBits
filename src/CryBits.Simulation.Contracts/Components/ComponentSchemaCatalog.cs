@@ -7,10 +7,10 @@ namespace CryBits.Simulation.Contracts.Components;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each component is registered exactly once with its stable identity, its declared managed size, and
-/// its replication policy. Registration asserts that the declared size equals
-/// <c>Unsafe.SizeOf&lt;T&gt;()</c> for the registered type, so a component whose layout drifts fails at
-/// startup instead of silently changing a persisted or replicated contract.
+/// Each component is registered exactly once, in <see cref="ComponentId"/> order, with its stable
+/// identity, its declared managed size, and its replication policy. Registration asserts that the
+/// declared size equals <c>Unsafe.SizeOf&lt;T&gt;()</c> for the registered type, so a component whose
+/// layout drifts fails at startup instead of silently changing a persisted or replicated contract.
 /// </para>
 /// <para>
 /// The catalog is immutable after type initialization and safe to read from any thread. It is
@@ -20,96 +20,78 @@ namespace CryBits.Simulation.Contracts.Components;
 /// </remarks>
 public static class ComponentSchemaCatalog
 {
-    private static readonly Registration[] Registrations =
+    private static readonly ComponentSchema[] Registrations =
     [
         Register<Position>(
             ComponentId.Position,
-            nameof(Position),
             36,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Movement>(
             ComponentId.Movement,
-            nameof(Movement),
             32,
             ComponentFlags.Replicated),
         Register<Vitals>(
             ComponentId.Vitals,
-            nameof(Vitals),
             16,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Appearance>(
             ComponentId.Appearance,
-            nameof(Appearance),
             24,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<PlayerProfile>(
             ComponentId.PlayerProfile,
-            nameof(PlayerProfile),
             88,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<NpcState>(
             ComponentId.NpcState,
-            nameof(NpcState),
             40,
             ComponentFlags.ServerOnly),
         Register<PathFollow>(
             ComponentId.PathFollow,
-            nameof(PathFollow),
             24,
             ComponentFlags.ServerOnly),
         Register<Aggro>(
             ComponentId.Aggro,
-            nameof(Aggro),
             24,
             ComponentFlags.ServerOnly),
         Register<Combat>(
             ComponentId.Combat,
-            nameof(Combat),
             24,
             ComponentFlags.ServerOnly),
         Register<Progression>(
             ComponentId.Progression,
-            nameof(Progression),
             40,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Spawn>(
             ComponentId.Spawn,
-            nameof(Spawn),
             40,
             ComponentFlags.ServerOnly),
         Register<ZoneTransfer>(
             ComponentId.ZoneTransfer,
-            nameof(ZoneTransfer),
             44,
             ComponentFlags.ServerOnly),
         Register<InventoryState>(
             ComponentId.Inventory,
-            nameof(InventoryState),
             600,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<EquipmentState>(
             ComponentId.Equipment,
-            nameof(EquipmentState),
             120,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<HotbarState>(
             ComponentId.Hotbar,
-            nameof(HotbarState),
             200,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<ShopSession>(
             ComponentId.ShopSession,
-            nameof(ShopSession),
             20,
             ComponentFlags.Replicated),
     ];
 
-    private static readonly ComponentSchema[] Schemas = BuildSchemas();
-
     static ComponentSchemaCatalog() => Validate();
 
     /// <summary>Gets every registered schema in ascending identity order.</summary>
-    public static ReadOnlySpan<ComponentSchema> All => Schemas;
+    public static ReadOnlySpan<ComponentSchema> All => Registrations;
 
     /// <summary>Gets the schema registered for one identity.</summary>
     /// <param name="id">The component identity.</param>
@@ -131,12 +113,12 @@ public static class ComponentSchemaCatalog
     /// <returns><see langword="true"/> when a schema is registered for <paramref name="id"/>.</returns>
     public static bool TryGet(ushort id, out ComponentSchema schema)
     {
-        var schemas = Schemas;
-        for (var index = 0; index < schemas.Length; index++)
+        var registrations = Registrations;
+        for (var index = 0; index < registrations.Length; index++)
         {
-            if (schemas[index].Id == id)
+            if (registrations[index].Id == id)
             {
-                schema = schemas[index];
+                schema = registrations[index];
                 return true;
             }
         }
@@ -145,18 +127,40 @@ public static class ComponentSchemaCatalog
         return false;
     }
 
-    /// <summary>Verifies every catalog invariant and re-checks every registered component size.</summary>
+    /// <summary>Verifies every catalog invariant.</summary>
     /// <exception cref="InvalidOperationException">A catalog invariant is violated.</exception>
     /// <remarks>
+    /// <para>
     /// The catalog validates itself during type initialization; this method exists so a composition root
     /// or a test can state the invariant explicitly.
+    /// </para>
+    /// <para>
+    /// Validation requires the registered set and order to match the <see cref="ComponentId"/>
+    /// constants: exactly one entry per identity, from <see cref="ComponentId.Position"/> through
+    /// <see cref="ComponentId.ShopSession"/>, in ascending order. It also requires every component to be
+    /// exactly one of <see cref="ComponentFlags.Replicated"/> or <see cref="ComponentFlags.ServerOnly"/>,
+    /// because the authority boundary is a total decision.
+    /// </para>
     /// </remarks>
     public static void Validate()
     {
+        if (Registrations.Length != ComponentId.ShopSession)
+        {
+            throw new InvalidOperationException(
+                $"The catalog must register one component per identity from {ComponentId.Position} to " +
+                $"{ComponentId.ShopSession}, but it registers {Registrations.Length} components.");
+        }
+
         for (var index = 0; index < Registrations.Length; index++)
         {
-            var registration = Registrations[index];
-            var schema = registration.Schema;
+            var schema = Registrations[index];
+
+            if (schema.Id != index + 1)
+            {
+                throw new InvalidOperationException(
+                    $"Component '{schema.Name}' with identity {schema.Id} is registered at index {index}; " +
+                    "components must be registered in ascending ComponentId order with no gaps.");
+            }
 
             if (schema.Id == 0)
             {
@@ -174,23 +178,17 @@ public static class ComponentSchemaCatalog
                     $"Component '{schema.Name}' declares a non-positive size of {schema.Size} bytes.");
             }
 
-            if ((schema.Flags & (ComponentFlags.Replicated | ComponentFlags.ServerOnly)) ==
-                (ComponentFlags.Replicated | ComponentFlags.ServerOnly))
+            var policy = schema.Flags & (ComponentFlags.Replicated | ComponentFlags.ServerOnly);
+            if (policy is not (ComponentFlags.Replicated or ComponentFlags.ServerOnly))
             {
                 throw new InvalidOperationException(
-                    $"Component '{schema.Name}' cannot be both replicated and server-only.");
-            }
-
-            var measured = registration.Measure();
-            if (measured != schema.Size)
-            {
-                throw new InvalidOperationException(
-                    $"Component '{schema.Name}' declares {schema.Size} bytes but measures {measured} bytes.");
+                    $"Component '{schema.Name}' must be exactly one of replicated or server-only, but it " +
+                    $"declares '{policy}'.");
             }
 
             for (var other = index + 1; other < Registrations.Length; other++)
             {
-                var candidate = Registrations[other].Schema;
+                var candidate = Registrations[other];
 
                 if (candidate.Id == schema.Id)
                 {
@@ -207,41 +205,17 @@ public static class ComponentSchemaCatalog
         }
     }
 
-    private static ComponentSchema[] BuildSchemas()
-    {
-        var schemas = new ComponentSchema[Registrations.Length];
-
-        for (var index = 0; index < schemas.Length; index++)
-        {
-            schemas[index] = Registrations[index].Schema;
-        }
-
-        return schemas;
-    }
-
-    private static Registration Register<T>(ushort id, string name, int declaredSize, ComponentFlags flags)
+    private static ComponentSchema Register<T>(ushort id, int declaredSize, ComponentFlags flags)
         where T : unmanaged
     {
+        var name = typeof(T).Name;
+
         if (Unsafe.SizeOf<T>() != declaredSize)
         {
             throw new InvalidOperationException(
-                $"Component '{name}' declares {declaredSize} bytes but {typeof(T).Name} measures {Unsafe.SizeOf<T>()} bytes.");
+                $"Component '{name}' declares {declaredSize} bytes but {name} measures {Unsafe.SizeOf<T>()} bytes.");
         }
 
-        return new Registration(new ComponentSchema(id, name, declaredSize, flags), static () => Unsafe.SizeOf<T>());
-    }
-
-    /// <summary>One catalog entry: the public schema plus a way to re-measure the component size.</summary>
-    private readonly struct Registration
-    {
-        public Registration(ComponentSchema schema, Func<int> measure)
-        {
-            Schema = schema;
-            Measure = measure;
-        }
-
-        public ComponentSchema Schema { get; }
-
-        public Func<int> Measure { get; }
+        return new ComponentSchema(id, name, declaredSize, flags);
     }
 }

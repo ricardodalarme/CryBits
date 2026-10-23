@@ -90,6 +90,31 @@ public sealed class ComponentDefaultsTests
         Assert.Equal(SlotType.Inventory, default(SlotType));
     }
 
+    /// <summary>An open session requires a non-empty shop and the open flag together.</summary>
+    [Fact]
+    public void Shop_session_only_reports_open_when_both_fields_agree()
+    {
+        var shop = ContentId<ShopDefinition>.New();
+
+        Assert.True(new ShopSession(shop, Open: true).IsOpen);
+        Assert.False(new ShopSession(shop, Open: false).IsOpen);
+        Assert.False(new ShopSession(default, Open: true).IsOpen);
+        Assert.False(default(ShopSession).IsOpen);
+    }
+
+    /// <summary>The hotbar binding carries no slot index; its position in the hotbar is the index.</summary>
+    [Fact]
+    public void Hotbar_binding_is_positional_and_carries_no_index()
+    {
+        var item = ContentId<ItemDefinition>.New();
+        var binding = new HotbarSlot(item, SlotType.Equipment);
+        var hotbar = HotbarState.Empty.With(7, binding);
+
+        Assert.Equal(binding, hotbar.Get(7));
+        Assert.NotEqual(binding, hotbar.Get(6));
+        Assert.Equal(SlotType.Equipment, hotbar.Get(7).Type);
+    }
+
     /// <summary>A player name round-trips through the inline fixed string.</summary>
     [Fact]
     public void Player_profile_round_trips_a_name()

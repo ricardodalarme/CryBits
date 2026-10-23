@@ -7,9 +7,16 @@ namespace CryBits.Simulation.Contracts.Components;
 /// The server-side state of a non-player character.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The component holds a process-local <see cref="EntityHandle"/>, so it is server-only and never
 /// replicated. <see cref="EntityHandle.None"/> is the explicit "no target" sentinel: construct the
 /// component with it instead of relying on <c>default</c>.
+/// </para>
+/// <para>
+/// A default handle is <c>(0, 0)</c>, which is a valid entity slot, not <see cref="EntityHandle.None"/>.
+/// Always test <see cref="HasTarget"/> instead of comparing <see cref="Target"/> with
+/// <c>default</c>; a default-constructed component reports a target even though no system assigned one.
+/// </para>
 /// </remarks>
 /// <param name="Definition">The NPC definition the entity was spawned from.</param>
 /// <param name="Target">The entity this NPC currently focuses, or <see cref="EntityHandle.None"/>.</param>
@@ -19,4 +26,12 @@ public readonly record struct NpcState(
     ContentId<NpcDefinition> Definition,
     EntityHandle Target,
     int SpawnIndex,
-    long RespawnTick);
+    long RespawnTick)
+{
+    /// <summary>Gets a value indicating whether this NPC currently has a target.</summary>
+    /// <remarks>
+    /// This is the only correct "has a target" test: <c>default(EntityHandle)</c> is a valid handle, so a
+    /// default-constructed component is not target-free.
+    /// </remarks>
+    public bool HasTarget => !Target.IsNone;
+}

@@ -6,11 +6,26 @@ namespace CryBits.Simulation.Contracts.Components;
 /// The server-side attack state of an entity.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The component holds a process-local <see cref="EntityHandle"/>, so it is server-only and never
 /// replicated. <see cref="EntityHandle.None"/> is the explicit "no target" sentinel: construct the
 /// component with it instead of relying on <c>default</c>.
+/// </para>
+/// <para>
+/// A default handle is <c>(0, 0)</c>, which is a valid entity slot, not <see cref="EntityHandle.None"/>.
+/// Always test <see cref="HasTarget"/> instead of comparing <see cref="Target"/> with
+/// <c>default</c>; a default-constructed component reports a target even though no system assigned one.
+/// </para>
 /// </remarks>
 /// <param name="Target">The entity under attack, or <see cref="EntityHandle.None"/>.</param>
 /// <param name="LastAttackTick">The tick of the last resolved attack, or zero when none was made.</param>
 /// <param name="CooldownTicks">The number of ticks that must elapse between two attacks.</param>
-public readonly record struct Combat(EntityHandle Target, long LastAttackTick, int CooldownTicks);
+public readonly record struct Combat(EntityHandle Target, long LastAttackTick, int CooldownTicks)
+{
+    /// <summary>Gets a value indicating whether this entity currently has an attack target.</summary>
+    /// <remarks>
+    /// This is the only correct "has a target" test: <c>default(EntityHandle)</c> is a valid handle, so a
+    /// default-constructed component is not target-free.
+    /// </remarks>
+    public bool HasTarget => !Target.IsNone;
+}

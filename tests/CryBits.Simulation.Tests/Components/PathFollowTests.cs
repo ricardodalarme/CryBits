@@ -71,6 +71,85 @@ public sealed class PathFollowTests
         Assert.Equal(0UL, thirtyTwo.Steps1);
     }
 
+    /// <summary>The two-bit codes for Down and Left are exact and in traversal order.</summary>
+    [Fact]
+    public void Golden_codes_for_down_and_left()
+    {
+        var path = PathFollow.Empty.WithPath([Direction.Down, Direction.Left]);
+
+        // Up = 0, Right = 1, Down = 2, Left = 3, packed low bits first.
+        Assert.Equal(0b1110UL, path.Steps0);
+        Assert.Equal(0UL, path.Steps1);
+        Assert.Equal(Direction.Down, path.GetStep(0));
+        Assert.Equal(Direction.Left, path.GetStep(1));
+    }
+
+    /// <summary>A step at or beyond index 32 is packed in the second word.</summary>
+    [Fact]
+    public void Golden_codes_past_the_first_word()
+    {
+        var steps = new Direction[64];
+        Array.Fill(steps, Direction.Up);
+        steps[32] = Direction.Left;
+        steps[63] = Direction.Down;
+
+        var path = PathFollow.Empty.WithPath(steps);
+
+        Assert.Equal(0UL, path.Steps0);
+        Assert.Equal(0x8000_0000_0000_0003UL, path.Steps1);
+        Assert.Equal(Direction.Left, path.GetStep(32));
+        Assert.Equal(Direction.Down, path.GetStep(63));
+        Assert.Equal(Direction.Up, path.GetStep(31));
+    }
+
+    /// <summary>Advancing across the word boundary keeps the next step addressable.</summary>
+    [Fact]
+    public void Advance_crosses_the_word_boundary()
+    {
+        var steps = CreatePath(40);
+        var path = PathFollow.Empty.WithPath(steps);
+
+        for (var consumed = 0; consumed < 33; consumed++)
+        {
+            path = path.Advance();
+        }
+
+        Assert.Equal(33, (int)path.Index);
+        Assert.Equal(7, path.Remaining);
+        Assert.Equal(steps[33], path.GetStep(path.Index));
+        Assert.Equal(steps[32], path.GetStep(32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => path.GetStep(40));
+    }
+
+    /// <summary>The packed constructor accepts the exact 64/64 boundary and rejects one past it.</summary>
+    [Fact]
+    public void Packed_constructor_accepts_the_exact_capacity_boundary()
+    {
+        var full = new PathFollow(ulong.MaxValue, ulong.MaxValue, PathFollow.Capacity, PathFollow.Capacity);
+
+        Assert.Equal(PathFollow.Capacity, (int)full.Length);
+        Assert.Equal(PathFollow.Capacity, (int)full.Index);
+        Assert.Equal(0, full.Remaining);
+        Assert.True(full.IsComplete);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new PathFollow(0, 0, PathFollow.Capacity, PathFollow.Capacity + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new PathFollow(0, 0, PathFollow.Capacity + 1, 0));
+    }
+
+    /// <summary>Packed bits beyond the valid length are part of the value and break equality.</summary>
+    [Fact]
+    public void Dirty_unused_bits_are_not_equal()
+    {
+        var clean = PathFollow.Empty.WithPath([Direction.Up]);
+        var dirty = new PathFollow(clean.Steps0 | (1UL << 60), clean.Steps1, clean.Length, clean.Index);
+
+        Assert.Equal(clean.GetStep(0), dirty.GetStep(0));
+        Assert.NotEqual(clean, dirty);
+        Assert.NotEqual(clean.GetHashCode(), dirty.GetHashCode());
+    }
+
     /// <summary>A path restored from its packed words is identical to the encoded path.</summary>
     [Fact]
     public void Packed_words_restore_a_path()

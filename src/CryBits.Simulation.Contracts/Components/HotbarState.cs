@@ -24,10 +24,32 @@ public readonly struct HotbarState : IEquatable<HotbarState>
 
     /// <summary>Gets a read-only view over all <see cref="Capacity"/> bindings, in slot order.</summary>
     /// <remarks>
-    /// The span points at this value's own storage. Copy the component into a local before taking the
-    /// span, and never keep the span beyond the value's lifetime.
+    /// The span aliases this value's own inline storage; it does not own or copy the bindings. Never
+    /// store the span past the lifetime of the value it was taken from, and never use one span after a
+    /// different value has been assigned to the same variable. Use <see cref="CopySlotsTo"/> to retain
+    /// an independent copy.
     /// </remarks>
     public ReadOnlySpan<HotbarSlot> Slots => _slots.AsReadOnlySpan();
+
+    /// <summary>Gets the number of bindings that hold a non-empty slot.</summary>
+    public int UsedSlotCount
+    {
+        get
+        {
+            var count = 0;
+            var slots = Slots;
+
+            for (var index = 0; index < slots.Length; index++)
+            {
+                if (!slots[index].IsEmpty)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
 
     /// <summary>Gets one binding.</summary>
     /// <param name="index">The zero-based binding index.</param>
@@ -53,8 +75,32 @@ public readonly struct HotbarState : IEquatable<HotbarState>
         ValidateIndex(index);
 
         var slots = _slots;
-        slots[index] = slot;
+        slots[index] = slot.IsEmpty ? HotbarSlot.Empty : slot;
         return new HotbarState(slots);
+    }
+
+    /// <summary>Copies every binding into an independent destination buffer.</summary>
+    /// <param name="destination">
+    /// The buffer to fill; it must hold at least <see cref="Capacity"/> bindings. Bindings beyond
+    /// <see cref="Capacity"/> are left untouched.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="destination"/> holds fewer than <see cref="Capacity"/> bindings.
+    /// </exception>
+    /// <remarks>
+    /// Use this to retain a snapshot that outlives the <see cref="HotbarState"/> value, because the
+    /// <see cref="Slots"/> span aliases this value's inline storage.
+    /// </remarks>
+    public void CopySlotsTo(Span<HotbarSlot> destination)
+    {
+        if (destination.Length < Capacity)
+        {
+            throw new ArgumentException(
+                $"The destination must hold at least {Capacity} bindings, but it holds {destination.Length}.",
+                nameof(destination));
+        }
+
+        Slots.CopyTo(destination);
     }
 
     /// <summary>Compares two hotbars binding by binding.</summary>
@@ -66,18 +112,11 @@ public readonly struct HotbarState : IEquatable<HotbarState>
     public override bool Equals(object? obj) => obj is HotbarState other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode()
-    {
-        var hash = new HashCode();
-        var slots = Slots;
-
-        for (var index = 0; index < slots.Length; index++)
-        {
-            hash.Add(slots[index]);
-        }
-
-        return hash.ToHashCode();
-    }
+    /// <remarks>
+    /// The hash is a process-stable <c>XxHash64</c> over every binding, so it is safe to persist or
+    /// compare across processes.
+    /// </remarks>
+    public override int GetHashCode() => ComponentValueHash.HashHotbarSlots(Slots);
 
     /// <summary>Compares two hotbars for equality.</summary>
     /// <param name="left">The first hotbar.</param>

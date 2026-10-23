@@ -27,8 +27,45 @@ public sealed class InventoryComponentTests
     {
         Assert.False(new ItemStack(Sword, 1).IsEmpty);
         Assert.True(new ItemStack(Sword, 0).IsEmpty);
-        Assert.True(new ItemStack(Sword, -1).IsEmpty);
         Assert.True(new ItemStack(default, 5).IsEmpty);
+    }
+
+    /// <summary>An empty stack is canonical: zero amount and no item become the same value.</summary>
+    [Fact]
+    public void Item_stack_normalizes_to_a_canonical_empty()
+    {
+        var zeroAmount = new ItemStack(Sword, 0);
+        var noItem = new ItemStack(default, 5);
+
+        Assert.Equal(ItemStack.Empty, zeroAmount);
+        Assert.Equal(ItemStack.Empty, noItem);
+        Assert.True(zeroAmount.Item.IsEmpty);
+        Assert.True(noItem.Item.IsEmpty);
+        Assert.Equal(0, zeroAmount.Amount);
+        Assert.Equal(0, noItem.Amount);
+    }
+
+    /// <summary>A negative amount is a programming error, not an empty stack.</summary>
+    [Fact]
+    public void Item_stack_rejects_a_negative_amount()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ItemStack(Sword, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ItemStack(Sword, int.MinValue));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ItemStack(default, -1));
+    }
+
+    /// <summary>Replacing a slot canonicalizes an empty stack instead of storing a stray item.</summary>
+    [Fact]
+    public void Inventory_slot_normalizes_empty_stacks()
+    {
+        var zeroAmount = InventoryState.Empty.WithSlot(2, new ItemStack(Sword, 0));
+        var noItem = InventoryState.Empty.WithSlot(3, new ItemStack(default, 5));
+
+        Assert.Equal(ItemStack.Empty, zeroAmount.GetSlot(2));
+        Assert.True(zeroAmount.GetSlot(2).Item.IsEmpty);
+        Assert.Equal(ItemStack.Empty, noItem.GetSlot(3));
+        Assert.Equal(0, zeroAmount.UsedSlotCount);
+        Assert.Equal(0, noItem.UsedSlotCount);
     }
 
     /// <summary>An empty inventory has <see cref="InventoryState.Capacity"/> empty slots.</summary>
@@ -83,6 +120,32 @@ public sealed class InventoryComponentTests
         Assert.Equal(new ItemStack(Sword, 5), inventory.GetSlot(1));
         Assert.Equal(new ItemStack(Sword, 2), reduced.GetSlot(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => inventory.WithAmount(1, -1));
+    }
+
+    /// <summary>An amount can never be attached to an empty slot.</summary>
+    [Fact]
+    public void Inventory_amount_on_an_empty_slot_is_rejected()
+    {
+        var inventory = InventoryState.Empty;
+
+        Assert.Throws<InvalidOperationException>(() => inventory.WithAmount(0, 1));
+        Assert.Throws<InvalidOperationException>(() => inventory.WithAmount(29, int.MaxValue));
+
+        // Zero on an empty slot is already the empty state, so it is a safe no-op.
+        Assert.Equal(inventory, inventory.WithAmount(0, 0));
+    }
+
+    /// <summary>Setting a filled slot to zero clears the slot instead of keeping an item.</summary>
+    [Fact]
+    public void Inventory_zero_amount_clears_a_filled_slot()
+    {
+        var inventory = InventoryState.Empty.WithSlot(4, new ItemStack(Sword, 5));
+        var cleared = inventory.WithAmount(4, 0);
+
+        Assert.Equal(ItemStack.Empty, cleared.GetSlot(4));
+        Assert.True(cleared.GetSlot(4).Item.IsEmpty);
+        Assert.Equal(0, cleared.UsedSlotCount);
+        Assert.Equal(new ItemStack(Sword, 5), inventory.GetSlot(4));
     }
 
     /// <summary>Clearing a slot leaves every other slot untouched.</summary>

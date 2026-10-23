@@ -95,6 +95,65 @@ public sealed class ComponentSchemaTests
     [Fact]
     public void Catalog_validate_succeeds() => ComponentSchemaCatalog.Validate();
 
+    /// <summary>
+    /// The registered identities, names, and sizes are a golden table, so an accidental layout or
+    /// ordering change fails instead of silently rewriting a persisted contract.
+    /// </summary>
+    [Fact]
+    public void Golden_component_size_table_is_stable()
+    {
+        (ushort Id, string Name, int Size)[] expected =
+        [
+            (ComponentId.Position, nameof(Position), 36),
+            (ComponentId.Movement, nameof(Movement), 32),
+            (ComponentId.Vitals, nameof(Vitals), 16),
+            (ComponentId.Appearance, nameof(Appearance), 24),
+            (ComponentId.PlayerProfile, nameof(PlayerProfile), 88),
+            (ComponentId.NpcState, nameof(NpcState), 40),
+            (ComponentId.PathFollow, nameof(PathFollow), 24),
+            (ComponentId.Aggro, nameof(Aggro), 24),
+            (ComponentId.Combat, nameof(Combat), 24),
+            (ComponentId.Progression, nameof(Progression), 40),
+            (ComponentId.Spawn, nameof(Spawn), 40),
+            (ComponentId.ZoneTransfer, nameof(ZoneTransfer), 44),
+            (ComponentId.Inventory, nameof(InventoryState), 600),
+            (ComponentId.Equipment, nameof(EquipmentState), 120),
+            (ComponentId.Hotbar, nameof(HotbarState), 200),
+            (ComponentId.ShopSession, nameof(ShopSession), 20),
+        ];
+
+        var schemas = ComponentSchemaCatalog.All;
+
+        Assert.Equal(expected.Length, schemas.Length);
+
+        for (var index = 0; index < expected.Length; index++)
+        {
+            Assert.Equal(expected[index].Id, schemas[index].Id);
+            Assert.Equal(expected[index].Name, schemas[index].Name);
+            Assert.Equal(expected[index].Size, schemas[index].Size);
+        }
+    }
+
+    /// <summary>
+    /// Every component makes a definite authority-boundary decision: replicated or server-only, never
+    /// both and never neither.
+    /// </summary>
+    [Fact]
+    public void Every_component_declares_exactly_one_replication_policy()
+    {
+        var schemas = ComponentSchemaCatalog.All;
+
+        foreach (var schema in schemas)
+        {
+            var replicated = schema.Flags.HasFlag(ComponentFlags.Replicated);
+            var serverOnly = schema.Flags.HasFlag(ComponentFlags.ServerOnly);
+
+            Assert.True(
+                replicated ^ serverOnly,
+                $"Component '{schema.Name}' must be exactly one of replicated or server-only.");
+        }
+    }
+
     /// <summary>An unknown identity is rejected by both lookup paths.</summary>
     [Theory]
     [InlineData(0)]
