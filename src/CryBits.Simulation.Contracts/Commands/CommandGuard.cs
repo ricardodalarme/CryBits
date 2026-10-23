@@ -9,7 +9,7 @@ namespace CryBits.Simulation.Contracts.Commands;
 /// <remarks>
 /// The guards reject values that no client command may carry. They are programmer and ingress-boundary
 /// checks, not the gameplay validation that produces
-/// <c>CommandRejectedEvent</c>: a value that is in range
+/// <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/>: a value that is in range
 /// here can still be rejected by the simulation.
 /// </remarks>
 internal static class CommandGuard
