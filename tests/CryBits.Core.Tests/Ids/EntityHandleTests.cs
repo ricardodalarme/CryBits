@@ -30,4 +30,21 @@ public sealed class EntityHandleTests
         Assert.True(new EntityHandle(2, 1).CompareTo(new EntityHandle(2, 2)) < 0);
         Assert.Equal(0, new EntityHandle(2, 2).CompareTo(new EntityHandle(2, 2)));
     }
+
+    [Fact]
+    public void ToString_FormatsIndexAndGeneration()
+    {
+        Assert.Equal("7:2", new EntityHandle(7, 2).ToString());
+        Assert.Equal("none", EntityHandle.None.ToString());
+    }
+
+    [Fact]
+    public void Default_IsAConcreteHandleForSlotZero()
+    {
+        var handle = default(EntityHandle);
+
+        Assert.False(handle.IsNone);
+        Assert.Equal(0u, handle.Index);
+        Assert.Equal(0u, handle.Generation);
+    }
 }
