@@ -1,0 +1,340 @@
+using CryBits.Core.Ids;
+using CryBits.Simulation.Ecs;
+
+namespace CryBits.Simulation.Tests.Ecs;
+
+/// <summary>Verifies world lifecycle, component mutation, signatures, revisions, and change records.</summary>
+public sealed class WorldTests
+{
+    private static World NewWorld()
+    {
+        var world = new World();
+        world.Components.Register<TestPosition>(1);
+        world.Components.Register<TestVelocity>(2);
+        world.Components.Register<TestHealth>(3);
+        return world;
+    }
+
+    /// <summary>Create records a spawn with the explicit key and leaves the signature empty.</summary>
+    [Fact]
+    public void Create_records_a_spawn_with_the_supplied_key()
+    {
+        var world = NewWorld();
+        var key = EntityKey.New();
+
+        var handle = world.Create(key);
+
+        Assert.True(world.Entities.IsAlive(handle));
+        Assert.Equal(key, world.Entities.Key(handle));
+        Assert.True(world.Entities.Signature(handle).IsEmpty);
+        Assert.Equal(0UL, world.Revision);
+
+        var changes = world.Changes.StructuralChanges;
+        Assert.Equal(1, changes.Length);
+        Assert.Equal(StructuralChangeKind.Spawned, changes[0].Kind);
+        Assert.Equal(handle, changes[0].Entity);
+        Assert.Equal(key, changes[0].Key);
+        Assert.Equal(0, changes[0].ComponentId);
+    }
+
+    /// <summary>Create without a key generates a non-empty deterministic-boundary identity.</summary>
+    [Fact]
+    public void Create_without_a_key_generates_one()
+    {
+        var world = NewWorld();
+
+        var handle = world.Create();
+
+        Assert.False(world.Entities.Key(handle).IsEmpty);
+    }
+
+    /// <summary>An explicit empty key is rejected.</summary>
+    [Fact]
+    public void Create_rejects_an_empty_key()
+    {
+        var world = NewWorld();
+
+        Assert.Throws<ArgumentException>(() => world.Create(EntityKey.Empty));
+        Assert.Equal(0, world.Entities.AliveCount);
+    }
+
+    /// <summary>Add stores the component, updates the signature, and records the addition.</summary>
+    [Fact]
+    public void Add_updates_the_signature_and_records_the_change()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+
+        Assert.True(world.Add(handle, new TestPosition(4, 5)));
+
+        Assert.True(world.Has<TestPosition>(handle));
+        Assert.Equal(new TestPosition(4, 5), world.Read<TestPosition>(handle));
+        Assert.True(world.Entities.Signature(handle).Has(1));
+        Assert.False(world.Entities.Signature(handle).Has(2));
+
+        var change = world.Changes.StructuralChanges[1];
+        Assert.Equal(StructuralChangeKind.ComponentAdded, change.Kind);
+        Assert.Equal(handle, change.Entity);
+        Assert.Equal(world.Entities.Key(handle), change.Key);
+        Assert.Equal(1, change.ComponentId);
+    }
+
+    /// <summary>Adding a component twice, or to a dead entity, fails without changing state.</summary>
+    [Fact]
+    public void Add_rejects_duplicates_and_dead_entities()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        Assert.True(world.Add(handle, new TestPosition(1, 1)));
+
+        Assert.False(world.Add(handle, new TestPosition(2, 2)));
+        Assert.Equal(new TestPosition(1, 1), world.Read<TestPosition>(handle));
+
+        _ = world.Destroy(handle);
+        Assert.False(world.Add(handle, new TestPosition(3, 3)));
+    }
+
+    /// <summary>Adding an unregistered component is a programmer error.</summary>
+    [Fact]
+    public void Add_requires_a_registered_component()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+
+        Assert.Throws<KeyNotFoundException>(() =>
+        {
+            _ = world.Add(handle, new UnregisteredComponent(1));
+        });
+        Assert.False(world.Has<UnregisteredComponent>(handle));
+    }
+
+    /// <summary>Remove clears the signature bit, drops the value, and records the removal.</summary>
+    [Fact]
+    public void Remove_clears_the_signature_and_records_the_change()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        _ = world.Add(handle, new TestPosition(8, 9));
+
+        Assert.True(world.Remove<TestPosition>(handle));
+
+        Assert.False(world.Has<TestPosition>(handle));
+        Assert.False(world.Entities.Signature(handle).Has(1));
+        Assert.Equal(0, world.Components.Get<TestPosition>().Count);
+
+        var change = world.Changes.StructuralChanges[2];
+        Assert.Equal(StructuralChangeKind.ComponentRemoved, change.Kind);
+        Assert.Equal(handle, change.Entity);
+        Assert.Equal(1, change.ComponentId);
+    }
+
+    /// <summary>Removing an absent component or removing from a dead entity fails.</summary>
+    [Fact]
+    public void Remove_returns_false_when_absent()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+
+        Assert.False(world.Remove<TestPosition>(handle));
+
+        _ = world.Destroy(handle);
+        Assert.False(world.Remove<TestPosition>(handle));
+    }
+
+    /// <summary>Destroy removes every registered component and records a despawn with the key.</summary>
+    [Fact]
+    public void Destroy_removes_all_components_and_records_a_despawn()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        var key = world.Entities.Key(handle);
+        _ = world.Add(handle, new TestPosition(1, 2));
+        _ = world.Add(handle, new TestVelocity(3, 4));
+        _ = world.Add(handle, new TestHealth(5));
+
+        Assert.True(world.Destroy(handle));
+
+        Assert.False(world.Entities.IsAlive(handle));
+        Assert.False(world.Has<TestPosition>(handle));
+        Assert.Equal(0, world.Components.Get<TestPosition>().Count);
+        Assert.Equal(0, world.Components.Get<TestVelocity>().Count);
+        Assert.Equal(0, world.Components.Get<TestHealth>().Count);
+        Assert.Equal(0, world.Entities.AliveCount);
+
+        var changes = world.Changes.StructuralChanges;
+        var despawn = changes[changes.Length - 1];
+        Assert.Equal(StructuralChangeKind.Despawned, despawn.Kind);
+        Assert.Equal(handle, despawn.Entity);
+        Assert.Equal(key, despawn.Key);
+        Assert.Equal(0, despawn.ComponentId);
+        Assert.False(world.Destroy(handle));
+    }
+
+    /// <summary>A write bumps the global and component revisions and marks the exact component.</summary>
+    [Fact]
+    public void Write_bumps_revisions_and_marks_the_component()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        _ = world.Add(handle, new TestPosition(1, 1));
+
+        using (var scope = world.Write<TestPosition>(handle))
+        {
+            scope.Value = new TestPosition(10, 20);
+        }
+
+        Assert.Equal(1UL, world.Revision);
+        Assert.Equal(1UL, world.Components.Get<TestPosition>().Revision(handle));
+        Assert.Equal(new TestPosition(10, 20), world.Read<TestPosition>(handle));
+        Assert.Equal(1, world.Changes.DirtyCount);
+        Assert.Equal(handle.Index, (uint)world.Changes.DirtyIndices[0]);
+        Assert.True(world.Changes.ComponentMask((int)handle.Index).Has(1));
+        Assert.False(world.Changes.ComponentMask((int)handle.Index).Has(2));
+
+        using (var scope = world.Write<TestPosition>(handle))
+        {
+            scope.Value = new TestPosition(11, 21);
+        }
+
+        Assert.Equal(2UL, world.Revision);
+        Assert.Equal(2UL, world.Components.Get<TestPosition>().Revision(handle));
+        Assert.Equal(1, world.Changes.DirtyCount);
+    }
+
+    /// <summary>Two component writes mark both bits on the same dirty entity.</summary>
+    [Fact]
+    public void Writes_to_different_components_accumulate_a_mask()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        _ = world.Add(handle, new TestPosition(0, 0));
+        _ = world.Add(handle, new TestVelocity(0, 0));
+
+        using (var scope = world.Write<TestPosition>(handle))
+        {
+            scope.Value = new TestPosition(2, 2);
+        }
+
+        using (var scope = world.Write<TestVelocity>(handle))
+        {
+            scope.Value = new TestVelocity(1, 1);
+        }
+
+        var mask = world.Changes.ComponentMask((int)handle.Index);
+        Assert.True(mask.Has(1));
+        Assert.True(mask.Has(2));
+        Assert.False(mask.Has(3));
+        Assert.Equal(1, world.Changes.DirtyCount);
+        Assert.Equal(2UL, world.Revision);
+    }
+
+    /// <summary>Reads and queries never bump the revision or mark changes.</summary>
+    [Fact]
+    public void Reads_do_not_record_changes()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        _ = world.Add(handle, new TestPosition(1, 2));
+        world.Changes.Clear();
+
+        _ = world.Read<TestPosition>(handle);
+        _ = world.Has<TestPosition>(handle);
+
+        var queried = 0;
+        foreach (var _ in world.Query<TestPosition>())
+        {
+            queried++;
+        }
+
+        Assert.Equal(1, queried);
+        Assert.Equal(0UL, world.Revision);
+        Assert.Equal(0, world.Changes.DirtyCount);
+        Assert.Empty(world.Changes.StructuralChanges.ToArray());
+    }
+
+    /// <summary>Write and Read reject missing components and dead entities.</summary>
+    [Fact]
+    public void Write_and_read_require_a_live_entity_with_the_component()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = world.Read<TestPosition>(handle);
+        });
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            using var scope = world.Write<TestPosition>(handle);
+        });
+
+        _ = world.Destroy(handle);
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            _ = world.Read<TestPosition>(handle);
+        });
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            using var scope = world.Write<TestPosition>(handle);
+        });
+    }
+
+    /// <summary>Has reports false for dead entities and unregistered components.</summary>
+    [Fact]
+    public void Has_is_safe_for_dead_entities_and_unknown_components()
+    {
+        var world = NewWorld();
+        var handle = world.Create();
+        _ = world.Add(handle, new TestPosition(1, 1));
+
+        Assert.True(world.Has<TestPosition>(handle));
+        Assert.False(world.Has<TestVelocity>(handle));
+        Assert.False(world.Has<UnregisteredComponent>(handle));
+
+        _ = world.Destroy(handle);
+        Assert.False(world.Has<TestPosition>(handle));
+    }
+
+    /// <summary>A destroyed then reused slot does not resurrect the stale handle's components.</summary>
+    [Fact]
+    public void Reused_slots_do_not_inherit_stale_component_state()
+    {
+        var world = NewWorld();
+        var first = world.Create();
+        _ = world.Add(first, new TestPosition(4, 4));
+        _ = world.Destroy(first);
+
+        var second = world.Create();
+
+        Assert.Equal(first.Index, second.Index);
+        Assert.NotEqual(first.Generation, second.Generation);
+        Assert.False(world.Has<TestPosition>(second));
+        Assert.False(world.Entities.IsAlive(first));
+    }
+
+    /// <summary>The world starts at the requested tick and exposes it unchanged.</summary>
+    [Fact]
+    public void World_exposes_its_tick()
+    {
+        var world = new World(new CryBits.Core.Time.Tick(42));
+
+        Assert.Equal(42, world.Tick.Value);
+    }
+
+    /// <summary>A representative component satisfies the unmanaged constraint of the world API.</summary>
+    [Fact]
+    public void Component_types_satisfy_the_unmanaged_constraint()
+    {
+        AcceptsUnmanaged<TestPosition>();
+        AcceptsUnmanaged<TestVelocity>();
+        AcceptsUnmanaged<TestHealth>();
+    }
+
+    private static void AcceptsUnmanaged<T>()
+        where T : unmanaged
+    {
+    }
+
+    private readonly record struct UnregisteredComponent(int Value);
+}
