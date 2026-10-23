@@ -16,8 +16,9 @@ public enum SnapshotFlags : byte
     None = 0,
 
     /// <summary>
-    /// The snapshot is a full keyframe. The client applies it atomically and
-    /// resets its baseline.
+    /// The snapshot is a full keyframe. The client applies it atomically, resets
+    /// its baseline, and replaces the replica alias bindings with the keyframe's
+    /// aliases.
     /// </summary>
     Keyframe = 1 << 0,
 

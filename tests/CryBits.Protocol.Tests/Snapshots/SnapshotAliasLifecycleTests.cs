@@ -101,6 +101,66 @@ public sealed class SnapshotAliasLifecycleTests
     }
 
     [Fact]
+    public void Apply_RejectedRebind_LeavesThePriorTableIntact()
+    {
+        var aliases = new SnapshotAliasTable();
+        aliases.Set(Alias(1), KeyOne);
+        aliases.Set(Alias(2), KeyTwo);
+        var snapshot = new SnapshotReadResult(
+            true,
+            Header(),
+            [Spawn(1, KeyThree)],
+            Array.Empty<EntityUpdateSnapshot>(),
+            [Despawn(2)],
+            null);
+
+        Assert.Throws<ArgumentException>(() => aliases.Apply(snapshot));
+
+        Assert.Equal(2, aliases.Count);
+        Assert.True(aliases.TryGet(Alias(1), out EntityKey first));
+        Assert.Equal(KeyOne, first);
+        Assert.True(aliases.TryGet(Alias(2), out EntityKey second));
+        Assert.Equal(KeyTwo, second);
+    }
+
+    [Fact]
+    public void KeyframeDecode_ReusesAnAliasBoundToAnotherKey()
+    {
+        var aliases = new SnapshotAliasTable();
+        aliases.Set(Alias(1), KeyTwo);
+
+        SnapshotReadResult result = Decode(
+            Encode(Header(sequence: 41, baseline: 0, flags: SnapshotFlags.Keyframe), [Spawn(1, KeyOne)]),
+            aliases);
+
+        Assert.True(result.Success, result.Error?.ToString());
+        Assert.Equal(KeyOne, Assert.Single(result.Spawns).Key);
+
+        // Decoding stays side-effect free even for an authoritative keyframe.
+        Assert.Equal(1, aliases.Count);
+        Assert.True(aliases.TryGet(Alias(1), out EntityKey key));
+        Assert.Equal(KeyTwo, key);
+    }
+
+    [Fact]
+    public void KeyframeApply_ReplacesStaleBindingsAndDropsAliasesAbsentFromIt()
+    {
+        var aliases = new SnapshotAliasTable();
+        aliases.Set(Alias(1), KeyOne);
+        aliases.Set(Alias(5), KeyThree);
+        SnapshotReadResult keyframe = Decode(
+            Encode(Header(sequence: 41, baseline: 0, flags: SnapshotFlags.Keyframe), [Spawn(1, KeyTwo)]));
+
+        Assert.True(keyframe.Success);
+        aliases.Apply(keyframe);
+
+        Assert.Equal(1, aliases.Count);
+        Assert.True(aliases.TryGet(Alias(1), out EntityKey key));
+        Assert.Equal(KeyTwo, key);
+        Assert.False(aliases.TryGet(Alias(5), out _));
+    }
+
+    [Fact]
     public void Apply_RejectsAFailedDecode()
     {
         var aliases = new SnapshotAliasTable();

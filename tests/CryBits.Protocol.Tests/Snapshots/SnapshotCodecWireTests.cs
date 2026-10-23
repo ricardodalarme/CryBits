@@ -142,6 +142,66 @@ public sealed class SnapshotCodecWireTests
     }
 
     [Fact]
+    public void KnownMask_CoversEveryDeclaredId()
+    {
+        ulong expected = 0;
+        for (ushort id = SnapshotComponentId.Position; id <= SnapshotComponentId.Highest; id++)
+        {
+            expected |= 1UL << (id - 1);
+        }
+
+        Assert.Equal(expected, SnapshotComponentId.KnownMask);
+        Assert.Equal(0UL, SnapshotComponentId.KnownMask & ~expected);
+        Assert.NotEqual(0UL, SnapshotComponentId.Mask((ushort)(SnapshotComponentId.Highest + 1)));
+    }
+
+    [Fact]
+    public void UnknownMaskableComponentId_IsPreservedAndDecodes()
+    {
+        // Id 17 is unknown to this build but maskable: a newer server may declare it.
+        const ushort UnknownMaskable = SnapshotComponentId.Highest + 1;
+        ulong unknownBit = SnapshotComponentId.Mask(UnknownMaskable);
+        ulong mask = unknownBit | SnapshotComponentId.Mask(SnapshotComponentId.Position);
+
+        byte[] payload = new SnapshotWireBuilder()
+            .Update(
+                1,
+                mask,
+                ComponentSet(
+                    (UnknownMaskable, [0xAA]),
+                    (SnapshotComponentId.Position, [0x01])))
+            .Build(Header());
+
+        SnapshotReadResult result = Decode(payload);
+
+        Assert.True(result.Success, result.Error?.ToString());
+        EntityUpdateSnapshot update = Assert.Single(result.Updates);
+        Assert.Equal(mask, update.ComponentMask);
+        Assert.Equal(unknownBit, update.ComponentMask & unknownBit);
+    }
+
+    [Fact]
+    public void MaskMissingAKnownComponent_IsStillRejected()
+    {
+        // Position is carried but the mask omits its bit, so a known bit is missing.
+        ulong mask = SnapshotComponentId.Mask(SnapshotComponentId.Movement);
+
+        byte[] payload = new SnapshotWireBuilder()
+            .Update(
+                1,
+                mask,
+                ComponentSet(
+                    (SnapshotComponentId.Position, [0x01]),
+                    (SnapshotComponentId.Movement, [0x02])))
+            .Build(Header());
+
+        SnapshotReadResult result = Decode(payload);
+
+        Assert.False(result.Success);
+        Assert.Equal(SnapshotErrorCode.ComponentMaskMismatch, result.Error?.Code);
+    }
+
+    [Fact]
     public void AliasSection_IsSortedRegardlessOfSpawnOrder()
     {
         byte[] forward = Encode(Header(), [Spawn(2, KeyOne), Spawn(9, KeyTwo, EntityKind.Npc)]);

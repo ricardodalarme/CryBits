@@ -15,9 +15,13 @@ namespace CryBits.Protocol.Snapshots;
 /// <para>
 /// An update carries a 64-bit mask whose bit <c>1 &lt;&lt; (id - 1)</c> marks a
 /// changed component. Ids above 64 are forward-compatible: they travel in the
-/// component set but cannot be masked. An update mask must equal the set of known
-/// components it carries: extra declared bits with no component are a protocol
-/// error rather than a legal superset.
+/// component set but cannot be masked. A decoder compares only
+/// <see cref="KnownMask"/> bits against the components it could parse, so an
+/// unknown-but-maskable id in 1..64 (a component a newer server declares) stays
+/// in the mask and is preserved for the caller while the known components still
+/// have to match exactly. An encoder is stricter: it must not emit a mask bit for
+/// an id this build does not declare, because the mask is derived from the
+/// component set it scans.
 /// </para>
 /// <para>
 /// This type only declares identities. The inventory changed-field mask and every
@@ -94,11 +98,34 @@ public static class SnapshotComponentId
         return id is >= Position and <= Highest;
     }
 
+    /// <summary>
+    /// Mask bits this build declares: the union of <see cref="Mask(ushort)"/> for
+    /// every id in 1..<see cref="Highest"/>.
+    /// </summary>
+    /// <remarks>
+    /// A decoder validates an update mask only on these bits, so a newer server can
+    /// set the bit of a component id this build does not declare yet without
+    /// failing the whole snapshot. Ids above 64 contribute nothing because they
+    /// cannot be represented in the 64-bit mask.
+    /// </remarks>
+    public static ulong KnownMask { get; } = ComputeKnownMask();
+
     /// <summary>Returns the update-mask bit of a component.</summary>
     /// <param name="id">Component id.</param>
     /// <returns>The bit for ids 1..64, or zero for an id that cannot be masked.</returns>
     public static ulong Mask(ushort id)
     {
         return id is >= 1 and <= 64 ? 1UL << (id - 1) : 0;
+    }
+
+    private static ulong ComputeKnownMask()
+    {
+        ulong mask = 0;
+        for (ushort id = Position; id <= Highest; id++)
+        {
+            mask |= Mask(id);
+        }
+
+        return mask;
     }
 }

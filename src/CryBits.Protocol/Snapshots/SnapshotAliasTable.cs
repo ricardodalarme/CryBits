@@ -18,14 +18,20 @@ namespace CryBits.Protocol.Snapshots;
 /// The table changes only when the caller commits an applied snapshot with
 /// <see cref="Apply(in SnapshotReadResult)"/>. Committing removes every alias the
 /// snapshot despawned, then binds its spawns, so the table tracks the live
-/// replica instead of growing forever and an alias can be reused after the
-/// server despawns it. A snapshot the baseline tracker supersedes never reaches
-/// <see cref="Apply(in SnapshotReadResult)"/> and therefore cannot leak a
-/// binding.
+/// replica instead of growing forever. Alias reuse is across snapshots only: a
+/// single snapshot may not spawn and despawn the same alias, because the codec
+/// rejects that as <see cref="SnapshotErrorCode.ConflictingAlias"/>.
 /// </para>
 /// <para>
-/// Rebinding a still-bound alias to a different key is rejected: the server must
-/// send an explicit despawn before it reuses an alias for another entity.
+/// A keyframe is authoritative: applying one clears the table before binding its
+/// spawns, so a stale binding, including an alias the keyframe does not mention,
+/// cannot survive a journal-gap recovery. A delta may not rebind a still-bound
+/// alias to a different key; the server must send an explicit despawn first.
+/// </para>
+/// <para>
+/// A snapshot the baseline tracker supersedes never reaches
+/// <see cref="Apply(in SnapshotReadResult)"/> and therefore cannot leak a
+/// binding.
 /// </para>
 /// </remarks>
 public sealed class SnapshotAliasTable
@@ -69,14 +75,26 @@ public sealed class SnapshotAliasTable
     /// </summary>
     /// <param name="snapshot">Decoded snapshot the caller is applying.</param>
     /// <exception cref="ArgumentException">
-    /// The snapshot did not decode successfully, or a spawn rebinds a still-bound
-    /// alias to a different key without an explicit despawn in this snapshot.
+    /// The snapshot did not decode successfully, or a delta spawn rebinds a
+    /// still-bound alias to a different key without an explicit despawn in this
+    /// snapshot.
     /// </exception>
     /// <remarks>
-    /// Call this only after the snapshot passed the baseline check and was applied:
-    /// decoding alone never mutates the table. Despawned aliases are removed before
-    /// spawns are bound, so a snapshot that despawns an alias may rebind it to a
-    /// different key.
+    /// <para>
+    /// Call this only after the decoded snapshot passed the baseline check and was
+    /// applied to the replica: decoding alone never mutates the table, and a
+    /// keyframe must be committed only once
+    /// <see cref="SnapshotBaselineTracker"/> accepted it. A keyframe bypasses delta
+    /// ordering, so its aliases are authoritative rather than a continuation of the
+    /// delta stream.
+    /// </para>
+    /// <para>
+    /// The commit is atomic. Every delta spawn is validated against the current
+    /// bindings first, then despawns are removed and spawns are bound, so a
+    /// rejected rebind leaves the table exactly as it was. A keyframe clears the
+    /// table before binding, which drops stale bindings for aliases the keyframe no
+    /// longer carries.
+    /// </para>
     /// </remarks>
     public void Apply(in SnapshotReadResult snapshot)
     {
@@ -87,6 +105,28 @@ public sealed class SnapshotAliasTable
                 nameof(snapshot));
         }
 
+        bool isKeyframe = (snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0;
+        if (!isKeyframe)
+        {
+            // Validate the whole spawn set before mutating anything so a rejected
+            // rebind cannot leave a half-applied despawn behind.
+            for (int i = 0; i < snapshot.Spawns.Count; i++)
+            {
+                EntitySpawnSnapshot spawn = snapshot.Spawns[i];
+                if (_keys.TryGetValue(spawn.Id.Value, out EntityKey existing) && existing != spawn.Key)
+                {
+                    throw new ArgumentException(
+                        "Alias " + spawn.Id + " rebinds a live alias to a different entity key without a despawn.",
+                        nameof(snapshot));
+                }
+            }
+        }
+
+        if (isKeyframe)
+        {
+            _keys.Clear();
+        }
+
         for (int i = 0; i < snapshot.Despawns.Count; i++)
         {
             _keys.Remove(snapshot.Despawns[i].Id.Value);
@@ -95,13 +135,6 @@ public sealed class SnapshotAliasTable
         for (int i = 0; i < snapshot.Spawns.Count; i++)
         {
             EntitySpawnSnapshot spawn = snapshot.Spawns[i];
-            if (_keys.TryGetValue(spawn.Id.Value, out EntityKey existing) && existing != spawn.Key)
-            {
-                throw new ArgumentException(
-                    "Alias " + spawn.Id + " rebinds a live alias to a different entity key without a despawn.",
-                    nameof(snapshot));
-            }
-
             _keys[spawn.Id.Value] = spawn.Key;
         }
     }

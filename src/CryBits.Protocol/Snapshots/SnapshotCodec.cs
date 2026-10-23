@@ -26,8 +26,11 @@ namespace CryBits.Protocol.Snapshots;
 /// entries. The codec validates the envelope, the duplicate ids, and the mask
 /// consistency, but leaves each component body opaque: the simulation owns the
 /// component payload format. Component ids this build does not know are skipped
-/// safely, which keeps older clients forward-compatible. Aliases this client has
-/// never seen are rejected when a <see cref="SnapshotAliasTable"/> is supplied.
+/// safely, which keeps older clients forward-compatible. An update mask is
+/// checked only on <see cref="SnapshotComponentId.KnownMask"/> bits, so a
+/// component id a newer server declares stays in the mask for the caller. Aliases
+/// this client has never seen are rejected when a
+/// <see cref="SnapshotAliasTable"/> is supplied.
 /// </para>
 /// <para>
 /// Decoding is side-effect free: it validates against a supplied
@@ -285,8 +288,12 @@ public static class SnapshotCodec
     /// despawn for an alias the client has never seen is a protocol error, while a
     /// spawn introduces the alias. Without a table the codec can only validate the
     /// payload internally, because a delta legitimately references aliases created
-    /// by earlier snapshots. Decoding is side-effect free so a snapshot that the
-    /// baseline tracker later supersedes cannot leak alias bindings.
+    /// by earlier snapshots. A delta spawn that rebinds a still-bound alias to
+    /// a different key is rejected, but the same rebind in a
+    /// <see cref="SnapshotFlags.Keyframe"/> is accepted because a keyframe is
+    /// authoritative and replaces the replica's alias bindings wholesale. Decoding
+    /// is side-effect free so a snapshot that the baseline tracker later supersedes
+    /// cannot leak alias bindings.
     /// </remarks>
     public static SnapshotReadResult Read(ReadOnlySequence<byte> payload, SnapshotAliasTable aliases)
     {
@@ -342,6 +349,7 @@ public static class SnapshotCodec
                 options,
                 payloadAliases,
                 aliasTable,
+                (header.Flags & SnapshotFlags.Keyframe) != 0,
                 out EntitySpawnSnapshot[] spawns,
                 out error))
         {
@@ -526,6 +534,7 @@ public static class SnapshotCodec
         SnapshotCodecOptions options,
         Dictionary<uint, EntityKey> payloadAliases,
         SnapshotAliasTable? aliasTable,
+        bool isKeyframe,
         out EntitySpawnSnapshot[] spawns,
         out SnapshotError? error)
     {
@@ -577,7 +586,11 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if (aliasTable is not null
+            // A keyframe is authoritative: it redefines every alias in the zone, so a
+            // spawn may reuse an alias the client still maps to another key. A delta
+            // may not, because it relies on the ordering the client already observed.
+            if (!isKeyframe
+                && aliasTable is not null
                 && aliasTable.TryGet(new WireEntityId(id), out EntityKey known)
                 && known != key)
             {
@@ -662,7 +675,7 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if (knownMask != mask)
+            if ((mask & SnapshotComponentId.KnownMask) != knownMask)
             {
                 error = new SnapshotError(
                     SnapshotErrorCode.ComponentMaskMismatch,

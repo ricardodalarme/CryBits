@@ -354,25 +354,32 @@ public sealed class KeyframeProtocolTests
     }
 
     [Fact]
-    public void KeyframeMessageIds_AreReservedButNotYetDeclared()
+    public void KeyframeMessageIds_AreReservedWithDocumentedUndeclaredGap()
     {
-        // Known gap for W7-F: ids 9 and 10 are reserved by this package but the
-        // schema in protocol/*.cbs does not declare them, so FrameCodec refuses to
-        // carry a keyframe message. W7-F must add the declarations and replace this
-        // guard with a positive assertion.
+        // Ids 9 and 10 are reserved by this package. W7-F owns the schema
+        // declaration in protocol/*.cbs; until it lands MessageChannels.TryGet
+        // rejects the ids and the channel resolver falls back. Both states are
+        // legal for W5-D, so this test asserts the reservation and the resolver
+        // contract instead of hard-failing when W7-F declares the messages.
         Assert.Equal(9, SnapshotChannels.KeyframeRequestMessageId);
         Assert.Equal(10, SnapshotChannels.KeyframeResponseMessageId);
-        Assert.False(MessageChannels.TryGet(SnapshotChannels.KeyframeRequestMessageId, out _));
-        Assert.False(MessageChannels.TryGet(SnapshotChannels.KeyframeResponseMessageId, out _));
-        Assert.Throws<ArgumentException>(() => FrameCodec.Write(
-            new ArrayBufferWriter<byte>(),
-            FrameCodec.CreateHeader(
-                SnapshotChannels.KeyframeRequestMessageId,
-                FrameFlags.None,
-                MessageChannel.Control,
-                0,
-                ReadOnlySpan<byte>.Empty),
-            ReadOnlySpan<byte>.Empty));
+        Assert.NotEqual(
+            SnapshotChannels.KeyframeRequestMessageId,
+            SnapshotChannels.KeyframeResponseMessageId);
+
+        bool requestDeclared = MessageChannels.TryGet(
+            SnapshotChannels.KeyframeRequestMessageId,
+            out MessageChannel requestChannel);
+        bool responseDeclared = MessageChannels.TryGet(
+            SnapshotChannels.KeyframeResponseMessageId,
+            out MessageChannel responseChannel);
+
+        Assert.Equal(
+            requestDeclared ? requestChannel : MessageChannel.Control,
+            SnapshotChannels.KeyframeRequest);
+        Assert.Equal(
+            responseDeclared ? responseChannel : MessageChannel.Bulk,
+            SnapshotChannels.KeyframeResponse);
     }
 
     private static byte[] EncodeRequest(in KeyframeRequest request)
