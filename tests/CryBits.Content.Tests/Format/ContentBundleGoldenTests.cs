@@ -131,4 +131,14 @@ public sealed class ContentBundleGoldenTests
         Assert.Equal((ushort)ContentSectionId.Metadata, BundleTestData.SectionId(bytes, 2));
         Assert.Equal(GoldenBundle.UnknownSectionId, BundleTestData.SectionId(bytes, 3));
     }
+
+    /// <summary>Reading the golden artifact and writing it back is byte-identical.</summary>
+    [Fact]
+    public void Golden_bundle_round_trips_byte_identically()
+    {
+        var result = ContentBundleReader.Read(GoldenBundle.Bytes, GoldenBundle.SchemaHash);
+
+        Assert.True(result.Success);
+        Assert.Equal(GoldenBundle.Bytes, ContentBundleWriter.Write(result.Bundle!));
+    }
 }

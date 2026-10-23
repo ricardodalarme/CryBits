@@ -60,11 +60,21 @@ internal sealed class ContentBundlePlan
         var planned = new PlannedSection[ordered.Length];
         var hashes = new ContentHash[ordered.Length];
         long offset = ContentBundleFormat.HeaderSize + ((long)ordered.Length * ContentBundleFormat.SectionEntrySize);
+        long uncompressedTotal = 0;
 
         for (var i = 0; i < ordered.Length; i++)
         {
             var section = ordered[i];
             var id = (ushort)section.Id;
+
+            uncompressedTotal += section.Payload.Length;
+            if (uncompressedTotal > ContentBundleFormat.MaxAggregatePayloadLength)
+            {
+                throw new ArgumentException(
+                    $"The bundle declares {uncompressedTotal} uncompressed payload bytes, above the " +
+                    $"maximum of {ContentBundleFormat.MaxAggregatePayloadLength}.",
+                    nameof(bundle));
+            }
             var compress = section.Payload.Length > 0 &&
                 (section.Compress || section.Payload.Length > ContentBundleFormat.CompressionThreshold);
             var stored = compress ? SectionCodec.Compress(section.Payload.Span) : section.Payload.ToArray();

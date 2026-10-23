@@ -194,6 +194,14 @@ public static class ContentBundleReader
                     entryOffset + 20);
             }
 
+            if ((flags & ContentBundleFormat.SectionFlagCompressed) != 0 && uncompressedLength == 0)
+            {
+                return Fail(
+                    ContentBundleErrorCode.LengthMismatch,
+                    $"Content section {id} is compressed but declares zero uncompressed length.",
+                    entryOffset + 20);
+            }
+
             if ((flags & ContentBundleFormat.SectionFlagCompressed) == 0 &&
                 uncompressedLength != compressedLength)
             {
