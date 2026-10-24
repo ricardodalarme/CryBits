@@ -92,7 +92,7 @@
 | W8-D | `MERGED` | W8-A | `f0aefcd8`; draw lists, camera, scene builder, MonoGame/Skia backends. |
 | W8-E | `MERGED` | W8-D | Delivered in the W8-D lane (MonoGame + Skia backends). |
 | W8-F | `MERGED` | W8-B | `b257b991`; audio pools/backend, action maps, neutral input. |
-| W8-G | `IN_PROGRESS` | W8-C, W8-D | `feat/w8-g-avalonia-shell`; typed HUD + Avalonia screens. |
+| W8-G | `REVIEW` | W8-C, W8-D | 4399 tests; typed HUD + Avalonia shell; blocker fixed, re-review in flight. |
 | W8-H | `BLOCKED` | W8-G, W7-A | Client/offline hosts. |
 | W8-I | `BLOCKED` | W8-H | Headless UI tests. |
 | W9-A | `BLOCKED` | W2-G | Editor shell. |

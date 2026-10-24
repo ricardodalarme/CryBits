@@ -61,4 +61,5 @@ is [`STATUS.md`](STATUS.md).
 | W8-D/E | 5 | 3851 | `@oracle` | review in flight | Rendering seam and backends. |
 | W7-F | 11 | 4261 | `@oracle` | FAIL ×2 → PASS | Cached-keyframe replay (no pacing ProtocolError), commit-point stamp, invariant quarantine, alias-exhaustion policy, decode adapter merged at `a3196b27`. Follow-ups for W7-H: release sessions on every zone builder; drop stale-zone keyframe requests. |
 | W8-F | 5 | 4152 | `@oracle` | FAIL → PASS | Channel eviction token, `Song` disposal, owner-thread device work, strict parsing, focus-flip merged at `b257b991`. Follow-ups: owner-thread assertions and off-thread prepare are unasserted. |
-| W7-G | 5 | 4299 | `@oracle` | review in flight | Runtime bundle snapshot reader + live content agent + composition wiring. |
+| W7-G | 6 | 4318 | `@oracle` | PASS WITH WARNINGS → PASS | Explicit edges, `_applied` lock, digest handling, startup budget, schema assertion, derived masks, observer removal merged at `6cf867d1`; watcher-start test race fixed at `59b9ea77`. ADR-058 accepts the transitive compiler/native assets. |
+| W8-G | 6 | 4399 | `@oracle` | FAIL → re-review | Theme keys, viewport seam, ticker, HUD relayout, test isolation hardened. |
