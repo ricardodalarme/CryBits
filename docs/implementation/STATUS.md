@@ -62,7 +62,7 @@
 | W4-I | `MERGED` | W4-H | `94d42987`; AI/spawning/ground items/chat + component 17. |
 | W4-J | `MERGED` | W4-I | `5e17fb25`; zone-scoped party/trade with reservations and recycling. |
 | W4-K | `MERGED` | W4-J | Character snapshot extraction with cadence/ZoneId/diagnostics. |
-| W4-L | `READY` | W4-K | Deterministic harness/replay; own lane. |
+| W4-L | `REVIEW` | W4-K | 3651 tests; harness/replay/invariants; Oracle in flight. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
