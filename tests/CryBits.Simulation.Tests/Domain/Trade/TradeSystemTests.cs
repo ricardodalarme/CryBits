@@ -1,12 +1,19 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
+using CryBits.Simulation.Zones;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain.Trade;
@@ -154,7 +161,7 @@ public sealed class TradeSystemTests
 
         Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var session));
         Assert.Equal(TradeState.Cancelled, session.State);
-        Assert.Equal(TradeCancelReason.Disconnect, session.CancelReason);
+        Assert.Equal(TradeCancelReason.Death, session.CancelReason);
         Assert.False(zone.Trade.IsSlotReserved(zone.World.Entities.Key(a), 0));
         Assert.Equal(10, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
     }
@@ -193,6 +200,50 @@ public sealed class TradeSystemTests
         Assert.Equal(SystemPhase.GlobalDomain, zone.Graph.Systems[groundItems].Phase);
         Assert.Equal(SystemPhase.GlobalDomain, zone.Graph.Systems[trade].Phase);
         Assert.Empty(zone.Graph.ReadWriteHazards);
+    }
+
+    /// <summary>A pickup skips a reserved empty slot and rejects the move instead of overwriting it.</summary>
+    [Fact]
+    public void A_pickup_cannot_use_a_reserved_empty_slot()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var boundary = new BuffersPhaseBoundary(world);
+        var reservedSlot = InventoryState.Capacity - 1;
+        var reservations = new FixedReservationQuery(reservedSlot);
+        var graph = SystemGraph.Build(
+            world.Components,
+            [SystemDescriptor.FromInstance(new GroundItemSystem(reservations))],
+            boundary);
+
+        var inventory = InventoryTestKit.Full(InventoryTestKit.Plate, reservedSlot);
+        var player = DomainTestKit.AddPlayer(world, 1, inventory);
+
+        var tile = new TilePosition(1, 1);
+        var ground = world.Create(DomainTestKit.Key(900));
+        world.Add(ground, new Position(DomainTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
+        world.Add(ground, new GroundItem(InventoryTestKit.Gold, 1, 0));
+
+        boundary.Commands.Add(new PickupItemCommand(player, 1, ground));
+
+        var context = new SystemContext(
+            world,
+            content,
+            DomainTestKit.TickContext(1),
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(8),
+            new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone),
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural);
+
+        graph.ExecutePhase(SystemPhase.GlobalDomain, in context);
+
+        var rejections = boundary.Events.Read<CommandRejectedEvent>().ToArray();
+        Assert.Single(rejections);
+        Assert.Equal(CommandRejectionReason.InventoryFull, rejections[0].Reason);
+        Assert.True(world.Entities.IsAlive(ground));
+        Assert.Equal(inventory, world.Read<InventoryState>(player));
     }
 
     /// <summary>Reserves one slot of the actor's inventory through a real session.</summary>

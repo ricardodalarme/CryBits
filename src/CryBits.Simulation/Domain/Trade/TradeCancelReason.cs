@@ -13,7 +13,7 @@ public enum TradeCancelReason
     /// <summary>A participant cancelled the trade explicitly.</summary>
     Command = 0,
 
-    /// <summary>A participant disconnected, died, or its session began draining.</summary>
+    /// <summary>A participant disconnected or its session began draining.</summary>
     Disconnect = 1,
 
     /// <summary>A participant started or failed a zone transfer.</summary>
@@ -24,4 +24,10 @@ public enum TradeCancelReason
 
     /// <summary>The invite expired before the trade began.</summary>
     InviteExpired = 4,
+
+    /// <summary>The open offer set expired before both sides confirmed it.</summary>
+    Timeout = 5,
+
+    /// <summary>A participant died; the ephemeral session does not survive the death.</summary>
+    Death = 6,
 }

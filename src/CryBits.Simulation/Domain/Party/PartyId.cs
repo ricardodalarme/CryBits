@@ -13,6 +13,12 @@ namespace CryBits.Simulation.Domain.Party;
 /// The value is simulation metadata. A client receives the party roster through the reliable social
 /// snapshot and never interprets this number itself.
 /// </para>
+/// <para>
+/// The durable model (W6-A/W7-H) identifies a party with a <see cref="Guid"/>. Mapping that durable id to
+/// this <see langword="ulong"/> value is an explicit W7-H decision; until it lands, a host must derive the
+/// value deterministically from the durable id and the mapping must stay stable across restarts. Never
+/// allocate a random value for a restored party.
+/// </para>
 /// </remarks>
 /// <param name="Value">The non-zero identity value, or zero for <see cref="Empty"/>.</param>
 public readonly record struct PartyId(ulong Value) : IComparable<PartyId>

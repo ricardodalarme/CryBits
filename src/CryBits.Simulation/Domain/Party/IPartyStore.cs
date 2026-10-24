@@ -28,21 +28,26 @@ public readonly record struct PartyMembershipWrite(
 /// </summary>
 /// <remarks>
 /// <para>
-/// The simulation owns this interface; the server implements it. <see cref="Queue"/> must enqueue the write
-/// for the persistence worker and return: it is called on the authoritative tick thread, so it must not
-/// open a database transaction, block, throw, or mutate the world. A store that cannot accept a write is a
-/// server bug, not a simulation decision; the registry keeps its authoritative state either way and a
-/// later write or a periodic roster reconciliation repairs the store.
+/// The simulation owns this interface; the server implements it. <see cref="TryQueue"/> must enqueue the
+/// write for the persistence worker and return: it is called on the authoritative tick thread, so it must
+/// not open a database transaction, block, or mutate the world. It reports whether the bounded queue
+/// accepted the write so the registry can count a rejection and the host can apply backpressure; the
+/// registry keeps its authoritative state either way, and a later write or a periodic roster reconciliation
+/// repairs the store.
 /// </para>
 /// <para>
 /// Restoring a logged-in character into its party is a coordinator concern: the server loads the durable
-/// roster and re-registers the membership through the registry's public API. The port therefore carries
-/// only the write direction.
+/// roster and calls <see cref="PartyRegistry.Restore"/> with the party identity, leader, and members. The
+/// durable model (W6-A/W7-H) identifies a party with a <see cref="Guid"/>; the mapping from that durable
+/// identity to a <see cref="PartyId"/> is an explicit W7-H decision because this simulation type is a
+/// <see langword="ulong"/>. Until then a host must derive the value from the durable identity
+/// deterministically and must not invent a random value. This port carries only the write direction.
 /// </para>
 /// </remarks>
 public interface IPartyStore
 {
-    /// <summary>Enqueues one durable membership change for the persistence worker.</summary>
+    /// <summary>Attempts to enqueue one durable membership change for the persistence worker.</summary>
     /// <param name="write">The change to persist. It is copied, never retained by reference.</param>
-    void Queue(in PartyMembershipWrite write);
+    /// <returns><see langword="true"/> when the bounded queue accepted the write.</returns>
+    bool TryQueue(in PartyMembershipWrite write);
 }

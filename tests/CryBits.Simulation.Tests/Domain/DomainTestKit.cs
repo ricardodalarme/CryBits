@@ -55,25 +55,33 @@ internal static class DomainTestKit
     /// <summary>Creates a party registry with a recording store.</summary>
     /// <param name="rules">The party rules, or <see langword="null"/> for the defaults.</param>
     /// <param name="store">The recording store, or <see langword="null"/> for a new one.</param>
+    /// <param name="idSeed">The first party identity value.</param>
     /// <returns>The registry and its store.</returns>
     internal static (PartyRegistry Registry, RecordingPartyStore Store) NewPartyRegistry(
         PartyRules? rules = null,
-        RecordingPartyStore? store = null)
+        RecordingPartyStore? store = null,
+        ulong idSeed = PartyRegistry.DefaultIdSeed)
     {
         var recording = store ?? new RecordingPartyStore();
-        return (new PartyRegistry(rules ?? PartyRules.Default, recording), recording);
+        return (new PartyRegistry(rules ?? PartyRules.Default, recording, idSeed), recording);
     }
 
     /// <summary>Creates a trade registry with a recording journal.</summary>
     /// <param name="rules">The trade rules, or <see langword="null"/> for the defaults.</param>
     /// <param name="journal">The recording journal, or <see langword="null"/> for a new one.</param>
+    /// <param name="zone">The zone the registry serves, or <see langword="null"/> for the fixture zone.</param>
+    /// <param name="idSeed">The first trade identity value.</param>
     /// <returns>The registry and its journal.</returns>
     internal static (TradeRegistry Registry, RecordingTradeJournal Journal) NewTradeRegistry(
         TradeRules? rules = null,
-        RecordingTradeJournal? journal = null)
+        RecordingTradeJournal? journal = null,
+        ZoneId? zone = null,
+        ulong idSeed = TradeRegistry.DefaultIdSeed)
     {
         var recording = journal ?? new RecordingTradeJournal();
-        return (new TradeRegistry(rules ?? TradeRules.Default, recording), recording);
+        return (
+            new TradeRegistry(rules ?? TradeRules.Default, zone ?? CoreSystemTestKit.Zone, recording, idSeed),
+            recording);
     }
 
     /// <summary>Creates one empty world with every published component registered.</summary>
@@ -153,14 +161,30 @@ internal static class DomainTestKit
     }
 }
 
-/// <summary>A party store that records every durable write.</summary>
+/// <summary>A party store that records every durable write and can refuse them.</summary>
 internal sealed class RecordingPartyStore : IPartyStore
 {
-    /// <summary>Gets the recorded writes, in queue order.</summary>
+    /// <summary>Gets or sets a value indicating whether the store accepts writes.</summary>
+    internal bool Accept { get; set; } = true;
+
+    /// <summary>Gets the accepted writes, in queue order.</summary>
     internal List<PartyMembershipWrite> Writes { get; } = [];
 
+    /// <summary>Gets the number of refused writes.</summary>
+    internal int Rejected { get; private set; }
+
     /// <inheritdoc />
-    public void Queue(in PartyMembershipWrite write) => Writes.Add(write);
+    public bool TryQueue(in PartyMembershipWrite write)
+    {
+        if (!Accept)
+        {
+            Rejected++;
+            return false;
+        }
+
+        Writes.Add(write);
+        return true;
+    }
 }
 
 /// <summary>A trade journal that records entries and can reject them on demand.</summary>
@@ -190,12 +214,75 @@ internal sealed class RecordingTradeJournal : ITradeJournal
     }
 }
 
-/// <summary>A snapshot sink that records every enqueued snapshot.</summary>
+/// <summary>A snapshot sink that records every accepted snapshot and can refuse enqueues.</summary>
 internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink
 {
-    /// <summary>Gets the enqueued snapshots, in enqueue order.</summary>
+    /// <summary>Gets or sets a value indicating whether the sink accepts snapshots.</summary>
+    internal bool Accept { get; set; } = true;
+
+    /// <summary>Gets the accepted snapshots, in enqueue order.</summary>
     internal List<CharacterSnapshot> Snapshots { get; } = [];
 
+    /// <summary>Gets the number of refused snapshots.</summary>
+    internal int Rejected { get; private set; }
+
     /// <inheritdoc />
-    public void Enqueue(in CharacterSnapshot snapshot) => Snapshots.Add(snapshot);
+    public bool TryEnqueue(in CharacterSnapshot snapshot)
+    {
+        if (!Accept)
+        {
+            Rejected++;
+            return false;
+        }
+
+        Snapshots.Add(snapshot);
+        return true;
+    }
+}
+
+/// <summary>A snapshot diagnostics sink that records every reported violation.</summary>
+internal sealed class RecordingSnapshotDiagnostics : ICharacterSnapshotDiagnostics
+{
+    /// <summary>Gets the missing component identities, in report order.</summary>
+    internal List<ushort> Missing { get; } = [];
+
+    /// <summary>Gets the number of rejected-snapshot reports.</summary>
+    internal int Rejected { get; private set; }
+
+    /// <summary>Gets the number of exhausted-tracking reports.</summary>
+    internal int TrackingExhaustedReports { get; private set; }
+
+    /// <inheritdoc />
+    public void MissingRequiredComponent(EntityKey key, EntityHandle handle, ZoneId zone, ushort componentId) =>
+        Missing.Add(componentId);
+
+    /// <inheritdoc />
+    public void SnapshotRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
+
+    /// <inheritdoc />
+    public void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone) => TrackingExhaustedReports++;
+}
+
+/// <summary>A reservation query that marks a fixed set of slots, including empty ones.</summary>
+internal sealed class FixedReservationQuery : IInventoryReservationQuery
+{
+    private readonly int[] _slots;
+
+    /// <summary>Creates the query.</summary>
+    /// <param name="slots">The inventory slots that report as reserved.</param>
+    internal FixedReservationQuery(params int[] slots) => _slots = slots;
+
+    /// <inheritdoc />
+    public bool IsSlotReserved(EntityKey owner, int inventorySlot)
+    {
+        for (var index = 0; index < _slots.Length; index++)
+        {
+            if (_slots[index] == inventorySlot)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

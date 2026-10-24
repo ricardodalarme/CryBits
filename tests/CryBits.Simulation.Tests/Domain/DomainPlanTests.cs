@@ -4,6 +4,7 @@ using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Spawning;
 
 namespace CryBits.Simulation.Tests.Domain;
 
@@ -22,12 +23,14 @@ public sealed class DomainPlanTests
         Assert.Empty(zone.Graph.ReadWriteHazards);
 
         var groundItems = IndexOf(zone, typeof(GroundItemSystem));
+        var npcSpawn = IndexOf(zone, typeof(NpcSpawnSystem));
         var party = IndexOf(zone, typeof(PartySystem));
         var trade = IndexOf(zone, typeof(TradeSystem));
         var snapshots = IndexOf(zone, typeof(CharacterSnapshotSystem));
 
-        Assert.True(groundItems < party);
-        Assert.True(groundItems < trade);
+        Assert.True(groundItems < npcSpawn);
+        Assert.True(npcSpawn < party);
+        Assert.True(npcSpawn < trade);
         Assert.True(party < trade);
 
         Assert.Equal(SystemPhase.GlobalDomain, zone.Graph.Systems[party].Phase);
@@ -47,11 +50,13 @@ public sealed class DomainPlanTests
         Assert.Contains(typeof(InventoryState), trade.Writes);
         Assert.Contains(typeof(InventoryState), trade.Reads);
         Assert.Contains(typeof(GroundItemSystem), trade.After);
+        Assert.Contains(typeof(NpcSpawnSystem), trade.After);
 
         var party = zone.Graph.Systems[IndexOf(zone, typeof(PartySystem))];
         Assert.Empty(party.Writes);
         Assert.Contains(typeof(PlayerProfile), party.Reads);
         Assert.Contains(typeof(GroundItemSystem), party.After);
+        Assert.Contains(typeof(NpcSpawnSystem), party.After);
 
         var snapshots = zone.Graph.Systems[IndexOf(zone, typeof(CharacterSnapshotSystem))];
         Assert.Empty(snapshots.Writes);

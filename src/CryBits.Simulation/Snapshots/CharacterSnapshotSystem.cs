@@ -14,15 +14,15 @@ namespace CryBits.Simulation.Snapshots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The snapshot is the complete extraction of a player entity: identity, placement, profile, appearance,
-/// progression, vitals, inventory, equipment, hotbar, an optional pending zone transfer, and the party the
-/// character belongs to. It also pins the content revision and schema versions it was produced against, so
-/// a persistence worker can reject a row written by an incompatible catalog or code shape.
+/// The snapshot is the complete extraction of a player entity: identity, zone, placement, profile,
+/// appearance, progression, vitals, inventory, equipment, hotbar, an optional pending zone transfer, and the
+/// party the character belongs to. It also pins the content revision and schema versions it was produced
+/// against, so a persistence worker can reject a row written by an incompatible catalog or code shape.
 /// </para>
 /// <para>
-/// The value is a <see langword="readonly"/> struct with no managed references, arrays, or lazily
-/// resolved state. Enqueuing it copies the value into the sink's own storage, which lets a persistence
-/// worker write it off-thread without touching the world.
+/// The value is a <see langword="readonly"/> struct with no managed references, arrays, or lazily resolved
+/// state. Enqueuing it copies the value into the sink's own storage, which lets a persistence worker write
+/// it off-thread without touching the world.
 /// </para>
 /// <para>
 /// The snapshot schema version is separate from <see cref="ContentSchemaVersion"/>: the latter identifies
@@ -37,7 +37,11 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Creates a character snapshot.</summary>
     /// <param name="key">The durable identity of the character.</param>
-    /// <param name="handle">The zone-local handle the snapshot was taken from.</param>
+    /// <param name="handle">
+    /// The zone-local handle the snapshot was taken from. Diagnostic only: it is never persisted as an
+    /// identity and is meaningless outside the zone and process that produced it.
+    /// </param>
+    /// <param name="zone">The zone the snapshot was taken in.</param>
     /// <param name="tick">The tick the snapshot was extracted at.</param>
     /// <param name="contentRevision">The content revision the entity was simulated against.</param>
     /// <param name="contentSchemaVersion">The schema version of the content model.</param>
@@ -56,6 +60,7 @@ public readonly struct CharacterSnapshot
     public CharacterSnapshot(
         EntityKey key,
         EntityHandle handle,
+        ZoneId zone,
         Tick tick,
         ContentRevision contentRevision,
         ContentSchemaVersion contentSchemaVersion,
@@ -74,6 +79,7 @@ public readonly struct CharacterSnapshot
     {
         Key = key;
         Handle = handle;
+        Zone = zone;
         Tick = tick;
         ContentRevision = contentRevision;
         ContentSchemaVersion = contentSchemaVersion;
@@ -94,8 +100,11 @@ public readonly struct CharacterSnapshot
     /// <summary>Gets the durable identity of the character.</summary>
     public EntityKey Key { get; }
 
-    /// <summary>Gets the zone-local handle the snapshot was taken from.</summary>
+    /// <summary>Gets the zone-local handle the snapshot was taken from. Diagnostic only; never persist it.</summary>
     public EntityHandle Handle { get; }
+
+    /// <summary>Gets the zone the snapshot was taken in.</summary>
+    public ZoneId Zone { get; }
 
     /// <summary>Gets the tick the snapshot was extracted at.</summary>
     public Tick Tick { get; }
@@ -148,10 +157,11 @@ public readonly struct CharacterSnapshot
 /// </summary>
 /// <remarks>
 /// <para>
-/// The simulation owns this interface; the server implements it. <see cref="Enqueue"/> must copy the
+/// The simulation owns this interface; the server implements it. <see cref="TryEnqueue"/> must copy the
 /// snapshot into a bounded, non-blocking queue and return: it is called on the authoritative tick thread and
-/// must not perform database I/O, block, throw, or mutate the world. The persistence worker throttles and
-/// writes off-thread.
+/// must not perform database I/O, block, or mutate the world. It reports whether the queue accepted the
+/// snapshot, so the system can count a rejection, mark the character degraded, and retry on a later tick
+/// instead of losing the save silently.
 /// </para>
 /// <para>
 /// The sink is the only way a snapshot leaves the tick. There is no direct repository dependency in
@@ -160,13 +170,122 @@ public readonly struct CharacterSnapshot
 /// </remarks>
 public interface ICharacterSnapshotSink
 {
-    /// <summary>Enqueues one immutable character snapshot for durable delivery.</summary>
+    /// <summary>Attempts to enqueue one immutable character snapshot for durable delivery.</summary>
     /// <param name="snapshot">The snapshot to enqueue. It is copied, never retained by reference.</param>
-    void Enqueue(in CharacterSnapshot snapshot);
+    /// <returns><see langword="true"/> when the bounded queue accepted the snapshot.</returns>
+    bool TryEnqueue(in CharacterSnapshot snapshot);
 }
 
 /// <summary>
-/// The persistence-phase system that extracts one immutable character snapshot per player and enqueues it.
+/// The diagnostics port of the character snapshot system.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The system reports an invariant violation, a rejected enqueue, and an exhausted tracking table through
+/// this port instead of only formatting a trace message. A host wires the port to its structured log, its
+/// metrics, and its session-degradation path, so an operator can count the failures even when no trace
+/// listener is attached.
+/// </para>
+/// <para>
+/// Implementations must be non-blocking: they run on the authoritative tick thread. A no-op implementation
+/// is a valid logging policy; the system's own counters stay available either way.
+/// </para>
+/// </remarks>
+public interface ICharacterSnapshotDiagnostics
+{
+    /// <summary>Reports that a required component was missing and the tick was not saved for the character.</summary>
+    /// <param name="key">The durable character identity.</param>
+    /// <param name="handle">The zone-local handle, for diagnostics only.</param>
+    /// <param name="zone">The zone.</param>
+    /// <param name="componentId">The missing component identity.</param>
+    void MissingRequiredComponent(EntityKey key, EntityHandle handle, ZoneId zone, ushort componentId);
+
+    /// <summary>Reports that the sink rejected an otherwise valid snapshot.</summary>
+    /// <param name="key">The durable character identity.</param>
+    /// <param name="handle">The zone-local handle, for diagnostics only.</param>
+    /// <param name="zone">The zone.</param>
+    void SnapshotRejected(EntityKey key, EntityHandle handle, ZoneId zone);
+
+    /// <summary>Reports that the tracking table no longer has a row for a character's entity slot.</summary>
+    /// <param name="key">The durable character identity.</param>
+    /// <param name="handle">The zone-local handle, for diagnostics only.</param>
+    /// <param name="zone">The zone.</param>
+    void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone);
+}
+
+/// <summary>
+/// The extraction options of the character snapshot system.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="SaveCadenceTicks"/> is the maximum age of a save for a character whose state did not change.
+/// A changed snapshot is still saved immediately, so the cadence only suppresses unchanged rows.
+/// </para>
+/// <para>
+/// The default cadence is one tick because that is the deterministic development and test setting. W7-H
+/// must configure production volume deliberately: a 30 Hz world with N players produces N snapshots per
+/// second at cadence 1, which is too much for the durable outbox. The intended production setting is
+/// <c>SaveCadenceTicks = 30</c> (at most one unchanged save per character per second) together with the
+/// dirty check, plus the persistence worker's own batching and rate limit.
+/// </para>
+/// </remarks>
+public readonly record struct CharacterSnapshotOptions
+{
+    /// <summary>The default save cadence: every tick.</summary>
+    public const int DefaultSaveCadenceTicks = 1;
+
+    /// <summary>The default number of character rows whose last known good state is retained.</summary>
+    public const int DefaultTrackedPlayerCapacity = 256;
+
+    /// <summary>Creates snapshot extraction options.</summary>
+    /// <param name="saveCadenceTicks">The maximum age in ticks of an unchanged save. Must be positive.</param>
+    /// <param name="trackedPlayerCapacity">
+    /// The number of entity slots whose last known good snapshot is retained. Must be between 1 and 4096.
+    /// </param>
+    /// <param name="requirePartyQuery">
+    /// Whether the construction must fail when no <see cref="IPartyQuery"/> is supplied. A host that runs
+    /// parties must set this so it cannot silently persist <see cref="PartyId.Empty"/> for every character.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
+    public CharacterSnapshotOptions(
+        int saveCadenceTicks = DefaultSaveCadenceTicks,
+        int trackedPlayerCapacity = DefaultTrackedPlayerCapacity,
+        bool requirePartyQuery = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(saveCadenceTicks);
+
+        if (trackedPlayerCapacity is < 1 or > 4096)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(trackedPlayerCapacity),
+                trackedPlayerCapacity,
+                "The tracked player capacity must be between 1 and 4096 entity slots.");
+        }
+
+        SaveCadenceTicks = saveCadenceTicks;
+        TrackedPlayerCapacity = trackedPlayerCapacity;
+        RequirePartyQuery = requirePartyQuery;
+    }
+
+    /// <summary>Gets the default options: one-tick cadence, 256 tracked entity slots, party query optional.</summary>
+    public static CharacterSnapshotOptions Default { get; } = new(
+        DefaultSaveCadenceTicks,
+        DefaultTrackedPlayerCapacity,
+        requirePartyQuery: false);
+
+    /// <summary>Gets the maximum age in ticks of an unchanged save.</summary>
+    public int SaveCadenceTicks { get; }
+
+    /// <summary>Gets the number of entity slots whose last known good snapshot is retained.</summary>
+    public int TrackedPlayerCapacity { get; }
+
+    /// <summary>Gets a value indicating whether a missing <see cref="IPartyQuery"/> is a construction error.</summary>
+    public bool RequirePartyQuery { get; }
+}
+
+/// <summary>
+/// The persistence-phase system that extracts one immutable character snapshot per dirty player and enqueues
+/// it within the configured save cadence.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -179,11 +298,23 @@ public interface ICharacterSnapshotSink
 /// A player entity must own <see cref="Position"/>, <see cref="PlayerProfile"/>, <see cref="Appearance"/>,
 /// <see cref="Vitals"/>, <see cref="Progression"/>, <see cref="InventoryState"/>,
 /// <see cref="EquipmentState"/>, and <see cref="HotbarState"/>. A missing required component is an
-/// invariant violation, not a reason to skip a save: the system reports it, keeps the last known good
-/// snapshot of that character, marks the session degraded, and enqueues nothing for it. The next healthy
-/// tick clears the degraded mark and enqueues again. <see cref="ZoneTransfer"/> is optional because a
-/// player normally has no pending transfer; its absence means "no transfer pending", the same state a
-/// default component carries.
+/// invariant violation, not a reason to skip a save: the system reports it through
+/// <see cref="ICharacterSnapshotDiagnostics"/> and its own counters, keeps the last known good snapshot of
+/// that character, marks the session degraded, and enqueues nothing for it. The next healthy tick clears the
+/// degraded mark and enqueues again. <see cref="ZoneTransfer"/> is optional because a player normally has no
+/// pending transfer; its absence means "no transfer pending", the same state a default component carries.
+/// </para>
+/// <para>
+/// A healthy character is saved when its state changed since the last successful enqueue, when it was
+/// degraded, or when <see cref="CharacterSnapshotOptions.SaveCadenceTicks"/> elapsed. An unchanged character
+/// is not re-enqueued every tick, which is what keeps the durable volume bounded for W7-H.
+/// </para>
+/// <para>
+/// Last known good state is indexed by <see cref="EntityHandle.Index"/>, not by durable identity, so the
+/// table is bounded and a slot reuse overwrites its own row. Rows whose entity is no longer alive are
+/// evicted at the end of every tick, so a zone cannot leak tracking rows as players leave. A handle index
+/// beyond the configured capacity is reported through <see cref="ICharacterSnapshotDiagnostics"/> and still
+/// enqueues the snapshot; it only loses the degraded-retry bookkeeping for that slot.
 /// </para>
 /// <para>
 /// The system is deterministic and allocation-free on the healthy path: it iterates the ascending entity
@@ -209,45 +340,82 @@ public interface ICharacterSnapshotSink
     Cadence = 1)]
 public sealed class CharacterSnapshotSystem : ISystem
 {
-    /// <summary>The number of character rows the system keeps last-known-good state for.</summary>
-    /// <remarks>
-    /// The table is per zone, so a zone that hosts more than this many distinct players still extracts and
-    /// enqueues every healthy snapshot; it can only lose the degraded-session bookkeeping and the retained
-    /// last known good value for the extra rows. A host that expects larger zones raises the bound in a
-    /// configuration package rather than growing an unbounded dictionary on the tick thread.
-    /// </remarks>
-    public const int MaxTrackedPlayers = 128;
-
     private readonly ICharacterSnapshotSink _sink;
     private readonly IPartyQuery? _partyQuery;
-    private readonly TrackedCharacter[] _tracked = new TrackedCharacter[MaxTrackedPlayers];
+    private readonly ICharacterSnapshotDiagnostics? _diagnostics;
+    private readonly CharacterSnapshotOptions _options;
+    private readonly TrackedCharacter[] _tracked;
+
+    private int _invariantViolationCount;
+    private int _rejectedSnapshotCount;
+    private int _trackingExhaustedCount;
 
     /// <summary>Initializes the snapshot system.</summary>
     /// <param name="sink">The sink that receives the snapshots.</param>
     /// <param name="partyQuery">
     /// The party query the snapshot reads the party identity from, or <see langword="null"/> when the host
-    /// runs without parties. A character in no party, or a host without the port, snapshots
-    /// <see cref="PartyId.Empty"/>.
+    /// runs without parties. A character in no party snapshots <see cref="PartyId.Empty"/>.
+    /// </param>
+    /// <param name="options">
+    /// The extraction options, or <see langword="null"/> for <see cref="CharacterSnapshotOptions.Default"/>.
+    /// </param>
+    /// <param name="diagnostics">
+    /// The diagnostics port, or <see langword="null"/> when the host only reads the system counters.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <see langword="null"/>.</exception>
-    public CharacterSnapshotSystem(ICharacterSnapshotSink sink, IPartyQuery? partyQuery = null)
+    /// <exception cref="ArgumentNullException">
+    /// The options require a party query and <paramref name="partyQuery"/> is <see langword="null"/>.
+    /// </exception>
+    public CharacterSnapshotSystem(
+        ICharacterSnapshotSink sink,
+        IPartyQuery? partyQuery = null,
+        CharacterSnapshotOptions? options = null,
+        ICharacterSnapshotDiagnostics? diagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(sink);
 
+        var resolved = Normalize(options ?? CharacterSnapshotOptions.Default);
+
+        if (resolved.RequirePartyQuery && partyQuery is null)
+        {
+            throw new ArgumentNullException(
+                nameof(partyQuery),
+                "The snapshot options require a party query so a character's party is never saved as empty by omission.");
+        }
+
         _sink = sink;
         _partyQuery = partyQuery;
+        _options = resolved;
+        _diagnostics = diagnostics;
+        _tracked = new TrackedCharacter[resolved.TrackedPlayerCapacity];
     }
 
-    /// <summary>Gets the number of characters currently marked degraded.</summary>
+    /// <summary>Gets the extraction options.</summary>
+    public CharacterSnapshotOptions Options => _options;
+
+    /// <summary>Replaces the zero values of a <c>default</c> options value with the documented defaults.</summary>
+    private static CharacterSnapshotOptions Normalize(CharacterSnapshotOptions options)
+    {
+        var cadence = options.SaveCadenceTicks > 0
+            ? options.SaveCadenceTicks
+            : CharacterSnapshotOptions.DefaultSaveCadenceTicks;
+        var capacity = options.TrackedPlayerCapacity is >= 1 and <= 4096
+            ? options.TrackedPlayerCapacity
+            : CharacterSnapshotOptions.DefaultTrackedPlayerCapacity;
+
+        return new CharacterSnapshotOptions(cadence, capacity, options.RequirePartyQuery);
+    }
+
+    /// <summary>Gets the number of characters currently marked degraded for any reason.</summary>
     public int DegradedCount
     {
         get
         {
             var count = 0;
 
-            for (var index = 0; index < MaxTrackedPlayers; index++)
+            for (var index = 0; index < _tracked.Length; index++)
             {
-                if (_tracked[index].Degraded)
+                if (_tracked[index].Tracked && _tracked[index].Degraded)
                 {
                     count++;
                 }
@@ -257,9 +425,37 @@ public sealed class CharacterSnapshotSystem : ISystem
         }
     }
 
-    /// <summary>Determines whether a character is marked degraded by an invariant violation.</summary>
+    /// <summary>Gets the number of tracking rows the system currently holds, including degraded rows.</summary>
+    public int TrackedCount
+    {
+        get
+        {
+            var count = 0;
+
+            for (var index = 0; index < _tracked.Length; index++)
+            {
+                if (_tracked[index].Tracked)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>Gets the number of invariant violations observed over the system's lifetime.</summary>
+    public int InvariantViolationCount => _invariantViolationCount;
+
+    /// <summary>Gets the number of snapshots the sink rejected, which are retried on a later tick.</summary>
+    public int RejectedSnapshotCount => _rejectedSnapshotCount;
+
+    /// <summary>Gets the number of entity slots beyond the configured tracking capacity.</summary>
+    public int TrackingExhaustedCount => _trackingExhaustedCount;
+
+    /// <summary>Determines whether a character is marked degraded.</summary>
     /// <param name="key">The durable character identity.</param>
-    /// <returns><see langword="true"/> when the last extraction of the character failed.</returns>
+    /// <returns><see langword="true"/> when the last extraction of the character failed or was rejected.</returns>
     public bool IsDegraded(EntityKey key)
     {
         var index = IndexOf(key);
@@ -268,7 +464,7 @@ public sealed class CharacterSnapshotSystem : ISystem
 
     /// <summary>Reads the last healthy snapshot retained for a degraded character.</summary>
     /// <param name="key">The durable character identity.</param>
-    /// <param name="snapshot">The last healthy snapshot, when one was captured.</param>
+    /// <param name="snapshot">The last healthy snapshot, when one was captured and accepted.</param>
     /// <returns><see langword="true"/> when a healthy snapshot is retained for the character.</returns>
     public bool TryGetLastKnownGood(EntityKey key, out CharacterSnapshot snapshot)
     {
@@ -288,6 +484,8 @@ public sealed class CharacterSnapshotSystem : ISystem
     public void Execute(in SystemContext context)
     {
         var world = context.World;
+        var zone = context.Random.Zone;
+        var tick = context.Tick.Tick.Value;
 
         foreach (var handle in world.Query<PlayerProfile>())
         {
@@ -296,15 +494,123 @@ public sealed class CharacterSnapshotSystem : ISystem
 
             if (missing != 0)
             {
-                MarkDegraded(key, handle, missing);
+                _invariantViolationCount++;
+                ReportMissing(key, handle, zone, missing);
+                MarkDegraded(handle, key, zone);
                 continue;
             }
 
-            var snapshot = Build(context, world, handle, key);
-            Track(snapshot);
-            _sink.Enqueue(snapshot);
+            var snapshot = Build(context, world, handle, key, zone);
+            Save(snapshot, handle, key, zone, tick);
+        }
+
+        EvictOrphans(world);
+    }
+
+    /// <summary>Retains and enqueues one healthy snapshot when it is dirty, degraded, or due.</summary>
+    private void Save(
+        in CharacterSnapshot snapshot,
+        EntityHandle handle,
+        EntityKey key,
+        ZoneId zone,
+        long tick)
+    {
+        if (handle.Index >= (uint)_tracked.Length)
+        {
+            _trackingExhaustedCount++;
+            _diagnostics?.TrackingExhausted(key, handle, zone);
+            Enqueue(snapshot, handle, key, zone);
+            return;
+        }
+
+        ref var row = ref _tracked[(int)handle.Index];
+        var dirty = !row.HasSnapshot || HasChanged(row.Snapshot, snapshot);
+        var due = row.LastSavedTick < 0
+            || tick - row.LastSavedTick >= _options.SaveCadenceTicks;
+
+        row.Key = key;
+        row.Handle = handle;
+        row.Tracked = true;
+
+        if (!row.Degraded && !dirty && !due)
+        {
+            return;
+        }
+
+        if (!_sink.TryEnqueue(snapshot))
+        {
+            _rejectedSnapshotCount++;
+            row.Degraded = true;
+            _diagnostics?.SnapshotRejected(key, handle, zone);
+            return;
+        }
+
+        row.Snapshot = snapshot;
+        row.HasSnapshot = true;
+        row.Degraded = false;
+        row.LastSavedTick = tick;
+    }
+
+    /// <summary>Attempts to enqueue a snapshot that has no tracking row.</summary>
+    private void Enqueue(in CharacterSnapshot snapshot, EntityHandle handle, EntityKey key, ZoneId zone)
+    {
+        if (!_sink.TryEnqueue(snapshot))
+        {
+            _rejectedSnapshotCount++;
+            _diagnostics?.SnapshotRejected(key, handle, zone);
         }
     }
+
+    /// <summary>Marks a character degraded without dropping its last known good snapshot.</summary>
+    private void MarkDegraded(EntityHandle handle, EntityKey key, ZoneId zone)
+    {
+        if (handle.Index >= (uint)_tracked.Length)
+        {
+            _trackingExhaustedCount++;
+            _diagnostics?.TrackingExhausted(key, handle, zone);
+            return;
+        }
+
+        ref var row = ref _tracked[(int)handle.Index];
+        row.Key = key;
+        row.Handle = handle;
+        row.Tracked = true;
+        row.Degraded = true;
+    }
+
+    /// <summary>Evicts the tracking rows whose entity slot no longer holds the tracked entity.</summary>
+    private void EvictOrphans(World world)
+    {
+        for (var index = 0; index < _tracked.Length; index++)
+        {
+            ref var row = ref _tracked[index];
+
+            if (!row.Tracked)
+            {
+                continue;
+            }
+
+            if (!world.Entities.IsAlive(row.Handle))
+            {
+                row = default;
+            }
+        }
+    }
+
+    /// <summary>Compares the saved and current snapshot state, excluding the extraction tick.</summary>
+    private static bool HasChanged(in CharacterSnapshot previous, in CharacterSnapshot current) =>
+        !previous.ContentRevision.Equals(current.ContentRevision)
+        || !previous.Position.Equals(current.Position)
+        || !previous.Profile.Equals(current.Profile)
+        || !previous.Appearance.Equals(current.Appearance)
+        || !previous.Vitals.Equals(current.Vitals)
+        || !previous.Progression.Equals(current.Progression)
+        || !previous.Inventory.Equals(current.Inventory)
+        || !previous.Equipment.Equals(current.Equipment)
+        || !previous.Hotbar.Equals(current.Hotbar)
+        || !previous.Party.Equals(current.Party)
+        || previous.HasPendingTransfer != current.HasPendingTransfer
+        || !previous.Transfer.Equals(current.Transfer);
 
     /// <summary>Computes the bit set of required components the entity does not own.</summary>
     private static RequiredComponents MissingComponents(World world, EntityHandle handle)
@@ -350,7 +656,12 @@ public sealed class CharacterSnapshotSystem : ISystem
     }
 
     /// <summary>Builds one snapshot from the required and optional components of a player.</summary>
-    private CharacterSnapshot Build(in SystemContext context, World world, EntityHandle handle, EntityKey key)
+    private CharacterSnapshot Build(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        EntityKey key,
+        ZoneId zone)
     {
         var hasTransfer = world.Has<ZoneTransfer>(handle);
         var transfer = hasTransfer ? world.Read<ZoneTransfer>(handle) : default;
@@ -361,6 +672,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         return new CharacterSnapshot(
             key,
             handle,
+            zone,
             context.Tick.Tick,
             context.Content.Revision,
             context.Content.SchemaVersion,
@@ -378,51 +690,44 @@ public sealed class CharacterSnapshotSystem : ISystem
             transfer);
     }
 
-    /// <summary>Retains a healthy snapshot and clears the degraded mark of that character.</summary>
-    private void Track(in CharacterSnapshot snapshot)
+    /// <summary>Reports every missing required component through the diagnostics port and the trace channel.</summary>
+    private void ReportMissing(EntityKey key, EntityHandle handle, ZoneId zone, RequiredComponents missing)
     {
-        var index = IndexOf(snapshot.Key);
-
-        if (index < 0)
+        if ((missing & RequiredComponents.Position) != 0)
         {
-            index = ReserveSlot();
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Position);
         }
 
-        if (index < 0)
+        if ((missing & RequiredComponents.Appearance) != 0)
         {
-            return;
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Appearance);
         }
 
-        _tracked[index].Key = snapshot.Key;
-        _tracked[index].Snapshot = snapshot;
-        _tracked[index].HasSnapshot = true;
-        _tracked[index].Degraded = false;
-    }
-
-    /// <summary>Marks a character degraded and reports the missing components without dropping the last good value.</summary>
-    private void MarkDegraded(EntityKey key, EntityHandle handle, RequiredComponents missing)
-    {
-        var index = IndexOf(key);
-
-        if (index < 0)
+        if ((missing & RequiredComponents.Vitals) != 0)
         {
-            index = ReserveSlot();
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Vitals);
         }
 
-        if (index < 0)
+        if ((missing & RequiredComponents.Progression) != 0)
         {
-            Report(handle, missing);
-            return;
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Progression);
         }
 
-        _tracked[index].Key = key;
-        _tracked[index].Degraded = true;
-        Report(handle, missing);
-    }
+        if ((missing & RequiredComponents.Inventory) != 0)
+        {
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Inventory);
+        }
 
-    /// <summary>Reports the invariant violation through the trace channel, never as authoritative state.</summary>
-    private static void Report(EntityHandle handle, RequiredComponents missing)
-    {
+        if ((missing & RequiredComponents.Equipment) != 0)
+        {
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Equipment);
+        }
+
+        if ((missing & RequiredComponents.Hotbar) != 0)
+        {
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Hotbar);
+        }
+
         if (Trace.Listeners.Count == 0)
         {
             return;
@@ -430,31 +735,16 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         Trace.TraceError(
             FormattableString.Invariant(
-                $"CharacterSnapshotSystem: player {handle} is missing required component(s) {missing}; the last known good snapshot is retained and the session is marked degraded."));
+                $"CharacterSnapshotSystem: player {handle} in zone {zone} is missing required component(s) {missing}; the last known good snapshot is retained and the session is marked degraded."));
     }
 
-    /// <summary>Finds the tracking slot of one character, or <c>-1</c>.</summary>
+    /// <summary>Finds the tracking row of one durable character identity, or <c>-1</c>.</summary>
     private int IndexOf(EntityKey key)
     {
-        for (var index = 0; index < MaxTrackedPlayers; index++)
+        for (var index = 0; index < _tracked.Length; index++)
         {
             if (_tracked[index].Tracked && _tracked[index].Key.Equals(key))
             {
-                return index;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Reserves a free tracking slot, or <c>-1</c> when the table is full.</summary>
-    private int ReserveSlot()
-    {
-        for (var index = 0; index < MaxTrackedPlayers; index++)
-        {
-            if (!_tracked[index].Tracked)
-            {
-                _tracked[index].Tracked = true;
                 return index;
             }
         }
@@ -466,7 +756,9 @@ public sealed class CharacterSnapshotSystem : ISystem
     private struct TrackedCharacter
     {
         public EntityKey Key;
+        public EntityHandle Handle;
         public CharacterSnapshot Snapshot;
+        public long LastSavedTick;
         public bool Tracked;
         public bool HasSnapshot;
         public bool Degraded;

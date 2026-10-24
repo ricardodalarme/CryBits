@@ -64,6 +64,7 @@ public sealed class CharacterSnapshotSystemTests
         Assert.Equal(world.Entities.Key(handle), snapshot.Key);
         Assert.Equal(handle, snapshot.Handle);
         Assert.Equal(new Tick(7), snapshot.Tick);
+        Assert.Equal(CoreSystemTestKit.Zone, snapshot.Zone);
         Assert.Equal(content.Revision, snapshot.ContentRevision);
         Assert.Equal(content.SchemaVersion, snapshot.ContentSchemaVersion);
         Assert.Equal(CharacterSnapshot.CurrentSchemaVersion, snapshot.SchemaVersion);
@@ -187,6 +188,251 @@ public sealed class CharacterSnapshotSystemTests
         Assert.Equal(3, sink.Snapshots.Count(snapshot => snapshot.Key.Equals(DomainTestKit.Key(1))));
         Assert.Equal(3, sink.Snapshots.Count(snapshot => snapshot.Key.Equals(DomainTestKit.Key(2))));
     }
+
+    /// <summary>A missing position, vitals, progression, inventory, or equipment is an invariant failure.</summary>
+    [Theory]
+    [InlineData(ComponentId.Position)]
+    [InlineData(ComponentId.Vitals)]
+    [InlineData(ComponentId.Progression)]
+    [InlineData(ComponentId.Inventory)]
+    [InlineData(ComponentId.Equipment)]
+    [InlineData(ComponentId.Hotbar)]
+    [InlineData(ComponentId.Appearance)]
+    public void Each_required_component_is_an_invariant_failure(int componentId)
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var system = new CharacterSnapshotSystem(sink, diagnostics: diagnostics);
+        var handle = DomainTestKit.AddPlayer(world, 1);
+        var key = world.Entities.Key(handle);
+
+        Assert.True(RemoveComponent(world, handle, componentId));
+
+        var context = DomainTestKit.Context(world, content, 1);
+        system.Execute(in context);
+
+        Assert.Empty(sink.Snapshots);
+        Assert.True(system.IsDegraded(key));
+        Assert.Equal(1, system.InvariantViolationCount);
+        Assert.Contains((ushort)componentId, diagnostics.Missing);
+        Assert.False(system.TryGetLastKnownGood(key, out _));
+    }
+
+    /// <summary>An absent zone transfer is optional: the snapshot reports no pending transfer.</summary>
+    [Fact]
+    public void An_absent_zone_transfer_is_optional()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var system = new CharacterSnapshotSystem(sink);
+        var handle = DomainTestKit.AddPlayer(world, 1);
+
+        Assert.True(world.Remove<ZoneTransfer>(handle));
+
+        var context = DomainTestKit.Context(world, content, 1);
+        system.Execute(in context);
+
+        var snapshot = Assert.Single(sink.Snapshots);
+        Assert.False(snapshot.HasPendingTransfer);
+        Assert.Equal(default, snapshot.Transfer);
+        Assert.False(system.IsDegraded(world.Entities.Key(handle)));
+        Assert.Equal(0, system.InvariantViolationCount);
+    }
+
+    /// <summary>Two identical worlds produce identical snapshots at the same tick.</summary>
+    [Fact]
+    public void Snapshot_extraction_is_deterministic()
+    {
+        var content = DomainTestKit.Content();
+        var first = Extract(content);
+        var second = Extract(content);
+
+        Assert.Equal(first.Key, second.Key);
+        Assert.Equal(first.Zone, second.Zone);
+        Assert.Equal(first.Tick, second.Tick);
+        Assert.Equal(first.ContentRevision, second.ContentRevision);
+        Assert.Equal(first.ContentSchemaVersion, second.ContentSchemaVersion);
+        Assert.Equal(first.SchemaVersion, second.SchemaVersion);
+        Assert.Equal(first.Position, second.Position);
+        Assert.Equal(first.Profile, second.Profile);
+        Assert.Equal(first.Appearance, second.Appearance);
+        Assert.Equal(first.Vitals, second.Vitals);
+        Assert.Equal(first.Progression, second.Progression);
+        Assert.Equal(first.Inventory, second.Inventory);
+        Assert.Equal(first.Equipment, second.Equipment);
+        Assert.Equal(first.Hotbar, second.Hotbar);
+        Assert.Equal(first.Party, second.Party);
+        Assert.Equal(first.Transfer, second.Transfer);
+    }
+
+    /// <summary>More than the old 128-player bound keeps tracking and evicts a despawned row.</summary>
+    [Fact]
+    public void Tracking_survives_129_players_and_evicts_a_despawned_row()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var system = new CharacterSnapshotSystem(sink, diagnostics: diagnostics);
+
+        EntityHandle first = default;
+        for (var key = 1; key <= 129; key++)
+        {
+            var handle = DomainTestKit.AddPlayer(world, key);
+            if (key == 1)
+            {
+                first = handle;
+            }
+        }
+
+        var context = DomainTestKit.Context(world, content, 1);
+        system.Execute(in context);
+
+        Assert.Equal(129, sink.Snapshots.Count);
+        Assert.Equal(129, system.TrackedCount);
+        Assert.Equal(0, system.TrackingExhaustedCount);
+        Assert.Equal(0, diagnostics.TrackingExhaustedReports);
+
+        Assert.True(world.Destroy(first));
+        var second = DomainTestKit.Context(world, content, 2);
+        system.Execute(in second);
+
+        Assert.Equal(128, system.TrackedCount);
+        Assert.Equal(257, sink.Snapshots.Count);
+    }
+
+    /// <summary>A rejected enqueue marks the character degraded and retries on the next tick.</summary>
+    [Fact]
+    public void A_rejected_enqueue_is_counted_and_retried()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink { Accept = false };
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var system = new CharacterSnapshotSystem(sink, diagnostics: diagnostics);
+        var handle = DomainTestKit.AddPlayer(world, 1);
+        var key = world.Entities.Key(handle);
+
+        var first = DomainTestKit.Context(world, content, 1);
+        system.Execute(in first);
+
+        Assert.Empty(sink.Snapshots);
+        Assert.Equal(1, system.RejectedSnapshotCount);
+        Assert.Equal(1, diagnostics.Rejected);
+        Assert.True(system.IsDegraded(key));
+
+        sink.Accept = true;
+        var second = DomainTestKit.Context(world, content, 2);
+        system.Execute(in second);
+
+        Assert.Single(sink.Snapshots);
+        Assert.False(system.IsDegraded(key));
+        Assert.Equal(1, system.RejectedSnapshotCount);
+    }
+
+    /// <summary>The save cadence suppresses an unchanged save but a dirty snapshot is saved immediately.</summary>
+    [Fact]
+    public void The_save_cadence_suppresses_unchanged_saves()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var system = new CharacterSnapshotSystem(
+            sink,
+            options: new CharacterSnapshotOptions(saveCadenceTicks: 2));
+        var handle = DomainTestKit.AddPlayer(world, 1, DomainTestKit.Inventory((InventoryTestKit.Gold, 1)));
+
+        var first = DomainTestKit.Context(world, content, 1);
+        system.Execute(in first);
+        Assert.Single(sink.Snapshots);
+
+        var second = DomainTestKit.Context(world, content, 2);
+        system.Execute(in second);
+        Assert.Single(sink.Snapshots);
+
+        // A changed inventory is saved even though the cadence has not elapsed.
+        using (var write = world.Write<InventoryState>(handle))
+        {
+            write.Value = write.Value.WithSlot(0, new ItemStack(InventoryTestKit.Gold, 2));
+        }
+
+        var third = DomainTestKit.Context(world, content, 3);
+        system.Execute(in third);
+        Assert.Equal(2, sink.Snapshots.Count);
+        Assert.Equal(2, sink.Snapshots[1].Inventory.GetSlot(0).Amount);
+    }
+
+    /// <summary>An unchanged snapshot is saved again when the cadence elapses.</summary>
+    [Fact]
+    public void The_save_cadence_saves_an_unchanged_character_when_due()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var system = new CharacterSnapshotSystem(
+            sink,
+            options: new CharacterSnapshotOptions(saveCadenceTicks: 3));
+        DomainTestKit.AddPlayer(world, 1);
+
+        foreach (var tick in new long[] { 1, 2, 3, 4 })
+        {
+            var context = DomainTestKit.Context(world, content, tick);
+            system.Execute(in context);
+        }
+
+        Assert.Equal(2, sink.Snapshots.Count);
+        Assert.Equal(1, sink.Snapshots[0].Tick.Value);
+        Assert.Equal(4, sink.Snapshots[1].Tick.Value);
+    }
+
+    /// <summary>Requiring the party query makes an omitted party port a construction error.</summary>
+    [Fact]
+    public void Requiring_the_party_query_rejects_omission()
+    {
+        var options = new CharacterSnapshotOptions(requirePartyQuery: true);
+
+        Assert.Throws<ArgumentNullException>(() => new CharacterSnapshotSystem(
+            new RecordingSnapshotSink(),
+            options: options));
+
+        var system = new CharacterSnapshotSystem(
+            new RecordingSnapshotSink(),
+            DomainTestKit.NewPartyRegistry().Registry,
+            options);
+
+        Assert.True(system.Options.RequirePartyQuery);
+    }
+
+    /// <summary>Extracts one snapshot from an identical fixture world.</summary>
+    private static CharacterSnapshot Extract(CryBits.Content.Catalogs.ContentSnapshot content)
+    {
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var system = new CharacterSnapshotSystem(sink);
+        DomainTestKit.AddPlayer(world, 1, DomainTestKit.Inventory((InventoryTestKit.Gold, 4)));
+
+        var context = DomainTestKit.Context(world, content, 5);
+        system.Execute(in context);
+
+        return Assert.Single(sink.Snapshots);
+    }
+
+    /// <summary>Removes one required component by identity.</summary>
+    private static bool RemoveComponent(World world, EntityHandle handle, int componentId) =>
+        componentId switch
+        {
+            ComponentId.Position => world.Remove<Position>(handle),
+            ComponentId.Appearance => world.Remove<Appearance>(handle),
+            ComponentId.Vitals => world.Remove<VitalsComponent>(handle),
+            ComponentId.Progression => world.Remove<ProgressionComponent>(handle),
+            ComponentId.Inventory => world.Remove<InventoryState>(handle),
+            ComponentId.Equipment => world.Remove<EquipmentState>(handle),
+            ComponentId.Hotbar => world.Remove<HotbarState>(handle),
+            _ => throw new ArgumentOutOfRangeException(nameof(componentId), componentId, "Unknown component."),
+        };
 
     /// <summary>Overwrites one registered component of a fixture entity.</summary>
     private static void Overwrite<T>(World world, EntityHandle handle, T value)

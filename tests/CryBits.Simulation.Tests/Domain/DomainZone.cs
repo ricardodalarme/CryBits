@@ -20,6 +20,7 @@ using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Shops;
+using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
@@ -50,7 +51,7 @@ internal sealed class DomainZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Party = new PartyRegistry(PartyRules.Default, new RecordingPartyStore());
         JournalPort = new RecordingTradeJournal();
-        Trade = new TradeRegistry(TradeRules.Default, JournalPort);
+        Trade = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, JournalPort);
         Sink = snapshotSink ?? new RecordingSnapshotSink();
 
         ISystem[] systems =
@@ -63,6 +64,7 @@ internal sealed class DomainZone
             new EquipmentSystem(Trade),
             new ShopSystem(Trade),
             new GroundItemSystem(Trade),
+            new NpcSpawnSystem(),
             new LevelingSystem(),
             new DeathSystem(),
             new PartySystem(Party),

@@ -27,6 +27,9 @@ public enum TradeFailure
     /// <summary>The invite expired before the trade began.</summary>
     InviteExpired,
 
+    /// <summary>The open offer set expired before both sides confirmed it.</summary>
+    OfferExpired,
+
     /// <summary>The session ended and accepts no further offers or confirmations.</summary>
     SessionClosed,
 
@@ -45,11 +48,11 @@ public enum TradeFailure
     /// <summary>The slot already has an offer from the same participant.</summary>
     SlotAlreadyOffered,
 
-    /// <summary>The participant confirmed an earlier offer version; the confirmation is stale.</summary>
-    StaleConfirmation,
-
     /// <summary>Both sides have not confirmed the current offer version.</summary>
     NotConfirmed,
+
+    /// <summary>Both sides confirmed an empty trade; nothing was offered to commit.</summary>
+    NoOffers,
 
     /// <summary>The receiver has no unreserved room for an incoming stack.</summary>
     InventoryFull,

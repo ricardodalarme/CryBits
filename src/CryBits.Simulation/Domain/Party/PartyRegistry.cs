@@ -58,6 +58,8 @@ public sealed class PartyRegistry : IPartyQuery
     private readonly InviteRecord[] _invites = new InviteRecord[InviteCapacity];
     private readonly PartyChangeFact[] _changes = new PartyChangeFact[ChangeCapacity];
     private int _changeCount;
+    private int _droppedChangeCount;
+    private int _storeRejectedCount;
     private ulong _nextPartyId;
 
     /// <summary>Initializes an empty registry.</summary>
@@ -121,6 +123,22 @@ public sealed class PartyRegistry : IPartyQuery
     /// </remarks>
     public ReadOnlySpan<PartyChangeFact> PendingChanges => _changes.AsSpan(0, _changeCount);
 
+    /// <summary>Gets the number of undrained change facts.</summary>
+    public int PendingChangeCount => _changeCount;
+
+    /// <summary>
+    /// Gets the number of change facts dropped because the fact ring was full before a drain.
+    /// </summary>
+    /// <remarks>
+    /// A non-zero value means the host did not drain per tick and lost transition facts. The roster stays
+    /// authoritative; only the notification stream lost an entry, so the host must drain every tick and can
+    /// alarm on this counter.
+    /// </remarks>
+    public int DroppedChangeCount => _droppedChangeCount;
+
+    /// <summary>Gets the number of durable writes the configured store refused to queue.</summary>
+    public int StoreRejectedCount => _storeRejectedCount;
+
     /// <inheritdoc />
     public bool TryGetParty(EntityKey member, out PartyView party)
     {
@@ -151,6 +169,29 @@ public sealed class PartyRegistry : IPartyQuery
         }
 
         return count;
+    }
+
+    /// <summary>Reads one party roster by its identity.</summary>
+    /// <param name="party">The party identity.</param>
+    /// <param name="view">The immutable roster view when the party is active.</param>
+    /// <returns><see langword="true"/> when an active party has the identity.</returns>
+    /// <remarks>
+    /// A coordinator drains a leave, kick, or disband fact for a member that is no longer on the roster,
+    /// then uses this overload to notify the remaining members of the new leader or the dissolution.
+    /// </remarks>
+    public bool TryGetParty(PartyId party, out PartyView view)
+    {
+        for (var index = 0; index < PartyCapacity; index++)
+        {
+            if (_parties[index].Active && _parties[index].Id.Equals(party))
+            {
+                view = BuildView(index);
+                return true;
+            }
+        }
+
+        view = default;
+        return false;
     }
 
     /// <summary>Finds the party a durable member belongs to.</summary>
@@ -315,6 +356,7 @@ public sealed class PartyRegistry : IPartyQuery
             _parties[partyIndex].MemberCount = 1;
 
             Write(partyId, leader, leader, isMember: true, tick);
+            Record(new PartyChangeFact(leader, partyId, PartyChangeKind.Joined, tick));
         }
 
         var record = _parties[partyIndex];
@@ -518,17 +560,146 @@ public sealed class PartyRegistry : IPartyQuery
         Array.Clear(_parties);
         Array.Clear(_invites);
         _changeCount = 0;
+        _droppedChangeCount = 0;
+        _storeRejectedCount = 0;
+    }
+
+    /// <summary>Rebuilds one party from the durable roster at login.</summary>
+    /// <param name="party">The party identity. Must be non-empty and not already active.</param>
+    /// <param name="leader">The durable identity of the leader.</param>
+    /// <param name="members">
+    /// The other members in durable order. The leader may also appear; empty, duplicate, and leader entries
+    /// are ignored.
+    /// </param>
+    /// <returns><see langword="true"/> when the party was restored.</returns>
+    /// <remarks>
+    /// <para>
+    /// The server calls this after it loads the durable <c>parties</c>/<c>party_members</c> rows, before the
+    /// zone accepts commands. Restoring writes no change fact and queues no store write: the roster is
+    /// already durable, and a login is not a membership transition.
+    /// </para>
+    /// <para>
+    /// The durable model identifies a party with a <see cref="Guid"/> while this aggregate uses a
+    /// <see langword="ulong"/> <see cref="PartyId"/>. The Guid-to-ulong mapping is an explicit W7-H
+    /// decision; a host must derive it deterministically from the durable identity, never randomly, and the
+    /// restored value must stay stable across restarts. Until that mapping lands, this method lets a host
+    /// reconstruct the in-memory aggregate from any stable projection of the durable id.
+    /// </para>
+    /// </remarks>
+    public bool Restore(PartyId party, EntityKey leader, ReadOnlySpan<EntityKey> members)
+    {
+        if (party.IsEmpty || leader.IsEmpty || members.Length > MaxMembers)
+        {
+            return false;
+        }
+
+        if (TryFindPartyOf(leader, out _))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < PartyCapacity; index++)
+        {
+            if (_parties[index].Active && _parties[index].Id.Equals(party))
+            {
+                return false;
+            }
+        }
+
+        Span<EntityKey> roster = stackalloc EntityKey[MaxMembers];
+        var count = 0;
+        roster[count++] = leader;
+
+        for (var index = 0; index < members.Length; index++)
+        {
+            var member = members[index];
+            if (member.IsEmpty || member.Equals(leader) || Contains(roster, count, member))
+            {
+                continue;
+            }
+
+            if (TryFindPartyOf(member, out _))
+            {
+                return false;
+            }
+
+            if (count == MaxMembers)
+            {
+                return false;
+            }
+
+            roster[count++] = member;
+        }
+
+        if (count > _rules.SizeLimit)
+        {
+            return false;
+        }
+
+        var slot = -1;
+        for (var index = 0; index < PartyCapacity; index++)
+        {
+            if (!_parties[index].Active)
+            {
+                slot = index;
+                break;
+            }
+        }
+
+        if (slot < 0)
+        {
+            return false;
+        }
+
+        var record = new PartyRecord
+        {
+            Id = party,
+            Leader = leader,
+            MemberCount = count,
+            Active = true,
+        };
+
+        for (var index = 0; index < count; index++)
+        {
+            record.Members[index] = new MemberState { Key = roster[index] };
+        }
+
+        _parties[slot] = record;
+
+        if (party.Value >= _nextPartyId)
+        {
+            _nextPartyId = party.Value == ulong.MaxValue ? ulong.MaxValue : party.Value + 1;
+        }
+
+        return true;
+    }
+
+    /// <summary>Determines whether an identity already appears in a roster prefix.</summary>
+    private static bool Contains(ReadOnlySpan<EntityKey> roster, int count, EntityKey member)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            if (roster[index].Equals(member))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Clears the drained change facts.</summary>
     public void ClearPendingChanges() => _changeCount = 0;
 
-    /// <summary>Gets the change facts to a caller-owned buffer and clears them.</summary>
+    /// <summary>Gets the change facts to a caller-owned buffer, keeping the ones that did not fit.</summary>
     /// <param name="destination">The buffer to fill.</param>
     /// <returns>The number of facts copied.</returns>
     /// <remarks>
-    /// Use this from the coordinator after the global phase; it never allocates and never leaves a fact
-    /// behind once it has been copied out.
+    /// <para>
+    /// Use this from the coordinator after the global phase; it never allocates. A destination that is too
+    /// small copies its prefix and shifts the remainder to the front, so no fact is lost. The next drain
+    /// returns the rest; <see cref="PendingChangeCount"/> reports how many are still pending.
+    /// </para>
     /// </remarks>
     public int DrainPendingChanges(Span<PartyChangeFact> destination)
     {
@@ -539,7 +710,13 @@ public sealed class PartyRegistry : IPartyQuery
             destination[index] = _changes[index];
         }
 
-        _changeCount = 0;
+        _changeCount -= count;
+
+        for (var index = 0; index < _changeCount; index++)
+        {
+            _changes[index] = _changes[index + count];
+        }
+
         return count;
     }
 
@@ -782,7 +959,7 @@ public sealed class PartyRegistry : IPartyQuery
         return dissolved;
     }
 
-    /// <summary>Records one change fact, dropping the oldest when the fact buffer is full.</summary>
+    /// <summary>Records one change fact, dropping the oldest and counting it when the ring is full.</summary>
     private void Record(in PartyChangeFact change)
     {
         if (_changeCount == ChangeCapacity)
@@ -793,6 +970,7 @@ public sealed class PartyRegistry : IPartyQuery
             }
 
             _changeCount--;
+            _droppedChangeCount++;
         }
 
         _changes[_changeCount] = change;
@@ -800,8 +978,13 @@ public sealed class PartyRegistry : IPartyQuery
     }
 
     /// <summary>Queues one durable write when the host configured a store.</summary>
-    private void Write(PartyId party, EntityKey leader, EntityKey member, bool isMember, Tick tick) =>
-        _store?.Queue(new PartyMembershipWrite(party, leader, member, isMember, tick));
+    private void Write(PartyId party, EntityKey leader, EntityKey member, bool isMember, Tick tick)
+    {
+        if (_store is not null && !_store.TryQueue(new PartyMembershipWrite(party, leader, member, isMember, tick)))
+        {
+            _storeRejectedCount++;
+        }
+    }
 
     /// <summary>Computes an invite deadline from a tick and a positive tick lifetime.</summary>
     private static long ExpiryTick(Tick tick, int ticks) =>

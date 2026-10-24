@@ -20,15 +20,16 @@ namespace CryBits.Simulation.Domain.Party;
 public readonly record struct PartyRules
 {
     /// <summary>
-    /// The default party size limit: the leader plus three members.
+    /// The default party size limit: the leader plus two members.
     /// </summary>
     /// <remarks>
-    /// The legacy host defaulted to three total members. The target aggregate bounds a party by a rule
-    /// instead of a host configuration, and four is the smallest limit that still exercises a multi-member
-    /// split with a spare slot. Content may author any positive limit up to
-    /// <see cref="PartyRegistry.MaxMembers"/>.
+    /// The legacy host's <c>MaxPartyMembers</c> defaulted to three total members; the target default keeps
+    /// that gameplay value so the migration does not silently widen parties. The limit is a rule, not a
+    /// host configuration, and content may author any value from two up to
+    /// <see cref="PartyRegistry.MaxMembers"/>. Changing the default is a deliberate gameplay change and
+    /// belongs in the content package, not in this domain type.
     /// </remarks>
-    public const int DefaultSizeLimit = 4;
+    public const int DefaultSizeLimit = 3;
 
     /// <summary>The default invite lifetime in ticks: thirty seconds at the 30 Hz authoritative rate.</summary>
     public const int DefaultInviteExpiryTicks = 30 * 30;

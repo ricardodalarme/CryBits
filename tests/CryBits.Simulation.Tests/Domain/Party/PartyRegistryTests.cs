@@ -394,6 +394,229 @@ public sealed class PartyRegistryTests
         Assert.Equal(500, shares[1]);
     }
 
+    /// <summary>Two leaders cannot leave the same target holding two outstanding invites.</summary>
+    [Fact]
+    public void Invite_collision_is_rejected()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var firstLeader = DomainTestKit.Key(1);
+        var secondLeader = DomainTestKit.Key(2);
+        var target = DomainTestKit.Key(3);
+
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), firstLeader, target, out _));
+
+        Assert.False(registry.TryInvite(DomainTestKit.At(0), secondLeader, target, out var failure));
+        Assert.Equal(PartyFailure.InvitePending, failure);
+        Assert.Equal(1, registry.PendingInviteCount);
+
+        Assert.True(registry.TryAccept(DomainTestKit.At(1), firstLeader, target, out _));
+        Assert.True(registry.TryGetParty(target, out var party));
+        Assert.Equal(firstLeader, party.Leader);
+
+        // The colliding invite was never recorded, so the target can no longer accept it.
+        Assert.False(registry.TryAccept(DomainTestKit.At(2), secondLeader, target, out var acceptFailure));
+        Assert.Equal(PartyFailure.NoInvite, acceptFailure);
+    }
+
+    /// <summary>The drain keeps the facts that did not fit into a short destination buffer.</summary>
+    [Fact]
+    public void Drain_keeps_the_facts_that_do_not_fit()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+
+        registry.TryInvite(DomainTestKit.At(0), leader, member, out _);
+        registry.TryAccept(DomainTestKit.At(1), leader, member, out _);
+
+        Assert.Equal(3, registry.PendingChangeCount);
+
+        Span<PartyChangeFact> small = stackalloc PartyChangeFact[2];
+        Assert.Equal(2, registry.DrainPendingChanges(small));
+        Assert.Equal(1, registry.PendingChangeCount);
+
+        Span<PartyChangeFact> rest = stackalloc PartyChangeFact[2];
+        Assert.Equal(1, registry.DrainPendingChanges(rest));
+        Assert.Equal(0, registry.PendingChangeCount);
+        Assert.Equal(0, registry.DroppedChangeCount);
+
+        // The retained fact is the last one recorded, not an arbitrary one.
+        Assert.Equal(PartyChangeKind.Joined, rest[0].Kind);
+        Assert.Equal(member, rest[0].Member);
+    }
+
+    /// <summary>A full change ring drops the oldest facts and counts every dropped one.</summary>
+    [Fact]
+    public void Change_ring_overflow_is_counted()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+        JoinAll(registry, leader, member);
+
+        var currentLeader = leader;
+        for (var index = 0; index < 130; index++)
+        {
+            var next = currentLeader.Equals(leader) ? member : leader;
+            Assert.True(registry.TryChangeLeader(DomainTestKit.At(2 + index), currentLeader, next, out _));
+            currentLeader = next;
+        }
+
+        Assert.Equal(PartyRegistry.ChangeCapacity, registry.PendingChangeCount);
+        Assert.Equal((3 + 130) - PartyRegistry.ChangeCapacity, registry.DroppedChangeCount);
+
+        Span<PartyChangeFact> drained = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
+        Assert.Equal(PartyRegistry.ChangeCapacity, registry.DrainPendingChanges(drained));
+        Assert.Equal(0, registry.PendingChangeCount);
+    }
+
+    /// <summary>Creating a party records the leader's join before the accepting member's.</summary>
+    [Fact]
+    public void Party_creation_records_the_leader_fact()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+
+        registry.TryInvite(DomainTestKit.At(0), leader, member, out _);
+        registry.TryAccept(DomainTestKit.At(1), leader, member, out _);
+
+        var facts = registry.PendingChanges.ToArray();
+        var leaderIndex = Array.FindIndex(facts, fact => fact.Member.Equals(leader) && fact.Kind == PartyChangeKind.Joined);
+        var memberIndex = Array.FindIndex(facts, fact => fact.Member.Equals(member) && fact.Kind == PartyChangeKind.Joined);
+
+        Assert.True(leaderIndex >= 0);
+        Assert.True(memberIndex > leaderIndex);
+        Assert.Equal(facts[leaderIndex].Party, facts[memberIndex].Party);
+    }
+
+    /// <summary>A party can be read by identity so the remaining members can be notified.</summary>
+    [Fact]
+    public void Party_can_be_read_by_identity()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry(new PartyRules(4, 30, 60));
+        var first = DomainTestKit.Key(1);
+        var second = DomainTestKit.Key(2);
+        var third = DomainTestKit.Key(3);
+        JoinAll(registry, first, second, third);
+
+        Assert.True(registry.TryGetParty(second, out var before));
+        Assert.True(registry.TryGetParty(before.Id, out var byId));
+        Assert.Equal(before.Id, byId.Id);
+        Assert.Equal(3, byId.MemberCount);
+
+        registry.TryLeave(DomainTestKit.At(2), first, out _);
+
+        Assert.True(registry.TryGetParty(before.Id, out var afterLeave));
+        Assert.Equal(second, afterLeave.Leader);
+        Assert.Equal(2, afterLeave.MemberCount);
+        Assert.False(afterLeave.Contains(first));
+
+        registry.TryDisband(DomainTestKit.At(3), second, out _);
+        Assert.False(registry.TryGetParty(before.Id, out _));
+    }
+
+    /// <summary>A durable roster can be restored without producing a transition fact or a store write.</summary>
+    [Fact]
+    public void Restore_rebuilds_a_durable_roster()
+    {
+        var (registry, store) = DomainTestKit.NewPartyRegistry(new PartyRules(4, 30, 60));
+        var party = new PartyId(42);
+        var leader = DomainTestKit.Key(1);
+        var second = DomainTestKit.Key(2);
+        var third = DomainTestKit.Key(3);
+
+        Assert.True(registry.Restore(party, leader, [leader, second, third]));
+
+        Assert.True(registry.TryGetParty(party, out var view));
+        Assert.Equal(party, view.Id);
+        Assert.Equal(leader, view.Leader);
+        Assert.Equal(3, view.MemberCount);
+        Assert.Equal(0, registry.PendingChangeCount);
+        Assert.Empty(store.Writes);
+
+        Assert.False(registry.Restore(party, leader, [second]));
+        Assert.False(registry.Restore(new PartyId(43), leader, [second]));
+        Assert.False(registry.Restore(new PartyId(44), DomainTestKit.Key(9), [leader]));
+    }
+
+    /// <summary>A store that refuses a write is counted, and the authoritative roster is unchanged.</summary>
+    [Fact]
+    public void Store_rejection_is_counted()
+    {
+        var store = new RecordingPartyStore { Accept = false };
+        var (registry, _) = DomainTestKit.NewPartyRegistry(store: store);
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+
+        registry.TryInvite(DomainTestKit.At(0), leader, member, out _);
+        registry.TryAccept(DomainTestKit.At(1), leader, member, out _);
+
+        Assert.True(registry.StoreRejectedCount > 0);
+        Assert.True(registry.TryGetParty(member, out var party));
+        Assert.Equal(2, party.MemberCount);
+        Assert.Equal(registry.StoreRejectedCount, store.Rejected);
+    }
+
+    /// <summary>The default party size keeps the legacy three-member limit.</summary>
+    [Fact]
+    public void Default_size_matches_the_legacy_default()
+    {
+        Assert.Equal(3, PartyRules.Default.SizeLimit);
+
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var leader = DomainTestKit.Key(1);
+        var second = DomainTestKit.Key(2);
+        var third = DomainTestKit.Key(3);
+        var fourth = DomainTestKit.Key(4);
+
+        JoinAll(registry, leader, second, third);
+
+        Assert.False(registry.TryInvite(DomainTestKit.At(2), leader, fourth, out var failure));
+        Assert.Equal(PartyFailure.PartyFull, failure);
+    }
+
+    /// <summary>Party identities are deterministic for a seed and a membership sequence.</summary>
+    [Fact]
+    public void Party_ids_are_deterministic()
+    {
+        var first = DomainTestKit.NewPartyRegistry().Registry;
+        var sameSeed = DomainTestKit.NewPartyRegistry().Registry;
+        var otherSeed = DomainTestKit.NewPartyRegistry(idSeed: 99).Registry;
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+
+        JoinAll(first, leader, member);
+        JoinAll(sameSeed, leader, member);
+        JoinAll(otherSeed, leader, member);
+
+        Assert.True(first.TryGetParty(member, out var firstView));
+        Assert.True(sameSeed.TryGetParty(member, out var sameSeedView));
+        Assert.True(otherSeed.TryGetParty(member, out var otherSeedView));
+
+        Assert.Equal(firstView.Id, sameSeedView.Id);
+        Assert.NotEqual(firstView.Id, otherSeedView.Id);
+    }
+
+    /// <summary>Draining every tick never drops a fact.</summary>
+    [Fact]
+    public void Drain_every_tick_drops_nothing()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        Span<PartyChangeFact> buffer = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
+
+        for (var tick = 0; tick < 10; tick++)
+        {
+            var leader = DomainTestKit.Key((tick * 2) + 1);
+            var member = DomainTestKit.Key((tick * 2) + 2);
+            JoinAll(registry, leader, member);
+            Assert.Equal(3, registry.DrainPendingChanges(buffer));
+        }
+
+        Assert.Equal(0, registry.DroppedChangeCount);
+        Assert.Equal(0, registry.PendingChangeCount);
+    }
+
     /// <summary>Adding three members in order gives a deterministic roster and one write per member.</summary>
     private static void JoinAll(PartyRegistry registry, EntityKey leader, params EntityKey[] members)
     {

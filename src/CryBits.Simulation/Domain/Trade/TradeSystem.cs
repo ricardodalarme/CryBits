@@ -6,6 +6,7 @@ using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Spawning;
 using TradeVitals = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Domain.Trade;
@@ -16,11 +17,17 @@ namespace CryBits.Simulation.Domain.Trade;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system runs in <see cref="SystemPhase.GlobalDomain"/> after the ground-item system. Both write
-/// <see cref="InventoryState"/>, and the declared ordering is what keeps a pickup or a drop from moving a
-/// stack in the same tick a trade commit moves it. Every other inventory writer (inventory, equipment,
-/// hotbar, shops) runs in the <see cref="SystemPhase.Simulation"/> phase, so no further ordering is needed
-/// and the graph has no write/write ambiguity.
+/// The system runs in <see cref="SystemPhase.GlobalDomain"/> after the ground-item and NPC-spawn systems.
+/// Ground items write <see cref="InventoryState"/> and spawn writes <see cref="Position"/> and
+/// <see cref="Vitals"/>, so the declared ordering is what keeps a pickup, drop, or spawn of the same tick
+/// from racing a trade commit or a participant eligibility check. Every other inventory writer (inventory,
+/// equipment, hotbar, shops) runs in the <see cref="SystemPhase.Simulation"/> phase, so no further ordering
+/// is needed and the graph has no write/write ambiguity.
+/// </para>
+/// <para>
+/// One registry belongs to one zone (ADR-053). The system rejects a context whose zone differs from the
+/// registry's zone, so a composition mistake cannot make one zone address another zone's sessions or
+/// handles.
 /// </para>
 /// <para>
 /// An offer reserves its slot in <see cref="TradeRegistry"/> at offer time. The composition root must pass
@@ -51,7 +58,7 @@ namespace CryBits.Simulation.Domain.Trade;
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(InventoryState)],
-    After = [typeof(GroundItemSystem)],
+    After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
     Cadence = 1)]
 public sealed class TradeSystem : ISystem
 {
@@ -75,6 +82,12 @@ public sealed class TradeSystem : ISystem
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
+        if (!_registry.Zone.Equals(context.Random.Zone))
+        {
+            throw new InvalidOperationException(
+                $"The trade registry serves zone {_registry.Zone} but the tick runs zone {context.Random.Zone}; one registry belongs to exactly one zone (ADR-053).");
+        }
+
         var tick = context.Tick.Tick;
         _registry.Advance(tick);
         CancelInvalidSessions(context, tick);
@@ -221,7 +234,7 @@ public sealed class TradeSystem : ISystem
             || !world.Has<InventoryState>(session.HandleA)
             || !world.Has<InventoryState>(session.HandleB))
         {
-            _registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect);
+            _registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect, tick);
             Reject(context, confirmingActor, sequence, CommandRejectionReason.UnknownTarget, tick);
             return;
         }
@@ -260,8 +273,6 @@ public sealed class TradeSystem : ISystem
     /// <summary>Cancels the sessions a death, a despawn, or a zone handoff invalidated.</summary>
     private void CancelInvalidSessions(in SystemContext context, Tick tick)
     {
-        _ = tick;
-
         Span<TradeSessionView> sessions = stackalloc TradeSessionView[TradeRegistry.SessionCapacity];
         var count = _registry.CollectSessions(sessions);
 
@@ -274,33 +285,42 @@ public sealed class TradeSystem : ISystem
                 continue;
             }
 
-            if (IsInvalid(context.World, session.HandleA))
+            if (TryGetInvalidReason(context.World, session.HandleA, out var reasonA))
             {
-                _registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect);
+                _registry.CancelFor(session.ParticipantA, reasonA, tick);
                 continue;
             }
 
-            if (IsInvalid(context.World, session.HandleB))
+            if (TryGetInvalidReason(context.World, session.HandleB, out var reasonB))
             {
-                _registry.CancelFor(session.ParticipantB, TradeCancelReason.Disconnect);
+                _registry.CancelFor(session.ParticipantB, reasonB, tick);
             }
         }
     }
 
-    /// <summary>Determines whether a participant can no longer complete a trade.</summary>
-    private static bool IsInvalid(World world, EntityHandle handle)
+    /// <summary>Determines whether a participant can no longer complete a trade, and why.</summary>
+    private static bool TryGetInvalidReason(World world, EntityHandle handle, out TradeCancelReason reason)
     {
         if (!world.Entities.IsAlive(handle))
         {
+            reason = TradeCancelReason.Disconnect;
             return true;
         }
 
         if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
         {
+            reason = TradeCancelReason.ZoneTransfer;
             return true;
         }
 
-        return world.Has<TradeVitals>(handle) && world.Read<TradeVitals>(handle).IsDead;
+        if (world.Has<TradeVitals>(handle) && world.Read<TradeVitals>(handle).IsDead)
+        {
+            reason = TradeCancelReason.Death;
+            return true;
+        }
+
+        reason = TradeCancelReason.Command;
+        return false;
     }
 
     /// <summary>Resolves a command handle into the durable identity of an eligible player.</summary>

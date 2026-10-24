@@ -14,11 +14,13 @@ namespace CryBits.Simulation.Domain.Trade;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A trade session is ephemeral and zone-local: it lives while both participants stay in the zone that
-/// opened it, and a disconnect, a zone handoff, or a restart cancels it. Participants are keyed by the
-/// durable <see cref="EntityKey"/> so the reservation query answers for a cross-zone owner, while the
-/// zone-local <see cref="EntityHandle"/> is carried only so the commit can name both participants in
-/// <see cref="TradeCommittedEvent"/>.
+/// A trade session is ephemeral and zone-local (ADR-053): there is exactly one registry per zone, not one
+/// per world. Both participants stay in the zone that opened the session, and a disconnect, a zone handoff,
+/// a death, or a restart cancels it. Participants are keyed by the durable <see cref="EntityKey"/> so the
+/// reservation query answers for an owner identity, while the zone-local <see cref="EntityHandle"/> is
+/// carried only so the commit can name both participants in <see cref="TradeCommittedEvent"/> and is never
+/// used to address a session. Two zones therefore keep disjoint session pools even when their
+/// <see cref="EntityHandle"/> values collide, and zone A cannot cancel or commit zone B's trade.
 /// </para>
 /// <para>
 /// An offer reserves its inventory slot at offer time, not at commit time. The registry implements
@@ -66,6 +68,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
     /// <summary>Initializes an empty trade registry.</summary>
     /// <param name="rules">The trade tunables.</param>
+    /// <param name="zone">The zone this registry serves. One registry belongs to exactly one zone (ADR-053).</param>
     /// <param name="journal">
     /// The durability port a commit must pass. It is required: an ephemeral host that cannot journal a
     /// transfer must not be able to configure one away, because the commit order depends on the journal
@@ -76,14 +79,26 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// replay allocates the same identities; zero starts at <see cref="DefaultIdSeed"/>.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="journal"/> is <see langword="null"/>.</exception>
-    public TradeRegistry(TradeRules rules, ITradeJournal journal, ulong idSeed = DefaultIdSeed)
+    /// <exception cref="ArgumentException"><paramref name="zone"/> is <see cref="ZoneId.Empty"/>.</exception>
+    public TradeRegistry(TradeRules rules, ZoneId zone, ITradeJournal journal, ulong idSeed = DefaultIdSeed)
     {
         ArgumentNullException.ThrowIfNull(journal);
 
+        if (zone.IsEmpty)
+        {
+            throw new ArgumentException(
+                "A trade registry must belong to exactly one zone; the zone identity must not be empty.",
+                nameof(zone));
+        }
+
         _rules = rules;
+        Zone = zone;
         _journal = journal;
         _nextTradeId = idSeed == 0 ? DefaultIdSeed : idSeed;
     }
+
+    /// <summary>Gets the zone this registry serves.</summary>
+    public ZoneId Zone { get; }
 
     /// <summary>Gets the tunables the registry applies.</summary>
     public TradeRules Rules => _rules;
@@ -134,12 +149,12 @@ public sealed class TradeRegistry : IInventoryReservationQuery
                 continue;
             }
 
-            if (session.ParticipantA.Equals(owner) && HasOffer(session.OffersA, session.OfferCountA, inventorySlot))
+            if (session.ParticipantA.Equals(owner) && HasReservedSlot(session.ReservationMaskA, inventorySlot))
             {
                 return true;
             }
 
-            if (session.ParticipantB.Equals(owner) && HasOffer(session.OffersB, session.OfferCountB, inventorySlot))
+            if (session.ParticipantB.Equals(owner) && HasReservedSlot(session.ReservationMaskB, inventorySlot))
             {
                 return true;
             }
@@ -285,6 +300,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             CancelReason = TradeCancelReason.Command,
             CreatedTick = tick.Value,
             InviteExpiryTick = ExpiryTick(tick, _rules.InviteExpiryTicks),
+            LastActivityTick = tick.Value,
             ConfirmedVersionA = NotConfirmedVersion,
             ConfirmedVersionB = NotConfirmedVersion,
             Active = true,
@@ -330,6 +346,12 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         if (ExpireIfPending(ref session, tick))
         {
             failure = TradeFailure.InviteExpired;
+            return false;
+        }
+
+        if (ExpireIfStale(ref session, tick))
+        {
+            failure = TradeFailure.OfferExpired;
             return false;
         }
 
@@ -379,12 +401,15 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         if (isA)
         {
             session.OfferCountA = count + 1;
+            session.ReservationMaskA |= SlotMask(slot);
         }
         else
         {
             session.OfferCountB = count + 1;
+            session.ReservationMaskB |= SlotMask(slot);
         }
 
+        session.LastActivityTick = tick.Value;
         session.Version++;
         session.ConfirmedVersionA = NotConfirmedVersion;
         session.ConfirmedVersionB = NotConfirmedVersion;
@@ -400,9 +425,19 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <param name="failure"><see cref="TradeFailure.None"/> on success; otherwise the rejection reason.</param>
     /// <returns><see langword="true"/> when the confirmation was recorded or already held.</returns>
     /// <remarks>
+    /// <para>
     /// A confirmation names the offer version it saw. An offer by either side bumps the version and clears
-    /// both confirmations, so a confirmation of an older version can never complete a newer offer set. The
-    /// session reaches <see cref="TradeState.Confirmed"/> only when both sides confirmed the same version.
+    /// both confirmations, so a previous confirmation can never complete a newer offer set. The session
+    /// reaches <see cref="TradeState.Confirmed"/> only when both sides confirmed the same version.
+    /// </para>
+    /// <para>
+    /// The frozen W3-B <c>TradeConfirmCommand</c> carries no offer version, so a client cannot say which
+    /// version it confirmed. A confirmation that arrives after a new offer is therefore applied to the
+    /// current version; it cannot be rejected as stale. This is a protocol gap recorded for the next
+    /// protocol package: the client must send the version (or the server must echo the current one in the
+    /// trade window state) before "confirm the wrong version" can be rejected. Until then the server-side
+    /// version still prevents an old confirmation from completing a new offer set.
+    /// </para>
     /// </remarks>
     public bool TryConfirm(Tick tick, EntityKey actor, EntityKey target, out TradeFailure failure)
     {
@@ -426,6 +461,14 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             failure = TradeFailure.InviteExpired;
             return false;
         }
+
+        if (ExpireIfStale(ref session, tick))
+        {
+            failure = TradeFailure.OfferExpired;
+            return false;
+        }
+
+        session.LastActivityTick = tick.Value;
 
         if (session.ParticipantA.Equals(actor))
         {
@@ -455,7 +498,6 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <returns><see langword="true"/> when the session was cancelled.</returns>
     public bool TryCancel(Tick tick, EntityKey actor, EntityKey target, out TradeFailure failure)
     {
-        _ = tick;
         failure = TradeFailure.NoSession;
 
         if (!TryFindSession(actor, target, out var index))
@@ -469,7 +511,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             return false;
         }
 
-        Cancel(index, TradeFailure.None, TradeCancelReason.Command);
+        Cancel(index, TradeFailure.None, TradeCancelReason.Command, tick);
         failure = TradeFailure.None;
         return true;
     }
@@ -477,12 +519,14 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <summary>Cancels every unfinished session a participant is in.</summary>
     /// <param name="participant">The durable participant identity.</param>
     /// <param name="reason">The lifecycle reason for the cancellation.</param>
+    /// <param name="tick">The authoritative tick.</param>
     /// <returns>The number of sessions cancelled.</returns>
     /// <remarks>
-    /// The coordinator calls this on disconnect, on a failed zone transfer, and on restart. A cancelled
-    /// session releases its reservations and leaves both inventories untouched, so the items never move.
+    /// The coordinator calls this on disconnect, on a death, on a failed zone transfer, and on restart. A
+    /// cancelled session releases its reservations and leaves both inventories untouched, so the items never
+    /// move.
     /// </remarks>
-    public int CancelFor(EntityKey participant, TradeCancelReason reason)
+    public int CancelFor(EntityKey participant, TradeCancelReason reason, Tick tick)
     {
         var cancelled = 0;
 
@@ -497,7 +541,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
             if (session.ParticipantA.Equals(participant) || session.ParticipantB.Equals(participant))
             {
-                Cancel(index, TradeFailure.None, reason);
+                Cancel(index, TradeFailure.None, reason, tick);
                 cancelled++;
             }
         }
@@ -507,12 +551,13 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
     /// <summary>Cancels every unfinished session.</summary>
     /// <param name="reason">The lifecycle reason for the cancellation.</param>
+    /// <param name="tick">The authoritative tick.</param>
     /// <returns>The number of sessions cancelled.</returns>
     /// <remarks>
     /// A restart cannot preserve an ephemeral session, so the new process starts clean. This method is also
     /// the safe teardown path for a host that stops a world without committing anything.
     /// </remarks>
-    public int CancelAll(TradeCancelReason reason)
+    public int CancelAll(TradeCancelReason reason, Tick tick)
     {
         var cancelled = 0;
 
@@ -523,31 +568,56 @@ public sealed class TradeRegistry : IInventoryReservationQuery
                 continue;
             }
 
-            Cancel(index, TradeFailure.None, reason);
+            Cancel(index, TradeFailure.None, reason, tick);
             cancelled++;
         }
 
         return cancelled;
     }
 
-    /// <summary>Expires the invites whose deadline has arrived.</summary>
+    /// <summary>Runs the deterministic maintenance of one tick: expiry and finished-session recycling.</summary>
     /// <param name="tick">The authoritative tick.</param>
-    /// <returns>The number of invites expired.</returns>
+    /// <returns>
+    /// The number of transitions applied: expired invites, expired offer sets, and recycled finished sessions.
+    /// </returns>
+    /// <remarks>
+    /// A session slot is never leaked. A committed or cancelled session stays readable for
+    /// <see cref="TradeRules.FinishedRetentionTicks"/> ticks and is then cleared here, so a long-lived server
+    /// cannot exhaust the fixed pool with finished sessions. A session that is still open is cancelled first
+    /// when its invite or offer deadline passed, which releases its reservations in the same pass.
+    /// </remarks>
     public int Advance(Tick tick)
     {
-        var expired = 0;
+        var transitions = 0;
 
         for (var index = 0; index < SessionCapacity; index++)
         {
             ref var session = ref _sessions[index];
 
-            if (session.Active && session.State == TradeState.Inviting && ExpireIfPending(ref session, tick))
+            if (!session.Active)
             {
-                expired++;
+                continue;
+            }
+
+            if (session.State == TradeState.Inviting && ExpireIfPending(ref session, tick))
+            {
+                transitions++;
+                continue;
+            }
+
+            if (IsUnfinished(session.State) && ExpireIfStale(ref session, tick))
+            {
+                transitions++;
+                continue;
+            }
+
+            if (IsFinished(session.State) && RecycleIfExpired(ref session, tick))
+            {
+                transitions++;
             }
         }
 
-        return expired;
+        return transitions;
     }
 
     /// <summary>Validates, journals, and prepares the commit of a both-confirmed session.</summary>
@@ -606,6 +676,15 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             return false;
         }
 
+        // Nothing offered means nothing to transfer or journal. Refusing it keeps the journal for real
+        // transfers and gives the client a clear reason instead of a silent no-op "commit".
+        if (session.OfferCountA == 0 && session.OfferCountB == 0)
+        {
+            Cancel(index, TradeFailure.NoOffers, TradeCancelReason.Command, tick);
+            failure = TradeFailure.NoOffers;
+            return false;
+        }
+
         session.State = TradeState.Committing;
 
         var workingA = inventoryA;
@@ -617,7 +696,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
             if (!TradeTransfer.TryExtract(workingA, offer.Slot, offer.Item, offer.Amount, out workingA))
             {
-                Cancel(index, TradeFailure.OfferChanged, TradeCancelReason.Command);
+                Cancel(index, TradeFailure.OfferChanged, TradeCancelReason.Command, tick);
                 failure = TradeFailure.OfferChanged;
                 return false;
             }
@@ -629,7 +708,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
             if (!TradeTransfer.TryExtract(workingB, offer.Slot, offer.Item, offer.Amount, out workingB))
             {
-                Cancel(index, TradeFailure.OfferChanged, TradeCancelReason.Command);
+                Cancel(index, TradeFailure.OfferChanged, TradeCancelReason.Command, tick);
                 failure = TradeFailure.OfferChanged;
                 return false;
             }
@@ -640,7 +719,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         if (!DepositAll(content, ref workingB, session.OffersA, session.OfferCountA, session.ParticipantB, receivingReservations)
             || !DepositAll(content, ref workingA, session.OffersB, session.OfferCountB, session.ParticipantA, receivingReservations))
         {
-            Cancel(index, TradeFailure.InventoryFull, TradeCancelReason.Command);
+            Cancel(index, TradeFailure.InventoryFull, TradeCancelReason.Command, tick);
             failure = TradeFailure.InventoryFull;
             return false;
         }
@@ -655,7 +734,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
         if (!_journal.TryRecord(entry))
         {
-            Cancel(index, TradeFailure.JournalRejected, TradeCancelReason.Command);
+            Cancel(index, TradeFailure.JournalRejected, TradeCancelReason.Command, tick);
             failure = TradeFailure.JournalRejected;
             return false;
         }
@@ -671,8 +750,11 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         session.OfferCountB = 0;
         session.OffersA = default;
         session.OffersB = default;
+        session.ReservationMaskA = 0;
+        session.ReservationMaskB = 0;
         session.ConfirmedVersionA = NotConfirmedVersion;
         session.ConfirmedVersionB = NotConfirmedVersion;
+        session.FinishedTick = tick.Value;
 
         plan = new TradeCommitPlan(
             committedTrade,
@@ -749,12 +831,12 @@ public sealed class TradeRegistry : IInventoryReservationQuery
                 continue;
             }
 
-            if (session.ParticipantA.Equals(owner) && HasOffer(session.OffersA, session.OfferCountA, inventorySlot))
+            if (session.ParticipantA.Equals(owner) && HasReservedSlot(session.ReservationMaskA, inventorySlot))
             {
                 return true;
             }
 
-            if (session.ParticipantB.Equals(owner) && HasOffer(session.OffersB, session.OfferCountB, inventorySlot))
+            if (session.ParticipantB.Equals(owner) && HasReservedSlot(session.ReservationMaskB, inventorySlot))
             {
                 return true;
             }
@@ -783,20 +865,8 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     }
 
     /// <summary>Moves a session to <see cref="TradeState.Cancelled"/> and releases its reservations.</summary>
-    private void Cancel(int index, TradeFailure failure, TradeCancelReason reason)
-    {
-        ref var session = ref _sessions[index];
-
-        session.State = TradeState.Cancelled;
-        session.Failure = failure;
-        session.CancelReason = reason;
-        session.OfferCountA = 0;
-        session.OfferCountB = 0;
-        session.OffersA = default;
-        session.OffersB = default;
-        session.ConfirmedVersionA = NotConfirmedVersion;
-        session.ConfirmedVersionB = NotConfirmedVersion;
-    }
+    private void Cancel(int index, TradeFailure failure, TradeCancelReason reason, Tick tick) =>
+        Finish(ref _sessions[index], failure, reason, tick);
 
     /// <summary>Expires a still-inviting session whose deadline has arrived.</summary>
     private bool ExpireIfPending(ref SessionRecord session, Tick tick)
@@ -806,10 +876,54 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             return false;
         }
 
-        session.State = TradeState.Cancelled;
-        session.Failure = TradeFailure.InviteExpired;
-        session.CancelReason = TradeCancelReason.InviteExpired;
+        Finish(ref session, TradeFailure.InviteExpired, TradeCancelReason.InviteExpired, tick);
         return true;
+    }
+
+    /// <summary>Expires an open offer set that was idle past the offer timeout.</summary>
+    private bool ExpireIfStale(ref SessionRecord session, Tick tick)
+    {
+        if (session.State is not (TradeState.Offering or TradeState.Confirmed))
+        {
+            return false;
+        }
+
+        if (tick.Value - session.LastActivityTick < _rules.OfferTimeoutTicks)
+        {
+            return false;
+        }
+
+        Finish(ref session, TradeFailure.OfferExpired, TradeCancelReason.Timeout, tick);
+        return true;
+    }
+
+    /// <summary>Recycles a finished session once its retention has elapsed.</summary>
+    private bool RecycleIfExpired(ref SessionRecord session, Tick tick)
+    {
+        if (tick.Value - session.FinishedTick < _rules.FinishedRetentionTicks)
+        {
+            return false;
+        }
+
+        session = default;
+        return true;
+    }
+
+    /// <summary>Moves a session to a terminal cancelled state and releases every reservation.</summary>
+    private static void Finish(ref SessionRecord session, TradeFailure failure, TradeCancelReason reason, Tick tick)
+    {
+        session.State = TradeState.Cancelled;
+        session.Failure = failure;
+        session.CancelReason = reason;
+        session.OfferCountA = 0;
+        session.OfferCountB = 0;
+        session.OffersA = default;
+        session.OffersB = default;
+        session.ReservationMaskA = 0;
+        session.ReservationMaskB = 0;
+        session.ConfirmedVersionA = NotConfirmedVersion;
+        session.ConfirmedVersionB = NotConfirmedVersion;
+        session.FinishedTick = tick.Value;
     }
 
     /// <summary>Finds the active session two participants share.</summary>
@@ -933,6 +1047,22 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     private static bool IsUnfinished(TradeState state) =>
         state is TradeState.Inviting or TradeState.Offering or TradeState.Confirmed;
 
+    /// <summary>Determines whether a session state is terminal.</summary>
+    private static bool IsFinished(TradeState state) =>
+        state is TradeState.Committed or TradeState.Cancelled;
+
+    /// <summary>Builds the reservation bit of one inventory slot.</summary>
+    /// <param name="slot">The zero-based inventory slot, smaller than <see cref="InventoryState.Capacity"/>.</param>
+    /// <returns>The single-bit mask of the slot.</returns>
+    /// <remarks>
+    /// The mask holds the reservation state of one participant's thirty slots, so a slot query is one
+    /// bit test per active session instead of a scan of the session's offer list.
+    /// </remarks>
+    private static ulong SlotMask(int slot) => 1UL << slot;
+
+    /// <summary>Determines whether a reservation mask names one slot.</summary>
+    private static bool HasReservedSlot(ulong mask, int slot) => (mask & SlotMask(slot)) != 0;
+
     /// <summary>Determines whether one offer list already names a slot.</summary>
     private static bool HasOffer(in TradeOfferBuffer offers, int count, int slot)
     {
@@ -966,11 +1096,15 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         public int Version;
         public int ConfirmedVersionA;
         public int ConfirmedVersionB;
+        public ulong ReservationMaskA;
+        public ulong ReservationMaskB;
         public TradeState State;
         public TradeFailure Failure;
         public TradeCancelReason CancelReason;
         public long CreatedTick;
         public long InviteExpiryTick;
+        public long LastActivityTick;
+        public long FinishedTick;
         public bool Active;
 
         /// <summary>Gets a value indicating whether the session still reserves the offered slots.</summary>

@@ -17,6 +17,8 @@ public sealed class TradeRegistryTests
     private static readonly EntityHandle HandleA = new(0, 1);
     private static readonly EntityHandle HandleB = new(1, 1);
     private static readonly EntityHandle HandleC = new(2, 1);
+    private static readonly EntityKey D = DomainTestKit.Key(4);
+    private static readonly EntityHandle HandleD = new(3, 1);
 
     /// <summary>An invite opens a session that reserves nothing until an offer is made.</summary>
     [Fact]
@@ -290,13 +292,13 @@ public sealed class TradeRegistryTests
         OpenSession(registry);
         registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _);
 
-        Assert.Equal(1, registry.CancelFor(B, TradeCancelReason.Disconnect));
+        Assert.Equal(1, registry.CancelFor(B, TradeCancelReason.Disconnect, DomainTestKit.At(2)));
 
         Assert.True(registry.TryGetSession(A, out var session));
         Assert.Equal(TradeState.Cancelled, session.State);
         Assert.Equal(TradeCancelReason.Disconnect, session.CancelReason);
         Assert.False(registry.IsSlotReserved(A, 0));
-        Assert.Equal(0, registry.CancelFor(B, TradeCancelReason.Disconnect));
+        Assert.Equal(0, registry.CancelFor(B, TradeCancelReason.Disconnect, DomainTestKit.At(2)));
     }
 
     /// <summary>A failed zone handoff cancels the session with the handoff reason.</summary>
@@ -308,7 +310,7 @@ public sealed class TradeRegistryTests
         OpenSession(registry);
         registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _);
 
-        Assert.Equal(1, registry.CancelFor(A, TradeCancelReason.ZoneTransfer));
+        Assert.Equal(1, registry.CancelFor(A, TradeCancelReason.ZoneTransfer, DomainTestKit.At(2)));
 
         Assert.True(registry.TryGetSession(A, out var session));
         Assert.Equal(TradeState.Cancelled, session.State);
@@ -332,7 +334,7 @@ public sealed class TradeRegistryTests
         registry.TryCommit(DomainTestKit.Content(), DomainTestKit.At(3), first, inventoryA, inventoryB, out _, out _);
 
         Assert.True(registry.TryInvite(DomainTestKit.At(4), A, HandleA, C, HandleC, out _));
-        Assert.Equal(1, registry.CancelAll(TradeCancelReason.Restart));
+        Assert.Equal(1, registry.CancelAll(TradeCancelReason.Restart, DomainTestKit.At(5)));
 
         Assert.True(registry.TryGetSession(A, out var restarted));
         Assert.Equal(TradeState.Cancelled, restarted.State);
@@ -457,9 +459,9 @@ public sealed class TradeRegistryTests
         Assert.Single(journal.Entries);
     }
 
-    /// <summary>An empty both-confirmed trade commits and journals nothing that moves.</summary>
+    /// <summary>A both-confirmed trade with no offers is rejected and journals nothing.</summary>
     [Fact]
-    public void An_empty_trade_commits_without_moving_items()
+    public void An_empty_trade_is_rejected_without_journaling()
     {
         var (registry, journal) = DomainTestKit.NewTradeRegistry();
         var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 1));
@@ -469,7 +471,7 @@ public sealed class TradeRegistryTests
         registry.TryConfirm(DomainTestKit.At(1), A, B, out _);
         registry.TryConfirm(DomainTestKit.At(1), B, A, out _);
 
-        Assert.True(registry.TryCommit(
+        Assert.False(registry.TryCommit(
             DomainTestKit.Content(),
             DomainTestKit.At(2),
             trade,
@@ -478,10 +480,12 @@ public sealed class TradeRegistryTests
             out var plan,
             out var failure));
 
-        Assert.Equal(TradeFailure.None, failure);
-        Assert.Equal(inventoryA, plan.InventoryA);
-        Assert.Equal(inventoryB, plan.InventoryB);
-        Assert.Single(journal.Entries);
+        Assert.Equal(TradeFailure.NoOffers, failure);
+        Assert.False(plan.Event.A.Equals(HandleA));
+        Assert.Empty(journal.Entries);
+        Assert.True(registry.TryGetSession(A, out var session));
+        Assert.Equal(TradeState.Cancelled, session.State);
+        Assert.Equal(TradeFailure.NoOffers, session.Failure);
     }
 
     /// <summary>A commit attempt before both confirmations is rejected without cancelling.</summary>
@@ -509,6 +513,239 @@ public sealed class TradeRegistryTests
         Assert.True(registry.TryGetSession(A, out var session));
         Assert.Equal(TradeState.Offering, session.State);
         Assert.True(registry.IsSlotReserved(A, 0));
+    }
+
+    /// <summary>Finished sessions are recycled after the retention, so the fixed pool never leaks.</summary>
+    [Fact]
+    public void Finished_sessions_are_recycled_after_retention()
+    {
+        var rules = new TradeRules(
+            inviteExpiryTicks: 900,
+            offerTimeoutTicks: 900,
+            finishedRetentionTicks: 1);
+        var (registry, _) = DomainTestKit.NewTradeRegistry(rules);
+
+        for (var index = 0; index < TradeRegistry.SessionCapacity; index++)
+        {
+            var actor = DomainTestKit.Key((index * 2) + 1);
+            var target = DomainTestKit.Key((index * 2) + 2);
+            var actorHandle = new EntityHandle((uint)index, 1);
+            var targetHandle = new EntityHandle((uint)index + 1, 1);
+
+            Assert.True(registry.TryInvite(
+                DomainTestKit.At(index),
+                actor,
+                actorHandle,
+                target,
+                targetHandle,
+                out var failure));
+            Assert.Equal(TradeFailure.None, failure);
+            Assert.True(registry.TryCancel(DomainTestKit.At(index), actor, target, out var cancelFailure));
+            Assert.Equal(TradeFailure.None, cancelFailure);
+
+            // The retention is one tick, so the finished session of this tick is recycled at the next.
+            registry.Advance(DomainTestKit.At(index + 1));
+        }
+
+        Assert.Equal(0, registry.ActiveSessionCount);
+
+        Assert.True(registry.TryInvite(
+            DomainTestKit.At(1000),
+            DomainTestKit.Key(2001),
+            new EntityHandle(2001, 1),
+            DomainTestKit.Key(2002),
+            new EntityHandle(2002, 1),
+            out var freshFailure));
+        Assert.Equal(TradeFailure.None, freshFailure);
+        Assert.Equal(1, registry.ActiveSessionCount);
+
+        // The recycled pool keeps allocating deterministic identities past the lifetime session count.
+        Assert.True(registry.TryGetSession(DomainTestKit.Key(2001), out var session));
+        Assert.Equal(new TradeId((TradeRegistry.SessionCapacity * 1UL) + 1), session.Id);
+    }
+
+    /// <summary>One registry serves one zone; another zone cannot see, cancel, or commit its session.</summary>
+    [Fact]
+    public void A_registry_is_scoped_to_one_zone()
+    {
+        var zoneA = new ZoneId(Guid.Parse("aaaaaaaa-1111-4111-8111-111111111111"));
+        var zoneB = new ZoneId(Guid.Parse("bbbbbbbb-2222-4222-8222-222222222222"));
+        var (registryA, _) = DomainTestKit.NewTradeRegistry(zone: zoneA);
+        var (registryB, journalB) = DomainTestKit.NewTradeRegistry(zone: zoneB);
+
+        Assert.Equal(zoneA, registryA.Zone);
+        Assert.Equal(zoneB, registryB.Zone);
+
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+
+        Assert.True(registryB.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+        Assert.True(registryB.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _));
+        Assert.True(registryB.TryOffer(DomainTestKit.At(1), B, A, inventoryB, 0, 1, out _));
+
+        // The same durable keys are invisible to the other zone's registry, and its reservations are too.
+        Assert.Equal(0, registryA.ActiveSessionCount);
+        Assert.False(registryA.TryGetSession(A, out _));
+        Assert.False(registryA.IsSlotReserved(A, 0));
+        Assert.True(registryB.IsSlotReserved(A, 0));
+
+        Assert.False(registryA.TryCancel(DomainTestKit.At(2), A, B, out var cancelFailure));
+        Assert.Equal(TradeFailure.NoSession, cancelFailure);
+
+        registryB.TryConfirm(DomainTestKit.At(2), A, B, out _);
+        registryB.TryConfirm(DomainTestKit.At(2), B, A, out _);
+        Assert.True(registryB.TryGetSession(A, out var zoneBSession));
+
+        Assert.False(registryA.TryCommit(
+            DomainTestKit.Content(),
+            DomainTestKit.At(3),
+            zoneBSession.Id,
+            inventoryA,
+            inventoryB,
+            out _,
+            out var commitFailure));
+        Assert.Equal(TradeFailure.NoSession, commitFailure);
+        Assert.Empty(journalB.Entries);
+
+        // Zone B still owns a live session that can commit on its own.
+        Assert.True(registryB.TryCommit(
+            DomainTestKit.Content(),
+            DomainTestKit.At(3),
+            zoneBSession.Id,
+            inventoryA,
+            inventoryB,
+            out _,
+            out var zoneBCommit));
+        Assert.Equal(TradeFailure.None, zoneBCommit);
+    }
+
+    /// <summary>An open offer set expires after the offer timeout and releases its reservations.</summary>
+    [Fact]
+    public void An_open_offer_set_expires_after_the_offer_timeout()
+    {
+        var rules = new TradeRules(inviteExpiryTicks: 900, offerTimeoutTicks: 5);
+        var (registry, _) = DomainTestKit.NewTradeRegistry(rules);
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        OpenSession(registry);
+
+        Assert.True(registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _));
+        Assert.True(registry.IsSlotReserved(A, 0));
+
+        Assert.False(registry.TryConfirm(DomainTestKit.At(6), A, B, out var failure));
+        Assert.Equal(TradeFailure.OfferExpired, failure);
+
+        Assert.True(registry.TryGetSession(A, out var session));
+        Assert.Equal(TradeState.Cancelled, session.State);
+        Assert.Equal(TradeCancelReason.Timeout, session.CancelReason);
+        Assert.False(registry.IsSlotReserved(A, 0));
+    }
+
+    /// <summary>A confirmation that arrives after a new offer applies to the current version, not the old one.</summary>
+    [Fact]
+    public void A_late_confirmation_applies_to_the_current_offer_version()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1), (InventoryTestKit.Plate, 1));
+        var trade = OpenSession(registry);
+
+        registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _);
+        registry.TryConfirm(DomainTestKit.At(2), A, B, out _);
+
+        Assert.True(registry.TryGetSession(A, out var firstVersion));
+        Assert.True(firstVersion.ConfirmedA);
+
+        // The second offer bumps the version and clears both confirmations.
+        registry.TryOffer(DomainTestKit.At(3), B, A, inventoryB, 1, 1, out _);
+
+        Assert.True(registry.TryGetSession(A, out var bumped));
+        Assert.False(bumped.ConfirmedA);
+        Assert.False(bumped.ConfirmedB);
+
+        // A client that confirms "late" (it saw the old version) is applied to the current version,
+        // because the frozen W3-B TradeConfirmCommand carries no version. It cannot complete the trade
+        // until B also confirms the same version.
+        Assert.True(registry.TryConfirm(DomainTestKit.At(4), A, B, out _));
+        Assert.True(registry.TryGetSession(A, out var late));
+        Assert.True(late.ConfirmedA);
+        Assert.False(late.ConfirmedB);
+        Assert.Equal(TradeState.Offering, late.State);
+
+        Assert.True(registry.TryConfirm(DomainTestKit.At(5), B, A, out _));
+        Assert.True(registry.TryGetSession(A, out var complete));
+        Assert.Equal(TradeState.Confirmed, complete.State);
+
+        Assert.True(registry.TryCommit(
+            DomainTestKit.Content(),
+            DomainTestKit.At(6),
+            trade,
+            inventoryA,
+            inventoryB,
+            out _,
+            out var failure));
+        Assert.Equal(TradeFailure.None, failure);
+    }
+
+    /// <summary>Only one session can target a player at a time, even from different inviters.</summary>
+    [Fact]
+    public void Invite_collision_is_rejected_for_the_second_inviter()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), A, HandleA, C, HandleC, out _));
+        Assert.False(registry.TryInvite(DomainTestKit.At(0), B, HandleB, C, HandleC, out var failure));
+        Assert.Equal(TradeFailure.AlreadyTrading, failure);
+
+        // The first session is untouched and the collision left no second session behind.
+        Assert.True(registry.TryGetSession(A, out var first));
+        Assert.Equal(TradeState.Inviting, first.State);
+        Assert.False(registry.TryGetSession(B, out _));
+        Assert.Equal(1, registry.ActiveSessionCount);
+    }
+
+    /// <summary>Two sessions can reserve the same slot index in their own inventories independently.</summary>
+    [Fact]
+    public void Two_trades_reserve_the_same_slot_index_independently()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryC = DomainTestKit.Inventory((InventoryTestKit.Elixir, 3));
+
+        var first = OpenSession(registry);
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), C, HandleC, D, HandleD, out _));
+
+        Assert.True(registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 10, out _));
+        Assert.True(registry.TryOffer(DomainTestKit.At(1), C, D, inventoryC, 0, 3, out _));
+
+        Assert.True(registry.IsSlotReserved(A, 0));
+        Assert.True(registry.IsSlotReserved(C, 0));
+
+        Assert.True(registry.TryCancel(DomainTestKit.At(2), A, B, out _));
+        Assert.False(registry.IsSlotReserved(A, 0));
+        Assert.True(registry.IsSlotReserved(C, 0));
+
+        Assert.True(registry.TryGetSession(C, out var second));
+        Assert.NotEqual(first, second.Id);
+    }
+
+    /// <summary>Trade identities are deterministic for a seed and a command sequence.</summary>
+    [Fact]
+    public void Trade_ids_are_deterministic()
+    {
+        var (first, _) = DomainTestKit.NewTradeRegistry();
+        var (sameSeed, _) = DomainTestKit.NewTradeRegistry();
+        var (otherSeed, _) = DomainTestKit.NewTradeRegistry(idSeed: 99);
+
+        Assert.True(first.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+        Assert.True(sameSeed.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+        Assert.True(otherSeed.TryInvite(DomainTestKit.At(0), A, HandleA, B, HandleB, out _));
+
+        Assert.True(first.TryGetSession(A, out var firstView));
+        Assert.True(sameSeed.TryGetSession(A, out var sameSeedView));
+        Assert.True(otherSeed.TryGetSession(A, out var otherSeedView));
+
+        Assert.Equal(firstView.Id, sameSeedView.Id);
+        Assert.NotEqual(firstView.Id, otherSeedView.Id);
     }
 
     /// <summary>Counts one item across every slot of an inventory.</summary>

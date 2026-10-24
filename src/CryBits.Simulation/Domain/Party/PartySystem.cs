@@ -6,6 +6,7 @@ using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Spawning;
 using PartyVitals = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Domain.Party;
@@ -15,12 +16,20 @@ namespace CryBits.Simulation.Domain.Party;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system runs in <see cref="SystemPhase.GlobalDomain"/>, after the ground-item system, so a pickup or
-/// a drop of the same tick is settled before a membership decision reads the world. It owns no party
-/// state of its own: every roster, invite, and presence decision lives in
+/// The system runs in <see cref="SystemPhase.GlobalDomain"/>, after the ground-item and NPC-spawn systems,
+/// so a pickup, drop, or spawn of the same tick is settled before a membership decision reads the world. It
+/// owns no party state of its own: every roster, invite, and presence decision lives in
 /// <see cref="PartyRegistry"/>, which is cross-zone and keyed by <see cref="EntityKey"/>. The system only
 /// translates zone-local command handles into durable identities and maps a
 /// <see cref="PartyFailure"/> onto a stable <see cref="CommandRejectionReason"/>.
+/// </para>
+/// <para>
+/// Membership changes reach clients through exactly one path: the registry's
+/// <see cref="PartyRegistry.PendingChanges"/> ring, which the world coordinator drains every tick and routes
+/// to the zone that hosts each member. The system deliberately emits no
+/// <see cref="CryBits.Simulation.Contracts.Events.PartyChangedEvent"/> of its own, because a second,
+/// partial event source would disagree with the drained facts for every member that is not the command
+/// actor. Only command rejections are emitted here.
 /// </para>
 /// <para>
 /// The system writes no component. Membership is a domain aggregate, not an ECS component, so there is no
@@ -44,7 +53,7 @@ namespace CryBits.Simulation.Domain.Party;
         typeof(ZoneTransfer),
     ],
     Writes = [],
-    After = [typeof(GroundItemSystem)],
+    After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
     Cadence = 1)]
 public sealed class PartySystem : ISystem
 {
@@ -114,10 +123,7 @@ public sealed class PartySystem : ISystem
         if (!_registry.TryInvite(tick, actorKey, targetKey, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
-            return;
         }
-
-        context.Events?.Emit(new PartyChangedEvent(command.Target, PartyChangeKind.Invited, tick));
     }
 
     /// <summary>Applies one accept request.</summary>
@@ -136,10 +142,7 @@ public sealed class PartySystem : ISystem
         if (!_registry.TryAccept(tick, leaderKey, actorKey, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
-            return;
         }
-
-        context.Events?.Emit(new PartyChangedEvent(command.Actor, PartyChangeKind.Joined, tick));
     }
 
     /// <summary>Applies one leave request.</summary>
@@ -154,10 +157,7 @@ public sealed class PartySystem : ISystem
         if (!_registry.TryLeave(tick, actorKey, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
-            return;
         }
-
-        context.Events?.Emit(new PartyChangedEvent(command.Actor, PartyChangeKind.Left, tick));
     }
 
     /// <summary>Resolves a command handle into the durable identity of an eligible player.</summary>
