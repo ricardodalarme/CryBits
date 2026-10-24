@@ -217,21 +217,22 @@ public sealed class HarnessWorld
     {
         var tick = Clock.Advance();
         State.BeginTick(tick, Content);
-        ApplyActions(tick);
-
-        var context = new SystemContext(
-            World,
-            Content,
-            new TickContext(tick, Options.Rate, Content.Revision, Options.WorldSeed),
-            Spatial,
-            Journal,
-            State.Random,
-            Boundary.Commands,
-            Boundary.Events,
-            Boundary.Structural);
 
         try
         {
+            ApplyActions(tick);
+
+            var context = new SystemContext(
+                World,
+                Content,
+                new TickContext(tick, Options.Rate, Content.Revision, Options.WorldSeed),
+                Spatial,
+                Journal,
+                State.Random,
+                Boundary.Commands,
+                Boundary.Events,
+                Boundary.Structural);
+
             Graph.Execute(in context);
         }
         catch

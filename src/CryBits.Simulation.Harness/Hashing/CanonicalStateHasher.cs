@@ -297,7 +297,8 @@ public static class CanonicalStateHasher
     /// <summary>Appends the durable player identity fields.</summary>
     private static void AppendPlayerProfile(ref StateHasher hasher, in PlayerProfile value)
     {
-        var name = value.Name.AsSpan();
+        var fixedName = value.Name;
+        var name = fixedName.AsSpan();
         hasher.Append(name.Length);
         hasher.Append(name);
         AppendGuid(ref hasher, value.Class.Value);
