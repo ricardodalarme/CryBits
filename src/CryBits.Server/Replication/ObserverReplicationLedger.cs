@@ -85,7 +85,13 @@ public sealed class ObserverReplicationLedger
     private uint _keyframeOutstanding;
 
     /// <summary>The aliases the client provably knows, mapped to the entity handle they name.</summary>
-    public Dictionary<WireEntityId, EntityHandle> Known => _known;
+    /// <remarks>
+    /// A read-only view: the ledger owns the binding set and only an acknowledgement advances it.
+    /// </remarks>
+    public IReadOnlyDictionary<WireEntityId, EntityHandle> Known => _known;
+
+    /// <summary>The mutable known set, for the builder's own bookkeeping.</summary>
+    internal Dictionary<WireEntityId, EntityHandle> KnownBinding => _known;
 
     /// <summary>The next snapshot sequence this observer will use.</summary>
     public uint NextSequence => _nextSequence;
@@ -102,7 +108,7 @@ public sealed class ObserverReplicationLedger
     /// <summary>Returns the tick at which the client's state of an alias is complete.</summary>
     /// <param name="alias">The session-scoped alias.</param>
     /// <returns>The freshness tick, or -1 when the alias is not known.</returns>
-    public long FreshnessOf(WireEntityId alias) =>
+    internal long FreshnessOf(WireEntityId alias) =>
         _freshness.TryGetValue(alias, out long tick) ? tick : -1;
 
     /// <summary>
@@ -110,7 +116,7 @@ public sealed class ObserverReplicationLedger
     /// </summary>
     /// <param name="baselineTick">The acknowledged baseline tick.</param>
     /// <returns>The oldest replay tick, or <paramref name="baselineTick"/> when nothing is stale.</returns>
-    public long ReplayTick(long baselineTick)
+    internal long ReplayTick(long baselineTick)
     {
         long oldest = baselineTick;
         foreach (var pair in _freshness)

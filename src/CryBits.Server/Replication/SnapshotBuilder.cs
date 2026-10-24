@@ -323,7 +323,7 @@ public sealed class SnapshotBuilder
 
             bool isOwner = alias == observer.LocalPlayer;
 
-            if (!ledger.Known.ContainsKey(alias))
+            if (!ledger.KnownBinding.ContainsKey(alias))
             {
                 if (!TryAddSpawnRecord(alias, handle, key, isOwner, out SnapshotError error))
                 {
@@ -344,7 +344,7 @@ public sealed class SnapshotBuilder
 
         // The known set is the client's acknowledged live set. An alias that no longer resolves to the
         // same handle left the interest set, was destroyed, or was retired and reissued to another entity.
-        foreach (var pair in ledger.Known)
+        foreach (var pair in ledger.KnownBinding)
         {
             if (observer.Aliases.TryResolve(pair.Key, out EntityHandle resolved) && resolved == pair.Value)
             {
