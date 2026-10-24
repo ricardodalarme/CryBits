@@ -63,6 +63,7 @@
     <Project Path="src/CryBits.Presentation/CryBits.Presentation.csproj" />
     <Project Path="src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
     <Project Path="src/CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
+    <Project Path="src/CryBits.Simulation.Harness/CryBits.Simulation.Harness.csproj" />
     <Project Path="src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />

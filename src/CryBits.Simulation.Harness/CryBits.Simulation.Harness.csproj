@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Simulation.Harness</RootNamespace>
+    <AssemblyName>CryBits.Simulation.Harness</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
+    <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
+  </ItemGroup>
+</Project>

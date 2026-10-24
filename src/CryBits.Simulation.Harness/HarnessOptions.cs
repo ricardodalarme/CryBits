@@ -1,0 +1,84 @@
+using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Harness.Invariants;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.GroundItems;
+using System.Collections.Immutable;
+
+namespace CryBits.Simulation.Harness;
+
+/// <summary>
+/// The configuration of one headless harness world.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Content is the fixture snapshot the world simulates against; it is pinned for every tick, exactly as a
+/// real zone pins a published revision. <see cref="WorldSeed"/> seeds the zone random streams and every
+/// deterministic identity the simulation derives, and <see cref="Rate"/> is the fixed tick frequency. The
+/// harness never reads the wall clock: <see cref="StartTick"/> is the only notion of when a run begins.
+/// </para>
+/// <para>
+/// The persistence ports default to the in-memory fakes of <c>CryBits.Simulation.Harness.Fakes</c>, so an
+/// isolated run needs no database, journal, or server composition. A host that wants to assert on the
+/// durable side passes its own implementation.
+/// </para>
+/// <para>
+/// <see cref="FailureHooks"/> exists so a test can inject a synthetic invariant failure at a chosen tick and
+/// prove the per-tick check fails loudly. Production configurations leave it empty.
+/// </para>
+/// </remarks>
+public sealed record HarnessOptions
+{
+    /// <summary>Gets the fixture content snapshot the world simulates against.</summary>
+    /// <remarks>The snapshot must carry a non-empty <see cref="ContentSnapshot.Revision"/>.</remarks>
+    public required ContentSnapshot Content { get; init; }
+
+    /// <summary>Gets the stable identity of the simulated zone.</summary>
+    public required ZoneId Zone { get; init; }
+
+    /// <summary>Gets the world seed every deterministic stream and derived identity comes from.</summary>
+    public ulong WorldSeed { get; init; }
+
+    /// <summary>Gets the fixed simulation frequency.</summary>
+    public TickRate Rate { get; init; } = new(30);
+
+    /// <summary>Gets the first tick the run simulates.</summary>
+    public Tick StartTick { get; init; } = Tick.Zero;
+
+    /// <summary>Gets the lifetime of a ground stack in ticks, or zero when stacks never expire.</summary>
+    public int GroundItemDespawnTicks { get; init; } = GroundItemSystem.DefaultDespawnTicks;
+
+    /// <summary>Gets the party durability port, or <see langword="null"/> for the in-memory fake.</summary>
+    public IPartyStore? PartyStore { get; init; }
+
+    /// <summary>Gets the trade journal port, or <see langword="null"/> for the in-memory fake.</summary>
+    public ITradeJournal? TradeJournal { get; init; }
+
+    /// <summary>Gets the character snapshot sink, or <see langword="null"/> for the recording fake.</summary>
+    public ICharacterSnapshotSink? SnapshotSink { get; init; }
+
+    /// <summary>Gets the character snapshot extraction options.</summary>
+    public CharacterSnapshotOptions SnapshotOptions { get; init; } = CharacterSnapshotOptions.Default;
+
+    /// <summary>Gets the first party identity value, which a replay must reproduce.</summary>
+    public ulong PartyIdSeed { get; init; } = PartyRegistry.DefaultIdSeed;
+
+    /// <summary>Gets the first trade identity value, which a replay must reproduce.</summary>
+    public ulong TradeIdSeed { get; init; } = TradeRegistry.DefaultIdSeed;
+
+    /// <summary>
+    /// Gets a value indicating whether a per-tick invariant violation throws
+    /// <see cref="HarnessInvariantException"/> instead of being reported only.
+    /// </summary>
+    public bool ThrowOnInvariantViolation { get; init; } = true;
+
+    /// <summary>Gets the synthetic invariant failure hooks of the run.</summary>
+    public ImmutableArray<IInvariantFailureHook> FailureHooks { get; init; } =
+        ImmutableArray<IInvariantFailureHook>.Empty;
+
+    /// <summary>Gets the replication journal capacity in frames.</summary>
+    public int JournalCapacity { get; init; } = 64;
+}
