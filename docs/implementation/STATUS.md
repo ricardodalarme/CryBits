@@ -60,9 +60,9 @@
 | W4-G | `MERGED` | W4-F | `2b493432`; movement/combat/vitals/leveling/death. |
 | W4-H | `MERGED` | W4-G | `d837c684`; inventory/equipment/hotbar/shops with ADR-045 derivation. |
 | W4-I | `MERGED` | W4-H | `94d42987`; AI/spawning/ground items/chat + component 17. |
-| W4-J | `IN_PROGRESS` | W4-I | `feat/w4-jkl-domains-harness`; party/trade/snapshots/harness. |
-| W4-K | `IN_PROGRESS` | W4-J | Same lane; character snapshot extraction. |
-| W4-L | `IN_PROGRESS` | W4-K | Same lane; deterministic harness. |
+| W4-J | `MERGED` | W4-I | `5e17fb25`; zone-scoped party/trade with reservations and recycling. |
+| W4-K | `MERGED` | W4-J | Character snapshot extraction with cadence/ZoneId/diagnostics. |
+| W4-L | `READY` | W4-K | Deterministic harness/replay; own lane. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
