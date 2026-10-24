@@ -58,8 +58,8 @@
 | W4-E | `MERGED` | W4-D | `2356595b`; system graph/scheduler + journal abort/watermark. |
 | W4-F | `MERGED` | W4-E | `bbd1b956`; typed buffers, structural commands, scheduler boundary. |
 | W4-G | `MERGED` | W4-F | `2b493432`; movement/combat/vitals/leveling/death. |
-| W4-H | `IN_PROGRESS` | W4-G | `feat/w4-h-inventory-shops`; inventory/equipment/hotbar/shops. |
-| W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
+| W4-H | `MERGED` | W4-G | `d837c684`; inventory/equipment/hotbar/shops with ADR-045 derivation. |
+| W4-I | `IN_PROGRESS` | W4-H | `feat/w4-i-ai-spawning-chat`; AI/spawning/ground items/chat. |
 | W4-J | `BLOCKED` | W4-H, W4-I | Party/trade/presence/handoff. |
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
 | W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |

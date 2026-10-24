@@ -600,10 +600,11 @@ several makes every buy/sell reject with `InvalidState`. This rule must be
 validated by the content compiler (W2-D follow-up); it cannot be left as an XML
 remark only.
 
-`ShopRules` is reserved and identity-valued: `ShopItem` already carries authored
-buy/sell prices, so applying the per-mille multipliers would double-scale them.
-Non-default `ShopRules` values are a content validation error until a package
-deliberately changes the pricing model.
+`ShopRules` is reserved: `ShopItem` already carries authored buy/sell prices, so
+applying the per-mille multipliers would double-scale them. The accepted values
+are `GameRules.Default.Shops` (buy 1000, sell 500); any other value is a content
+validation error until a package deliberately changes the pricing model. Phrase
+the rule against the default, not against "identity" (sell is not 1000).
 
 ## ADR-047 — Timed potion effects are unsupported until the effect domain lands
 
