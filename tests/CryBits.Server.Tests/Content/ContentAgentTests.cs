@@ -128,9 +128,12 @@ public sealed class ContentAgentTests
         await agent.StartAsync(TestContext.Current.CancellationToken);
 
         // The service reports revision B but serves bytes that do not match the recorded digest.
+        // Descriptor and payload are installed in one atomic step, otherwise a poll between the two
+        // setters can legitimately activate the matching pair and invalidate the assertions below.
         var (otherBytes, _) = ContentAgentTestKit.Bundle(9);
-        var recorded = ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionB, seed: 3);
-        source.SetBundle(otherBytes);
+        var (_, recordedHash) = ContentAgentTestKit.Bundle(3);
+        var recorded = new LiveContentDescriptor(ContentAgentTestKit.RevisionB, recordedHash);
+        source.SetLive(recorded, otherBytes);
         source.Push(new LiveContentChange(recorded.Revision, AffectsLive: true));
 
         await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.IsDegraded);
