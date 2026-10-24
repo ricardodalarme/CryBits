@@ -70,8 +70,11 @@ internal static class AiTestKit
 
     /// <summary>Creates a content snapshot with one eight-by-eight map and the four behaviours.</summary>
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
+    /// <param name="placements">The authored NPC placements, or <see langword="null"/> for none.</param>
     /// <returns>The pinned content snapshot.</returns>
-    internal static ContentSnapshot NewContent(Func<TilePosition, bool>? blocked = null)
+    internal static ContentSnapshot NewContent(
+        Func<TilePosition, bool>? blocked = null,
+        ImmutableArray<NpcPlacement>? placements = null)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -114,7 +117,7 @@ internal static class AiTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked),
+            NewMapCatalog(blocked, placements),
             AssetCatalog.Empty,
             rules,
             LocalizationSet.Empty);
@@ -137,8 +140,11 @@ internal static class AiTestKit
 
     /// <summary>Creates a single-chunk map catalog over an eight-by-eight map.</summary>
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
+    /// <param name="placements">The authored NPC placements, or <see langword="null"/> for none.</param>
     /// <returns>The map catalog.</returns>
-    internal static MapCatalog NewMapCatalog(Func<TilePosition, bool>? blocked = null)
+    internal static MapCatalog NewMapCatalog(
+        Func<TilePosition, bool>? blocked = null,
+        ImmutableArray<NpcPlacement>? placements = null)
     {
         var bounds = new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -174,6 +180,7 @@ internal static class AiTestKit
             Environment = MapEnvironment.Default,
             AssetPalette = [CoreSystemTestKit.Asset],
             Chunks = new ChunkIndex([new ChunkEntry(coordinate, chunk.Hash)]),
+            Npcs = placements ?? [],
             Revision = 1,
         };
 
@@ -198,6 +205,7 @@ internal static class AiTestKit
         world.Components.Register<SpawnComponent>(ComponentId.Spawn);
         world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
+        world.Components.Register<EquipmentState>(ComponentId.Equipment);
         return world;
     }
 
@@ -214,17 +222,21 @@ internal static class AiTestKit
         new(MovementKernel.TileCenter(tile), tile, Direction.Down, MovementMode.Walk, speed, Moving: false);
 
     /// <summary>Adds an idle player to the world and indexes it.</summary>
-    internal static EntityHandle AddPlayer(AiZone zone, int key, TilePosition tile, int hp = 100)
+    internal static EntityHandle AddPlayer(AiZone zone, int key, TilePosition tile, int hp = 100) =>
+        AddPlayer(zone.World, zone.Spatial, key, tile, hp);
+
+    /// <summary>Adds an idle player to a world and indexes it.</summary>
+    internal static EntityHandle AddPlayer(World world, ZoneSpatialIndex spatial, int key, TilePosition tile, int hp = 100)
     {
-        var handle = zone.World.Create(Key(key));
+        var handle = world.Create(Key(key));
         var position = new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
 
-        zone.World.Add(handle, position);
-        zone.World.Add(handle, IdleMovement(tile, 1024));
-        zone.World.Add(handle, new VitalsComponent(hp, 0, 100, 0));
-        zone.World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), HeroClass, 0));
-        zone.World.Add(handle, new Combat(EntityHandle.None, 0, 1));
-        zone.Spatial.Add(handle, position, collidable: true);
+        world.Add(handle, position);
+        world.Add(handle, IdleMovement(tile, 1024));
+        world.Add(handle, new VitalsComponent(hp, 0, 100, 0));
+        world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), HeroClass, 0));
+        world.Add(handle, new Combat(EntityHandle.None, 0, 1));
+        spatial.Add(handle, position, collidable: true);
         return handle;
     }
 
@@ -234,20 +246,30 @@ internal static class AiTestKit
         int key,
         TilePosition tile,
         ContentId<NpcDefinition> definition,
+        int hp = 20) =>
+        AddNpc(zone.World, zone.Spatial, key, tile, definition, hp);
+
+    /// <summary>Adds an NPC to a world and indexes it.</summary>
+    internal static EntityHandle AddNpc(
+        World world,
+        ZoneSpatialIndex spatial,
+        int key,
+        TilePosition tile,
+        ContentId<NpcDefinition> definition,
         int hp = 20)
     {
-        var handle = zone.World.Create(Key(key));
+        var handle = world.Create(Key(key));
         var position = new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
 
-        zone.World.Add(handle, position);
-        zone.World.Add(handle, IdleMovement(tile, 64));
-        zone.World.Add(handle, new VitalsComponent(hp, 0, 20, 0));
-        zone.World.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
-        zone.World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
-        zone.World.Add(handle, new Combat(EntityHandle.None, 0, 1));
-        zone.World.Add(handle, PathFollow.Empty);
-        zone.World.Add(handle, new SpawnComponent(definition, tile, 2, 0));
-        zone.Spatial.Add(handle, position, collidable: true);
+        world.Add(handle, position);
+        world.Add(handle, IdleMovement(tile, 64));
+        world.Add(handle, new VitalsComponent(hp, 0, 20, 0));
+        world.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
+        world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
+        world.Add(handle, new Combat(EntityHandle.None, 0, 1));
+        world.Add(handle, PathFollow.Empty);
+        world.Add(handle, new SpawnComponent(definition, tile, 2, 0));
+        spatial.Add(handle, position, collidable: true);
         return handle;
     }
 }
