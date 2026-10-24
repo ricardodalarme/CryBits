@@ -289,8 +289,7 @@ public sealed class ArchitectureRules
 
     [Fact]
     public void Input_DoesNotReferenceClientRuntimeOrSimulation()
-    {
-        var root = FindRepositoryRoot();
+    {        var root = FindRepositoryRoot();
         string project = Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj");
         var failures = new List<string>();
 
@@ -308,6 +307,121 @@ public sealed class ArchitectureRules
         {
             var text = File.ReadAllText(file);
             foreach (var token in forbiddenTokens)
+            {
+                if (text.Contains(token, StringComparison.Ordinal))
+                {
+                    failures.Add($"{Path.GetRelativePath(root, file)}: forbidden layer token '{token}'.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void UiCore_IsToolkitFreeAndBackendFree()
+    {
+        // CryBits.UI is the typed HUD/theme model: layout and binding must be testable headless, so it may
+        // not depend on Avalonia, MonoGame, Skia, SFML, or a legacy stack.
+        var root = FindRepositoryRoot();
+        string project = Path.Combine(root, "src", "CryBits.UI", "CryBits.UI.csproj");
+        string[] forbiddenPackages = ["Avalonia", "MonoGame", "SkiaSharp", "SFML", "Iguina"];
+        string[] forbiddenTokens =
+        [
+            "using Avalonia",
+            "using Microsoft.Xna",
+            "using SkiaSharp",
+            "using SFML",
+            "using Iguina",
+        ];
+        var failures = new List<string>();
+
+        foreach (string package in PackageReferences(project))
+        {
+            if (forbiddenPackages.Any(forbidden =>
+                package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
+            {
+                failures.Add($"{Path.GetFileName(project)}: must not reference the package {package}.");
+            }
+        }
+
+        foreach (string reference in ProjectReferences(project))
+        {
+            string name = Path.GetFileNameWithoutExtension(reference);
+            if (name is not ("CryBits.Core" or "CryBits.Content"))
+            {
+                failures.Add($"{Path.GetFileName(project)}: must not reference {name}; only Core and Content are allowed.");
+            }
+        }
+
+        foreach (string file in SourceFiles(project))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string token in forbiddenTokens)
+            {
+                if (text.Contains(token, StringComparison.Ordinal))
+                {
+                    failures.Add($"{Path.GetRelativePath(root, file)}: forbidden toolkit token '{token}'.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void ClientUi_DoesNotReferenceServerProtocolSimulationPersistenceOrABackend()
+    {
+        var root = FindRepositoryRoot();
+        string project = Path.Combine(root, "src", "CryBits.Client.UI", "CryBits.Client.UI.csproj");
+        string[] forbiddenReferences =
+        [
+            "CryBits.Server",
+            "CryBits.Protocol",
+            "CryBits.Net",
+            "CryBits.Simulation",
+            "CryBits.Persistence",
+            "CryBits.Content.Format",
+            "CryBits.Rendering",
+        ];
+        string[] forbiddenPackages = ["MonoGame", "SkiaSharp", "SFML", "Iguina"];
+        string[] forbiddenTokens =
+        [
+            "using Microsoft.Xna",
+            "using SkiaSharp",
+            "using SFML",
+            "using Iguina",
+            "using CryBits.Protocol",
+            "using CryBits.Simulation",
+            "using CryBits.Server",
+            "using CryBits.Persistence",
+            "using CryBits.Rendering",
+        ];
+        var failures = new List<string>();
+
+        foreach (string reference in ProjectReferences(project))
+        {
+            string name = Path.GetFileNameWithoutExtension(reference);
+            if (forbiddenReferences.Any(forbidden =>
+                name.StartsWith(forbidden, StringComparison.Ordinal)))
+            {
+                failures.Add($"{Path.GetFileName(project)}: must not reference {name}.");
+            }
+        }
+
+        foreach (string package in PackageReferences(project))
+        {
+            if (forbiddenPackages.Any(forbidden =>
+                package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
+            {
+                failures.Add($"{Path.GetFileName(project)}: must not reference the package {package}.");
+            }
+        }
+
+        foreach (string file in SourceFiles(project))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string token in forbiddenTokens)
             {
                 if (text.Contains(token, StringComparison.Ordinal))
                 {
