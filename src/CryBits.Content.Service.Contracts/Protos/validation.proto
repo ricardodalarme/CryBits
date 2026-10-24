@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package content.v1;
+
+import "common.proto";
+
+option csharp_namespace = "CryBits.Content.Service.Contracts";
+
+message ValidateDraftRequest {
+  string workspace_id = 1;
+}
+
+message GetReportRequest {
+  string revision = 1;
+}
+
+message ValidationReportReply {
+  ValidationReport report = 1;
+}
+
+// Explicit validation queries. Publishing also validates; this service is for editors that want a
+// report without publishing.
+service Validation {
+  rpc ValidateDraft(ValidateDraftRequest) returns (ValidationReportReply);
+  rpc GetReport(GetReportRequest) returns (ValidationReportReply);
+}

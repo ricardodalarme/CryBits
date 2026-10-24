@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package content.v1;
+
+import "common.proto";
+
+option csharp_namespace = "CryBits.Content.Service.Contracts";
+
+// A workspace is one editable draft opened against a published base revision.
+message Workspace {
+  string workspace_id = 1;
+  string base_revision = 2;
+  string draft_revision = 3;
+  bool has_changes = 4;
+  repeated string dirty_documents = 5;
+  repeated string asset_hashes = 6;
+}
+
+message OpenWorkspaceRequest {
+  // The published revision the draft opens against. Empty opens against the live revision.
+  string base_revision = 1;
+}
+
+message GetWorkspaceRequest {
+  string workspace_id = 1;
+}
+
+message WorkspaceRequest {
+  string workspace_id = 1;
+}
+
+// One typed workspace edit. `kind` names the edit record and `payload_json` is its canonical
+// serialized payload. Editors that already hold a ContentWorkspace serialize through the client.
+message WorkspaceEditMessage {
+  string kind = 1;
+  string payload_json = 2;
+}
+
+message SaveDraftRequest {
+  string workspace_id = 1;
+  // The base revision the client believes it edited. A mismatch is a conflict.
+  string base_revision = 2;
+  repeated WorkspaceEditMessage edits = 3;
+  repeated string asset_hashes = 4;
+}
+
+message SaveDraftReply {
+  Workspace workspace = 1;
+}
+
+message DocumentChangeMessage {
+  string path = 1;
+  // "added", "removed", "modified", or "unchanged".
+  string kind = 2;
+  string before_hash = 3;
+  string after_hash = 4;
+}
+
+message WorkspaceDiffReply {
+  repeated DocumentChangeMessage changes = 1;
+  bool has_conflicts = 2;
+}
+
+message ValidateWorkspaceReply {
+  ValidationReport report = 1;
+}
+
+// Editor and tooling traffic for drafts. No gameplay message crosses this service.
+service Workspaces {
+  rpc Open(OpenWorkspaceRequest) returns (Workspace);
+  rpc Get(GetWorkspaceRequest) returns (Workspace);
+  rpc SaveDraft(SaveDraftRequest) returns (SaveDraftReply);
+  rpc Diff(WorkspaceRequest) returns (WorkspaceDiffReply);
+  rpc Validate(WorkspaceRequest) returns (ValidateWorkspaceReply);
+}
