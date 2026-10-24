@@ -301,6 +301,11 @@ public sealed class ContentAgentCompositionTests
 
         public ZoneState? FindZone(ZoneId zone) => null;
 
+        public ZoneState CreateZone(ZoneId zone, ulong worldSeed = 0) =>
+            throw new NotSupportedException("The readiness fake simulates no zone.");
+
+        public ZoneState AdoptZone(ZoneState zone) => zone;
+
         public bool IsZoneReady(ZoneId zone) => IsContentReady;
 
         public ValueTask StopAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;

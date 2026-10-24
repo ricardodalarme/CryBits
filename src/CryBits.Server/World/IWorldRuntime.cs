@@ -25,6 +25,31 @@ public interface IWorldRuntime
     /// <returns>The zone, or <see langword="null"/> when it is not simulated.</returns>
     ZoneState? FindZone(ZoneId zone);
 
+    /// <summary>Creates a zone from the live content snapshot, or returns the existing one.</summary>
+    /// <param name="zone">The zone identity.</param>
+    /// <param name="worldSeed">The zone's stable world seed; zero is the neutral test value.</param>
+    /// <returns>The zone this runtime owns.</returns>
+    /// <exception cref="InvalidOperationException">Content is not ready.</exception>
+    /// <exception cref="ArgumentException">The zone identity is empty.</exception>
+    /// <remarks>
+    /// The tick host creates every zone through this seam, so the entry gate, the zone registry, and the
+    /// interest manager all see the same instance. A host that created a <see cref="ZoneState"/> itself would
+    /// produce a zone no session can enter.
+    /// </remarks>
+    ZoneState CreateZone(ZoneId zone, ulong worldSeed = 0);
+
+    /// <summary>Adopts a zone the composition built, so the entry gate and the tick see one instance.</summary>
+    /// <param name="zone">The fully built zone, including its component registry and content.</param>
+    /// <returns>The zone this runtime owns; the same instance on a repeated call.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Another zone with the same identity is already adopted.</exception>
+    /// <remarks>
+    /// A gameplay layout builds its zones itself because a zone's world must register the components its
+    /// systems and the replication projection read. Adopting keeps ownership inside this runtime without
+    /// forcing the layout to depend on it.
+    /// </remarks>
+    ZoneState AdoptZone(ZoneState zone);
+
     /// <summary>Returns whether a zone is ready to accept characters.</summary>
     /// <param name="zone">The zone identity.</param>
     /// <returns><see langword="true"/> when content is loaded and the zone exists.</returns>

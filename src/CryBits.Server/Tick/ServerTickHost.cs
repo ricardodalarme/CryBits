@@ -1,0 +1,837 @@
+using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Net.Abstractions;
+using CryBits.Protocol.Messages;
+using CryBits.Protocol.Snapshots;
+using CryBits.Server.Characters;
+using CryBits.Server.Ingress;
+using CryBits.Server.Interest;
+using CryBits.Server.Observability;
+using CryBits.Server.Options;
+using CryBits.Server.Persistence;
+using CryBits.Server.Replication;
+using CryBits.Server.Sessions;
+using CryBits.Server.Snapshots;
+using CryBits.Server.World;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace CryBits.Server.Ticking;
+
+/// <summary>
+/// The composed authoritative tick: ingress, zones, replication, global domain, persistence, and health.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The host is the only component that starts and stops the tick loop, and it owns the tick-thread state
+/// that must be built once per server: the per-zone <see cref="SnapshotBuilder"/>s, the
+/// <see cref="InterestManager"/> observers, the per-observer senders and emitters, and the character
+/// bindings of the persistence boundary.
+/// </para>
+/// <para>
+/// <b>Lifecycle.</b> <see cref="StartAsync"/> starts only the driver loop. Zones cannot be created before
+/// a live content snapshot exists, so <see cref="Execute"/> builds them on the first tick that has one,
+/// registers each in the interest manager, and creates its builder. <see cref="StopAsync"/> stops the loop;
+/// <see cref="ReleaseSessionsAsync"/> then retires every observer, builder ledger, and character binding
+/// after the sessions drained. <see cref="FlushPersistenceAsync"/> is the only step that awaits storage.
+/// </para>
+/// <para>
+/// <b>Session lifecycle.</b> A session is observed from the first tick it is <see cref="SessionState.Active"/>
+/// with a character in a simulated zone: the observer is registered, the character is bound to the
+/// persistence record it loaded, and the local player handle is resolved from the zone each tick. A session
+/// that closed, is draining, or vanished from the session manager is released on the next tick: the
+/// observer is unregistered (retiring its aliases), the builder ledger is released on <b>every</b> zone,
+/// and the character is unbound. No snapshot can be built for a released session.
+/// </para>
+/// <para>
+/// <b>Flow control.</b> Every built snapshot's <see cref="SnapshotFlowHint"/> is applied to the interest
+/// manager: a slow client is marked slow and gets the reduced radius the policy suggests. The tick never
+/// waits for a client, never queues a backlog, and never defers a despawn — a deferred spawn is retried
+/// from the interest layer's pending set on a later tick.
+/// </para>
+/// <para>
+/// <b>Health.</b> Tick faults are not read as "not running" (ADR-055): the host reports them through
+/// <see cref="FaultedTickCount"/> and the host health policy degrades on them. The loop keeps ticking, so
+/// other zones and the durable path continue.
+/// </para>
+/// </remarks>
+public sealed class ServerTickHost :
+    IServerTickHost,
+    ITickHealth,
+    ITickStep,
+    IReplicationTickStep,
+    IZoneTickSource,
+    IKeyframeRequestSink,
+    ICommandRejectionSink,
+    IAsyncDisposable
+{
+    private readonly ISessionManager _sessions;
+    private readonly IWorldRuntime _world;
+    private readonly IContentReadiness _content;
+    private readonly IServerZoneLayout _layout;
+    private readonly InterestManager _interest;
+    private readonly TickCharacterPersistence _persistence;
+    private readonly ServerMetrics _metrics;
+    private readonly ServerOptions _options;
+    private readonly int _aliasCapacity;
+    private readonly SnapshotClientFlowPolicy _flowPolicy;
+    private readonly ILogger<ServerTickHost> _logger;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ServerIngress _ingress;
+    private readonly ServerTickPipeline _pipeline;
+    private readonly ServerTickDriver _driver;
+    private readonly ZoneActorIndex _actors = new();
+    private readonly Dictionary<SessionId, ServerObserverReplication> _observers = [];
+    private readonly Dictionary<ZoneId, SnapshotBuilder> _builders = [];
+    private readonly Dictionary<SessionId, byte[]> _keyframeRequests = [];
+    private readonly List<SessionId> _releaseScratch = [];
+    private readonly List<SessionActor> _sessionScratch = [];
+    private readonly List<EntityHandle> _visibleScratch = [];
+    private SessionActor[] _tickSessions = [];
+    private int _tickSessionCount;
+
+    private ZoneTickRegistry _zones = new([]);
+    private bool _zonesBuilt;
+    private int _started;
+    private int _running;
+    private CancellationTokenSource? _lifetime;
+    private Task? _loop;
+
+    /// <summary>Creates the composed tick host.</summary>
+    /// <param name="sessions">The live session registry.</param>
+    /// <param name="world">The zone runtime; zones are created through it so the entry gate sees them.</param>
+    /// <param name="content">The live content source a zone is created against.</param>
+    /// <param name="layout">The zones to create and the systems each one schedules.</param>
+    /// <param name="interest">The tick-thread interest manager.</param>
+    /// <param name="commands">The ordered command queue the session actors write to.</param>
+    /// <param name="decoder">The bound gameplay command decoder.</param>
+    /// <param name="persistence">The character persistence boundary.</param>
+    /// <param name="snapshots">The replication baseline seam.</param>
+    /// <param name="clock">The monotonic clock the driver reads.</param>
+    /// <param name="metrics">The server metrics recorder.</param>
+    /// <param name="options">The server options: rate, interest radius, and shutdown budget.</param>
+    /// <param name="loggerFactory">The logger factory.</param>
+    /// <param name="global">The cross-zone domain step, or <see langword="null"/> for none.</param>
+    /// <param name="ingressOptions">The ingress bounds, or <see langword="null"/> for the defaults.</param>
+    /// <param name="flowPolicy">The client-flow policy, or <see langword="null"/> for the default.</param>
+    /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
+    public ServerTickHost(
+        ISessionManager sessions,
+        IWorldRuntime world,
+        IContentReadiness content,
+        IServerZoneLayout layout,
+        InterestManager interest,
+        ISessionCommandSource commands,
+        ICommandMessageDecoder decoder,
+        TickCharacterPersistence persistence,
+        ISnapshotService snapshots,
+        IMonotonicClock clock,
+        ServerMetrics metrics,
+        IOptions<ServerOptions> options,
+        ILoggerFactory loggerFactory,
+        IGlobalDomainStep? global = null,
+        ServerIngressOptions? ingressOptions = null,
+        SnapshotClientFlowPolicy? flowPolicy = null)
+    {
+        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
+        _world = world ?? throw new ArgumentNullException(nameof(world));
+        _content = content ?? throw new ArgumentNullException(nameof(content));
+        _layout = layout ?? throw new ArgumentNullException(nameof(layout));
+        _interest = interest ?? throw new ArgumentNullException(nameof(interest));
+        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
+        _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
+        _logger = loggerFactory.CreateLogger<ServerTickHost>();
+
+        var rate = _options.CreateTickRate();
+        _aliasCapacity = InterestManager.DefaultAliasCapacity;
+        _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
+
+        _ingress = new ServerIngress(
+            commands,
+            sessions,
+            this,
+            decoder,
+            this,
+            rate,
+            ingressOptions,
+            logger: loggerFactory.CreateLogger<ServerIngress>(),
+            keyframes: this);
+
+        _pipeline = new ServerTickPipeline(
+            _ingress,
+            this,
+            global ?? NoGlobalDomainStep.Instance,
+            snapshots,
+            content,
+            persistence,
+            rate,
+            loggerFactory.CreateLogger<ServerTickPipeline>(),
+            this);
+
+        _driver = new ServerTickDriver(
+            this,
+            rate,
+            clock,
+            logger: loggerFactory.CreateLogger<ServerTickDriver>());
+    }
+
+    /// <inheritdoc />
+    public bool IsRunning => Volatile.Read(ref _running) != 0;
+
+    /// <inheritdoc />
+    public Tick LastTick => _driver.LastTick;
+
+    /// <inheritdoc />
+    public long FaultedTickCount => _driver.FaultedTickCount;
+
+    /// <summary>The number of observers the tick currently replicates.</summary>
+    public int ObserverCount => _observers.Count;
+
+    /// <summary>The interest manager the tick and the command decoder share.</summary>
+    public InterestManager Interest => _interest;
+
+    /// <summary>The number of zones the host created, or zero before live content existed.</summary>
+    public int ZoneCount => _zones.Zones.Count;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ZoneTickPlan> Zones => _zones.Zones;
+
+    /// <inheritdoc />
+    public bool HasFaulted => _driver.HasFaulted;
+
+    /// <inheritdoc />
+    public bool TryGet(ZoneId zone, out ZoneTickPlan plan) => _zones.TryGet(zone, out plan);
+
+    /// <summary>Returns the per-observer event emitter of a session.</summary>
+    /// <param name="session">The session identity.</param>
+    /// <param name="emitter">The emitter when the session is replicated.</param>
+    /// <returns><see langword="true"/> when the session has an observer.</returns>
+    public bool TryGetEmitter(SessionId session, out GameplayEventEmitter emitter)
+    {
+        if (_observers.TryGetValue(session, out var entry))
+        {
+            emitter = entry.Emitter;
+            return true;
+        }
+
+        emitter = null!;
+        return false;
+    }
+
+    /// <summary>Returns the snapshot builder of a zone.</summary>
+    /// <param name="zone">The zone identity.</param>
+    /// <param name="builder">The zone's builder when it exists.</param>
+    /// <returns><see langword="true"/> when the zone was created.</returns>
+    public bool TryGetBuilder(ZoneId zone, out SnapshotBuilder builder) => _builders.TryGetValue(zone, out builder!);
+
+    /// <summary>Starts the authoritative tick loop.</summary>
+    /// <param name="cancellationToken">Cancels startup.</param>
+    /// <returns>A task that completes when the loop is running.</returns>
+    /// <remarks>
+    /// Starting the host never binds a socket and never creates a zone: a host that composes the graph and
+    /// resolves it must not touch the network or the world. The first tick builds the zones once content is
+    /// live.
+    /// </remarks>
+    public Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (Interlocked.Exchange(ref _started, 1) != 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        _lifetime = new CancellationTokenSource();
+        Volatile.Write(ref _running, 1);
+        _loop = _driver.RunAsync(_lifetime.Token);
+
+        _logger.LogInformation(
+            "The authoritative tick started at {Rate} Hz over {ZoneCount} configured zone(s).",
+            _options.TickRate,
+            _layout.Zones.Count);
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Stops the authoritative tick loop.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the loop.</param>
+    /// <returns>A task that completes when the loop has stopped.</returns>
+    /// <remarks>
+    /// Stopping the loop does not release the observers: the sessions still have to drain first. The runtime
+    /// calls <see cref="ReleaseSessionsAsync"/> after the session drain and before the persistence flush.
+    /// </remarks>
+    public async Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        if (Interlocked.Exchange(ref _started, 0) == 0)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _running, 0);
+        _lifetime?.Cancel();
+
+        var loop = _loop;
+        _loop = null;
+        if (loop is not null)
+        {
+            // Cancellation is the requested stop; a faulted loop was already recorded by the driver.
+            await loop.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        _lifetime?.Dispose();
+        _lifetime = null;
+    }
+
+    /// <summary>Releases every observer, builder ledger, and character binding.</summary>
+    /// <param name="cancellationToken">Cancels the release.</param>
+    /// <returns>A task that completes when every session is released.</returns>
+    /// <remarks>
+    /// Called after the session drain so a released session can never be snapshotted, and idempotent so a
+    /// second shutdown step does not throw. The per-zone builders keep their own state for the next session;
+    /// only the per-session ledgers are released.
+    /// </remarks>
+    public ValueTask ReleaseSessionsAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (_observers.Count > 0)
+        {
+            _releaseScratch.Clear();
+            foreach (var session in _observers.Keys)
+            {
+                _releaseScratch.Add(session);
+            }
+
+            for (var index = 0; index < _releaseScratch.Count; index++)
+            {
+                ReleaseObserver(_releaseScratch[index]);
+            }
+
+            _releaseScratch.Clear();
+        }
+
+        // A request for a session that never registered an observer still has to be dropped.
+        _keyframeRequests.Clear();
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Flushes the character persistence boundary.</summary>
+    /// <param name="timeout">The flush deadline.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns><see langword="true"/> when every pending snapshot was written.</returns>
+    /// <remarks>This is the only step that awaits storage, and it runs on the host thread, never on the tick.</remarks>
+    public Task<bool> FlushPersistenceAsync(TimeSpan timeout, CancellationToken cancellationToken = default) =>
+        _persistence.FlushAsync(timeout, cancellationToken);
+
+    /// <inheritdoc />
+    public TickResult Execute(Tick tick)
+    {
+        EnsureZones();
+        PruneClosedSessions();
+        SnapshotTickSessions();
+
+        var result = _pipeline.Execute(tick);
+
+        _metrics.CommandsAccepted(result.CommandsAccepted);
+        _metrics.CommandsRejected(result.CommandsRejected);
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public void Replicate(ZoneTickPlan plan, Tick tick)
+    {
+        if (!_builders.TryGetValue(plan.Zone.Id, out var builder))
+        {
+            return;
+        }
+
+        _actors.BeginTick(tick);
+        var count = SnapshotZoneSessions(plan.Zone.Id);
+
+        for (var index = 0; index < count; index++)
+        {
+            ReplicateObserver(builder, plan, _sessionScratch[index], tick);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Request(SessionId session, ReadOnlyMemory<byte> payload)
+    {
+        // Latest request wins: a client only ever needs the newest keyframe, and a queue would let a peer
+        // grow server memory one control frame at a time.
+        _keyframeRequests[session] = payload.ToArray();
+        _metrics.KeyframeRequested();
+    }
+
+    /// <inheritdoc />
+    public void Reject(in CryBits.Simulation.Contracts.Events.CommandRejectedEvent rejection)
+    {
+        if (!TryFindSession(rejection.Actor, out var session)
+            || !_observers.TryGetValue(session, out var entry))
+        {
+            // A rejection for a session that is not replicated (or names no actor) has nowhere to go; the
+            // ingress metrics and the log already recorded it.
+            return;
+        }
+
+        var send = entry.Emitter.EmitAsync(rejection);
+        if (!send.IsCompletedSuccessfully)
+        {
+            _ = ObserveAsync(send.AsTask(), entry.Session);
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        await ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+        _keyframeRequests.Clear();
+        _builders.Clear();
+    }
+
+    /// <summary>Builds the zones once live content exists.</summary>
+    /// <remarks>
+    /// A zone pins the content revision it was created with and captures the live one at each
+    /// <c>BeginTick</c>, so a revision that lands later changes the next tick instead of the running one.
+    /// The registry sorts the plans by identity, which is what makes the tick order host-independent.
+    /// </remarks>
+    private void EnsureZones()
+    {
+        if (_zonesBuilt)
+        {
+            return;
+        }
+
+        var definitions = _layout.Zones;
+        if (definitions.Count == 0 || !_content.IsContentReady)
+        {
+            return;
+        }
+
+        var content = _content.Snapshot
+            ?? throw new InvalidOperationException("Content reports itself ready but no snapshot is published.");
+
+        var plans = new List<ZoneTickPlan>(definitions.Count);
+
+        for (var index = 0; index < definitions.Count; index++)
+        {
+            var definition = definitions[index];
+
+            if (definition.Zone.IsEmpty)
+            {
+                throw new InvalidOperationException("A composed zone definition must name a zone identity.");
+            }
+
+            var zone = definition.Factory is { } factory
+                ? _world.AdoptZone(factory(content))
+                : _world.CreateZone(definition.Zone, definition.WorldSeed);
+            var plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
+
+            plans.Add(plan);
+            _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
+            _interest.RegisterZone(zone);
+        }
+
+        _zones = new ZoneTickRegistry(plans);
+        _zonesBuilt = true;
+
+        _logger.LogInformation(
+            "Created {ZoneCount} zone(s) against content revision {Revision}.",
+            _zones.Zones.Count,
+            content.Revision.Value);
+    }
+
+    /// <summary>Releases every observer whose session is gone or no longer simulates.</summary>
+    private void PruneClosedSessions()
+    {
+        if (_observers.Count == 0)
+        {
+            return;
+        }
+
+        _releaseScratch.Clear();
+
+        foreach (var session in _observers.Keys)
+        {
+            if (!_sessions.TryGet(session, out var actor)
+                || actor.HasDisconnected
+                || actor.State is SessionState.Draining or SessionState.Closed)
+            {
+                _releaseScratch.Add(session);
+            }
+        }
+
+        for (var index = 0; index < _releaseScratch.Count; index++)
+        {
+            ReleaseObserver(_releaseScratch[index]);
+        }
+
+        _releaseScratch.Clear();
+    }
+
+    /// <summary>Replicates one observer of one zone.</summary>
+    private void ReplicateObserver(SnapshotBuilder builder, ZoneTickPlan plan, SessionActor actor, Tick tick)
+    {
+        if (actor.State != SessionState.Active || actor.HasDisconnected)
+        {
+            return;
+        }
+
+        var character = actor.Character;
+        if (character is null)
+        {
+            return;
+        }
+
+        if (actor.Observer.Zone != plan.Zone.Id)
+        {
+            // The session observes another zone; this zone must not encode it.
+            return;
+        }
+
+        if (!_actors.TryResolve(plan.Zone, tick, character.Key, out var handle)
+            || !plan.Zone.World.Entities.IsAlive(handle)
+            || !plan.Zone.World.Has<Position>(handle))
+        {
+            // The character is not spawned in this zone yet: it enters replication on a later tick.
+            return;
+        }
+
+        if (!_observers.TryGetValue(actor.Id, out var entry))
+        {
+            if (!TryRegisterObserver(plan.Zone, actor, character, handle))
+            {
+                return;
+            }
+
+            entry = _observers[actor.Id];
+        }
+        else if (entry.Zone != plan.Zone.Id)
+        {
+            // A zone change releases every alias and ledger of the previous zone; the interest reset marks
+            // the next snapshot as a keyframe.
+            ReleaseBuilders(actor.Id);
+            entry.Zone = plan.Zone.Id;
+            entry.LocalPlayer = handle;
+        }
+
+        if (entry.LocalPlayer != handle)
+        {
+            entry.LocalPlayer = handle;
+            _interest.SetLocalPlayer(actor.Id, handle);
+        }
+
+        var position = plan.Zone.World.Read<Position>(handle);
+
+        if (!_interest.TryGetObserver(actor.Id, out var observer))
+        {
+            return;
+        }
+
+        _ = _interest.SyncFrom(actor.Id, actor.Observer, position);
+
+        // Recompute the interest set so entered/left aliases and pending spawns are diffed for this tick.
+        // The query is the only per-tick entry point that assigns or retires an alias.
+        _ = _interest.Query(actor.Id, _visibleScratch);
+
+        if (ServeKeyframe(entry, builder, observer))
+        {
+            return;
+        }
+
+        var result = builder.Build(observer);
+
+        switch (result.Status)
+        {
+            case SnapshotBuildStatus.Skipped:
+                _metrics.SnapshotCoalesced();
+                return;
+
+            case SnapshotBuildStatus.Invariant:
+                _metrics.SnapshotFailed();
+                _logger.LogWarning(
+                    "The snapshot of session {SessionId} in zone {ZoneId} failed with {Error} at tick {Tick}; the tick is kept and the next snapshot retries.",
+                    actor.Id,
+                    plan.Zone.Id,
+                    result.Error.Code,
+                    tick.Value);
+                return;
+        }
+
+        if (result.DeferredCount > 0)
+        {
+            _metrics.SnapshotsDeferred(result.DeferredCount);
+        }
+
+        if (!result.HasPayload)
+        {
+            return;
+        }
+
+        SendSnapshot(entry, result);
+    }
+
+    /// <summary>Answers a pending keyframe request at the observer's current zone.</summary>
+    /// <returns><see langword="true"/> when the request was answered and the regular build must be skipped.</returns>
+    private bool ServeKeyframe(
+        ServerObserverReplication entry,
+        SnapshotBuilder builder,
+        ObserverInterest observer)
+    {
+        if (!_keyframeRequests.Remove(entry.Session, out var payload))
+        {
+            return false;
+        }
+
+        var result = builder.BuildKeyframeResponse(observer, payload);
+
+        if (result.Success)
+        {
+            _metrics.KeyframeServed();
+            var send = entry.Sender.SendKeyframeResponseAsync(result);
+            if (!send.IsCompletedSuccessfully)
+            {
+                _ = ObserveAsync(send.AsTask(), entry.Session);
+            }
+
+            _metrics.SnapshotsSent(1);
+            return true;
+        }
+
+        if (result.ErrorCode == KeyframeResponseErrorCode.ZoneMismatch)
+        {
+            // The request named a zone the session already left. Its zone change already forced a keyframe
+            // in the zone it observes now, so dropping the stale request loses nothing and must never
+            // become a session-fatal protocol error.
+            _metrics.KeyframeDropped();
+            return false;
+        }
+
+        _metrics.KeyframeFailed();
+        var failure = entry.Sender.SendKeyframeResponseAsync(result);
+        if (!failure.IsCompletedSuccessfully)
+        {
+            _ = ObserveAsync(failure.AsTask(), entry.Session);
+        }
+
+        _logger.LogWarning(
+            "The keyframe request of session {SessionId} could not be answered ({ErrorCode}); the session is kept and a structured error is framed.",
+            entry.Session,
+            result.ErrorCode);
+
+        return true;
+    }
+
+    /// <summary>Registers an observer and binds the character it loaded.</summary>
+    private bool TryRegisterObserver(ZoneState zone, SessionActor actor, CharacterSnapshot character, EntityHandle handle)
+    {
+        var transport = actor.Snapshots;
+        if (transport is null)
+        {
+            // The session has no snapshot lane, so replication would have nowhere to send. Skipping is
+            // explicit: a host that composes replication binds the lane in the actor factory.
+            return false;
+        }
+
+        if (actor.Observer.Zone != zone.Id || !zone.World.Has<Position>(handle))
+        {
+            return false;
+        }
+
+        var position = zone.World.Read<Position>(handle);
+        var observer = _interest.RegisterObserver(actor.Id, zone.Id, handle, position, _aliasCapacity);
+
+        // The durable identity is bound before the first projection so a save can never invent one.
+        _persistence.BindCharacter(character.Key, character.Record);
+
+        _observers[actor.Id] = new ServerObserverReplication(
+            actor.Id,
+            zone.Id,
+            character.Key,
+            handle,
+            new SnapshotSender(actor.Frames, transport),
+            new GameplayEventEmitter(actor.Frames, observer));
+
+        return true;
+    }
+
+    /// <summary>Releases every builder ledger of a session.</summary>
+    private void ReleaseBuilders(SessionId session)
+    {
+        // Not just the current zone: a session that changed zone must not leave a ledger (and its known-alias
+        // set) behind in the zone it left.
+        foreach (var builder in _builders.Values)
+        {
+            _ = builder.Release(session);
+        }
+    }
+
+    /// <summary>Retires every tick-side fact of a session.</summary>
+    private void ReleaseObserver(SessionId session)
+    {
+        _keyframeRequests.Remove(session);
+
+        if (_observers.Remove(session, out var entry))
+        {
+            _persistence.UnbindCharacter(entry.CharacterKey);
+        }
+
+        _ = _interest.UnregisterObserver(session);
+        ReleaseBuilders(session);
+    }
+
+    /// <summary>Queues one built snapshot without waiting for the client.</summary>
+    private void SendSnapshot(ServerObserverReplication entry, in SnapshotBuildResult result)
+    {
+        var send = entry.Sender.SendAsync(result);
+
+        _metrics.SnapshotsSent(1);
+
+        if (!send.IsCompletedSuccessfully)
+        {
+            _ = ObserveAsync(send.AsTask(), entry.Session);
+        }
+    }
+
+    /// <summary>Observes a send that did not complete synchronously.</summary>
+    private async Task ObserveAsync(Task task, SessionId session)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // A cancelled send belongs to a closing session.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogDebug(
+                exception,
+                "Queueing outbound traffic for session {SessionId} failed; the next snapshot supersedes it.",
+                session);
+        }
+    }
+
+    /// <summary>Copies the active sessions once per tick, ascending by identity.</summary>
+    /// <remarks>
+    /// The session manager returns a fresh array on every read, so the tick copies it once and every zone
+    /// filters that copy instead of allocating one array per zone.
+    /// </remarks>
+    private void SnapshotTickSessions()
+    {
+        var live = _sessions.Sessions;
+
+        if (_tickSessions.Length < live.Count)
+        {
+            _tickSessions = new SessionActor[Math.Max(live.Count, _tickSessions.Length == 0 ? 16 : _tickSessions.Length * 2)];
+        }
+
+        var count = 0;
+        foreach (var actor in live)
+        {
+            if (actor.State == SessionState.Active
+                && !actor.HasDisconnected
+                && actor.Character is not null
+                && !actor.Observer.Zone.IsEmpty)
+            {
+                _tickSessions[count++] = actor;
+            }
+        }
+
+        Array.Sort(_tickSessions, 0, count, SessionActorOrder.Instance);
+        _tickSessionCount = count;
+    }
+
+    /// <summary>Copies the active sessions that observe one zone into the scratch array.</summary>
+    /// <remarks>
+    /// The session manager is the authority, not the observer registry: a session that just became Active is
+    /// replicated on the same tick its observer is registered, and a session that left the zone is dropped by
+    /// the zone filter before its builder could encode it.
+    /// </remarks>
+    private int SnapshotZoneSessions(ZoneId zone)
+    {
+        _sessionScratch.Clear();
+
+        for (var index = 0; index < _tickSessionCount; index++)
+        {
+            if (_tickSessions[index].Observer.Zone == zone)
+            {
+                _sessionScratch.Add(_tickSessions[index]);
+            }
+        }
+
+        return _sessionScratch.Count;
+    }
+
+    /// <summary>Finds the session that owns an acting entity handle.</summary>
+    /// <param name="actor">The acting handle a rejection fact names.</param>
+    /// <param name="session">The owning session when the handle is observed.</param>
+    /// <returns><see langword="true"/> when an observer owns the handle.</returns>
+    /// <remarks>
+    /// The lookup is a scan of the live observers, which is bounded by the session count and only runs for a
+    /// rejection. It keeps the rejection sink free of a second session index that could drift from the
+    /// observer registry.
+    /// </remarks>
+    private bool TryFindSession(EntityHandle actor, out SessionId session)
+    {
+        if (!actor.IsNone)
+        {
+            SessionId? found = null;
+
+            foreach (var pair in _observers)
+            {
+                if (pair.Value.LocalPlayer != actor)
+                {
+                    continue;
+                }
+
+                if (found is null || pair.Key.Value.CompareTo(found.Value.Value) < 0)
+                {
+                    found = pair.Key;
+                }
+            }
+
+            if (found is { } owner)
+            {
+                session = owner;
+                return true;
+            }
+        }
+
+        session = default;
+        return false;
+    }
+
+    /// <summary>Orders sessions by ascending identity so replication never depends on dictionary order.</summary>
+    private sealed class SessionActorOrder : IComparer<SessionActor>
+    {
+        /// <summary>The shared comparer.</summary>
+        public static SessionActorOrder Instance { get; } = new();
+
+        /// <inheritdoc />
+        public int Compare(SessionActor? x, SessionActor? y)
+        {
+            if (ReferenceEquals(x, y))
+            {
+                return 0;
+            }
+
+            if (x is null)
+            {
+                return -1;
+            }
+
+            return y is null ? 1 : x.Id.Value.CompareTo(y.Id.Value);
+        }
+    }
+}

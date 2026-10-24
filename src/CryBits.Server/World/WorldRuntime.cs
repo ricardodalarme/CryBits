@@ -62,6 +62,31 @@ public sealed class WorldRuntime : IWorldRuntime, IWorldEntryGate
         return _zones.GetOrAdd(zone, id => new ZoneState(id, content, worldSeed));
     }
 
+    /// <summary>Adopts a zone the composition already built.</summary>
+    /// <param name="zone">The built zone.</param>
+    /// <returns>The zone this runtime owns.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Another zone with the same identity is already adopted.</exception>
+    /// <remarks>
+    /// A layout builds its own zone so its world registers the components the systems and the replication
+    /// projection read; this runtime still owns the instance, so the entry gate and the tick agree.
+    /// </remarks>
+    public ZoneState AdoptZone(ZoneState zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        var existing = _zones.GetOrAdd(zone.Id, zone);
+
+        if (!ReferenceEquals(existing, zone))
+        {
+            throw new ArgumentException(
+                $"The zone {zone.Id} is already adopted by another instance.",
+                nameof(zone));
+        }
+
+        return existing;
+    }
+
     /// <inheritdoc />
     public ZoneState? FindZone(ZoneId zone) =>
         !zone.IsEmpty && _zones.TryGetValue(zone, out var state) ? state : null;

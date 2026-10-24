@@ -271,6 +271,11 @@ internal sealed class RecordingWorldRuntime : IWorldRuntime
 
     public Simulation.Zones.ZoneState? FindZone(ZoneId zone) => null;
 
+    public Simulation.Zones.ZoneState CreateZone(ZoneId zone, ulong worldSeed = 0) =>
+        throw new NotSupportedException("The recording world runtime simulates no zone.");
+
+    public Simulation.Zones.ZoneState AdoptZone(Simulation.Zones.ZoneState zone) => zone;
+
     public bool IsZoneReady(ZoneId zone) => true;
 
     public ValueTask StopAsync(CancellationToken cancellationToken = default)
@@ -293,6 +298,8 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public int FailedCount { get; private set; }
 
+    public int FlushCount { get; private set; }
+
     public bool FlushResult { get; set; } = true;
 
     public bool ThrowOnFlush { get; set; }
@@ -303,6 +310,7 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
+        FlushCount++;
         Calls.Add("persistence");
         _order?.Add("persistence");
         if (ThrowOnFlush)
@@ -340,6 +348,123 @@ internal sealed class FakeContentAgent : Content.IContentAgent
         Calls.Add("stop");
         IsReady = false;
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingContentAgent : Content.IContentAgent
+{
+    private readonly List<string> _order;
+
+    public RecordingContentAgent(List<string> order) => _order = order;
+
+    public bool IsReady { get; private set; }
+
+    public ContentRevision LiveRevision => ContentRevision.Empty;
+
+    public Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        _order.Add("content-start");
+        IsReady = true;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        _order.Add("content-stop");
+        IsReady = false;
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class RecordingTickHost : CryBits.Server.Ticking.IServerTickHost
+{
+    private readonly List<string> _order;
+
+    public RecordingTickHost(List<string> order) => _order = order;
+
+    public bool IsRunning { get; private set; }
+
+    public CryBits.Core.Time.Tick LastTick => CryBits.Core.Time.Tick.Zero;
+
+    public long FaultedTickCount { get; set; }
+
+    public int ObserverCount { get; set; }
+
+    public bool Released { get; private set; }
+
+    public int FlushCount { get; private set; }
+
+    public bool FlushResult { get; init; } = true;
+
+    public Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        IsRunning = true;
+        _order.Add("tick-start");
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        IsRunning = false;
+        _order.Add("tick-stop");
+        return Task.CompletedTask;
+    }
+
+    public ValueTask ReleaseSessionsAsync(CancellationToken cancellationToken = default)
+    {
+        Released = true;
+        _order.Add("tick-release");
+        return ValueTask.CompletedTask;
+    }
+
+    public Task<bool> FlushPersistenceAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        FlushCount++;
+        _order.Add("persistence");
+        return Task.FromResult(FlushResult);
+    }
+}
+
+internal sealed class RecordingCommandIngress : ISessionCommandIngress
+{
+    private readonly List<string> _order;
+
+    public RecordingCommandIngress(List<string> order) => _order = order;
+
+    public bool Completed { get; private set; }
+
+    public int Capacity => 0;
+
+    public int Count => 0;
+
+    public IReadOnlyCollection<SessionId> QueuedSessions => [];
+
+    public bool TryEnqueue(in SessionCommand command) => !Completed;
+
+    public int Remove(SessionId sessionId) => 0;
+
+    public bool TryDequeue(out SessionCommand command)
+    {
+        command = default;
+        return false;
+    }
+
+    public bool TryDequeue(SessionId sessionId, out SessionCommand command)
+    {
+        command = default;
+        return false;
+    }
+
+    public ValueTask<SessionCommand?> ReadAsync(CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<SessionCommand?>(null);
+
+    public ValueTask<SessionCommand?> ReadAsync(SessionId sessionId, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<SessionCommand?>(null);
+
+    public void Complete()
+    {
+        Completed = true;
+        _order.Add("ingress-complete");
     }
 }
 

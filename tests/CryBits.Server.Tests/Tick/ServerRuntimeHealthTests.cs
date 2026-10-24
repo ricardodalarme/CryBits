@@ -22,15 +22,20 @@ public sealed class ServerRuntimeHealthTests
     }
 
     [Fact]
-    public void AFaultedTickLoopIsLatchedIntoTheRunningFlag()
+    public void AFaultedTickLoopDegradesTheVerdictWithoutFalsifyingRunning()
     {
-        // The runtime folds the tick latch into IsRunning; this pins the status contract the health policy
-        // relies on, so a world that stopped ticking can never read as running.
-        var status = Status(tickFaults: 1, decoderBound: true) with { IsRunning = false };
+        // ADR-055: a recoverable tick fault is an abort-and-resume event. It degrades the verdict and is
+        // reported through TickFaults, but IsRunning/Accepting describe the listener and session loops and
+        // must not be falsified by a tick fault.
+        var status = Status(tickFaults: 1, decoderBound: true);
+
+        Assert.True(status.IsRunning);
+        Assert.True(status.Accepting);
 
         var verdict = ServerHealthPolicy.Evaluate(status);
 
-        Assert.Equal(ServerHealth.Unhealthy, verdict.Status);
+        Assert.Equal(ServerHealth.Degraded, verdict.Status);
+        Assert.Contains("ticks faulted", verdict.Description, StringComparison.Ordinal);
     }
 
     [Fact]

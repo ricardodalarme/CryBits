@@ -3,12 +3,16 @@ using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Content;
 using CryBits.Server.Ingress;
+using CryBits.Server.Interest;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
+using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -53,6 +57,7 @@ public static class ServerCompositionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IServerClock, MonotonicServerClock>();
+        services.TryAddSingleton<IMonotonicClock, StopwatchMonotonicClock>();
         services.TryAddSingleton<ServerMetrics>();
 
         services.TryAddSingleton<IPersistenceStoreFactory>(provider =>
@@ -62,6 +67,26 @@ public static class ServerCompositionExtensions
             new EfCharacterPersistenceWorker(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value,
                 provider.GetRequiredService<TimeProvider>()));
+
+        // The tick boundary debounces in authoritative ticks and never touches a database. The drain path
+        // goes through the same boundary so played time and priority are decided in one place.
+        services.TryAddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            return new TickCharacterPersistence(
+                provider.GetRequiredService<ICharacterPersistenceWorker>(),
+                options.CreateTickRate(),
+                new TickPersistenceOptions
+                {
+                    Capacity = options.Persistence.SnapshotQueueCapacity,
+                    DebounceSeconds = options.Persistence.SnapshotDebounceSeconds,
+                },
+                provider.GetRequiredService<TimeProvider>());
+        });
+        services.TryAddSingleton<ICharacterSnapshotSink>(provider =>
+            provider.GetRequiredService<TickCharacterPersistence>());
+        services.TryAddSingleton<IPersistenceTickStep>(provider =>
+            provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton<ICharacterSessionPersistence>(provider =>
             new CharacterSessionPersistence(
                 provider.GetRequiredService<ICharacterPersistenceWorker>(),
@@ -147,11 +172,41 @@ public static class ServerCompositionExtensions
                 metrics: provider.GetRequiredService<ServerMetrics>()));
         services.TryAddSingleton<IAdminService, AdminService>();
 
-        // The gameplay command decoder is a W5-H artifact. Until the schema declares command messages the
-        // only decoder is the explicit unbound one; registering it here keeps the seam resolvable and makes
-        // the runtime report that commands are unavailable instead of failing to compose.
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<ICommandMessageDecoder>(UnboundCommandMessageDecoder.Instance));
+        // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
+        // actor from the observer's reverse alias map and enforces the sequenced decode overload. The
+        // unbound placeholder is deliberately not registered, so a host cannot silently keep rejecting
+        // every command while reporting that the channel is bound.
+        services.TryAddSingleton<InterestManager>(static _ => new InterestManager());
+        services.TryAddSingleton<ICommandMessageDecoder, GameplayCommandMessageDecoder>();
+        services.TryAddSingleton<IServerZoneLayout>(EmptyServerZoneLayout.Instance);
+        services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
+
+        // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty
+        // layout is explicit, so a server that simulates no zone reports zero zones instead of inventing one.
+        services.TryAddSingleton(provider =>
+        {
+            var loggerFactory = provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
+            return new ServerTickHost(
+                provider.GetRequiredService<ISessionManager>(),
+                provider.GetRequiredService<IWorldRuntime>(),
+                provider.GetRequiredService<IContentReadiness>(),
+                provider.GetRequiredService<IServerZoneLayout>(),
+                provider.GetRequiredService<InterestManager>(),
+                provider.GetRequiredService<ISessionCommandSource>(),
+                provider.GetRequiredService<ICommandMessageDecoder>(),
+                provider.GetRequiredService<TickCharacterPersistence>(),
+                provider.GetRequiredService<ISnapshotService>(),
+                provider.GetRequiredService<IMonotonicClock>(),
+                provider.GetRequiredService<ServerMetrics>(),
+                provider.GetRequiredService<IOptions<ServerOptions>>(),
+                loggerFactory,
+                provider.GetRequiredService<IGlobalDomainStep>());
+        });
+        services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
+
+        // The health reader resolves the loop through the same instance the runtime owns. A plain
+        // registration is used because the implementation type and the service type are the same shape.
+        services.AddSingleton<ITickHealth>(provider => provider.GetRequiredService<ServerTickHost>());
 
         services.TryAddSingleton<ServerRuntime>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerRuntime>());

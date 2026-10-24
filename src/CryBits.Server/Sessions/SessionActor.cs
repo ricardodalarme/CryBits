@@ -56,6 +56,7 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly IWorldEntryGate _entryGate;
     private readonly ILogger<SessionActor> _logger;
     private readonly ServerMetrics? _metrics;
+    private readonly ISessionTransport? _snapshots;
     private readonly SessionInbox _inbox;
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
@@ -91,6 +92,11 @@ public sealed class SessionActor : IAsyncDisposable
     /// <param name="inboxCapacity">The bounded inbox capacity.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
+    /// <param name="snapshots">
+    /// The outbound seam of the snapshot channel, or <see langword="null"/> when the host replicates nothing.
+    /// The snapshot lane is unframed (ADR-039a), so it cannot share <see cref="ISessionFrames"/>; a host that
+    /// binds replication supplies the same transport adapter it framed the control lane with.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     public SessionActor(
@@ -103,7 +109,8 @@ public sealed class SessionActor : IAsyncDisposable
         SessionTimeoutOptions timeouts,
         int inboxCapacity,
         ILogger<SessionActor>? logger = null,
-        ServerMetrics? metrics = null)
+        ServerMetrics? metrics = null,
+        ISessionTransport? snapshots = null)
     {
         if (id.IsEmpty)
         {
@@ -118,6 +125,7 @@ public sealed class SessionActor : IAsyncDisposable
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _logger = logger ?? NullLogger<SessionActor>.Instance;
         _metrics = metrics;
+        _snapshots = snapshots;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
     }
@@ -161,6 +169,16 @@ public sealed class SessionActor : IAsyncDisposable
 
     /// <summary>The framed outbound seam W7-D/E may resolve through the session manager.</summary>
     public ISessionFrames Frames => _frames;
+
+    /// <summary>
+    /// The unframed snapshot-channel seam, or <see langword="null"/> when the host replicates nothing.
+    /// </summary>
+    /// <remarks>
+    /// One snapshot is one complete unframed payload (ADR-039a), so it cannot travel through
+    /// <see cref="Frames"/>. The transport keeps at most one pending snapshot per session, which is what
+    /// lets the tick queue a payload without ever waiting for the client.
+    /// </remarks>
+    public ISessionTransport? Snapshots => _snapshots;
 
     /// <summary>Records that the owner loop faulted while processing this session.</summary>
     /// <remarks>Called by <see cref="SessionManager"/> before it aborts and drains the session.</remarks>

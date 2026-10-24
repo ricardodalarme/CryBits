@@ -70,6 +70,36 @@ public sealed record ServerRuntimeStatus(
 
     /// <summary>The number of failed content activation attempts since startup.</summary>
     public long ContentActivationFailures { get; init; }
+
+    /// <summary>The client commands accepted by ingress since startup.</summary>
+    public long CommandsAccepted { get; init; }
+
+    /// <summary>The client commands rejected by ingress since startup.</summary>
+    public long CommandsRejected { get; init; }
+
+    /// <summary>The snapshots queued for a session since startup.</summary>
+    public long SnapshotsSent { get; init; }
+
+    /// <summary>The entity records a bandwidth budget deferred since startup.</summary>
+    public long SnapshotsDeferred { get; init; }
+
+    /// <summary>The snapshots a slow client coalesced since startup.</summary>
+    public long SnapshotsCoalesced { get; init; }
+
+    /// <summary>The number of observations of a spent lifetime alias budget.</summary>
+    public long AliasExhaustions { get; init; }
+
+    /// <summary>The observers the tick currently replicates.</summary>
+    public int Observers { get; init; }
+
+    /// <summary>The keyframe requests received since startup.</summary>
+    public long KeyframeRequests { get; init; }
+
+    /// <summary>The keyframes served since startup.</summary>
+    public long KeyframesServed { get; init; }
+
+    /// <summary>The keyframe requests dropped because they named a zone the session already left.</summary>
+    public long KeyframesDropped { get; init; }
 }
 
 /// <summary>
@@ -102,6 +132,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly TimeProvider _timeProvider;
     private readonly ITickHealth[] _tickHealth;
     private readonly ICommandMessageDecoder[] _commandDecoders;
+    private readonly IServerTickHost? _tick;
+    private readonly ISessionCommandIngress? _commandIngress;
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
@@ -135,6 +167,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// The registered gameplay command decoders. A host that has not bound a generated decoder still
     /// composes; the runtime reports the command channel as unavailable instead of pretending otherwise.
     /// </param>
+    /// <param name="tick">
+    /// The composed authoritative tick host, or <see langword="null"/> when the host runs no tick. The
+    /// runtime owns its lifecycle: it starts the loop before the listener binds and stops it before the
+    /// sessions drain, so no tick can snapshot a session that is closing.
+    /// </param>
+    /// <param name="commandIngress">
+    /// The command-ingress lifecycle seam, or <see langword="null"/> when the host has no ingress. Shutdown
+    /// completes it before the tick stops, so a late transport callback is refused instead of queued.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -149,7 +190,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ILogger<ServerRuntime> logger,
         TimeProvider? timeProvider = null,
         IEnumerable<ITickHealth>? tickHealth = null,
-        IEnumerable<ICommandMessageDecoder>? commandDecoders = null)
+        IEnumerable<ICommandMessageDecoder>? commandDecoders = null,
+        IServerTickHost? tick = null,
+        ISessionCommandIngress? commandIngress = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -165,6 +208,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _timeProvider = timeProvider ?? TimeProvider.System;
         _tickHealth = tickHealth is null ? [] : [.. tickHealth];
         _commandDecoders = commandDecoders is null ? [] : [.. commandDecoders];
+        _tick = tick;
+        _commandIngress = commandIngress;
 
         // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
@@ -178,31 +223,32 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
     /// <summary>A point-in-time status view.</summary>
     /// <remarks>
-    /// A faulted tick loop is latched into the running flag as well as reported through
-    /// <see cref="ServerRuntimeStatus.TickFaults"/>, so health evaluation cannot report a healthy server
-    /// whose world stopped ticking.
+    /// <para>
+    /// <see cref="ServerRuntimeStatus.IsRunning"/> and <see cref="ServerRuntimeStatus.Accepting"/> describe the
+    /// listener and the session loops only (ADR-055). A faulted tick does not make the process read as
+    /// "not running": it is reported through <see cref="ServerRuntimeStatus.TickFaults"/> and degrades the
+    /// health verdict, while the loop keeps its cadence and other zones keep simulating.
+    /// </para>
+    /// <para>
+    /// A faulted accept loop or a failed shutdown flush does latch the runtime unhealthy: the server can no
+    /// longer admit a peer or is known to have lost a durable write, which is not a degraded capability.
+    /// </para>
     /// </remarks>
     public ServerRuntimeStatus Status
     {
         get
         {
             var tickFaults = 0L;
-            var tickFaulted = false;
 
             for (var index = 0; index < _tickHealth.Length; index++)
             {
                 tickFaults += _tickHealth[index].FaultedTickCount;
-
-                if (_tickHealth[index].HasFaulted)
-                {
-                    tickFaulted = true;
-                }
             }
 
             var contentHealth = (_contentAgent as IContentAgentHealth)?.Health;
 
             return new ServerRuntimeStatus(
-                _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed && !tickFaulted,
+                _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed,
                 _stopping,
                 _sessions.Count,
                 _world.IsContentReady,
@@ -211,20 +257,36 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 _metrics.ProtocolErrorCount,
                 _metrics.PersistenceFailureCount,
                 _sessions.FaultedSessions,
-                _started && !_stopping && !_sessions.HasFaulted && !tickFaulted)
+                _started && !_stopping && !_sessions.HasFaulted)
             {
                 TickFaults = tickFaults,
                 CommandDecoderBound = _commandDecoderBound,
                 ContentRevision = _world.ContentRevision,
                 ContentDegraded = contentHealth?.IsDegraded ?? false,
                 ContentActivationFailures = contentHealth?.FailureCount ?? 0,
+                CommandsAccepted = _metrics.CommandsAcceptedCount,
+                CommandsRejected = _metrics.CommandsRejectedCount,
+                SnapshotsSent = _metrics.SnapshotsSentCount,
+                SnapshotsDeferred = _metrics.SnapshotsDeferredCount,
+                SnapshotsCoalesced = _metrics.SnapshotsCoalescedCount,
+                AliasExhaustions = _metrics.AliasExhaustionCount,
+                Observers = _tick?.ObserverCount ?? 0,
+                KeyframeRequests = _metrics.KeyframeRequestCount,
+                KeyframesServed = _metrics.KeyframeServedCount,
+                KeyframesDropped = _metrics.KeyframeDroppedCount,
             };
         }
     }
 
-    /// <summary>Starts the content agent, persistence worker, transport, and accept loop.</summary>
+    /// <summary>Starts the content agent, persistence worker, tick loop, transport, and accept loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
     /// <returns>A task that completes when the graph is running.</returns>
+    /// <remarks>
+    /// The order is the reverse of shutdown where it matters: the content agent publishes before a zone can
+    /// be created, the persistence worker accepts snapshots before the tick can produce one, and the tick
+    /// loop runs before the listener admits a session. A transport failure stops everything already started,
+    /// so a failed startup never leaves a content subscription or a tick loop behind.
+    /// </remarks>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         if (_started)
@@ -233,14 +295,12 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
 
         // A host must not discover at the first client command that the command channel was never bound.
-        // The unbound decoder is the documented transitional state until W5-H declares the command
-        // messages; once a generated decoder exists, registering it clears the warning and readiness.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
 
         if (!_commandDecoderBound)
         {
             _logger.LogWarning(
-                "No gameplay command decoder is bound; the server will reject every command frame as an unknown message until W5-H declares the command messages. Compose every frame except authentication and selection as unavailable.");
+                "No gameplay command decoder is bound; the server will reject every command frame as an unknown message. Compose every frame except authentication and selection as unavailable.");
         }
 
         if (_contentAgent is not null)
@@ -257,23 +317,18 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _workerLifetime = new CancellationTokenSource();
         _workerLoop = _persistence.RunAsync(_workerLifetime.Token);
 
+        if (_tick is not null)
+        {
+            await _tick.StartAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             _listener = await _transportFactory.CreateAsync(cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            _workerLifetime.Cancel();
-            await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
-            _workerLoop = null;
-            _workerLifetime.Dispose();
-            _workerLifetime = null;
-
-            if (_contentAgent is not null)
-            {
-                await _contentAgent.StopAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-
+            await StopStartedGraphAsync().ConfigureAwait(false);
             throw;
         }
 
@@ -285,6 +340,24 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <summary>Runs the ordered graceful shutdown.</summary>
     /// <param name="cancellationToken">Cancels shutdown after the configured timeout.</param>
     /// <returns>A task that completes when every step has run.</returns>
+    /// <remarks>
+    /// <para>The contract, in this order and no other:</para>
+    /// <list type="number">
+    /// <item><description>stop accepting new sessions;</description></item>
+    /// <item><description>complete command ingress, so a late transport callback is refused, not queued;</description></item>
+    /// <item><description>stop the authoritative tick loop, so no tick can observe a closing session;</description></item>
+    /// <item><description>drain every session, then release its observer, builder ledger, and character binding;</description></item>
+    /// <item><description>drain the snapshot seam;</description></item>
+    /// <item><description>flush character persistence and mark the runtime unhealthy when the flush is incomplete;</description></item>
+    /// <item><description>stop the zones;</description></item>
+    /// <item><description>stop the content agent;</description></item>
+    /// <item><description>dispose the transport.</description></item>
+    /// </list>
+    /// <para>
+    /// A failed step does not skip the rest: a session flush failure must not leave a zone running, a
+    /// content subscription open, or a transport bound.
+    /// </para>
+    /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         if (!_started)
@@ -298,22 +371,108 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
         await RunStepAsync("stop accepting", () => _sessions.StopAcceptingAsync().AsTask(), cancellationToken)
             .ConfigureAwait(false);
-        await RunStepAsync("stop ingress", () => _sessions.StopIngressAsync(timeout, cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
-        await RunStepAsync("drain snapshots", () => _snapshots.DrainAsync(cancellationToken).AsTask(), cancellationToken)
-            .ConfigureAwait(false);
-        await RunStepAsync("stop zones", () => _world.StopAsync(cancellationToken).AsTask(), cancellationToken)
-            .ConfigureAwait(false);
 
-        if (_listener is not null)
+        if (_commandIngress is not null)
         {
             await RunStepAsync(
-                    "stop transport",
-                    () => _listener.DisposeAsync().AsTask(),
+                    "stop ingress",
+                    () =>
+                    {
+                        _commandIngress.Complete();
+                        return Task.CompletedTask;
+                    },
                     cancellationToken)
                 .ConfigureAwait(false);
-            _listener = null;
         }
+
+        if (_tick is not null)
+        {
+            await RunStepAsync("stop tick", () => _tick.StopAsync(cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await RunStepAsync(
+                "drain sessions",
+                async () =>
+                {
+                    await _sessions.StopIngressAsync(timeout, cancellationToken).ConfigureAwait(false);
+
+                    if (_tick is not null)
+                    {
+                        await _tick.ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
+                    }
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await RunStepAsync("drain snapshots", () => _snapshots.DrainAsync(cancellationToken).AsTask(), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (_tick is not null)
+        {
+            await RunStepAsync(
+                    "flush persistence",
+                    async () =>
+                    {
+                        try
+                        {
+                            var flushed = await _tick
+                                .FlushPersistenceAsync(timeout, cancellationToken)
+                                .ConfigureAwait(false);
+                            if (!flushed)
+                            {
+                                MarkPersistenceFailed(
+                                    "The persistence boundary did not flush every character snapshot within {Timeout}.",
+                                    timeout);
+                            }
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            MarkPersistenceFailed(
+                                "The persistence flush was cancelled before every character snapshot was written.");
+                        }
+                        catch (Exception exception) when (exception is not OutOfMemoryException)
+                        {
+                            MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
+                        }
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            await RunStepAsync(
+                    "flush persistence",
+                    async () =>
+                    {
+                        try
+                        {
+                            var flushed = await _persistence
+                                .FlushAsync(timeout, cancellationToken)
+                                .ConfigureAwait(false);
+                            if (!flushed)
+                            {
+                                MarkPersistenceFailed(
+                                    "The persistence worker did not flush every character snapshot within {Timeout}.",
+                                    timeout);
+                            }
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            MarkPersistenceFailed(
+                                "The persistence flush was cancelled before every character snapshot was written.");
+                        }
+                        catch (Exception exception) when (exception is not OutOfMemoryException)
+                        {
+                            MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
+                        }
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await RunStepAsync("stop zones", () => _world.StopAsync(cancellationToken).AsTask(), cancellationToken)
+            .ConfigureAwait(false);
 
         if (_contentAgent is not null)
         {
@@ -324,34 +483,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 .ConfigureAwait(false);
         }
 
-        await RunStepAsync(
-                "flush persistence",
-                async () =>
-                {
-                    try
-                    {
-                        var flushed = await _persistence
-                            .FlushAsync(timeout, cancellationToken)
-                            .ConfigureAwait(false);
-                        if (!flushed)
-                        {
-                            MarkPersistenceFailed(
-                                "The persistence worker did not flush every character snapshot within {Timeout}.",
-                                timeout);
-                        }
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        MarkPersistenceFailed(
-                            "The persistence flush was cancelled before every character snapshot was written.");
-                    }
-                    catch (Exception exception) when (exception is not OutOfMemoryException)
-                    {
-                        MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
-                    }
-                },
-                cancellationToken)
-            .ConfigureAwait(false);
+        if (_listener is not null)
+        {
+            await RunStepAsync(
+                    "stop transport",
+                    () => _listener.DisposeAsync().AsTask(),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            _listener = null;
+        }
 
         _workerLifetime?.Cancel();
         await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
@@ -371,6 +511,41 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _lifetime?.Dispose();
         _workerLifetime?.Dispose();
         _metrics.Dispose();
+    }
+
+    /// <summary>Stops everything a failed startup already started.</summary>
+    /// <returns>A task that completes when the started pieces are stopped.</returns>
+    /// <remarks>
+    /// A failure to bind the listener must not leave the content subscription open or the tick loop running.
+    /// Every stop is attempted; one failing stop never masks the startup failure the caller is about to see.
+    /// </remarks>
+    private async Task StopStartedGraphAsync()
+    {
+        if (_tick is not null)
+        {
+            await RunStepAsync("stop tick", () => _tick.StopAsync(CancellationToken.None), CancellationToken.None)
+                .ConfigureAwait(false);
+            await RunStepAsync(
+                    "release sessions",
+                    () => _tick.ReleaseSessionsAsync(CancellationToken.None).AsTask(),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
+        _workerLifetime?.Cancel();
+        await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
+        _workerLoop = null;
+        _workerLifetime?.Dispose();
+        _workerLifetime = null;
+
+        if (_contentAgent is not null)
+        {
+            await RunStepAsync(
+                    "stop content agent",
+                    () => _contentAgent.StopAsync(CancellationToken.None),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+        }
     }
 
     private async Task RunStepAsync(string name, Func<Task> step, CancellationToken cancellationToken)

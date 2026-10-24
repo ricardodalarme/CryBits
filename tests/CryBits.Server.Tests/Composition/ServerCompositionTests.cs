@@ -93,8 +93,86 @@ public sealed class ServerRuntimeShutdownTests
         await runtime.StopAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            ["accepting", "ingress", "snapshots", "zones", "transport", "persistence"],
+            ["accepting", "ingress", "snapshots", "persistence", "zones", "transport"],
             order);
+    }
+
+    [Fact]
+    public async Task Shutdown_stops_the_tick_and_releases_sessions_before_the_flush()
+    {
+        // ADR-055 and the W7-H contract: stop accepting, complete ingress, stop the tick, drain the
+        // sessions and release their observers, then the snapshot seam, the persistence flush, the zones,
+        // the content agent, and finally the transport.
+        var order = new List<string>();
+        var tick = new RecordingTickHost(order);
+        var ingress = new RecordingCommandIngress(order);
+        var persistence = new RecordingPersistenceWorker(order);
+        var content = new RecordingContentAgent(order);
+
+        var runtime = new ServerRuntime(
+            new FakeTransportFactory(order),
+            new FakeSessionManager(order),
+            new RecordingWorldRuntime(order),
+            new RecordingSnapshotService(order),
+            persistence,
+            new FakeAdminService(),
+            new CryBits.Server.Observability.ServerMetrics(),
+            [content],
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance,
+            tick: tick,
+            commandIngress: ingress);
+
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                "content-start",
+                "tick-start",
+                "accepting",
+                "ingress-complete",
+                "tick-stop",
+                "ingress",
+                "tick-release",
+                "snapshots",
+                "persistence",
+                "zones",
+                "content-stop",
+                "transport",
+            ],
+            order);
+
+        Assert.True(tick.Released);
+        Assert.True(ingress.Completed);
+        Assert.Equal(1, tick.FlushCount);
+    }
+
+    [Fact]
+    public async Task Incomplete_tick_flush_marks_the_runtime_unhealthy()
+    {
+        var tick = new RecordingTickHost([]) { FlushResult = false };
+        var metrics = new CryBits.Server.Observability.ServerMetrics();
+
+        var runtime = new ServerRuntime(
+            new FakeTransportFactory(),
+            new FakeSessionManager(),
+            new RecordingWorldRuntime(),
+            new RecordingSnapshotService(),
+            new RecordingPersistenceWorker(),
+            new FakeAdminService(),
+            metrics,
+            Array.Empty<CryBits.Server.Content.IContentAgent>(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance,
+            tick: tick);
+
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(runtime.Status.IsRunning);
+        Assert.Equal(1, runtime.Status.PersistenceFailures);
+        Assert.Equal(1, metrics.PersistenceFailureCount);
     }
 
     [Fact]

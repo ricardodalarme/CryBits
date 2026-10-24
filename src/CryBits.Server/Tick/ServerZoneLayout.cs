@@ -1,0 +1,94 @@
+using CryBits.Core.Ids;
+using CryBits.Content.Catalogs;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
+
+namespace CryBits.Server.Ticking;
+
+/// <summary>
+/// One zone the composed server creates and simulates.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The definition is static data: the zone identity, its stable world seed, and the systems the host
+/// schedules for it. It carries no <c>ZoneState</c>, because a zone can only be created once a live
+/// content snapshot exists; the tick host creates the state when content first becomes ready.
+/// </para>
+/// <para>
+/// Two hosts that build the same definitions create the same zones with the same seeds, which is what
+/// makes a cross-host state hash comparable.
+/// </para>
+/// </remarks>
+/// <param name="Zone">The stable zone identity.</param>
+/// <param name="WorldSeed">
+/// The zone's deterministic world seed. It must be constant for the life of the world, so it is
+/// configuration rather than something a tick or a system derives.
+/// </param>
+/// <param name="Systems">The systems to schedule for the zone, in declaration order; empty when none.</param>
+/// <param name="Factory">
+/// The zone builder, or <see langword="null"/> for a bare zone the world runtime creates from the live
+/// content snapshot. A real gameplay layout supplies one so the zone's world registers the components its
+/// systems and the replication projection read; a bare world has no component registry and cannot host an
+/// entity.
+/// </param>
+public readonly record struct ServerZoneDefinition(
+    ZoneId Zone,
+    ulong WorldSeed,
+    IReadOnlyList<SystemDescriptor> Systems,
+    Func<ContentSnapshot, ZoneState>? Factory)
+{
+    /// <summary>Creates a definition, treating an omitted system sequence as an empty one.</summary>
+    /// <param name="zone">The stable zone identity.</param>
+    /// <param name="worldSeed">The zone's deterministic world seed.</param>
+    /// <param name="systems">The systems to schedule, or <see langword="null"/> for none.</param>
+    /// <param name="factory">
+    /// The zone builder, or <see langword="null"/> for a bare zone the world runtime creates.
+    /// </param>
+    /// <returns>The definition.</returns>
+    public static ServerZoneDefinition Create(
+        ZoneId zone,
+        ulong worldSeed = 0,
+        IEnumerable<SystemDescriptor>? systems = null,
+        Func<ContentSnapshot, ZoneState>? factory = null) =>
+        new(zone, worldSeed, systems is null ? [] : [.. systems], factory);
+
+    /// <summary>The systems to schedule for the zone, never <see langword="null"/>.</summary>
+    public IReadOnlyList<SystemDescriptor> ScheduledSystems => Systems ?? [];
+}
+
+/// <summary>
+/// The static description of every zone the composed server simulates.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The layout is deliberately a composition seam instead of a hardcoded list: the server package must not
+/// depend on one gameplay system set, and a host (or a test) supplies the definitions it owns. The tick
+/// host turns each definition into a <see cref="ZoneTickPlan"/> over the content snapshot that is live when
+/// the first tick can run.
+/// </para>
+/// <para>
+/// The composition root binds <see cref="EmptyServerZoneLayout"/> explicitly when it has no layout: a
+/// server that simulates no zone reports zero zones instead of pretending a zone exists.
+/// </para>
+/// </remarks>
+public interface IServerZoneLayout
+{
+    /// <summary>The zones to create, in any order; the registry sorts them by identity.</summary>
+    IReadOnlyList<ServerZoneDefinition> Zones { get; }
+}
+
+/// <summary>
+/// The explicit "this host composes no zone" layout.
+/// </summary>
+/// <remarks>
+/// A host without a gameplay system set binds this layout. The tick then runs ingress, the global domain,
+/// persistence, and the state hash over zero zones; it never invents a zone the runtime cannot replicate.
+/// </remarks>
+public sealed class EmptyServerZoneLayout : IServerZoneLayout
+{
+    /// <summary>The shared instance.</summary>
+    public static EmptyServerZoneLayout Instance { get; } = new();
+
+    /// <inheritdoc />
+    public IReadOnlyList<ServerZoneDefinition> Zones => [];
+}

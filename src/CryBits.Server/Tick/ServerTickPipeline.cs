@@ -26,6 +26,11 @@ namespace CryBits.Server.Ticking;
 /// <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, and end the tick. The replication
 /// baseline is marked only after the tick committed its journal frame, outside the abort path.
 /// </description></item>
+/// <item><description>
+/// Build and queue the snapshots of each zone that committed its tick
+/// (<see cref="IReplicationTickStep"/>), as that zone finishes, before the global domain and the
+/// persistence pump.
+/// </description></item>
 /// <item><description>Run the cross-zone global domain once.</description></item>
 /// <item><description>
 /// Pump the character persistence boundary: the snapshots the persistence phase already extracted are
@@ -66,6 +71,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly ISnapshotService _snapshots;
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
+    private readonly IReplicationTickStep _replication;
     private readonly TickRate _rate;
     private readonly ILogger<ServerTickPipeline> _logger;
 
@@ -78,6 +84,11 @@ public sealed class ServerTickPipeline : ITickStep
     /// <param name="persistence">The character persistence boundary.</param>
     /// <param name="rate">The fixed tick rate.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="replication">
+    /// The per-zone replication seam, or <see langword="null"/> for
+    /// <see cref="NoReplicationTickStep"/>. It runs after a zone committed its tick and before the global
+    /// domain, so a replication failure can never abort a zone that already produced its journal frame.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rate"/> is not initialized.</exception>
     public ServerTickPipeline(
@@ -88,7 +99,8 @@ public sealed class ServerTickPipeline : ITickStep
         IContentReadiness content,
         IPersistenceTickStep persistence,
         TickRate rate,
-        ILogger<ServerTickPipeline>? logger = null)
+        ILogger<ServerTickPipeline>? logger = null,
+        IReplicationTickStep? replication = null)
     {
         _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
@@ -96,6 +108,7 @@ public sealed class ServerTickPipeline : ITickStep
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _replication = replication ?? NoReplicationTickStep.Instance;
 
         if (rate.Hertz < TickRate.MinHertz)
         {
@@ -136,6 +149,7 @@ public sealed class ServerTickPipeline : ITickStep
         var zonesTicked = 0;
         var zonesFaulted = 0;
         var baselineFaulted = false;
+        var replicationFaulted = false;
 
         for (var index = 0; index < _zones.Zones.Count; index++)
         {
@@ -149,7 +163,7 @@ public sealed class ServerTickPipeline : ITickStep
                 continue;
             }
 
-            if (ExecuteZone(plan, tick, content!, ref baselineFaulted))
+            if (ExecuteZone(plan, tick, content!, ref baselineFaulted, ref replicationFaulted))
             {
                 zonesTicked++;
             }
@@ -175,12 +189,19 @@ public sealed class ServerTickPipeline : ITickStep
             stateHash)
         {
             BaselineFaulted = baselineFaulted,
+            ReplicationFaulted = replicationFaulted,
+            KeyframeRequests = ingress.KeyframeRequests,
             PersistenceDegraded = pump.Degraded,
         };
     }
 
     /// <summary>Runs one zone's graph between its tick boundaries.</summary>
-    private bool ExecuteZone(ZoneTickPlan plan, Tick tick, ContentSnapshot content, ref bool baselineFaulted)
+    private bool ExecuteZone(
+        ZoneTickPlan plan,
+        Tick tick,
+        ContentSnapshot content,
+        ref bool baselineFaulted,
+        ref bool replicationFaulted)
     {
         var zone = plan.Zone;
         var boundary = plan.Boundary;
@@ -243,6 +264,22 @@ public sealed class ServerTickPipeline : ITickStep
             _logger.LogError(
                 exception,
                 "Marking the baseline of zone {ZoneId} failed at tick {Tick}; the completed tick is kept and the zone stays unavailable for entry.",
+                zone.Id,
+                tick.Value);
+        }
+
+        // Replication is the next phase of a committed zone. It runs outside the abort path because the
+        // journal frame already exists: a broken encoder must not roll back a tick the world applied.
+        try
+        {
+            _replication.Replicate(plan, tick);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            replicationFaulted = true;
+            _logger.LogError(
+                exception,
+                "Replicating zone {ZoneId} failed at tick {Tick}; the zone keeps running and the tick is reported as faulted.",
                 zone.Id,
                 tick.Value);
         }

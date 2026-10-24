@@ -55,17 +55,20 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     {
         ArgumentNullException.ThrowIfNull(channel);
 
+        var transport = new SessionChannelTransport(channel);
+
         var actor = new SessionActor(
             channel.Id,
             _clock,
-            new SessionFrames(new SessionChannelTransport(channel)),
+            new SessionFrames(transport),
             _drainSteps,
             _commands,
             _entryGate,
             _options.SessionTimeouts,
             _options.SessionInboxCapacity,
             _loggerFactory.CreateLogger<SessionActor>(),
-            _metrics);
+            _metrics,
+            transport);
 
         _metrics.SessionAccepted();
         actor.Disconnected += OnDisconnected;

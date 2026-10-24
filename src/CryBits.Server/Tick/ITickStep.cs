@@ -50,8 +50,27 @@ public readonly record struct TickResult(
     /// </remarks>
     public bool PersistenceDegraded { get; init; }
 
+    /// <summary>
+    /// Whether the replication phase of a committed zone threw.
+    /// </summary>
+    /// <remarks>
+    /// The zone already committed its journal frame, so the tick is authoritative and is kept; the failure
+    /// is a host fault in the replication seam. It is reported separately from a simulation fault so an
+    /// operator can tell a broken encoder from a broken system, and it counts as a tick fault because the
+    /// observers of that zone did not receive their frame.
+    /// </remarks>
+    public bool ReplicationFaulted { get; init; }
+
+    /// <summary>The keyframe requests ingress routed to replication during the drain.</summary>
+    /// <remarks>
+    /// A request is not a command: it changed nothing in the world and produced no typed command, so it is
+    /// reported separately from <see cref="CommandsAccepted"/>.
+    /// </remarks>
+    public int KeyframeRequests { get; init; }
+
     /// <summary>Returns <see langword="true"/> when the tick surfaced a fault.</summary>
-    public bool IsFaulted => ZonesFaulted != 0 || GlobalDomainFaulted || BaselineFaulted;
+    public bool IsFaulted =>
+        ZonesFaulted != 0 || GlobalDomainFaulted || BaselineFaulted || ReplicationFaulted;
 }
 
 /// <summary>
