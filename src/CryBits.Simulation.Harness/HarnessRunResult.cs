@@ -79,7 +79,7 @@ public sealed class HarnessRunResult
                 }
             }
 
-            return violations.MoveToImmutable();
+            return violations.ToImmutable();
         }
     }
 }
