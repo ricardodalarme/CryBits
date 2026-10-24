@@ -1,0 +1,22 @@
+<Application
+    x:Class="CryBits.Editors.App"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:CryBits.Editors.Views"
+    xmlns:vm="using:CryBits.Editors.ViewModels"
+    RequestedThemeVariant="Dark">
+    <Application.DataTemplates>
+        <DataTemplate DataType="{x:Type vm:ValidationModuleViewModel}" x:DataType="vm:ValidationModuleViewModel">
+            <views:ValidationModuleView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PublishModuleViewModel}" x:DataType="vm:PublishModuleViewModel">
+            <views:PublishModuleView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EditorModuleViewModel}" x:DataType="vm:EditorModuleViewModel">
+            <views:PlaceholderModuleView />
+        </DataTemplate>
+    </Application.DataTemplates>
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+</Application>

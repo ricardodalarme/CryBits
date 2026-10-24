@@ -1,0 +1,124 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+
+namespace CryBits.Editors.Services;
+
+/// <summary>
+/// The Avalonia implementation of the blocking editor dialogs.
+/// </summary>
+/// <remarks>
+/// The dialogs are created in code so no XAML resource is needed for a failure path. Tests use a fake
+/// port instead, which keeps the headless session free of modal windows.
+/// </remarks>
+public sealed class AvaloniaEditorDialogs : IEditorDialogs
+{
+    /// <inheritdoc />
+    public async Task ShowBlockingErrorAsync(
+        string title,
+        string message,
+        CancellationToken ct = default)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = BuildWindow(title, message);
+        window.Closed += (_, _) => completion.TrySetResult();
+        Show(window);
+        await completion.Task.WaitAsync(ct).ConfigureAwait(true);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ConfirmAsync(
+        string title,
+        string message,
+        CancellationToken ct = default)
+    {
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = BuildWindow(title, message);
+
+        var confirm = new Button
+        {
+            Content = "Continue",
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        confirm.Click += (_, _) =>
+        {
+            completion.TrySetResult(true);
+            window.Close();
+        };
+
+        var cancel = new Button
+        {
+            Content = "Cancel",
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        cancel.Click += (_, _) =>
+        {
+            completion.TrySetResult(false);
+            window.Close();
+        };
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 4,
+            Children = { confirm, cancel },
+        };
+
+        if (window.Content is Grid grid)
+        {
+            Grid.SetRow(buttons, 1);
+            grid.Children.Add(buttons);
+        }
+
+        window.Closed += (_, _) => completion.TrySetResult(false);
+        Show(window);
+        return await completion.Task.WaitAsync(ct).ConfigureAwait(true);
+    }
+
+    private static Window BuildWindow(string title, string message)
+    {
+        var grid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Margin = new Thickness(20),
+            RowSpacing = 16,
+        };
+
+        var text = new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetRow(text, 0);
+        grid.Children.Add(text);
+
+        return new Window
+        {
+            Title = title,
+            Width = 520,
+            Height = 220,
+            MinWidth = 400,
+            MinHeight = 180,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = grid,
+        };
+    }
+
+    private static void Show(Window window)
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
+            desktop.MainWindow is { } owner)
+        {
+            _ = window.ShowDialog(owner);
+            return;
+        }
+
+        window.Show();
+    }
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Editors</RootNamespace>
+    <AssemblyName>CryBits.Editors</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Content.Format/CryBits.Content.Format.csproj" />
+    <ProjectReference Include="../CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
+    <ProjectReference Include="../CryBits.Content.Client/CryBits.Content.Client.csproj" />
+    <ProjectReference Include="../CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
+  </ItemGroup>
+</Project>
