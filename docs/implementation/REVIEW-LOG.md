@@ -55,4 +55,4 @@ is [`STATUS.md`](STATUS.md).
 | W4-I | 6 | 3414 | `@oracle` | FAIL → PASS | AI/spawning/ground items/chat merged at `94d42987`. |
 | W4-J/K | 5 | 3498 | `@oracle` | FAIL → PASS | Party/trade/snapshots merged at `5e17fb25`. |
 | W7-A | 9 | 3632 | `@oracle` | FAIL ×3 → PASS | Server composition/sessions/auth/host merged at `35c55c11`. |
-| W4-L | 3 | 3651 | `@oracle` | review in flight | Deterministic harness, canonical hasher, invariants, replay. |
+| W4-L | 4 | 3651 | `@oracle` | FAIL → PASS | Span-over-temporary hasher fix and action-abort hardening merged at `1810bd1d`. Follow-ups for W10-B: name-sensitivity and abort tests, replay config completeness, structural rejections. |

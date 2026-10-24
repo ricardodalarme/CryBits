@@ -62,7 +62,7 @@
 | W4-I | `MERGED` | W4-H | `94d42987`; AI/spawning/ground items/chat + component 17. |
 | W4-J | `MERGED` | W4-I | `5e17fb25`; zone-scoped party/trade with reservations and recycling. |
 | W4-K | `MERGED` | W4-J | Character snapshot extraction with cadence/ZoneId/diagnostics. |
-| W4-L | `REVIEW` | W4-K | 3651 tests; harness/replay/invariants; Oracle in flight. |
+| W4-L | `MERGED` | W4-K | `1810bd1d`; deterministic harness, replay, invariants. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |
@@ -79,11 +79,11 @@
 | W7-A | `MERGED` | W2-H, W5-F, W6-C | `35c55c11`; options, composition, sessions, auth, characters, host. |
 | W7-B | `MERGED` | W7-A | Delivered in the W7-A lane (session actors + command/frame seams). |
 | W7-C | `MERGED` | W7-B, W6-C | Delivered in the W7-A lane (Argon2id auth + characters). |
-| W7-D | `REVIEW` | W7-C | 3687 tests; tick/ingress/persistence; Oracle in flight. |
-| W7-E | `BLOCKED` | W7-D, W4-D | Interest. |
-| W7-F | `BLOCKED` | W7-E, W5-D | Replication/keyframes; W5-D ready. |
+| W7-D | `MERGED` | W7-C | `5b092cba`; fixed tick, ingress, persistence boundary. |
+| W7-E | `READY` | W7-D | Interest management. |
+| W7-F | `BLOCKED` | W7-E, W5-D, W5-H | Replication/keyframes. |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
-| W7-H | `BLOCKED` | W7-G | Persistence integration. |
+| W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
 | W7-J | `BLOCKED` | W7-I | Multi-client integration. |
 | W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
@@ -103,7 +103,7 @@
 | W9-F | `BLOCKED` | W9-E, W2-H | Publish UI. |
 | W9-G | `BLOCKED` | W9-F | Editor verification. |
 | W10-A | `MERGED` | W1-A | `5ba2372d`; project DAG, forbidden deps, solution membership. |
-| W10-B | `BLOCKED` | W4-L | Determinism CI. |
+| W10-B | `READY` | W4-L | Cross-OS determinism corpus (harness). |
 | W10-C | `BLOCKED` | W5-G, W7-J | Fault injection. |
 | W10-D | `BLOCKED` | W4-L, W7-F | Benchmarks. |
 | W10-E | `BLOCKED` | W7-J, W8-I, W9-G | Parity matrix. |
