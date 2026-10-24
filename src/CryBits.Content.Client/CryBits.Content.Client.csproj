@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Content.Client</RootNamespace>
+    <AssemblyName>CryBits.Content.Client</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" />
+    <PackageReference Include="Grpc.Net.Client" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
+    <ProjectReference Include="../CryBits.Content.Service.Contracts/CryBits.Content.Service.Contracts.csproj" />
+  </ItemGroup>
+</Project>

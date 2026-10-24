@@ -49,6 +49,11 @@
     <Project Path="src/CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <Project Path="src/CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
     <Project Path="src/CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
+    <Project Path="src/CryBits.Content.Store/CryBits.Content.Store.csproj" />
+    <Project Path="src/CryBits.Content.Service.Contracts/CryBits.Content.Service.Contracts.csproj" />
+    <Project Path="src/CryBits.Content.Service/CryBits.Content.Service.csproj" />
+    <Project Path="src/CryBits.Content.Client/CryBits.Content.Client.csproj" />
+    <Project Path="src/CryBits.Content.Cli/CryBits.Content.Cli.csproj" />
     <Project Path="src/CryBits.Protocol/CryBits.Protocol.csproj" />
     <Project Path="src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />
@@ -65,6 +70,7 @@
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
     <Project Path="tests/CryBits.Tests.Architecture/CryBits.Tests.Architecture.csproj" />
     <Project Path="tests/CryBits.Content.Tests/CryBits.Content.Tests.csproj" />
+    <Project Path="tests/CryBits.Content.Service.Tests/CryBits.Content.Service.Tests.csproj" />
     <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
     <Project Path="tests/CryBits.Protocol.Tests/CryBits.Protocol.Tests.csproj" />
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
