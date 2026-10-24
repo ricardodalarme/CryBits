@@ -175,7 +175,7 @@ public sealed class NpcRespawnSystem : ISystem
 
         if (world.Has<SpawnComponent>(handle))
         {
-            var resolved = ResolveRespawnSeconds(context, npc, spawn);
+            var resolved = ResolveRespawnSeconds(context, npc, spawn, position.Map);
             using var write = world.Write<SpawnComponent>(handle);
             write.Value = spawn with { RespawnSeconds = resolved };
         }
@@ -214,7 +214,8 @@ public sealed class NpcRespawnSystem : ISystem
     private static int ResolveRespawnSeconds(
         in SystemContext context,
         in NpcState npc,
-        in SpawnComponent spawn)
+        in SpawnComponent spawn,
+        MapId map)
     {
         if (npc.SpawnIndex < 0
             || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
@@ -222,22 +223,21 @@ public sealed class NpcRespawnSystem : ISystem
             return spawn.RespawnSeconds;
         }
 
-        foreach (var map in context.Content.Maps.All)
+        if (!context.Content.Maps.TryGet(map, out var content))
         {
-            var placements = map.Definition.Npcs;
-            if (npc.SpawnIndex >= placements.Length)
-            {
-                continue;
-            }
-
-            var placement = placements[npc.SpawnIndex];
-            if (placement.Npc.Equals(npc.Definition))
-            {
-                return placement.ResolveRespawnSeconds(definition);
-            }
+            return spawn.RespawnSeconds;
         }
 
-        return spawn.RespawnSeconds;
+        var placements = content.Definition.Npcs;
+        if (npc.SpawnIndex >= placements.Length)
+        {
+            return spawn.RespawnSeconds;
+        }
+
+        var placement = placements[npc.SpawnIndex];
+        return placement.Npc.Equals(npc.Definition)
+            ? placement.ResolveRespawnSeconds(definition)
+            : spawn.RespawnSeconds;
     }
 
     /// <summary>Finds a free respawn tile: the preferred one, then the fixed cardinal neighbours.</summary>

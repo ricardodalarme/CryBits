@@ -15,9 +15,8 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system resolves <see cref="UseItemCommand"/>, <see cref="DropItemCommand"/>, and
-/// <see cref="PickupItemCommand"/> requests against the entity's own components. Every mutation is
-/// computed completely before a single write scope commits it, so a rejected command leaves the
+/// The system resolves <see cref="UseItemCommand"/> requests against the entity's own components. Every
+/// mutation is computed completely before a single write scope commits it, so a rejected command leaves the
 /// inventory, the vitals, and the currency exactly as they were. Each accepted command performs at most
 /// one write scope per touched component and never settles across ticks.
 /// </para>
@@ -40,10 +39,12 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// equipment rules in one place.
 /// </para>
 /// <para>
-/// Dropping and picking up are rejected with a stable reason until the ground-item component lands with
-/// W4-I. Removing the stack without creating the ground entity would destroy items, so the inventory is
-/// left unchanged and <see cref="ItemDroppedEvent"/> is never emitted. The two seams are
-/// <see cref="DropUnavailableReason"/> and <see cref="PickupUnavailableReason"/>.
+/// Dropping and picking up are owned by <see cref="GroundItems.GroundItemSystem"/> in the global domain,
+/// not by this system. The ground-item system validates the same actor, shop, and reservation rules,
+/// performs the inventory write and the ground-entity create/destroy as one tick, and emits
+/// <see cref="ItemDroppedEvent"/> and <see cref="ItemPickedUpEvent"/>. This system never consumes those
+/// two command types, so a drop cannot be applied twice and a rejected command leaves the inventory
+/// untouched.
 /// </para>
 /// <para>
 /// A mutation is rejected while the acting entity is dead, while a trade offer reserves the addressed
@@ -67,25 +68,6 @@ namespace CryBits.Simulation.Systems.Inventory;
     Cadence = 1)]
 public sealed class InventorySystem : ISystem
 {
-    /// <summary>
-    /// The stable reason a drop is rejected while no ground-item component exists.
-    /// </summary>
-    /// <remarks>
-    /// W4-I adds the ground-item component and the spawn request. Until then a drop changes nothing, so
-    /// the item cannot be duplicated or lost, and the client receives
-    /// <see cref="CommandRejectionReason.InvalidState"/>.
-    /// </remarks>
-    public const CommandRejectionReason DropUnavailableReason = CommandRejectionReason.InvalidState;
-
-    /// <summary>
-    /// The stable reason a pickup is rejected while no ground-item component exists.
-    /// </summary>
-    /// <remarks>
-    /// The command names a ground-item handle, but no entity can currently carry a ground item, so the
-    /// target does not resolve. W4-I replaces this with the real ground-item lookup.
-    /// </remarks>
-    public const CommandRejectionReason PickupUnavailableReason = CommandRejectionReason.UnknownTarget;
-
     private readonly IInventoryReservationQuery? _reservations;
 
     /// <summary>Initializes the inventory system.</summary>
@@ -114,17 +96,6 @@ public sealed class InventorySystem : ISystem
             // The forwarded equips were appended to a different typed list, so the span above stays valid.
         }
 
-        var drops = commands.Get<DropItemCommand>();
-        for (var index = 0; index < drops.Length; index++)
-        {
-            Drop(context, drops[index]);
-        }
-
-        var pickups = commands.Get<PickupItemCommand>();
-        for (var index = 0; index < pickups.Length; index++)
-        {
-            Pickup(context, pickups[index]);
-        }
     }
 
     /// <summary>Resolves one use request: consume a consumable or route equipment to the equipment system.</summary>
@@ -283,84 +254,6 @@ public sealed class InventorySystem : ISystem
         }
 
         commands.Add(new EquipCommand(command.Actor, command.Sequence, command.InventorySlot));
-    }
-
-    /// <summary>Validates a drop request and rejects it while no ground-item component exists.</summary>
-    private void Drop(in SystemContext context, in DropItemCommand command)
-    {
-        if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
-        {
-            Reject(context, command.Actor, command.Sequence, reason);
-            return;
-        }
-
-        if (!world.Has<InventoryState>(command.Actor) || !world.Has<Position>(command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if (HasOpenShop(world, command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if ((uint)command.InventorySlot >= InventoryState.Capacity || command.Amount <= 0)
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
-            return;
-        }
-
-        var inventory = world.Read<InventoryState>(command.Actor);
-        var stack = inventory.GetSlot(command.InventorySlot);
-        if (stack.IsEmpty || stack.Amount < command.Amount)
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        var owner = world.Entities.Key(command.Actor);
-        if (InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.ReservationConflict);
-            return;
-        }
-
-        // No ground-item component exists yet (W4-I). Creating the ground entity and removing the stack
-        // must be one atomic step; until then the drop is rejected and no item leaves the inventory.
-        Reject(context, command.Actor, command.Sequence, DropUnavailableReason);
-    }
-
-    /// <summary>Validates a pickup request and rejects it while no ground-item component exists.</summary>
-    private void Pickup(in SystemContext context, in PickupItemCommand command)
-    {
-        if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
-        {
-            Reject(context, command.Actor, command.Sequence, reason);
-            return;
-        }
-
-        if (!world.Has<InventoryState>(command.Actor) || !world.Has<Position>(command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if (HasOpenShop(world, command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if (!world.Entities.IsAlive(command.GroundItem))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownTarget);
-            return;
-        }
-
-        // No ground-item component exists yet (W4-I), so a live handle cannot be a ground item.
-        Reject(context, command.Actor, command.Sequence, PickupUnavailableReason);
     }
 
     /// <summary>Validates that the actor is alive, placed, and able to act.</summary>

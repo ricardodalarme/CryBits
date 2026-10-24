@@ -1,0 +1,473 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Determinism;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Movement.Steps;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Spawning;
+using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Systems.GroundItems;
+
+/// <summary>
+/// The authoritative ground-item lifecycle of a zone: dropping, pickup, loot, and expiry.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The system runs in <see cref="SystemPhase.GlobalDomain"/>. It consumes the
+/// <see cref="DropItemCommand"/> and <see cref="PickupItemCommand"/> requests left in the command
+/// buffer, rolls the loot of every <see cref="EntityDiedEvent"/> the post-simulation phase emitted, and
+/// expires the stacks whose <see cref="GroundItem.DespawnTick"/> has arrived. Running after
+/// <see cref="Death.DeathSystem"/> lets one system own every stack that enters or leaves the ground in a
+/// tick, and it keeps the inventory write out of the simulation phase that already resolved item use.
+/// </para>
+/// <para>
+/// A drop debits the addressed stack and creates the ground entity before the single inventory write is
+/// observed, so the items are never in both places or in neither. A pickup validates the target, the
+/// one-tile range, the item definition, and the stack room before it touches either side; a rejected
+/// pickup therefore leaves the ground stack and the inventory exactly as they were. The ground entity is
+/// destroyed through the structural command buffer, and it is unindexed at staging so
+/// <see cref="Ecs.Spatial.ZoneSpatialIndex.Validate"/> never sees a dead entry.
+/// </para>
+/// <para>
+/// Loot uses the named <see cref="RandomStream.Loot"/> stream: the per-mille chance is scaled by
+/// <see cref="CryBits.Content.Rules.LootRules.GlobalChanceMultiplierPerMille"/>, and the amount is drawn
+/// inclusively between the authored minimum and maximum, so no result is off by one and no roll is shared
+/// with another subsystem.
+/// </para>
+/// <para>
+/// A ground-item entity is created through the world's structural create API at one call site, outside
+/// any query, because <see cref="ItemDroppedEvent"/> must carry the handle in the same tick while the
+/// structural command buffer only applies at the phase boundary. The entity is indexed as non-collidable
+/// immediately. The system draws no wall clock, uses no LINQ, and keeps no authoritative state in a
+/// field.
+/// </para>
+/// </remarks>
+[System(
+    Phase = SystemPhase.GlobalDomain,
+    Reads = [
+        typeof(Position),
+        typeof(VitalsComponent),
+        typeof(NpcState),
+        typeof(SpawnComponent),
+        typeof(InventoryState),
+        typeof(ShopSession),
+        typeof(PlayerProfile),
+    ],
+    Writes = [typeof(InventoryState)],
+    Cadence = 1)]
+public sealed class GroundItemSystem : ISystem
+{
+    /// <summary>The default lifetime of a ground stack in ticks: five minutes at 30 Hz.</summary>
+    public const int DefaultDespawnTicks = 30 * 60 * 5;
+
+    /// <summary>The Chebyshev tile range within which an actor may pick a stack up.</summary>
+    public const int PickupRangeTiles = 1;
+
+    /// <summary>The per-mille denominator used by loot rolls.</summary>
+    public const int PerMille = 1000;
+
+    private readonly IInventoryReservationQuery? _reservations;
+    private readonly int _despawnTicks;
+    private readonly List<EntityHandle> _removing = [];
+
+    /// <summary>Initializes the ground-item system.</summary>
+    /// <param name="reservations">
+    /// The trade reservation seam, or <see langword="null"/> when W4-J is not merged. The composition root
+    /// must inject the same instance into the inventory, equipment, shop, and ground-item systems.
+    /// </param>
+    /// <param name="despawnTicks">
+    /// The lifetime of a newly created stack in ticks. Zero or a negative value means the stack never
+    /// expires.
+    /// </param>
+    public GroundItemSystem(
+        IInventoryReservationQuery? reservations = null,
+        int despawnTicks = DefaultDespawnTicks)
+    {
+        _reservations = reservations;
+        _despawnTicks = despawnTicks;
+    }
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        _removing.Clear();
+
+        var spawnIndex = 0;
+        var world = context.World;
+        var tick = context.Tick.Tick.Value;
+
+        if (context.Commands is { } commands)
+        {
+            var drops = commands.Get<DropItemCommand>();
+            for (var index = 0; index < drops.Length; index++)
+            {
+                Drop(context, world, drops[index], tick, ref spawnIndex);
+            }
+
+            var pickups = commands.Get<PickupItemCommand>();
+            for (var index = 0; index < pickups.Length; index++)
+            {
+                Pickup(context, world, pickups[index], tick);
+            }
+        }
+
+        SpawnLoot(context, world, tick, ref spawnIndex);
+        Expire(context, world, tick);
+    }
+
+    /// <summary>Debits one inventory stack and creates its ground entity in the same call.</summary>
+    private void Drop(
+        in SystemContext context,
+        World world,
+        in DropItemCommand command,
+        long tick,
+        ref int spawnIndex)
+    {
+        if (!TryGetActor(world, command.Actor, out var reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (!world.Has<InventoryState>(command.Actor) || !world.Has<Position>(command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if (HasOpenShop(world, command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if ((uint)command.InventorySlot >= InventoryState.Capacity || command.Amount <= 0)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
+            return;
+        }
+
+        var inventory = world.Read<InventoryState>(command.Actor);
+        var stack = inventory.GetSlot(command.InventorySlot);
+        if (stack.IsEmpty || stack.Amount < command.Amount)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if (!context.Content.Definitions.Items.TryGet(stack.Item, out _))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var owner = world.Entities.Key(command.Actor);
+        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot);
+
+        if (InventoryOperations.TryRemoveAt(inventory, command.InventorySlot, command.Amount, reserved, out var updated)
+            != InventoryFailure.None)
+        {
+            Reject(
+                context,
+                command.Actor,
+                command.Sequence,
+                reserved ? CommandRejectionReason.ReservationConflict : CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var position = world.Read<Position>(command.Actor);
+
+        using (var write = world.Write<InventoryState>(command.Actor))
+        {
+            write.Value = updated;
+        }
+
+        var ground = Spawn(context, world, stack.Item, command.Amount, position.Map, position.Tile, tick, ref spawnIndex);
+        context.Events?.Emit(new ItemDroppedEvent(command.Actor, ground, context.Tick.Tick));
+    }
+
+    /// <summary>Moves a ground stack into the actor's inventory, or leaves both sides unchanged.</summary>
+    private void Pickup(
+        in SystemContext context,
+        World world,
+        in PickupItemCommand command,
+        long tick)
+    {
+        if (!TryGetActor(world, command.Actor, out var reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (!world.Has<InventoryState>(command.Actor) || !world.Has<Position>(command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if (HasOpenShop(world, command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if (!world.Entities.IsAlive(command.GroundItem)
+            || !world.Has<GroundItem>(command.GroundItem)
+            || !world.Has<Position>(command.GroundItem))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownTarget);
+            return;
+        }
+
+        var actorPosition = world.Read<Position>(command.Actor);
+        var groundPosition = world.Read<Position>(command.GroundItem);
+
+        if (actorPosition.Map != groundPosition.Map
+            || ChebyshevDistance(actorPosition.Tile, groundPosition.Tile) > PickupRangeTiles)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
+            return;
+        }
+
+        var ground = world.Read<GroundItem>(command.GroundItem);
+        if (!context.Content.Definitions.Items.TryGet(ground.Item, out _) || ground.Amount <= 0)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var owner = world.Entities.Key(command.Actor);
+        var failure = InventoryOperations.TryAdd(
+            context.Content,
+            world.Read<InventoryState>(command.Actor),
+            ground.Item,
+            ground.Amount,
+            _reservations,
+            owner,
+            out var updated);
+
+        if (failure != InventoryFailure.None)
+        {
+            Reject(context, command.Actor, command.Sequence, MapFailure(failure));
+            return;
+        }
+
+        using (var write = world.Write<InventoryState>(command.Actor))
+        {
+            write.Value = updated;
+        }
+
+        DestroyStage(context, world, command.GroundItem);
+        context.Events?.Emit(new ItemPickedUpEvent(command.Actor, command.GroundItem, context.Tick.Tick));
+    }
+
+    /// <summary>Rolls the loot table of every NPC death the previous phase reported.</summary>
+    private void SpawnLoot(in SystemContext context, World world, long tick, ref int spawnIndex)
+    {
+        var events = context.Events;
+        if (events is null)
+        {
+            return;
+        }
+
+        var deaths = events.Read<EntityDiedEvent>();
+        if (deaths.IsEmpty)
+        {
+            return;
+        }
+
+        var random = context.Random.For(context.Tick.Tick, RandomStream.Loot);
+        var multiplier = Math.Max(context.Content.Rules.Loot.GlobalChanceMultiplierPerMille, 0);
+
+        for (var index = 0; index < deaths.Length; index++)
+        {
+            var death = deaths[index];
+            if (!world.Entities.IsAlive(death.Entity)
+                || !world.Has<NpcState>(death.Entity)
+                || !world.Has<Position>(death.Entity))
+            {
+                continue;
+            }
+
+            var npc = world.Read<NpcState>(death.Entity);
+            if (!context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            {
+                continue;
+            }
+
+            var position = world.Read<Position>(death.Entity);
+            var drops = definition.Drops;
+
+            for (var entryIndex = 0; entryIndex < drops.Length; entryIndex++)
+            {
+                var entry = drops[entryIndex];
+                if (!context.Content.Definitions.Items.TryGet(entry.Item, out _))
+                {
+                    continue;
+                }
+
+                var chance = (int)Math.Min((long)entry.ChancePerMille * multiplier / PerMille, PerMille);
+                if (chance <= 0 || !random.NextBool(chance, PerMille))
+                {
+                    continue;
+                }
+
+                var minimum = Math.Max(entry.MinAmount, 1);
+                var maximum = Math.Max(entry.MaxAmount, minimum);
+                var amount = maximum == minimum
+                    ? minimum
+                    : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
+
+                Spawn(context, world, entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
+            }
+        }
+    }
+
+    /// <summary>Stages the destruction of every stack whose despawn tick has arrived.</summary>
+    private void Expire(in SystemContext context, World world, long tick)
+    {
+        foreach (var handle in world.Query<GroundItem>())
+        {
+            if (world.Read<GroundItem>(handle).IsExpiredAt(tick))
+            {
+                DestroyStage(context, world, handle);
+            }
+        }
+    }
+
+    /// <summary>Creates one ground stack and indexes it as non-collidable.</summary>
+    private EntityHandle Spawn(
+        in SystemContext context,
+        World world,
+        ContentId<ItemDefinition> item,
+        int amount,
+        MapId map,
+        TilePosition tile,
+        long tick,
+        ref int spawnIndex)
+    {
+        var key = DeterministicEntityKeys.ForGroundItem(
+            context.Tick.WorldSeed,
+            context.Random.Zone,
+            context.Tick.Tick,
+            spawnIndex);
+
+        spawnIndex++;
+
+        var handle = world.Create(key);
+        var position = new Position(map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+
+        world.Add(handle, position);
+        world.Add(handle, new GroundItem(item, amount, DespawnTick(tick)));
+        context.Spatial.Add(handle, position, collidable: false);
+        return handle;
+    }
+
+    /// <summary>Computes the inclusive despawn tick, or zero for a stack that never expires.</summary>
+    private long DespawnTick(long tick)
+    {
+        if (_despawnTicks <= 0)
+        {
+            return 0;
+        }
+
+        return tick > long.MaxValue - _despawnTicks ? long.MaxValue : tick + _despawnTicks;
+    }
+
+    /// <summary>Stages one destruction once per tick and unindexes the entity immediately.</summary>
+    private void DestroyStage(in SystemContext context, World world, EntityHandle handle)
+    {
+        for (var index = 0; index < _removing.Count; index++)
+        {
+            if (_removing[index] == handle)
+            {
+                return;
+            }
+        }
+
+        _removing.Add(handle);
+
+        if (world.Has<Position>(handle))
+        {
+            var position = world.Read<Position>(handle);
+            if (SpatialIndexSync.IsIndexed(context.Spatial, handle, position.Map, position.Tile))
+            {
+                context.Spatial.Remove(handle);
+            }
+        }
+
+        var structural = context.Structural;
+        if (structural is not null)
+        {
+            structural.Destroy(new DestroyEntityCommand(handle));
+            return;
+        }
+
+        _ = world.Destroy(handle);
+    }
+
+    /// <summary>Validates that the actor is alive and placed.</summary>
+    private static bool TryGetActor(World world, EntityHandle actor, out CommandRejectionReason reason)
+    {
+        reason = CommandRejectionReason.InvalidState;
+
+        if (!world.Entities.IsAlive(actor))
+        {
+            reason = CommandRejectionReason.UnknownTarget;
+            return false;
+        }
+
+        if (world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead)
+        {
+            return false;
+        }
+
+        if (!world.Has<PlayerProfile>(actor))
+        {
+            reason = CommandRejectionReason.Unauthorized;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Determines whether the entity currently has a shop window open.</summary>
+    private static bool HasOpenShop(World world, EntityHandle actor) =>
+        world.Has<ShopSession>(actor) && world.Read<ShopSession>(actor).IsOpen;
+
+    /// <summary>Maps an inventory failure onto the stable client reason.</summary>
+    private static CommandRejectionReason MapFailure(InventoryFailure failure) => failure switch
+    {
+        InventoryFailure.InventoryFull => CommandRejectionReason.InventoryFull,
+        InventoryFailure.ReservationConflict => CommandRejectionReason.ReservationConflict,
+        InventoryFailure.NotEnoughItems => CommandRejectionReason.InvalidState,
+        InventoryFailure.UnknownItem => CommandRejectionReason.InvalidState,
+        InventoryFailure.InvalidAmount => CommandRejectionReason.OutOfRange,
+        _ => CommandRejectionReason.InvalidState,
+    };
+
+    /// <summary>Computes the Chebyshev tile distance without overflowing.</summary>
+    private static long ChebyshevDistance(TilePosition left, TilePosition right)
+    {
+        var dx = Math.Abs((long)left.X - right.X);
+        var dy = Math.Abs((long)left.Y - right.Y);
+        return Math.Max(dx, dy);
+    }
+
+    /// <summary>Emits the structured rejection fact of a command.</summary>
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason) =>
+        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+}

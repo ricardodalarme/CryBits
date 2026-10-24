@@ -1,0 +1,323 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Tests.Systems.Inventory;
+using System.Collections.Immutable;
+
+namespace CryBits.Simulation.Tests.Systems.GroundItems;
+
+/// <summary>Verifies ground-item conservation, loot bounds, despawn, and spatial reconciliation.</summary>
+public sealed class GroundItemSystemTests
+{
+    private static readonly TilePosition Tile = new(2, 2);
+
+    /// <summary>A drop debits the stack and creates the ground entity with the same amount.</summary>
+    [Fact]
+    public void Drop_moves_the_stack_to_the_ground()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+
+        var ground = SingleGround(zone);
+        var stack = zone.World.Read<GroundItem>(ground);
+
+        Assert.Equal(GroundItemTestKit.Rock, stack.Item);
+        Assert.Equal(2, stack.Amount);
+        Assert.Equal(1 + GroundItemSystem.DefaultDespawnTicks, stack.DespawnTick);
+        Assert.Equal(3, Total(zone, GroundItemTestKit.Rock));
+
+        var dropped = Assert.Single(zone.Events<ItemDroppedEvent>().ToArray());
+        Assert.Equal(player, dropped.Entity);
+        Assert.Equal(ground, dropped.GroundItem);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>A pickup moves the whole stack and despawns the ground entity.</summary>
+    [Fact]
+    public void Pickup_moves_the_whole_stack()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(1, Tile);
+        var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 3);
+
+        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(3, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        Assert.False(zone.World.Entities.IsAlive(ground));
+        Assert.Equal(3, Total(zone, GroundItemTestKit.Rock));
+
+        var picked = Assert.Single(zone.Events<ItemPickedUpEvent>().ToArray());
+        Assert.Equal(player, picked.Entity);
+        Assert.Equal(ground, picked.GroundItem);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>A pickup out of range leaves the ground and the inventory unchanged.</summary>
+    [Fact]
+    public void Out_of_range_pickup_changes_nothing()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var ground = zone.AddGroundItem(2, new TilePosition(6, 6), GroundItemTestKit.Rock, 2);
+        var before = zone.World.Read<InventoryState>(player);
+
+        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        AssertRejected(zone, CommandRejectionReason.OutOfRangeTarget);
+        Assert.True(before.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(zone.World.Entities.IsAlive(ground));
+        Assert.Equal(2, zone.World.Read<GroundItem>(ground).Amount);
+    }
+
+    /// <summary>A pickup with no stack room leaves both sides unchanged.</summary>
+    [Fact]
+    public void Full_inventory_pickup_changes_nothing()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            Tile,
+            GroundItemTestKit.Full(GroundItemTestKit.Rock, 5));
+        var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 1);
+        var before = zone.World.Read<InventoryState>(player);
+
+        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InventoryFull);
+        Assert.True(before.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(zone.World.Entities.IsAlive(ground));
+    }
+
+    /// <summary>A pickup splits across stacks without exceeding the authored stack cap.</summary>
+    [Fact]
+    public void Pickup_respects_the_stack_cap()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            Tile,
+            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
+        var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 4);
+
+        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var inventory = zone.World.Read<InventoryState>(player);
+
+        Assert.Equal(5, inventory.GetSlot(0).Amount);
+        Assert.Equal(1, inventory.GetSlot(1).Amount);
+        Assert.Equal(6, Total(zone, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>A drop above the held amount is rejected and does not create a ground item.</summary>
+    [Fact]
+    public void Drop_above_the_stack_is_rejected()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        Assert.Equal(1, Total(zone, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>A drop from a reserved slot is rejected without changing either side.</summary>
+    [Fact]
+    public void Reserved_slot_blocks_drop()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), new StubReservations(0));
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        AssertRejected(zone, CommandRejectionReason.ReservationConflict);
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        Assert.Equal(1, Total(zone, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>An open shop window blocks a drop.</summary>
+    [Fact]
+    public void Open_shop_blocks_drop()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            Tile,
+            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)),
+            new ShopSession(GroundItemTestKit.Market, Open: true));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(1, Total(zone, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>Loot spawns the guaranteed entry at the authored amount and skips a zero chance.</summary>
+    [Fact]
+    public void Loot_spawns_only_the_winning_entries()
+    {
+        var content = GroundItemTestKit.NewContent(
+        [
+            new LootEntry(GroundItemTestKit.Rock, 1000, 2, 2),
+            new LootEntry(GroundItemTestKit.Elixir, 0, 1, 5),
+        ]);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+
+        zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var ground = SingleGround(zone);
+        var stack = zone.World.Read<GroundItem>(ground);
+
+        Assert.Equal(GroundItemTestKit.Rock, stack.Item);
+        Assert.Equal(2, stack.Amount);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>A rolled loot amount stays inside the inclusive authored bounds.</summary>
+    [Fact]
+    public void Loot_amount_stays_inside_the_bounds()
+    {
+        var content = GroundItemTestKit.NewContent([new LootEntry(GroundItemTestKit.Rock, 1000, 1, 3)]);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+
+        zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var amount = zone.World.Read<GroundItem>(SingleGround(zone)).Amount;
+        Assert.InRange(amount, 1, 3);
+    }
+
+    /// <summary>A zero global loot multiplier disables every roll.</summary>
+    [Fact]
+    public void Zero_multiplier_disables_loot()
+    {
+        var content = GroundItemTestKit.NewContent(
+            [new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1)],
+            lootMultiplierPerMille: 0);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+
+        zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Empty(Grounds(zone));
+    }
+
+    /// <summary>An expired stack is destroyed and unindexed on its despawn tick.</summary>
+    [Fact]
+    public void Expired_stack_despawns()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var ground = zone.AddGroundItem(1, Tile, GroundItemTestKit.Rock, 1, despawnTick: 5);
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 4);
+        Assert.True(zone.World.Entities.IsAlive(ground));
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 5);
+
+        Assert.False(zone.World.Entities.IsAlive(ground));
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>Two runs of the same drop create the same ground key.</summary>
+    [Fact]
+    public void Ground_keys_are_deterministic()
+    {
+        var first = new GroundZone(GroundItemTestKit.NewContent());
+        var firstPlayer = first.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
+        first.AddCommand(new DropItemCommand(firstPlayer, 1, 0, 1));
+        first.RunPhase(SystemPhase.GlobalDomain, 3);
+
+        var second = new GroundZone(GroundItemTestKit.NewContent());
+        var secondPlayer = second.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
+        second.AddCommand(new DropItemCommand(secondPlayer, 1, 0, 1));
+        second.RunPhase(SystemPhase.GlobalDomain, 3);
+
+        var firstGround = SingleGround(first);
+        var secondGround = SingleGround(second);
+
+        Assert.Equal(first.World.Entities.Key(firstGround), second.World.Entities.Key(secondGround));
+    }
+
+    /// <summary>Counts the ground stacks of one item.</summary>
+    private static int GroundAmount(GroundZone zone, ContentId<ItemDefinition> item)
+    {
+        var amount = 0;
+
+        foreach (var handle in zone.World.Query<GroundItem>())
+        {
+            var stack = zone.World.Read<GroundItem>(handle);
+            if (stack.Item.Equals(item))
+            {
+                amount += stack.Amount;
+            }
+        }
+
+        return amount;
+    }
+
+    /// <summary>Counts the items carried plus the items on the ground.</summary>
+    private static int Total(GroundZone zone, ContentId<ItemDefinition> item)
+    {
+        var total = GroundAmount(zone, item);
+
+        foreach (var handle in zone.World.Query<InventoryState>())
+        {
+            var slots = zone.World.Read<InventoryState>(handle).Slots;
+            for (var index = 0; index < slots.Length; index++)
+            {
+                if (!slots[index].IsEmpty && slots[index].Item.Equals(item))
+                {
+                    total += slots[index].Amount;
+                }
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>Enumerates the live ground stacks in ascending handle order.</summary>
+    private static EntityHandle[] Grounds(GroundZone zone)
+    {
+        var handles = new List<EntityHandle>();
+
+        foreach (var handle in zone.World.Query<GroundItem>())
+        {
+            handles.Add(handle);
+        }
+
+        return [.. handles];
+    }
+
+    /// <summary>Asserts exactly one ground stack and returns its handle.</summary>
+    private static EntityHandle SingleGround(GroundZone zone) => Assert.Single(Grounds(zone));
+
+    /// <summary>Asserts the single rejection reason of the phase.</summary>
+    private static void AssertRejected(GroundZone zone, CommandRejectionReason reason)
+    {
+        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(reason, rejection.Reason);
+    }
+}

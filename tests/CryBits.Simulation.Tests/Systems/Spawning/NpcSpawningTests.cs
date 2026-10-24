@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -7,13 +8,20 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
+using CryBits.Simulation.Systems.Chat;
+using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
+using CryBits.Simulation.Systems.Equipment;
+using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Spawning;
+using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
@@ -258,10 +266,16 @@ internal sealed class SpawnZone
             new AggroSystem(),
             new NpcBrainSystem(),
             new MovementSystem(),
+            new CombatSystem(),
+            new VitalsRegenSystem(),
+            new InventorySystem(),
+            new EquipmentSystem(),
             new LevelingSystem(),
             new DeathSystem(),
             new NpcRespawnSystem(),
             new NpcSpawnSystem(),
+            new GroundItemSystem(),
+            new ChatSystem(),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -304,6 +318,23 @@ internal sealed class SpawnZone
         }
 
         return [.. handles];
+    }
+
+    /// <summary>Creates one ground stack directly and indexes it as non-collidable.</summary>
+    internal EntityHandle AddGroundItem(
+        int key,
+        TilePosition tile,
+        ContentId<ItemDefinition> item,
+        int amount,
+        long despawnTick = 0)
+    {
+        var handle = World.Create(AiTestKit.Key(key));
+        var position = new Position(AiTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+
+        World.Add(handle, position);
+        World.Add(handle, new GroundItem(item, amount, despawnTick));
+        Spatial.Add(handle, position, collidable: false);
+        return handle;
     }
 
     /// <summary>Runs one phase at a tick.</summary>

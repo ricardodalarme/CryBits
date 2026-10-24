@@ -200,6 +200,32 @@ public sealed class HotbarSystemTests
         Assert.True(zone.World.Read<HotbarState>(player).Get(2).IsEmpty);
     }
 
+    /// <summary>Unassign by a dead actor returns false and leaves the binding and revision untouched.</summary>
+    [Fact]
+    public void Unassign_by_a_dead_actor_changes_nothing()
+    {
+        var zone = Zone();
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            hp: 0,
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+
+        using (var write = zone.World.Write<HotbarState>(player))
+        {
+            write.Value = HotbarState.Empty.With(2, new HotbarSlot(InventoryTestKit.Elixir, SlotType.Inventory));
+        }
+
+        var before = zone.World.Read<HotbarState>(player);
+        var revision = zone.World.Revision;
+
+        Assert.False(HotbarSystem.TryUnassign(zone.World, player, 2, out var reason));
+
+        Assert.Equal(CommandRejectionReason.InvalidState, reason);
+        Assert.Equal(before, zone.World.Read<HotbarState>(player));
+        Assert.Equal(revision, zone.World.Revision);
+    }
+
     /// <summary>A reserved inventory slot rejects the routed use.</summary>
     [Fact]
     public void Reserved_inventory_binding_is_rejected_downstream()

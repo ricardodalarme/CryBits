@@ -1,0 +1,33 @@
+using CryBits.Core.Ids;
+using CryBits.Simulation.Contracts.Commands;
+
+namespace CryBits.Simulation.Systems.Chat;
+
+/// <summary>
+/// The party and trade audience seam of the chat system.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Party membership and trade sessions are owned by W4-J's world-coordinator registries. Until that
+/// package lands, the chat system can validate only the sender's local state. When a routing query is
+/// injected, the chat system asks whether the sender may address a <see cref="ChatChannel.Party"/> or
+/// <see cref="ChatChannel.Trade"/> audience; a negative answer is rejected as
+/// <see cref="CommandRejectionReason.Unauthorized"/>.
+/// </para>
+/// <para>
+/// A <see langword="null"/> query is the documented seam: party and trade messages are accepted and the
+/// emitted <see cref="CryBits.Simulation.Contracts.Events.ChatMessageEvent"/> is the routing fact the
+/// server delivers once W4-J exists. The chat system never invents a party or trade aggregate.
+/// </para>
+/// </remarks>
+public interface IChatRoutingQuery
+{
+    /// <summary>Determines whether a sender may address a channel's audience.</summary>
+    /// <param name="sender">The durable identity of the sender.</param>
+    /// <param name="channel">
+    /// The addressed channel; implementations are asked only for
+    /// <see cref="ChatChannel.Party"/> and <see cref="ChatChannel.Trade"/>.
+    /// </param>
+    /// <returns><see langword="true"/> when the sender belongs to the addressed audience.</returns>
+    bool CanRoute(EntityKey sender, ChatChannel channel);
+}

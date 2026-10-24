@@ -206,6 +206,9 @@ internal static class AiTestKit
         world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<EquipmentState>(ComponentId.Equipment);
+        world.Components.Register<InventoryState>(ComponentId.Inventory);
+        world.Components.Register<HotbarState>(ComponentId.Hotbar);
+        world.Components.Register<ShopSession>(ComponentId.ShopSession);
         return world;
     }
 
