@@ -128,6 +128,7 @@ public sealed class SessionStateMachine
         {
             SessionState.Connecting => _timeouts.ConnectingMilliseconds,
             SessionState.Authenticating => _timeouts.AuthenticatingMilliseconds,
+            SessionState.Authenticated => _timeouts.SelectingCharacterMilliseconds,
             SessionState.SelectingCharacter => _timeouts.SelectingCharacterMilliseconds,
             SessionState.LoadingContent => _timeouts.LoadingContentMilliseconds,
             SessionState.EnteringZone => _timeouts.EnteringZoneMilliseconds,

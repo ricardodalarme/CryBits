@@ -148,6 +148,11 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         catch
         {
             _workerLifetime.Cancel();
+            if (_contentAgent is not null)
+            {
+                await _contentAgent.StopAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+
             throw;
         }
 

@@ -74,6 +74,10 @@ public sealed class SessionManager : ISessionManager
                 // Cancellation is the requested stop.
             }
         }
+
+        _acceptLoop = null;
+        _acceptLifetime?.Dispose();
+        _acceptLifetime = null;
     }
 
     /// <inheritdoc />
@@ -102,6 +106,11 @@ public sealed class SessionManager : ISessionManager
             _logger.LogWarning(
                 "Session drain did not finish within {Timeout}; remaining sessions will be closed by the transport.",
                 timeout);
+        }
+        finally
+        {
+            _ingressLifetime?.Dispose();
+            _ingressLifetime = null;
         }
     }
 
