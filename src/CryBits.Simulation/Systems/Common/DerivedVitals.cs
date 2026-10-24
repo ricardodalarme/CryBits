@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Simulation.Contracts.Components;
 using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
@@ -6,18 +7,24 @@ using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>
-/// Derives the maximum vital pool of a character from its class and allocated attributes.
+/// Derives the maximum vital pool of a character from its class, allocated attributes, and equipment.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The v1 formula is the class base pool plus one hit point per point of endurance and one mana point
-/// per point of intelligence, counting both the class's starting attributes and the points the player
-/// allocated. Equipment modifiers are owned by W4-H and are not part of this package; when that
-/// package lands it extends this helper instead of duplicating the derivation in every system.
+/// per point of intelligence, counting the class's starting attributes, the points the player allocated,
+/// and the flat attribute modifiers of the currently equipped items. Level is not a separate additive
+/// term: it is represented by the stat points it grants, which the player allocates and this helper
+/// counts. Adding a second per-level term would double-count the same progression and would disagree with
+/// the recompute <c>LevelingSystem</c> performs on level-up.
 /// </para>
 /// <para>
-/// The arithmetic saturates at <see cref="int.MaxValue"/> so an absurd attribute value cannot wrap a
+/// The arithmetic saturates at the <see cref="int"/> bounds so an absurd attribute value cannot wrap a
 /// maximum into a negative pool. Current values are clamped into the derived range, never raised.
+/// </para>
+/// <para>
+/// The overload without equipment computes the historical class-only derivation, so callers that do not
+/// model equipment keep exactly the previous result.
 /// </para>
 /// </remarks>
 internal static class DerivedVitals
@@ -45,6 +52,34 @@ internal static class DerivedVitals
         in PlayerProfile profile,
         in ProgressionComponent progression,
         in VitalsComponent current,
+        out VitalsComponent updated) =>
+        TryRecompute(content, profile, progression, EquipmentState.Empty, current, out updated);
+
+    /// <summary>
+    /// Recomputes the maximum pools of a player from the class base, the allocated attributes, and the
+    /// flat modifier of every equipped item.
+    /// </summary>
+    /// <param name="content">The pinned content snapshot that owns the class and item catalogs.</param>
+    /// <param name="profile">The player profile that names the class.</param>
+    /// <param name="progression">The experience, level, and allocated attributes.</param>
+    /// <param name="equipment">The equipment whose modifiers join the derivation.</param>
+    /// <param name="current">The authoritative current vitals.</param>
+    /// <param name="updated">The recomputed vitals with current values clamped into the new ranges.</param>
+    /// <returns>
+    /// <see langword="true"/> when the class exists and the pools were recomputed; <see langword="false"/>
+    /// when the class is missing, in which case no derived value is available.
+    /// </returns>
+    /// <remarks>
+    /// An equipped item whose definition is missing from the pinned snapshot contributes no modifier
+    /// instead of aborting the tick; content validation owns the dangling reference. A negative endurance
+    /// or intelligence modifier lowers the derived maximum, and the final pool is never below zero.
+    /// </remarks>
+    internal static bool TryRecompute(
+        ContentSnapshot content,
+        in PlayerProfile profile,
+        in ProgressionComponent progression,
+        in EquipmentState equipment,
+        in VitalsComponent current,
         out VitalsComponent updated)
     {
         if (!content.Definitions.Classes.TryGet(profile.Class, out var definition))
@@ -53,8 +88,12 @@ internal static class DerivedVitals
             return false;
         }
 
-        var endurance = SaturatingAdd(definition.BaseStats.Endurance, progression.Endurance);
-        var intelligence = SaturatingAdd(definition.BaseStats.Intelligence, progression.Intelligence);
+        var endurance = SaturatingAdd(
+            SaturatingAdd(definition.BaseStats.Endurance, progression.Endurance),
+            EquipmentBonus(content, equipment, AttributeKind.Endurance));
+        var intelligence = SaturatingAdd(
+            SaturatingAdd(definition.BaseStats.Intelligence, progression.Intelligence),
+            EquipmentBonus(content, equipment, AttributeKind.Intelligence));
 
         var maxHp = Math.Max(
             0,
@@ -75,24 +114,70 @@ internal static class DerivedVitals
         return true;
     }
 
-    /// <summary>Adds two non-negative integers, saturating at <see cref="int.MaxValue"/>.</summary>
+    /// <summary>Sums the flat modifiers of one attribute across every equipped item.</summary>
+    /// <param name="content">The pinned content snapshot that resolves the equipped item definitions.</param>
+    /// <param name="equipment">The equipment to inspect.</param>
+    /// <param name="kind">The attribute to sum.</param>
+    /// <returns>The saturated sum, which may be negative.</returns>
+    private static int EquipmentBonus(
+        ContentSnapshot content,
+        in EquipmentState equipment,
+        AttributeKind kind)
+    {
+        var total = 0;
+        var slots = equipment.Slots;
+
+        for (var slot = 0; slot < slots.Length; slot++)
+        {
+            var stack = slots[slot];
+            if (stack.IsEmpty || !content.Definitions.Items.TryGet(stack.Item, out var item))
+            {
+                continue;
+            }
+
+            var modifiers = item.Modifiers;
+            for (var index = 0; index < modifiers.Length; index++)
+            {
+                if (modifiers[index].Kind == kind)
+                {
+                    total = SaturatingAdd(total, modifiers[index].Amount);
+                }
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>Adds two integers, saturating at the <see cref="int"/> bounds.</summary>
     /// <param name="left">The first value.</param>
-    /// <param name="right">The second value.</param>
+    /// <param name="right">The second value, which may be negative.</param>
     /// <returns>The saturated sum.</returns>
     internal static int SaturatingAdd(int left, int right)
     {
         var sum = (long)left + right;
-        return (int)Math.Min(sum, int.MaxValue);
+
+        if (sum > int.MaxValue)
+        {
+            return int.MaxValue;
+        }
+
+        return sum < int.MinValue ? int.MinValue : (int)sum;
     }
 
-    /// <summary>Multiplies two non-negative integers, saturating at <see cref="int.MaxValue"/>.</summary>
+    /// <summary>Multiplies two integers, saturating at the <see cref="int"/> bounds.</summary>
     /// <param name="value">The value to multiply.</param>
     /// <param name="factor">The non-negative factor.</param>
     /// <returns>The saturated product.</returns>
     private static int SaturatingMultiply(int value, int factor)
     {
         var product = (long)value * factor;
-        return (int)Math.Min(product, int.MaxValue);
+
+        if (product > int.MaxValue)
+        {
+            return int.MaxValue;
+        }
+
+        return product < int.MinValue ? int.MinValue : (int)product;
     }
 
     /// <summary>Clamps a current vital into <c>[0, maximum]</c>.</summary>
