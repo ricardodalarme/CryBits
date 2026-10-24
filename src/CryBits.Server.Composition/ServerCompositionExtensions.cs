@@ -94,18 +94,25 @@ public static class ServerCompositionExtensions
             new QuicServerTransportFactory(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.Quic));
         services.TryAddSingleton<ISessionActorFactory, ServerSessionActorFactory>();
-        services.TryAddSingleton<ISessionCommandSink>(provider =>
+        services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
             var capacity = Math.Clamp(options.SessionInboxCapacity * 4, 256, 65_536);
             return new SessionCommandQueue(capacity);
         });
+        services.TryAddSingleton<ISessionCommandSink>(provider =>
+            provider.GetRequiredService<SessionCommandQueue>());
+        services.TryAddSingleton<ISessionCommandSource>(provider =>
+            provider.GetRequiredService<SessionCommandQueue>());
+        services.TryAddSingleton<ISessionCommandIngress>(provider =>
+            provider.GetRequiredService<SessionCommandQueue>());
         services.TryAddSingleton<ISessionManager>(provider =>
             new SessionManager(
                 provider.GetRequiredService<ISessionActorFactory>(),
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
                 provider.GetRequiredService<IServerClock>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>()));
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
+                metrics: provider.GetRequiredService<ServerMetrics>()));
         services.TryAddSingleton<IAdminService, AdminService>();
 
         services.TryAddSingleton<ServerRuntime>();

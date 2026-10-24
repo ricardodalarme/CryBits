@@ -50,6 +50,12 @@ public readonly record struct Argon2Parameters(
         ArgumentOutOfRangeException.ThrowIfLessThan(HashLength, 16);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(HashLength, 512);
         ArgumentOutOfRangeException.ThrowIfLessThan(MaxConcurrentHashes, 1);
+
+        // Configured costs share the decode caps: a hash this build writes must be verifiable by this
+        // build, and a stored hash above the cap is rejected rather than allowed to exhaust memory.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(MemorySizeKb, MaxDecodedMemorySizeKb);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Iterations, MaxDecodedIterations);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Parallelism, MaxDecodedParallelism);
     }
 }
 

@@ -192,6 +192,31 @@ public sealed class ServerHostTests
     }
 
     [Fact]
+    public async Task Flush_exception_marks_the_runtime_unhealthy_and_counts_the_failure()
+    {
+        var persistence = new RecordingPersistenceWorker { ThrowOnFlush = true };
+        var metrics = new CryBits.Server.Observability.ServerMetrics();
+        var runtime = new ServerRuntime(
+            new FakeTransportFactory(),
+            new FakeSessionManager(),
+            new RecordingWorldRuntime(),
+            new RecordingSnapshotService(),
+            persistence,
+            new FakeAdminService(),
+            metrics,
+            Array.Empty<CryBits.Server.Content.IContentAgent>(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance);
+
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(runtime.Status.IsRunning);
+        Assert.Equal(1, runtime.Status.PersistenceFailures);
+        Assert.Equal(1, metrics.PersistenceFailureCount);
+    }
+
+    [Fact]
     public async Task Startup_bind_failure_stops_the_content_agent_and_cancels_the_worker()
     {
         var agent = new FakeContentAgent();

@@ -64,6 +64,7 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly ObserverState _observer = new();
 
     private Task? _drainTask;
+    private CancellationTokenSource? _drainCancellation;
     private int _disconnected;
     private int _transportClosed;
     private int _protocolErrorSent;
@@ -72,6 +73,7 @@ public sealed class SessionActor : IAsyncDisposable
     private int _pendingDrain;
     private int _abortReason;
     private int _drainRan;
+    private int _faulted;
     private uint _commandSequence;
     private Guid _accountId;
     private Guid _characterId;
@@ -149,6 +151,20 @@ public sealed class SessionActor : IAsyncDisposable
 
     /// <summary>The reason a non-blocking abort was requested, or <see cref="SessionCloseReason.None"/>.</summary>
     public SessionCloseReason AbortReason => (SessionCloseReason)Volatile.Read(ref _abortReason);
+
+    /// <summary>Returns whether the owner loop observed a processing fault for this session.</summary>
+    /// <remarks>
+    /// A fault is recorded by the process-loop supervisor before it aborts and drains the session. It is
+    /// diagnostic data; the session is already terminal when this is set.
+    /// </remarks>
+    public bool IsFaulted => Volatile.Read(ref _faulted) != 0;
+
+    /// <summary>The framed outbound seam W7-D/E may resolve through the session manager.</summary>
+    public ISessionFrames Frames => _frames;
+
+    /// <summary>Records that the owner loop faulted while processing this session.</summary>
+    /// <remarks>Called by <see cref="SessionManager"/> before it aborts and drains the session.</remarks>
+    public void MarkFaulted() => Volatile.Write(ref _faulted, 1);
 
     /// <summary>Fires exactly once when the session is finished, drain included.</summary>
     public event Action<SessionActor, SessionCloseReason>? Disconnected;
@@ -277,35 +293,40 @@ public sealed class SessionActor : IAsyncDisposable
         var processed = 0;
         while (true)
         {
-            SessionMessage? message = null;
-            var dequeued = false;
+            // Never wait for the read gate while holding the process gate: a concurrent ProcessNextAsync
+            // may be parked in a blocking read, and a drain must still be able to take the process gate.
+            if (!_readGate.Wait(0))
+            {
+                break;
+            }
+
+            SessionMessage? message;
+            try
+            {
+                if (!_inbox.TryDequeue(out message))
+                {
+                    break;
+                }
+            }
+            finally
+            {
+                _readGate.Release();
+            }
+
+            if (message is null)
+            {
+                break;
+            }
 
             await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await _readGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
+                if (AbortReason == SessionCloseReason.None
+                    && State is not (SessionState.Draining or SessionState.Closed))
                 {
-                    dequeued = _inbox.TryDequeue(out message);
+                    await ProcessAsync(message, cancellationToken).ConfigureAwait(false);
+                    processed++;
                 }
-                finally
-                {
-                    _readGate.Release();
-                }
-
-                if (!dequeued || message is null)
-                {
-                    break;
-                }
-
-                if (AbortReason != SessionCloseReason.None
-                    || State is SessionState.Draining or SessionState.Closed)
-                {
-                    continue;
-                }
-
-                await ProcessAsync(message, cancellationToken).ConfigureAwait(false);
-                processed++;
             }
             finally
             {
@@ -333,19 +354,38 @@ public sealed class SessionActor : IAsyncDisposable
             return;
         }
 
-        await DrainAsync(SessionCloseReason.Timeout, cancellationToken).ConfigureAwait(false);
+        await DrainAsync(SessionCloseReason.Timeout, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>Starts a graceful drain, or joins the drain already in progress.</summary>
     /// <param name="reason">Why the session is draining.</param>
     /// <param name="cancellationToken">Cancels the drain steps.</param>
     /// <returns>A task that completes when the session is closed.</returns>
+    /// <remarks>
+    /// Every caller's cancellation token is linked into the one drain, so a shutdown deadline can cancel
+    /// a drain that another caller started earlier. The drain still closes the transport and reaches the
+    /// terminal state when cancelled.
+    /// </remarks>
     public ValueTask DrainAsync(SessionCloseReason reason, CancellationToken cancellationToken = default)
     {
         Task drain;
         lock (_drainSync)
         {
-            _drainTask ??= DrainSerializedAsync(reason, cancellationToken);
+            if (_drainTask is null)
+            {
+                _drainCancellation = new CancellationTokenSource();
+                if (cancellationToken.CanBeCanceled)
+                {
+                    cancellationToken.Register(static state => CancelDrain((CancellationTokenSource)state!), _drainCancellation);
+                }
+
+                _drainTask = DrainSerializedAsync(reason, _drainCancellation.Token);
+            }
+            else if (cancellationToken.CanBeCanceled)
+            {
+                cancellationToken.Register(static state => CancelDrain((CancellationTokenSource)state!), _drainCancellation);
+            }
+
             drain = _drainTask;
         }
 
@@ -382,6 +422,7 @@ public sealed class SessionActor : IAsyncDisposable
 
         _processGate.Dispose();
         _readGate.Dispose();
+        _drainCancellation?.Dispose();
     }
 
     private async ValueTask<SessionMessage?> ReadMessageAsync(bool wait, CancellationToken cancellationToken)
@@ -616,16 +657,12 @@ public sealed class SessionActor : IAsyncDisposable
         if (!_commands.TryEnqueue(command))
         {
             _logger.LogWarning(
-                "Command ingress refused a command from session {SessionId}; closing as overload.",
+                "Command ingress refused a command from session {SessionId}; draining as overload.",
                 Id);
 
-            await CloseLocalAsync(
-                    SessionCloseReason.InternalError,
-                    sendProtocolError: false,
-                    ProtocolErrorCode.Internal,
-                    "",
-                    cancellationToken)
-                .ConfigureAwait(false);
+            // Overload is not a protocol violation: drain so the character snapshot, party leave, and
+            // trade cancel still run before the transport closes.
+            RequestPendingDrain(SessionCloseReason.InternalError);
         }
     }
 
@@ -682,7 +719,9 @@ public sealed class SessionActor : IAsyncDisposable
 
         if (pending != SessionCloseReason.None && State != SessionState.Closed)
         {
-            await DrainAsync(pending, cancellationToken).ConfigureAwait(false);
+            // The drain owns its cancellation: lifecycle tokens do not cancel it accidentally. A shutdown
+            // deadline links into the drain through DrainAsync.
+            await DrainAsync(pending, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -740,7 +779,11 @@ public sealed class SessionActor : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            // A shutdown deadline may expire before the gate is acquired. The session still has to close.
+            // A caller canceled before the gate was acquired. The session still has to reach the terminal
+            // state and arm the drain guard so a late attach or projection is rejected.
+            _inbox.Complete();
+            Volatile.Write(ref _drainRan, 1);
+            _machine.Apply(SessionTrigger.Close, _clock.NowMilliseconds);
             await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
             return;
         }
@@ -820,6 +863,18 @@ public sealed class SessionActor : IAsyncDisposable
             _observer.Release();
             _machine.Apply(SessionTrigger.DrainCompleted, _clock.NowMilliseconds);
             await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    private static void CancelDrain(CancellationTokenSource cancellation)
+    {
+        try
+        {
+            cancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The drain already finished and its lifetime was released.
         }
     }
 

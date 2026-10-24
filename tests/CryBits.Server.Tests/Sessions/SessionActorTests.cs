@@ -407,6 +407,147 @@ public sealed class SessionActorTests
         Assert.Equal(new CryBits.Core.Math.TilePosition(9, 10), drain.Enqueued.State.Tile);
     }
 
+    [Fact]
+    public async Task Active_command_sink_overflow_drains_the_session_before_close()
+    {
+        var drain = new RecordingDrainSteps();
+        var transport = new RecordingTransport();
+        var commands = new RecordingCommandSink { Accept = false };
+        var actor = TestActorFactory.Create(transport: transport, drain: drain, commands: commands);
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationStarted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(Guid.CreateVersion7()));
+        actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
+
+        actor.TryEnqueue(new SessionMessage.ContentLoaded());
+        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(SessionState.Active, actor.State);
+
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, new byte[] { 1 }));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Equal(SessionCloseReason.InternalError, actor.CloseReason);
+        Assert.Equal(["stop", "enqueue", "release", "party", "trade"], drain.Steps);
+        Assert.NotNull(drain.Enqueued);
+        Assert.Single(transport.Closes);
+        Assert.True(actor.HasDisconnected);
+    }
+
+    [Fact]
+    public async Task Concurrent_drains_run_the_steps_and_close_exactly_once()
+    {
+        var drain = new RecordingDrainSteps();
+        var transport = new RecordingTransport();
+        var actor = TestActorFactory.Create(transport: transport, drain: drain);
+        var disconnects = 0;
+        actor.Disconnected += (_, _) => disconnects++;
+
+        var first = actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken).AsTask();
+        var second = actor.DrainAsync(SessionCloseReason.ServerShutdown, TestContext.Current.CancellationToken).AsTask();
+        await Task.WhenAll(first, second).WaitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["stop", "enqueue", "release", "party", "trade"], drain.Steps);
+        Assert.Single(transport.Closes);
+        Assert.Equal(1, disconnects);
+        Assert.Equal(SessionState.Closed, actor.State);
+    }
+
+    [Fact]
+    public async Task Blocking_read_does_not_deadlock_process_all_and_drain()
+    {
+        var actor = TestActorFactory.Create();
+
+        var blocked = actor.ProcessNextAsync(TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+        var processAll = actor.ProcessAllAsync(TestContext.Current.CancellationToken).AsTask();
+        var drain = actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken).AsTask();
+
+        await Task.WhenAll(blocked, processAll, drain).WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Closed, actor.State);
+    }
+
+    [Fact]
+    public async Task Cancelled_drain_reaches_the_terminal_state_and_rejects_late_work()
+    {
+        var drain = new BlockingDrainSteps();
+        var actor = TestActorFactory.Create(drain: drain);
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationStarted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(Guid.CreateVersion7()));
+        actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        var attached = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        Assert.True(await actor.AttachCharacterAsync(attached, TestContext.Current.CancellationToken));
+
+        using var cancellation = new CancellationTokenSource();
+
+        var task = actor.DrainAsync(SessionCloseReason.ClientRequest, cancellation.Token).AsTask();
+        await drain.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        await task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.True(drain.StepCancelled);
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Equal(SessionCloseReason.ClientRequest, actor.CloseReason);
+
+        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
+        Assert.False(await actor.ProjectCharacterStateAsync(
+            attached.State,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Already_cancelled_drain_still_reaches_the_terminal_state()
+    {
+        var actor = TestActorFactory.Create();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await actor.DrainAsync(SessionCloseReason.ClientRequest, cancellation.Token);
+
+        Assert.Equal(SessionState.Closed, actor.State);
+        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Attach_is_rejected_outside_the_loading_states_and_after_a_drain()
+    {
+        var actor = TestActorFactory.Create();
+        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+
+        Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
+
+        await actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+
+        Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
+        Assert.Equal(SessionState.Closed, actor.State);
+
+        var drainingActor = TestActorFactory.Create();
+        var drainingSpawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var drain = drainingActor.DrainAsync(
+            SessionCloseReason.ClientRequest,
+            TestContext.Current.CancellationToken).AsTask();
+        var lateAttach = drainingActor.AttachCharacterAsync(
+            drainingSpawn,
+            TestContext.Current.CancellationToken).AsTask();
+        await drain.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.False(await lateAttach);
+    }
+
     private static async Task ActivateAsync(SessionActor actor)
     {
         actor.TryEnqueue(new SessionMessage.TransportAccepted());

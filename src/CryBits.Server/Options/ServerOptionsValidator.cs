@@ -1,3 +1,4 @@
+using CryBits.Server.Auth;
 using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Options;
@@ -167,15 +168,30 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         {
             failures.Add($"{nameof(PasswordHashingOptions.MemorySizeKb)} must be at least 8.");
         }
+        else if (hashing.MemorySizeKb > Argon2Parameters.MaxDecodedMemorySizeKb)
+        {
+            failures.Add(
+                $"{nameof(PasswordHashingOptions.MemorySizeKb)} must not exceed {Argon2Parameters.MaxDecodedMemorySizeKb}.");
+        }
 
         if (hashing.Iterations < 1)
         {
             failures.Add($"{nameof(PasswordHashingOptions.Iterations)} must be at least 1.");
         }
+        else if (hashing.Iterations > Argon2Parameters.MaxDecodedIterations)
+        {
+            failures.Add(
+                $"{nameof(PasswordHashingOptions.Iterations)} must not exceed {Argon2Parameters.MaxDecodedIterations}.");
+        }
 
         if (hashing.Parallelism < 1)
         {
             failures.Add($"{nameof(PasswordHashingOptions.Parallelism)} must be at least 1.");
+        }
+        else if (hashing.Parallelism > Argon2Parameters.MaxDecodedParallelism)
+        {
+            failures.Add(
+                $"{nameof(PasswordHashingOptions.Parallelism)} must not exceed {Argon2Parameters.MaxDecodedParallelism}.");
         }
 
         if (hashing.HashLength is < 16 or > 512)

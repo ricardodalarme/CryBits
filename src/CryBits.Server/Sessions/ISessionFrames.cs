@@ -41,6 +41,22 @@ public interface ISessionFrames
     /// <returns>A task that completes when the frame is queued.</returns>
     ValueTask SendAuthResultRefusalAsync(ushort errorCode, CancellationToken cancellationToken = default);
 
+    /// <summary>Sends one already-encoded protocol payload as a framed message.</summary>
+    /// <param name="messageId">Stable generated message id declared by the schema.</param>
+    /// <param name="channel">The logical channel the frame travels on.</param>
+    /// <param name="payload">The encoded payload bytes.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns>A task that completes when the frame is queued.</returns>
+    /// <remarks>
+    /// W7-D/E use this for handshake responses, content notifications, and replication frames. The seam
+    /// owns header, CRC, sequence, and channel routing.
+    /// </remarks>
+    ValueTask SendAsync(
+        ushort messageId,
+        MessageChannel channel,
+        ReadOnlyMemory<byte> payload,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Closes the transport session.</summary>
     /// <param name="reason">Why the session closes.</param>
     /// <param name="cancellationToken">Cancels the close.</param>

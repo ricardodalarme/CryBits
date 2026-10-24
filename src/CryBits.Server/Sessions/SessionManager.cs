@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CryBits.Net.Abstractions;
+using CryBits.Server.Observability;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -28,6 +29,7 @@ public sealed class SessionManager : ISessionManager
     private readonly int _maxSessions;
     private readonly IServerClock _clock;
     private readonly ILogger<SessionManager> _logger;
+    private readonly ServerMetrics? _metrics;
     private readonly SessionReceiveRouter _receiveRouter;
     private readonly TimeSpan _pollInterval;
     private readonly ConcurrentDictionary<SessionId, SessionActor> _sessions = new();
@@ -37,6 +39,7 @@ public sealed class SessionManager : ISessionManager
     private Task? _acceptLoop;
     private Task? _supervisorLoop;
     private int _acceptFaulted;
+    private int _faultedSessions;
 
     /// <summary>Creates the manager.</summary>
     /// <param name="factory">The actor factory.</param>
@@ -44,6 +47,7 @@ public sealed class SessionManager : ISessionManager
     /// <param name="clock">The monotonic clock used to poll session timeouts.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="pollInterval">The timeout poll interval, or <see langword="null"/> for the default.</param>
+    /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxSessions"/> is not positive.</exception>
     public SessionManager(
@@ -51,13 +55,15 @@ public sealed class SessionManager : ISessionManager
         int maxSessions,
         IServerClock? clock = null,
         ILogger<SessionManager>? logger = null,
-        TimeSpan? pollInterval = null)
+        TimeSpan? pollInterval = null,
+        ServerMetrics? metrics = null)
     {
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSessions);
         _maxSessions = maxSessions;
         _clock = clock ?? new MonotonicServerClock();
         _logger = logger ?? NullLogger<SessionManager>.Instance;
+        _metrics = metrics;
         _receiveRouter = new SessionReceiveRouter(_logger);
         _pollInterval = pollInterval ?? DefaultPollInterval;
     }
@@ -72,7 +78,23 @@ public sealed class SessionManager : ISessionManager
     public bool HasFaulted => Volatile.Read(ref _acceptFaulted) != 0;
 
     /// <inheritdoc />
+    public int FaultedSessions => Volatile.Read(ref _faultedSessions);
+
+    /// <inheritdoc />
     public bool TryGet(SessionId id, out SessionActor actor) => _sessions.TryGetValue(id, out actor!);
+
+    /// <inheritdoc />
+    public bool TryGetFrames(SessionId id, out ISessionFrames frames)
+    {
+        if (_sessions.TryGetValue(id, out var actor))
+        {
+            frames = actor.Frames;
+            return true;
+        }
+
+        frames = null!;
+        return false;
+    }
 
     /// <inheritdoc />
     public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken)
@@ -142,25 +164,43 @@ public sealed class SessionManager : ISessionManager
     /// <inheritdoc />
     public async ValueTask PollTimeoutsAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var actor in Sessions)
+        var sessions = Sessions;
+        if (sessions.Count == 0)
         {
-            try
-            {
-                await actor.PollTimeoutAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                _logger.LogError(
-                    exception,
-                    "Polling the timeout for session {SessionId} failed; the session is being closed.",
-                    actor.Id);
-                actor.RequestAbort(SessionCloseReason.InternalError);
-            }
+            return;
         }
+
+        // One slow drain must not delay every other session's deadline. Each poll runs independently
+        // with a bounded degree of concurrency.
+        var options = new ParallelOptions
+        {
+            CancellationToken = cancellationToken,
+            MaxDegreeOfParallelism = Math.Clamp(sessions.Count, 1, 8),
+        };
+
+        await Parallel.ForEachAsync(
+                sessions,
+                options,
+                async (actor, token) =>
+                {
+                    try
+                    {
+                        await actor.PollTimeoutAsync(token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Polling was cancelled; the session owner keeps its own state.
+                    }
+                    catch (Exception exception) when (exception is not OutOfMemoryException)
+                    {
+                        _logger.LogError(
+                            exception,
+                            "Polling the timeout for session {SessionId} failed; the session is being closed.",
+                            actor.Id);
+                        actor.RequestAbort(SessionCloseReason.InternalError);
+                    }
+                })
+            .ConfigureAwait(false);
     }
 
     private async Task AcceptLoopAsync(
@@ -278,7 +318,13 @@ public sealed class SessionManager : ISessionManager
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _logger.LogError(exception, "The process loop for session {SessionId} faulted.", actor.Id);
+            actor.MarkFaulted();
+            Interlocked.Increment(ref _faultedSessions);
+            _metrics?.SessionFault();
+            _logger.LogError(
+                exception,
+                "The process loop for session {SessionId} faulted; the session is being drained.",
+                actor.Id);
             actor.RequestAbort(SessionCloseReason.InternalError);
 
             try

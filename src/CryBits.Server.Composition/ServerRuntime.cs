@@ -228,16 +228,26 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 "flush persistence",
                 async () =>
                 {
-                    var flushed = await _persistence
-                        .FlushAsync(timeout, cancellationToken)
-                        .ConfigureAwait(false);
-                    if (!flushed)
+                    try
                     {
-                        _persistenceFailed = true;
-                        _metrics.PersistenceFailure();
-                        _logger.LogError(
-                            "The persistence worker did not flush every character snapshot within {Timeout}; the server shutdown is unhealthy.",
-                            timeout);
+                        var flushed = await _persistence
+                            .FlushAsync(timeout, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (!flushed)
+                        {
+                            MarkPersistenceFailed(
+                                "The persistence worker did not flush every character snapshot within {Timeout}.",
+                                timeout);
+                        }
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        MarkPersistenceFailed(
+                            "The persistence flush was cancelled before every character snapshot was written.");
+                    }
+                    catch (Exception exception) when (exception is not OutOfMemoryException)
+                    {
+                        MarkPersistenceFailed(exception, "The persistence flush threw during shutdown.");
                     }
                 },
                 cancellationToken)
@@ -277,6 +287,20 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         {
             _logger.LogError(exception, "Shutdown step {ShutdownStep} failed.", name);
         }
+    }
+
+    private void MarkPersistenceFailed(string message, params object?[] args)
+    {
+        _persistenceFailed = true;
+        _metrics.PersistenceFailure();
+        _logger.LogError(message, args);
+    }
+
+    private void MarkPersistenceFailed(Exception exception, string message)
+    {
+        _persistenceFailed = true;
+        _metrics.PersistenceFailure();
+        _logger.LogError(exception, message);
     }
 
     private async Task ObserveBackgroundTaskAsync(Task? task, string name)

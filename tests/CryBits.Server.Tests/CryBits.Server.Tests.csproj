@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
   </ItemGroup>
@@ -20,5 +24,6 @@
     <ProjectReference Include="../../src/CryBits.Persistence.EntityFrameworkCore/CryBits.Persistence.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
     <ProjectReference Include="../../src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
+    <ProjectReference Include="../../src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
   </ItemGroup>
 </Project>

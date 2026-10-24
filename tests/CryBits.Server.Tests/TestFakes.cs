@@ -90,6 +90,41 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
     }
 }
 
+internal sealed class BlockingDrainSteps : ISessionDrainSteps
+{
+    public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public bool StepCancelled { get; private set; }
+
+    public ValueTask StopCommandsAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public async ValueTask EnqueueCharacterSnapshotAsync(
+        SessionDrainContext context,
+        CancellationToken cancellationToken = default)
+    {
+        Started.TrySetResult();
+        try
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            StepCancelled = true;
+            throw;
+        }
+    }
+
+    public ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+}
+
 internal sealed class RecordingCommandSink : ISessionCommandSink
 {
     public List<SessionCommand> Commands { get; } = [];
@@ -131,9 +166,17 @@ internal sealed class FakeSessionManager : ISessionManager
 
     public bool HasFaulted { get; set; }
 
+    public int FaultedSessions => 0;
+
     public bool TryGet(SessionId id, out SessionActor actor)
     {
         actor = null!;
+        return false;
+    }
+
+    public bool TryGetFrames(SessionId id, out ISessionFrames frames)
+    {
+        frames = null!;
         return false;
     }
 
@@ -252,6 +295,8 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public bool FlushResult { get; set; } = true;
 
+    public bool ThrowOnFlush { get; set; }
+
     public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
@@ -260,6 +305,12 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
     {
         Calls.Add("persistence");
         _order?.Add("persistence");
+        if (ThrowOnFlush)
+        {
+            FailedCount++;
+            throw new InvalidOperationException("The persistence flush failed.");
+        }
+
         if (!FlushResult)
         {
             FailedCount++;
@@ -307,7 +358,7 @@ internal static class TestActorFactory
     public static SessionActor Create(
         FakeServerClock? clock = null,
         RecordingTransport? transport = null,
-        RecordingDrainSteps? drain = null,
+        ISessionDrainSteps? drain = null,
         FakeEntryGate? gate = null,
         RecordingCommandSink? commands = null,
         int capacity = 8,

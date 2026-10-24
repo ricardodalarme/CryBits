@@ -21,9 +21,11 @@ public sealed class ServerMetrics : IDisposable
     private readonly Counter<long> _protocolErrors;
     private readonly Counter<long> _snapshotsSent;
     private readonly Counter<long> _persistenceFailures;
+    private readonly Counter<long> _sessionFaults;
     private readonly UpDownCounter<long> _activeSessions;
     private long _protocolErrorCount;
     private long _persistenceFailureCount;
+    private long _sessionFaultCount;
     private int _disposed;
 
     /// <summary>Creates the metrics.</summary>
@@ -35,6 +37,7 @@ public sealed class ServerMetrics : IDisposable
         _protocolErrors = _meter.CreateCounter<long>("crybits.server.protocol.errors");
         _snapshotsSent = _meter.CreateCounter<long>("crybits.server.snapshots.sent");
         _persistenceFailures = _meter.CreateCounter<long>("crybits.server.persistence.failures");
+        _sessionFaults = _meter.CreateCounter<long>("crybits.server.sessions.faulted");
         _activeSessions = _meter.CreateUpDownCounter<long>("crybits.server.sessions.active");
     }
 
@@ -76,6 +79,16 @@ public sealed class ServerMetrics : IDisposable
 
     /// <summary>The number of persistence failures recorded since the process started.</summary>
     public long PersistenceFailureCount => Interlocked.Read(ref _persistenceFailureCount);
+
+    /// <summary>Records a per-session process-loop fault.</summary>
+    public void SessionFault()
+    {
+        Interlocked.Increment(ref _sessionFaultCount);
+        _sessionFaults.Add(1);
+    }
+
+    /// <summary>The number of per-session process-loop faults recorded since the process started.</summary>
+    public long SessionFaultCount => Interlocked.Read(ref _sessionFaultCount);
 
     /// <inheritdoc />
     public void Dispose()

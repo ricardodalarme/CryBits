@@ -40,6 +40,20 @@ public sealed class Argon2IdPasswordHasherTests
     }
 
     [Fact]
+    public void Configured_costs_above_the_decode_bound_are_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Argon2IdPasswordHasher(
+                new Argon2Parameters(CryBits.Server.Auth.Argon2Parameters.MaxDecodedMemorySizeKb + 1, 1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Argon2IdPasswordHasher(
+                new Argon2Parameters(8, CryBits.Server.Auth.Argon2Parameters.MaxDecodedIterations + 1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new Argon2IdPasswordHasher(
+                new Argon2Parameters(8, 1, CryBits.Server.Auth.Argon2Parameters.MaxDecodedParallelism + 1)));
+    }
+
+    [Fact]
     public void Stored_cost_above_the_decode_bound_is_rejected_without_deriving()
     {
         var hasher = new Argon2IdPasswordHasher(Fast);

@@ -117,27 +117,35 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
 {
     public TestSessionActorFactory(
         FakeServerClock? clock = null,
-        RecordingDrainSteps? drain = null,
+        ISessionDrainSteps? drain = null,
         RecordingCommandSink? commands = null,
         int inboxCapacity = 8,
-        int authenticatingTimeout = 10_000)
+        int authenticatingTimeout = 10_000,
+        CryBits.Server.World.IWorldEntryGate? gate = null,
+        Func<int, ISessionDrainSteps>? drainFactory = null)
     {
         Clock = clock ?? new FakeServerClock();
         Drain = drain ?? new RecordingDrainSteps();
         Commands = commands ?? new RecordingCommandSink();
         InboxCapacity = inboxCapacity;
         AuthenticatingTimeout = authenticatingTimeout;
+        Gate = gate ?? new FakeEntryGate { Baselines = { TestActorFactory.ZoneA } };
+        DrainFactory = drainFactory;
     }
 
     public FakeServerClock Clock { get; }
 
-    public RecordingDrainSteps Drain { get; }
+    public ISessionDrainSteps Drain { get; }
 
     public RecordingCommandSink Commands { get; }
 
     public int InboxCapacity { get; }
 
     public int AuthenticatingTimeout { get; }
+
+    public CryBits.Server.World.IWorldEntryGate Gate { get; }
+
+    public Func<int, ISessionDrainSteps>? DrainFactory { get; }
 
     public List<SessionActor> Created { get; } = [];
 
@@ -147,9 +155,9 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
             channel.Id,
             Clock,
             new SessionFrames(new SessionChannelTransport(channel)),
-            Drain,
+            DrainFactory?.Invoke(Created.Count) ?? Drain,
             Commands,
-            new FakeEntryGate { Baselines = { TestActorFactory.ZoneA } },
+            Gate,
             new CryBits.Server.Options.SessionTimeoutOptions
             {
                 AuthenticatingMilliseconds = AuthenticatingTimeout,
@@ -159,6 +167,54 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
         Created.Add(actor);
         return actor;
     }
+}
+
+internal sealed class CoordinatedDrainSteps : ISessionDrainSteps
+{
+    private readonly TaskCompletionSource _peerStarted;
+    private readonly bool _waitsForPeer;
+
+    public CoordinatedDrainSteps(TaskCompletionSource peerStarted, bool waitsForPeer)
+    {
+        _peerStarted = peerStarted;
+        _waitsForPeer = waitsForPeer;
+    }
+
+    public bool ObservedPeer { get; private set; }
+
+    public ValueTask StopCommandsAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public async ValueTask EnqueueCharacterSnapshotAsync(
+        SessionDrainContext context,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_waitsForPeer)
+        {
+            _peerStarted.TrySetResult();
+            return;
+        }
+
+        await _peerStarted.Task.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+        ObservedPeer = true;
+    }
+
+    public ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+}
+
+internal sealed class ThrowingEntryGate : CryBits.Server.World.IWorldEntryGate
+{
+    public bool IsContentReady => true;
+
+    public bool CanEnter(CryBits.Core.Ids.ZoneId zone) =>
+        throw new InvalidOperationException("The entry gate faulted.");
 }
 
 internal static class Wait

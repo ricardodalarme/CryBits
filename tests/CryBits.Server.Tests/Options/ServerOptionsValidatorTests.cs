@@ -133,6 +133,27 @@ public sealed class ServerOptionsValidatorTests
         Assert.Contains("SnapshotQueueCapacity", result.FailureMessage, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Password_hashing_costs_above_the_decode_cap_are_rejected()
+    {
+        var options = Valid() with
+        {
+            PasswordHashing = new PasswordHashingOptions
+            {
+                MemorySizeKb = CryBits.Server.Auth.Argon2Parameters.MaxDecodedMemorySizeKb + 1,
+                Iterations = CryBits.Server.Auth.Argon2Parameters.MaxDecodedIterations + 1,
+                Parallelism = CryBits.Server.Auth.Argon2Parameters.MaxDecodedParallelism + 1,
+            },
+        };
+
+        var result = _validator.Validate(null, options);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("MemorySizeKb", result.FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("Iterations", result.FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("Parallelism", result.FailureMessage, StringComparison.Ordinal);
+    }
+
     private static ServerOptions Valid() => new()
     {
         ConnectionString = "Host=localhost;Database=crybits",

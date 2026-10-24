@@ -46,11 +46,25 @@ public interface ISessionManager
     /// </remarks>
     bool HasFaulted { get; }
 
+    /// <summary>The number of sessions whose process loop faulted since startup.</summary>
+    /// <remarks>
+    /// A per-session fault is not a host failure: the session is aborted and drained. The count surfaces
+    /// the condition for health and diagnostics instead of hiding it in a log line.
+    /// </remarks>
+    int FaultedSessions { get; }
+
     /// <summary>Looks up a live session.</summary>
     /// <param name="id">The session identity.</param>
     /// <param name="actor">The session when it is still accepted.</param>
     /// <returns><see langword="true"/> when the session is live.</returns>
     bool TryGet(SessionId id, out SessionActor actor);
+
+    /// <summary>Looks up the framed outbound seam of a live session.</summary>
+    /// <param name="id">The session identity.</param>
+    /// <param name="frames">The session's framed seam when it is still accepted.</param>
+    /// <returns><see langword="true"/> when the session is live.</returns>
+    /// <remarks>W7-D/E use this to send handshake replies and replication frames.</remarks>
+    bool TryGetFrames(SessionId id, out ISessionFrames frames);
 
     /// <summary>Accepts sessions until the token is cancelled.</summary>
     /// <param name="listener">The transport listener.</param>
