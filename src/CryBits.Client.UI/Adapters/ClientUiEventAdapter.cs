@@ -43,7 +43,13 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
     private long _chatSequence;
     private int _unreadChat;
     private bool _rebuildRequired;
+    private bool _chatDirty;
+    private long _replicaResetCount;
     private string _targetName = string.Empty;
+    private ImmutableArray<HudChatLine> _chatSnapshot = [];
+    private ImmutableArray<HudHotbarSlot> _hotbarSnapshot = [];
+    private InventoryView? _hotbarInventory;
+    private bool _hotbarInitialized;
 
     /// <summary>Creates the adapter and subscribes to the stream.</summary>
     /// <param name="events">The runtime event stream.</param>
@@ -76,6 +82,13 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
 
     /// <summary>The number of events the reader dropped because it fell behind.</summary>
     public long DroppedEvents => _reader.DroppedEvents;
+
+    /// <summary>The number of keyframes that rebuilt the entity map.</summary>
+    /// <remarks>
+    /// A reset is a diagnostic fact, not a player-facing message: resynchronization is expected on a zone
+    /// change or a lost packet, so it does not raise a toast.
+    /// </remarks>
+    public long ReplicaResetCount => _replicaResetCount;
 
     /// <summary>Sets the selected target's display name.</summary>
     /// <param name="name">The target name, or empty to clear the selection.</param>
@@ -119,9 +132,10 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
         {
             case ClientEventKind.ReplicaReset:
                 // The keyframe replaced the live set; every entity derived from the old one is stale. The
-                // rebuild below replaces the map from the replica, which already holds the new set.
+                // rebuild below replaces the map from the replica, which already holds the new set. This is a
+                // diagnostic counter, not a player-visible toast: a resync must not look like an event.
                 _rebuildRequired = true;
-                Notify(UiNotificationKind.ReplicaReset, UiStrings.ReplicaRebuilt, ToastSeverity.Info);
+                _replicaResetCount++;
                 break;
 
             case ClientEventKind.Chat:
@@ -198,6 +212,7 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
             _chat.RemoveRange(0, _chat.Count - _chatLimit);
         }
 
+        _chatDirty = true;
         _unreadChat++;
     }
 
@@ -220,24 +235,46 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
     {
         _entities.TryGetValue(_replica.LocalPlayerKey, out ClientUiEntity local);
 
-        var vitals = new HudVitals(local.Hp, local.Mp, local.MaxHp, local.MaxMp);
-        return new HudViewState
+        if (_chatDirty)
+        {
+            _chatSnapshot = [.. _chat];
+            _chatDirty = false;
+        }
+
+        var candidate = new HudViewState
         {
             PlayerName = _replica.LocalPlayerName,
             Level = _replica.LocalPlayerLevel,
-            Vitals = vitals,
+            Vitals = new HudVitals(local.Hp, local.Mp, local.MaxHp, local.MaxMp),
             ExperiencePermille = Math.Clamp(_replica.ExperiencePermille, 0, 1000),
             IsAlive = local.IsAlive || _replica.LocalPlayerKey.IsEmpty,
             TargetName = _targetName,
             UnreadChatCount = _unreadChat,
             Hotbar = BuildHotbar(),
-            Chat = [.. _chat],
+            Chat = _chatSnapshot,
         };
+
+        // Returning the previous instance for an idle frame keeps the chat array and the bound state stable,
+        // so the screen's SetProperty comparison skips the notification and the HUD does not relayout.
+        return candidate.ContentEquals(ViewState) ? ViewState : candidate;
     }
 
     private ImmutableArray<HudHotbarSlot> BuildHotbar()
     {
         InventoryView? inventory = LocalInventory;
+        if (_hotbarInitialized && ReferenceEquals(inventory, _hotbarInventory))
+        {
+            return _hotbarSnapshot;
+        }
+
+        _hotbarInitialized = true;
+        _hotbarInventory = inventory;
+        _hotbarSnapshot = BuildHotbarCore(inventory);
+        return _hotbarSnapshot;
+    }
+
+    private ImmutableArray<HudHotbarSlot> BuildHotbarCore(InventoryView? inventory)
+    {
         if (inventory is null)
         {
             return [];

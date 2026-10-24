@@ -33,6 +33,8 @@ public static class UiThemeResourceKeys
     /// <summary>The medium corner radius key.</summary>
     public const string CornerMedium = "ui.corner.md";
 
+    private const string SpacingNamespace = "spacing.";
+
     /// <summary>Returns the brush key of a color token.</summary>
     /// <param name="token">The color token.</param>
     /// <returns>The resource key.</returns>
@@ -45,13 +47,23 @@ public static class UiThemeResourceKeys
 
     /// <summary>Returns the spacing key of a spacing token.</summary>
     /// <param name="token">The spacing token.</param>
-    /// <returns>The resource key.</returns>
-    public static string Space(string token) => SpacePrefix + token;
+    /// <returns>The resource key, with the theme's <c>spacing.</c> namespace removed.</returns>
+    /// <remarks>
+    /// A theme token is namespaced (<c>spacing.md</c>) because it shares the namespace with radii and
+    /// other spacing-like values. A XAML resource key is not, and every view binds the shorter
+    /// <c>ui.space.md</c>. Both sides go through this method, so the theme and the views cannot drift.
+    /// </remarks>
+    public static string Space(string token) => SpacePrefix + BareSpacingToken(token);
 
     /// <summary>Returns the inset key of a spacing token.</summary>
     /// <param name="token">The spacing token.</param>
-    /// <returns>The resource key.</returns>
-    public static string Inset(string token) => InsetPrefix + token;
+    /// <returns>The resource key, with the theme's <c>spacing.</c> namespace removed.</returns>
+    public static string Inset(string token) => InsetPrefix + BareSpacingToken(token);
+
+    private static string BareSpacingToken(string token) =>
+        token.StartsWith(SpacingNamespace, StringComparison.Ordinal)
+            ? token[SpacingNamespace.Length..]
+            : token;
 }
 
 /// <summary>

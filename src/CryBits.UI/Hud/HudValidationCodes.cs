@@ -76,4 +76,7 @@ public static class HudValidationCodes
 
     /// <summary>A font or image reference resolves to the wrong asset kind.</summary>
     public const string AssetKindMismatch = "ui.hud.asset.wrong-kind";
+
+    /// <summary>A container carries an image, but containers never draw one.</summary>
+    public const string ContainerImage = "ui.hud.element.container-image";
 }

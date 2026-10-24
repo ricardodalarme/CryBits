@@ -146,4 +146,36 @@ public sealed record HudViewState
     /// <summary>The chat history, normalizing an uninitialized array to an empty one.</summary>
     internal ImmutableArray<HudChatLine> SafeChat =>
         Chat.IsDefault ? [] : Chat;
+
+    /// <summary>Compares the render-relevant content of two states.</summary>
+    /// <param name="other">The state to compare against.</param>
+    /// <returns><see langword="true"/> when every value and every collection entry is equal.</returns>
+    /// <remarks>
+    /// The default record equality compares the <see cref="ImmutableArray{T}"/> fields by reference, which
+    /// makes two structurally identical states unequal whenever one side was rebuilt. The client event
+    /// adapter uses this method to return the existing state for an idle frame, so pumping does not churn the
+    /// visual tree.
+    /// </remarks>
+    public bool ContentEquals(HudViewState? other)
+    {
+        if (other is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        return string.Equals(PlayerName, other.PlayerName, StringComparison.Ordinal)
+            && Level == other.Level
+            && Vitals == other.Vitals
+            && ExperiencePermille == other.ExperiencePermille
+            && IsAlive == other.IsAlive
+            && string.Equals(TargetName, other.TargetName, StringComparison.Ordinal)
+            && UnreadChatCount == other.UnreadChatCount
+            && SafeHotbar.SequenceEqual(other.SafeHotbar)
+            && SafeChat.SequenceEqual(other.SafeChat);
+    }
 }

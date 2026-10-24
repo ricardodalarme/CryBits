@@ -117,7 +117,7 @@ public static class UiStrings
     /// <param name="price">The total price.</param>
     /// <returns>The message.</returns>
     public static string ShopTransaction(int amount, int price) =>
-        FormattableString.Invariant($"Trade complete: {amount} item(s) for {price} gold.");
+        FormattableString.Invariant($"Purchase complete: {amount} item(s) for {price} gold.");
 
     /// <summary>Formats a party notification.</summary>
     /// <param name="change">The change name.</param>
@@ -152,7 +152,8 @@ public enum ToastSeverity : byte
 /// </summary>
 /// <param name="Message">The player-safe message.</param>
 /// <param name="Severity">How the toast is styled.</param>
-public sealed record ToastViewModel(string Message, ToastSeverity Severity)
+/// <param name="CreatedFrame">The pump frame the toast was added on; used for bounded lifetimes.</param>
+public sealed record ToastViewModel(string Message, ToastSeverity Severity, long CreatedFrame = 0)
 {
     /// <summary>Returns whether the toast reports a failure.</summary>
     public bool IsError => Severity == ToastSeverity.Error;

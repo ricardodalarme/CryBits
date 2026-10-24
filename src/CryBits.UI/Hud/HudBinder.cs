@@ -1,4 +1,5 @@
 using CryBits.Content.Localization;
+using CryBits.Core.Ids;
 using CryBits.UI.Theme;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -28,6 +29,13 @@ namespace CryBits.UI.Hud;
 /// <see cref="HudValidator.Validate(HudDocument, HudValidationContext)"/> before the binder is built. A
 /// binder constructed against a theme that lacks a style token throws
 /// <see cref="KeyNotFoundException"/>, which is a programmer error, not a player-visible state.
+/// </para>
+/// <para>
+/// <b>Deferred rendering scope.</b> The binder resolves text content, style sizes, and the font and image
+/// asset identities, but it does not rasterize glyphs from the content font atlas or decode UI-atlas images.
+/// That presentation step is W8-H work: the frame carries the resolved
+/// <see cref="HudElementFrame.Font"/> and <see cref="HudElementFrame.Image"/> identities, so a host can
+/// replace the text and image factories without touching the document or the binding.
 /// </para>
 /// </remarks>
 public sealed class HudBinder
@@ -124,6 +132,12 @@ public sealed class HudBinder
         bool visible = IsVisible(element.Visibility, state);
         (string text, int fill) = ResolveValue(element, state);
 
+        AssetId font = element.Font;
+        if (_styles.TryGetValue(element.Id, out UiTextStyle? style))
+        {
+            font = UiTheme.ResolveFont(element.Font, style);
+        }
+
         return new HudElementFrame(
             element.Id,
             element.Kind,
@@ -133,6 +147,7 @@ public sealed class HudBinder
             text,
             fill,
             element.Image,
+            font,
             element.TextStyleToken,
             element.IsFocusable);
     }

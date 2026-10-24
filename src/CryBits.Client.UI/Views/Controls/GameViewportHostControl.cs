@@ -8,9 +8,16 @@ namespace CryBits.Client.UI.Views.Controls;
 /// Hosts an <see cref="IGameViewportHost"/> in the Avalonia visual tree.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The control translates Avalonia's layout and render callbacks into the narrow host contract: create on
-/// first arrange, resize on a changed size or DPI, render on every draw, destroy on detach. It draws nothing
-/// itself, so the host owns every pixel of the game area.
+/// first arrange, resize on a changed size or DPI, present on every draw, destroy on detach or when the host
+/// is replaced. It draws nothing itself, so the host owns every pixel of the game area.
+/// </para>
+/// <para>
+/// The host receives the <see cref="DrawingContext"/> and the destination bounds when it is asked to
+/// present. A host that owns a bitmap draws it into the context; a W8-H native-child-window host can ignore
+/// the context and composite through its platform handle instead.
+/// </para>
 /// </remarks>
 public sealed class GameViewportHostControl : Control
 {
@@ -35,7 +42,7 @@ public sealed class GameViewportHostControl : Control
 
         if (_created)
         {
-            Host?.Render(_bounds);
+            Host?.Render(context, _bounds);
         }
     }
 
@@ -53,7 +60,7 @@ public sealed class GameViewportHostControl : Control
             if (!_created)
             {
                 Host?.Create(_bounds);
-                _created = true;
+                _created = Host is not null;
             }
             else
             {
@@ -92,12 +99,20 @@ public sealed class GameViewportHostControl : Control
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == HostProperty && _created)
+        if (change.Property != HostProperty || !_created)
         {
-            Host?.Destroy();
-            _created = false;
-            _bounds = default;
-            InvalidateArrange();
+            return;
         }
+
+        // The property already holds the incoming host. Destroy the outgoing one (OldValue), never the new
+        // one, then let the next arrange create the replacement.
+        if (change.OldValue is IGameViewportHost previous)
+        {
+            previous.Destroy();
+        }
+
+        _created = false;
+        _bounds = default;
+        InvalidateArrange();
     }
 }

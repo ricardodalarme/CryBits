@@ -70,6 +70,7 @@ public static class ClientUiComposition
         // screens and the visual tree do not change.
         services.AddSingleton<PlaceholderGameViewportHost>();
         services.AddSingleton<IGameViewportHost>(static provider => provider.GetRequiredService<PlaceholderGameViewportHost>());
+        services.AddSingleton<IGameFrameTicker, HostDrivenGameFrameTicker>();
 
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

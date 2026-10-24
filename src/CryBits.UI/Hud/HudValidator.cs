@@ -391,13 +391,35 @@ public static class HudValidator
                 break;
 
             case HudElementKind.Image:
+                if (element.Binding != HudBindingKind.None)
+                {
+                    diagnostics.Add(Error(
+                        HudValidationCodes.InvalidBinding,
+                        FormattableString.Invariant(
+                            $"The image element '{element.Id}' cannot bind a runtime value."),
+                        element.Id.Value));
+                }
+
+                break;
+
             case HudElementKind.Container:
                 if (element.Binding != HudBindingKind.None)
                 {
                     diagnostics.Add(Error(
                         HudValidationCodes.InvalidBinding,
                         FormattableString.Invariant(
-                            $"The {element.Kind} element '{element.Id}' cannot bind a runtime value."),
+                            $"The container element '{element.Id}' cannot bind a runtime value."),
+                        element.Id.Value));
+                }
+
+                if (!element.Image.IsEmpty)
+                {
+                    // A container is layout only; an image on it would be authored but never drawn. Reject it
+                    // instead of accepting a document that renders differently from its intent.
+                    diagnostics.Add(Error(
+                        HudValidationCodes.ContainerImage,
+                        FormattableString.Invariant(
+                            $"The container element '{element.Id}' carries an image; use an image element."),
                         element.Id.Value));
                 }
 

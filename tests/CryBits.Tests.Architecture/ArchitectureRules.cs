@@ -289,7 +289,8 @@ public sealed class ArchitectureRules
 
     [Fact]
     public void Input_DoesNotReferenceClientRuntimeOrSimulation()
-    {        var root = FindRepositoryRoot();
+    {
+        var root = FindRepositoryRoot();
         string project = Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj");
         var failures = new List<string>();
 

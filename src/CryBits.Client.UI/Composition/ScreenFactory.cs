@@ -26,6 +26,7 @@ public sealed class ScreenFactory : IScreenFactory
     private readonly IOverlayViewModelFactory _overlays;
     private readonly IItemLabelResolver _labels;
     private readonly IGameViewportHost _viewportHost;
+    private readonly IGameFrameTicker _frameTicker;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="commands">The session port.</param>
@@ -35,6 +36,7 @@ public sealed class ScreenFactory : IScreenFactory
     /// <param name="overlays">The overlay factory.</param>
     /// <param name="labels">The item-label resolver.</param>
     /// <param name="viewportHost">The game viewport host.</param>
+    /// <param name="frameTicker">The frame driver the game view starts and stops.</param>
     /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
     public ScreenFactory(
         IClientSessionCommands commands,
@@ -43,7 +45,8 @@ public sealed class ScreenFactory : IScreenFactory
         IUiFocusCoordinator focus,
         IOverlayViewModelFactory overlays,
         IItemLabelResolver labels,
-        IGameViewportHost viewportHost)
+        IGameViewportHost viewportHost,
+        IGameFrameTicker frameTicker)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(binder);
@@ -52,6 +55,7 @@ public sealed class ScreenFactory : IScreenFactory
         ArgumentNullException.ThrowIfNull(overlays);
         ArgumentNullException.ThrowIfNull(labels);
         ArgumentNullException.ThrowIfNull(viewportHost);
+        ArgumentNullException.ThrowIfNull(frameTicker);
 
         _commands = commands;
         _binder = binder;
@@ -60,6 +64,7 @@ public sealed class ScreenFactory : IScreenFactory
         _overlays = overlays;
         _labels = labels;
         _viewportHost = viewportHost;
+        _frameTicker = frameTicker;
     }
 
     /// <inheritdoc />
@@ -78,7 +83,8 @@ public sealed class ScreenFactory : IScreenFactory
         _commands,
         _overlays,
         _labels,
-        _viewportHost);
+        _viewportHost,
+        _frameTicker);
 }
 
 /// <summary>

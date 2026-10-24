@@ -133,6 +133,42 @@ public sealed class LoginViewModelTests
     }
 
     [Fact]
+    public async Task FailureMessages_NeverContainThePassword()
+    {
+        var commands = new RecordingSessionCommands
+        {
+            LoginResult = ClientCommandResult.Fail("Account locked."),
+        };
+        var viewModel = new LoginViewModel(commands, new RecordingNavigator())
+        {
+            Username = "valid_name",
+            Password = "Sup3rSecretMarker",
+        };
+
+        await viewModel.SubmitCommand.ExecuteAsync();
+
+        Assert.Equal("Account locked.", viewModel.ErrorMessage);
+        Assert.DoesNotContain("Sup3rSecretMarker", viewModel.ErrorMessage!, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, viewModel.Password);
+    }
+
+    [Fact]
+    public void ValidationFailureMessages_NeverContainThePassword()
+    {
+        var viewModel = new LoginViewModel(new RecordingSessionCommands(), new RecordingNavigator())
+        {
+            Username = "ab",
+            Password = "Sup3rSecretMarker",
+        };
+
+        viewModel.SubmitCommand.Execute(null);
+
+        Assert.Equal(UiStrings.UsernameTooShort, viewModel.ErrorMessage);
+        Assert.DoesNotContain("Sup3rSecretMarker", viewModel.ErrorMessage!, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, viewModel.Password);
+    }
+
+    [Fact]
     public void CanSubmit_TracksTheFieldsAndTheBusyState()
     {
         var viewModel = new LoginViewModel(new RecordingSessionCommands(), new RecordingNavigator());

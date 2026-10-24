@@ -179,7 +179,11 @@ public enum UiNotificationKind : byte
     /// <summary>A trade completed.</summary>
     Trade = 6,
 
-    /// <summary>A keyframe rebuilt the replica.</summary>
+    /// <summary>
+    /// Reserved for a keyframe rebuild. The adapter counts resets in
+    /// <see cref="ClientUiEventAdapter.ReplicaResetCount"/> and never raises a toast, because a resync is
+    /// expected and must not look like an event.
+    /// </summary>
     ReplicaReset = 7,
 }
 

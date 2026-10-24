@@ -19,6 +19,11 @@ namespace CryBits.UI.Hud;
 /// <param name="Text">The resolved text; empty for a non-text element with no value.</param>
 /// <param name="FillPermille">The bar fill in <c>0..1000</c>; zero for a non-bar element.</param>
 /// <param name="Image">The content image asset, or <see cref="AssetId.Empty"/> for a themed fill.</param>
+/// <param name="Font">
+/// The resolved content font asset, or <see cref="AssetId.Empty"/> for the host's default face. A host that
+/// rasterizes glyphs from the content font atlas resolves this identity; the current Avalonia control uses the
+/// default face until W8-H supplies the atlas renderer.
+/// </param>
 /// <param name="TextStyleToken">The theme text style token, or empty for a non-text element.</param>
 /// <param name="IsFocusable">Whether a button belongs to the keyboard focus order.</param>
 public readonly record struct HudElementFrame(
@@ -30,6 +35,7 @@ public readonly record struct HudElementFrame(
     string Text,
     int FillPermille,
     AssetId Image,
+    AssetId Font,
     string TextStyleToken,
     bool IsFocusable);
 

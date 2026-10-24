@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using CryBits.Client.UI.Ports;
 using CryBits.Client.UI.ViewModels;
 using CryBits.Client.UI.Views.Controls;
 using System.ComponentModel;
@@ -21,6 +22,11 @@ namespace CryBits.Client.UI.Views;
 /// <para>
 /// The viewport itself is an <see cref="IGameViewportHost"/> behind a control, so the view never sees a
 /// platform surface or a graphics device.
+/// </para>
+/// <para>
+/// The view starts the <see cref="IGameFrameTicker"/> when it attaches and stops it when it detaches. The
+/// default host-driven ticker is inert: W8-H calls <see cref="GameViewModel.Pump"/> on the UI thread after
+/// its client loop drains the event stream; a host that prefers a dispatcher timer supplies its own ticker.
 /// </para>
 /// </remarks>
 public sealed partial class GameView : UserControl
@@ -69,6 +75,7 @@ public sealed partial class GameView : UserControl
 
         if (_viewModel is not null)
         {
+            _viewModel.StopFrames();
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel = null;
         }
@@ -85,6 +92,7 @@ public sealed partial class GameView : UserControl
         {
             if (_viewModel is not null)
             {
+                _viewModel.StopFrames();
                 _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             }
 
@@ -97,6 +105,11 @@ public sealed partial class GameView : UserControl
 
         AttachFocusScope();
         SyncModalFocus();
+
+        if (TopLevel.GetTopLevel(this) is not null)
+        {
+            _viewModel?.StartFrames();
+        }
     }
 
     private void AttachFocusScope()

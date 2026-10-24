@@ -1,3 +1,5 @@
+using Avalonia.Media;
+
 namespace CryBits.Client.UI.Views.Controls;
 
 /// <summary>
@@ -21,10 +23,17 @@ public readonly record struct GameViewportBounds(double Width, double Height, do
 /// </summary>
 /// <remarks>
 /// <para>
-/// The interface is deliberately narrow: create a surface for the bounds, resize it, render one frame, and
-/// destroy it. The implementation owns everything platform-specific — a native child window, a swap chain, a
-/// MonoGame graphics device, or a render target handed to another process. The Avalonia control never sees a
-/// graphics API type.
+/// The interface is deliberately narrow: create a surface for the bounds, resize it, present one frame into
+/// the Avalonia drawing context, and destroy it. The implementation owns everything platform-specific — a
+/// native child window, a swap chain, a MonoGame graphics device, or a render target handed to another
+/// process. The Avalonia control never sees a graphics API type.
+/// </para>
+/// <para>
+/// <b>Presentation contract.</b> <see cref="Render(DrawingContext, in GameViewportBounds)"/> receives the
+/// Avalonia drawing context and the destination bounds. A host presents its current frame with
+/// <c>context.DrawImage(surfaceBitmap, destinationRect)</c>, or with an equivalent drawing call when the
+/// surface is a render target it can copy. This is the chosen embedding: the host owns the surface and the
+/// control owns the drawing slot, so both a bitmap-backed and a native-child-window host fit the same seam.
 /// </para>
 /// <para>
 /// <b>Deferred scope.</b> This package ships only the seam and a no-op placeholder. The native
@@ -43,9 +52,15 @@ public interface IGameViewportHost
     /// <param name="bounds">The new size and DPI scale.</param>
     void Resize(in GameViewportBounds bounds);
 
-    /// <summary>Renders one frame into the surface.</summary>
-    /// <param name="bounds">The current arranged size and DPI scale.</param>
-    void Render(in GameViewportBounds bounds);
+    /// <summary>Presents one frame into the Avalonia drawing context.</summary>
+    /// <param name="context">The drawing context of the control.</param>
+    /// <param name="bounds">The destination size and DPI scale.</param>
+    /// <remarks>
+    /// The host draws its latest surface frame into <paramref name="context"/> at
+    /// <paramref name="bounds"/>. It must not retain the context or the drawing call's state after the
+    /// method returns.
+    /// </remarks>
+    void Render(DrawingContext context, in GameViewportBounds bounds);
 
     /// <summary>Destroys the surface and releases the device resources.</summary>
     void Destroy();
@@ -75,6 +90,9 @@ public sealed class PlaceholderGameViewportHost : IGameViewportHost
     /// <summary>The number of render calls.</summary>
     public int RenderCount { get; private set; }
 
+    /// <summary>Returns whether the last render call received a usable drawing context.</summary>
+    public bool ReceivedDrawingContext { get; private set; }
+
     /// <summary>The number of destroy calls.</summary>
     public int DestroyCount { get; private set; }
 
@@ -94,9 +112,10 @@ public sealed class PlaceholderGameViewportHost : IGameViewportHost
     }
 
     /// <inheritdoc />
-    public void Render(in GameViewportBounds bounds)
+    public void Render(DrawingContext context, in GameViewportBounds bounds)
     {
         Bounds = bounds;
+        ReceivedDrawingContext = context is not null;
         RenderCount++;
     }
 

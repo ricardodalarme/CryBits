@@ -1,9 +1,11 @@
+using Avalonia.Controls;
 using CryBits.Client.Runtime.Events;
 using CryBits.Client.UI.Adapters;
 using CryBits.Client.UI.Composition;
 using CryBits.Client.UI.Ports;
 using CryBits.Client.UI.ViewModels;
 using CryBits.Client.UI.ViewModels.Overlays;
+using CryBits.Client.UI.Views;
 using CryBits.Core.Ids;
 using CryBits.UI.Hud;
 using Xunit;
@@ -16,7 +18,7 @@ namespace CryBits.Client.UI.Tests;
 public sealed class GameViewModelTests
 {
     [Fact]
-    public void Pump_CopiesTheTypedViewStateFromTheEventSource()
+    public Task Pump_CopiesTheTypedViewStateFromTheEventSource() => AvaloniaTestHost.Run(() =>
     {
         var source = new FakeReplicaSource { LocalPlayerKey = new EntityKey(new Guid("bbbbbbbb-0000-0000-0000-000000000001")) };
         source.Entities.Add(TestGame.Entity(source.LocalPlayerKey, "Aria", hp: 55));
@@ -31,7 +33,98 @@ public sealed class GameViewModelTests
 
         Assert.Equal("Aria", viewModel.ViewState.PlayerName);
         Assert.Equal(55, viewModel.ViewState.Vitals.Hp);
-    }
+    });
+
+    [Fact]
+    public Task Pump_IdleScreen_KeepsTheViewStateAndChatArrayReferenceEqual() => AvaloniaTestHost.Run(() =>
+    {
+        var source = new FakeReplicaSource { LocalPlayerKey = new EntityKey(new Guid("bbbbbbbb-0000-0000-0000-000000000003")) };
+        source.Entities.Add(TestGame.Entity(source.LocalPlayerKey, "Aria", hp: 77));
+        var stream = new ClientEventStream();
+        var adapter = new ClientUiEventAdapter(stream, source, new FixedItemLabels(), new ClientUiOptions());
+        GameViewModel viewModel = TestGame.Create(out _, out _, out _, out _, events: adapter);
+
+        stream.Publish(ClientEvent.Chat(1, source.LocalPlayerKey, ChatChannel.Local, "hello"));
+        viewModel.Pump();
+        HudViewState first = viewModel.ViewState;
+        var chat = first.Chat;
+
+        viewModel.Pump();
+
+        Assert.Same(first, viewModel.ViewState);
+        Assert.True(chat.Equals(viewModel.ViewState.Chat));
+        Assert.Equal(2, viewModel.Frame);
+    });
+
+    [Fact]
+    public Task Pump_FromABackgroundThread_IsRejected() => AvaloniaTestHost.Run(() =>
+    {
+        GameViewModel viewModel = TestGame.Create(out _, out _, out _, out _);
+
+        Exception? captured = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                viewModel.Pump();
+            }
+            catch (Exception exception)
+            {
+                captured = exception;
+            }
+        });
+
+        thread.Start();
+        thread.Join();
+
+        Assert.IsType<InvalidOperationException>(captured);
+    });
+
+    [Fact]
+    public Task GameView_StartsAndStopsTheFrameTicker() => AvaloniaTestHost.Run(() =>
+    {
+        var ticker = new RecordingFrameTicker();
+        GameViewModel viewModel = TestGame.Create(out _, out _, out _, out _, frameTicker: ticker);
+        var view = new GameView { DataContext = viewModel };
+        var window = new Window { Width = 800, Height = 600, Content = view };
+
+        try
+        {
+            window.Show();
+            AvaloniaTestHost.Pump();
+
+            Assert.True(ticker.IsRunning);
+            Assert.Equal(1, ticker.StartCount);
+            Assert.NotNull(ticker.Callback);
+
+            ticker.Tick();
+            Assert.Equal(1, viewModel.Frame);
+
+            window.Content = null;
+            AvaloniaTestHost.Pump();
+
+            Assert.False(ticker.IsRunning);
+            Assert.Equal(1, ticker.StopCount);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Toast_ExpiresAfterItsBoundedLifetime() => AvaloniaTestHost.Run(() =>
+    {
+        GameViewModel viewModel = TestGame.Create(out _, out _, out _, out _);
+        viewModel.AddToast(new ToastViewModel("ephemeral", ToastSeverity.Info));
+
+        for (var index = 0; index < GameViewModel.ToastLifetimeFrames; index++)
+        {
+            viewModel.Pump();
+        }
+
+        Assert.Empty(viewModel.Toasts);
+    });
 
     [Fact]
     public async Task SendChat_EmptyMessage_ShowsAWarningWithoutCallingTheSession()
@@ -112,7 +205,7 @@ public sealed class GameViewModelTests
     }
 
     [Fact]
-    public void InventoryOverlay_LoadsTheReplicatedInventory()
+    public Task InventoryOverlay_LoadsTheReplicatedInventory() => AvaloniaTestHost.Run(() =>
     {
         var source = new FakeReplicaSource
         {
@@ -132,7 +225,7 @@ public sealed class GameViewModelTests
         var overlay = Assert.IsType<InventoryOverlayViewModel>(viewModel.ActiveOverlay);
         Assert.False(overlay.IsEmpty);
         Assert.Equal("Health Potion x3", overlay.Slots[0].Display);
-    }
+    });
 
     [Fact]
     public void Toasts_AreBounded()

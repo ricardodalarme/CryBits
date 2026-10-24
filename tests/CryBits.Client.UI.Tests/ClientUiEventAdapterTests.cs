@@ -54,7 +54,9 @@ public sealed class ClientUiEventAdapterTests
         stream.Publish(ClientEvent.ReplicaReset(2));
         ImmutableArray<UiNotification> notifications = adapter.Drain();
 
-        Assert.Contains(notifications, n => n.Kind == UiNotificationKind.ReplicaReset);
+        // A resync is a diagnostic fact, never a player-visible toast.
+        Assert.DoesNotContain(notifications, n => n.Kind == UiNotificationKind.ReplicaReset);
+        Assert.Equal(1, adapter.ReplicaResetCount);
         stream.Publish(ClientEvent.Chat(2, OtherKey, ChatChannel.Local, "after"));
         adapter.Drain();
         Assert.Equal(string.Empty, adapter.ViewState.Chat[^1].Sender);
@@ -135,8 +137,64 @@ public sealed class ClientUiEventAdapterTests
         Assert.Contains(notifications, n => n.Kind == UiNotificationKind.CommandRejected && n.Severity == ViewModels.ToastSeverity.Warning);
         Assert.Contains(notifications, n => n.Kind == UiNotificationKind.Death && n.Severity == ViewModels.ToastSeverity.Error);
         Assert.Contains(notifications, n => n.Kind == UiNotificationKind.Party);
-        Assert.Contains(notifications, n => n.Kind == UiNotificationKind.Shop);
+        Assert.Contains(
+            notifications,
+            n => n.Kind == UiNotificationKind.Shop && n.Message.Contains("Purchase complete", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            notifications,
+            n => n.Kind == UiNotificationKind.Shop && n.Message.Contains("Trade complete", StringComparison.Ordinal));
         Assert.Contains(notifications, n => n.Kind == UiNotificationKind.Trade);
+    }
+
+    [Fact]
+    public void ChatHistory_IsCappedByTheConfiguredLimit()
+    {
+        var stream = new ClientEventStream();
+        var source = new FakeReplicaSource { LocalPlayerKey = LocalKey };
+        var adapter = new ClientUiEventAdapter(
+            stream,
+            source,
+            new FixedItemLabels(),
+            new ClientUiOptions { ChatHistoryLimit = 3 });
+
+        for (var index = 0; index < 6; index++)
+        {
+            stream.Publish(ClientEvent.Chat(
+                (ulong)index,
+                OtherKey,
+                ChatChannel.Local,
+                FormattableString.Invariant($"line {index}")));
+        }
+
+        adapter.Drain();
+
+        Assert.Equal(3, adapter.ViewState.Chat.Length);
+        Assert.Equal("line 5", adapter.ViewState.Chat[^1].Message);
+    }
+
+    [Fact]
+    public void DroppedEvents_AreCountedAndTheProjectionStillBuilds()
+    {
+        var stream = new ClientEventStream(capacity: 2);
+        var source = new FakeReplicaSource { LocalPlayerKey = LocalKey };
+        source.Entities.Add(TestGame.Entity(LocalKey, "Aria", hp: 80));
+        var adapter = new ClientUiEventAdapter(stream, source, new FixedItemLabels(), new ClientUiOptions());
+
+        for (var index = 0; index < 4; index++)
+        {
+            stream.Publish(ClientEvent.Chat(
+                (ulong)index,
+                OtherKey,
+                ChatChannel.Local,
+                FormattableString.Invariant($"line {index}")));
+        }
+
+        adapter.Drain();
+
+        Assert.Equal(2, adapter.DroppedEvents);
+        Assert.Equal(2, adapter.ViewState.Chat.Length);
+        Assert.Equal("line 3", adapter.ViewState.Chat[^1].Message);
+        Assert.Equal(80, adapter.ViewState.Vitals.Hp);
     }
 
     [Fact]

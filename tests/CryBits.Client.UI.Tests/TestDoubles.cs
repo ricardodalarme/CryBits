@@ -207,6 +207,43 @@ internal sealed class FakeReplicaSource : IClientUiReplicaSource
 }
 
 /// <summary>
+/// A frame ticker the test drives explicitly.
+/// </summary>
+internal sealed class RecordingFrameTicker : IGameFrameTicker
+{
+    /// <summary>The callback the game view registered.</summary>
+    public Action? Callback { get; private set; }
+
+    /// <inheritdoc />
+    public bool IsRunning { get; private set; }
+
+    /// <summary>The number of start calls.</summary>
+    public int StartCount { get; private set; }
+
+    /// <summary>The number of stop calls.</summary>
+    public int StopCount { get; private set; }
+
+    /// <inheritdoc />
+    public void Start(Action onFrame)
+    {
+        Callback = onFrame;
+        IsRunning = true;
+        StartCount++;
+    }
+
+    /// <inheritdoc />
+    public void Stop()
+    {
+        Callback = null;
+        IsRunning = false;
+        StopCount++;
+    }
+
+    /// <summary>Invokes the registered frame callback once.</summary>
+    public void Tick() => Callback?.Invoke();
+}
+
+/// <summary>
 /// Builds fresh game screens for a test.
 /// </summary>
 internal static class TestGame
@@ -218,6 +255,7 @@ internal static class TestGame
     /// <param name="navigator">The navigator that records navigation.</param>
     /// <param name="events">The event source, or <see langword="null"/> for an empty one.</param>
     /// <param name="labels">The label resolver, or <see langword="null"/> for a fixed one.</param>
+    /// <param name="frameTicker">The frame driver, or <see langword="null"/> for the host-driven default.</param>
     /// <returns>The game screen.</returns>
     public static GameViewModel Create(
         out RecordingSessionCommands commands,
@@ -225,7 +263,8 @@ internal static class TestGame
         out PlaceholderGameViewportHost host,
         out RecordingNavigator navigator,
         IClientUiEventSource? events = null,
-        IItemLabelResolver? labels = null)
+        IItemLabelResolver? labels = null,
+        IGameFrameTicker? frameTicker = null)
     {
         commands = new RecordingSessionCommands();
         var coordinator = new UiFocusCoordinator();
@@ -246,7 +285,8 @@ internal static class TestGame
             commands,
             new OverlayViewModelFactory(new AvaloniaShellAppearance(UiThemes.Dark)),
             labels ?? new FixedItemLabels(),
-            host);
+            host,
+            frameTicker);
 
         return viewModel;
     }

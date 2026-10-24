@@ -55,6 +55,9 @@ public sealed class HudControlTests
         Assert.True(hud.TryGetElementControl(HudElementIds.InventoryButton, out Control? button));
         Assert.IsType<Button>(button);
         Assert.Equal("hud.button.inventory", ((Button)button!).Content);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
     });
 
     [Fact]
@@ -83,6 +86,9 @@ public sealed class HudControlTests
 
         Assert.True(hud.TryGetElementControl(HudElementIds.DeathNotice, out Control? death));
         Assert.True(death!.IsVisible);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
     });
 
     [Fact]
@@ -100,6 +106,9 @@ public sealed class HudControlTests
         HudBounds button = hud.Frame.Get(HudElementIds.InventoryButton).Bounds;
         Assert.True(button.X > 0);
         Assert.InRange(button.Right, 0, 1920);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
     });
 
     [Fact]

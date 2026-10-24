@@ -159,8 +159,7 @@ public sealed class ShellBindingTests
         /// <inheritdoc />
         public bool IsEnabled(LogEventLevel level, string area) =>
             level >= LogEventLevel.Warning
-            && (area.Contains("Binding", StringComparison.OrdinalIgnoreCase)
-                || area.Contains("Data", StringComparison.OrdinalIgnoreCase));
+            && area.Contains("Binding", StringComparison.OrdinalIgnoreCase);
 
         /// <inheritdoc />
         public void Log(LogEventLevel level, string area, object? source, string messageTemplate) =>

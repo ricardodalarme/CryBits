@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CryBits.Client.UI.Adapters;
 using CryBits.Client.UI.Composition;
 using CryBits.Client.UI.Ports;
@@ -18,8 +19,10 @@ namespace CryBits.Client.UI.ViewModels;
 /// through <see cref="IClientSessionCommands"/>.
 /// </para>
 /// <para>
-/// <see cref="Pump"/> is the only state-update entry point. A host timer calls it once per UI frame; a
-/// headless test calls it directly. Nothing here reads a clock or spawns a thread.
+/// <see cref="Pump"/> is the only state-update entry point. The game view starts the
+/// <see cref="IGameFrameTicker"/> seam when it attaches; the default host-driven ticker leaves the cadence to
+/// W8-H, which must call <see cref="Pump"/> on the UI thread after draining the single-threaded client
+/// stream. A headless test calls it directly. Nothing here reads a wall clock or spawns a thread.
 /// </para>
 /// <para>
 /// Modal focus is owned here, not by the overlays: opening a modal takes a lease from
@@ -37,8 +40,10 @@ public sealed class GameViewModel : ScreenViewModel
     private readonly IOverlayViewModelFactory _overlays;
     private readonly IItemLabelResolver _labels;
     private readonly IGameViewportHost _viewportHost;
+    private readonly IGameFrameTicker _frameTicker;
 
     private HudViewState _viewState = HudViewState.Empty;
+    private long _frame;
     private OverlayViewModel? _activeOverlay;
     private IDisposable? _modalLease;
     private string _chatInput = string.Empty;
@@ -57,6 +62,7 @@ public sealed class GameViewModel : ScreenViewModel
     /// <param name="overlays">The overlay factory.</param>
     /// <param name="labels">The item-label resolver.</param>
     /// <param name="viewportHost">The game viewport host the game view embeds.</param>
+    /// <param name="frameTicker">The frame driver, or <see langword="null"/> for the host-driven default.</param>
     /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
     public GameViewModel(
         HudBinder binder,
@@ -66,7 +72,8 @@ public sealed class GameViewModel : ScreenViewModel
         IClientSessionCommands commands,
         IOverlayViewModelFactory overlays,
         IItemLabelResolver labels,
-        IGameViewportHost viewportHost)
+        IGameViewportHost viewportHost,
+        IGameFrameTicker? frameTicker = null)
     {
         ArgumentNullException.ThrowIfNull(binder);
         ArgumentNullException.ThrowIfNull(events);
@@ -85,6 +92,7 @@ public sealed class GameViewModel : ScreenViewModel
         _overlays = overlays;
         _labels = labels;
         _viewportHost = viewportHost;
+        _frameTicker = frameTicker ?? new HostDrivenGameFrameTicker();
 
         SendChatCommand = new AsyncRelayCommand(SendChatAsync, CanSendChat, ShowUnexpected);
         OpenInventoryCommand = new RelayCommand(() => OpenOverlay(OverlayKind.Inventory));
@@ -105,6 +113,15 @@ public sealed class GameViewModel : ScreenViewModel
 
     /// <summary>The game viewport host the game view embeds.</summary>
     public IGameViewportHost ViewportHost => _viewportHost;
+
+    /// <summary>The frame driver the game view starts and stops.</summary>
+    public IGameFrameTicker FrameTicker => _frameTicker;
+
+    /// <summary>The number of frames pumped since the screen was created.</summary>
+    public long Frame => _frame;
+
+    /// <summary>The number of frames a toast remains visible after it is added.</summary>
+    public const int ToastLifetimeFrames = 120;
 
     /// <summary>The latest bound view state.</summary>
     public HudViewState ViewState
@@ -233,13 +250,39 @@ public sealed class GameViewModel : ScreenViewModel
     /// <summary>Leaves the world and returns to the login screen.</summary>
     public AsyncRelayCommand ReturnToLoginCommand { get; }
 
+    /// <summary>Starts driving the screen from the configured frame ticker.</summary>
+    /// <remarks>The game view calls this when it attaches; the ticker decides the cadence.</remarks>
+    public void StartFrames() => _frameTicker.Start(Pump);
+
+    /// <summary>Stops the frame ticker.</summary>
+    /// <remarks>The game view calls this when it detaches, so a hidden screen stops updating.</remarks>
+    public void StopFrames() => _frameTicker.Stop();
+
     /// <summary>Drains the client events and updates the HUD state.</summary>
     /// <remarks>
+    /// <para>
     /// Called by the client host on the UI thread (the event stream is single-threaded) and directly by
-    /// tests. It allocates only when the chat history or a toast changes.
+    /// tests. The host must drain the stream and publish the replica before calling this; the ticker seam
+    /// only schedules the call.
+    /// </para>
+    /// <para>
+    /// The view state is published only when its content changed, so pumping an idle screen twice leaves
+    /// <see cref="ViewState"/> reference-equal. Toasts age by pumped frames and expire after
+    /// <see cref="ToastLifetimeFrames"/>.
+    /// </para>
     /// </remarks>
+    /// <exception cref="InvalidOperationException">Called from a thread other than the Avalonia UI thread.</exception>
     public void Pump()
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            throw new InvalidOperationException(
+                "GameViewModel.Pump must run on the Avalonia UI thread; marshal the client-loop update first.");
+        }
+
+        _frame++;
+        ExpireToasts();
+
         if (IsChatInputFocused)
         {
             _events.MarkChatRead();
@@ -304,8 +347,16 @@ public sealed class GameViewModel : ScreenViewModel
     {
         ArgumentNullException.ThrowIfNull(toast);
 
-        Toasts.Add(toast);
+        Toasts.Add(toast with { CreatedFrame = _frame });
         while (Toasts.Count > 5)
+        {
+            Toasts.RemoveAt(0);
+        }
+    }
+
+    private void ExpireToasts()
+    {
+        while (Toasts.Count > 0 && _frame - Toasts[0].CreatedFrame >= ToastLifetimeFrames)
         {
             Toasts.RemoveAt(0);
         }

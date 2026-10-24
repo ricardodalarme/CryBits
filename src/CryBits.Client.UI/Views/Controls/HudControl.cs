@@ -30,6 +30,13 @@ namespace CryBits.Client.UI.Views.Controls;
 /// means. Text and bar controls are not hit-testable, so a click on the HUD background reaches the game
 /// viewport.
 /// </para>
+/// <para>
+/// <b>Deferred rendering scope.</b> The control draws text with the Avalonia default font and paints
+/// <see cref="HudElementKind.Image"/> elements as themed placeholders. Glyph rasterization from the content
+/// font atlas and UI-atlas image decoding belong to W8-H: <see cref="HudElement.Font"/> and
+/// <see cref="HudElement.Image"/> already carry the asset identities, so the host can replace the text and
+/// image factories without changing the document, the binder, or this contract.
+/// </para>
 /// </remarks>
 public sealed class HudControl : Canvas
 {
@@ -47,11 +54,15 @@ public sealed class HudControl : Canvas
 
     static HudControl()
     {
-        AffectsMeasure<HudControl>(BinderProperty, ViewStateProperty);
+        AffectsRender<HudControl>(BinderProperty, ViewStateProperty);
     }
 
     /// <summary>Creates the control.</summary>
-    public HudControl() => ClipToBounds = false;
+    public HudControl()
+    {
+        ClipToBounds = false;
+        SizeChanged += OnSizeChanged;
+    }
 
     /// <summary>Raised when a HUD button is clicked.</summary>
     public event EventHandler<HudActionEventArgs>? ActionRequested;
@@ -92,13 +103,40 @@ public sealed class HudControl : Canvas
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        double width = double.IsFinite(availableSize.Width) ? availableSize.Width : Bounds.Width;
-        double height = double.IsFinite(availableSize.Height) ? availableSize.Height : Bounds.Height;
+        // The frame is resolved on a property or size change, never here: measuring must stay side-effect
+        // free. The canvas measures the children it already has; the HUD reports the arranged cell.
+        base.MeasureOverride(availableSize);
 
-        Bind(HudViewport.FromSize(width, height));
         return new Size(
             double.IsFinite(availableSize.Width) ? availableSize.Width : 0,
             double.IsFinite(availableSize.Height) ? availableSize.Height : 0);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == BinderProperty || change.Property == ViewStateProperty)
+        {
+            Bind(Bounds.Size);
+            InvalidateVisual();
+        }
+    }
+
+    private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        Bind(e.NewSize);
+        InvalidateVisual();
+    }
+
+    /// <summary>Resolves the frame for a toolkit size.</summary>
+    /// <param name="size">The arranged size in device-independent pixels.</param>
+    public void Bind(Size size)
+    {
+        double width = double.IsFinite(size.Width) ? size.Width : Bounds.Width;
+        double height = double.IsFinite(size.Height) ? size.Height : Bounds.Height;
+        Bind(HudViewport.FromSize(width, height));
     }
 
     /// <summary>Resolves the frame and reconciles the child controls.</summary>
