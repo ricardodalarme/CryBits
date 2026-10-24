@@ -1,7 +1,9 @@
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
 
 namespace CryBits.Simulation.Tests.Buffers;
 
@@ -266,6 +268,163 @@ public sealed class StructuralCommandBufferTests
         buffer.Apply(world);
 
         Assert.Equal(1, world.Entities.AliveCount);
+    }
+
+    /// <summary>Rejection facts accumulate across applies until an explicit clear.</summary>
+    [Fact]
+    public void Rejections_accumulate_across_batches_until_cleared()
+    {
+        var world = BufferTestKit.NewWorld();
+        var handle = world.Create(BufferTestKit.Key(1));
+        world.Add(handle, new Vitals(1, 1, 1, 1));
+        var buffer = new StructuralCommandBuffer();
+
+        buffer.Destroy(new DestroyEntityCommand(EntityHandle.None));
+        buffer.Apply(world);
+        Assert.Single(buffer.Rejections.ToArray());
+
+        buffer.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(9, 9, 9, 9)));
+        buffer.Apply(world);
+
+        var rejections = buffer.Rejections;
+        Assert.Equal(2, rejections.Length);
+        Assert.Equal(StructuralCommandRejectionReason.DeadEntity, rejections[0].Reason);
+        Assert.Equal(StructuralCommandRejectionReason.DuplicateComponent, rejections[1].Reason);
+        Assert.Equal(handle, rejections[1].Handle);
+
+        buffer.ClearRejections();
+
+        Assert.True(buffer.Rejections.IsEmpty);
+    }
+
+    /// <summary>Clearing the facts of the previous tick does not discard the commands of the current one.</summary>
+    [Fact]
+    public void ClearRejections_keeps_pending_commands()
+    {
+        var world = BufferTestKit.NewWorld();
+        var buffer = new StructuralCommandBuffer();
+        buffer.Destroy(new DestroyEntityCommand(EntityHandle.None));
+        buffer.Apply(world);
+        Assert.Single(buffer.Rejections.ToArray());
+
+        buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(1)));
+        buffer.ClearRejections();
+
+        Assert.Equal(1, buffer.Count);
+        Assert.True(buffer.Rejections.IsEmpty);
+
+        buffer.Apply(world);
+
+        Assert.Equal(1, world.Entities.AliveCount);
+    }
+
+    /// <summary>Two spawns of the same key in one batch create one entity and one rejection fact.</summary>
+    [Fact]
+    public void A_duplicate_spawn_key_in_one_batch_is_recorded()
+    {
+        var world = BufferTestKit.NewWorld();
+        var buffer = new StructuralCommandBuffer();
+
+        buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(7)));
+        buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(8)));
+        buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(7)));
+        buffer.Apply(world);
+
+        Assert.Equal(2, world.Entities.AliveCount);
+
+        var rejection = Assert.Single(buffer.Rejections.ToArray());
+        Assert.Equal(StructuralCommandKind.Spawn, rejection.Command);
+        Assert.Equal(StructuralCommandRejectionReason.DuplicateKey, rejection.Reason);
+        Assert.Equal(BufferTestKit.Key(7), rejection.Key);
+        Assert.Equal(2, rejection.Sequence);
+    }
+
+    /// <summary>Every published component identity has a removal route in the buffer.</summary>
+    [Fact]
+    public void Every_catalog_identity_has_a_removal_route()
+    {
+        var world = BufferTestKit.NewWorld();
+        var handle = world.Create(BufferTestKit.Key(1));
+        var buffer = new StructuralCommandBuffer();
+        var catalog = ComponentSchemaCatalog.All;
+
+        for (var i = 0; i < catalog.Length; i++)
+        {
+            buffer.RemoveComponent(new RemoveComponentCommand(handle, catalog[i].Id));
+        }
+
+        buffer.Apply(world);
+
+        var rejections = buffer.Rejections;
+        Assert.Equal(catalog.Length, rejections.Length);
+
+        for (var i = 0; i < rejections.Length; i++)
+        {
+            Assert.NotEqual(StructuralCommandRejectionReason.UnsupportedComponent, rejections[i].Reason);
+        }
+    }
+
+    /// <summary>A structural position add reaches the world query without indexing the entity.</summary>
+    [Fact]
+    public void A_position_add_is_visible_to_the_world_query()
+    {
+        var world = BufferTestKit.NewWorld();
+        var handle = world.Create(BufferTestKit.Key(1));
+        var buffer = new StructuralCommandBuffer();
+        buffer.AddComponent(new AddComponentCommand<Position>(handle, PositionAt(3, 4)));
+        buffer.Apply(world);
+
+        var found = EntityHandle.None;
+        foreach (var candidate in world.Query<Position>())
+        {
+            found = candidate;
+        }
+
+        Assert.Equal(handle, found);
+    }
+
+    /// <summary>
+    /// A spawn and a position add applied through the buffer do not index the entity; the host must
+    /// reconcile the spatial index after the boundary or <see cref="ZoneSpatialIndex.Validate"/> fails.
+    /// </summary>
+    [Fact]
+    public void A_spawn_and_position_add_need_spatial_reconciliation()
+    {
+        var world = BufferTestKit.NewWorld();
+        var index = new ZoneSpatialIndex();
+        var position = PositionAt(3, 4);
+        var buffer = new StructuralCommandBuffer();
+
+        buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(1)));
+        buffer.Apply(world);
+
+        var handle = FindByKey(world, BufferTestKit.Key(1));
+        Assert.NotEqual(EntityHandle.None, handle);
+
+        buffer.AddComponent(new AddComponentCommand<Position>(handle, position));
+        buffer.Apply(world);
+
+        Assert.Throws<InvalidOperationException>(() => index.Validate(world));
+
+        index.Add(handle, world.Read<Position>(handle), collidable: false);
+        index.Validate(world);
+        Assert.Contains(handle, index.QueryChunk(ChunkCoord.FromTile(position.Tile)).ToArray());
+
+        var destroy = new StructuralCommandBuffer();
+        destroy.Destroy(new DestroyEntityCommand(handle));
+        destroy.Apply(world);
+
+        Assert.Throws<InvalidOperationException>(() => index.Validate(world));
+
+        index.Remove(handle);
+        index.Validate(world);
+    }
+
+    /// <summary>Builds a non-default position on a fixed map and tile.</summary>
+    private static Position PositionAt(int x, int y)
+    {
+        var tile = new TilePosition(x, y);
+        return new Position(new MapId(BufferTestKit.Revision.Value), tile, WorldPosition.FromTile(tile), Direction.Down);
     }
 
     /// <summary>Applying a warmed batch allocates nothing beyond the mutations the world already sized for.</summary>

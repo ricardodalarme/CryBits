@@ -1,5 +1,8 @@
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -172,6 +175,213 @@ public sealed class BuffersPhaseBoundaryTests
         Assert.Equal(0, allocated);
     }
 
+    /// <summary>A rejection from the batch applied at the ingress entry survives the whole tick.</summary>
+    [Fact]
+    public void A_rejection_from_before_the_tick_survives_the_whole_tick()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        boundary.Structural.Destroy(new DestroyEntityCommand(EntityHandle.None));
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [new SystemDescriptor(new EmitSystem(), SystemPhase.Simulation)],
+            boundary);
+
+        graph.Execute(NewContext(world, boundary));
+
+        var rejection = Assert.Single(boundary.Structural.Rejections.ToArray());
+        Assert.Equal(StructuralCommandKind.Destroy, rejection.Command);
+        Assert.Equal(StructuralCommandRejectionReason.DeadEntity, rejection.Reason);
+        Assert.Equal(EntityHandle.None, rejection.Handle);
+    }
+
+    /// <summary>Every phase batch accumulates its facts; a later apply does not erase an earlier one.</summary>
+    [Fact]
+    public void Rejections_from_two_phases_both_survive_the_tick()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        var victim = world.Create(BufferTestKit.Key(1));
+        world.Add(victim, new Vitals(1, 2, 3, 4));
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(new DeadDestroySystem(), SystemPhase.PreSimulation),
+                new SystemDescriptor(new DuplicateAddSystem(victim), SystemPhase.PostSimulation),
+            ],
+            boundary);
+
+        graph.Execute(NewContext(world, boundary));
+
+        var rejections = boundary.Structural.Rejections;
+        Assert.Equal(2, rejections.Length);
+        Assert.Equal(StructuralCommandKind.Destroy, rejections[0].Command);
+        Assert.Equal(StructuralCommandRejectionReason.DeadEntity, rejections[0].Reason);
+        Assert.Equal(StructuralCommandKind.AddComponent, rejections[1].Command);
+        Assert.Equal(StructuralCommandRejectionReason.DuplicateComponent, rejections[1].Reason);
+        Assert.Equal(victim, rejections[1].Handle);
+    }
+
+    /// <summary>A new tick starts with no facts from the previous one.</summary>
+    [Fact]
+    public void A_new_tick_starts_with_no_rejection_facts()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        var graph = SystemGraph.Build(world.Components, [], boundary);
+
+        boundary.Structural.Destroy(new DestroyEntityCommand(EntityHandle.None));
+        graph.Execute(NewContext(world, boundary, 0));
+        Assert.Single(boundary.Structural.Rejections.ToArray());
+
+        graph.Execute(NewContext(world, boundary, 1));
+        Assert.True(boundary.Structural.Rejections.IsEmpty);
+    }
+
+    /// <summary>Reset drops the unconsumed commands of the aborted tick.</summary>
+    [Fact]
+    public void Reset_drops_unconsumed_commands()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(new StageCommandSystem(), SystemPhase.Ingress),
+                new SystemDescriptor(new ThrowingSystem(), SystemPhase.Simulation),
+            ],
+            boundary);
+
+        Assert.Throws<InvalidOperationException>(() => graph.Execute(NewContext(world, boundary)));
+
+        Assert.Equal(1, boundary.Commands.Count);
+
+        boundary.Reset();
+
+        Assert.Equal(0, boundary.Commands.Count);
+        Assert.True(boundary.Commands.Get<BufferPing>().IsEmpty);
+        Assert.Equal(0, boundary.Structural.Count);
+        Assert.Equal(-1, boundary.Events.Phase);
+    }
+
+    /// <summary>The boundary refuses a context that carries another boundary's buffers.</summary>
+    [Fact]
+    public void The_boundary_rejects_a_context_with_another_boundarys_buffers()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        var other = new BuffersPhaseBoundary(world);
+
+        Assert.Throws<InvalidOperationException>(
+            () => boundary.OnPhaseCompleted(
+                SystemPhase.Ingress,
+                NewContext(world, other.Commands, other.Events, other.Structural)));
+    }
+
+    /// <summary>A system cannot read the events it staged in the same phase.</summary>
+    [Fact]
+    public void An_event_staged_in_the_same_phase_is_not_readable_immediately()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        var emitter = new EmitSystem();
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [new SystemDescriptor(emitter, SystemPhase.Simulation)],
+            boundary);
+
+        graph.Execute(NewContext(world, boundary));
+
+        Assert.Equal(0, emitter.SamePhaseEvents);
+        Assert.Equal(0, emitter.AfterEmitEvents);
+        Assert.Equal(1, emitter.AfterEmitPending);
+    }
+
+    /// <summary>An abort keeps the generation the previous phase closed readable until Reset.</summary>
+    [Fact]
+    public void An_abort_keeps_the_closed_generation_readable_until_reset()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(new StageEventSystem(), SystemPhase.Ingress),
+                new SystemDescriptor(new ThrowingSystem(), SystemPhase.Simulation),
+            ],
+            boundary);
+
+        graph.ExecutePhase(SystemPhase.Ingress, NewContext(world, boundary));
+
+        Assert.Equal(1, boundary.Events.Read<BufferPhaseEvent>().Length);
+
+        Assert.Throws<InvalidOperationException>(
+            () => graph.ExecutePhase(SystemPhase.Simulation, NewContext(world, boundary)));
+
+        // The abort skipped the simulation completion, so the generation the ingress phase closed is
+        // still readable and the simulation generation is still unswapped.
+        Assert.Equal(1, boundary.Events.Read<BufferPhaseEvent>().Length);
+        Assert.Equal(1, boundary.Events.PendingCount);
+
+        boundary.Reset();
+
+        Assert.True(boundary.Events.Read<BufferPhaseEvent>().IsEmpty);
+        Assert.Equal(0, boundary.Events.PendingCount);
+        Assert.Equal(-1, boundary.Events.Phase);
+    }
+
+    /// <summary>An event of the last phase of a tick is readable in the next tick's ingress phase.</summary>
+    [Fact]
+    public void An_event_from_the_last_phase_is_readable_in_the_next_tick_ingress()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        var recorder = new EventRecorderSystem();
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(recorder, SystemPhase.Ingress),
+                new SystemDescriptor(new StageEventSystem(), SystemPhase.Persistence),
+            ],
+            boundary);
+
+        graph.Execute(NewContext(world, boundary, 0));
+        graph.Execute(NewContext(world, boundary, 1));
+
+        Assert.Equal([0, 1], recorder.Reads);
+    }
+
+    /// <summary>A structurally added position is visible to the next phase's query.</summary>
+    [Fact]
+    public void A_structural_position_add_is_visible_to_a_query_in_the_next_phase()
+    {
+        var world = BufferTestKit.NewWorld();
+        var boundary = new BuffersPhaseBoundary(world);
+        var handle = world.Create(BufferTestKit.Key(800));
+        var stager = new PositionAddSystem(handle);
+        var query = new QueryPositionSystem();
+
+        var graph = SystemGraph.Build(
+            world.Components,
+            [
+                new SystemDescriptor(stager, SystemPhase.Simulation),
+                new SystemDescriptor(query, SystemPhase.PostSimulation),
+            ],
+            boundary);
+
+        graph.Execute(NewContext(world, boundary));
+
+        Assert.Equal(0, stager.QueryHitsDuringPhase);
+        Assert.Equal(1, query.Hits);
+        Assert.Equal(handle, query.Handle);
+    }
+
     /// <summary>Creates a tick context that carries the buffers of one boundary.</summary>
     private static SystemContext NewContext(World world, BuffersPhaseBoundary boundary, long tick = 0) => new(
         world,
@@ -183,6 +393,23 @@ public sealed class BuffersPhaseBoundaryTests
         boundary.Commands,
         boundary.Events,
         boundary.Structural);
+
+    /// <summary>Creates a tick context over explicit buffers, for the buffer-identity guard.</summary>
+    private static SystemContext NewContext(
+        World world,
+        CommandBuffer commands,
+        EventBuffer events,
+        StructuralCommandBuffer structural,
+        long tick = 0) => new(
+        world,
+        BufferTestKit.Content,
+        new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
+        new ZoneSpatialIndex(),
+        new ReplicationJournal(8),
+        new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
+        commands,
+        events,
+        structural);
 
     /// <summary>Runs the enter/complete pair of every phase once.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -234,12 +461,20 @@ public sealed class BuffersPhaseBoundaryTests
         /// <summary>The number of live entities before the structural command is applied.</summary>
         internal int AliveDuringPhase { get; private set; }
 
+        /// <summary>The number of events of the current phase visible immediately after the emit.</summary>
+        internal int AfterEmitEvents { get; private set; }
+
+        /// <summary>The number of events the open phase has staged immediately after the emit.</summary>
+        internal int AfterEmitPending { get; private set; }
+
         /// <inheritdoc />
         public void Execute(in SystemContext context)
         {
             SamePhaseEvents = context.Events!.Read<BufferTickEvent>().Length;
             AliveDuringPhase = context.World.Entities.AliveCount;
             context.Events.Emit(new BufferTickEvent(42));
+            AfterEmitEvents = context.Events.Read<BufferTickEvent>().Length;
+            AfterEmitPending = context.Events.PendingCount;
             context.Structural!.Spawn(new SpawnEntityCommand(BufferTestKit.Key(500)));
         }
     }
@@ -278,6 +513,92 @@ public sealed class BuffersPhaseBoundaryTests
             context.Events!.Emit(new BufferTickEvent(1));
             context.Structural!.Spawn(new SpawnEntityCommand(BufferTestKit.Key(600)));
             throw new InvalidOperationException("The system failed mid-phase.");
+        }
+    }
+
+    /// <summary>Queues a destroy of a dead handle.</summary>
+    private sealed class DeadDestroySystem : ISystem
+    {
+        /// <inheritdoc />
+        public void Execute(in SystemContext context) =>
+            context.Structural!.Destroy(new DestroyEntityCommand(EntityHandle.None));
+    }
+
+    /// <summary>Queues an add of a component the entity already owns.</summary>
+    private sealed class DuplicateAddSystem(EntityHandle handle) : ISystem
+    {
+        /// <inheritdoc />
+        public void Execute(in SystemContext context) =>
+            context.Structural!.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(9, 9, 9, 9)));
+    }
+
+    /// <summary>Stages a command for a later phase to consume.</summary>
+    private sealed class StageCommandSystem : ISystem
+    {
+        /// <inheritdoc />
+        public void Execute(in SystemContext context) => context.Commands!.Add(new BufferPing(1));
+    }
+
+    /// <summary>Emits one phase event and nothing else.</summary>
+    private sealed class StageEventSystem : ISystem
+    {
+        /// <inheritdoc />
+        public void Execute(in SystemContext context) => context.Events!.Emit(new BufferPhaseEvent(7));
+    }
+
+    /// <summary>Records how many phase events are readable when it runs.</summary>
+    private sealed class EventRecorderSystem : ISystem
+    {
+        /// <summary>The readable event count of every run, in tick order.</summary>
+        internal List<int> Reads { get; } = [];
+
+        /// <inheritdoc />
+        public void Execute(in SystemContext context) =>
+            Reads.Add(context.Events!.Read<BufferPhaseEvent>().Length);
+    }
+
+    /// <summary>Queues a position add and records whether the query sees it in the same phase.</summary>
+    private sealed class PositionAddSystem(EntityHandle handle) : ISystem
+    {
+        /// <summary>The number of positioned entities the world query returns in this phase.</summary>
+        internal int QueryHitsDuringPhase { get; private set; }
+
+        /// <inheritdoc />
+        public void Execute(in SystemContext context)
+        {
+            QueryHitsDuringPhase = 0;
+            foreach (var candidate in context.World.Query<Position>())
+            {
+                _ = candidate;
+                QueryHitsDuringPhase++;
+            }
+
+            var tile = new TilePosition(5, 6);
+            context.Structural!.AddComponent(
+                new AddComponentCommand<Position>(
+                    handle,
+                    new Position(new MapId(BufferTestKit.Revision.Value), tile, WorldPosition.FromTile(tile), Direction.Down)));
+        }
+    }
+
+    /// <summary>Records how many positioned entities the world query returns.</summary>
+    private sealed class QueryPositionSystem : ISystem
+    {
+        /// <summary>The number of positioned entities the query returned.</summary>
+        internal int Hits { get; private set; }
+
+        /// <summary>The last positioned entity the query returned.</summary>
+        internal EntityHandle Handle { get; private set; } = EntityHandle.None;
+
+        /// <inheritdoc />
+        public void Execute(in SystemContext context)
+        {
+            Hits = 0;
+            foreach (var candidate in context.World.Query<Position>())
+            {
+                Hits++;
+                Handle = candidate;
+            }
         }
     }
 }

@@ -34,15 +34,28 @@ public sealed class EventBuffer
     private TypedStoreSet _current = new();
     private TypedStoreSet _next = new();
 
-    /// <summary>The phase the readable generation belongs to.</summary>
+    /// <summary>
+    /// The phase currently open: the phase whose generation is being written. It is <c>-1</c> before the
+    /// first <see cref="BeginPhase"/> and after <see cref="Clear"/> or <see cref="Reset"/>.
+    /// </summary>
     /// <remarks>
-    /// The value starts at <c>-1</c> because no phase has begun yet, and it increases by one for every
-    /// <see cref="BeginPhase"/> call across the lifetime of the buffer. It is a phase counter, not a tick
-    /// number: a successful tick runs the same fixed phases again and the counter keeps increasing.
+    /// <see cref="Read{T}"/> never returns the generation of this phase: it returns the generation that
+    /// was closed by the previous <see cref="EndPhase"/>, which belongs to the previous phase. The value
+    /// increases by one for every <see cref="BeginPhase"/> call across the lifetime of the buffer; it is a
+    /// phase counter, not a tick number, so a successful tick runs the same fixed phases again and the
+    /// counter keeps increasing.
     /// </remarks>
     public int Phase { get; private set; } = NoPhase;
 
-    /// <summary>The number of events staged for the next phase.</summary>
+    /// <summary>
+    /// The number of events staged for the phase that is open, meaningful only between
+    /// <see cref="BeginPhase"/> and <see cref="EndPhase"/>.
+    /// </summary>
+    /// <remarks>
+    /// The value is the count of the write generation. Outside an open phase it describes a generation
+    /// that has not been swapped yet, so a host uses it to assert the abort contract rather than to drive
+    /// behavior.
+    /// </remarks>
     public int PendingCount => _next.Count;
 
     /// <summary>Stages an event for the next phase.</summary>
@@ -51,12 +64,12 @@ public sealed class EventBuffer
     public void Emit<T>(in T evt)
         where T : struct => _next.Add(in evt);
 
-    /// <summary>Reads the events of the current phase, in emission order.</summary>
+    /// <summary>Reads the events of the previous phase, in emission order.</summary>
     /// <typeparam name="T">The event struct type.</typeparam>
     /// <returns>
-    /// A span over the readable events of that type for the current phase, or an empty span when the phase
-    /// holds none. The span is valid until <see cref="BeginPhase"/> or <see cref="EndPhase"/> swaps the
-    /// generations.
+    /// A span over the readable events of that type, which are the events the last completed phase emitted,
+    /// or an empty span when that generation holds none. The span is valid until <see cref="BeginPhase"/> or
+    /// <see cref="EndPhase"/> swaps the generations.
     /// </returns>
     public ReadOnlySpan<T> Read<T>()
         where T : struct => _current.Span<T>();

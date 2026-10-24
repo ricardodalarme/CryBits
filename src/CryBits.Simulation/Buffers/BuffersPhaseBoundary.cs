@@ -19,7 +19,8 @@ namespace CryBits.Simulation.Buffers;
 /// <list type="number">
 /// <item><description>
 /// <see cref="OnPhaseEntering"/> opens the event generation of the phase and applies the structural
-/// commands that were released before the phase, such as ingress spawns.
+/// commands that were released before the phase, such as ingress spawns. On the ingress entry it also
+/// starts the tick for the buffers, dropping the previous tick's rejection facts.
 /// </description></item>
 /// <item><description>
 /// The systems of the phase run and append to the buffers.
@@ -30,10 +31,22 @@ namespace CryBits.Simulation.Buffers;
 /// </description></item>
 /// </list>
 /// <para>
+/// Structural rejection facts accumulate for the whole tick, across every phase batch, and are read after
+/// the tick from <see cref="StructuralCommandBuffer.Rejections"/>. A host that drives phases itself calls
+/// <see cref="BeginTick"/> once per tick; a host that only calls <c>Execute</c> gets the same reset from
+/// the ingress phase entry.
+/// </para>
+/// <para>
+/// Applying a structural spawn or <c>AddComponent&lt;Position&gt;</c> does not index the entity. The host
+/// (or the W4-G spawn/despawn systems) must reconcile <see cref="Ecs.Spatial.ZoneSpatialIndex"/> after the
+/// boundary applies the batch, and unindex a destroyed entity, or
+/// <see cref="Ecs.Spatial.ZoneSpatialIndex.Validate"/> fails.
+/// </para>
+/// <para>
 /// The boundary mutates the world only through structural command application and allocates nothing per
 /// tick once the buffers are warm. It is success-path only: when a system throws, the host must call
-/// <see cref="Reset"/> on the abort path so unapplied structural commands and an unswapped event
-/// generation cannot leak into a later tick.
+/// <see cref="Reset"/> on the abort path so unapplied structural commands, an unswapped event generation,
+/// and unconsumed commands cannot leak into a later tick.
 /// </para>
 /// </remarks>
 public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
@@ -65,10 +78,31 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     /// <summary>The structural commands applied at phase boundaries.</summary>
     public StructuralCommandBuffer Structural { get; }
 
+    /// <summary>Starts a tick for the buffers.</summary>
+    /// <remarks>
+    /// <para>
+    /// Drops the rejection facts of the previous tick so a host that reads
+    /// <see cref="StructuralCommandBuffer.Rejections"/> after the tick observes exactly one tick's
+    /// failures. Pending commands, the command buffer, and the event generations are untouched: ingress may
+    /// already have queued commands, and the event buffer's cross-tick generation is legal.
+    /// </para>
+    /// <para>
+    /// <see cref="OnPhaseEntering"/> performs the same reset when the ingress phase begins, so calling this
+    /// method is only required by a host that does not drive the fixed phase order through the graph.
+    /// Calling it more than once per tick is harmless.
+    /// </para>
+    /// </remarks>
+    public void BeginTick() => Structural.ClearRejections();
+
     /// <summary>Opens the phase event generation and applies the structural commands released for the phase.</summary>
     /// <param name="phase">The phase whose systems are about to run.</param>
     public void OnPhaseEntering(SystemPhase phase)
     {
+        if (phase == SystemPhase.Ingress)
+        {
+            Structural.ClearRejections();
+        }
+
         Events.BeginPhase();
         Structural.Apply(_world);
     }
@@ -77,7 +111,8 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     /// <param name="phase">The phase whose systems just ran.</param>
     /// <param name="context">The tick context shared by every system of the tick.</param>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="context"/> belongs to a different world than the one this boundary was built for.
+    /// <paramref name="context"/> belongs to a different world, or it carries buffers that are not this
+    /// boundary's.
     /// </exception>
     public void OnPhaseCompleted(SystemPhase phase, in SystemContext context)
     {
@@ -87,18 +122,36 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
                 "The phase boundary and the tick context must own the same world; structural commands are applied to the boundary's world.");
         }
 
+        if (!ReferenceEquals(context.Commands, Commands)
+            || !ReferenceEquals(context.Events, Events)
+            || !ReferenceEquals(context.Structural, Structural))
+        {
+            throw new InvalidOperationException(
+                "The phase boundary and the tick context must own the same buffers; a context built for another boundary would apply and stage into the wrong buffers.");
+        }
+
         Structural.Apply(_world);
         Events.EndPhase();
     }
 
-    /// <summary>Discards the unapplied structural commands and both event generations after an aborted phase.</summary>
+    /// <summary>
+    /// Discards the unconsumed commands, the unapplied structural commands, both event generations, and the
+    /// accumulated rejection facts after an aborted phase.
+    /// </summary>
     /// <remarks>
+    /// <para>
     /// Call this on the <c>ZoneState.AbortTick</c> path, after the exception left <c>Execute</c> and before
-    /// the next tick begins. The command buffer is not touched: it is host-owned and drained by the ingress
-    /// phase of the next tick.
+    /// the next tick begins. The boundary owns <see cref="Commands"/>, so the commands of a tick that will
+    /// not complete are dropped instead of being consumed by a later tick.
+    /// </para>
+    /// <para>
+    /// The rejection facts of the aborted tick are dropped too: the tick did not complete, so its facts
+    /// must not be read as if it had.
+    /// </para>
     /// </remarks>
     public void Reset()
     {
+        Commands.Clear();
         Structural.Clear();
         Events.Reset();
     }

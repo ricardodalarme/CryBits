@@ -29,11 +29,23 @@ namespace CryBits.Simulation.Buffers;
 /// and the batch continues; it never throws and never aborts the tick.
 /// </para>
 /// <para>
-/// Remove-by-identity resolves the component type through the published component catalog
+/// Removing a component by identity resolves the component type through the published component catalog
 /// (<see cref="ComponentSchemaCatalog"/>). A world that registers a component outside that catalog can be
 /// added through <see cref="AddComponent{T}"/> but not removed through
 /// <see cref="RemoveComponent(in RemoveComponentCommand)"/>; such a command is recorded as
-/// <see cref="StructuralCommandRejectionReason.UnsupportedComponent"/>.
+/// <see cref="StructuralCommandRejectionReason.UnsupportedComponent"/>. The catalog-driven test suite
+/// guards the removal table, so a new published component fails fast instead of surfacing as a rejection.
+/// </para>
+/// <para>
+/// Applying structural changes does not update <see cref="Ecs.Spatial.ZoneSpatialIndex"/>. A spawn or an
+/// <c>AddComponent&lt;Position&gt;</c> must be indexed by the host, and a destroy or a
+/// <c>RemoveComponent</c> of <c>Position</c> must be unindexed, once the boundary has applied the batch;
+/// otherwise <see cref="Ecs.Spatial.ZoneSpatialIndex.Validate"/> fails. The boundary cannot do it itself:
+/// it does not know the collidability or the position of a later phase's movement.
+/// </para>
+/// <para>
+/// Rejection facts accumulate for the whole tick, across every phase batch, until <see cref="Clear"/> or
+/// <see cref="ClearRejections"/>; a host reads them after the tick.
 /// </para>
 /// </remarks>
 public sealed class StructuralCommandBuffer
@@ -46,6 +58,7 @@ public sealed class StructuralCommandBuffer
     private readonly List<IAddStore> _addOrder = [];
     private readonly Dictionary<ushort, IComponentRemover> _removers;
     private readonly List<StructuralCommandRejected> _rejections = [];
+    private readonly HashSet<EntityKey> _batchSpawnKeys = [];
 
     /// <summary>Initializes an empty structural command buffer.</summary>
     public StructuralCommandBuffer()
@@ -74,11 +87,22 @@ public sealed class StructuralCommandBuffer
     /// <summary>The number of pending structural commands across every kind.</summary>
     public int Count { get; private set; }
 
-    /// <summary>The rejections recorded by the most recent <see cref="Apply"/> call, in command order.</summary>
+    /// <summary>
+    /// The rejections recorded since the last <see cref="Clear"/> or <see cref="ClearRejections"/>, in
+    /// recording order.
+    /// </summary>
     /// <remarks>
-    /// The list is cleared at the start of every apply, so a host that drains rejections after each
-    /// boundary observes exactly the failures of that boundary. It is never sorted: the sequence numbers
-    /// already describe the batch order.
+    /// <para>
+    /// The facts of every applied batch accumulate here for the whole tick: ingress failures are not lost
+    /// when a later phase applies its own batch. The host reads them after the tick, then clears them at
+    /// the next tick start (the boundary does that on the ingress entry). They are never sorted: list order
+    /// is batch order and <see cref="StructuralCommandRejected.Sequence"/> orders the facts inside one
+    /// batch.
+    /// </para>
+    /// <para>
+    /// The span is a view over the buffer's storage, so it is valid until the next apply, clear, or
+    /// rejection.
+    /// </para>
     /// </remarks>
     public ReadOnlySpan<StructuralCommandRejected> Rejections =>
         CollectionsMarshal.AsSpan(_rejections);
@@ -129,19 +153,28 @@ public sealed class StructuralCommandBuffer
         Count++;
     }
 
-    /// <summary>Applies every pending command to the world, in insertion order, and drains the buffer.</summary>
+    /// <summary>Applies every pending command to the world, in insertion order, and drains the pending batch.</summary>
     /// <param name="world">The world the commands mutate.</param>
     /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
     /// <remarks>
     /// <para>
     /// The batch is applied command by command, so a later command observes the effect of an earlier one:
     /// a spawn is visible to the next command, and a handle destroyed earlier in the batch is dead for
-    /// every later command. Failures are recorded in <see cref="Rejections"/> and the batch continues.
+    /// every later command. A spawn whose key was already spawned by the same batch is rejected as
+    /// <see cref="StructuralCommandRejectionReason.DuplicateKey"/>; uniqueness across phases and ticks is
+    /// the spawner's obligation, because the world keeps no key index.
     /// </para>
     /// <para>
-    /// The buffer is drained whatever the outcome, so a command can never be applied twice and an
-    /// undrained batch can never leak into the next tick. A host that aborts a tick before the boundary
-    /// ran calls <see cref="Clear"/> instead.
+    /// The pending commands are drained whatever the outcome, so a command can never be applied twice and
+    /// an undrained batch can never leak into the next tick. A host that aborts a tick before the boundary
+    /// ran calls <see cref="Clear"/> instead. Rejection facts are <em>not</em> cleared here: they
+    /// accumulate until <see cref="Clear"/> or <see cref="ClearRejections"/>, so the ingress failures of a
+    /// tick survive the later phase batches.
+    /// </para>
+    /// <para>
+    /// Applying a spawn or an <c>AddComponent&lt;Position&gt;</c> does not update
+    /// <see cref="Ecs.Spatial.ZoneSpatialIndex"/>; the host (or the W4-G spawn/despawn systems) must
+    /// reconcile the index after the boundary, or <see cref="Ecs.Spatial.ZoneSpatialIndex.Validate"/> fails.
     /// </para>
     /// <para>
     /// The apply is allocation-free once the typed lists are warm; it performs no LINQ, no reflection, and
@@ -152,7 +185,7 @@ public sealed class StructuralCommandBuffer
     {
         ArgumentNullException.ThrowIfNull(world);
 
-        _rejections.Clear();
+        _batchSpawnKeys.Clear();
 
         for (var i = 0; i < _order.Count; i++)
         {
@@ -188,12 +221,24 @@ public sealed class StructuralCommandBuffer
     /// <summary>Discards every pending command and every recorded rejection.</summary>
     /// <remarks>
     /// This is the abort path: the commands of a tick that will not complete must not be applied at the
-    /// next boundary.
+    /// next boundary, and its facts must not be read as if the tick had completed.
     /// </remarks>
     public void Clear()
     {
         Drain();
+        ClearRejections();
+    }
+
+    /// <summary>Discards the accumulated rejection facts without touching the pending commands.</summary>
+    /// <remarks>
+    /// Call this at the start of a tick so the host reads exactly one tick's failures. The scheduler
+    /// boundary calls it on the ingress phase entry; a host that drives the boundary itself can call it
+    /// through <see cref="BuffersPhaseBoundary.BeginTick"/>.
+    /// </remarks>
+    public void ClearRejections()
+    {
         _rejections.Clear();
+        _batchSpawnKeys.Clear();
     }
 
     /// <summary>Applies one spawn command.</summary>
@@ -207,6 +252,18 @@ public sealed class StructuralCommandBuffer
                 command.Key,
                 0,
                 StructuralCommandRejectionReason.EmptyKey,
+                sequence);
+            return;
+        }
+
+        if (!_batchSpawnKeys.Add(command.Key))
+        {
+            Reject(
+                StructuralCommandKind.Spawn,
+                EntityHandle.None,
+                command.Key,
+                0,
+                StructuralCommandRejectionReason.DuplicateKey,
                 sequence);
             return;
         }
@@ -338,7 +395,11 @@ public sealed class StructuralCommandBuffer
     {
         /// <summary>Gets the stable identity the world registered for the component type.</summary>
         /// <param name="world">The world whose registry supplies the identity.</param>
-        /// <returns>The component identity, or zero when the type is not registered.</returns>
+        /// <returns>
+        /// The component identity, or zero when the type is not registered. The published catalog exposes
+        /// no type-to-identity reverse map, so an unregistered type has no identity to report and the
+        /// rejection fact carries zero.
+        /// </returns>
         ushort ComponentId(World world);
 
         /// <summary>Gets the entity handle of one staged command.</summary>
