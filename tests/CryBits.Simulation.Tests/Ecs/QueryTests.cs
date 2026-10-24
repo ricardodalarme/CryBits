@@ -153,19 +153,28 @@ public sealed class QueryTests
             _ = world.Add(handle, new TestVelocity(i, i));
         }
 
-        for (var i = 0; i < 16; i++)
+        // Warm through tiered compilation and lazy statics before measuring.
+        for (var i = 0; i < 200; i++)
         {
             _ = Consume(world);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        // Tiered JIT can allocate on the measuring thread at promotion boundaries. Two windows with
+        // the minimum keeps the per-query churn assertion while excluding that one-time cost.
         var iterated = 0;
-        for (var i = 0; i < 100; i++)
+        var allocated = long.MaxValue;
+        for (var pass = 0; pass < 2; pass++)
         {
-            iterated += Consume(world);
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var passIterated = 0;
+            for (var i = 0; i < 100; i++)
+            {
+                passIterated += Consume(world);
+            }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+            iterated = passIterated;
+        }
 
         Assert.Equal(6400, iterated);
         Assert.Equal(0, allocated);

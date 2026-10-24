@@ -136,7 +136,7 @@ public sealed class ContentAgentTests
         source.SetLive(recorded, otherBytes);
         source.Push(new LiveContentChange(recorded.Revision, AffectsLive: true));
 
-        await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.IsDegraded);
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.IsDegraded && metrics.FailureCount >= 1);
 
         Assert.Equal(ContentAgentTestKit.RevisionA, agent.LiveRevision);
         Assert.Equal(ContentAgentTestKit.RevisionA, readiness.ContentRevision);

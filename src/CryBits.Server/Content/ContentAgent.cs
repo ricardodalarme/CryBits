@@ -465,6 +465,10 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
     {
         lock (_healthGate)
         {
+            // Publish the metric before the health snapshot: readers observe Health through a
+            // volatile read without taking this gate, so the metric must be visible first.
+            _metrics?.Failed(code);
+
             _health = _health with
             {
                 LiveRevision = _readiness.ContentRevision,
@@ -474,8 +478,6 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
                 LastFailure = new ContentAgentFailure(code, detail),
             };
         }
-
-        _metrics?.Failed(code);
 
         // Only the code is logged: the detail may carry a server-side message and the endpoint and token
         // are never logged at all.
