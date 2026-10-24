@@ -85,12 +85,12 @@
 | W7-H | `BLOCKED` | W7-G | Persistence integration. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
 | W7-J | `BLOCKED` | W7-I | Multi-client integration. |
-| W8-A | `REVIEW` | W5-D, W3-C | 3054 tests; replica/runtime/prediction; final re-review in flight. |
-| W8-B | `BLOCKED` | W8-A, W5-C | Client runtime/cache; folds into W8-A lane. |
-| W8-C | `BLOCKED` | W8-B, W3-C | Prediction/reconciliation. |
-| W8-D | `BLOCKED` | W8-A | Rendering abstraction. |
+| W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
+| W8-B | `MERGED` | W8-A, W5-C | Delivered in the W8-A lane (runtime, cache, session). |
+| W8-C | `MERGED` | W8-B, W3-C | Delivered in the W8-A lane (prediction/reconciliation). |
+| W8-D | `READY` | W8-A | Draw lists, MonoGame/Skia backends. |
 | W8-E | `BLOCKED` | W8-D | MonoGame backend. |
-| W8-F | `BLOCKED` | W8-B | Audio/input. |
+| W8-F | `READY` | W8-B | Audio/input. |
 | W8-G | `BLOCKED` | W8-C, W8-D | Avalonia UI. |
 | W8-H | `BLOCKED` | W8-G, W7-A | Client/offline hosts. |
 | W8-I | `BLOCKED` | W8-H | Headless UI tests. |
