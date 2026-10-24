@@ -235,6 +235,19 @@
           "xunit.v3.runner.common": "[4.0.2]"
         }
       },
+      "crybits.client.runtime": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Content.Format": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Net": "[1.0.0, )",
+          "CryBits.Presentation": "[1.0.0, )",
+          "CryBits.Protocol": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )",
+          "CryBits.Simulation.Movement": "[1.0.0, )"
+        }
+      },
       "crybits.content": {
         "type": "Project",
         "dependencies": {
@@ -282,6 +295,13 @@
           "Microsoft.EntityFrameworkCore": "[10.0.13, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.13, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )"
+        }
+      },
+      "crybits.presentation": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
         }
       },
       "crybits.protocol": {

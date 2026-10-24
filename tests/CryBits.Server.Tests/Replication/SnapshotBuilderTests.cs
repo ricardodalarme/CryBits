@@ -1,9 +1,9 @@
-using System.Buffers.Binary;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Contracts.Components;
+using System.Buffers.Binary;
 using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Replication;

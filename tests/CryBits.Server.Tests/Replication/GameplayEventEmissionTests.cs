@@ -1,4 +1,3 @@
-using System.Buffers;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -11,8 +10,9 @@ using CryBits.Protocol.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using System.Buffers;
 using ChatMessageFact = CryBits.Simulation.Contracts.Events.ChatMessageEvent;
 using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
 using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;

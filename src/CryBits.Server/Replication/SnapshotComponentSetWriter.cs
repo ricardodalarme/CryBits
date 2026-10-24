@@ -1,7 +1,7 @@
-using System.Buffers;
-using System.Buffers.Binary;
 using CryBits.Protocol.Snapshots;
 using CryBits.Simulation.Contracts.Components;
+using System.Buffers;
+using System.Buffers.Binary;
 
 namespace CryBits.Server.Replication;
 

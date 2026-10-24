@@ -1,12 +1,12 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Simulation.Contracts.Components;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
-using CryBits.Content.Definitions;
-using CryBits.Core.Collections;
 using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
-using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
 
 namespace CryBits.Server.Replication;
 
