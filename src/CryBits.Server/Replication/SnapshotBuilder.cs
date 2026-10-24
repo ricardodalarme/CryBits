@@ -68,11 +68,14 @@ public sealed class SnapshotBuilder
     private readonly SnapshotCodecOptions _options;
     private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly Dictionary<SessionId, ObserverReplicationLedger> _ledgers = [];
-    private readonly Dictionary<EntityHandle, BitSet256> _changed = [];
+    private readonly Dictionary<WireEntityId, BitSet256> _changed = [];
     private readonly List<RecordCandidate> _records = [];
     private readonly List<SnapshotCandidate> _candidates = [];
     private readonly List<(EntityHandle Handle, WireEntityId Alias)> _spawnPairs = [];
     private readonly List<(EntityHandle Handle, WireEntityId Alias)> _despawnPairs = [];
+    private readonly List<WireEntityId> _updateAliases = [];
+    private readonly List<WireEntityId> _despawnAliases = [];
+    private readonly List<WireEntityId> _pendingAliases = [];
     private bool[] _selected = new bool[RecordScratch];
     private readonly ArrayBufferWriter<byte> _payload = new(2048);
 
@@ -254,10 +257,16 @@ public sealed class SnapshotBuilder
         bool keyframe = ledger.Reconcile(observer) || forceKeyframe;
 
         ImmutableArray<ReplicationFrame> frames = [];
-        if (!keyframe && !_zone.Journal.TryGetSince(new Tick(ledger.BaselineTick), out frames))
+        if (!keyframe)
         {
-            // The baseline is outside the retained window: only a keyframe can close the gap.
-            keyframe = true;
+            // Deferral can leave one alias stale while the acknowledged baseline moves past its last
+            // delivered update, so the replay starts at the oldest freshness, not at the baseline.
+            long replayTick = ledger.ReplayTick(ledger.BaselineTick);
+            if (!_zone.Journal.TryGetSince(new Tick(replayTick), out frames))
+            {
+                // The needed range left the retained window: only a keyframe can close the gap.
+                keyframe = true;
+            }
         }
 
         int backlog = ledger.Backlog;
@@ -297,11 +306,13 @@ public sealed class SnapshotBuilder
         ImmutableArray<ReplicationFrame> frames,
         SnapshotFlowHint hint)
     {
-        AccumulateChanges(frames);
+        AccumulateChanges(observer, ledger, frames);
 
         _records.Clear();
         _spawnPairs.Clear();
         _despawnPairs.Clear();
+        _updateAliases.Clear();
+        _pendingAliases.Clear();
 
         foreach (WireEntityId alias in observer.AssignedAliases)
         {
@@ -322,7 +333,7 @@ public sealed class SnapshotBuilder
                 continue;
             }
 
-            if (_changed.TryGetValue(handle, out BitSet256 changed))
+            if (_changed.TryGetValue(alias, out BitSet256 changed))
             {
                 if (!TryAddUpdateRecord(alias, handle, changed, isOwner, out SnapshotError error))
                 {
@@ -356,6 +367,8 @@ public sealed class SnapshotBuilder
         _records.Clear();
         _spawnPairs.Clear();
         _despawnPairs.Clear();
+        _updateAliases.Clear();
+        _pendingAliases.Clear();
 
         foreach (WireEntityId alias in observer.AssignedAliases)
         {
@@ -394,12 +407,18 @@ public sealed class SnapshotBuilder
 
         for (var index = 0; index < _records.Count; index++)
         {
+            RecordCandidate record = _records[index];
             if (!_selected[index])
             {
+                if (!record.IsSpawn)
+                {
+                    // A deferred update leaves the alias stale beyond this snapshot's tick.
+                    _pendingAliases.Add(record.Alias);
+                }
+
                 continue;
             }
 
-            RecordCandidate record = _records[index];
             if (record.IsSpawn)
             {
                 EnsureSpawnCapacity(spawnCount + 1);
@@ -418,13 +437,17 @@ public sealed class SnapshotBuilder
             {
                 EnsureUpdateCapacity(updateCount + 1);
                 _updates[updateCount++] = new EntityUpdateSnapshot(record.Alias, record.Mask, record.Body);
+                _updateAliases.Add(record.Alias);
             }
         }
 
+        _despawnAliases.Clear();
         for (var index = 0; index < _despawnPairs.Count; index++)
         {
             EnsureDespawnCapacity(despawnCount + 1);
-            _despawns[despawnCount++] = new EntityDespawnSnapshot(_despawnPairs[index].Alias);
+            WireEntityId alias = _despawnPairs[index].Alias;
+            _despawns[despawnCount++] = new EntityDespawnSnapshot(alias);
+            _despawnAliases.Add(alias);
         }
 
         uint sequence = ledger.AllocateSequence();
@@ -471,7 +494,9 @@ public sealed class SnapshotBuilder
             _zone.Tick.Value,
             keyframe,
             _spawnPairs.Count == 0 ? [] : _spawnPairs.ToArray(),
-            _despawnPairs.Count == 0 ? [] : _despawnPairs.ToArray());
+            _updateAliases.Count == 0 ? [] : _updateAliases.ToArray(),
+            _pendingAliases.Count == 0 ? [] : _pendingAliases.ToArray(),
+            _despawnAliases.Count == 0 ? [] : _despawnAliases.ToArray());
 
         return new SnapshotBuildResult(
             keyframe ? SnapshotBuildStatus.Keyframe : SnapshotBuildStatus.Delta,
@@ -643,23 +668,37 @@ public sealed class SnapshotBuilder
             : SnapshotPriority.Normal;
     }
 
-    /// <summary>Replays the journal frames into one changed-component mask per entity.</summary>
-    private void AccumulateChanges(ImmutableArray<ReplicationFrame> frames)
+    /// <summary>
+    /// Replays the journal frames into one changed-component mask per visible alias, skipping changes the
+    /// client already has for that alias.
+    /// </summary>
+    private void AccumulateChanges(
+        ObserverInterest observer,
+        ObserverReplicationLedger ledger,
+        ImmutableArray<ReplicationFrame> frames)
     {
         _changed.Clear();
 
         for (var frameIndex = 0; frameIndex < frames.Length; frameIndex++)
         {
-            ImmutableArray<EntityChange> changes = frames[frameIndex].Changes;
+            ReplicationFrame frame = frames[frameIndex];
+            ImmutableArray<EntityChange> changes = frame.Changes;
             for (var index = 0; index < changes.Length; index++)
             {
                 EntityChange change = changes[index];
-                if (!_zone.World.Entities.IsAlive(change.Handle))
+                if (!_zone.World.Entities.IsAlive(change.Handle)
+                    || !observer.Aliases.TryGetAlias(change.Handle, out WireEntityId alias))
                 {
                     continue;
                 }
 
-                ref BitSet256 mask = ref CollectionsMarshal.GetValueRefOrAddDefault(_changed, change.Handle, out _);
+                long freshness = ledger.FreshnessOf(alias);
+                if (freshness >= frame.Tick.Value)
+                {
+                    continue;
+                }
+
+                ref BitSet256 mask = ref CollectionsMarshal.GetValueRefOrAddDefault(_changed, alias, out _);
                 mask.UnionWith(change.ChangedComponents);
             }
         }

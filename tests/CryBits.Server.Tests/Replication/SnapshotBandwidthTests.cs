@@ -186,6 +186,68 @@ public sealed class SnapshotBandwidthTests
     }
 
     [Fact]
+    public void ADeferredUpdateIsRecoveredAfterTheSnapshotIsAcknowledged()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        harness.Interest.SetPolicy(
+            harness.Session,
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 3));
+
+        Assert.Equal(0, second.UpdateCount);
+        Assert.Equal(1, second.DeferredCount);
+
+        // The client acknowledges the snapshot that omitted the vitals change. A baseline-only encoder
+        // would now lose that change forever; the freshness ledger must replay it.
+        harness.Ack(second.SnapshotSequence);
+
+        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2));
+        SnapshotBuildResult third = harness.Tick();
+
+        Assert.Equal(1, third.UpdateCount);
+        EntityUpdateSnapshot update = ReplicationHarness.Decode(third).Updates.Single();
+        Assert.Equal(SnapshotComponentId.Mask(SnapshotComponentId.Vitals), update.ComponentMask);
+        Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
+            update.Components.Span[4..],
+            out CryBits.Simulation.Contracts.Components.Vitals vitals));
+        Assert.Equal(3, vitals.Hp);
+    }
+
+    [Fact]
+    public void DeferralAcrossSeveralAcknowledgedSnapshotsStillConverges()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        harness.Interest.SetPolicy(
+            harness.Session,
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+
+        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 9));
+        harness.Ack(second.SnapshotSequence);
+        SnapshotBuildResult third = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 13, 10));
+        harness.Ack(third.SnapshotSequence);
+
+        Assert.Equal(0, second.UpdateCount);
+        Assert.Equal(0, third.UpdateCount);
+
+        harness.Interest.SetPolicy(harness.Session, new InterestPolicy(2));
+        SnapshotBuildResult fourth = harness.Tick();
+
+        EntityUpdateSnapshot update = ReplicationHarness.Decode(fourth).Updates.Single();
+        ulong expected =
+            SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
+            | SnapshotComponentId.Mask(SnapshotComponentId.Position);
+        Assert.Equal(expected, update.ComponentMask);
+    }
+
+    [Fact]
     public void ASlowClientStillReceivesTheKeyframe()
     {
         var harness = new ReplicationHarness(radiusChunks: 2);

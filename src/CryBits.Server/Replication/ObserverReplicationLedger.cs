@@ -10,17 +10,24 @@ namespace CryBits.Server.Replication;
 /// <param name="Tick">The simulation tick the snapshot describes.</param>
 /// <param name="Keyframe">Whether the snapshot replaces the client's whole live set.</param>
 /// <param name="Spawns">The entity handles and aliases the snapshot introduces.</param>
-/// <param name="Despawns">The entity handles and aliases the snapshot retires.</param>
+/// <param name="Updates">The aliases whose component state the snapshot brought up to date.</param>
+/// <param name="Pending">
+/// The aliases that still had a deferred change when the snapshot was built, so their acknowledged
+/// freshness must not advance past it.
+/// </param>
+/// <param name="Despawns">The aliases the snapshot retires.</param>
 internal sealed record SentSnapshot(
     uint Sequence,
     long Tick,
     bool Keyframe,
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
-    (EntityHandle Handle, WireEntityId Alias)[] Despawns);
+    WireEntityId[] Updates,
+    WireEntityId[] Pending,
+    WireEntityId[] Despawns);
 
 /// <summary>
 /// The replication bookkeeping of one observer: its snapshot sequence, its acknowledged baseline, the
-/// aliases the client provably knows, and the flow hint.
+/// aliases the client provably knows, their freshness, and the flow facts.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -36,9 +43,17 @@ internal sealed record SentSnapshot(
 /// only for an alias the client provably holds.
 /// </para>
 /// <para>
-/// A keyframe is authoritative: it resets the known set on acknowledgement and clears the resynchronize
-/// flag. Until it is acknowledged no delta is built, because the client has not adopted the new state
-/// yet.
+/// <b>Freshness</b> is the second half of the ack contract. Bandwidth deferral can omit one entity's
+/// update from a snapshot the client then acknowledges, so the acknowledged baseline alone overstates
+/// what the client knows about that entity. Each known alias therefore carries the tick its state is
+/// complete at, advanced only when a snapshot that carried it is acknowledged. The builder replays the
+/// journal from the oldest freshness, which is what makes a deferred update loss-free instead of a
+/// permanent desync.
+/// </para>
+/// <para>
+/// A keyframe is authoritative: it resets the known set and the freshness on acknowledgement and clears
+/// the resynchronize flag. Until it is acknowledged no delta is built, because the client has not adopted
+/// the new state yet.
 /// </para>
 /// <para>
 /// The ledger is not thread-safe. It is owned by the tick thread that owns the observer.
@@ -55,6 +70,9 @@ public sealed class ObserverReplicationLedger
 
     private readonly SentSnapshot?[] _sent = new SentSnapshot?[MaxUnacknowledgedSnapshots];
     private readonly Dictionary<WireEntityId, EntityHandle> _known = [];
+    private readonly Dictionary<WireEntityId, long> _freshness = [];
+    private readonly List<WireEntityId> _freshnessScratch = [];
+    private readonly List<(WireEntityId Alias, long Tick)> _pendingScratch = [];
 
     private int _start;
     private int _count;
@@ -80,6 +98,31 @@ public sealed class ObserverReplicationLedger
 
     /// <summary>Returns whether the observer has an acknowledged baseline.</summary>
     public bool HasBaseline => _hasBaseline;
+
+    /// <summary>Returns the tick at which the client's state of an alias is complete.</summary>
+    /// <param name="alias">The session-scoped alias.</param>
+    /// <returns>The freshness tick, or -1 when the alias is not known.</returns>
+    public long FreshnessOf(WireEntityId alias) =>
+        _freshness.TryGetValue(alias, out long tick) ? tick : -1;
+
+    /// <summary>
+    /// Returns the oldest tick the builder must replay to bring every known alias up to date.
+    /// </summary>
+    /// <param name="baselineTick">The acknowledged baseline tick.</param>
+    /// <returns>The oldest replay tick, or <paramref name="baselineTick"/> when nothing is stale.</returns>
+    public long ReplayTick(long baselineTick)
+    {
+        long oldest = baselineTick;
+        foreach (var pair in _freshness)
+        {
+            if (pair.Value < oldest)
+            {
+                oldest = pair.Value;
+            }
+        }
+
+        return oldest;
+    }
 
     /// <summary>
     /// Consumes the observer's acknowledgement watermark and returns whether the next snapshot must be a
@@ -168,13 +211,17 @@ public sealed class ObserverReplicationLedger
     /// <param name="tick">The simulation tick the snapshot describes.</param>
     /// <param name="keyframe">Whether the snapshot is a keyframe.</param>
     /// <param name="spawns">The spawned entity handles and aliases.</param>
-    /// <param name="despawns">The despawned entity handles and aliases.</param>
+    /// <param name="updates">The aliases the snapshot brought up to date.</param>
+    /// <param name="pending">The aliases whose deferred change must keep an older freshness.</param>
+    /// <param name="despawns">The despawned aliases.</param>
     internal void Record(
         uint sequence,
         long tick,
         bool keyframe,
         (EntityHandle Handle, WireEntityId Alias)[] spawns,
-        (EntityHandle Handle, WireEntityId Alias)[] despawns)
+        WireEntityId[] updates,
+        WireEntityId[] pending,
+        WireEntityId[] despawns)
     {
         if (_count == _sent.Length)
         {
@@ -190,7 +237,7 @@ public sealed class ObserverReplicationLedger
         }
 
         int slot = (_start + _count) % _sent.Length;
-        _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, despawns);
+        _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, updates, pending, despawns);
         _count++;
 
         if (keyframe)
@@ -225,9 +272,12 @@ public sealed class ObserverReplicationLedger
         _resyncRequired = false;
         _keyframeOutstanding = 0;
         _known.Clear();
+        _freshness.Clear();
+        _freshnessScratch.Clear();
+        _pendingScratch.Clear();
     }
 
-    /// <summary>Applies one acknowledged snapshot to the known alias set.</summary>
+    /// <summary>Applies one acknowledged snapshot to the known alias set and its freshness.</summary>
     /// <param name="entry">The acknowledged snapshot record.</param>
     private void Apply(in SentSnapshot entry)
     {
@@ -235,9 +285,12 @@ public sealed class ObserverReplicationLedger
         {
             // A keyframe is authoritative: the client replaced every alias binding with this live set.
             _known.Clear();
+            _freshness.Clear();
             for (var index = 0; index < entry.Spawns.Length; index++)
             {
-                _known[entry.Spawns[index].Alias] = entry.Spawns[index].Handle;
+                WireEntityId alias = entry.Spawns[index].Alias;
+                _known[alias] = entry.Spawns[index].Handle;
+                _freshness[alias] = entry.Tick;
             }
 
             _resyncRequired = false;
@@ -251,12 +304,40 @@ public sealed class ObserverReplicationLedger
 
         for (var index = 0; index < entry.Spawns.Length; index++)
         {
-            _known[entry.Spawns[index].Alias] = entry.Spawns[index].Handle;
+            WireEntityId alias = entry.Spawns[index].Alias;
+            _known[alias] = entry.Spawns[index].Handle;
+            _freshness[alias] = entry.Tick;
+        }
+
+        // Every known alias the snapshot did not defer is complete as of this tick: a change the client
+        // never had cannot exist for it, and a change it did have travelled in this snapshot.
+        _freshnessScratch.Clear();
+        _freshnessScratch.AddRange(_freshness.Keys);
+
+        _pendingScratch.Clear();
+        for (var index = 0; index < entry.Pending.Length; index++)
+        {
+            WireEntityId alias = entry.Pending[index];
+            if (_freshness.TryGetValue(alias, out long previous))
+            {
+                _pendingScratch.Add((alias, previous));
+            }
+        }
+
+        for (var index = 0; index < _freshnessScratch.Count; index++)
+        {
+            _freshness[_freshnessScratch[index]] = entry.Tick;
+        }
+
+        for (var index = 0; index < _pendingScratch.Count; index++)
+        {
+            _freshness[_pendingScratch[index].Alias] = _pendingScratch[index].Tick;
         }
 
         for (var index = 0; index < entry.Despawns.Length; index++)
         {
-            _known.Remove(entry.Despawns[index].Alias);
+            _known.Remove(entry.Despawns[index]);
+            _freshness.Remove(entry.Despawns[index]);
         }
     }
 
