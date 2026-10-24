@@ -1,0 +1,574 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Movement.Steps;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.Combat;
+using CryBits.Simulation.Systems.Death;
+using CryBits.Simulation.Systems.Equipment;
+using CryBits.Simulation.Systems.Hotbar;
+using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Movement;
+using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Shops;
+using CryBits.Simulation.Systems.Vitals;
+using CryBits.Simulation.Tests.Systems.Core;
+using CryBits.Simulation.Zones;
+using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
+using ContentVitals = CryBits.Content.Definitions.Vitals;
+using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
+using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Tests.Systems.Inventory;
+
+/// <summary>
+/// Shared fixtures for the W4-H inventory, equipment, hotbar, and shop tests.
+/// </summary>
+internal static class InventoryTestKit
+{
+    /// <summary>The class every fixture player follows.</summary>
+    internal static readonly ContentId<ClassDefinition> HeroClass = CoreSystemTestKit.ClassId;
+
+    /// <summary>A second class used to exercise the authored class restriction.</summary>
+    internal static readonly ContentId<ClassDefinition> MageClass =
+        new(Guid.Parse("77777777-8888-4999-8aaa-bbbbbbbbbbbb"));
+
+    /// <summary>The currency item: the only <see cref="ItemKind.Currency"/> definition in the catalog.</summary>
+    internal static readonly ContentId<ItemDefinition> Gold =
+        new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
+
+    /// <summary>A consumable that restores hit and magic points and grants experience.</summary>
+    internal static readonly ContentId<ItemDefinition> Elixir =
+        new(Guid.Parse("10000000-0000-4000-8000-000000000002"));
+
+    /// <summary>A weapon with positive attribute modifiers.</summary>
+    internal static readonly ContentId<ItemDefinition> Sword =
+        new(Guid.Parse("10000000-0000-4000-8000-000000000003"));
+
+    /// <summary>An accessory with a negative endurance modifier, used to exercise the clamp.</summary>
+    internal static readonly ContentId<ItemDefinition> CursedCharm =
+        new(Guid.Parse("10000000-0000-4000-8000-000000000004"));
+
+    /// <summary>A weapon restricted to <see cref="MageClass"/>.</summary>
+    internal static readonly ContentId<ItemDefinition> MageStaff =
+        new(Guid.Parse("10000000-0000-4000-8000-000000000005"));
+
+    /// <summary>A stackable material with a small authored stack cap.</summary>
+    internal static readonly ContentId<ItemDefinition> Rock =
+        new(Guid.Parse("10000000-0000-4000-8000-000000000006"));
+
+    /// <summary>An armor piece used to test the unequip path.</summary>
+    internal static readonly ContentId<ItemDefinition> Plate = new(Guid.Parse("10000000-0000-4000-8000-000000000007"));
+
+    /// <summary>The shop the merchant NPC opens.</summary>
+    internal static readonly ContentId<ShopDefinition> Market =
+        new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
+
+    /// <summary>The merchant NPC that names <see cref="Market"/>.</summary>
+    internal static readonly ContentId<NpcDefinition> Merchant =
+        new(Guid.Parse("30000000-0000-4000-8000-000000000001"));
+
+    /// <summary>An NPC with no shop.</summary>
+    internal static readonly ContentId<NpcDefinition> PlainNpc =
+        new(Guid.Parse("30000000-0000-4000-8000-000000000002"));
+
+    /// <summary>The authored stack cap of <see cref="Rock"/>.</summary>
+    internal const int RockMaxStack = 5;
+
+    /// <summary>Creates a content snapshot with the item, shop, class, and NPC fixtures.</summary>
+    /// <param name="withCurrency">Whether the catalog publishes the currency item.</param>
+    /// <param name="withShopItem">
+    /// Whether the shop lists the elixir; a disabled entry exercises the invalid-item rejection.
+    /// </param>
+    /// <returns>The pinned content snapshot.</returns>
+    internal static ContentSnapshot NewContent(bool withCurrency = true, bool withShopItem = true)
+    {
+        var classes = new DefinitionCatalog<ClassDefinition>(
+        [
+            new ClassDefinition
+            {
+                Id = HeroClass,
+                Name = new LocalizationKey("class.hero.name"),
+                Sprite = CoreSystemTestKit.Asset,
+                AllowedGenders = Gender.Unisex,
+                BaseStats = new StatBlock(2, 4, 3, 1, 1),
+                BaseVitals = new ContentVitals(100, 50, 100, 50),
+                StartMap = CoreSystemTestKit.Map,
+                StartPosition = CoreSystemTestKit.ClassStart,
+                StartDirection = Direction.Down,
+            },
+            new ClassDefinition
+            {
+                Id = MageClass,
+                Name = new LocalizationKey("class.mage.name"),
+                Sprite = CoreSystemTestKit.Asset,
+                AllowedGenders = Gender.Unisex,
+                BaseStats = new StatBlock(0, 2, 6, 1, 2),
+                BaseVitals = new ContentVitals(80, 80, 80, 80),
+                StartMap = CoreSystemTestKit.Map,
+                StartPosition = CoreSystemTestKit.ClassStart,
+                StartDirection = Direction.Down,
+            },
+        ]);
+
+        var items = new List<ItemDefinition>
+        {
+            new()
+            {
+                Id = Gold,
+                Name = new LocalizationKey("item.gold.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Currency,
+                Stackable = true,
+                MaxStack = 999,
+                Price = 1,
+            },
+            new()
+            {
+                Id = Elixir,
+                Name = new LocalizationKey("item.elixir.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Consumable,
+                Stackable = true,
+                MaxStack = 10,
+                Price = 10,
+                PotionExperience = 25,
+                PotionEffects =
+                [
+                    new PotionEffect(VitalKind.Hp, 20, 0),
+                    new PotionEffect(VitalKind.Mp, 10, 0),
+                ],
+            },
+            new()
+            {
+                Id = Sword,
+                Name = new LocalizationKey("item.sword.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Equipment,
+                Stackable = false,
+                MaxStack = 1,
+                Price = 100,
+                EquipSlot = EquipmentSlot.Weapon,
+                Modifiers =
+                [
+                    new AttributeModifier(AttributeKind.Strength, 2),
+                    new AttributeModifier(AttributeKind.Endurance, 3),
+                ],
+            },
+            new()
+            {
+                Id = CursedCharm,
+                Name = new LocalizationKey("item.charm.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Equipment,
+                Stackable = false,
+                MaxStack = 1,
+                Price = 50,
+                EquipSlot = EquipmentSlot.Accessory,
+                Modifiers = [new AttributeModifier(AttributeKind.Endurance, -10)],
+            },
+            new()
+            {
+                Id = MageStaff,
+                Name = new LocalizationKey("item.staff.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Equipment,
+                Stackable = false,
+                MaxStack = 1,
+                Price = 80,
+                EquipSlot = EquipmentSlot.Weapon,
+                RequiredClass = MageClass,
+            },
+            new()
+            {
+                Id = Rock,
+                Name = new LocalizationKey("item.rock.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Material,
+                Stackable = true,
+                MaxStack = RockMaxStack,
+                Price = 5,
+            },
+            new()
+            {
+                Id = Plate,
+                Name = new LocalizationKey("item.plate.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Equipment,
+                Stackable = false,
+                MaxStack = 1,
+                Price = 60,
+                EquipSlot = EquipmentSlot.Armor,
+                Modifiers = [new AttributeModifier(AttributeKind.Endurance, 5)],
+            },
+        };
+
+        if (!withCurrency)
+        {
+            items.RemoveAll(static item => item.Id == Gold);
+        }
+
+        var shopItems = new List<ShopItem>
+        {
+            new(Elixir, BuyPrice: 10, SellPrice: 4),
+            new(Rock, BuyPrice: 5, SellPrice: 1),
+            new(Sword, BuyPrice: 100, SellPrice: 40),
+        };
+
+        if (!withShopItem)
+        {
+            shopItems.RemoveAll(static item => item.Item == Elixir);
+        }
+
+        var shops = new DefinitionCatalog<ShopDefinition>(
+        [
+            new ShopDefinition
+            {
+                Id = Market,
+                Name = new LocalizationKey("shop.market.name"),
+                Items = [.. shopItems],
+            },
+        ]);
+
+        var npcs = new DefinitionCatalog<NpcDefinition>(
+        [
+            new NpcDefinition
+            {
+                Id = Merchant,
+                Name = new LocalizationKey("npc.merchant.name"),
+                Sprite = CoreSystemTestKit.Asset,
+                Behavior = NpcBehavior.Idle,
+                Stats = new StatBlock(1, 1, 1, 1, 1),
+                Vitals = new ContentVitals(10, 0, 10, 0),
+                AggroRangeTiles = 0,
+                MovementSpeed = 0,
+                ExperienceReward = 0,
+                RespawnSeconds = 0,
+                Shop = Market,
+            },
+            new NpcDefinition
+            {
+                Id = PlainNpc,
+                Name = new LocalizationKey("npc.plain.name"),
+                Sprite = CoreSystemTestKit.Asset,
+                Behavior = NpcBehavior.Idle,
+                Stats = new StatBlock(1, 1, 1, 1, 1),
+                Vitals = new ContentVitals(10, 0, 10, 0),
+                AggroRangeTiles = 0,
+                MovementSpeed = 0,
+                ExperienceReward = 0,
+                RespawnSeconds = 0,
+            },
+        ]);
+
+        return new ContentSnapshot(
+            CoreSystemTestKit.Revision,
+            ContentSchemaVersion.Current,
+            new DefinitionSet(
+                classes,
+                new DefinitionCatalog<ItemDefinition>(items),
+                npcs,
+                shops,
+                DefinitionCatalog<TilesetDefinition>.Empty),
+            CoreSystemTestKit.NewMapCatalog(),
+            AssetCatalog.Empty,
+            Rules(),
+            LocalizationSet.Empty);
+    }
+
+    /// <summary>Creates the game rules the fixtures pin: no regeneration and fast movement.</summary>
+    /// <returns>The composed rule set.</returns>
+    internal static GameRules Rules() =>
+        new(
+            new MovementRules(1024, 1024, 3, 2),
+            GameRules.Default.Combat,
+            new VitalsRules(0, 0, 0),
+            GameRules.Default.Progression,
+            GameRules.Default.Loot,
+            GameRules.Default.Shops);
+
+    /// <summary>Builds an inventory whose slots hold the supplied stacks, from slot zero.</summary>
+    /// <param name="stacks">The stacks to place, in slot order.</param>
+    /// <returns>The inventory value.</returns>
+    internal static InventoryState Inventory(params (ContentId<ItemDefinition> Item, int Amount)[] stacks)
+    {
+        var inventory = InventoryState.Empty;
+
+        for (var index = 0; index < stacks.Length; index++)
+        {
+            inventory = inventory.WithSlot(index, new ItemStack(stacks[index].Item, stacks[index].Amount));
+        }
+
+        return inventory;
+    }
+
+    /// <summary>Builds an inventory with the supplied item in every slot, for a full-inventory case.</summary>
+    /// <param name="item">The item to fill with.</param>
+    /// <param name="slots">How many slots to fill, at most <see cref="InventoryState.Capacity"/>.</param>
+    /// <returns>The inventory value.</returns>
+    internal static InventoryState Full(ContentId<ItemDefinition> item, int slots = InventoryState.Capacity)
+    {
+        var inventory = InventoryState.Empty;
+
+        for (var index = 0; index < slots; index++)
+        {
+            inventory = inventory.WithSlot(index, new ItemStack(item, 1));
+        }
+
+        return inventory;
+    }
+
+    /// <summary>Creates the zone fixture around a content snapshot.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
+    /// <returns>The zone fixture.</returns>
+    internal static InventoryZone NewZone(ContentSnapshot content, IInventoryReservationQuery? reservations = null) =>
+        new(content, reservations);
+}
+
+/// <summary>One W4-H zone fixture: the complete core graph plus the inventory domain systems.</summary>
+internal sealed class InventoryZone
+{
+    /// <summary>Initializes the fixture.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
+    internal InventoryZone(ContentSnapshot content, IInventoryReservationQuery? reservations)
+    {
+        Content = content;
+        World = NewWorld();
+        Spatial = new ZoneSpatialIndex();
+        Journal = new ReplicationJournal(8);
+        Boundary = new BuffersPhaseBoundary(World);
+        Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
+
+        ISystem[] systems =
+        [
+            new MovementSystem(),
+            new CombatSystem(),
+            new VitalsRegenSystem(),
+            new LevelingSystem(),
+            new DeathSystem(),
+            new HotbarSystem(),
+            new InventorySystem(reservations),
+            new EquipmentSystem(reservations),
+            new ShopSystem(reservations),
+        ];
+
+        var descriptors = new SystemDescriptor[systems.Length];
+        for (var index = 0; index < systems.Length; index++)
+        {
+            descriptors[index] = SystemDescriptor.FromInstance(systems[index]);
+        }
+
+        Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
+    }
+
+    /// <summary>The map every fixture entity stands on.</summary>
+    internal MapId Map => CoreSystemTestKit.Map;
+
+    /// <summary>The pinned content snapshot.</summary>
+    internal ContentSnapshot Content { get; }
+
+    /// <summary>The world the systems mutate.</summary>
+    internal World World { get; }
+
+    /// <summary>The zone spatial index.</summary>
+    internal ZoneSpatialIndex Spatial { get; }
+
+    /// <summary>The replication journal.</summary>
+    internal ReplicationJournal Journal { get; }
+
+    /// <summary>The phase boundary that owns the buffers.</summary>
+    internal BuffersPhaseBoundary Boundary { get; }
+
+    /// <summary>The deterministic random streams.</summary>
+    internal ZoneRandomStreams Random { get; }
+
+    /// <summary>The validated scheduler graph.</summary>
+    internal SystemGraph Graph { get; }
+
+    /// <summary>Adds a player with the complete W4-H component set.</summary>
+    /// <param name="key">The entity key value.</param>
+    /// <param name="tile">The spawn tile.</param>
+    /// <param name="hp">The current hit points.</param>
+    /// <param name="mp">The current magic points.</param>
+    /// <param name="inventory">The starting inventory, or <see langword="null"/> for empty.</param>
+    /// <param name="equipment">The starting equipment, or <see langword="null"/> for empty.</param>
+    /// <param name="hotbar">The starting hotbar, or <see langword="null"/> for empty.</param>
+    /// <param name="session">The starting shop session, or <see langword="null"/> for closed.</param>
+    /// <param name="experience">The accumulated experience.</param>
+    /// <param name="level">The character level.</param>
+    /// <param name="endurance">The allocated endurance points.</param>
+    /// <param name="intelligence">The allocated intelligence points.</param>
+    /// <param name="maxHp">The stored maximum hit points.</param>
+    /// <param name="maxMp">The stored maximum magic points.</param>
+    /// <returns>The player handle.</returns>
+    internal EntityHandle AddPlayer(
+        int key,
+        TilePosition tile,
+        int hp = 100,
+        int mp = 50,
+        InventoryState? inventory = null,
+        EquipmentState? equipment = null,
+        HotbarState? hotbar = null,
+        ShopSession? session = null,
+        long experience = 0,
+        int level = 1,
+        int endurance = 0,
+        int intelligence = 0,
+        int maxHp = 100,
+        int maxMp = 50)
+    {
+        var handle = World.Create(CoreSystemTestKit.Key(key));
+        var rules = Content.Rules;
+
+        World.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
+        World.Add(handle, CoreSystemTestKit.IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
+        World.Add(handle, new VitalsComponent(hp, mp, maxHp, maxMp));
+        World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
+        World.Add(handle, new ProgressionComponent(experience, level, 0, 0, endurance, intelligence, 0, 0));
+        World.Add(handle, inventory ?? InventoryState.Empty);
+        World.Add(handle, equipment ?? EquipmentState.Empty);
+        World.Add(handle, hotbar ?? HotbarState.Empty);
+        World.Add(handle, session ?? default(ShopSession));
+        World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
+        World.Add(handle, PathFollow.Empty);
+
+        Spatial.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        return handle;
+    }
+
+    /// <summary>Adds an NPC with the components the domain systems read.</summary>
+    /// <param name="key">The entity key value.</param>
+    /// <param name="tile">The spawn tile.</param>
+    /// <param name="definition">The NPC definition.</param>
+    /// <returns>The NPC handle.</returns>
+    internal EntityHandle AddNpc(int key, TilePosition tile, ContentId<NpcDefinition> definition)
+    {
+        var handle = World.Create(CoreSystemTestKit.Key(key));
+        var rules = Content.Rules;
+
+        World.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
+        World.Add(handle, CoreSystemTestKit.IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
+        World.Add(handle, new VitalsComponent(10, 0, 10, 0));
+        World.Add(handle, new NpcState(definition, EntityHandle.None, -1, 0));
+        World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
+        World.Add(handle, PathFollow.Empty);
+        World.Add(handle, new SpawnComponent(definition, tile, 0, 0));
+        World.Add(handle, InventoryState.Empty);
+        World.Add(handle, EquipmentState.Empty);
+        World.Add(handle, HotbarState.Empty);
+        World.Add(handle, default(ShopSession));
+
+        Spatial.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        return handle;
+    }
+
+    /// <summary>Adds a command to the buffer the systems consume.</summary>
+    /// <typeparam name="T">The command type.</typeparam>
+    /// <param name="command">The command value.</param>
+    internal void AddCommand<T>(in T command)
+        where T : struct => Boundary.Commands.Add(in command);
+
+    /// <summary>Runs one phase and clears the commands the phase consumed.</summary>
+    /// <param name="phase">The phase to run.</param>
+    /// <param name="tick">The tick number.</param>
+    internal void RunPhase(SystemPhase phase, long tick)
+    {
+        var context = Context(tick);
+        Graph.ExecutePhase(phase, in context);
+        Boundary.Commands.Clear();
+    }
+
+    /// <summary>Runs the simulation and post-simulation phases of a tick in order.</summary>
+    /// <param name="tick">The tick number.</param>
+    internal void RunGameplay(long tick)
+    {
+        RunPhase(SystemPhase.Simulation, tick);
+        RunPhase(SystemPhase.PostSimulation, tick);
+    }
+
+    /// <summary>Reads the events the last completed phase emitted.</summary>
+    /// <typeparam name="T">The event type.</typeparam>
+    /// <returns>The readable events of that type.</returns>
+    internal ReadOnlySpan<T> Events<T>()
+        where T : struct => Boundary.Events.Read<T>();
+
+    /// <summary>Builds the tick context shared by the systems of one tick.</summary>
+    private SystemContext Context(long tick) =>
+        new(
+            World,
+            Content,
+            new TickContext(
+                new Tick(tick),
+                new TickRate(30),
+                CoreSystemTestKit.Revision,
+                CoreSystemTestKit.WorldSeed),
+            Spatial,
+            Journal,
+            Random,
+            Boundary.Commands,
+            Boundary.Events,
+            Boundary.Structural);
+
+    /// <summary>Creates a world with every component the graph declares registered.</summary>
+    private static World NewWorld()
+    {
+        var world = new World();
+        world.Components.Register<Position>(ComponentId.Position);
+        world.Components.Register<MovementComponent>(ComponentId.Movement);
+        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
+        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
+        world.Components.Register<NpcState>(ComponentId.NpcState);
+        world.Components.Register<PathFollow>(ComponentId.PathFollow);
+        world.Components.Register<Aggro>(ComponentId.Aggro);
+        world.Components.Register<CombatComponent>(ComponentId.Combat);
+        world.Components.Register<ProgressionComponent>(ComponentId.Progression);
+        world.Components.Register<SpawnComponent>(ComponentId.Spawn);
+        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
+        world.Components.Register<InventoryState>(ComponentId.Inventory);
+        world.Components.Register<EquipmentState>(ComponentId.Equipment);
+        world.Components.Register<HotbarState>(ComponentId.Hotbar);
+        world.Components.Register<ShopSession>(ComponentId.ShopSession);
+        return world;
+    }
+}
+
+/// <summary>A reservation stub that marks a fixed set of inventory slots as reserved.</summary>
+internal sealed class StubReservations : IInventoryReservationQuery
+{
+    private readonly int[] _slots;
+
+    /// <summary>Creates the stub.</summary>
+    /// <param name="slots">The inventory slots that report as reserved.</param>
+    internal StubReservations(params int[] slots) => _slots = slots;
+
+    /// <inheritdoc />
+    public bool IsSlotReserved(EntityKey owner, int inventorySlot)
+    {
+        for (var index = 0; index < _slots.Length; index++)
+        {
+            if (_slots[index] == inventorySlot)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
