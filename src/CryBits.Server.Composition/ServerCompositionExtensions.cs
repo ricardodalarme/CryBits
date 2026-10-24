@@ -91,6 +91,37 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<IWorldRuntime>(provider => provider.GetRequiredService<WorldRuntime>());
         services.TryAddSingleton<IWorldEntryGate>(provider => provider.GetRequiredService<WorldRuntime>());
 
+        // The live content agent (W7-G) is composed only when a content service is configured, so a host
+        // without one reports no agent instead of a permanently idle seam. The dedicated Content section
+        // wins; an unset endpoint falls back to the server section so an existing deployment keeps working.
+        var contentSection = configuration.GetSection(ContentAgentOptions.SectionName);
+        var contentEndpoint = contentSection[nameof(ContentAgentOptions.Endpoint)];
+        if (string.IsNullOrWhiteSpace(contentEndpoint))
+        {
+            contentEndpoint = configuration[
+                $"{ServerOptions.SectionName}:{nameof(ServerOptions.ContentServiceEndpoint)}"];
+        }
+
+        if (!string.IsNullOrWhiteSpace(contentEndpoint))
+        {
+            services.AddOptions<ContentAgentOptions>()
+                .Bind(contentSection)
+                .PostConfigure(options =>
+                {
+                    if (string.IsNullOrWhiteSpace(options.Endpoint))
+                    {
+                        options.Endpoint = contentEndpoint;
+                    }
+                });
+            services.TryAddSingleton(provider => provider.GetRequiredService<IOptions<ContentAgentOptions>>().Value);
+            services.TryAddSingleton<IContentBundleDecoder, ContentBundleDecoder>();
+            services.TryAddSingleton<ILiveContentSource>(provider =>
+                new ContentServiceLiveSource(provider.GetRequiredService<ContentAgentOptions>()));
+            services.TryAddSingleton<ContentAgentMetrics>();
+            services.TryAddSingleton<ContentAgent>();
+            services.TryAddSingleton<IContentAgent>(provider => provider.GetRequiredService<ContentAgent>());
+        }
+
         services.TryAddSingleton<IServerTransportFactory>(provider =>
             new QuicServerTransportFactory(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.Quic));
@@ -132,11 +163,16 @@ public static class ServerCompositionExtensions
     /// <typeparam name="TAgent">The agent implementation.</typeparam>
     /// <param name="services">The service collection.</param>
     /// <returns>The same collection for chaining.</returns>
-    /// <remarks>W7-G registers its gRPC agent through this method.</remarks>
+    /// <remarks>
+    /// An explicit registration replaces the composed live content agent, so a host or a test can supply
+    /// its own seam without duplicating the agent. The composed agent is still available as
+    /// <see cref="ContentAgent"/>.
+    /// </remarks>
     public static IServiceCollection AddContentAgent<TAgent>(this IServiceCollection services)
         where TAgent : class, IContentAgent
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.RemoveAll<IContentAgent>();
         services.TryAddSingleton<IContentAgent, TAgent>();
         return services;
     }

@@ -60,6 +60,13 @@ public static class ServerHealthPolicy
                 "The server is running but one or more authoritative ticks faulted.");
         }
 
+        if (status.ContentDegraded)
+        {
+            return (
+                ServerHealth.Degraded,
+                "The server is running but the content agent is degraded; the previous revision stays live.");
+        }
+
         return status.ContentReady
             ? (ServerHealth.Healthy, "The server is running with live content.")
             : (ServerHealth.Degraded, "The server is running but content is not ready.");

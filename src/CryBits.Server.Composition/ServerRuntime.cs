@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Admin;
 using CryBits.Server.Content;
@@ -57,6 +58,18 @@ public sealed record ServerRuntimeStatus(
     /// <see langword="true"/> so a hand-built status is not degraded by omission.
     /// </remarks>
     public bool CommandDecoderBound { get; init; } = true;
+
+    /// <summary>The live content revision, or <see cref="ContentRevision.Empty"/> before the first publish.</summary>
+    public ContentRevision ContentRevision { get; init; }
+
+    /// <summary>
+    /// Whether the content agent is degraded: the last activation attempt failed and the previous
+    /// revision stays live.
+    /// </summary>
+    public bool ContentDegraded { get; init; }
+
+    /// <summary>The number of failed content activation attempts since startup.</summary>
+    public long ContentActivationFailures { get; init; }
 }
 
 /// <summary>
@@ -186,6 +199,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 }
             }
 
+            var contentHealth = (_contentAgent as IContentAgentHealth)?.Health;
+
             return new ServerRuntimeStatus(
                 _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed && !tickFaulted,
                 _stopping,
@@ -200,6 +215,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
             {
                 TickFaults = tickFaults,
                 CommandDecoderBound = _commandDecoderBound,
+                ContentRevision = _world.ContentRevision,
+                ContentDegraded = contentHealth?.IsDegraded ?? false,
+                ContentActivationFailures = contentHealth?.FailureCount ?? 0,
             };
         }
     }
@@ -231,9 +249,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
         else if (!string.IsNullOrWhiteSpace(_options.ContentServiceEndpoint))
         {
-            // W7-G registers the gRPC agent. Until then an endpoint alone must not read as ready.
+            // A configured endpoint without a registered agent must not read as ready.
             _logger.LogWarning(
-                "ContentServiceEndpoint is configured but no IContentAgent is registered; zone entry will stay closed until W7-G.");
+                "ContentServiceEndpoint is configured but no IContentAgent is registered; zone entry will stay closed.");
         }
 
         _workerLifetime = new CancellationTokenSource();

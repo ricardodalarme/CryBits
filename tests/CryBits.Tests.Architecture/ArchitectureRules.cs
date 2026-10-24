@@ -33,7 +33,7 @@ public sealed class ArchitectureRules
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Persistence.EntityFrameworkCore"] = ["CryBits.Core", "CryBits.Content", "CryBits.Persistence"],
             ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Store", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation", "CryBits.Persistence"],
-            ["CryBits.Server.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Store", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence", "CryBits.Persistence.EntityFrameworkCore", "CryBits.Server"],
+            ["CryBits.Server.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Store", "CryBits.Content.Client", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence", "CryBits.Persistence.EntityFrameworkCore", "CryBits.Server"],
             ["CryBits.Server.Host"] = ["CryBits.Server.Composition"],
             ["CryBits.Presentation"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Client.Runtime"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Presentation", "CryBits.Audio", "CryBits.Input"],
