@@ -1,0 +1,396 @@
+using System.Buffers;
+using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Net.Abstractions;
+using CryBits.Protocol.Framing;
+using CryBits.Protocol.Messages;
+using CryBits.Protocol.Snapshots;
+using CryBits.Server.Characters;
+using CryBits.Server.Interest;
+using CryBits.Server.Observability;
+using CryBits.Server.Options;
+using CryBits.Server.Persistence;
+using CryBits.Server.Replication;
+using CryBits.Server.Sessions;
+using CryBits.Server.Snapshots;
+using CryBits.Server.Ticking;
+using CryBits.Server.Tests.Ingress;
+using CryBits.Server.Tests.Replication;
+using CryBits.Server.World;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace CryBits.Server.Tests.Integration;
+
+/// <summary>
+/// A probe system that applies the movement commands ingress bound, so an end-to-end test can observe a
+/// real world change instead of a decoded buffer.
+/// </summary>
+/// <remarks>
+/// It is the smallest honest stand-in for the movement system the gameplay layer owns: it reads the typed
+/// command the decoder produced, applies one tile, and records what it moved. The tick, the ingress, the
+/// decoder, the journal, and replication are all the production path.
+/// </remarks>
+[System(Phase = SystemPhase.Simulation, Writes = [typeof(Position)])]
+internal sealed class MoveCommandProbeSystem : ISystem
+{
+    /// <summary>The handles whose position the last tick moved.</summary>
+    public List<EntityHandle> Moved { get; } = [];
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var commands = context.Commands;
+        if (commands is null)
+        {
+            return;
+        }
+
+        foreach (var command in commands.Get<MoveCommand>())
+        {
+            if (!context.World.Has<Position>(command.Actor))
+            {
+                continue;
+            }
+
+            var (dx, dy) = Offset(command.Direction);
+            using var writer = context.World.Write<Position>(command.Actor);
+            var position = writer.Value;
+            var tile = new TilePosition(position.Tile.X + dx, position.Tile.Y + dy);
+            writer.Value = position with { Tile = tile, World = WorldPosition.FromTile(tile) };
+            Moved.Add(command.Actor);
+        }
+    }
+
+    private static (int X, int Y) Offset(Direction direction) => direction switch
+    {
+        Direction.Up => (0, -1),
+        Direction.Right => (1, 0),
+        Direction.Down => (0, 1),
+        Direction.Left => (-1, 0),
+        _ => (0, 0),
+    };
+}
+
+/// <summary>A probe system that throws on its first tick and succeeds afterwards.</summary>
+/// <remarks>
+/// A per-zone fault is an abort-and-resume event (ADR-055): one tick is aborted, the journal frame for it is
+/// invalidated, and the next tick runs normally.
+/// </remarks>
+[System(Phase = SystemPhase.Simulation)]
+internal sealed class ThrowingProbeSystem : ISystem
+{
+    /// <summary>The number of times the system ran.</summary>
+    public int Calls { get; private set; }
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        Calls++;
+
+        if (Calls == 1)
+        {
+            throw new InvalidOperationException("The probe system fails its first tick on purpose.");
+        }
+    }
+}
+
+/// <summary>A zone layout that hands the host a zone a test already built.</summary>
+internal sealed class TestServerZoneLayout : IServerZoneLayout
+{
+    private readonly IReadOnlyList<ServerZoneDefinition> _zones;
+
+    public TestServerZoneLayout(IReadOnlyList<ServerZoneDefinition> zones) => _zones = zones;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
+}
+
+/// <summary>
+/// One composed server graph: real zone, interest, ingress, decoder, host, and persistence boundary.
+/// </summary>
+/// <remarks>
+/// Every layer is the production type. The only fakes are the session manager (the transport accept loop is
+/// not what these tests exercise), the persistence worker (it owns a background loop so the test can prove a
+/// durable write never runs on the tick thread), and the monotonic clock (the test drives ticks explicitly).
+/// </remarks>
+internal sealed class RuntimeHarness : IDisposable
+{
+    private long _tick;
+
+    public RuntimeHarness(
+        int radiusChunks = 2,
+        SnapshotBandwidthPolicy? budget = null,
+        SnapshotClientFlowPolicy? flowPolicy = null,
+        TickPersistenceOptions? persistenceOptions = null,
+        IReadOnlyList<ISystem>? systems = null,
+        ulong worldSeed = 7,
+        bool withSecondZone = false)
+    {
+        Content = ReplicationTestKit.NewContent();
+        ZoneId = TestData.Zone;
+        Zone = ReplicationTestKit.NewZone(Content, zoneId: ZoneId);
+        SecondZoneId = new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212"));
+        SecondZone = withSecondZone
+            ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
+            : null;
+        Readiness = new ContentReadinessState();
+        Snapshots = new SnapshotService();
+        World = new WorldRuntime(Readiness, Snapshots);
+        Metrics = new ServerMetrics();
+        Interest = new InterestManager(new InterestPolicy(radiusChunks, budget: budget));
+        Queue = new SessionCommandQueue(256);
+        Worker = new LoopbackPersistenceWorker();
+        Persistence = new TickCharacterPersistence(
+            Worker,
+            new TickRate(30),
+            persistenceOptions ?? new TickPersistenceOptions { DebounceSeconds = 1 });
+        Sessions = new TestSessionManager();
+        Decoder = new GameplayCommandMessageDecoder(Interest);
+        Probe = new MoveCommandProbeSystem();
+
+        var scheduled = systems ?? [Probe];
+        var descriptors = new List<SystemDescriptor>(scheduled.Count);
+        foreach (var system in scheduled)
+        {
+            descriptors.Add(SystemDescriptor.FromInstance(system));
+        }
+
+        var definitions = new List<ServerZoneDefinition>(2)
+        {
+            ServerZoneDefinition.Create(ZoneId, worldSeed, descriptors, _ => Zone),
+        };
+
+        if (SecondZone is not null)
+        {
+            definitions.Add(
+                ServerZoneDefinition.Create(SecondZoneId, worldSeed, descriptors, _ => SecondZone));
+        }
+
+        var layout = new TestServerZoneLayout([.. definitions]);
+
+        Host = new ServerTickHost(
+            Sessions,
+            World,
+            Readiness,
+            layout,
+            Interest,
+            Queue,
+            Decoder,
+            Persistence,
+            Snapshots,
+            new ManualMonotonicClock(),
+            Metrics,
+            Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
+            NullLoggerFactory.Instance,
+            flowPolicy: flowPolicy);
+
+        Readiness.Publish(Content);
+    }
+
+    /// <summary>The zone the host simulates.</summary>
+    public ZoneId ZoneId { get; }
+
+    /// <summary>The zone state the layout supplies.</summary>
+    public ZoneState Zone { get; }
+
+    /// <summary>The optional second zone the layout supplies.</summary>
+    public ZoneId SecondZoneId { get; }
+
+    /// <summary>The optional second zone state, or <see langword="null"/> when the harness has one zone.</summary>
+    public ZoneState? SecondZone { get; }
+
+    /// <summary>The live content snapshot.</summary>
+    public ContentSnapshot Content { get; }
+
+    /// <summary>The content readiness seam the agent publishes into.</summary>
+    public ContentReadinessState Readiness { get; }
+
+    /// <summary>The entry-gate baseline seam.</summary>
+    public SnapshotService Snapshots { get; }
+
+    /// <summary>The zone runtime.</summary>
+    public WorldRuntime World { get; }
+
+    /// <summary>The server metrics.</summary>
+    public ServerMetrics Metrics { get; }
+
+    /// <summary>The tick-thread interest manager.</summary>
+    public InterestManager Interest { get; }
+
+    /// <summary>The ordered command queue the actors write to.</summary>
+    public SessionCommandQueue Queue { get; }
+
+    /// <summary>The persistence worker fake that owns a background loop.</summary>
+    public LoopbackPersistenceWorker Worker { get; }
+
+    /// <summary>The tick persistence boundary.</summary>
+    public TickCharacterPersistence Persistence { get; }
+
+    /// <summary>The session registry fake.</summary>
+    public TestSessionManager Sessions { get; }
+
+    /// <summary>The bound gameplay decoder.</summary>
+    public GameplayCommandMessageDecoder Decoder { get; }
+
+    /// <summary>The probe system that applies movement commands.</summary>
+    public MoveCommandProbeSystem Probe { get; }
+
+    /// <summary>The composed tick host under test.</summary>
+    public ServerTickHost Host { get; }
+
+    /// <summary>The last tick the harness ran.</summary>
+    public Tick CurrentTick => new(_tick);
+
+    /// <summary>Spawns the session's character entity and returns its handle.</summary>
+    /// <param name="x">The tile column.</param>
+    /// <param name="y">The tile row.</param>
+    /// <param name="key">The durable key; the session player key when omitted.</param>
+    /// <returns>The zone-local handle.</returns>
+    public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null) =>
+        ReplicationTestKit.NewPlayer(Zone, x, y, "Hero", key ?? IngressTestKit.PlayerKey);
+
+    /// <summary>Creates an active session and registers it with the manager fake.</summary>
+    /// <param name="record">The character record; the shared test character when omitted.</param>
+    /// <param name="key">The entity key the spawn binds; the session player key when omitted.</param>
+    /// <returns>The joined session.</returns>
+    public async Task<JoinedSession> JoinAsync(
+        CryBits.Persistence.Models.CharacterRecord? record = null,
+        EntityKey? key = null)
+    {
+        record ??= TestData.Character();
+        var sessionId = new SessionId(Guid.CreateVersion7());
+        var transport = new RecordingTransport();
+
+        var actor = new SessionActor(
+            sessionId,
+            new FakeServerClock(),
+            new SessionFrames(transport),
+            new RecordingDrainSteps(),
+            Queue,
+            new FakeEntryGate { Baselines = { ZoneId.Value } },
+            new SessionTimeoutOptions(),
+            inboxCapacity: 32,
+            snapshots: transport);
+
+        var spawn = CharacterStateMapper.ToSpawn(record, key ?? IngressTestKit.PlayerKey, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(record.AccountId));
+        actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        actor.TryEnqueue(new SessionMessage.CharacterSelected(record.Id));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        Assert.True(await actor.AttachCharacterAsync(spawn.Value, TestContext.Current.CancellationToken));
+        actor.TryEnqueue(new SessionMessage.ContentLoaded());
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        actor.TryEnqueue(
+            new SessionMessage.ZoneReadyReceived(
+                new ZoneReady(record.State.Zone.Value, Guid.CreateVersion7())));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Active, actor.State);
+        Sessions.Live.Add(actor);
+
+        return new JoinedSession(actor, transport);
+    }
+
+    /// <summary>Runs one authoritative tick.</summary>
+    /// <returns>What the tick did.</returns>
+    public TickResult Tick()
+    {
+        _tick++;
+        return Host.Execute(new Tick(_tick));
+    }
+
+    /// <summary>Encodes and frames one generated command payload.</summary>
+    /// <param name="messageId">The declared message id.</param>
+    /// <param name="payload">The generated message.</param>
+    /// <param name="sequence">The per-channel frame sequence; one when omitted.</param>
+    /// <returns>The complete frame bytes.</returns>
+    public static ReadOnlyMemory<byte> FrameCommand(ushort messageId, object payload, uint sequence = 1) =>
+        Frame(messageId, MessageChannel.Commands, payload, sequence);
+
+    /// <summary>Encodes and frames one generated control payload.</summary>
+    /// <param name="messageId">The declared message id.</param>
+    /// <param name="payload">The generated message.</param>
+    /// <param name="sequence">The per-channel frame sequence; one when omitted.</param>
+    /// <returns>The complete frame bytes.</returns>
+    public static ReadOnlyMemory<byte> FrameControl(ushort messageId, object payload, uint sequence = 1) =>
+        Frame(messageId, MessageChannel.Control, payload, sequence);
+
+    /// <summary>Queues one framed command for a session, as the actor would.</summary>
+    /// <param name="session">The joined session.</param>
+    /// <param name="frame">The complete frame bytes.</param>
+    /// <param name="sequence">The actor's monotonic command sequence.</param>
+    /// <param name="channel">The transport channel the payload arrived on.</param>
+    /// <returns><see langword="true"/> when the queue accepted it.</returns>
+    public bool QueueCommand(
+        JoinedSession session,
+        ReadOnlyMemory<byte> frame,
+        uint sequence,
+        ChannelKind channel = ChannelKind.Commands) =>
+        Queue.TryEnqueue(new SessionCommand(session.Id, channel, sequence, frame));
+
+    private static ReadOnlyMemory<byte> Frame(
+        ushort messageId,
+        MessageChannel channel,
+        object payload,
+        uint sequence)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        Assert.True(MessageRegistry.TryWrite(messageId, payload, writer));
+
+        var framed = new ArrayBufferWriter<byte>();
+        FrameCodec.Write(
+            framed,
+            FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, writer.WrittenSpan),
+            writer.WrittenSpan);
+
+        return framed.WrittenMemory;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        Metrics.Dispose();
+    }
+}
+
+/// <summary>One session joined to the harness zone.</summary>
+internal sealed class JoinedSession
+{
+    public JoinedSession(SessionActor actor, RecordingTransport transport)
+    {
+        Actor = actor;
+        Transport = transport;
+    }
+
+    /// <summary>The session actor.</summary>
+    public SessionActor Actor { get; }
+
+    /// <summary>The outbound transport that records every queued payload.</summary>
+    public RecordingTransport Transport { get; }
+
+    /// <summary>The session identity.</summary>
+    public SessionId Id => Actor.Id;
+
+    /// <summary>The snapshot payloads queued on the snapshot channel.</summary>
+    public IReadOnlyList<byte[]> Snapshots =>
+        [.. Transport.Sent.Where(entry => entry.Channel == ChannelKind.Snapshots).Select(entry => entry.Payload)];
+
+    /// <summary>The framed payloads queued on the control channel.</summary>
+    public IReadOnlyList<byte[]> ControlFrames =>
+        [.. Transport.Sent.Where(entry => entry.Channel == ChannelKind.Control).Select(entry => entry.Payload)];
+
+    /// <summary>The framed payloads queued on the bulk channel.</summary>
+    public IReadOnlyList<byte[]> BulkFrames =>
+        [.. Transport.Sent.Where(entry => entry.Channel == ChannelKind.Bulk).Select(entry => entry.Payload)];
+}
