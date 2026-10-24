@@ -1,0 +1,49 @@
+using Avalonia.Headless;
+using Avalonia.Threading;
+
+namespace CryBits.Editors.Tests;
+
+/// <summary>
+/// One shared headless Avalonia session for the test assembly.
+/// </summary>
+/// <remarks>
+/// Avalonia has one UI thread per application, so every test dispatches onto the same session. The session
+/// lives for the test process; disposing it between tests would tear down the dispatcher the next test
+/// needs.
+/// </remarks>
+internal static class AvaloniaTestHost
+{
+    private static readonly Lazy<HeadlessUnitTestSession> LazySession = new(
+        static () => HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder)),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    /// <summary>Runs one action on the Avalonia UI thread.</summary>
+    /// <param name="action">The action to run.</param>
+    /// <returns>The action's task.</returns>
+    public static Task Run(Action action) =>
+        LazySession.Value.Dispatch(action, CancellationToken.None);
+
+    /// <summary>Runs one function on the Avalonia UI thread.</summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="function">The function to run.</param>
+    /// <returns>The function's result.</returns>
+    public static Task<T> Run<T>(Func<T> function) =>
+        LazySession.Value.Dispatch(function, CancellationToken.None);
+
+    /// <summary>Pumps pending dispatcher jobs and render ticks.</summary>
+    public static void Pump()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Runs one asynchronous operation on the Avalonia UI thread.</summary>
+    /// <param name="action">The operation to run.</param>
+    /// <returns>The operation's task.</returns>
+    public static async Task RunAsync(Func<Task> action)
+    {
+        var inner = await LazySession.Value.Dispatch(action, CancellationToken.None).ConfigureAwait(false);
+        await inner.ConfigureAwait(false);
+    }
+}
