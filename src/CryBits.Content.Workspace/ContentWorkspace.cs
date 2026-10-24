@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler;
+using CryBits.Content.Localization;
 using CryBits.Content.Validation;
 using CryBits.Content.Workspace.Diffs;
 using CryBits.Content.Workspace.Documents;
@@ -39,8 +40,10 @@ namespace CryBits.Content.Workspace;
 /// <para>
 /// UI documents are workspace documents but not snapshot documents, because the W2-C snapshot model
 /// does not carry a UI document catalog. They participate in dirty tracking, undo/redo, diffs, and
-/// conflict merging through the workspace and are exposed by <see cref="DraftUiDocuments"/> until a
-/// publishing host integrates them.
+/// candidate staging through <see cref="DraftUiDocuments"/> and
+/// <see cref="Publishing.CandidateDraft"/>. Conflict merging remains W2-H/W9 ownership until approved
+/// snapshots (and the W2-D source format) can carry UI documents; the workspace merge is deliberately
+/// snapshot-scoped and never claims to have merged a UI document it cannot see.
 /// </para>
 /// </remarks>
 public sealed class ContentWorkspace : IWorkspaceEditContext
@@ -96,23 +99,7 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
     /// UI documents are not part of <see cref="ContentSnapshot"/> yet. They are exposed here so the
     /// host can stage them alongside the draft snapshot.
     /// </remarks>
-    public IReadOnlyList<UiDocument> DraftUiDocuments
-    {
-        get
-        {
-            var documents = new List<UiDocument>();
-            foreach (var pair in _overlay)
-            {
-                if (pair.Key.Kind == DocumentKind.UiDocument && pair.Value is UiDocument document)
-                {
-                    documents.Add(document);
-                }
-            }
-
-            documents.Sort(static (left, right) => left.Id.CompareTo(right.Id));
-            return documents.AsReadOnly();
-        }
-    }
+    public IReadOnlyList<UiDocument> DraftUiDocuments => BuildUiDocuments();
 
     /// <summary>Opens a workspace against a base snapshot.</summary>
     /// <param name="baseSnapshot">The immutable snapshot to edit against.</param>
@@ -175,8 +162,9 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
     public void Apply(WorkspaceEdit edit, bool coalesceWithPrevious)
     {
         ArgumentNullException.ThrowIfNull(edit);
+        edit.Validate();
 
-        var before = Read(edit.Path, out var existing) ? existing : null;
+        var before = ReadValue(edit.Path);
         var after = edit.ApplyTo(this, before);
         if (after is not null && before is not null && after.GetType() != before.GetType())
         {
@@ -196,7 +184,9 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
                 return;
             }
 
-            _undo.Add(previous with { After = after });
+            // Re-anchor the stroke on the newest edit while keeping the original Before, so a
+            // three-or-more-tile stroke stays one undo entry instead of splitting at the anchor.
+            _undo.Add(previous with { Edit = edit, After = after });
             SetValue(edit.Path, after);
             return;
         }
@@ -259,25 +249,53 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
     /// </returns>
     /// <exception cref="InvalidOperationException">
     /// The base snapshot has no revision, the draft holds content, and
-    /// <see cref="AssignDraftRevision"/> was not called.
+    /// <see cref="AssignDraftRevision"/> was not called. <see cref="Validate(CancellationToken)"/>
+    /// returns a revision-required report instead of throwing for the same condition.
     /// </exception>
     public ContentSnapshot BuildDraftSnapshot() => Materialize(_draftRevision);
 
-    /// <summary>Validates the materialized draft.</summary>
+    /// <summary>Validates the materialized draft under <see cref="DraftRevision"/>.</summary>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The validation report, ordered errors first.</returns>
+    /// <returns>
+    /// The validation result, ordered errors first. When the draft has changes and no revision is
+    /// available, the result carries <see cref="Validation.WorkspaceValidationCodes.RevisionRequired"/>
+    /// instead of throwing.
+    /// </returns>
     /// <exception cref="OperationCanceledException">The token is cancelled.</exception>
     /// <remarks>
-    /// Validation never mutates the draft and never throws for invalid content; every problem becomes
-    /// a diagnostic. Cancellation is observed before and after the validator pass.
+    /// Validation never mutates the draft and never throws for invalid or unmaterializable content;
+    /// every problem becomes a diagnostic. Cancellation is observed before and after the validator
+    /// pass.
     /// </remarks>
-    public ValidationReport Validate(CancellationToken ct = default)
+    public WorkspaceValidationResult Validate(CancellationToken ct = default) =>
+        Validate(_draftRevision.IsEmpty ? _base.Revision : _draftRevision, ct);
+
+    /// <summary>Validates the draft under an explicit revision.</summary>
+    /// <param name="revision">The revision to materialize under. The empty revision means "none".</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>
+    /// The validator report, or a revision-required result when the draft holds changes and
+    /// <paramref name="revision"/> is empty.
+    /// </returns>
+    /// <exception cref="OperationCanceledException">The token is cancelled.</exception>
+    /// <remarks>
+    /// This overload never throws for unmaterializable content. <see cref="BuildDraftSnapshot"/> is the
+    /// throwing surface: it cannot produce a content-bearing snapshot without a revision.
+    /// </remarks>
+    public WorkspaceValidationResult Validate(ContentRevision revision, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 
-        var report = ContentValidator.Validate(BuildDraftSnapshot());
+        if (revision.IsEmpty && _overlay.Count > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            return WorkspaceValidationResult.MissingRevision();
+        }
+
+        var result = WorkspaceValidationResult.FromReport(
+            ContentValidator.Validate(Materialize(revision)));
         ct.ThrowIfCancellationRequested();
-        return report;
+        return result;
     }
 
     /// <summary>Returns the document diff of the draft against the base snapshot.</summary>
@@ -320,33 +338,55 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
                 null);
         }
 
-        return _compiler.Compile(draft, revision);
+        return _compiler.Compile(
+            new CandidateDraft(draft, BuildUiDocuments()),
+            revision);
     }
 
     /// <summary>Resolves a validation diagnostic source to the document an editor should open.</summary>
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <param name="path">The resolved document path when the source is addressable.</param>
     /// <returns><see langword="true"/> when the diagnostic names an editable document.</returns>
-    public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path) =>
-        WorkspaceDiagnosticTargets.TryResolve(
+    public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path)
+    {
+        if (!WorkspaceDiagnosticTargets.TryResolve(
             diagnostic.Source,
             _base.Localization.FallbackLocale,
-            out path);
+            out path))
+        {
+            return false;
+        }
+
+        if (path.Kind == DocumentKind.Localization)
+        {
+            path = DocumentPath.Localization(
+                ResolveLocalizationLocale(path.Key, path.Locale),
+                path.Key);
+        }
+
+        return true;
+    }
 
     bool IWorkspaceEditContext.TryGetDocument(DocumentPath path, out object? value) =>
-        Read(path, out value);
+        TryReadValue(path, out value);
 
     private DocumentSet BaseDocuments => _baseDocuments ??= DocumentSet.FromSnapshot(_base);
 
-    private bool Read(DocumentPath path, out object? value)
+    /// <summary>
+    /// Reads the current value of a document, normalizing an overlay null (a tombstone) to "absent".
+    /// </summary>
+    private bool TryReadValue(DocumentPath path, out object? value)
     {
         if (_overlay.TryGetValue(path, out value))
         {
-            return true;
+            return value is not null;
         }
 
-        return BaseDocuments.TryGetValue(path, out value);
+        return BaseDocuments.TryGetValue(path, out value) && value is not null;
     }
+
+    private object? ReadValue(DocumentPath path) =>
+        TryReadValue(path, out var value) ? value : null;
 
     private ContentSnapshot Materialize(ContentRevision revision)
     {
@@ -377,6 +417,65 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
         }
 
         _dirty = null;
+    }
+
+    private ImmutableArray<UiDocument> BuildUiDocuments()
+    {
+        var documents = ImmutableArray.CreateBuilder<UiDocument>();
+        foreach (var pair in _overlay)
+        {
+            if (pair.Key.Kind == DocumentKind.UiDocument && pair.Value is UiDocument document)
+            {
+                documents.Add(document);
+            }
+        }
+
+        documents.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+        return documents.ToImmutable();
+    }
+
+    /// <summary>
+    /// Chooses the locale an editor should open for a bare localization diagnostic key.
+    /// </summary>
+    /// <remarks>
+    /// W2-D currently reports a bare key, so the locale is not in the source. The resolver inspects the
+    /// current draft and prefers a locale whose entry is missing or blank; the fallback locale wins a
+    /// tie because that is the validator's completeness baseline. W2-D should eventually include the
+    /// locale in the source format.
+    /// </remarks>
+    private string ResolveLocalizationLocale(LocalizationKey key, string fallbackLocale)
+    {
+        var locales = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var locale in _base.Localization.SortedLocales)
+        {
+            locales.Add(locale);
+        }
+
+        foreach (var path in _overlay.Keys)
+        {
+            if (path.Kind == DocumentKind.Localization)
+            {
+                locales.Add(path.Locale);
+            }
+        }
+
+        string? blank = null;
+        foreach (var locale in locales)
+        {
+            var path = DocumentPath.Localization(locale, key);
+            var value = ReadValue(path) as string;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                if (string.Equals(locale, fallbackLocale, StringComparison.Ordinal))
+                {
+                    return locale;
+                }
+
+                blank ??= locale;
+            }
+        }
+
+        return blank ?? fallbackLocale;
     }
 
     private ReadOnlyCollection<DocumentPath> BuildDirtyDocuments()

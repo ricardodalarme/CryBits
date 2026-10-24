@@ -20,10 +20,11 @@ public sealed record AddDefinitionEdit<T>(T Definition) : WorkspaceEdit
     public override DocumentPath Path => DocumentPath.Definition(Definition.Id);
 
     /// <inheritdoc />
+    internal override void Validate() => ArgumentNullException.ThrowIfNull(Definition);
+
+    /// <inheritdoc />
     internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
     {
-        ArgumentNullException.ThrowIfNull(Definition);
-
         if (Definition.Id.IsEmpty)
         {
             throw EditValidation.Reject("An added definition requires a non-empty identity.");

@@ -37,8 +37,10 @@ public sealed record SetTileEdit(
         EditValidation.RequireTileInBounds(definition, ChunkCoord, LocalIndex);
         RequireLayer(Layer);
 
-        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord);
-        return ChunkEditing.CanonicalizeOrAbsent(ChunkEditing.WithTile(chunk, Layer, LocalIndex, Value));
+        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord, definition.Revision);
+        return ChunkEditing.CanonicalizeOrAbsent(
+            ChunkEditing.WithTile(chunk, Layer, LocalIndex, Value),
+            definition.Revision);
     }
 
     private static void RequireLayer(MapTileLayer layer)
@@ -74,8 +76,10 @@ public sealed record SetCollisionEdit(
         EditValidation.RequireLocalIndex(LocalIndex);
         EditValidation.RequireTileInBounds(definition, ChunkCoord, LocalIndex);
 
-        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord);
-        return ChunkEditing.CanonicalizeOrAbsent(ChunkEditing.WithCollision(chunk, LocalIndex, Blocked));
+        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord, definition.Revision);
+        return ChunkEditing.CanonicalizeOrAbsent(
+            ChunkEditing.WithCollision(chunk, LocalIndex, Blocked),
+            definition.Revision);
     }
 }
 
@@ -105,7 +109,9 @@ public sealed record SetTileAttributeEdit(
         EditValidation.RequireLocalIndex(LocalIndex);
         EditValidation.RequireTileInBounds(definition, ChunkCoord, LocalIndex);
 
-        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord);
-        return ChunkEditing.CanonicalizeOrAbsent(ChunkEditing.WithAttribute(chunk, LocalIndex, Value));
+        var chunk = EditValidation.ReadChunk(context, MapId, ChunkCoord, definition.Revision);
+        return ChunkEditing.CanonicalizeOrAbsent(
+            ChunkEditing.WithAttribute(chunk, LocalIndex, Value),
+            definition.Revision);
     }
 }

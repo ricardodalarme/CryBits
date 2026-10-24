@@ -130,14 +130,19 @@ internal static class EditValidation
     /// <param name="context">The current draft lookup.</param>
     /// <param name="mapId">The owning map identity.</param>
     /// <param name="coord">The chunk coordinate.</param>
-    /// <returns>The current chunk, or a synthetic empty chunk.</returns>
+    /// <param name="revision">The owning map revision, used for a chunk that does not exist yet.</param>
+    /// <returns>The current chunk, or a synthetic empty chunk carrying the map revision.</returns>
     /// <exception cref="ArgumentException">The current document is not a map chunk.</exception>
-    internal static MapChunk ReadChunk(IWorkspaceEditContext context, MapId mapId, ChunkCoord coord)
+    internal static MapChunk ReadChunk(
+        IWorkspaceEditContext context,
+        MapId mapId,
+        ChunkCoord coord,
+        int revision)
     {
         var path = DocumentPath.Chunk(mapId, coord);
         if (!context.TryGetDocument(path, out var value))
         {
-            return ChunkEditing.Empty(coord);
+            return ChunkEditing.Empty(coord, revision);
         }
 
         return value is MapChunk chunk

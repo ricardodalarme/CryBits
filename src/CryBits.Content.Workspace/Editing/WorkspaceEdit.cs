@@ -24,6 +24,16 @@ public abstract record WorkspaceEdit
     /// <summary>The document this edit modifies.</summary>
     public abstract DocumentPath Path { get; }
 
+    /// <summary>Validates the edit payload before its <see cref="Path"/> is read.</summary>
+    /// <remarks>
+    /// An edit that carries a required reference overrides this to reject a null payload with an
+    /// <see cref="ArgumentNullException"/>. The workspace calls it before touching the path, so a null
+    /// payload never surfaces as a <see cref="NullReferenceException"/>.
+    /// </remarks>
+    internal virtual void Validate()
+    {
+    }
+
     /// <summary>Computes the new value of the edited document.</summary>
     /// <param name="context">The current document lookup.</param>
     /// <param name="current">The current value, or <see langword="null"/> when the document is absent.</param>

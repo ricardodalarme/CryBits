@@ -27,7 +27,9 @@ public sealed class WorkspaceBoundaryTests
                 name.StartsWith("CryBits.Persistence", StringComparison.Ordinal) ||
                 name.StartsWith("CryBits.Legacy", StringComparison.Ordinal) ||
                 name.StartsWith("System.Net", StringComparison.Ordinal) ||
-                name.StartsWith("System.IO", StringComparison.Ordinal));
+                name.StartsWith("System.IO", StringComparison.Ordinal) ||
+                name.StartsWith("System.Data", StringComparison.Ordinal) ||
+                name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
 
         Assert.Contains("CryBits.Content", references);
         Assert.Contains("CryBits.Content.Compiler", references);

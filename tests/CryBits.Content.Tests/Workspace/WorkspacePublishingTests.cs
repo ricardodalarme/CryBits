@@ -26,7 +26,7 @@ public sealed class WorkspacePublishingTests
         Assert.Equal(1, compiler.Calls);
         Assert.Equal(WorkspaceTestData.CandidateRevision, compiler.Revision);
         Assert.Equal(WorkspaceTestData.CandidateRevision, result.Revision);
-        Assert.Equal(WorkspaceTestData.CandidateRevision, compiler.Draft!.Revision);
+        Assert.Equal(WorkspaceTestData.CandidateRevision, compiler.Draft!.Snapshot.Revision);
         Assert.Equal(ContentSchemaIdentity.Compute(ContentSchemaVersion.Current), result.SchemaHash);
         Assert.NotEqual(ContentHash.Empty, result.BundleHash);
     }
@@ -113,6 +113,6 @@ public sealed class WorkspacePublishingTests
 
         Assert.True(result.Success);
         Assert.Single(workspace.DraftUiDocuments);
-        Assert.True(compiler.Draft!.Definitions.Items.TryGet(ValidationTestData.ItemId, out _));
+        Assert.True(compiler.Draft!.Snapshot.Definitions.Items.TryGet(ValidationTestData.ItemId, out _));
     }
 }

@@ -27,6 +27,13 @@ namespace CryBits.Content.Workspace.Documents;
 /// manifest and the payloads, and localization catalogs sort their entries by key. The apply order of
 /// the overlay therefore never changes the result.
 /// </para>
+/// <para>
+/// Locale presence is derived from entries, not an independent identity: a locale whose last entry is
+/// removed disappears from the set. The one exception is the fallback locale, which a non-empty
+/// <see cref="LocalizationSet"/> requires; when every fallback entry is removed while another locale
+/// still has text, the set keeps an empty fallback catalog. Removing the last entry of the last locale
+/// yields the empty localization set.
+/// </para>
 /// </remarks>
 internal static class ContentMaterializer
 {
@@ -328,16 +335,7 @@ internal static class ContentMaterializer
             return baseSet;
         }
 
-        if (locales.Count > 0 && !locales.ContainsKey(baseSet.FallbackLocale))
-        {
-            locales.Add(
-                baseSet.FallbackLocale,
-                new LocalizationCatalog(
-                    baseSet.FallbackLocale,
-                    ImmutableDictionary<LocalizationKey, string>.Empty));
-        }
-
-        return new LocalizationSet(locales.ToImmutable(), baseSet.FallbackLocale);
+        return BuildLocalizationSet(locales, baseSet.FallbackLocale);
     }
 
     private static LocalizationSet BuildLocalization(string fallbackLocale, DocumentSet documents)
@@ -363,6 +361,29 @@ internal static class ContentMaterializer
         foreach (var pair in entries)
         {
             locales.Add(pair.Key, new LocalizationCatalog(pair.Key, pair.Value.ToImmutable()));
+        }
+
+        return BuildLocalizationSet(locales, fallbackLocale);
+    }
+
+    private static LocalizationSet BuildLocalizationSet(
+        ImmutableDictionary<string, LocalizationCatalog>.Builder locales,
+        string fallbackLocale)
+    {
+        foreach (var locale in locales.Keys.ToArray())
+        {
+            if (locales[locale].Count == 0 &&
+                !string.Equals(locale, fallbackLocale, StringComparison.Ordinal))
+            {
+                locales.Remove(locale);
+            }
+        }
+
+        if (locales.Count == 1 &&
+            locales.TryGetValue(fallbackLocale, out var only) &&
+            only.Count == 0)
+        {
+            locales.Clear();
         }
 
         if (locales.Count > 0 && !locales.ContainsKey(fallbackLocale))

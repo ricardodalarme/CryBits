@@ -21,26 +21,37 @@ namespace CryBits.Content.Workspace.Editing;
 /// A layer that becomes entirely default tiles is normalized back to <see cref="TileLayer.Empty"/> so
 /// a painted-over chunk disappears instead of being published as a dense zero chunk.
 /// </para>
+/// <para>
+/// The chunk hash is the SHA-256 of <see cref="MapChunkCodec"/>'s canonical payload, which is owned by
+/// the content compiler and versioned with it. A future codec version bump changes every draft chunk
+/// hash by design; the workspace never re-implements the encoding. A golden workspace test pins one
+/// fixture hash so that coupling cannot drift silently.
+/// </para>
 /// </remarks>
 internal static class ChunkEditing
 {
     /// <summary>Creates the empty payload of a chunk that was never authored.</summary>
     /// <param name="coord">The chunk coordinate.</param>
+    /// <param name="revision">The owning map revision, which the compiler stamps on every chunk.</param>
     /// <returns>An empty chunk at the coordinate.</returns>
-    internal static MapChunk Empty(ChunkCoord coord) =>
-        new(coord, 0, ContentHash.Empty, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty);
+    internal static MapChunk Empty(ChunkCoord coord, int revision) =>
+        new(coord, revision, ContentHash.Empty, TileLayer.Empty, TileLayer.Empty, CollisionMask.Empty);
 
     /// <summary>Recomputes the canonical content hash of a chunk.</summary>
     /// <param name="chunk">The chunk to canonicalize.</param>
+    /// <param name="revision">
+    /// The owning map revision. The compiler stamps <see cref="MapDefinition.Revision"/> on every
+    /// payload, so the draft must use the same value for its hash to match a recompile.
+    /// </param>
     /// <returns>A chunk whose stored hash matches its encoded content.</returns>
-    internal static MapChunk Canonicalize(MapChunk chunk)
+    internal static MapChunk Canonicalize(MapChunk chunk, int revision)
     {
         ArgumentNullException.ThrowIfNull(chunk);
 
         var hash = ContentHash.From(
             MapChunkCodec.Encode(
                 chunk.Coord,
-                chunk.Revision,
+                revision,
                 chunk.Ground,
                 chunk.Fringe,
                 chunk.Collision,
@@ -48,7 +59,7 @@ internal static class ChunkEditing
 
         return new MapChunk(
             chunk.Coord,
-            chunk.Revision,
+            revision,
             hash,
             chunk.Ground,
             chunk.Fringe,
@@ -58,9 +69,10 @@ internal static class ChunkEditing
 
     /// <summary>Canonicalizes a chunk and reports it as absent when it carries no content.</summary>
     /// <param name="chunk">The chunk to canonicalize.</param>
+    /// <param name="revision">The owning map revision.</param>
     /// <returns>The canonical chunk, or <see langword="null"/> when the chunk is empty.</returns>
-    internal static object? CanonicalizeOrAbsent(MapChunk chunk) =>
-        chunk.IsEmpty ? null : Canonicalize(chunk);
+    internal static object? CanonicalizeOrAbsent(MapChunk chunk, int revision) =>
+        chunk.IsEmpty ? null : Canonicalize(chunk, revision);
 
     /// <summary>Returns a chunk with one tile assigned.</summary>
     /// <param name="chunk">The chunk to edit.</param>

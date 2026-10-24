@@ -11,6 +11,7 @@ using CryBits.Content.Workspace.Publishing;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Tests.Workspace;
 
@@ -48,6 +49,114 @@ internal static class WorkspaceTestData
     /// <summary>Creates a validation-clean base snapshot.</summary>
     /// <returns>The fixture snapshot.</returns>
     public static ContentSnapshot Snapshot() => ValidationTestData.CreateSnapshot();
+
+    /// <summary>Creates the fixture snapshot with a non-zero first map revision.</summary>
+    /// <param name="revision">The first map definition revision.</param>
+    /// <returns>A snapshot whose first map revision differs from its chunk revisions.</returns>
+    public static ContentSnapshot SnapshotWithMapRevision(int revision)
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with { Revision = revision };
+        return ValidationTestData.CreateSnapshotWithFirstMap(definition);
+    }
+
+    /// <summary>Creates the fixture snapshot with a custom localization set.</summary>
+    /// <param name="localization">The localization set to use.</param>
+    /// <returns>The fixture snapshot carrying the supplied localization.</returns>
+    public static ContentSnapshot SnapshotWithLocalization(LocalizationSet localization) =>
+        ValidationTestData.CreateSnapshot(localization: localization);
+
+    /// <summary>Creates a localization set for the supplied locale entries.</summary>
+    /// <param name="fallbackLocale">The fallback locale. It is added with an empty catalog when absent.</param>
+    /// <param name="entries">The entries, keyed by locale.</param>
+    /// <returns>A localization set that satisfies the fallback invariant.</returns>
+    public static LocalizationSet LocalizationSet(
+        string fallbackLocale,
+        params (string Locale, LocalizationKey Key, string Text)[] entries)
+    {
+        var locales = new Dictionary<string, ImmutableDictionary<LocalizationKey, string>.Builder>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            if (!locales.TryGetValue(entry.Locale, out var catalog))
+            {
+                catalog = ImmutableDictionary.CreateBuilder<LocalizationKey, string>();
+                locales.Add(entry.Locale, catalog);
+            }
+
+            catalog[entry.Key] = entry.Text;
+        }
+
+        if (!locales.ContainsKey(fallbackLocale))
+        {
+            locales.Add(fallbackLocale, ImmutableDictionary.CreateBuilder<LocalizationKey, string>());
+        }
+
+        var builder = ImmutableDictionary.CreateBuilder<string, LocalizationCatalog>();
+        foreach (var pair in locales)
+        {
+            builder.Add(pair.Key, new LocalizationCatalog(pair.Key, pair.Value.ToImmutable()));
+        }
+
+        return new LocalizationSet(builder.ToImmutable(), fallbackLocale);
+    }
+
+    /// <summary>Builds a canonical signature of the documents a candidate draft carries.</summary>
+    /// <param name="draft">The draft to summarize.</param>
+    /// <returns>A stable hash over definitions, chunks, maps, rules, and localization.</returns>
+    public static ContentHash DocumentSignature(CandidateDraft draft)
+    {
+        var snapshot = draft.Snapshot;
+        var text = new System.Text.StringBuilder();
+        text.Append("rev:").Append(snapshot.Revision.Value.ToString());
+        text.Append("|schema:").Append(snapshot.SchemaVersion.Value);
+        text.Append("|items:").Append(snapshot.Definitions.Items.Count);
+        foreach (var item in snapshot.Definitions.Items.Items)
+        {
+            text.Append('|').Append(item.Id.Value.ToString("D")).Append(':').Append(item.Name.Value)
+                .Append(':').Append(item.MaxStack).Append(':').Append(item.Price);
+        }
+
+        text.Append("|npcs:").Append(snapshot.Definitions.Npcs.Count);
+        foreach (var npc in snapshot.Definitions.Npcs.Items)
+        {
+            text.Append('|').Append(npc.Id.Value.ToString("D")).Append(':').Append(npc.Name.Value);
+        }
+
+        foreach (var map in snapshot.Maps.Items)
+        {
+            text.Append("|map:").Append(map.Definition.Id.Value.ToString("D"))
+                .Append(':').Append(map.Definition.Revision)
+                .Append(':').Append(map.Definition.Spawns.Length)
+                .Append(':').Append(map.Definition.Npcs.Length)
+                .Append(':').Append(map.Definition.Warps.Length);
+            foreach (var entry in map.Definition.Chunks.All)
+            {
+                text.Append('|').Append(entry.Coord.X).Append(',').Append(entry.Coord.Y)
+                    .Append('=').Append(entry.Hash.ToHex());
+            }
+
+            foreach (var chunk in map.Chunks)
+            {
+                text.Append('|').Append(chunk.Value.Hash.ToHex());
+            }
+        }
+
+        foreach (var locale in snapshot.Localization.SortedLocales)
+        {
+            foreach (var entry in snapshot.Localization.Locales[locale].EntriesSortedByKey)
+            {
+                text.Append("|loc:").Append(locale).Append(':').Append(entry.Key.Value).Append('=').Append(entry.Value);
+            }
+        }
+
+        text.Append("|loot:").Append(snapshot.Rules.Loot.GlobalChanceMultiplierPerMille);
+        text.Append("|ui:").Append(draft.UiDocuments.Length);
+        foreach (var document in draft.UiDocuments)
+        {
+            text.Append('|').Append(document.Id.Value.ToString("D")).Append('=').Append(ContentHash.From(document.Payload.AsSpan()).ToHex());
+        }
+
+        return ContentHash.FromUtf8(text.ToString());
+    }
 
     /// <summary>Opens an empty workspace over the fixture snapshot.</summary>
     /// <returns>The workspace.</returns>
@@ -94,23 +203,27 @@ internal static class WorkspaceTestData
         public int Calls { get; private set; }
 
         /// <summary>The draft supplied by the last call.</summary>
-        public ContentSnapshot? Draft { get; private set; }
+        public CandidateDraft? Draft { get; private set; }
+
+        /// <summary>Every draft supplied, in call order.</summary>
+        public List<CandidateDraft> Drafts { get; } = [];
 
         /// <summary>The revision supplied by the last call.</summary>
         public ContentRevision Revision { get; private set; }
 
         /// <inheritdoc />
-        public ContentCompileResult Compile(ContentSnapshot draft, ContentRevision revision)
+        public ContentCompileResult Compile(CandidateDraft draft, ContentRevision revision)
         {
             Calls++;
             Draft = draft;
+            Drafts.Add(draft);
             Revision = revision;
 
             return new ContentCompileResult(
                 true,
                 revision,
-                Hash(draft, revision),
-                ContentSchemaIdentity.Compute(draft.SchemaVersion),
+                Hash(draft.Snapshot, revision),
+                ContentSchemaIdentity.Compute(draft.Snapshot.SchemaVersion),
                 [],
                 null);
         }

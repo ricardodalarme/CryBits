@@ -1,4 +1,3 @@
-using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler;
 using CryBits.Core.Ids;
 
@@ -15,16 +14,17 @@ namespace CryBits.Content.Workspace.Publishing;
 /// roots, and returning the compile result unchanged.
 /// </para>
 /// <para>
-/// The workspace validates the draft before it calls the port, so an implementation only runs for
-/// drafts with no validation error. The port must not promote, upload, or otherwise publish anything;
-/// the workspace never does either.
+/// The port receives a <see cref="CandidateDraft"/>, which carries both the materialized snapshot and
+/// the draft UI documents. The workspace validates the snapshot before it calls the port, so an
+/// implementation only runs for drafts with no validation error. The port must not promote, upload, or
+/// otherwise publish anything; the workspace never does either.
 /// </para>
 /// </remarks>
 public interface ICandidateCompiler
 {
     /// <summary>Compiles one validated draft into a candidate bundle.</summary>
-    /// <param name="draft">The materialized, validation-clean draft snapshot.</param>
+    /// <param name="draft">The materialized, validation-clean draft, including its UI documents.</param>
     /// <param name="revision">The candidate revision the caller assigned. It is never empty.</param>
     /// <returns>The compile result, including bundle hash, diagnostics, and revision.</returns>
-    ContentCompileResult Compile(ContentSnapshot draft, ContentRevision revision);
+    ContentCompileResult Compile(CandidateDraft draft, ContentRevision revision);
 }

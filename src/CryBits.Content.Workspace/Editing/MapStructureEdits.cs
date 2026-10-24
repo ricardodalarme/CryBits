@@ -22,10 +22,11 @@ public sealed record AddChunkEdit(MapId MapId, MapChunk Chunk) : WorkspaceEdit
     public override DocumentPath Path => DocumentPath.Chunk(MapId, Chunk.Coord);
 
     /// <inheritdoc />
+    internal override void Validate() => ArgumentNullException.ThrowIfNull(Chunk);
+
+    /// <inheritdoc />
     internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
     {
-        ArgumentNullException.ThrowIfNull(Chunk);
-
         var definition = EditValidation.RequireMap(context, MapId);
         EditValidation.RequireChunkInBounds(definition, Chunk.Coord);
 
@@ -35,7 +36,7 @@ public sealed record AddChunkEdit(MapId MapId, MapChunk Chunk) : WorkspaceEdit
                 FormattableString.Invariant($"The chunk '{Chunk.Coord.X},{Chunk.Coord.Y}' already exists."));
         }
 
-        return ChunkEditing.CanonicalizeOrAbsent(Chunk);
+        return ChunkEditing.CanonicalizeOrAbsent(Chunk, definition.Revision);
     }
 }
 

@@ -16,13 +16,22 @@ namespace CryBits.Content.Workspace.Diffs;
 /// document both sides changed differently is a conflict that is reported and never guessed.
 /// </para>
 /// <para>
-/// A local snapshot whose revision differs from the supplied merge base is stale: it was not derived
+/// A local snapshot whose revision differs from a non-empty merge base is stale: it was not derived
 /// from the base being merged and its missing changes cannot be computed. Publishing code must reopen
-/// the draft against the current base instead of merging.
+/// the draft against the current base instead of merging. An empty merge-base revision means there is
+/// no published ancestor yet (the first publish), so there is nothing to compare against and the
+/// staleness check is skipped.
 /// </para>
 /// <para>
-/// The merged snapshot reports the remote revision, because the remote snapshot is the publication the
-/// merge builds on. The publisher assigns the next revision when it compiles a candidate.
+/// UI documents are not merged here. The merge inputs are approved snapshots, which cannot carry UI
+/// documents yet, so UI conflict merging is W2-H/W9 ownership until the snapshot model grows a UI
+/// catalog. The workspace diff still reports UI document changes.
+/// </para>
+/// <para>
+/// The merged snapshot reports the remote revision when the remote has one, because the remote
+/// snapshot is the publication the merge builds on; on the first publish it reports the local draft
+/// revision. The merged content is a draft, so the publisher assigns the new candidate revision when it
+/// compiles a candidate and must not treat the merged revision as the publication identity.
 /// </para>
 /// </remarks>
 public static class WorkspaceMerge
@@ -48,7 +57,7 @@ public static class WorkspaceMerge
 
         merged = null;
 
-        if (local.Revision != mergeBase.Revision)
+        if (!mergeBase.Revision.IsEmpty && local.Revision != mergeBase.Revision)
         {
             report = new WorkspaceMergeReport(WorkspaceMergeFailure.StaleBase, []);
             return false;
@@ -134,7 +143,7 @@ public static class WorkspaceMerge
         merged = ContentMaterializer.FromDocuments(
             remote,
             DocumentSet.FromDocuments(resolved),
-            remote.Revision);
+            remote.Revision.IsEmpty ? local.Revision : remote.Revision);
         report = WorkspaceMergeReport.Clean;
         return true;
     }

@@ -63,7 +63,7 @@ public sealed class WorkspaceValidationTests
         Assert.Contains(
             first.Diagnostics,
             diagnostic => diagnostic.Code == ValidationCodes.InvalidPaletteIndex);
-        Assert.Equal(first.Diagnostics.Count, second.Diagnostics.Count);
+        Assert.Equal(first.Diagnostics.Length, second.Diagnostics.Length);
         Assert.Equal(
             first.Diagnostics.Select(static diagnostic => diagnostic.Source).ToArray(),
             second.Diagnostics.Select(static diagnostic => diagnostic.Source).ToArray());
