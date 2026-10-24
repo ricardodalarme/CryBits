@@ -59,5 +59,5 @@ is [`STATUS.md`](STATUS.md).
 | W5-H | 5 | 3821 | `@oracle` | PASS WITH WARNINGS → PASS | Gameplay wire schema merged at `c861834c`. |
 | W7-E | 5 | 3891 | `@oracle` | FAIL → PASS | Retired aliases, single observer-state handoff, keyframe-on-zone-change, keyed party visibility merged at `302ebe48`. W7-F conditions: per-tick key index reuse, alias lifetime budget/recovery decision. |
 | W8-D/E | 5 | 3851 | `@oracle` | review in flight | Rendering seam and backends. |
-| W7-F | 8 | 4100 | `@oracle` | review in flight | Body codec, per-observer snapshots/keyframes, bandwidth, decode adapter, events. |
+| W7-F | 10 | 4261 | `@oracle` | FAIL ×2 → final verify | Span-temporary codec fix, slow-client budget, invariant quarantine, alias-exhaustion policy, and cached-keyframe replay merged pending verification. Decode adapter + reverse aliases delivered. |
 | W8-F | 5 | 4152 | `@oracle` | FAIL → PASS | Channel eviction token, `Song` disposal, owner-thread device work, strict parsing, focus-flip merged at `b257b991`. Follow-ups: owner-thread assertions and off-thread prepare are unasserted. |

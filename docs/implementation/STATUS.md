@@ -81,7 +81,7 @@
 | W7-C | `MERGED` | W7-B, W6-C | Delivered in the W7-A lane (Argon2id auth + characters). |
 | W7-D | `MERGED` | W7-C | `5b092cba`; fixed tick, ingress, persistence boundary. |
 | W7-E | `MERGED` | W7-D | `302ebe48`; chunk interest, retired aliases, observer-state handoff. |
-| W7-F | `REVIEW` | W7-E, W5-D, W5-H | 4100 tests; snapshots/keyframes/body codec/decode adapter; Oracle in flight. |
+| W7-F | `REVIEW` | W7-E, W5-D, W5-H | 4261 tests; replication hardened, keyframe pacing reworked; final verification in flight. |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
