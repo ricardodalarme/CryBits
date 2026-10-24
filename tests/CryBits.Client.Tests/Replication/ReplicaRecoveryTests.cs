@@ -55,6 +55,59 @@ public sealed class ReplicaRecoveryTests
     }
 
     [Fact]
+    public void InvalidatedClient_DeltaBeforeTheKeyframe_StillRequestsZeroAndRecovers()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        EntityKey key = SnapshotFactory.NewKey(0x61);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, key, 1, 1)])));
+
+        // An unknown alias invalidates the client's derived state: the baseline rolls back to zero while
+        // the replica keeps the last applied sequence for interpolation.
+        SnapshotSyncResult invalid = sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            updates: [SnapshotFactory.Update(99, ReplicaComponentMask.Vitals(1, 1, 1, 1))])));
+
+        Assert.True(invalid.RequiresKeyframe);
+        Assert.Equal(0u, invalid.KeyframeRequest!.Value.LastSnapshotSequence);
+        Assert.Equal(0u, sync.BaselineSequence);
+        Assert.Equal(1u, world.LastSnapshotSequence);
+
+        // The keyframe has not arrived yet, so the server's next delta is encoded against sequence 1.
+        // The baseline is zero: requesting the world's last sequence would let the server answer with a
+        // delta from 1, which this client refuses again - the B1 keyframe-request loop.
+        SnapshotSyncResult raced = sync.Apply(Decode(SnapshotFactory.Encode(
+            3,
+            baselineSequence: 1,
+            updates: [SnapshotFactory.Update(7, ReplicaComponentMask.Vitals(5, 5, 100, 50))])));
+
+        Assert.True(raced.RequiresKeyframe);
+        Assert.NotNull(raced.KeyframeRequest);
+        Assert.Equal(0u, raced.KeyframeRequest.Value.LastSnapshotSequence);
+
+        KeyframeDecision decision = KeyframePolicy.Decide(
+            raced.KeyframeRequest.Value,
+            journalFloorSequence: 1,
+            currentSnapshotSequence: 3);
+
+        Assert.True(decision.SendKeyframe);
+
+        SnapshotSyncResult recovered = sync.Apply(Decode(SnapshotFactory.Encode(
+            4,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, key, 1, 1)])));
+
+        Assert.True(recovered.Applied);
+        Assert.Equal(4u, world.LastSnapshotSequence);
+        Assert.Equal(1, world.Count);
+        Assert.Equal(1, sync.AliasCount);
+    }
+
+    [Fact]
     public void BaselineGap_AsksForADeltaAgainstTheAppliedSequenceAndAppliesIt()
     {
         var world = new ReplicaWorld();
@@ -256,7 +309,7 @@ public sealed class ReplicaRecoveryTests
     }
 
     [Fact]
-    public void ZoneMismatch_IsRejectedWithoutMutationAndWithoutARequest()
+    public void ZoneMismatch_IsRejectedWithoutMutationAndStillCarriesARequest()
     {
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
@@ -270,7 +323,14 @@ public sealed class ReplicaRecoveryTests
 
         Assert.True(result.ZoneMismatch);
         Assert.True(result.RequiresKeyframe);
-        Assert.Null(result.KeyframeRequest);
+
+        // The zone is checked before the baseline. The result is actionable: a zero request, which the
+        // policy always answers with a keyframe, instead of RequiresKeyframe with no request.
+        Assert.NotNull(result.KeyframeRequest);
+        Assert.Equal(SnapshotFactory.Zone, result.KeyframeRequest.Value.Zone);
+        Assert.Equal(0u, result.KeyframeRequest.Value.LastSnapshotSequence);
+        Assert.True(KeyframePolicy.Decide(result.KeyframeRequest.Value, 0, 10).SendKeyframe);
+
         Assert.Equal(0, world.Count);
         Assert.Equal(0, sync.AliasCount);
 

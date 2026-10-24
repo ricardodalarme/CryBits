@@ -11,9 +11,12 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Presentation.Views;
 using CryBits.Protocol.Snapshots;
-using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
+using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
+using ClientPartyChange = CryBits.Client.Runtime.Events.PartyChangeKind;
+using ClientRejectionReason = CryBits.Client.Runtime.Events.CommandRejectionReason;
+using SimCommandRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
 
 namespace CryBits.Client.Tests.Events;
 
@@ -29,9 +32,9 @@ public sealed class ClientEventStreamTests
         ClientEventReader first = stream.Subscribe();
         ClientEventReader second = stream.Subscribe();
 
-        stream.Publish(ClientEvent.Chat(1, Local, ChatChannel.Local, "one"));
-        stream.Publish(ClientEvent.Chat(2, Local, ChatChannel.Local, "two"));
-        stream.Publish(ClientEvent.Chat(3, Local, ChatChannel.Local, "three"));
+        stream.Publish(ClientEvent.Chat(1, Local, ClientChatChannel.Local, "one"));
+        stream.Publish(ClientEvent.Chat(2, Local, ClientChatChannel.Local, "two"));
+        stream.Publish(ClientEvent.Chat(3, Local, ClientChatChannel.Local, "three"));
 
         var firstEvents = new List<ClientEvent>();
         var secondEvents = new List<ClientEvent>();
@@ -99,7 +102,7 @@ public sealed class ClientEventStreamTests
     }
 
     [Fact]
-    public void Clear_ResetsTheStreamForEveryReader()
+    public void Clear_KeepsTheSequenceMonotonicSoAnUnDrainedReaderContinues()
     {
         var stream = new ClientEventStream();
         ClientEventReader reader = stream.Subscribe();
@@ -108,9 +111,35 @@ public sealed class ClientEventStreamTests
         stream.Clear();
         stream.Publish(ClientEvent.EntityMoved(9, Local));
 
-        Assert.Equal(1, stream.PublishedEvents);
+        // The absolute sequence is not rewound: the reader at zero clamps past the cleared event,
+        // counts the gap, and reads the event published after the clear instead of stalling forever.
+        Assert.Equal(2, stream.PublishedEvents);
+        Assert.True(reader.HasOverflowed);
         Assert.True(reader.TryRead(out ClientEvent after));
         Assert.Equal(9ul, after.ServerTick);
+        Assert.Equal(1, reader.DroppedEvents);
+    }
+
+    [Fact]
+    public void Clear_AfterADrain_PublishesTheNextEventToTheSameReader()
+    {
+        var stream = new ClientEventStream();
+        ClientEventReader reader = stream.Subscribe();
+        stream.Publish(ClientEvent.EntityMoved(1, Local));
+
+        var first = new List<ClientEvent>();
+        Assert.Equal(1, reader.Drain(first));
+
+        // The reader consumed everything before the clear, so the clear removes nothing it has not seen.
+        // The next publish must reach it: rewinding PublishedEvents to zero would leave it parked at 1.
+        stream.Clear();
+        stream.Publish(ClientEvent.EntityMoved(2, Local));
+
+        var second = new List<ClientEvent>();
+        Assert.Equal(1, reader.Drain(second));
+        Assert.Equal(2ul, second[0].ServerTick);
+        Assert.Equal(0, reader.DroppedEvents);
+        Assert.Equal(0, reader.PendingCount);
     }
 
     [Fact]
@@ -119,13 +148,13 @@ public sealed class ClientEventStreamTests
         Guid item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
         ClientEvent shop = ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90);
         ClientEvent damage = ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true);
-        ClientEvent party = ClientEvent.Party(9, Local, PartyChangeKind.Joined);
+        ClientEvent party = ClientEvent.Party(9, Local, ClientPartyChange.Joined);
 
         Assert.Equal(3, shop.Amount);
         Assert.Equal(90, shop.Price);
         Assert.Equal(item, shop.Item.Value);
         Assert.True(damage.Detail == 1);
-        Assert.Equal((int)PartyChangeKind.Joined, party.Detail);
+        Assert.Equal((int)ClientPartyChange.Joined, party.Detail);
         Assert.Equal(ClientEventKind.Shop, shop.Kind);
     }
 
@@ -171,6 +200,52 @@ public sealed class ClientEventStreamTests
         Assert.Equal(new ulong[] { 100, 110, 120, 130 }, events.Select(static item => item.ServerTick));
         Assert.All(events, item => Assert.Equal(Local, item.Subject));
         Assert.Equal(4, diagnostics.Capture(0, 0).SnapshotsApplied);
+    }
+
+    [Fact]
+    public void Runtime_KeyframeOverANonEmptyReplica_PublishesResetBeforeTheSpawns()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        var runtime = new ClientRuntime(sync);
+        ClientEventReader reader = runtime.Events.Subscribe();
+
+        EntityKey oldFirst = SnapshotFactory.NewKey(0x11);
+        EntityKey oldSecond = SnapshotFactory.NewKey(0x12);
+        EntityKey newcomer = SnapshotFactory.NewKey(0x13);
+
+        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns:
+            [
+                SnapshotFactory.PlayerSpawn(7, oldFirst, 1, 1),
+                SnapshotFactory.PlayerSpawn(8, oldSecond, 2, 2),
+            ])));
+
+        reader.Drain(new List<ClientEvent>());
+
+        // A keyframe replaces the live set without a despawn per dropped entity. The stream must tell the
+        // UI to rebuild before it sees the new spawns, or the UI keeps ghosts of the old entities.
+        runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            2,
+            keyframe: true,
+            serverTick: 200,
+            spawns: [SnapshotFactory.PlayerSpawn(9, newcomer, 5, 5)])));
+
+        var events = new List<ClientEvent>();
+        Assert.Equal(2, reader.Drain(events));
+
+        Assert.Equal(new[] { ClientEventKind.ReplicaReset, ClientEventKind.EntitySpawned }, events.Select(static item => item.Kind));
+        Assert.Equal(200ul, events[0].ServerTick);
+        Assert.Equal(EntityKey.Empty, events[0].Subject);
+        Assert.Equal(newcomer, events[1].Subject);
+
+        // The replica already holds the new set when the reset is published: both old entities are gone.
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(oldFirst, out _));
+        Assert.False(world.TryGet(oldSecond, out _));
+        Assert.True(world.TryGet(newcomer, out _));
     }
 
     [Fact]
@@ -238,13 +313,13 @@ public sealed class ClientEventStreamTests
         prediction.Enqueue(PendingCommand.Move(4, Direction.Right, MovementMode.Walk));
 
         bool removed = runtime.ApplyCommandRejection(
-            new CommandRejectedEvent(new EntityHandle(1, 1), 4, CommandRejectionReason.InvalidState, new Tick(42)));
+            new CommandRejectedEvent(new EntityHandle(1, 1), 4, SimCommandRejectionReason.InvalidState, new Tick(42)));
 
         Assert.True(removed);
         Assert.True(reader.TryRead(out ClientEvent rejected));
         Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
         Assert.Equal(42ul, rejected.ServerTick);
-        Assert.Equal((int)CommandRejectionReason.InvalidState, rejected.Detail);
+        Assert.Equal((int)ClientRejectionReason.InvalidState, rejected.Detail);
         Assert.Equal(0, prediction.UnackedCount);
     }
 
@@ -256,12 +331,12 @@ public sealed class ClientEventStreamTests
         var runtime = new ClientRuntime(sync);
         ClientEventReader reader = runtime.Events.Subscribe();
 
-        runtime.Publish(ClientEvent.Chat(11, Local, ChatChannel.Global, "hello"));
+        runtime.Publish(ClientEvent.Chat(11, Local, ClientChatChannel.Global, "hello"));
 
         Assert.True(reader.TryRead(out ClientEvent chat));
         Assert.Equal(ClientEventKind.Chat, chat.Kind);
         Assert.Equal("hello", chat.Message);
-        Assert.Equal(ChatChannel.Global, chat.Channel);
+        Assert.Equal(ClientChatChannel.Global, chat.Channel);
     }
 
     [Fact]
@@ -284,8 +359,9 @@ public sealed class ClientEventStreamTests
         runtime.Reset(start);
 
         Assert.Equal(0, world.Count);
-        Assert.Equal(0, runtime.Events.PublishedEvents);
+        Assert.Equal(1, runtime.Events.PublishedEvents);
         Assert.False(reader.TryRead(out _));
+        Assert.Equal(1, reader.DroppedEvents);
     }
 
     [Fact]

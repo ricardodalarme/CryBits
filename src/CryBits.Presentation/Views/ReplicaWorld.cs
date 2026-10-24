@@ -19,7 +19,13 @@ namespace CryBits.Presentation.Views;
 /// </remarks>
 public interface IReplicaChangeSink
 {
-    /// <summary>Called when a keyframe replaced the live set.</summary>
+    /// <summary>Called when a keyframe replaced a non-empty live set.</summary>
+    /// <remarks>
+    /// Called once, after the previous live set was cleared and before the keyframe's spawns are added.
+    /// The UI must discard every per-entity cache it built from the previous set; by the time it drains
+    /// the resulting events the replica already holds the new set, so it rebuilds from the replica rather
+    /// than from the stale cache. A keyframe that replaces nothing does not call it.
+    /// </remarks>
     void OnReplicaReset();
 
     /// <summary>Called after an entity was created or re-identified.</summary>
@@ -69,7 +75,8 @@ public interface IReplicaChangeSink
 /// <item><description>
 /// A keyframe resets the live set and replaces it with the keyframe's spawns. Its despawn records are
 /// ignored: the live set is exactly the spawn set, so a despawn for an alias the client no longer holds
-/// is not a protocol violation.
+/// is not a protocol violation. When it replaced a non-empty set the change sink is told before the new
+/// spawns, so the UI can discard the old set instead of keeping ghosts of entities the keyframe dropped.
 /// </description></item>
 /// <item><description>
 /// Despawns are applied first, then spawns, then updates. The wire order inside a section is
@@ -267,7 +274,9 @@ public sealed class ReplicaWorld
         }
 
         // A keyframe is authoritative: its despawns describe aliases the server already forgot, so they
-        // are ignored rather than validated against the client's live set.
+        // are ignored rather than validated against the client's live set. A reset is only announced
+        // when there was a live set to replace; a first keyframe has nothing to discard.
+        bool replacedLiveSet = _byWireId.Count != 0;
         foreach (ReplicaEntity entity in _byWireId.Values)
         {
             _reusable[entity.Key] = entity;
@@ -276,7 +285,10 @@ public sealed class ReplicaWorld
         _byWireId.Clear();
         _byKey.Clear();
         _knownAliases.Clear();
-        changes?.OnReplicaReset();
+        if (replacedLiveSet)
+        {
+            changes?.OnReplicaReset();
+        }
 
         var spawned = 0;
         var dropped = 0;

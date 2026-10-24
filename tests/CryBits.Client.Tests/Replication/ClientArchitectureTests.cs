@@ -1,3 +1,4 @@
+using CryBits.Client.Runtime.Events;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Presentation.Views;
 using System.Reflection;
@@ -36,6 +37,40 @@ public sealed class ClientArchitectureTests
         Assert.DoesNotContain("CryBits.Server", referenced, StringComparer.Ordinal);
         Assert.DoesNotContain("CryBits.Persistence", referenced, StringComparer.Ordinal);
         Assert.DoesNotContain("CryBits.Content.Compiler", referenced, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void ClientEventContract_DoesNotExposeSimulationTypes()
+    {
+        // The UI and audio layers bind to ClientEvent without referencing CryBits.Simulation.Contracts.
+        // A mirrored enum must stay mirrored: a contract type leaking into the payload or a factory
+        // parameter would make the stream unusable from a project that only references Client.Runtime.
+        var offenders = new List<string>();
+
+        foreach (PropertyInfo property in typeof(ClientEvent).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            AddIfSimulation(property.PropertyType, $"property {property.Name}", offenders);
+        }
+
+        foreach (MethodInfo method in typeof(ClientEvent).GetMethods(
+            BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+        {
+            foreach (ParameterInfo parameter in method.GetParameters())
+            {
+                AddIfSimulation(parameter.ParameterType, $"{method.Name}({parameter.Name})", offenders);
+            }
+        }
+
+        Assert.Empty(offenders);
+
+        static void AddIfSimulation(Type type, string origin, List<string> failures)
+        {
+            string? assembly = type.Assembly.GetName().Name;
+            if (assembly is not null && assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal))
+            {
+                failures.Add($"{origin} exposes {type} from {assembly}.");
+            }
+        }
     }
 
     [Fact]

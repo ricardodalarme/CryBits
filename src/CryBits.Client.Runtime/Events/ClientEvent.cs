@@ -1,7 +1,5 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Events;
 
 namespace CryBits.Client.Runtime.Events;
 
@@ -45,6 +43,9 @@ public enum ClientEventKind : byte
 
     /// <summary>An entity left the replica.</summary>
     EntityDespawned = 10,
+
+    /// <summary>A keyframe replaced the replica's live set; rebuild per-entity UI state.</summary>
+    ReplicaReset = 11,
 }
 
 /// <summary>
@@ -62,6 +63,19 @@ public enum ClientEventKind : byte
 /// the hit was critical, for <see cref="ClientEventKind.Party"/> it is the
 /// <see cref="PartyChangeKind"/> value, and for <see cref="ClientEventKind.CommandRejected"/> it is the
 /// <see cref="CommandRejectionReason"/> value.
+/// </para>
+/// <para>
+/// <see cref="ClientEventKind.ReplicaReset"/> is published before the keyframe's spawn events. It means
+/// the entire live set was replaced: the UI must drop every per-entity cache it built from the previous
+/// set and rebuild from <c>ReplicaWorld</c> rather than carrying the cache across the keyframe. The new
+/// spawns are published in the same pass, so the replica holds the new set by the time the consumer
+/// drains the stream. It is not a despawn for each old entity, because a keyframe is a replacement, not
+/// an ordered sequence of removals.
+/// </para>
+/// <para>
+/// <see cref="Channel"/>, <see cref="PartyChangeKind"/>, and <see cref="CommandRejectionReason"/> are
+/// mirrors owned by this namespace. The stream therefore stays consumable by the UI and audio layers
+/// without a reference to <c>CryBits.Simulation.Contracts</c>.
 /// </para>
 /// <para>
 /// <see cref="Message"/> is the only reference field and is only set for chat. Strings are immutable, so
@@ -192,4 +206,14 @@ public readonly record struct ClientEvent(
     /// <returns>The event.</returns>
     public static ClientEvent EntityDespawned(ulong serverTick, EntityKey entity) =>
         new(ClientEventKind.EntityDespawned, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates a replica-reset event.</summary>
+    /// <param name="serverTick">The authoritative tick of the keyframe.</param>
+    /// <returns>The event.</returns>
+    /// <remarks>
+    /// Published once per keyframe that replaces a non-empty live set, before the spawns of the new set.
+    /// The subject is empty: the reset is about the whole replica, not one entity.
+    /// </remarks>
+    public static ClientEvent ReplicaReset(ulong serverTick) =>
+        new(ClientEventKind.ReplicaReset, serverTick, EntityKey.Empty, EntityKey.Empty, 0, 0, 0, default, default, null);
 }

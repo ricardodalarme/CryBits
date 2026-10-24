@@ -11,9 +11,9 @@ namespace CryBits.Client.Runtime.Events;
 /// </para>
 /// <para>
 /// The reader never blocks and never throws for falling behind. When the publisher overwrites events the
-/// reader has not consumed, the reader resumes at the oldest retained event and reports the gap through
-/// <see cref="DroppedEvents"/>; a consumer that cares about a gap can react, and one that does not keeps
-/// draining.
+/// reader has not consumed, or when <see cref="ClientEventStream.Clear"/> drops them, the reader resumes
+/// at the oldest retained event and reports the gap through <see cref="DroppedEvents"/>; a consumer that
+/// cares about a gap can react, and one that does not keeps draining.
 /// </para>
 /// </remarks>
 public sealed class ClientEventReader
@@ -33,7 +33,12 @@ public sealed class ClientEventReader
     public long DroppedEvents { get; private set; }
 
     /// <summary>The number of retained events this reader has not consumed yet.</summary>
-    public int PendingCount => (int)Math.Max(0, _stream.PublishedEvents - Position);
+    /// <remarks>
+    /// Events dropped by an overflow or a clear are not counted: they are no longer retained, so they
+    /// are reported through <see cref="DroppedEvents"/> instead of appearing as pending work.
+    /// </remarks>
+    public int PendingCount =>
+        (int)Math.Max(0, _stream.PublishedEvents - Math.Max(Position, _stream.OldestAvailableSequence));
 
     /// <summary>Returns whether a published event has been overwritten before this reader saw it.</summary>
     public bool HasOverflowed => Position < _stream.OldestAvailableSequence;

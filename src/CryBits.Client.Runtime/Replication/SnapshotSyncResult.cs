@@ -25,7 +25,9 @@ public readonly record struct LocalPlayerPlacement(PositionView Position, Moveme
 /// <param name="Keyframe">Whether the snapshot was a keyframe.</param>
 /// <param name="ZoneMismatch">Whether the snapshot described a zone this session is not in.</param>
 /// <param name="KeyframeRequest">
-/// The keyframe request the pipeline raised, or <see langword="null"/> when none is needed.
+/// The keyframe request the pipeline raised, or <see langword="null"/> when none is needed. It is
+/// non-null for every <see cref="SnapshotApplyStatus.RequiresKeyframe"/> result, including a
+/// <paramref name="ZoneMismatch"/>.
 /// </param>
 /// <param name="LocalPlayer">
 /// The authoritative placement of the predicted entity, or <see langword="null"/> when this session does
@@ -37,8 +39,16 @@ public readonly record struct LocalPlayerPlacement(PositionView Position, Moveme
 /// <param name="DroppedSpawns">Spawn records dropped because they carried no usable position.</param>
 /// <param name="IgnoredUpdates">Update records tolerated for an alias the client cannot render.</param>
 /// <remarks>
+/// <para>
 /// The tick, the acknowledgement, and the local placement travel with the result so the prediction and
 /// the event pipeline never re-read the raw protocol header or re-resolve the replica.
+/// </para>
+/// <para>
+/// The zone is checked before the baseline: a foreign-zone snapshot never advances the baseline or the
+/// alias table, and it is reported as <paramref name="ZoneMismatch"/> with a zero
+/// <paramref name="KeyframeRequest"/>. Callers can therefore branch on
+/// <see cref="ZoneMismatch"/> without also having to special-case a missing request.
+/// </para>
 /// </remarks>
 public readonly record struct SnapshotSyncResult(
     SnapshotApplyStatus Status,

@@ -44,9 +44,14 @@ namespace CryBits.Client.Runtime.Replication;
 /// </description></item>
 /// </list>
 /// <para>
-/// The canonical body layout belongs to the replication/component codegen package. This projection is
-/// intentionally behind <see cref="IReplicaComponentReader"/> so that codec can replace it without
-/// touching the replica.
+/// The canonical body layout is not owned here. Per ADR-034, W7-F owns the replication and
+/// component-body codec (including the <c>Movement</c> body, protocol id 2) and W4-H owns the inventory
+/// changed-field mask and slot layout; this reader is the client's provisional projection of those
+/// layouts until the canonical codec supersedes it behind <see cref="IReplicaComponentReader"/>. A
+/// mismatch must degrade, not crash: a body whose length or internal shape does not match is dropped
+/// exactly like an unknown id, and the component is absent. Prediction then seeds an idle step, so a
+/// body this build cannot read stops the character instead of throwing on the frame path. The golden
+/// vector and parity tests pin the provisional layout so a silent drift fails the build.
 /// </para>
 /// </remarks>
 public sealed class ReplicaComponentBodyReader : IReplicaComponentReader

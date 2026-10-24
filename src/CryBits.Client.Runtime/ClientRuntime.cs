@@ -26,7 +26,7 @@ namespace CryBits.Client.Runtime;
 /// </para>
 /// <list type="number">
 /// <item><description>replica pipeline: validate, commit aliases, apply records;</description></item>
-/// <item><description>replica changes become events, in apply order;</description></item>
+/// <item><description>replica changes become events, in apply order: a replica reset before spawns;</description></item>
 /// <item><description>the local prediction reconciles against the placement the result exposes.</description></item>
 /// </list>
 /// <para>
@@ -136,7 +136,13 @@ public sealed class ClientRuntime : IReplicaChangeSink
         bool removed = _prediction?.ApplyRejection(rejected) ?? false;
 
         _diagnostics?.RecordCommandRejected();
-        Publish(ClientEvent.CommandRejected(TickOf(rejected.Tick), LocalPlayerKey, rejected.Reason));
+
+        // Map the contract enum onto the event contract's numeric mirror. The cast is the entire
+        // mapping: the two enums are wire-identical and pinned by a parity test.
+        Publish(ClientEvent.CommandRejected(
+            TickOf(rejected.Tick),
+            LocalPlayerKey,
+            (CommandRejectionReason)(int)rejected.Reason));
 
         return removed;
     }
@@ -166,7 +172,10 @@ public sealed class ClientRuntime : IReplicaChangeSink
     /// <inheritdoc />
     void IReplicaChangeSink.OnReplicaReset()
     {
-        // The keyframe's spawns describe the new live set, so a per-entity event would only add noise.
+        // The keyframe replaced the live set without emitting a despawn per old entity. Tell the UI to
+        // drop its per-entity cache and rebuild from the replica; the new spawns follow in this same
+        // publish pass, so the replica holds the new set by the time the UI drains.
+        Events.Publish(ClientEvent.ReplicaReset(_tick));
     }
 
     /// <inheritdoc />

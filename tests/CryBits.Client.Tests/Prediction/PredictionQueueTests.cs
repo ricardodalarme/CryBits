@@ -42,17 +42,25 @@ public sealed class PredictionQueueTests
     }
 
     [Fact]
-    public void AdvanceTick_StartsTheCommandAndIntegratesOneTick()
+    public void AdvanceTick_StartsTheCommandAndFirstIntegratesOnTheNextTick()
     {
         PredictionQueue queue = CreateQueue(out _);
         queue.Enqueue(Move(1, Direction.Right));
+
+        // ADR-040a: the tick advances the in-flight step, then starts at most one command. A command
+        // accepted now begins integrating on the next tick.
+        queue.AdvanceTick();
+
+        Assert.Equal(Start(), queue.Position);
+        Assert.True(queue.Movement.Moving);
+        Assert.Equal(1, queue.TicksSinceAuthority);
 
         queue.AdvanceTick();
 
         Assert.Equal(Start().World.Translate(WalkPerTick, 0), queue.Position.World);
         Assert.Equal(TilePosition.Zero, queue.Position.Tile);
         Assert.True(queue.Movement.Moving);
-        Assert.Equal(1, queue.TicksSinceAuthority);
+        Assert.Equal(2, queue.TicksSinceAuthority);
     }
 
     [Fact]
@@ -61,7 +69,8 @@ public sealed class PredictionQueueTests
         PredictionQueue queue = CreateQueue(out _);
         queue.Enqueue(Move(1, Direction.Right));
 
-        for (var tick = 0; tick < 4; tick++)
+        // One tick starts the step and four ticks integrate a 1024-unit tile at 256 units per tick.
+        for (var tick = 0; tick < 5; tick++)
         {
             queue.AdvanceTick();
         }
@@ -80,19 +89,25 @@ public sealed class PredictionQueueTests
         queue.Enqueue(Move(2, Direction.Right));
         queue.Enqueue(Move(3, Direction.Right));
 
-        queue.AdvanceTick();
-        queue.AdvanceTick();
-        queue.AdvanceTick();
-        queue.AdvanceTick();
+        // Four ticks: the first starts the step, the next three integrate it part-way.
+        for (var tick = 0; tick < 4; tick++)
+        {
+            queue.AdvanceTick();
+        }
 
-        // The first step landed, but the second has not started on the same tick.
-        Assert.Equal(new TilePosition(1, 0), queue.Position.Tile);
-        Assert.False(queue.Movement.Moving);
+        Assert.Equal(TilePosition.Zero, queue.Position.Tile);
+        Assert.True(queue.Movement.Moving);
         Assert.Equal(2, queue.PendingMoveCommands);
 
+        // The arrival tick commits the step and starts the second command; it first integrates next tick.
         queue.AdvanceTick();
+
+        Assert.Equal(new TilePosition(1, 0), queue.Position.Tile);
         Assert.True(queue.Movement.Moving);
         Assert.Equal(1, queue.PendingMoveCommands);
+
+        queue.AdvanceTick();
+        Assert.Equal(new WorldPosition((1024) + 512 + WalkPerTick, 512), queue.Position.World);
     }
 
     [Fact]
@@ -125,7 +140,7 @@ public sealed class PredictionQueueTests
         Assert.Equal(1, result.ReplayedCommands);
         Assert.Equal(2, queue.UnackedCount);
         Assert.Equal(1u, queue.LastAckedSequence);
-        Assert.Equal(Start().World.Translate(2 * WalkPerTick, 0), queue.Position.World);
+        Assert.Equal(Start().World.Translate(1 * WalkPerTick, 0), queue.Position.World);
         Assert.Equal(0, queue.TicksSinceAuthority);
     }
 
@@ -188,6 +203,7 @@ public sealed class PredictionQueueTests
         PredictionQueue queue = CreateQueue(out _);
         queue.Enqueue(Move(1, Direction.Right));
         queue.AdvanceTick();
+        queue.AdvanceTick();
 
         var authoritative = new Position(
             Map,
@@ -229,13 +245,29 @@ public sealed class PredictionQueueTests
     }
 
     [Fact]
+    public void Reconcile_WithAnInconsistentMovementView_SeedsIdleInsteadOfThrowing()
+    {
+        PredictionQueue queue = CreateQueue(out _);
+
+        // A movement body this build cannot interpret must degrade to idle, never throw on the frame
+        // path: the direction is non-cardinal while the view claims to be moving.
+        var inconsistent = new MovementView(Start().World, Direction.None, MovementPace.Walk, Moving: true);
+
+        queue.Reconcile(Start(), inconsistent, ackInputSequence: 1);
+
+        Assert.False(queue.Movement.Moving);
+        queue.AdvanceTick();
+        Assert.Equal(Start(), queue.Position);
+    }
+
+    [Fact]
     public void Reject_RemovesTheCommandAndForcesACorrection()
     {
         PredictionQueue queue = CreateQueue(out _);
         queue.Enqueue(Move(1, Direction.Right));
         queue.AdvanceTick();
         queue.AdvanceTick();
-        Assert.Equal(Start().World.Translate(2 * WalkPerTick, 0), queue.Position.World);
+        Assert.Equal(Start().World.Translate(1 * WalkPerTick, 0), queue.Position.World);
 
         // The command was already started, so removing it must undo its movement and report a correction
         // even though the delta is below the smoothing threshold.
@@ -259,10 +291,11 @@ public sealed class PredictionQueueTests
 
         Assert.True(queue.ApplyRejection(rejected));
 
-        // The rejected command is gone; the interval is replayed, which starts the next pending command.
+        // The rejected command is gone; the interval is replayed, which starts the next pending command
+        // without integrating it on that same tick.
         Assert.Equal(1, queue.UnackedCount);
         Assert.True(queue.Movement.Moving);
-        Assert.Equal(Start().World.Translate(WalkPerTick, 0), queue.Position.World);
+        Assert.Equal(Start().World, queue.Position.World);
     }
 
     [Fact]
@@ -326,6 +359,34 @@ public sealed class PredictionQueueTests
                 server.Tick();
             }
         }
+    }
+
+    [Fact]
+    public void Reconcile_WithZeroLatencyArrival_AdoptsTheAuthoritativeStateWithoutReplay()
+    {
+        PredictionQueue queue = CreateQueue(out _);
+        queue.Enqueue(Move(1, Direction.Right));
+        queue.AdvanceTick();
+        queue.AdvanceTick();
+
+        var authoritative = new Position(
+            Map,
+            new TilePosition(2, 0),
+            new WorldPosition((2 * 1024) + 512, 512),
+            Direction.Right);
+
+        PredictionReconcileResult first = queue.Reconcile(authoritative, null, ackInputSequence: 1);
+        Assert.Equal(0, first.ReplayedCommands);
+
+        // A snapshot that arrives at the same boundary as the previous reconciliation is at "now": zero
+        // local ticks have elapsed, so the replay is empty and the authoritative state is adopted exactly.
+        // The complementary one-interval case is pinned by Reconcile_WithOneIntervalOfLatency.
+        PredictionReconcileResult zero = queue.Reconcile(authoritative, null, ackInputSequence: 1);
+
+        Assert.Equal(0, zero.ReplayedCommands);
+        Assert.Equal(0, zero.DroppedCommands);
+        Assert.Equal(authoritative, queue.Position);
+        Assert.Equal(0, queue.TicksSinceAuthority);
     }
 
     [Fact]
@@ -440,7 +501,7 @@ public sealed class PredictionQueueTests
 
         Assert.Equal(first.Position, second.Position);
         Assert.Equal(first.Movement, second.Movement);
-        Assert.Equal(Start().World.Translate(3 * WalkPerTick, 0), first.Position.World);
+        Assert.Equal(Start().World.Translate(2 * WalkPerTick, 0), first.Position.World);
 
         // A snapshot that reports no elapsed interval adopts the authoritative state exactly: nothing is
         // re-simulated, so the prediction can never accumulate error across a stalled stream.
@@ -631,6 +692,12 @@ public sealed class PredictionQueueTests
                 }
             }
 
+            // ADR-040a: the authoritative tick advances the in-flight step before it starts a command
+            // accepted for this tick. Starting first would make the reference diverge from the client.
+            var step = CryBits.Simulation.Movement.Steps.MovementKernel.Advance(Position, _movement, Rules);
+            Position = step.Position;
+            _movement = step.Movement;
+
             if (!_movement.Moving)
             {
                 while (_next < _pending.Count)
@@ -662,9 +729,6 @@ public sealed class PredictionQueueTests
                 }
             }
 
-            var step = CryBits.Simulation.Movement.Steps.MovementKernel.Advance(Position, _movement, Rules);
-            Position = step.Position;
-            _movement = step.Movement;
             TickCount++;
         }
     }

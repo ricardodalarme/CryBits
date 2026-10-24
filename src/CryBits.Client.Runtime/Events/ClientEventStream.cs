@@ -28,6 +28,8 @@ public sealed class ClientEventStream
 
     private readonly ClientEvent[] _events;
 
+    private long _retainedFloor;
+
     /// <summary>Creates a stream.</summary>
     /// <param name="capacity">The number of events retained for a slow reader; must be positive.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is not positive.</exception>
@@ -41,11 +43,15 @@ public sealed class ClientEventStream
     /// <summary>The number of events retained for a slow reader.</summary>
     public int Capacity => _events.Length;
 
-    /// <summary>The number of events published since the stream was created or cleared.</summary>
+    /// <summary>The number of events published since the stream was created.</summary>
+    /// <remarks>
+    /// The count never resets, not even on <see cref="Clear"/>: it is the absolute sequence space every
+    /// reader cursor lives in. A clear only moves the oldest retained sequence forward.
+    /// </remarks>
     public long PublishedEvents { get; private set; }
 
     /// <summary>The absolute sequence of the oldest event still retained.</summary>
-    public long OldestAvailableSequence => Math.Max(0, PublishedEvents - Capacity);
+    public long OldestAvailableSequence => Math.Max(_retainedFloor, PublishedEvents - Capacity);
 
     /// <summary>Appends one event for every current and future reader.</summary>
     /// <param name="clientEvent">The event to publish.</param>
@@ -68,15 +74,24 @@ public sealed class ClientEventStream
     /// </remarks>
     public ClientEventReader SubscribeFrom(long sequence) => new(this, sequence);
 
-    /// <summary>Forgets every event and resets the sequence.</summary>
+    /// <summary>Forgets every event without rewinding the sequence space.</summary>
     /// <remarks>
-    /// A reader that outlives the clear sees the new sequence from the start; dropping a session's events
-    /// on a reconnect is exactly what a UI wants.
+    /// <para>
+    /// The published sequence stays monotonic: a reader cursor is never silently reinterpreted against a
+    /// new zero. Every event published before the clear becomes unavailable, so a reader that had not
+    /// drained it clamps to the retained floor on its next read, counts the skipped events in
+    /// <see cref="ClientEventReader.DroppedEvents"/>, and continues with the next event published after
+    /// the clear. A reader that had already drained the cleared range sees no gap and no stall.
+    /// </para>
+    /// <para>
+    /// Dropping a session's events on a reconnect is exactly what a UI wants, and the monotonic
+    /// sequence means an independent subscriber that outlives the clear cannot read a stale slot.
+    /// </para>
     /// </remarks>
     public void Clear()
     {
         Array.Clear(_events);
-        PublishedEvents = 0;
+        _retainedFloor = PublishedEvents;
     }
 
     /// <summary>Reads the event at an absolute sequence.</summary>

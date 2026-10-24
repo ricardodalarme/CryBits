@@ -1,8 +1,15 @@
+using CryBits.Client.Runtime.Events;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Presentation.Views;
 using CryBits.Protocol.Snapshots;
+using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
+using ClientPartyChange = CryBits.Client.Runtime.Events.PartyChangeKind;
+using ClientRejectionReason = CryBits.Client.Runtime.Events.CommandRejectionReason;
 using PresentationKind = CryBits.Presentation.Views.EntityKind;
 using ProtocolKind = CryBits.Protocol.Snapshots.EntityKind;
+using SimChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
+using SimPartyChange = CryBits.Simulation.Contracts.Events.PartyChangeKind;
+using SimRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
 using SimulationMode = CryBits.Simulation.Contracts.Components.MovementMode;
 
 namespace CryBits.Client.Tests.Replication;
@@ -53,6 +60,24 @@ public sealed class ProtocolParityTests
     }
 
     [Fact]
+    public void EventChatChannel_MirrorsTheContractEnum()
+    {
+        AssertNumericParity<SimChatChannel, ClientChatChannel>();
+    }
+
+    [Fact]
+    public void EventPartyChangeKind_MirrorsTheContractEnum()
+    {
+        AssertNumericParity<SimPartyChange, ClientPartyChange>();
+    }
+
+    [Fact]
+    public void EventCommandRejectionReason_MirrorsTheContractEnum()
+    {
+        AssertNumericParity<SimRejectionReason, ClientRejectionReason>();
+    }
+
+    [Fact]
     public void ComponentIds_TheProjectionReads_AreTheDeclaredWireValues()
     {
         // Pinned on purpose: these are wire data and must never be renumbered, so a change here is a
@@ -86,6 +111,31 @@ public sealed class ProtocolParityTests
     }
 
     [Fact]
+    public void Reader_DecodesTheMovementBodyGoldenVector()
+    {
+        // W7-F owns the canonical Movement body (protocol id 2); this vector pins the provisional layout
+        // the client projection reads: i32 targetX, i32 targetY, u8 direction, u8 pace, u8 moving. The
+        // bytes are written by hand so a silent layout drift fails here instead of at runtime.
+        byte[] body =
+        [
+            0x00, 0x06, 0x00, 0x00, // targetX = 1536
+            0x00, 0x02, 0x00, 0x00, // targetY = 512
+            0x02,                   // Direction.Right
+            0x01,                   // MovementPace.Run
+            0x01,                   // moving
+        ];
+
+        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(
+            SnapshotFactory.Set((SnapshotComponentId.Movement, body)));
+
+        Assert.NotNull(set.Movement);
+        Assert.Equal(new CryBits.Core.Math.WorldPosition(1536, 512), set.Movement!.Value.Target);
+        Assert.Equal(CryBits.Core.Math.Direction.Right, set.Movement.Value.Direction);
+        Assert.Equal(MovementPace.Run, set.Movement.Value.Pace);
+        Assert.True(set.Movement.Value.Moving);
+    }
+
+    [Fact]
     public void Reader_DropsAMalformedMovementBody()
     {
         byte[] components = SnapshotFactory.Set(
@@ -95,5 +145,25 @@ public sealed class ProtocolParityTests
 
         Assert.Null(set.Movement);
         Assert.True(set.IsEmpty);
+    }
+
+    private static void AssertNumericParity<TContract, TEvent>()
+        where TContract : struct, Enum
+        where TEvent : struct, Enum
+    {
+        TContract[] contract = Enum.GetValues<TContract>();
+        TEvent[] mirrored = Enum.GetValues<TEvent>();
+
+        Assert.Equal(contract.Length, mirrored.Length);
+
+        foreach (TContract value in contract)
+        {
+            int numeric = Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
+            var copy = (TEvent)Enum.ToObject(typeof(TEvent), numeric);
+
+            Assert.True(Enum.IsDefined(copy), $"{typeof(TEvent).Name} is missing {value} ({numeric}).");
+            Assert.Equal(value.ToString(), copy.ToString());
+            Assert.Equal(numeric, Convert.ToInt32(copy, System.Globalization.CultureInfo.InvariantCulture));
+        }
     }
 }

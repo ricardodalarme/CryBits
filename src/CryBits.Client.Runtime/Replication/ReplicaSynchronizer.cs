@@ -13,8 +13,10 @@ namespace CryBits.Client.Runtime.Replication;
 /// </para>
 /// <list type="number">
 /// <item><description>
-/// The zone is checked, because a snapshot for another zone shares no aliases and no sequence with this
-/// one.
+/// The zone is checked first, before the baseline and the alias table, because a snapshot for another
+/// zone shares no aliases and no sequence with this one. It is rejected without mutation and answered
+/// with a zero keyframe request, so the caller always has an actionable recovery rather than a
+/// <see cref="SnapshotApplyStatus.RequiresKeyframe"/> result with no request.
 /// </description></item>
 /// <item><description>
 /// <see cref="SnapshotBaselineTracker"/> accepts the snapshot. It is the only authority on whether a
@@ -38,8 +40,11 @@ namespace CryBits.Client.Runtime.Replication;
 /// </para>
 /// <list type="bullet">
 /// <item><description>
-/// A baseline mismatch is recoverable by a delta. The request names the last applied sequence, so
+/// A baseline mismatch is recoverable by a delta. The request names the applied baseline, so
 /// <see cref="KeyframePolicy"/> re-encodes against that baseline and the client can apply the answer.
+/// When the baseline is zero the request names zero instead: the client has nothing to catch up from,
+/// and a delta the server encodes against a sequence the client rolled back would be refused and
+/// requested again, which is the keyframe request loop this rule closes.
 /// </description></item>
 /// <item><description>
 /// A snapshot the client cannot trust — a decode failure, an unknown alias, a rebind — invalidates the
@@ -119,20 +124,10 @@ public sealed class ReplicaSynchronizer
         SnapshotHeader header = snapshot.Header;
         if (header.Zone != _zone)
         {
-            return new SnapshotSyncResult(
-                SnapshotApplyStatus.RequiresKeyframe,
-                header.SnapshotSequence,
-                header.ServerTick,
-                header.AckInputSequence,
-                (header.Flags & SnapshotFlags.Keyframe) != 0,
-                ZoneMismatch: true,
-                KeyframeRequest: null,
-                TryGetLocalPlayer(),
-                0,
-                0,
-                0,
-                0,
-                0);
+            // Checked before the baseline: a foreign-zone snapshot must not advance this zone's baseline
+            // or bind an alias. The zero request keeps the result actionable; a host that has already
+            // changed zone may discard it, but a caller that sends it always gets a keyframe.
+            return RequestRecovery(header, forceKeyframe: true, TryGetLocalPlayer(), zoneMismatch: true);
         }
 
         SnapshotApplyResult baseline = _baseline.Apply(header);
@@ -326,12 +321,15 @@ public sealed class ReplicaSynchronizer
     private SnapshotSyncResult RequestRecovery(
         in SnapshotHeader header,
         bool forceKeyframe,
-        LocalPlayerPlacement? localPlayer)
+        LocalPlayerPlacement? localPlayer,
+        bool zoneMismatch = false)
     {
         // Sequence zero is the explicit full-resync request: KeyframePolicy always answers it with a
         // keyframe, so a client that invalidated its own state can never be answered with a delta it
-        // would refuse again.
-        var request = new KeyframeRequest(_zone, forceKeyframe ? 0u : World.LastSnapshotSequence);
+        // would refuse again. A zero baseline means exactly that, even when the caller did not force a
+        // keyframe: the last applied world sequence is not a baseline the server may encode against.
+        uint requested = forceKeyframe || !_baseline.HasBaseline ? 0u : _baseline.Baseline;
+        var request = new KeyframeRequest(_zone, requested);
 
         return new SnapshotSyncResult(
             SnapshotApplyStatus.RequiresKeyframe,
@@ -339,7 +337,7 @@ public sealed class ReplicaSynchronizer
             header.ServerTick,
             header.AckInputSequence,
             (header.Flags & SnapshotFlags.Keyframe) != 0,
-            ZoneMismatch: false,
+            zoneMismatch,
             request,
             localPlayer,
             0,

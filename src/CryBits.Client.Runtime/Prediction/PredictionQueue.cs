@@ -22,9 +22,13 @@ namespace CryBits.Client.Runtime.Prediction;
 /// zone runs. <see cref="Enqueue"/> therefore records a command; it never completes a step.
 /// </para>
 /// <para>
-/// A tick starts the next pending move command when the player is idle, then advances the step by one
-/// tick. Because commands start one per tick at most, the predicted lead over the server can never exceed
-/// one in-flight step, however far ahead the input runs.
+/// A tick advances the in-flight step first and only then starts the next pending move command when the
+/// player is idle. That is the simulation's intra-tick order (ADR-040a): a command accepted in tick T
+/// first integrates in tick T+1, so a fresh tile traversal takes
+/// <c>ceil(tileUnits / speed) + 1</c> ticks. Mirroring the order is what keeps client and server
+/// positions identical; starting before advancing would put the client one tick ahead for the whole
+/// session. Because commands start one per tick at most, the predicted lead over the server can never
+/// exceed one in-flight step, however far ahead the input runs.
 /// </para>
 /// <para>
 /// Reconciliation resets the pair to the authoritative <c>(Position, Movement)</c> the snapshot carries
@@ -171,9 +175,10 @@ public sealed class PredictionQueue
     /// <returns><see langword="false"/> when the sequence was already acknowledged and is ignored.</returns>
     /// <exception cref="ArgumentException">The command sequence is zero.</exception>
     /// <remarks>
-    /// A recorded move command starts on the next <see cref="AdvanceTick"/>, not here: a command is an
-    /// intent that the tick integrates. Attack and use commands have no local effect the client may
-    /// simulate, so they are queued only to be retired by the acknowledgement.
+    /// A recorded move command starts at the end of the next <see cref="AdvanceTick"/>, after the
+    /// in-flight step has advanced, so it first integrates on the tick after that (ADR-040a). Attack and
+    /// use commands have no local effect the client may simulate, so they are queued only to be retired
+    /// by the acknowledgement.
     /// </remarks>
     public bool Enqueue(in PendingCommand command)
     {
@@ -211,9 +216,23 @@ public sealed class PredictionQueue
     /// <param name="ackInputSequence">The last client sequence the server processed.</param>
     /// <returns>What the reconciliation dropped, replayed, and smoothed.</returns>
     /// <remarks>
+    /// <para>
     /// The acknowledgement retires commands in order, so a stale acknowledgement retires fewer commands
     /// and replays more; it can never un-retire a command or move the prediction backwards past the
     /// authoritative state.
+    /// </para>
+    /// <para>
+    /// The replay length is the number of ticks this queue advanced since the previous reconciliation,
+    /// not a difference between snapshot ticks. That is exact under the fixed snapshot cadence the
+    /// runtime promises: the server builds one snapshot per interval and the client applies it at the
+    /// start of the next interval, so the snapshot describes the state that interval began from.
+    /// <see cref="CryBits.Protocol.Snapshots.SnapshotHeader.ServerTick"/> is deliberately not an input:
+    /// a tick difference cannot reveal how stale a snapshot is without a clock the client does not own,
+    /// and deriving the count from it would change the replay length when the cadence changes. A host
+    /// that changes the cadence must change how many ticks it advances between reconciliations, not the
+    /// header. A snapshot that arrives with zero elapsed ticks replays nothing and simply adopts the
+    /// authoritative state.
+    /// </para>
     /// </remarks>
     public PredictionReconcileResult Reconcile(
         in Position authoritative,
@@ -344,20 +363,25 @@ public sealed class PredictionQueue
         _ticksSinceAuthority = 0;
     }
 
-    /// <summary>Runs one tick: start the next pending command if idle, then advance once.</summary>
+    /// <summary>Runs one tick: advance the in-flight step, then start at most one pending command.</summary>
     /// <param name="startedCommand">Whether the tick started a move command.</param>
+    /// <remarks>
+    /// This is the simulation's order, not the input's: a command is accepted for the tick but begins
+    /// integrating on the next one (ADR-040a). The step that completed on this tick is committed before
+    /// the next command starts, so the client never starts a command from a stale in-flight state.
+    /// </remarks>
     private void AdvanceOneTick(out bool startedCommand)
     {
         startedCommand = false;
+
+        MovementStepResult step = MovementKernel.Advance(_position, _movement, _rules);
+        _position = step.Position;
+        _movement = step.Movement;
 
         if (!_movement.Moving)
         {
             startedCommand = StartNextCommand();
         }
-
-        MovementStepResult step = MovementKernel.Advance(_position, _movement, _rules);
-        _position = step.Position;
-        _movement = step.Movement;
     }
 
     /// <summary>Starts the next pending move command, which is one tile intent.</summary>
