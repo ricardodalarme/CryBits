@@ -74,7 +74,10 @@ public sealed class ShopSystem : ISystem
 
     /// <summary>Initializes the shop system.</summary>
     /// <param name="reservations">
-    /// The trade reservation seam, or <see langword="null"/> when W4-J is not merged.
+    /// The trade reservation seam, or <see langword="null"/> when W4-J is not merged. The composition
+    /// root must inject the same instance into the inventory, equipment, and shop systems; a mixed set
+    /// would let one system sell or equip a slot another system already reserved. W4-JKL makes this
+    /// dependency required.
     /// </param>
     public ShopSystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
 
@@ -116,9 +119,15 @@ public sealed class ShopSystem : ISystem
     /// </param>
     /// <returns><see langword="true"/> when the session was opened.</returns>
     /// <remarks>
-    /// The actor and the NPC must be on the same map and within <see cref="InteractionRangeTiles"/>
-    /// inclusive. A dead actor, an NPC without a shop, an NPC outside interaction range, or a shop
+    /// <para>
+    /// The actor and the NPC must be alive and on the same map, within <see cref="InteractionRangeTiles"/>
+    /// inclusive. A dead actor or NPC, an NPC without a shop, an NPC outside interaction range, or a shop
     /// identity that does not resolve in the snapshot is rejected without a write.
+    /// </para>
+    /// <para>
+    /// The helper mutates the world through a scoped write and is tick-thread-only: it must be called
+    /// from an ingress or NPC-interaction system inside the scheduler, never from a transport callback.
+    /// </para>
     /// </remarks>
     public static bool TryOpen(
         World world,
@@ -143,7 +152,7 @@ public sealed class ShopSystem : ISystem
             return false;
         }
 
-        if (IsDead(world, actor))
+        if (IsDead(world, actor) || IsDead(world, npc))
         {
             return false;
         }
@@ -171,8 +180,14 @@ public sealed class ShopSystem : ISystem
             return false;
         }
 
+        var session = new ShopSession(shopId, Open: true);
+        if (world.Read<ShopSession>(actor).Equals(session))
+        {
+            return true;
+        }
+
         using var write = world.Write<ShopSession>(actor);
-        write.Value = new ShopSession(shopId, Open: true);
+        write.Value = session;
         return true;
     }
 
@@ -180,9 +195,10 @@ public sealed class ShopSystem : ISystem
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="actor">The entity whose session is cleared.</param>
     /// <remarks>
-    /// A missing <see cref="ShopSession"/> component or an already closed session is a no-op. The host
-    /// calls this on disconnect; the system calls it on death, zone transfer, and a dangling shop
-    /// identity.
+    /// A missing <see cref="ShopSession"/> component or an already closed session is a no-op that does
+    /// not bump the revision. The helper is tick-thread-only: a disconnect is marshalled by W7-D into a
+    /// lifecycle system that calls it inside the scheduler, never from the transport callback. The system
+    /// also calls it on death, zone transfer, and a dangling shop identity.
     /// </remarks>
     public static void Close(World world, EntityHandle actor)
     {
@@ -303,8 +319,9 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
-        using (var write = world.Write<InventoryState>(command.Actor))
+        if (!next.Equals(inventory))
         {
+            using var write = world.Write<InventoryState>(command.Actor);
             write.Value = next;
         }
 
@@ -386,12 +403,13 @@ public sealed class ShopSystem : ISystem
 
         if (addition != InventoryFailure.None)
         {
-            Reject(context, command.Actor, command.Sequence, BuyFailure(addition));
+            Reject(context, command.Actor, command.Sequence, SellFailure(addition));
             return;
         }
 
-        using (var write = world.Write<InventoryState>(command.Actor))
+        if (!next.Equals(inventory))
         {
+            using var write = world.Write<InventoryState>(command.Actor);
             write.Value = next;
         }
 

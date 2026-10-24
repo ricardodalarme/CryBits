@@ -23,8 +23,10 @@ namespace CryBits.Simulation.Systems.Common;
 /// maximum into a negative pool. Current values are clamped into the derived range, never raised.
 /// </para>
 /// <para>
-/// The overload without equipment computes the historical class-only derivation, so callers that do not
-/// model equipment keep exactly the previous result.
+/// There is exactly one derivation. <see cref="TryResolveAttributes"/> is the only place that combines
+/// class base, allocated, and equipment values, and both the vital recompute here and the combat
+/// strength/endurance helpers use it (ADR-045). The class-only overload was removed so a caller cannot
+/// silently forget equipment and clamp a maximum down on level-up.
 /// </para>
 /// </remarks>
 internal static class DerivedVitals
@@ -36,24 +38,38 @@ internal static class DerivedVitals
     internal const int MpPerIntelligence = 1;
 
     /// <summary>
-    /// Recomputes the maximum pools of a player from the class base and the allocated attributes.
+    /// Resolves the effective primary attributes of a player from the class base, the allocated points,
+    /// and the flat modifiers of every equipped item.
     /// </summary>
-    /// <param name="content">The pinned content snapshot that owns the class catalog.</param>
+    /// <param name="content">The pinned content snapshot that owns the class and item catalogs.</param>
     /// <param name="profile">The player profile that names the class.</param>
     /// <param name="progression">The experience, level, and allocated attributes.</param>
-    /// <param name="current">The authoritative current vitals.</param>
-    /// <param name="updated">The recomputed vitals with current values clamped into the new ranges.</param>
+    /// <param name="equipment">The equipment whose modifiers join the derivation.</param>
+    /// <param name="attributes">The effective attributes, or a zero block when the class is missing.</param>
     /// <returns>
-    /// <see langword="true"/> when the class exists and the pools were recomputed; <see langword="false"/>
+    /// <see langword="true"/> when the class exists and the attributes were derived; <see langword="false"/>
     /// when the class is missing, in which case no derived value is available.
     /// </returns>
-    internal static bool TryRecompute(
+    /// <remarks>
+    /// This is the single authoritative derivation used by max vitals and by combat (ADR-045). Level is
+    /// represented by the stat points it grants and the player allocates, never by a second term.
+    /// </remarks>
+    internal static bool TryResolveAttributes(
         ContentSnapshot content,
         in PlayerProfile profile,
         in ProgressionComponent progression,
-        in VitalsComponent current,
-        out VitalsComponent updated) =>
-        TryRecompute(content, profile, progression, EquipmentState.Empty, current, out updated);
+        in EquipmentState equipment,
+        out StatBlock attributes)
+    {
+        if (!content.Definitions.Classes.TryGet(profile.Class, out var definition))
+        {
+            attributes = default;
+            return false;
+        }
+
+        attributes = ResolveAttributes(content, definition, progression, equipment);
+        return true;
+    }
 
     /// <summary>
     /// Recomputes the maximum pools of a player from the class base, the allocated attributes, and the
@@ -88,23 +104,17 @@ internal static class DerivedVitals
             return false;
         }
 
-        var endurance = SaturatingAdd(
-            SaturatingAdd(definition.BaseStats.Endurance, progression.Endurance),
-            EquipmentBonus(content, equipment, AttributeKind.Endurance));
-        var intelligence = SaturatingAdd(
-            SaturatingAdd(definition.BaseStats.Intelligence, progression.Intelligence),
-            EquipmentBonus(content, equipment, AttributeKind.Intelligence));
-
+        var attributes = ResolveAttributes(content, definition, progression, equipment);
         var maxHp = Math.Max(
             0,
             SaturatingAdd(
                 definition.BaseVitals.MaxHp,
-                SaturatingMultiply(endurance, HpPerEndurance)));
+                SaturatingMultiply(attributes.Endurance, HpPerEndurance)));
         var maxMp = Math.Max(
             0,
             SaturatingAdd(
                 definition.BaseVitals.MaxMp,
-                SaturatingMultiply(intelligence, MpPerIntelligence)));
+                SaturatingMultiply(attributes.Intelligence, MpPerIntelligence)));
 
         updated = new VitalsComponent(
             Clamp(current.Hp, maxHp),
@@ -113,6 +123,30 @@ internal static class DerivedVitals
             maxMp);
         return true;
     }
+
+    /// <summary>Combines class base, allocated, and equipment modifiers into one attribute block.</summary>
+    private static StatBlock ResolveAttributes(
+        ContentSnapshot content,
+        ClassDefinition definition,
+        in ProgressionComponent progression,
+        in EquipmentState equipment) =>
+        new(
+            Effective(definition.BaseStats.Strength, progression.Strength, content, equipment, AttributeKind.Strength),
+            Effective(definition.BaseStats.Endurance, progression.Endurance, content, equipment, AttributeKind.Endurance),
+            Effective(definition.BaseStats.Intelligence, progression.Intelligence, content, equipment, AttributeKind.Intelligence),
+            Effective(definition.BaseStats.Agility, progression.Agility, content, equipment, AttributeKind.Agility),
+            Effective(definition.BaseStats.Will, progression.Will, content, equipment, AttributeKind.Will));
+
+    /// <summary>Adds one attribute's class base, allocated points, and equipment modifiers.</summary>
+    private static int Effective(
+        int baseValue,
+        int allocated,
+        ContentSnapshot content,
+        in EquipmentState equipment,
+        AttributeKind kind) =>
+        SaturatingAdd(
+            SaturatingAdd(baseValue, allocated),
+            EquipmentBonus(content, equipment, kind));
 
     /// <summary>Sums the flat modifiers of one attribute across every equipped item.</summary>
     /// <param name="content">The pinned content snapshot that resolves the equipped item definitions.</param>

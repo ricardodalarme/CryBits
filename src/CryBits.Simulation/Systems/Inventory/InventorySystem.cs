@@ -5,6 +5,7 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using System.Collections.Immutable;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Inventory;
@@ -21,12 +22,14 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// one write scope per touched component and never settles across ticks.
 /// </para>
 /// <para>
-/// A consumable applies its <see cref="ItemDefinition.PotionEffects"/> and consumes exactly one unit in
-/// the same tick. The W3-A contract has no persistent-effect component, so a timed effect is applied in
-/// full immediately instead of scheduling a duration; W4-I owns the effect domain and can replace that
-/// collapse with a real effect entity. <see cref="ItemDefinition.PotionExperience"/> is awarded by
-/// emitting <see cref="ExperienceAwardedEvent"/>: <see cref="CryBits.Simulation.Systems.Progression.LevelingSystem"/> consumes the
-/// fact in the PostSimulation phase of the same tick, which keeps this system from writing
+/// A consumable applies its instant <see cref="ItemDefinition.PotionEffects"/> and consumes exactly one
+/// unit in the same tick. The W3-A contract has no persistent-effect component, so a timed effect
+/// (`DurationTicks &gt; 0`) is unsupported (ADR-047): content validation rejects such content, and this
+/// system defensively rejects the use without consuming the item so an unvalidated catalog cannot apply
+/// a duration instantly and silently change balance. <see cref="ItemDefinition.PotionExperience"/> is
+/// awarded by emitting <see cref="ExperienceAwardedEvent"/>;
+/// <see cref="CryBits.Simulation.Systems.Progression.LevelingSystem"/> consumes the fact in the
+/// PostSimulation phase of the same tick, which keeps this system from writing
 /// <see cref="Progression"/> directly.
 /// </para>
 /// <para>
@@ -87,7 +90,10 @@ public sealed class InventorySystem : ISystem
 
     /// <summary>Initializes the inventory system.</summary>
     /// <param name="reservations">
-    /// The trade reservation seam, or <see langword="null"/> when W4-J is not merged.
+    /// The trade reservation seam, or <see langword="null"/> when W4-J is not merged. The composition
+    /// root must inject the same instance into the inventory, equipment, and shop systems; a mixed set
+    /// would let one system use a slot another system already reserved. W4-JKL makes this dependency
+    /// required.
     /// </param>
     public InventorySystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
 
@@ -159,6 +165,12 @@ public sealed class InventorySystem : ISystem
         switch (definition.Kind)
         {
             case ItemKind.Consumable:
+                if (!HasOnlyInstantEffects(definition.PotionEffects))
+                {
+                    Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                    return;
+                }
+
                 Consume(context, world, command, inventory, stack, definition);
                 return;
 
@@ -170,6 +182,20 @@ public sealed class InventorySystem : ISystem
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
                 return;
         }
+    }
+
+    /// <summary>Determines whether every authored effect applies immediately.</summary>
+    private static bool HasOnlyInstantEffects(ImmutableArray<PotionEffect> effects)
+    {
+        for (var index = 0; index < effects.Length; index++)
+        {
+            if (effects[index].DurationTicks != 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Consumes one unit, applies its effects, and awards its experience.</summary>

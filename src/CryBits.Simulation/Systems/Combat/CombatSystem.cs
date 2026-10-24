@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Commands;
@@ -5,6 +6,7 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
 using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
 using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
@@ -29,10 +31,22 @@ namespace CryBits.Simulation.Systems.Combat;
 /// packages. Rejected attacks never write the attacker's combat component, so a rejected request can
 /// neither consume nor reset the cooldown.
 /// </para>
+/// <para>
+/// A player's strength and endurance use the same derivation as the maximum vital pools: class base,
+/// allocated points, and equipment modifiers (ADR-045). An NPC keeps its authored definition stats.
+/// </para>
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(VitalsComponent), typeof(CombatComponent), typeof(ProgressionComponent), typeof(NpcState)],
+    Reads = [
+        typeof(Position),
+        typeof(VitalsComponent),
+        typeof(CombatComponent),
+        typeof(ProgressionComponent),
+        typeof(NpcState),
+        typeof(PlayerProfile),
+        typeof(EquipmentState),
+    ],
     Writes = [typeof(VitalsComponent), typeof(CombatComponent)],
     After = [typeof(Movement.MovementSystem)],
     Cadence = 1)]
@@ -231,9 +245,14 @@ public sealed class CombatSystem : ISystem
         }
     }
 
-    /// <summary>Resolves an entity's strength from its progression or its NPC definition.</summary>
+    /// <summary>Resolves an entity's effective strength from its class, progression, equipment, or NPC definition.</summary>
     private static int StrengthOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
     {
+        if (TryEffectiveAttributes(context, world, handle, out var attributes))
+        {
+            return attributes.Strength;
+        }
+
         if (world.Has<ProgressionComponent>(handle))
         {
             return world.Read<ProgressionComponent>(handle).Strength;
@@ -251,9 +270,14 @@ public sealed class CombatSystem : ISystem
         return 0;
     }
 
-    /// <summary>Resolves an entity's endurance from its progression or its NPC definition.</summary>
+    /// <summary>Resolves an entity's effective endurance from its class, progression, equipment, or NPC definition.</summary>
     private static int EnduranceOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
     {
+        if (TryEffectiveAttributes(context, world, handle, out var attributes))
+        {
+            return attributes.Endurance;
+        }
+
         if (world.Has<ProgressionComponent>(handle))
         {
             return world.Read<ProgressionComponent>(handle).Endurance;
@@ -269,6 +293,39 @@ public sealed class CombatSystem : ISystem
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Resolves the single class-plus-allocated-plus-equipment derivation for a player entity.
+    /// </summary>
+    /// <param name="context">The tick context that pins the content snapshot.</param>
+    /// <param name="world">The world that owns the entity.</param>
+    /// <param name="handle">The entity whose effective attributes are resolved.</param>
+    /// <param name="attributes">The derived attributes when the entity is a player with a resolvable class.</param>
+    /// <returns>
+    /// <see langword="true"/> when the entity has a profile, progression, and resolvable class;
+    /// <see langword="false"/> for an NPC or a dangling class, so the caller keeps the existing fallback.
+    /// </returns>
+    private static bool TryEffectiveAttributes(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle handle,
+        out StatBlock attributes)
+    {
+        attributes = default;
+
+        if (!world.Has<PlayerProfile>(handle) || !world.Has<ProgressionComponent>(handle))
+        {
+            return false;
+        }
+
+        var progression = world.Read<ProgressionComponent>(handle);
+        var profile = world.Read<PlayerProfile>(handle);
+        var equipment = world.Has<EquipmentState>(handle)
+            ? world.Read<EquipmentState>(handle)
+            : EquipmentState.Empty;
+
+        return DerivedVitals.TryResolveAttributes(context.Content, profile, progression, equipment, out attributes);
     }
 
     /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>

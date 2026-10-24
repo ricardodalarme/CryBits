@@ -21,15 +21,22 @@ namespace CryBits.Simulation.Systems.Progression;
 /// unambiguous and saturating.
 /// </para>
 /// <para>
-/// A level-up adds the configured stat points, recomputes the maximum vital pools from the class base
-/// plus the allocated attributes, clamps the current pools into the new maxima, and emits one
-/// <see cref="LevelUpEvent"/> per level. The maximum level of <see cref="ProgressionRules.MaxLevel"/> is
-/// enforced, and every multiplication saturates instead of overflowing the <see cref="long"/> range.
+/// A level-up adds the configured stat points, recomputes the maximum vital pools from the class base,
+/// the allocated attributes, and the equipment modifiers, clamps the current pools into the new maxima,
+/// and emits one <see cref="LevelUpEvent"/> per level. <see cref="EquipmentState"/> is read whenever the
+/// entity owns it, so the recompute can never drop a bonus that equipping granted (ADR-045). The maximum
+/// level of <see cref="ProgressionRules.MaxLevel"/> is enforced, and every multiplication saturates
+/// instead of overflowing the <see cref="long"/> range.
 /// </para>
 /// </remarks>
 [System(
     Phase = SystemPhase.PostSimulation,
-    Reads = [typeof(ProgressionComponent), typeof(VitalsComponent), typeof(PlayerProfile)],
+    Reads = [
+        typeof(ProgressionComponent),
+        typeof(VitalsComponent),
+        typeof(PlayerProfile),
+        typeof(EquipmentState),
+    ],
     Writes = [typeof(ProgressionComponent), typeof(VitalsComponent)],
     Cadence = 1)]
 public sealed class LevelingSystem : ISystem
@@ -104,7 +111,17 @@ public sealed class LevelingSystem : ISystem
         if (leveled)
         {
             var profile = world.Read<PlayerProfile>(handle);
-            if (DerivedVitals.TryRecompute(context.Content, profile, updatedProgression, vitals, out var recomputed))
+            var equipment = world.Has<EquipmentState>(handle)
+                ? world.Read<EquipmentState>(handle)
+                : EquipmentState.Empty;
+
+            if (DerivedVitals.TryRecompute(
+                    context.Content,
+                    profile,
+                    updatedProgression,
+                    equipment,
+                    vitals,
+                    out var recomputed))
             {
                 updatedVitals = recomputed;
             }

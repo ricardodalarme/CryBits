@@ -240,6 +240,7 @@ internal static class CoreSystemTestKit
         world.Components.Register<ProgressionComponent>(ComponentId.Progression);
         world.Components.Register<SpawnComponent>(ComponentId.Spawn);
         world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
+        world.Components.Register<EquipmentState>(ComponentId.Equipment);
         return world;
     }
 

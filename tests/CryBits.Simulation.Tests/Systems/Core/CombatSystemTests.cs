@@ -30,13 +30,14 @@ public sealed class CombatSystemTests
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var vitals = zone.World.Read<VitalsComponent>(target);
-        Assert.Equal(10, vitals.Hp);
+        Assert.Equal(8, vitals.Hp);
 
+        // Base damage 10 plus the class base strength 2 (ADR-045); the NPC's defense scale is neutral.
         var damage = zone.Events<DamageDealtEvent>();
         Assert.Equal(1, damage.Length);
         Assert.Equal(attacker, damage[0].Attacker);
         Assert.Equal(target, damage[0].Victim);
-        Assert.Equal(10, damage[0].Amount);
+        Assert.Equal(12, damage[0].Amount);
         Assert.False(damage[0].Critical);
 
         var combat = zone.World.Read<CombatComponent>(attacker);
@@ -56,10 +57,10 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(5, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(2, zone.World.Read<VitalsComponent>(target).Hp);
         var damage = zone.Events<DamageDealtEvent>();
         Assert.Equal(1, damage.Length);
-        Assert.Equal(15, damage[0].Amount);
+        Assert.Equal(18, damage[0].Amount);
         Assert.True(damage[0].Critical);
     }
 
@@ -125,7 +126,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 2, target));
         zone.RunPhase(SystemPhase.Simulation, 6);
 
-        Assert.Equal(10, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(8, zone.World.Read<VitalsComponent>(target).Hp);
         var rejected = zone.Events<CommandRejectedEvent>();
         Assert.Equal(1, rejected.Length);
         Assert.Equal(CommandRejectionReason.OnCooldown, rejected[0].Reason);
@@ -272,8 +273,9 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(12, zone.World.Read<VitalsComponent>(target).Hp);
-        Assert.Equal(8, zone.Events<DamageDealtEvent>()[0].Amount);
+        // Base damage 10 + class base strength 2 - NPC endurance 2 = 10.
+        Assert.Equal(10, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(10, zone.Events<DamageDealtEvent>()[0].Amount);
     }
 
     /// <summary>An NPC attacker's authored strength adds to its raw damage.</summary>

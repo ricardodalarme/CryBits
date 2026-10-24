@@ -32,6 +32,9 @@ public sealed class InventorySystemTests
         Assert.True(hotbar < inventory);
         Assert.True(inventory < equipment);
         Assert.True(equipment < shops);
+
+        // Every read-after-write pair is explicitly ordered: no hazard remains, not only no ambiguity.
+        Assert.Empty(zone.Graph.ReadWriteHazards);
     }
 
     /// <summary>A consumable applies its vital effects and consumes exactly one unit.</summary>

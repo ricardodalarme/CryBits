@@ -103,7 +103,7 @@ public sealed class InventoryConservationTests
         Assert.Equal(30, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
     }
 
-    /// <summary>A buy and a sell in one tick settle in the fixed buy-then-sell order.</summary>
+    /// <summary>A buy and a sell in one tick settle in the fixed buy-then-sell order and conserve value.</summary>
     [Fact]
     public void Buy_then_sell_in_one_tick_conserves_the_arithmetic()
     {
@@ -111,7 +111,9 @@ public sealed class InventoryConservationTests
         var player = zone.AddPlayer(
             1,
             new TilePosition(1, 1),
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
+            inventory: InventoryTestKit.Inventory(
+                (InventoryTestKit.Gold, 50),
+                (InventoryTestKit.Rock, 1)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
         zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 2));
@@ -119,12 +121,21 @@ public sealed class InventoryConservationTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
-        Assert.Equal(30, inventory.GetSlot(0).Amount);
-        Assert.Equal(new ItemStack(InventoryTestKit.Elixir, 2), inventory.GetSlot(1));
-        Assert.Equal(1, zone.Events<ShopPurchaseEvent>().Length);
 
-        // The sale is rejected because the entity holds no rock; the purchase still settled.
-        Assert.Equal(1, zone.Events<ShopSaleEvent>().Length + zone.Events<CommandRejectedEvent>().Length);
+        // Bought 2 elixir for 20 and sold 1 rock for 1: every unit and coin is accounted for.
+        Assert.Equal(50 - 20 + 1, TotalItems(inventory, InventoryTestKit.Gold));
+        Assert.Equal(2, TotalItems(inventory, InventoryTestKit.Elixir));
+        Assert.Equal(0, TotalItems(inventory, InventoryTestKit.Rock));
+
+        var purchases = zone.Events<ShopPurchaseEvent>();
+        Assert.Equal(1, purchases.Length);
+        Assert.Equal(20, purchases[0].TotalPrice);
+
+        var sales = zone.Events<ShopSaleEvent>();
+        Assert.Equal(1, sales.Length);
+        Assert.Equal(1, sales[0].TotalPrice);
+
+        Assert.Equal(0, zone.Events<CommandRejectedEvent>().Length);
     }
 
     /// <summary>A successful operation emits no rejection; a rejected one emits no success fact.</summary>

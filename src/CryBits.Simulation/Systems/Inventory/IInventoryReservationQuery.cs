@@ -20,7 +20,10 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// </para>
 /// <para>
 /// A query is a pure read: it must not allocate, mutate the registry, or consult the wall clock. It is
-/// called from the authoritative tick.
+/// called from the authoritative tick. The composition root must construct one instance and inject it
+/// into the inventory, equipment, and shop systems; a mixed set would let one system mutate a slot
+/// another system already reserved. The dependency is optional today because W4-J is not merged, but
+/// W4-JKL makes it required and fail-closed.
 /// </para>
 /// </remarks>
 public interface IInventoryReservationQuery

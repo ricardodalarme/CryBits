@@ -134,9 +134,46 @@ internal static class StateHasher
                 Int32(bytes, spawn.RespawnSeconds);
                 Int64(bytes, spawn.RespawnAtTick);
             }
+
+            if (world.Components.TryGet<InventoryState>(out _) && world.Has<InventoryState>(handle))
+            {
+                Stacks(bytes, world.Read<InventoryState>(handle).Slots);
+            }
+
+            if (world.Components.TryGet<EquipmentState>(out _) && world.Has<EquipmentState>(handle))
+            {
+                Stacks(bytes, world.Read<EquipmentState>(handle).Slots);
+            }
+
+            if (world.Components.TryGet<HotbarState>(out _) && world.Has<HotbarState>(handle))
+            {
+                var slots = world.Read<HotbarState>(handle).Slots;
+                for (var index = 0; index < slots.Length; index++)
+                {
+                    Guid(bytes, slots[index].Item.Value);
+                    Int32(bytes, (int)slots[index].Type);
+                }
+            }
+
+            if (world.Components.TryGet<ShopSession>(out _) && world.Has<ShopSession>(handle))
+            {
+                var session = world.Read<ShopSession>(handle);
+                Guid(bytes, session.Shop.Value);
+                Byte(bytes, session.Open ? (byte)1 : (byte)0);
+            }
         }
 
         return ContentHash.From(bytes.ToArray());
+    }
+
+    /// <summary>Appends every slot of an item stack collection in slot order.</summary>
+    private static void Stacks(List<byte> bytes, ReadOnlySpan<ItemStack> slots)
+    {
+        for (var index = 0; index < slots.Length; index++)
+        {
+            Guid(bytes, slots[index].Item.Value);
+            Int32(bytes, slots[index].Amount);
+        }
     }
 
     /// <summary>Appends a byte.</summary>

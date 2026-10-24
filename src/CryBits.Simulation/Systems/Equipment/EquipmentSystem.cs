@@ -197,13 +197,15 @@ public sealed class EquipmentSystem : ISystem
         var vitals = hasVitals ? world.Read<VitalsComponent>(command.Actor) : default;
         var nextVitals = hasVitals ? Recompute(context, world, command.Actor, nextEquipment, vitals) : default;
 
-        using (var write = world.Write<InventoryState>(command.Actor))
+        if (!nextInventory.Equals(inventory))
         {
+            using var write = world.Write<InventoryState>(command.Actor);
             write.Value = nextInventory;
         }
 
-        using (var write = world.Write<EquipmentState>(command.Actor))
+        if (!nextEquipment.Equals(equipment))
         {
+            using var write = world.Write<EquipmentState>(command.Actor);
             write.Value = nextEquipment;
         }
 
@@ -265,13 +267,15 @@ public sealed class EquipmentSystem : ISystem
         var vitals = hasVitals ? world.Read<VitalsComponent>(command.Actor) : default;
         var nextVitals = Recompute(context, world, command.Actor, nextEquipment, vitals);
 
-        using (var write = world.Write<InventoryState>(command.Actor))
+        if (!nextInventory.Equals(inventory))
         {
+            using var write = world.Write<InventoryState>(command.Actor);
             write.Value = nextInventory;
         }
 
-        using (var write = world.Write<EquipmentState>(command.Actor))
+        if (!nextEquipment.Equals(equipment))
         {
+            using var write = world.Write<EquipmentState>(command.Actor);
             write.Value = nextEquipment;
         }
 

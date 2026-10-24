@@ -35,7 +35,10 @@ namespace CryBits.Simulation.Systems.Hotbar;
 /// <para>
 /// Assignment and removal are exposed as static helpers instead of commands because W3-B froze the
 /// command set before this package and defines only <see cref="UseHotbarCommand"/>. A later package adds
-/// the wire command and calls these helpers; nothing is invented in the contract surface here.
+/// the wire command and calls these helpers; nothing is invented in the contract surface here. Both
+/// helpers mutate the world through a scoped write and are tick-thread-only: they must be called from an
+/// ingress or lifecycle system that runs inside the scheduler, never from a transport callback. W7-D is
+/// responsible for marshalling a disconnect into that tick boundary.
 /// </para>
 /// <para>
 /// The system is stateless between ticks, allocates nothing per command, uses no LINQ, and holds no
@@ -51,6 +54,7 @@ namespace CryBits.Simulation.Systems.Hotbar;
         typeof(VitalsComponent),
     ],
     Writes = [typeof(HotbarState)],
+    After = [typeof(Vitals.VitalsRegenSystem)],
     Before = [typeof(InventorySystemType)],
     Cadence = 1)]
 public sealed class HotbarSystem : ISystem
@@ -126,8 +130,14 @@ public sealed class HotbarSystem : ISystem
             return false;
         }
 
+        var binding = new HotbarSlot(item, type);
+        if (world.Read<HotbarState>(actor).Get(hotbarSlot).Equals(binding))
+        {
+            return true;
+        }
+
         using var write = world.Write<HotbarState>(actor);
-        write.Value = write.Value.With(hotbarSlot, new HotbarSlot(item, type));
+        write.Value = write.Value.With(hotbarSlot, binding);
         reason = CommandRejectionReason.InvalidState;
         return true;
     }
@@ -140,6 +150,10 @@ public sealed class HotbarSystem : ISystem
     /// <see cref="CommandRejectionReason.InvalidState"/> on success; otherwise the reason nothing changed.
     /// </param>
     /// <returns><see langword="true"/> when the position was cleared.</returns>
+    /// <remarks>
+    /// A dead actor is rejected with the same rule as <see cref="TryAssign"/>, and clearing an already
+    /// empty position is a successful no-op that does not bump the component revision.
+    /// </remarks>
     public static bool TryUnassign(
         World world,
         EntityHandle actor,
@@ -153,10 +167,20 @@ public sealed class HotbarSystem : ISystem
             return false;
         }
 
+        if (IsDead(world, actor))
+        {
+            return false;
+        }
+
         if ((uint)hotbarSlot >= HotbarState.Capacity)
         {
             reason = CommandRejectionReason.OutOfRange;
             return false;
+        }
+
+        if (world.Read<HotbarState>(actor).Get(hotbarSlot).IsEmpty)
+        {
+            return true;
         }
 
         using var write = world.Write<HotbarState>(actor);

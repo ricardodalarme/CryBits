@@ -73,6 +73,9 @@ internal static class InventoryTestKit
     /// <summary>An armor piece used to test the unequip path.</summary>
     internal static readonly ContentId<ItemDefinition> Plate = new(Guid.Parse("10000000-0000-4000-8000-000000000007"));
 
+    /// <summary>A second currency item, used to exercise the ambiguous-currency rejection.</summary>
+    internal static readonly ContentId<ItemDefinition> Gem = new(Guid.Parse("10000000-0000-4000-8000-000000000008"));
+
     /// <summary>The shop the merchant NPC opens.</summary>
     internal static readonly ContentId<ShopDefinition> Market =
         new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
@@ -93,8 +96,28 @@ internal static class InventoryTestKit
     /// <param name="withShopItem">
     /// Whether the shop lists the elixir; a disabled entry exercises the invalid-item rejection.
     /// </param>
+    /// <param name="withSecondCurrency">Whether a second <see cref="ItemKind.Currency"/> is published.</param>
+    /// <param name="elixirInCatalog">Whether the elixir definition exists while the shop may still list it.</param>
+    /// <param name="elixirBuyPrice">The authored elixir buy price, including a negative boundary value.</param>
+    /// <param name="elixirSellPrice">The authored elixir sell price, including zero and negative values.</param>
+    /// <param name="elixirEffectDurationTicks">
+    /// The authored elixir effect duration; non-zero exercises the unsupported timed-effect rejection.
+    /// </param>
+    /// <param name="withShopDefinition">Whether the shop definition is published at all.</param>
+    /// <param name="includeWarpMap">Whether the second map is published, for cross-map interactions.</param>
+    /// <param name="rules">The game rules, or <see langword="null"/> for the fixture rules.</param>
     /// <returns>The pinned content snapshot.</returns>
-    internal static ContentSnapshot NewContent(bool withCurrency = true, bool withShopItem = true)
+    internal static ContentSnapshot NewContent(
+        bool withCurrency = true,
+        bool withShopItem = true,
+        bool withSecondCurrency = false,
+        bool elixirInCatalog = true,
+        int elixirBuyPrice = 10,
+        int elixirSellPrice = 4,
+        int elixirEffectDurationTicks = 0,
+        bool withShopDefinition = true,
+        bool includeWarpMap = false,
+        GameRules? rules = null)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -148,8 +171,8 @@ internal static class InventoryTestKit
                 PotionExperience = 25,
                 PotionEffects =
                 [
-                    new PotionEffect(VitalKind.Hp, 20, 0),
-                    new PotionEffect(VitalKind.Mp, 10, 0),
+                    new PotionEffect(VitalKind.Hp, 20, elixirEffectDurationTicks),
+                    new PotionEffect(VitalKind.Mp, 10, elixirEffectDurationTicks),
                 ],
             },
             new()
@@ -221,9 +244,28 @@ internal static class InventoryTestKit
             items.RemoveAll(static item => item.Id == Gold);
         }
 
+        if (!elixirInCatalog)
+        {
+            items.RemoveAll(static item => item.Id == Elixir);
+        }
+
+        if (withSecondCurrency)
+        {
+            items.Add(new ItemDefinition
+            {
+                Id = Gem,
+                Name = new LocalizationKey("item.gem.name"),
+                Icon = CoreSystemTestKit.Asset,
+                Kind = ItemKind.Currency,
+                Stackable = true,
+                MaxStack = 99,
+                Price = 1,
+            });
+        }
+
         var shopItems = new List<ShopItem>
         {
-            new(Elixir, BuyPrice: 10, SellPrice: 4),
+            new(Elixir, BuyPrice: elixirBuyPrice, SellPrice: elixirSellPrice),
             new(Rock, BuyPrice: 5, SellPrice: 1),
             new(Sword, BuyPrice: 100, SellPrice: 40),
         };
@@ -233,15 +275,17 @@ internal static class InventoryTestKit
             shopItems.RemoveAll(static item => item.Item == Elixir);
         }
 
-        var shops = new DefinitionCatalog<ShopDefinition>(
-        [
-            new ShopDefinition
-            {
-                Id = Market,
-                Name = new LocalizationKey("shop.market.name"),
-                Items = [.. shopItems],
-            },
-        ]);
+        var shops = withShopDefinition
+            ? new DefinitionCatalog<ShopDefinition>(
+            [
+                new ShopDefinition
+                {
+                    Id = Market,
+                    Name = new LocalizationKey("shop.market.name"),
+                    Items = [.. shopItems],
+                },
+            ])
+            : DefinitionCatalog<ShopDefinition>.Empty;
 
         var npcs = new DefinitionCatalog<NpcDefinition>(
         [
@@ -283,18 +327,19 @@ internal static class InventoryTestKit
                 npcs,
                 shops,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            CoreSystemTestKit.NewMapCatalog(),
+            CoreSystemTestKit.NewMapCatalog(includeWarpMap: includeWarpMap),
             AssetCatalog.Empty,
-            Rules(),
+            rules ?? Rules(),
             LocalizationSet.Empty);
     }
 
     /// <summary>Creates the game rules the fixtures pin: no regeneration and fast movement.</summary>
+    /// <param name="combat">The combat rules, or <see langword="null"/> for the default.</param>
     /// <returns>The composed rule set.</returns>
-    internal static GameRules Rules() =>
+    internal static GameRules Rules(CombatRules? combat = null) =>
         new(
             new MovementRules(1024, 1024, 3, 2),
-            GameRules.Default.Combat,
+            combat ?? GameRules.Default.Combat,
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             GameRules.Default.Loot,
@@ -456,15 +501,23 @@ internal sealed class InventoryZone
     /// <param name="key">The entity key value.</param>
     /// <param name="tile">The spawn tile.</param>
     /// <param name="definition">The NPC definition.</param>
+    /// <param name="hp">The current hit points.</param>
+    /// <param name="map">The map to place the NPC on, or <see langword="null"/> for the primary map.</param>
     /// <returns>The NPC handle.</returns>
-    internal EntityHandle AddNpc(int key, TilePosition tile, ContentId<NpcDefinition> definition)
+    internal EntityHandle AddNpc(
+        int key,
+        TilePosition tile,
+        ContentId<NpcDefinition> definition,
+        int hp = 10,
+        MapId? map = null)
     {
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
+        var placement = map ?? Map;
 
-        World.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
+        World.Add(handle, new Position(placement, tile, MovementKernel.TileCenter(tile), Direction.Down));
         World.Add(handle, CoreSystemTestKit.IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
-        World.Add(handle, new VitalsComponent(10, 0, 10, 0));
+        World.Add(handle, new VitalsComponent(hp, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, -1, 0));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
@@ -475,7 +528,7 @@ internal sealed class InventoryZone
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
 
-        Spatial.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        Spatial.Add(handle, new Position(placement, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
         return handle;
     }
 
@@ -508,6 +561,17 @@ internal sealed class InventoryZone
     /// <returns>The readable events of that type.</returns>
     internal ReadOnlySpan<T> Events<T>()
         where T : struct => Boundary.Events.Read<T>();
+
+    /// <summary>Stages an event so that the next phase reads it as the previous phase's generation.</summary>
+    /// <typeparam name="T">The event type.</typeparam>
+    /// <param name="event">The event value.</param>
+    internal void StageEvent<T>(in T @event)
+        where T : struct
+    {
+        Boundary.Events.BeginPhase();
+        Boundary.Events.Emit(in @event);
+        Boundary.Events.EndPhase();
+    }
 
     /// <summary>Builds the tick context shared by the systems of one tick.</summary>
     private SystemContext Context(long tick) =>
