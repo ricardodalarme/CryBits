@@ -71,7 +71,7 @@
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `MERGED` | W5-E, W5-C | `0b62611f`; QUIC transport with coalesced reliable snapshots. |
 | W5-G | `READY` | W5-F | Protocol/transport integration tests. |
-| W5-H | `IN_PROGRESS` | W5-C, W3-B | `feat/w5-h-gameplay-schema`; gameplay command/event wire. |
+| W5-H | `MERGED` | W5-C, W3-B | `c861834c`; gameplay command/event/keyframe wire + payload encoder. Server decode adapter deferred (ADR-056). |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
 | W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
@@ -81,7 +81,7 @@
 | W7-C | `MERGED` | W7-B, W6-C | Delivered in the W7-A lane (Argon2id auth + characters). |
 | W7-D | `MERGED` | W7-C | `5b092cba`; fixed tick, ingress, persistence boundary. |
 | W7-E | `IN_PROGRESS` | W7-D | `feat/w7-e-interest`; per-observer chunk interest. |
-| W7-F | `BLOCKED` | W7-E, W5-D, W5-H | Replication/keyframes. |
+| W7-F | `BLOCKED` | W7-E, W5-D, W5-H | Replication/keyframes; binds the gameplay decode adapter + reverse aliases (ADR-056). |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |

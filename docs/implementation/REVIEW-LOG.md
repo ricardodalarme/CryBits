@@ -56,3 +56,4 @@ is [`STATUS.md`](STATUS.md).
 | W4-J/K | 5 | 3498 | `@oracle` | FAIL → PASS | Party/trade/snapshots merged at `5e17fb25`. |
 | W7-A | 9 | 3632 | `@oracle` | FAIL ×3 → PASS | Server composition/sessions/auth/host merged at `35c55c11`. |
 | W4-L | 4 | 3651 | `@oracle` | FAIL → PASS | Span-over-temporary hasher fix and action-abort hardening merged at `1810bd1d`. Follow-ups for W10-B: name-sensitivity and abort tests, replay config completeness, structural rejections. |
+| W5-H | 5 | 3821 | `@oracle` | PASS WITH WARNINGS → PASS | Gameplay wire schema merged at `c861834c`. |
