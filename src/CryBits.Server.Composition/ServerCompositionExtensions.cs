@@ -66,7 +66,17 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ICharacterPersistenceWorker>(),
                 provider.GetRequiredService<TimeProvider>()));
 
-        services.TryAddSingleton<IPasswordHasher>(_ => new Argon2IdPasswordHasher());
+        services.TryAddSingleton<IPasswordHasher>(provider =>
+        {
+            var hashing = provider.GetRequiredService<IOptions<ServerOptions>>().Value.PasswordHashing;
+            return new Argon2IdPasswordHasher(
+                new Argon2Parameters(
+                    hashing.MemorySizeKb,
+                    hashing.Iterations,
+                    hashing.Parallelism,
+                    hashing.HashLength,
+                    hashing.MaxConcurrentHashes));
+        });
         services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
         services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton<ICharacterService, CharacterService>();
@@ -84,10 +94,17 @@ public static class ServerCompositionExtensions
             new QuicServerTransportFactory(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.Quic));
         services.TryAddSingleton<ISessionActorFactory, ServerSessionActorFactory>();
+        services.TryAddSingleton<ISessionCommandSink>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            var capacity = Math.Clamp(options.SessionInboxCapacity * 4, 256, 65_536);
+            return new SessionCommandQueue(capacity);
+        });
         services.TryAddSingleton<ISessionManager>(provider =>
             new SessionManager(
                 provider.GetRequiredService<ISessionActorFactory>(),
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
+                provider.GetRequiredService<IServerClock>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>()));
         services.TryAddSingleton<IAdminService, AdminService>();
 

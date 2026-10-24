@@ -89,7 +89,7 @@ public sealed class CharacterSessionPersistence : ICharacterSessionPersistence
     }
 
     /// <inheritdoc />
-    public ValueTask<Result> FlushAsync(
+    public ValueTask<Result> EnqueueAsync(
         CharacterSnapshot snapshot,
         CancellationToken cancellationToken = default)
     {

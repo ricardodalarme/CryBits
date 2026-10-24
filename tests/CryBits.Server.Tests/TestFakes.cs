@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.ComponentModel;
 using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Characters;
@@ -22,7 +22,7 @@ internal sealed class RecordingTransport : ISessionTransport
 
     public RecordingTransport(List<string>? order = null) => _order = order;
 
-    public List<(ChannelKind Channel, DeliveryMode Delivery)> Sent { get; } = [];
+    public List<(ChannelKind Channel, DeliveryMode Delivery, byte[] Payload)> Sent { get; } = [];
 
     public List<SessionCloseReason> Closes { get; } = [];
 
@@ -32,7 +32,7 @@ internal sealed class RecordingTransport : ISessionTransport
         DeliveryMode delivery,
         CancellationToken cancellationToken = default)
     {
-        Sent.Add((channel, delivery));
+        Sent.Add((channel, delivery, payload.ToArray()));
         return ValueTask.CompletedTask;
     }
 
@@ -56,7 +56,7 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
         Order?.Add(step);
     }
 
-    public CharacterSnapshot? Flushed { get; private set; }
+    public CharacterSnapshot? Enqueued { get; private set; }
 
     public ValueTask StopCommandsAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
     {
@@ -64,10 +64,10 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask FlushCharacterSnapshotAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    public ValueTask EnqueueCharacterSnapshotAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
     {
-        Record("flush");
-        Flushed = context.Character;
+        Record("enqueue");
+        Enqueued = context.Character;
         return ValueTask.CompletedTask;
     }
 
@@ -87,6 +87,24 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
     {
         Record("trade");
         return ValueTask.CompletedTask;
+    }
+}
+
+internal sealed class RecordingCommandSink : ISessionCommandSink
+{
+    public List<SessionCommand> Commands { get; } = [];
+
+    public bool Accept { get; set; } = true;
+
+    public bool TryEnqueue(in SessionCommand command)
+    {
+        if (!Accept)
+        {
+            return false;
+        }
+
+        Commands.Add(command);
+        return true;
     }
 }
 
@@ -111,8 +129,18 @@ internal sealed class FakeSessionManager : ISessionManager
 
     public IReadOnlyCollection<SessionActor> Sessions => [];
 
+    public bool HasFaulted { get; set; }
+
+    public bool TryGet(SessionId id, out SessionActor actor)
+    {
+        actor = null!;
+        return false;
+    }
+
     public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken) =>
         Task.CompletedTask;
+
+    public ValueTask PollTimeoutsAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 
     public ValueTask StopAcceptingAsync()
     {
@@ -220,7 +248,9 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public int SavedCount => 0;
 
-    public int FailedCount => 0;
+    public int FailedCount { get; private set; }
+
+    public bool FlushResult { get; set; } = true;
 
     public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -230,13 +260,36 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
     {
         Calls.Add("persistence");
         _order?.Add("persistence");
-        return Task.FromResult(true);
+        if (!FlushResult)
+        {
+            FailedCount++;
+        }
+
+        return Task.FromResult(FlushResult);
     }
 }
 
-internal sealed class FakeServiceProvider : IServiceProvider
+internal sealed class FakeContentAgent : Content.IContentAgent
 {
-    public object? GetService(Type serviceType) => null;
+    public bool IsReady { get; private set; }
+
+    public ContentRevision LiveRevision => ContentRevision.Empty;
+
+    public List<string> Calls { get; } = [];
+
+    public Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        Calls.Add("start");
+        IsReady = true;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        Calls.Add("stop");
+        IsReady = false;
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeAdminService : Admin.IAdminService
@@ -256,16 +309,23 @@ internal static class TestActorFactory
         RecordingTransport? transport = null,
         RecordingDrainSteps? drain = null,
         FakeEntryGate? gate = null,
+        RecordingCommandSink? commands = null,
         int capacity = 8,
-        int authenticatingTimeout = 10_000)
+        int authenticatingTimeout = 10_000,
+        int activeIdleTimeout = 120_000)
     {
         return new SessionActor(
             new SessionId(Guid.CreateVersion7()),
             clock ?? new FakeServerClock(),
-            transport ?? new RecordingTransport(),
+            new SessionFrames(transport ?? new RecordingTransport()),
             drain ?? new RecordingDrainSteps(),
+            commands ?? new RecordingCommandSink(),
             gate ?? new FakeEntryGate { Baselines = { ZoneA } },
-            new CryBits.Server.Options.SessionTimeoutOptions { AuthenticatingMilliseconds = authenticatingTimeout },
+            new CryBits.Server.Options.SessionTimeoutOptions
+            {
+                AuthenticatingMilliseconds = authenticatingTimeout,
+                ActiveIdleMilliseconds = activeIdleTimeout,
+            },
             capacity);
     }
 

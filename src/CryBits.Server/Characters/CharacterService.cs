@@ -143,7 +143,7 @@ public sealed class CharacterService : ICharacterService
         var stored = await scope.Characters.CreateAsync(record, cancellationToken).ConfigureAwait(false);
         return stored.IsSuccess
             ? Result<CharacterRecord>.Ok(stored.Value)
-            : Result<CharacterRecord>.Fail(MapPersistenceError(stored.Error));
+            : Result<CharacterRecord>.Fail(MapCreateError(stored.Error));
     }
 
     /// <inheritdoc />
@@ -218,6 +218,11 @@ public sealed class CharacterService : ICharacterService
     }
 
     private static string NormalizeName(string name) => name.Trim().ToUpper(CultureInfo.InvariantCulture);
+
+    private static Error MapCreateError(Error error) =>
+        error.Code == PersistenceErrors.Duplicate
+            ? CharacterErrors.InvalidNameError("A character with that name already exists.")
+            : MapPersistenceError(error);
 
     private static Error MapPersistenceError(Error error) =>
         error.Code == PersistenceErrors.NotFound

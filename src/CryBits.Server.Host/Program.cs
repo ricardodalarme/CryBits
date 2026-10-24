@@ -1,12 +1,20 @@
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddCryBitsServer(builder.Configuration);
 builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
+
+// The host owns the graceful-shutdown budget; the server options feed it so one value governs both.
+var shutdownTimeoutSeconds =
+    builder.Configuration.GetValue<int?>($"{ServerOptions.SectionName}:{nameof(ServerOptions.ShutdownTimeoutSeconds)}")
+    ?? new ServerOptions().ShutdownTimeoutSeconds;
+builder.Services.Configure<HostOptions>(
+    options => options.ShutdownTimeout = TimeSpan.FromSeconds(shutdownTimeoutSeconds));
 
 var app = builder.Build();
 
@@ -22,6 +30,16 @@ if (args.Any(argument => string.Equals(argument, "--migrate", StringComparison.O
 
     await PersistenceBootstrapper.ApplyMigrationsAsync(options);
     return;
+}
+
+// Production startup never migrates implicitly: a stale schema fails fast instead of being mutated by
+// a running process. An operator applies migrations explicitly with `--migrate`.
+var startupOptions = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
+var schema = await PersistenceBootstrapper.VerifyAsync(startupOptions);
+if (schema.IsFailure)
+{
+    throw new InvalidOperationException(
+        "The database schema is not compatible with this build: " + schema.Error.Code);
 }
 
 app.MapGet(
@@ -46,51 +64,13 @@ app.MapGet(
             : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
     });
 
-var startupOptions = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
-if (startupOptions.Persistence.AutoMigrate)
-{
-    await PersistenceBootstrapper.ApplyMigrationsAsync(startupOptions);
-}
-else
-{
-    var schema = await PersistenceBootstrapper.VerifyAsync(startupOptions);
-    if (schema.IsFailure)
-    {
-        throw new InvalidOperationException(
-            "The database schema is not compatible with this build: " + schema.Error.Code);
-    }
-}
-
 app.MapGet(
     "/metrics",
-    (ServerRuntime runtime) =>
-    {
-        var status = runtime.Status;
-        var text = string.Join(
-            '\n',
-            "# HELP crybits_server_running Whether the server graph is running.",
-            "# TYPE crybits_server_running gauge",
-            $"crybits_server_running {(status.IsRunning ? 1 : 0)}",
-            "# HELP crybits_server_sessions_active Accepted sessions.",
-            "# TYPE crybits_server_sessions_active gauge",
-            $"crybits_server_sessions_active {status.ActiveSessions}",
-            "# HELP crybits_server_content_ready Whether live content is published.",
-            "# TYPE crybits_server_content_ready gauge",
-            $"crybits_server_content_ready {(status.ContentReady ? 1 : 0)}",
-            "# HELP crybits_server_character_snapshots_saved Character snapshots written.",
-            "# TYPE crybits_server_character_snapshots_saved counter",
-            $"crybits_server_character_snapshots_saved {status.SavedCharacters}",
-            "# HELP crybits_server_character_snapshots_failed Character snapshots that failed.",
-            "# TYPE crybits_server_character_snapshots_failed counter",
-            $"crybits_server_character_snapshots_failed {status.FailedCharacters}",
-            string.Empty);
-
-        return Results.Text(text, "text/plain; version=0.0.4");
-    });
+    (ServerRuntime runtime) => Results.Text(ServerMetricsText.Render(runtime.Status), "text/plain; version=0.0.4"));
 
 await app.RunAsync();
 
-/// <summary>Reports whether the server graph is running.</summary>
+/// <summary>Reports whether the server graph is running and able to accept sessions.</summary>
 internal sealed class ServerHealthCheck : IHealthCheck
 {
     private readonly ServerRuntime _runtime;
@@ -105,23 +85,25 @@ internal sealed class ServerHealthCheck : IHealthCheck
         CancellationToken cancellationToken = default)
     {
         var status = _runtime.Status;
+        var verdict = ServerHealthPolicy.Evaluate(status);
         var data = new Dictionary<string, object>
         {
             ["activeSessions"] = status.ActiveSessions,
             ["contentReady"] = status.ContentReady,
             ["savedCharacters"] = status.SavedCharacters,
             ["failedCharacters"] = status.FailedCharacters,
+            ["protocolErrors"] = status.ProtocolErrors,
+            ["persistenceFailures"] = status.PersistenceFailures,
+            ["accepting"] = status.Accepting,
         };
 
-        if (!status.IsRunning)
+        var result = verdict.Status switch
         {
-            return Task.FromResult(
-                HealthCheckResult.Unhealthy("The server graph is not running.", data: data));
-        }
+            ServerHealth.Healthy => HealthCheckResult.Healthy(verdict.Description, data),
+            ServerHealth.Degraded => HealthCheckResult.Degraded(verdict.Description, data: data),
+            _ => HealthCheckResult.Unhealthy(verdict.Description, data: data),
+        };
 
-        return Task.FromResult(
-            status.ContentReady
-                ? HealthCheckResult.Healthy("The server is running with live content.", data)
-                : HealthCheckResult.Degraded("The server is running but content is not ready.", data: data));
+        return Task.FromResult(result);
     }
 }

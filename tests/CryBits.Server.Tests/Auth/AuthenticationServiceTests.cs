@@ -58,6 +58,19 @@ public sealed class AuthenticationServiceTests
     }
 
     [Fact]
+    public async Task Disabled_account_with_a_wrong_password_reports_invalid_credentials()
+    {
+        var hasher = new Argon2IdPasswordHasher(Fast);
+        var account = TestData.Account(passwordHash: hasher.Hash("secret"), status: 4);
+        var service = Service(hasher, account);
+
+        var result = await service.AuthenticateAsync("alice", "wrong", TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AuthenticationErrors.InvalidCredentials, result.Error.Code);
+    }
+
+    [Fact]
     public async Task Empty_credentials_are_refused_without_a_repository_call()
     {
         var accounts = new FakeAccountRepository();

@@ -163,6 +163,28 @@ public sealed class CharacterServiceTests
     }
 
     [Fact]
+    public async Task Duplicate_character_name_maps_to_invalid_name()
+    {
+        var repository = new FakeCharacterRepository();
+        repository.Characters[TestData.CharacterId] = TestData.Character("Alice");
+        var service = Service(repository, new FakePartyMembershipService());
+        var request = new CreateCharacterRequest(
+            "alice",
+            TestData.ClassId,
+            TestData.Zone,
+            TestData.Map,
+            TilePosition.Zero,
+            WorldPosition.Zero,
+            Direction.Down,
+            TestData.Revision);
+
+        var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(CharacterErrors.InvalidName, result.Error.Code);
+    }
+
+    [Fact]
     public async Task Selects_and_restores_party_membership()
     {
         var repository = new FakeCharacterRepository();
@@ -257,7 +279,6 @@ public sealed class SessionDrainerTests
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDrainer>.Instance);
         var actor = TestActorFactory.Create();
         var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
-        actor.AttachCharacter(spawn);
         var context = new CryBits.Server.Sessions.SessionDrainContext(
             actor.Id,
             CryBits.Server.Sessions.SessionCloseReason.ClientRequest,
@@ -265,7 +286,7 @@ public sealed class SessionDrainerTests
             CharacterStateMapper.ToSnapshot(spawn),
             actor.Observer);
 
-        await drainer.FlushCharacterSnapshotAsync(context, TestContext.Current.CancellationToken);
+        await drainer.EnqueueCharacterSnapshotAsync(context, TestContext.Current.CancellationToken);
         await drainer.LeavePartyAsync(context, TestContext.Current.CancellationToken);
         await drainer.CancelTradeAsync(context, TestContext.Current.CancellationToken);
 
@@ -279,7 +300,7 @@ internal sealed class FakeCharacterSessionPersistence : ICharacterSessionPersist
 {
     public CharacterSnapshot? Flushed { get; private set; }
 
-    public ValueTask<Result> FlushAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken = default)
+    public ValueTask<Result> EnqueueAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken = default)
     {
         Flushed = snapshot;
         return ValueTask.FromResult(Result.Ok());

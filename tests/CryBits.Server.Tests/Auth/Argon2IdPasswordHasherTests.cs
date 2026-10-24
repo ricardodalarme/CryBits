@@ -39,6 +39,27 @@ public sealed class Argon2IdPasswordHasherTests
         Assert.True(verdict.NeedsRehash);
     }
 
+    [Fact]
+    public void Stored_cost_above_the_decode_bound_is_rejected_without_deriving()
+    {
+        var hasher = new Argon2IdPasswordHasher(Fast);
+        const string oversized =
+            "$argon2id$v=19$m=268435456,t=1,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaA";
+
+        Assert.False(hasher.Verify(oversized, "secret").Succeeded);
+    }
+
+    [Fact]
+    public void Configured_cost_is_encoded_in_the_hash()
+    {
+        var hasher = new Argon2IdPasswordHasher(new Argon2Parameters(16, 2, 1, 32, 1));
+
+        var hash = hasher.Hash("secret");
+
+        Assert.Contains("m=16,t=2,p=1", hash, StringComparison.Ordinal);
+        Assert.True(hasher.Verify(hash, "secret").Succeeded);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not-a-hash")]

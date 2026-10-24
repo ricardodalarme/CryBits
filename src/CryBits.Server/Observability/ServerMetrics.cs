@@ -22,6 +22,8 @@ public sealed class ServerMetrics : IDisposable
     private readonly Counter<long> _snapshotsSent;
     private readonly Counter<long> _persistenceFailures;
     private readonly UpDownCounter<long> _activeSessions;
+    private long _protocolErrorCount;
+    private long _persistenceFailureCount;
     private int _disposed;
 
     /// <summary>Creates the metrics.</summary>
@@ -52,14 +54,28 @@ public sealed class ServerMetrics : IDisposable
 
     /// <summary>Records a protocol error.</summary>
     /// <param name="code">The numeric rejection code.</param>
-    public void ProtocolError(ushort code) => _protocolErrors.Add(1, new KeyValuePair<string, object?>("code", code));
+    public void ProtocolError(ushort code)
+    {
+        Interlocked.Increment(ref _protocolErrorCount);
+        _protocolErrors.Add(1, new KeyValuePair<string, object?>("code", code));
+    }
 
     /// <summary>Records sent snapshots.</summary>
     /// <param name="count">The number of snapshots.</param>
     public void SnapshotsSent(long count) => _snapshotsSent.Add(count);
 
     /// <summary>Records a persistence failure.</summary>
-    public void PersistenceFailure() => _persistenceFailures.Add(1);
+    public void PersistenceFailure()
+    {
+        Interlocked.Increment(ref _persistenceFailureCount);
+        _persistenceFailures.Add(1);
+    }
+
+    /// <summary>The number of protocol errors recorded since the process started.</summary>
+    public long ProtocolErrorCount => Interlocked.Read(ref _protocolErrorCount);
+
+    /// <summary>The number of persistence failures recorded since the process started.</summary>
+    public long PersistenceFailureCount => Interlocked.Read(ref _persistenceFailureCount);
 
     /// <inheritdoc />
     public void Dispose()

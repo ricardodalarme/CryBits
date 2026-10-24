@@ -1,6 +1,9 @@
+using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
+using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
+using CryBits.Server.Characters;
 using CryBits.Server.Sessions;
 using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
 
@@ -100,7 +103,7 @@ public sealed class SessionActorTests
 
         Assert.Equal(SessionState.Closed, actor.State);
         Assert.Equal(SessionCloseReason.Timeout, actor.CloseReason);
-        Assert.Equal(["stop", "flush", "release", "party", "trade"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release", "party", "trade"], drain.Steps);
     }
 
     [Fact]
@@ -200,7 +203,7 @@ public sealed class SessionActorTests
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionCloseReason.ClientRequest, transport.Closes.Single());
-        Assert.Equal(["stop", "flush", "release", "party", "trade", "transport"], order);
+        Assert.Equal(["stop", "enqueue", "release", "party", "trade", "transport"], order);
     }
 
     [Fact]
@@ -218,7 +221,190 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["stop", "flush", "release", "party", "trade"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release", "party", "trade"], drain.Steps);
+    }
+
+    [Fact]
+    public async Task Command_reaches_the_ingress_sink_with_its_session_and_sequence()
+    {
+        var commands = new RecordingCommandSink();
+        var actor = TestActorFactory.Create(commands: commands);
+        await ActivateAsync(actor);
+
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, new byte[] { 7, 8 }));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        var command = Assert.Single(commands.Commands);
+        Assert.Equal(actor.Id, command.SessionId);
+        Assert.Equal(ChannelKind.Commands, command.Channel);
+        Assert.Equal(0u, command.Sequence);
+        Assert.Equal(new byte[] { 7, 8 }, command.Payload.ToArray());
+    }
+
+    [Fact]
+    public async Task Queued_command_is_discarded_when_a_drain_starts()
+    {
+        var commands = new RecordingCommandSink();
+        var drain = new RecordingDrainSteps();
+        var actor = TestActorFactory.Create(drain: drain, commands: commands);
+        await ActivateAsync(actor);
+
+        actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest));
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, new byte[] { 1 }));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Empty(commands.Commands);
+        Assert.Equal(["stop", "enqueue", "release", "party", "trade"], drain.Steps);
+    }
+
+    [Fact]
+    public async Task Active_commands_refresh_the_idle_deadline()
+    {
+        var clock = new FakeServerClock();
+        var actor = TestActorFactory.Create(clock, activeIdleTimeout: 1_000);
+        await ActivateAsync(actor);
+
+        clock.Advance(900);
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Commands, new byte[] { 1 }));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(SessionState.Active, actor.State);
+
+        clock.Advance(900);
+        await actor.PollTimeoutAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(SessionState.Active, actor.State);
+
+        clock.Advance(200);
+        await actor.PollTimeoutAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Equal(SessionCloseReason.Timeout, actor.CloseReason);
+    }
+
+    [Fact]
+    public async Task Framed_protocol_error_decodes_with_the_frame_codec()
+    {
+        var transport = new RecordingTransport();
+        var actor = TestActorFactory.Create(transport: transport);
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        var frame = Assert.Single(transport.Sent);
+        var decoded = FrameCodec.Read(new ReadOnlySequence<byte>(frame.Payload));
+        Assert.True(decoded.Success);
+        Assert.Equal(MessageIds.ProtocolError, decoded.Header.MessageId);
+        Assert.Equal(MessageChannel.Control, decoded.Header.Channel);
+        Assert.Equal(0u, decoded.Header.Sequence);
+
+        var payload = decoded.Payload.ToArray();
+        var error = WireProtocolError.ReadFrom(payload);
+        Assert.Equal((ushort)8, error.Code);
+        Assert.Equal(ChannelKind.Control, frame.Channel);
+        Assert.Equal(DeliveryMode.ReliableOrdered, frame.Delivery);
+    }
+
+    [Fact]
+    public async Task Authentication_failure_sends_a_framed_auth_result_refusal()
+    {
+        var transport = new RecordingTransport();
+        var actor = TestActorFactory.Create(transport: transport);
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationStarted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationFailed("auth.invalid_credentials"));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        var frame = Assert.Single(transport.Sent);
+        var decoded = FrameCodec.Read(new ReadOnlySequence<byte>(frame.Payload));
+        Assert.True(decoded.Success);
+        Assert.Equal(MessageIds.AuthResult, decoded.Header.MessageId);
+        Assert.Equal(MessageChannel.Control, decoded.Header.Channel);
+
+        var refusal = AuthResult.ReadFrom(decoded.Payload.ToArray());
+        Assert.Equal((ushort)5, refusal.ErrorCode);
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Single(transport.Closes);
+    }
+
+    [Fact]
+    public async Task Duplicate_client_hello_is_a_protocol_violation_and_closes_once()
+    {
+        var transport = new RecordingTransport();
+        var actor = TestActorFactory.Create(transport: transport);
+        var disconnects = 0;
+        actor.Disconnected += (_, _) => disconnects++;
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.ClientHelloReceived(default!));
+        actor.TryEnqueue(new SessionMessage.ClientHelloReceived(default!));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Equal(SessionCloseReason.ProtocolViolation, actor.CloseReason);
+        Assert.Single(transport.Sent);
+        Assert.Single(transport.Closes);
+        Assert.Equal(1, disconnects);
+    }
+
+    [Fact]
+    public void Receive_callback_only_enqueues_and_never_drains()
+    {
+        var drain = new RecordingDrainSteps();
+        var actor = TestActorFactory.Create(drain: drain);
+        var router = new SessionReceiveRouter(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+
+        router.OnReceived(actor, TransportReceiveResult.Ok(ChannelKind.Commands, new byte[] { 1, 2 }));
+        Assert.Equal(1, actor.InboxCount);
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        Assert.Equal(2, actor.InboxCount);
+        Assert.Empty(drain.Steps);
+    }
+
+    [Fact]
+    public void Full_inbox_requests_a_non_blocking_abort_instead_of_draining_inline()
+    {
+        var drain = new RecordingDrainSteps();
+        var actor = TestActorFactory.Create(drain: drain, capacity: 1);
+
+        Assert.True(actor.TryEnqueue(new SessionMessage.TransportAccepted()));
+        var router = new SessionReceiveRouter(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+
+        router.OnReceived(actor, TransportReceiveResult.Ok(ChannelKind.Commands, new byte[] { 1 }));
+
+        Assert.Equal(SessionCloseReason.InternalError, actor.AbortReason);
+        Assert.Empty(drain.Steps);
+        Assert.Equal(1, actor.InboxCount);
+    }
+
+    [Fact]
+    public async Task Projecting_simulation_state_updates_the_snapshot_the_drain_enqueues()
+    {
+        var drain = new RecordingDrainSteps();
+        var actor = TestActorFactory.Create(drain: drain);
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationStarted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(Guid.CreateVersion7()));
+        actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
+
+        var projected = spawn.State with { Level = 9, Tile = new CryBits.Core.Math.TilePosition(9, 10) };
+        Assert.True(await actor.ProjectCharacterStateAsync(projected, TestContext.Current.CancellationToken));
+
+        actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(drain.Enqueued);
+        Assert.Equal(9, drain.Enqueued!.State.Level);
+        Assert.Equal(new CryBits.Core.Math.TilePosition(9, 10), drain.Enqueued.State.Tile);
     }
 
     private static async Task ActivateAsync(SessionActor actor)

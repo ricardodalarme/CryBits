@@ -123,6 +123,21 @@ public sealed class SessionStateMachine
     /// <returns><see langword="true"/> when the state has a deadline that has passed.</returns>
     public bool IsExpired(long now) => HasDeadline && now >= Deadline;
 
+    /// <summary>Refreshes the idle deadline after valid activity.</summary>
+    /// <param name="now">The current monotonic time in milliseconds.</param>
+    /// <remarks>
+    /// Only <see cref="SessionState.Active"/> has an idle deadline. A command or acknowledgement from a
+    /// live peer pushes it forward, so an active session is never closed for inactivity while it is
+    /// still sending valid input.
+    /// </remarks>
+    public void Touch(long now)
+    {
+        if (State == SessionState.Active)
+        {
+            Deadline = ComputeDeadline(_timeouts.ActiveIdleMilliseconds, now);
+        }
+    }
+
     private int TimeoutFor(SessionState state) =>
         state switch
         {

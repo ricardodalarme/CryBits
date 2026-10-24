@@ -58,6 +58,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         ValidateQuic(failures, options.Quic);
         ValidatePersistence(failures, options.Persistence);
         ValidateTimeouts(failures, options.SessionTimeouts);
+        ValidatePasswordHashing(failures, options.PasswordHashing);
 
         return failures.Count == 0
             ? ValidateOptionsResult.Success
@@ -155,6 +156,36 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (value < 0)
         {
             failures.Add($"{name} must not be negative.");
+        }
+    }
+
+    private static void ValidatePasswordHashing(List<string> failures, PasswordHashingOptions hashing)
+    {
+        ArgumentNullException.ThrowIfNull(hashing);
+
+        if (hashing.MemorySizeKb < 8)
+        {
+            failures.Add($"{nameof(PasswordHashingOptions.MemorySizeKb)} must be at least 8.");
+        }
+
+        if (hashing.Iterations < 1)
+        {
+            failures.Add($"{nameof(PasswordHashingOptions.Iterations)} must be at least 1.");
+        }
+
+        if (hashing.Parallelism < 1)
+        {
+            failures.Add($"{nameof(PasswordHashingOptions.Parallelism)} must be at least 1.");
+        }
+
+        if (hashing.HashLength is < 16 or > 512)
+        {
+            failures.Add($"{nameof(PasswordHashingOptions.HashLength)} must be between 16 and 512.");
+        }
+
+        if (hashing.MaxConcurrentHashes < 1)
+        {
+            failures.Add($"{nameof(PasswordHashingOptions.MaxConcurrentHashes)} must be at least 1.");
         }
     }
 }

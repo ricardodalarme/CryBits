@@ -61,6 +61,9 @@ public sealed record ServerOptions
     /// <summary>The session lifecycle timeouts.</summary>
     public SessionTimeoutOptions SessionTimeouts { get; init; } = new();
 
+    /// <summary>The password-hashing cost and concurrency settings.</summary>
+    public PasswordHashingOptions PasswordHashing { get; init; } = new();
+
     /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
     /// <returns>The tick rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>

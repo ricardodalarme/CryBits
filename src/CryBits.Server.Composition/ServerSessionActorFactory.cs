@@ -17,6 +17,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
 {
     private readonly IServerClock _clock;
     private readonly ISessionDrainSteps _drainSteps;
+    private readonly ISessionCommandSink _commands;
     private readonly World.IWorldEntryGate _entryGate;
     private readonly Options.ServerOptions _options;
     private readonly ILoggerFactory _loggerFactory;
@@ -25,6 +26,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <summary>Creates the factory.</summary>
     /// <param name="clock">The monotonic clock.</param>
     /// <param name="drainSteps">The ordered drain sequence.</param>
+    /// <param name="commands">The command-ingress sink W7-D consumes.</param>
     /// <param name="entryGate">The entry gate.</param>
     /// <param name="options">The server options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
@@ -33,6 +35,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     public ServerSessionActorFactory(
         IServerClock clock,
         ISessionDrainSteps drainSteps,
+        ISessionCommandSink commands,
         World.IWorldEntryGate entryGate,
         IOptions<Options.ServerOptions> options,
         ILoggerFactory loggerFactory,
@@ -40,6 +43,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
+        _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
@@ -54,12 +58,14 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         var actor = new SessionActor(
             channel.Id,
             _clock,
-            new SessionChannelTransport(channel),
+            new SessionFrames(new SessionChannelTransport(channel)),
             _drainSteps,
+            _commands,
             _entryGate,
             _options.SessionTimeouts,
             _options.SessionInboxCapacity,
-            _loggerFactory.CreateLogger<SessionActor>());
+            _loggerFactory.CreateLogger<SessionActor>(),
+            _metrics);
 
         _metrics.SessionAccepted();
         actor.Disconnected += OnDisconnected;

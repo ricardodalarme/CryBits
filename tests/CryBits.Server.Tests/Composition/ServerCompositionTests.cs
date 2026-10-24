@@ -1,3 +1,4 @@
+using CryBits.Net.Abstractions;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
@@ -33,6 +34,8 @@ public sealed class ServerCompositionTests
         Assert.NotNull(provider.GetRequiredService<IAuthenticationService>());
         Assert.NotNull(provider.GetRequiredService<ICharacterService>());
         Assert.NotNull(provider.GetRequiredService<IAdminService>());
+        Assert.NotNull(provider.GetRequiredService<ISessionCommandSink>());
+        Assert.NotNull(provider.GetRequiredService<IServerClock>());
         Assert.InRange(provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions, 1, int.MaxValue);
         Assert.Null(provider.GetRequiredService<ServerRuntime>().ContentAgent);
     }
@@ -82,7 +85,7 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            new FakeServiceProvider(),
+            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -106,7 +109,7 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            new FakeServiceProvider(),
+            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -123,4 +126,167 @@ public sealed class ServerRuntimeShutdownTests
         ConnectionString = "Data Source=:memory:",
         Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
     };
+}
+
+/// <summary>Verifies host health, metrics, content-agent registration, and startup cleanup.</summary>
+public sealed class ServerHostTests
+{
+    [Fact]
+    public async Task Registered_content_agent_is_resolved_and_started()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    [$"{ServerOptions.SectionName}:ConnectionString"] = "Data Source=:memory:",
+                    [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
+                })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<CryBits.Server.Composition.IServerTransportFactory>(new FakeTransportFactory());
+        services.AddSingleton<ISessionManager>(new FakeSessionManager());
+        services.AddSingleton<IWorldRuntime>(new RecordingWorldRuntime());
+        services.AddSingleton<ISnapshotService>(new RecordingSnapshotService());
+        services.AddSingleton<ICharacterPersistenceWorker>(new RecordingPersistenceWorker());
+        services.AddCryBitsServer(configuration);
+        services.AddContentAgent<FakeContentAgent>();
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(CryBits.Server.Content.IContentAgent));
+        await using var provider = services.BuildServiceProvider();
+        Assert.NotEmpty(provider.GetServices<CryBits.Server.Content.IContentAgent>());
+
+        var runtime = provider.GetRequiredService<ServerRuntime>();
+        var agent = Assert.IsType<FakeContentAgent>(runtime.ContentAgent);
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["start"], agent.Calls);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["start", "stop"], agent.Calls);
+    }
+
+    [Fact]
+    public async Task Failed_flush_marks_the_runtime_unhealthy_and_counts_the_failure()
+    {
+        var persistence = new RecordingPersistenceWorker { FlushResult = false };
+        var metrics = new CryBits.Server.Observability.ServerMetrics();
+        var runtime = new ServerRuntime(
+            new FakeTransportFactory(),
+            new FakeSessionManager(),
+            new RecordingWorldRuntime(),
+            new RecordingSnapshotService(),
+            persistence,
+            new FakeAdminService(),
+            metrics,
+            Array.Empty<CryBits.Server.Content.IContentAgent>(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance);
+
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        var status = runtime.Status;
+        Assert.False(status.IsRunning);
+        Assert.Equal(1, status.PersistenceFailures);
+        Assert.Equal(1, status.FailedCharacters);
+        Assert.Equal(1, metrics.PersistenceFailureCount);
+    }
+
+    [Fact]
+    public async Task Startup_bind_failure_stops_the_content_agent_and_cancels_the_worker()
+    {
+        var agent = new FakeContentAgent();
+        var runtime = new ServerRuntime(
+            new ThrowingTransportFactory(),
+            new FakeSessionManager(),
+            new RecordingWorldRuntime(),
+            new RecordingSnapshotService(),
+            new RecordingPersistenceWorker(),
+            new FakeAdminService(),
+            new CryBits.Server.Observability.ServerMetrics(),
+            [agent],
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance);
+
+        await Assert.ThrowsAsync<TransportException>(
+            () => runtime.StartAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(["start", "stop"], agent.Calls);
+        Assert.False(runtime.Status.IsRunning);
+        await runtime.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Explicit_migration_makes_the_schema_verifiable()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "crybits-w7a-" + Guid.CreateVersion7().ToString("N") + ".db");
+        var options = new ServerOptions
+        {
+            ConnectionString = "Data Source=" + path,
+            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+        };
+
+        try
+        {
+            await PersistenceBootstrapper.ApplyMigrationsAsync(options, TestContext.Current.CancellationToken);
+            var verified = await PersistenceBootstrapper.VerifyAsync(options, TestContext.Current.CancellationToken);
+
+            Assert.True(verified.IsSuccess, verified.IsFailure ? verified.Error.Code : string.Empty);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Health_policy_reports_unhealthy_when_not_accepting()
+    {
+        var status = new ServerRuntimeStatus(
+            IsRunning: true,
+            IsStopping: false,
+            ActiveSessions: 0,
+            ContentReady: true,
+            SavedCharacters: 0,
+            FailedCharacters: 0,
+            ProtocolErrors: 0,
+            PersistenceFailures: 0,
+            Accepting: false);
+
+        var verdict = ServerHealthPolicy.Evaluate(status);
+
+        Assert.Equal(ServerHealth.Unhealthy, verdict.Status);
+    }
+
+    [Fact]
+    public void Metrics_text_exposes_protocol_and_persistence_counters()
+    {
+        var status = new ServerRuntimeStatus(
+            IsRunning: true,
+            IsStopping: false,
+            ActiveSessions: 3,
+            ContentReady: true,
+            SavedCharacters: 4,
+            FailedCharacters: 1,
+            ProtocolErrors: 2,
+            PersistenceFailures: 5,
+            Accepting: true);
+
+        var text = ServerMetricsText.Render(status);
+
+        Assert.Contains("crybits_server_sessions_active 3", text, StringComparison.Ordinal);
+        Assert.Contains("crybits_server_protocol_errors 2", text, StringComparison.Ordinal);
+        Assert.Contains("crybits_server_persistence_failures 5", text, StringComparison.Ordinal);
+    }
+
+    private static ServerOptions ValidOptions() => new()
+    {
+        ConnectionString = "Data Source=:memory:",
+        Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+    };
+}
+
+internal sealed class ThrowingTransportFactory : CryBits.Server.Composition.IServerTransportFactory
+{
+    public ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken) =>
+        throw TransportException.Closed(TransportCloseReason.Normal);
 }

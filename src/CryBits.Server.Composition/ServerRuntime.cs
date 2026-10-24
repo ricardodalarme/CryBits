@@ -22,13 +22,19 @@ namespace CryBits.Server.Composition;
 /// <param name="ContentReady">Whether live content is published.</param>
 /// <param name="SavedCharacters">The number of character snapshots written.</param>
 /// <param name="FailedCharacters">The number of character snapshots that failed to write.</param>
+/// <param name="ProtocolErrors">The number of protocol errors emitted since startup.</param>
+/// <param name="PersistenceFailures">The number of persistence failures recorded since startup.</param>
+/// <param name="Accepting">Whether the accept loop is still admitting sessions.</param>
 public sealed record ServerRuntimeStatus(
     bool IsRunning,
     bool IsStopping,
     int ActiveSessions,
     bool ContentReady,
     int SavedCharacters,
-    int FailedCharacters);
+    int FailedCharacters,
+    long ProtocolErrors,
+    long PersistenceFailures,
+    bool Accepting);
 
 /// <summary>
 /// The composed server graph and its ordered lifecycle.
@@ -54,7 +60,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ICharacterPersistenceWorker _persistence;
     private readonly IAdminService _admin;
     private readonly ServerMetrics _metrics;
-    private readonly IServiceProvider _services;
+    private readonly IReadOnlyList<IContentAgent> _contentAgents;
     private readonly ILogger<ServerRuntime> _logger;
     private readonly ServerOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -67,6 +73,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private Task? _workerLoop;
     private bool _started;
     private bool _stopping;
+    private bool _persistenceFailed;
 
     /// <summary>Creates the runtime.</summary>
     /// <param name="transportFactory">The inbound transport factory.</param>
@@ -76,7 +83,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="persistence">The character persistence worker.</param>
     /// <param name="admin">The admin command service.</param>
     /// <param name="metrics">The server metrics.</param>
-    /// <param name="services">The service provider used to resolve the optional content agent.</param>
+    /// <param name="contentAgents">The registered content agents; empty until W7-G registers one.</param>
     /// <param name="options">The server options.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
@@ -89,7 +96,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ICharacterPersistenceWorker persistence,
         IAdminService admin,
         ServerMetrics metrics,
-        IServiceProvider services,
+        IEnumerable<IContentAgent> contentAgents,
         IOptions<ServerOptions> options,
         ILogger<ServerRuntime> logger,
         TimeProvider? timeProvider = null)
@@ -101,7 +108,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
-        _services = services ?? throw new ArgumentNullException(nameof(services));
+        _contentAgents = (contentAgents ?? throw new ArgumentNullException(nameof(contentAgents))).ToArray();
+        _contentAgent = _contentAgents.FirstOrDefault();
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -115,12 +123,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
     /// <summary>A point-in-time status view.</summary>
     public ServerRuntimeStatus Status => new(
-        _started && !_stopping,
+        _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed,
         _stopping,
         _sessions.Count,
         _world.IsContentReady,
         _persistence.SavedCount,
-        _persistence.FailedCount);
+        _persistence.FailedCount,
+        _metrics.ProtocolErrorCount,
+        _metrics.PersistenceFailureCount,
+        _started && !_stopping && !_sessions.HasFaulted);
 
     /// <summary>Starts the content agent, persistence worker, transport, and accept loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
@@ -132,10 +143,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
             return;
         }
 
-        _contentAgent = _services.GetService(typeof(IContentAgent)) as IContentAgent;
         if (_contentAgent is not null)
         {
             await _contentAgent.StartAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else if (!string.IsNullOrWhiteSpace(_options.ContentServiceEndpoint))
+        {
+            // W7-G registers the gRPC agent. Until then an endpoint alone must not read as ready.
+            _logger.LogWarning(
+                "ContentServiceEndpoint is configured but no IContentAgent is registered; zone entry will stay closed until W7-G.");
         }
 
         _workerLifetime = new CancellationTokenSource();
@@ -148,6 +164,11 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         catch
         {
             _workerLifetime.Cancel();
+            await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
+            _workerLoop = null;
+            _workerLifetime.Dispose();
+            _workerLifetime = null;
+
             if (_contentAgent is not null)
             {
                 await _contentAgent.StopAsync(CancellationToken.None).ConfigureAwait(false);
@@ -205,35 +226,30 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
         await RunStepAsync(
                 "flush persistence",
-                () => _persistence.FlushAsync(timeout, cancellationToken),
+                async () =>
+                {
+                    var flushed = await _persistence
+                        .FlushAsync(timeout, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (!flushed)
+                    {
+                        _persistenceFailed = true;
+                        _metrics.PersistenceFailure();
+                        _logger.LogError(
+                            "The persistence worker did not flush every character snapshot within {Timeout}; the server shutdown is unhealthy.",
+                            timeout);
+                    }
+                },
                 cancellationToken)
             .ConfigureAwait(false);
 
         _workerLifetime?.Cancel();
-        if (_workerLoop is not null)
-        {
-            try
-            {
-                await _workerLoop.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Cancellation is the requested stop.
-            }
-        }
+        await ObserveBackgroundTaskAsync(_workerLoop, "persistence worker").ConfigureAwait(false);
+        _workerLoop = null;
 
         _lifetime?.Cancel();
-        if (_acceptLoop is not null)
-        {
-            try
-            {
-                await _acceptLoop.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Cancellation is the requested stop.
-            }
-        }
+        await ObserveBackgroundTaskAsync(_acceptLoop, "session accept").ConfigureAwait(false);
+        _acceptLoop = null;
 
         _stopping = false;
     }
@@ -260,6 +276,27 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _logger.LogError(exception, "Shutdown step {ShutdownStep} failed.", name);
+        }
+    }
+
+    private async Task ObserveBackgroundTaskAsync(Task? task, string name)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is the requested stop.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(exception, "The {BackgroundTask} faulted during shutdown.", name);
         }
     }
 }

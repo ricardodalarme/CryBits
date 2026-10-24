@@ -17,14 +17,25 @@ namespace CryBits.Server.Auth;
 /// <param name="Iterations">Number of passes.</param>
 /// <param name="Parallelism">Number of lanes.</param>
 /// <param name="HashLength">Derived key length in bytes.</param>
+/// <param name="MaxConcurrentHashes">The maximum number of simultaneous derivations in this process.</param>
 public readonly record struct Argon2Parameters(
     int MemorySizeKb = 65_536,
     int Iterations = 3,
     int Parallelism = 4,
-    int HashLength = 32)
+    int HashLength = 32,
+    int MaxConcurrentHashes = 4)
 {
     /// <summary>The minimum accepted salt length, in bytes.</summary>
     public const int MinSaltLength = 16;
+
+    /// <summary>The largest memory cost a stored PHC string may request, in kibibytes (256 MiB).</summary>
+    public const int MaxDecodedMemorySizeKb = 262_144;
+
+    /// <summary>The largest iteration count a stored PHC string may request.</summary>
+    public const int MaxDecodedIterations = 64;
+
+    /// <summary>The largest parallelism a stored PHC string may request.</summary>
+    public const int MaxDecodedParallelism = 64;
 
     /// <summary>The production defaults.</summary>
     public static Argon2Parameters Default => new(65_536, 3, 4, 32);
@@ -38,6 +49,7 @@ public readonly record struct Argon2Parameters(
         ArgumentOutOfRangeException.ThrowIfLessThan(Parallelism, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(HashLength, 16);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(HashLength, 512);
+        ArgumentOutOfRangeException.ThrowIfLessThan(MaxConcurrentHashes, 1);
     }
 }
 
@@ -80,6 +92,14 @@ public interface IPasswordHasher
     /// <param name="password">The candidate password.</param>
     /// <returns>The verdict and whether the stored hash should be replaced.</returns>
     PasswordVerificationResult Verify(string encodedHash, string password);
+
+    /// <summary>Performs a derivation with no observable outcome.</summary>
+    /// <param name="password">The candidate password.</param>
+    /// <remarks>
+    /// An unknown account performs this work so a failed lookup costs the same as a wrong password, and
+    /// account existence is not distinguishable by timing.
+    /// </remarks>
+    void VerifyDummy(string password);
 }
 
 /// <summary>
@@ -97,6 +117,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     private const string VersionLabel = "v=19";
 
     private readonly Argon2Parameters _parameters;
+    private readonly SemaphoreSlim _concurrency;
 
     /// <summary>Creates the hasher.</summary>
     /// <param name="parameters">The cost parameters, or <see langword="null"/> for the defaults.</param>
@@ -104,6 +125,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     {
         _parameters = parameters ?? Argon2Parameters.Default;
         _parameters.Validate();
+        _concurrency = new SemaphoreSlim(_parameters.MaxConcurrentHashes, _parameters.MaxConcurrentHashes);
     }
 
     /// <inheritdoc />
@@ -116,7 +138,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
 
         var salt = new byte[Argon2Parameters.MinSaltLength];
         RandomNumberGenerator.Fill(salt);
-        var hash = Derive(password, salt, _parameters);
+        var hash = DeriveBounded(password, salt, _parameters);
         return Encode(_parameters, salt, hash);
     }
 
@@ -136,7 +158,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
         byte[] candidate;
         try
         {
-            candidate = Derive(password, salt, stored);
+            candidate = DeriveBounded(password, salt, stored);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
@@ -156,6 +178,32 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
         return outdated
             ? PasswordVerificationResult.SuccessNeedsRehash
             : PasswordVerificationResult.Success;
+    }
+
+    /// <inheritdoc />
+    public void VerifyDummy(string password)
+    {
+        if (string.IsNullOrEmpty(password))
+        {
+            return;
+        }
+
+        var salt = new byte[Argon2Parameters.MinSaltLength];
+        RandomNumberGenerator.Fill(salt);
+        _ = DeriveBounded(password, salt, _parameters);
+    }
+
+    private byte[] DeriveBounded(string password, byte[] salt, Argon2Parameters parameters)
+    {
+        _concurrency.Wait();
+        try
+        {
+            return Derive(password, salt, parameters);
+        }
+        finally
+        {
+            _concurrency.Release();
+        }
     }
 
     private static byte[] Derive(string password, byte[] salt, Argon2Parameters parameters)
@@ -216,8 +264,11 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
         return salt.Length >= Argon2Parameters.MinSaltLength
             && hash.Length >= 16
             && memory >= 8
+            && memory <= Argon2Parameters.MaxDecodedMemorySizeKb
             && iterations >= 1
-            && parallelism >= 1;
+            && iterations <= Argon2Parameters.MaxDecodedIterations
+            && parallelism >= 1
+            && parallelism <= Argon2Parameters.MaxDecodedParallelism;
     }
 
     private static bool TryParseCost(string value, string prefix, out int parsed)

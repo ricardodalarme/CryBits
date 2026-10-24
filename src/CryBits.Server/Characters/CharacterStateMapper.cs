@@ -74,6 +74,44 @@ public static class CharacterStateMapper
         return new CharacterSnapshot(spawn);
     }
 
+    /// <summary>
+    /// Projects a simulated state document onto an existing runtime snapshot.
+    /// </summary>
+    /// <param name="snapshot">The snapshot the session loaded.</param>
+    /// <param name="state">The latest simulated state.</param>
+    /// <returns>A snapshot whose durable record carries <paramref name="state"/>.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="state"/> fails validation.</exception>
+    /// <remarks>
+    /// This is the only projection path from simulation state to the drain snapshot. The record identity,
+    /// optimistic version, and content revision are preserved; only the mutable document changes.
+    /// </remarks>
+    public static CharacterSnapshot ToSnapshot(CharacterSnapshot snapshot, CharacterState state)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(state);
+
+        var validation = Validate(state);
+        if (validation.IsFailure)
+        {
+            throw new ArgumentException(
+                "The projected character state is invalid: " + validation.Error.Code,
+                nameof(state));
+        }
+
+        return snapshot with
+        {
+            Spawn = snapshot.Spawn with
+            {
+                Record = snapshot.Record.WithState(
+                    state,
+                    snapshot.Record.ContentRevision,
+                    snapshot.Record.UpdatedAt,
+                    state.LastSeenAt),
+            },
+        };
+    }
+
     /// <summary>Returns the durable state behind a spawn request.</summary>
     /// <param name="spawn">The spawn request.</param>
     /// <returns>The durable state document.</returns>
@@ -123,6 +161,8 @@ public static class CharacterStateMapper
 
         if (record.StateSchemaVersion != CharacterState.CurrentSchemaVersion)
         {
+            // Deliberate policy: an older or newer document schema is rejected, never migrated on read.
+            // Silent migration hides a lost field; the persistence layer owns schema upgrades.
             return Result.Fail(
                 CharacterErrors.MissingStateError(nameof(CharacterRecord.StateSchemaVersion)));
         }

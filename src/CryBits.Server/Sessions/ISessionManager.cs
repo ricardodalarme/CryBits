@@ -39,11 +39,29 @@ public interface ISessionManager
     /// <summary>A snapshot of the accepted sessions.</summary>
     IReadOnlyCollection<SessionActor> Sessions { get; }
 
+    /// <summary>Returns whether the accept loop ended because of a fault.</summary>
+    /// <remarks>
+    /// A faulted accept loop must read as unhealthy: the server is still running but can no longer admit
+    /// a peer.
+    /// </remarks>
+    bool HasFaulted { get; }
+
+    /// <summary>Looks up a live session.</summary>
+    /// <param name="id">The session identity.</param>
+    /// <param name="actor">The session when it is still accepted.</param>
+    /// <returns><see langword="true"/> when the session is live.</returns>
+    bool TryGet(SessionId id, out SessionActor actor);
+
     /// <summary>Accepts sessions until the token is cancelled.</summary>
     /// <param name="listener">The transport listener.</param>
     /// <param name="cancellationToken">Stops the accept loop.</param>
     /// <returns>A task that completes when the accept loop exits.</returns>
     Task RunAsync(ITransportListener listener, CancellationToken cancellationToken);
+
+    /// <summary>Polls every session's lifecycle deadline against the server clock.</summary>
+    /// <param name="cancellationToken">Cancels the poll.</param>
+    /// <returns>A task that completes when every session was polled.</returns>
+    ValueTask PollTimeoutsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Stops accepting new sessions.</summary>
     /// <returns>A task that completes when the accept loop has stopped.</returns>

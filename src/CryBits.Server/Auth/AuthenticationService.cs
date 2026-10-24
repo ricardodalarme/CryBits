@@ -122,21 +122,29 @@ public sealed class AuthenticationService : IAuthenticationService
 
         if (found.IsFailure)
         {
-            return found.Error.Code == PersistenceErrors.NotFound
-                ? Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError())
-                : Result<AuthenticatedAccount>.Fail(AuthenticationErrors.PersistenceFailedError(found.Error));
+            if (found.Error.Code == PersistenceErrors.NotFound)
+            {
+                // Perform the same work as a real verification so account existence is not observable
+                // from response timing.
+                _passwordHasher.VerifyDummy(password);
+                return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
+            }
+
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.PersistenceFailedError(found.Error));
         }
 
         var account = found.Value;
-        if (!AccountStatusPolicy.IsActive(account.Status))
-        {
-            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountDisabledError());
-        }
-
         var verdict = _passwordHasher.Verify(account.PasswordHash, password);
         if (!verdict.Succeeded)
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
+        }
+
+        // Status is only surfaced after the password is proven. A disabled account therefore cannot be
+        // distinguished from a wrong password by a caller that does not know the credentials.
+        if (!AccountStatusPolicy.IsActive(account.Status))
+        {
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountDisabledError());
         }
 
         if (!verdict.NeedsRehash)

@@ -1,12 +1,11 @@
-using System.Buffers;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Errors;
 using CryBits.Server.Characters;
+using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
 
 namespace CryBits.Server.Sessions;
 
@@ -30,14 +29,18 @@ public enum SessionProcessResult
 /// </summary>
 /// <remarks>
 /// <para>
-/// The actor is the only writer of its state. Transport callbacks enqueue immutable messages; they never
-/// mutate the world, the database, or the content catalog. The actor processes messages one at a time,
-/// and every await after the state transition is off the simulation tick.
+/// The actor is the only writer of its state. Transport callbacks enqueue immutable messages through
+/// <see cref="TryEnqueue"/>; they never mutate the world, the database, or the content catalog.
 /// </para>
 /// <para>
-/// A peer protocol error is terminal and is never answered. A local violation sends exactly one
-/// <c>ProtocolError</c> and closes once. <see cref="Disconnected"/> fires exactly once for every session,
-/// including an explicit client disconnect and a drain triggered by shutdown.
+/// One owner gate serializes processing and draining. When a drain starts, the inbox is completed,
+/// pending messages are discarded, every drain step runs exactly once, the transport closes once, and
+/// <see cref="Disconnected"/> fires once. A queued command can therefore never be applied after the
+/// character snapshot is flushed.
+/// </para>
+/// <para>
+/// A peer protocol error is terminal and is never answered. A local violation sends exactly one framed
+/// <c>ProtocolError</c> and closes once.
 /// </para>
 /// <para>
 /// Timeouts read <see cref="IServerClock"/> only. There is no wall clock in the state machine, so a test
@@ -47,13 +50,16 @@ public enum SessionProcessResult
 public sealed class SessionActor : IAsyncDisposable
 {
     private readonly IServerClock _clock;
-    private readonly ISessionTransport _transport;
+    private readonly ISessionFrames _frames;
     private readonly ISessionDrainSteps _drainSteps;
+    private readonly ISessionCommandSink _commands;
     private readonly IWorldEntryGate _entryGate;
     private readonly ILogger<SessionActor> _logger;
+    private readonly ServerMetrics? _metrics;
     private readonly SessionInbox _inbox;
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
+    private readonly SemaphoreSlim _readGate = new(1, 1);
     private readonly object _drainSync = new();
     private readonly ObserverState _observer = new();
 
@@ -61,6 +67,12 @@ public sealed class SessionActor : IAsyncDisposable
     private int _disconnected;
     private int _transportClosed;
     private int _protocolErrorSent;
+    private int _authRefusalSent;
+    private int _clientHelloReceived;
+    private int _pendingDrain;
+    private int _abortReason;
+    private int _drainRan;
+    private uint _commandSequence;
     private Guid _accountId;
     private Guid _characterId;
     private CharacterSnapshot? _character;
@@ -69,23 +81,27 @@ public sealed class SessionActor : IAsyncDisposable
     /// <summary>Creates a session actor.</summary>
     /// <param name="id">The transport session identity.</param>
     /// <param name="clock">The monotonic server clock.</param>
-    /// <param name="transport">The outbound transport seam.</param>
+    /// <param name="frames">The framed outbound seam.</param>
     /// <param name="drainSteps">The ordered drain sequence.</param>
+    /// <param name="commands">The command-ingress sink.</param>
     /// <param name="entryGate">The content and baseline entry gate.</param>
     /// <param name="timeouts">The lifecycle timeouts.</param>
     /// <param name="inboxCapacity">The bounded inbox capacity.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     public SessionActor(
         SessionId id,
         IServerClock clock,
-        ISessionTransport transport,
+        ISessionFrames frames,
         ISessionDrainSteps drainSteps,
+        ISessionCommandSink commands,
         IWorldEntryGate entryGate,
         SessionTimeoutOptions timeouts,
         int inboxCapacity,
-        ILogger<SessionActor>? logger = null)
+        ILogger<SessionActor>? logger = null,
+        ServerMetrics? metrics = null)
     {
         if (id.IsEmpty)
         {
@@ -94,10 +110,12 @@ public sealed class SessionActor : IAsyncDisposable
 
         Id = id;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+        _frames = frames ?? throw new ArgumentNullException(nameof(frames));
         _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
+        _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _logger = logger ?? NullLogger<SessionActor>.Instance;
+        _metrics = metrics;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
     }
@@ -118,7 +136,7 @@ public sealed class SessionActor : IAsyncDisposable
     public Guid CharacterId => _characterId;
 
     /// <summary>The loaded character snapshot, or <see langword="null"/> before load.</summary>
-    public CharacterSnapshot? Character => _character;
+    public CharacterSnapshot? Character => Volatile.Read(ref _character);
 
     /// <summary>The reason the session closed, or <see cref="SessionCloseReason.None"/>.</summary>
     public SessionCloseReason CloseReason => _closeReason;
@@ -128,6 +146,9 @@ public sealed class SessionActor : IAsyncDisposable
 
     /// <summary>The number of messages waiting in the bounded inbox.</summary>
     public int InboxCount => _inbox.Count;
+
+    /// <summary>The reason a non-blocking abort was requested, or <see cref="SessionCloseReason.None"/>.</summary>
+    public SessionCloseReason AbortReason => (SessionCloseReason)Volatile.Read(ref _abortReason);
 
     /// <summary>Fires exactly once when the session is finished, drain included.</summary>
     public event Action<SessionActor, SessionCloseReason>? Disconnected;
@@ -139,26 +160,96 @@ public sealed class SessionActor : IAsyncDisposable
     public bool TryEnqueue(SessionMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return State != SessionState.Closed && _inbox.TryEnqueue(message);
+        return State != SessionState.Closed
+            && Volatile.Read(ref _abortReason) == (int)SessionCloseReason.None
+            && _inbox.TryEnqueue(message);
+    }
+
+    /// <summary>
+    /// Requests a non-blocking abort from a transport callback.
+    /// </summary>
+    /// <param name="reason">Why the session must stop.</param>
+    /// <remarks>
+    /// The callback only records the reason and completes the inbox; the drain runs on the actor owner
+    /// loop. This is the overload path, so it must never await persistence or party work.
+    /// </remarks>
+    public void RequestAbort(SessionCloseReason reason)
+    {
+        if (reason == SessionCloseReason.None)
+        {
+            return;
+        }
+
+        Interlocked.CompareExchange(ref _abortReason, (int)reason, (int)SessionCloseReason.None);
+        _inbox.Complete();
     }
 
     /// <summary>Attaches the loaded character to the session.</summary>
     /// <param name="spawn">The validated spawn request.</param>
-    /// <returns><see langword="false"/> when a character is already attached.</returns>
+    /// <param name="cancellationToken">Cancels the wait for the actor gate.</param>
+    /// <returns><see langword="false"/> when a character is already attached, the state is wrong, or the
+    /// session is draining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
-    public bool AttachCharacter(CharacterSpawnRequest spawn)
+    public async ValueTask<bool> AttachCharacterAsync(
+        CharacterSpawnRequest spawn,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(spawn);
 
-        if (_character is not null)
+        await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return false;
-        }
+            if (State is not (SessionState.LoadingContent or SessionState.EnteringZone)
+                || Volatile.Read(ref _drainRan) != 0
+                || _character is not null)
+            {
+                return false;
+            }
 
-        _characterId = spawn.CharacterId;
-        _character = CharacterStateMapper.ToSnapshot(spawn);
-        _observer.EnterZone(spawn.State.Zone);
-        return true;
+            _characterId = spawn.CharacterId;
+            Volatile.Write(ref _character, CharacterStateMapper.ToSnapshot(spawn));
+            _observer.EnterZone(spawn.State.Zone);
+            return true;
+        }
+        finally
+        {
+            _processGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Projects the latest simulated character state onto the snapshot the drain will persist.
+    /// </summary>
+    /// <param name="state">The state read from the simulation after a tick.</param>
+    /// <param name="cancellationToken">Cancels the wait for the actor gate.</param>
+    /// <returns><see langword="false"/> when no character is attached or the session is draining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// W7-D calls this after applying simulation results. The drain persists whatever the last projection
+    /// wrote, so position, vitals, and inventory are the state the player left, not selection-time state.
+    /// </remarks>
+    public async ValueTask<bool> ProjectCharacterStateAsync(
+        CryBits.Persistence.Models.CharacterState state,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var current = _character;
+            if (current is null || State == SessionState.Closed || Volatile.Read(ref _drainRan) != 0)
+            {
+                return false;
+            }
+
+            Volatile.Write(ref _character, CharacterStateMapper.ToSnapshot(current, state));
+            return true;
+        }
+        finally
+        {
+            _processGate.Release();
+        }
     }
 
     /// <summary>Processes at most one queued message.</summary>
@@ -166,24 +257,16 @@ public sealed class SessionActor : IAsyncDisposable
     /// <returns>What the processing step did.</returns>
     public async ValueTask<SessionProcessResult> ProcessNextAsync(CancellationToken cancellationToken = default)
     {
-        await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        var message = await ReadMessageAsync(wait: true, cancellationToken).ConfigureAwait(false);
+        if (message is null)
         {
-            var message = await _inbox.ReadAsync(cancellationToken).ConfigureAwait(false);
-            if (message is null)
-            {
-                return SessionProcessResult.Empty;
-            }
+            await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+            return State == SessionState.Closed ? SessionProcessResult.Closed : SessionProcessResult.Empty;
+        }
 
-            await ProcessAsync(message, cancellationToken).ConfigureAwait(false);
-            return State == SessionState.Closed
-                ? SessionProcessResult.Closed
-                : SessionProcessResult.Processed;
-        }
-        finally
-        {
-            _processGate.Release();
-        }
+        var result = await ProcessOneAsync(message, cancellationToken).ConfigureAwait(false);
+        await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+        return State == SessionState.Closed ? SessionProcessResult.Closed : result;
     }
 
     /// <summary>Processes every message already queued.</summary>
@@ -192,21 +275,51 @@ public sealed class SessionActor : IAsyncDisposable
     public async ValueTask<int> ProcessAllAsync(CancellationToken cancellationToken = default)
     {
         var processed = 0;
-        while (_inbox.TryDequeue(out var message) && message is not null)
+        while (true)
         {
+            SessionMessage? message = null;
+            var dequeued = false;
+
             await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                await _readGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    dequeued = _inbox.TryDequeue(out message);
+                }
+                finally
+                {
+                    _readGate.Release();
+                }
+
+                if (!dequeued || message is null)
+                {
+                    break;
+                }
+
+                if (AbortReason != SessionCloseReason.None
+                    || State is SessionState.Draining or SessionState.Closed)
+                {
+                    continue;
+                }
+
                 await ProcessAsync(message, cancellationToken).ConfigureAwait(false);
+                processed++;
             }
             finally
             {
                 _processGate.Release();
             }
 
-            processed++;
+            await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
+            if (State == SessionState.Closed)
+            {
+                return processed;
+            }
         }
 
+        await RunPendingDrainAsync(cancellationToken).ConfigureAwait(false);
         return processed;
     }
 
@@ -220,13 +333,6 @@ public sealed class SessionActor : IAsyncDisposable
             return;
         }
 
-        if (State == SessionState.Draining)
-        {
-            _machine.Apply(SessionTrigger.Close, _clock.NowMilliseconds);
-            await FinishCloseAsync(SessionCloseReason.Timeout, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
         await DrainAsync(SessionCloseReason.Timeout, cancellationToken).ConfigureAwait(false);
     }
 
@@ -236,11 +342,14 @@ public sealed class SessionActor : IAsyncDisposable
     /// <returns>A task that completes when the session is closed.</returns>
     public ValueTask DrainAsync(SessionCloseReason reason, CancellationToken cancellationToken = default)
     {
+        Task drain;
         lock (_drainSync)
         {
-            _drainTask ??= DrainCoreAsync(reason, cancellationToken);
-            return new ValueTask(_drainTask);
+            _drainTask ??= DrainSerializedAsync(reason, cancellationToken);
+            drain = _drainTask;
         }
+
+        return new ValueTask(drain);
     }
 
     /// <summary>Waits for the drain to finish.</summary>
@@ -272,6 +381,47 @@ public sealed class SessionActor : IAsyncDisposable
         }
 
         _processGate.Dispose();
+        _readGate.Dispose();
+    }
+
+    private async ValueTask<SessionMessage?> ReadMessageAsync(bool wait, CancellationToken cancellationToken)
+    {
+        await _readGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (wait)
+            {
+                return await _inbox.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return _inbox.TryDequeue(out var message) ? message : null;
+        }
+        finally
+        {
+            _readGate.Release();
+        }
+    }
+
+    private async ValueTask<SessionProcessResult> ProcessOneAsync(
+        SessionMessage message,
+        CancellationToken cancellationToken)
+    {
+        await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (State is SessionState.Draining or SessionState.Closed
+                || AbortReason != SessionCloseReason.None)
+            {
+                return State == SessionState.Closed ? SessionProcessResult.Closed : SessionProcessResult.Empty;
+            }
+
+            await ProcessAsync(message, cancellationToken).ConfigureAwait(false);
+            return State == SessionState.Closed ? SessionProcessResult.Closed : SessionProcessResult.Processed;
+        }
+        finally
+        {
+            _processGate.Release();
+        }
     }
 
     private async ValueTask ProcessAsync(SessionMessage message, CancellationToken cancellationToken)
@@ -283,6 +433,18 @@ public sealed class SessionActor : IAsyncDisposable
                 break;
 
             case SessionMessage.ClientHelloReceived:
+                if (Interlocked.Exchange(ref _clientHelloReceived, 1) != 0)
+                {
+                    await CloseLocalAsync(
+                            SessionCloseReason.ProtocolViolation,
+                            sendProtocolError: true,
+                            ProtocolErrorCode.InvalidState,
+                            "The client opened the handshake more than once.",
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    break;
+                }
+
                 if (State == SessionState.Connecting)
                 {
                     await ApplyAsync(SessionTrigger.TransportAccepted, cancellationToken).ConfigureAwait(false);
@@ -300,21 +462,7 @@ public sealed class SessionActor : IAsyncDisposable
                 break;
 
             case SessionMessage.AuthenticationFailed:
-                var refusal = _machine.Apply(SessionTrigger.AuthenticationFailed, _clock.NowMilliseconds);
-                if (!refusal.Success)
-                {
-                    await CloseLocalAsync(
-                            SessionCloseReason.ProtocolViolation,
-                            sendProtocolError: true,
-                            refusal.ErrorCode,
-                            refusal.Detail,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-                    break;
-                }
-
-                await FinishCloseAsync(SessionCloseReason.AuthenticationRejected, cancellationToken)
-                    .ConfigureAwait(false);
+                await HandleAuthenticationFailedAsync(cancellationToken).ConfigureAwait(false);
                 break;
 
             case SessionMessage.CharacterSelectionStarted:
@@ -338,25 +486,25 @@ public sealed class SessionActor : IAsyncDisposable
                 await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
                 break;
 
-            case SessionMessage.CommandPayload:
-                await HandleCommandAsync(cancellationToken).ConfigureAwait(false);
+            case SessionMessage.CommandPayload command:
+                await HandleCommandAsync(command, cancellationToken).ConfigureAwait(false);
                 break;
 
             case SessionMessage.PeerProtocolError peer:
                 HandlePeerProtocolError(peer.Error);
-                await DrainAsync(SessionCloseReason.PeerProtocolError, cancellationToken).ConfigureAwait(false);
+                RequestPendingDrain(SessionCloseReason.PeerProtocolError);
                 break;
 
             case SessionMessage.Disconnect disconnect:
-                await DrainAsync(disconnect.Reason, cancellationToken).ConfigureAwait(false);
+                RequestPendingDrain(disconnect.Reason);
                 break;
 
             case SessionMessage.TransportClosed:
-                await DrainAsync(SessionCloseReason.TransportClosed, cancellationToken).ConfigureAwait(false);
+                RequestPendingDrain(SessionCloseReason.TransportClosed);
                 break;
 
             case SessionMessage.BeginDrain drain:
-                await DrainAsync(drain.Reason, cancellationToken).ConfigureAwait(false);
+                RequestPendingDrain(drain.Reason);
                 break;
 
             default:
@@ -369,6 +517,42 @@ public sealed class SessionActor : IAsyncDisposable
                     .ConfigureAwait(false);
                 break;
         }
+    }
+
+    private async ValueTask HandleAuthenticationFailedAsync(CancellationToken cancellationToken)
+    {
+        var refusal = _machine.Apply(SessionTrigger.AuthenticationFailed, _clock.NowMilliseconds);
+        if (!refusal.Success)
+        {
+            await CloseLocalAsync(
+                    SessionCloseReason.ProtocolViolation,
+                    sendProtocolError: true,
+                    refusal.ErrorCode,
+                    refusal.Detail,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _authRefusalSent, 1) == 0)
+        {
+            try
+            {
+                await _frames
+                    .SendAuthResultRefusalAsync((ushort)ProtocolErrorCode.AuthFailed, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _logger.LogDebug(
+                    exception,
+                    "Sending the authentication refusal for session {SessionId} failed.",
+                    Id);
+            }
+        }
+
+        await FinishCloseAsync(SessionCloseReason.AuthenticationRejected, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask HandleZoneReadyAsync(Guid zone, CancellationToken cancellationToken)
@@ -400,30 +584,52 @@ public sealed class SessionActor : IAsyncDisposable
         await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask HandleCommandAsync(CancellationToken cancellationToken)
+    private async ValueTask HandleCommandAsync(
+        SessionMessage.CommandPayload payload,
+        CancellationToken cancellationToken)
     {
-        if (State == SessionState.Active)
+        if (State != SessionState.Active)
         {
-            // Ingress is a local queue, not a world mutation. The ingress package applies the command
-            // at the tick boundary; this actor only records that a command arrived.
+            _logger.LogWarning(
+                "Session {SessionId} sent a command in state {State}; closing as a local invariant failure.",
+                Id,
+                State);
+
+            await CloseLocalAsync(
+                    SessionCloseReason.NotReady,
+                    sendProtocolError: false,
+                    ProtocolErrorCode.InvalidState,
+                    "",
+                    cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
-        _logger.LogWarning(
-            "Session {SessionId} sent a command in state {State}; closing as a local invariant failure.",
-            Id,
-            State);
+        _machine.Touch(_clock.NowMilliseconds);
 
-        await CloseLocalAsync(
-                SessionCloseReason.NotReady,
-                sendProtocolError: false,
-                ProtocolErrorCode.InvalidState,
-                "",
-                cancellationToken)
-            .ConfigureAwait(false);
+        var command = new SessionCommand(
+            Id,
+            payload.Channel,
+            unchecked((uint)Interlocked.Increment(ref _commandSequence) - 1),
+            payload.Payload);
+
+        if (!_commands.TryEnqueue(command))
+        {
+            _logger.LogWarning(
+                "Command ingress refused a command from session {SessionId}; closing as overload.",
+                Id);
+
+            await CloseLocalAsync(
+                    SessionCloseReason.InternalError,
+                    sendProtocolError: false,
+                    ProtocolErrorCode.Internal,
+                    "",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
     }
 
-    private void HandlePeerProtocolError(WireProtocolError message)
+    private void HandlePeerProtocolError(CryBits.Protocol.Messages.ProtocolError message)
     {
         var rejection = ProtocolRejection.FromMessage(message);
         _logger.LogWarning(
@@ -450,6 +656,33 @@ public sealed class SessionActor : IAsyncDisposable
         if (transition.Current == SessionState.Closed)
         {
             await FinishCloseAsync(SessionCloseReason.ProtocolViolation, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private void RequestPendingDrain(SessionCloseReason reason)
+    {
+        if (reason == SessionCloseReason.None)
+        {
+            reason = SessionCloseReason.InternalError;
+        }
+
+        Interlocked.CompareExchange(ref _pendingDrain, (int)reason, (int)SessionCloseReason.None);
+    }
+
+    private async ValueTask RunPendingDrainAsync(CancellationToken cancellationToken)
+    {
+        var pending = (SessionCloseReason)Interlocked.Exchange(
+            ref _pendingDrain,
+            (int)SessionCloseReason.None);
+
+        if (pending == SessionCloseReason.None)
+        {
+            pending = AbortReason;
+        }
+
+        if (pending != SessionCloseReason.None && State != SessionState.Closed)
+        {
+            await DrainAsync(pending, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -484,60 +717,123 @@ public sealed class SessionActor : IAsyncDisposable
             return;
         }
 
+        _metrics?.ProtocolError((ushort)code);
+
         try
         {
-            var writer = new ArrayBufferWriter<byte>(64);
-            new WireProtocolError((ushort)code, detail).WriteTo(writer);
-            await _transport
-                .SendAsync(writer.WrittenMemory, ChannelKind.Control, DeliveryMode.ReliableOrdered, cancellationToken)
-                .ConfigureAwait(false);
+            await _frames.SendProtocolErrorAsync(code, detail, cancellationToken).ConfigureAwait(false);
         }
-        catch (TransportException exception)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             _logger.LogDebug(
-                "Sending the protocol error for session {SessionId} failed with {ErrorCode}.",
-                Id,
-                (int)exception.TransportErrorValue.Code);
+                exception,
+                "Sending the protocol error for session {SessionId} failed.",
+                Id);
         }
     }
 
-    private async Task DrainCoreAsync(SessionCloseReason reason, CancellationToken cancellationToken)
+    private async Task DrainSerializedAsync(SessionCloseReason reason, CancellationToken cancellationToken)
     {
-        if (State == SessionState.Closed)
+        try
         {
-            await FinishCloseAsync(reason, cancellationToken).ConfigureAwait(false);
+            await _processGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // A shutdown deadline may expire before the gate is acquired. The session still has to close.
+            await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
             return;
         }
 
+        try
+        {
+            await DrainCoreLockedAsync(reason, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _processGate.Release();
+        }
+    }
+
+    private async Task DrainCoreLockedAsync(SessionCloseReason reason, CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _drainRan) != 0)
+        {
+            if (State != SessionState.Closed)
+            {
+                await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            return;
+        }
+
+        Volatile.Write(ref _drainRan, 1);
         _inbox.Complete();
-        _machine.Apply(SessionTrigger.BeginDrain, _clock.NowMilliseconds);
+
+        // Discard anything already queued; a drain never applies a command or state trigger. The read gate
+        // is taken after completion so a blocked reader wakes, releases, and the queue can be drained.
+        await _readGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            while (_inbox.TryDequeue(out _))
+            {
+            }
+        }
+        finally
+        {
+            _readGate.Release();
+        }
+
+        if (State != SessionState.Draining)
+        {
+            _machine.Apply(SessionTrigger.BeginDrain, _clock.NowMilliseconds);
+        }
 
         var context = new SessionDrainContext(Id, reason, _accountId, _character, _observer);
+        using var deadline = CreateDrainDeadline(cancellationToken);
 
-        await RunDrainStepAsync(
-                "stop commands",
-                () => _drainSteps.StopCommandsAsync(context, cancellationToken))
-            .ConfigureAwait(false);
-        await RunDrainStepAsync(
-                "flush character",
-                () => _drainSteps.FlushCharacterSnapshotAsync(context, cancellationToken))
-            .ConfigureAwait(false);
-        await RunDrainStepAsync(
-                "release aliases",
-                () => _drainSteps.ReleaseAliasesAsync(context, cancellationToken))
-            .ConfigureAwait(false);
-        await RunDrainStepAsync(
-                "leave party",
-                () => _drainSteps.LeavePartyAsync(context, cancellationToken))
-            .ConfigureAwait(false);
-        await RunDrainStepAsync(
-                "cancel trade",
-                () => _drainSteps.CancelTradeAsync(context, cancellationToken))
-            .ConfigureAwait(false);
+        try
+        {
+            await RunDrainStepAsync(
+                    "stop commands",
+                    () => _drainSteps.StopCommandsAsync(context, deadline.Token))
+                .ConfigureAwait(false);
+            await RunDrainStepAsync(
+                    "enqueue character snapshot",
+                    () => _drainSteps.EnqueueCharacterSnapshotAsync(context, deadline.Token))
+                .ConfigureAwait(false);
+            await RunDrainStepAsync(
+                    "release aliases",
+                    () => _drainSteps.ReleaseAliasesAsync(context, deadline.Token))
+                .ConfigureAwait(false);
+            await RunDrainStepAsync(
+                    "leave party",
+                    () => _drainSteps.LeavePartyAsync(context, deadline.Token))
+                .ConfigureAwait(false);
+            await RunDrainStepAsync(
+                    "cancel trade",
+                    () => _drainSteps.CancelTradeAsync(context, deadline.Token))
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _observer.Release();
+            _machine.Apply(SessionTrigger.DrainCompleted, _clock.NowMilliseconds);
+            await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
 
-        _observer.Release();
-        _machine.Apply(SessionTrigger.DrainCompleted, _clock.NowMilliseconds);
-        await FinishCloseAsync(reason, cancellationToken).ConfigureAwait(false);
+    private CancellationTokenSource CreateDrainDeadline(CancellationToken cancellationToken)
+    {
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (_machine.Deadline == long.MaxValue)
+        {
+            return linked;
+        }
+
+        var remaining = _machine.Deadline - _clock.NowMilliseconds;
+        linked.CancelAfter(remaining <= 0 ? 0 : (int)Math.Min(remaining, int.MaxValue));
+        return linked;
     }
 
     private async ValueTask RunDrainStepAsync(string name, Func<ValueTask> step)
@@ -564,7 +860,7 @@ public sealed class SessionActor : IAsyncDisposable
         {
             try
             {
-                await _transport.CloseAsync(reason, cancellationToken).ConfigureAwait(false);
+                await _frames.CloseAsync(reason, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {

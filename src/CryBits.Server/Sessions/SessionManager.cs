@@ -9,36 +9,57 @@ namespace CryBits.Server.Sessions;
 /// The default session manager.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The accept loop and one receive loop per channel are the only transport callbacks. Both enqueue
-/// immutable messages through <see cref="SessionActor.TryEnqueue"/>; a full inbox closes the session
-/// instead of blocking the transport thread.
+/// immutable messages through <see cref="SessionReceiveRouter"/>; a full inbox requests a non-blocking
+/// abort instead of draining on the transport thread.
+/// </para>
+/// <para>
+/// A supervisor loop polls each session with <see cref="IServerClock"/>, so a lifecycle deadline closes a
+/// stalled session even when the peer sends nothing. Receive and process loops are observed: a fault
+/// aborts and drains the session and removes it from the registry instead of leaking an entry.
+/// </para>
 /// </remarks>
 public sealed class SessionManager : ISessionManager
 {
+    private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromMilliseconds(250);
+
     private readonly ISessionActorFactory _factory;
     private readonly int _maxSessions;
+    private readonly IServerClock _clock;
     private readonly ILogger<SessionManager> _logger;
+    private readonly SessionReceiveRouter _receiveRouter;
+    private readonly TimeSpan _pollInterval;
     private readonly ConcurrentDictionary<SessionId, SessionActor> _sessions = new();
 
     private CancellationTokenSource? _acceptLifetime;
     private CancellationTokenSource? _ingressLifetime;
     private Task? _acceptLoop;
+    private Task? _supervisorLoop;
+    private int _acceptFaulted;
 
     /// <summary>Creates the manager.</summary>
     /// <param name="factory">The actor factory.</param>
     /// <param name="maxSessions">The maximum number of accepted sessions.</param>
+    /// <param name="clock">The monotonic clock used to poll session timeouts.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="pollInterval">The timeout poll interval, or <see langword="null"/> for the default.</param>
     /// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxSessions"/> is not positive.</exception>
     public SessionManager(
         ISessionActorFactory factory,
         int maxSessions,
-        ILogger<SessionManager>? logger = null)
+        IServerClock? clock = null,
+        ILogger<SessionManager>? logger = null,
+        TimeSpan? pollInterval = null)
     {
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSessions);
         _maxSessions = maxSessions;
+        _clock = clock ?? new MonotonicServerClock();
         _logger = logger ?? NullLogger<SessionManager>.Instance;
+        _receiveRouter = new SessionReceiveRouter(_logger);
+        _pollInterval = pollInterval ?? DefaultPollInterval;
     }
 
     /// <inheritdoc />
@@ -48,6 +69,12 @@ public sealed class SessionManager : ISessionManager
     public IReadOnlyCollection<SessionActor> Sessions => _sessions.Values.ToArray();
 
     /// <inheritdoc />
+    public bool HasFaulted => Volatile.Read(ref _acceptFaulted) != 0;
+
+    /// <inheritdoc />
+    public bool TryGet(SessionId id, out SessionActor actor) => _sessions.TryGetValue(id, out actor!);
+
+    /// <inheritdoc />
     public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(listener);
@@ -55,6 +82,7 @@ public sealed class SessionManager : ISessionManager
         _acceptLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _ingressLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _acceptLoop = AcceptLoopAsync(listener, _acceptLifetime.Token, _ingressLifetime.Token);
+        _supervisorLoop = SupervisorLoopAsync(_acceptLifetime.Token);
         return _acceptLoop;
     }
 
@@ -63,19 +91,11 @@ public sealed class SessionManager : ISessionManager
     {
         _acceptLifetime?.Cancel();
 
-        if (_acceptLoop is not null)
-        {
-            try
-            {
-                await _acceptLoop.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Cancellation is the requested stop.
-            }
-        }
+        await ObserveAsync(_acceptLoop, "accept").ConfigureAwait(false);
+        await ObserveAsync(_supervisorLoop, "supervisor").ConfigureAwait(false);
 
         _acceptLoop = null;
+        _supervisorLoop = null;
         _acceptLifetime?.Dispose();
         _acceptLifetime = null;
     }
@@ -85,17 +105,22 @@ public sealed class SessionManager : ISessionManager
     {
         _ingressLifetime?.Cancel();
 
-        var drain = Sessions
-            .Select(actor => actor.DrainAsync(SessionCloseReason.ServerShutdown, cancellationToken).AsTask())
-            .ToArray();
-
-        if (drain.Length == 0)
+        var sessions = Sessions;
+        if (sessions.Count == 0)
         {
+            _ingressLifetime?.Dispose();
+            _ingressLifetime = null;
             return;
         }
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);
+
+        // The deadline token is passed into the drain itself, so expired drain steps are cancelled rather
+        // than merely abandoned by the wait.
+        var drain = sessions
+            .Select(actor => actor.DrainAsync(SessionCloseReason.ServerShutdown, deadline.Token).AsTask())
+            .ToArray();
 
         try
         {
@@ -104,13 +129,37 @@ public sealed class SessionManager : ISessionManager
         catch (OperationCanceledException)
         {
             _logger.LogWarning(
-                "Session drain did not finish within {Timeout}; remaining sessions will be closed by the transport.",
+                "Session drain did not finish within {Timeout}; remaining sessions are being closed by the transport.",
                 timeout);
         }
         finally
         {
             _ingressLifetime?.Dispose();
             _ingressLifetime = null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask PollTimeoutsAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var actor in Sessions)
+        {
+            try
+            {
+                await actor.PollTimeoutAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _logger.LogError(
+                    exception,
+                    "Polling the timeout for session {SessionId} failed; the session is being closed.",
+                    actor.Id);
+                actor.RequestAbort(SessionCloseReason.InternalError);
+            }
         }
     }
 
@@ -137,68 +186,80 @@ public sealed class SessionManager : ISessionManager
                     return;
                 }
 
-                _logger.LogWarning(
-                    "The transport listener stopped accepting with {ErrorCode}.",
+                Volatile.Write(ref _acceptFaulted, 1);
+                _logger.LogCritical(
+                    "The transport listener stopped accepting with {ErrorCode}; the server is unhealthy.",
                     (int)exception.TransportErrorValue.Code);
+                return;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                Volatile.Write(ref _acceptFaulted, 1);
+                _logger.LogCritical(exception, "The accept loop faulted; the server is unhealthy.");
                 return;
             }
 
             if (Count >= _maxSessions)
             {
-                _logger.LogWarning("Refusing a session because the {MaxSessions} session limit is reached.", _maxSessions);
-                await channel.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
+                _logger.LogWarning(
+                    "Refusing a session because the {MaxSessions} session limit is reached.",
+                    _maxSessions);
+                await CloseQuietlyAsync(channel).ConfigureAwait(false);
                 continue;
             }
 
             var actor = _factory.Create(channel);
             if (!_sessions.TryAdd(channel.Id, actor))
             {
-                await channel.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
+                _logger.LogWarning(
+                    "Refusing a duplicate session identity {SessionId}.",
+                    channel.Id);
+                await actor.DisposeAsync().ConfigureAwait(false);
                 continue;
             }
 
             actor.Disconnected += OnDisconnected;
-            _ = ReceiveLoopAsync(channel, actor, ingressToken);
+
+            if (!actor.TryEnqueue(new SessionMessage.TransportAccepted()))
+            {
+                actor.RequestAbort(SessionCloseReason.InternalError);
+            }
+
+            _ = ReceiveLoopAsync(actor, channel, ingressToken);
             _ = ProcessLoopAsync(actor, ingressToken);
         }
     }
 
     private async Task ReceiveLoopAsync(
-        ISessionChannel channel,
         SessionActor actor,
+        ISessionChannel channel,
         CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        try
         {
-            TransportReceiveResult received;
-            try
+            while (!cancellationToken.IsCancellationRequested)
             {
-                received = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+                var received = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+                _receiveRouter.OnReceived(actor, received);
 
-            if (!received.Success)
-            {
-                actor.TryEnqueue(new SessionMessage.TransportClosed(SessionCloseReason.TransportClosed));
-                await actor.DrainAsync(SessionCloseReason.TransportClosed).ConfigureAwait(false);
-                return;
+                if (!received.Success)
+                {
+                    return;
+                }
             }
-
-            if (!actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(received.Channel, received.Payload)))
-            {
-                // A full inbox is overload, not a peer protocol error. Close once instead of growing
-                // unbounded or blocking the transport callback.
-                _logger.LogWarning("Session {SessionId} exceeded its inbox capacity and is being closed.", actor.Id);
-                await actor.DrainAsync(SessionCloseReason.InternalError).ConfigureAwait(false);
-                return;
-            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is the requested ingress stop.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(exception, "The receive loop for session {SessionId} faulted.", actor.Id);
+            actor.RequestAbort(SessionCloseReason.InternalError);
         }
     }
 
-    private static async Task ProcessLoopAsync(SessionActor actor, CancellationToken cancellationToken)
+    private async Task ProcessLoopAsync(SessionActor actor, CancellationToken cancellationToken)
     {
         try
         {
@@ -214,6 +275,78 @@ public sealed class SessionManager : ISessionManager
         catch (OperationCanceledException)
         {
             // Cancellation is the requested ingress stop.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(exception, "The process loop for session {SessionId} faulted.", actor.Id);
+            actor.RequestAbort(SessionCloseReason.InternalError);
+
+            try
+            {
+                await actor.DrainAsync(SessionCloseReason.InternalError, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception drainException) when (drainException is not OutOfMemoryException)
+            {
+                _logger.LogError(drainException, "Draining the faulted session {SessionId} also failed.", actor.Id);
+            }
+        }
+    }
+
+    private async Task SupervisorLoopAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(_pollInterval, cancellationToken).ConfigureAwait(false);
+                await PollTimeoutsAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // A poll failure is per-tick, not terminal: the next tick retries.
+                _logger.LogError(exception, "The session timeout supervisor faulted; polling continues on the next tick.");
+            }
+        }
+    }
+
+    private async Task ObserveAsync(Task? task, string name)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is the requested stop.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(exception, "The {Loop} loop ended with a fault.", name);
+        }
+    }
+
+    private static async ValueTask CloseQuietlyAsync(ISessionChannel channel)
+    {
+        try
+        {
+            await channel.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
+        }
+        catch (OutOfMemoryException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // The session is already gone; there is nothing left to close.
         }
     }
 

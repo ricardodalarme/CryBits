@@ -10,9 +10,9 @@ namespace CryBits.Server.Composition;
 /// Applies and verifies the durable schema for the configured provider.
 /// </summary>
 /// <remarks>
-/// The host calls <see cref="ApplyMigrationsAsync"/> only for an explicit <c>--migrate</c> command or an
-/// opt-in <c>AutoMigrate</c>. Production startup calls <see cref="VerifyAsync"/>, so a stale database
-/// fails fast instead of being silently mutated.
+/// The host calls <see cref="ApplyMigrationsAsync"/> only for an explicit <c>--migrate</c> command.
+/// Production startup calls <see cref="VerifyAsync"/>, so a stale database fails fast instead of being
+/// silently mutated.
 /// </remarks>
 public static class PersistenceBootstrapper
 {

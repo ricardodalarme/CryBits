@@ -4,8 +4,8 @@ namespace CryBits.Server.Options;
 /// Durable storage and persistence-worker settings.
 /// </summary>
 /// <remarks>
-/// <see cref="AutoMigrate"/> is opt-in and defaults to <see langword="false"/>: a production host verifies
-/// the schema instead of mutating it during startup. The <c>--migrate</c> command is the explicit path.
+/// A production host verifies the schema instead of mutating it during startup. The <c>--migrate</c>
+/// command is the only path that applies migrations.
 /// </remarks>
 public sealed record ServerPersistenceOptions
 {
@@ -14,9 +14,6 @@ public sealed record ServerPersistenceOptions
 
     /// <summary>The provider connection string, or blank to use <see cref="ServerOptions.ConnectionString"/>.</summary>
     public string ConnectionString { get; init; } = "";
-
-    /// <summary>Whether the host applies migrations while starting. Defaults to <see langword="false"/>.</summary>
-    public bool AutoMigrate { get; init; }
 
     /// <summary>The maximum number of characters with a pending snapshot.</summary>
     public int SnapshotQueueCapacity { get; init; } = 512;
@@ -38,5 +35,5 @@ public sealed record ServerPersistenceOptions
 
     /// <inheritdoc />
     public override string ToString() =>
-        $"provider={Provider}, autoMigrate={AutoMigrate}, connectionString=***";
+        $"provider={Provider}, connectionString=***";
 }
