@@ -62,6 +62,18 @@ public sealed class TransportContractTests
         Assert.Equal(0, metrics.PacketsLost);
         Assert.Equal(0, metrics.RoundTripMilliseconds);
         Assert.Equal(0, metrics.JitterMilliseconds);
+        Assert.Equal(0, metrics.SnapshotsCoalesced);
+    }
+
+    [Fact]
+    public async Task SessionCapabilities_AdvertiseUnreliableSnapshots()
+    {
+        await using var fixture = await LoopbackFixture.CreateAsync();
+
+        Assert.True(fixture.Client.Capabilities.SupportsUnreliableSnapshots);
+        Assert.True(fixture.Client.SupportsUnreliableSnapshots);
+        Assert.True(fixture.Server.Capabilities.SupportsUnreliableSnapshots);
+        Assert.True(fixture.Server.SupportsUnreliableSnapshots);
     }
 
     [Theory]

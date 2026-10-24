@@ -25,23 +25,27 @@ namespace CryBits.Net.Quic;
 /// copied into a message, exception, or log line. Callers that later decode one must apply W5-C2's
 /// no-verbatim-logging rule themselves.
 /// </para>
+/// <para>
+/// The type is public so tests and composition roots can assert the mapping without the product
+/// assembly granting <c>InternalsVisibleTo</c>, which the architecture forbids.
+/// </para>
 /// </remarks>
-internal static class QuicErrorMapper
+public static class QuicErrorMapper
 {
     /// <summary>The application close code that reports an orderly close.</summary>
-    internal const long NormalCloseCode = 0;
+    public const long NormalCloseCode = 0;
 
     /// <summary>The application close code that reports a draining server.</summary>
-    internal const long ServerShutdownCloseCode = 1;
+    public const long ServerShutdownCloseCode = 1;
 
     /// <summary>The application close code that reports a peer protocol violation.</summary>
-    internal const long ProtocolErrorCloseCode = 2;
+    public const long ProtocolErrorCloseCode = 2;
 
     /// <summary>The application close code that reports an expired deadline.</summary>
-    internal const long TimeoutCloseCode = 3;
+    public const long TimeoutCloseCode = 3;
 
     /// <summary>The application close code that reports a broken network path.</summary>
-    internal const long NetworkErrorCloseCode = 4;
+    public const long NetworkErrorCloseCode = 4;
 
     /// <summary>Maps an arbitrary transport failure to a structured error and close reason.</summary>
     /// <param name="exception">The failure observed by a stream, connection, or handshake.</param>
@@ -88,6 +92,32 @@ internal static class QuicErrorMapper
         };
     }
 
+    /// <summary>Maps an aborted wait for the peer's control, command, and snapshot streams.</summary>
+    /// <param name="listenerShutdown">
+    /// Whether the listener's lifetime token, rather than the handshake deadline, caused the abort.
+    /// </param>
+    /// <returns>
+    /// A <see cref="TransportErrorCode.Timeout"/> failure for an expired deadline, or a
+    /// <see cref="TransportErrorCode.Closed"/> failure while the listener drains.
+    /// </returns>
+    /// <remarks>
+    /// The listener cancellation and the handshake deadline both surface as
+    /// <see cref="OperationCanceledException"/>. Reporting a shutdown as a timeout would make a
+    /// deliberate drain look like a slow or broken peer, so the two are separated here.
+    /// </remarks>
+    public static QuicFailure MapHandshakeCancellation(bool listenerShutdown) =>
+        listenerShutdown
+            ? new QuicFailure(
+                new TransportError(
+                    TransportErrorCode.Closed,
+                    "The listener shut down before the peer completed its handshake."),
+                TransportCloseReason.ServerShutdown)
+            : new QuicFailure(
+                new TransportError(
+                    TransportErrorCode.Timeout,
+                    "The peer did not open its control, command, and snapshot streams in time."),
+                TransportCloseReason.Timeout);
+
     /// <summary>Returns the application close code for a transport close reason.</summary>
     /// <param name="reason">The reason recorded by the session.</param>
     /// <returns>The code sent to the peer.</returns>
@@ -104,6 +134,11 @@ internal static class QuicErrorMapper
     /// <summary>Returns the close reason an application close code represents.</summary>
     /// <param name="code">The peer's application close code, when present.</param>
     /// <returns>The matching close reason.</returns>
+    /// <remarks>
+    /// The peer's code is authoritative when it is one this transport defines. A missing or unknown
+    /// code means the connection failed outside the application protocol, which this transport reports
+    /// as <see cref="TransportCloseReason.NetworkError"/>.
+    /// </remarks>
     public static TransportCloseReason FromApplicationErrorCode(long? code) => code switch
     {
         null => TransportCloseReason.NetworkError,
@@ -135,10 +170,7 @@ internal static class QuicErrorMapper
                 : new TransportError(TransportErrorCode.Closed, "The QUIC peer closed the session."),
             FromApplicationErrorCode(exception.ApplicationErrorCode),
             exception),
-        QuicError.StreamAborted => new QuicFailure(
-            new TransportError(TransportErrorCode.Closed, "The QUIC stream was aborted."),
-            TransportCloseReason.NetworkError,
-            exception),
+        QuicError.StreamAborted => MapStreamAborted(exception),
         QuicError.OperationAborted => new QuicFailure(
             new TransportError(TransportErrorCode.Closed, "The QUIC operation was cancelled."),
             TransportCloseReason.Normal,
@@ -169,11 +201,30 @@ internal static class QuicErrorMapper
             exception),
     };
 
+    private static QuicFailure MapStreamAborted(QuicException exception)
+    {
+        // A stream abort carries the application code of the side that aborted it. Without one the
+        // stream failed below the application protocol, so it is a network error rather than a close
+        // the peer requested.
+        if (exception.ApplicationErrorCode is null)
+        {
+            return new QuicFailure(
+                new TransportError(TransportErrorCode.Internal, "The QUIC stream was aborted."),
+                TransportCloseReason.NetworkError,
+                exception);
+        }
+
+        return new QuicFailure(
+            new TransportError(TransportErrorCode.Closed, "The QUIC stream was aborted by the peer."),
+            FromApplicationErrorCode(exception.ApplicationErrorCode),
+            exception);
+    }
+
     /// <summary>The structured failure of a session.</summary>
     /// <param name="Error">The transport error to report.</param>
     /// <param name="CloseReason">The close reason the session records.</param>
     /// <param name="Cause">The underlying exception, retained for diagnostics.</param>
-    internal readonly record struct QuicFailure(
+    public readonly record struct QuicFailure(
         TransportError Error,
         TransportCloseReason CloseReason,
         Exception? Cause = null);

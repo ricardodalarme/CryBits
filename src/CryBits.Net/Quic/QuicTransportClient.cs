@@ -16,14 +16,26 @@ namespace CryBits.Net.Quic;
 /// Opens QUIC sessions with TLS 1.3, the CryBits ALPN, and optional SHA-256 certificate pinning.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A client either validates the platform chain or pins the server certificate fingerprint. A pin is an
 /// explicit trust decision, so a self-signed server certificate is usable when its SHA-256 digest is
 /// configured; without a pin, an untrusted chain is rejected and no partial session is created.
+/// </para>
+/// <para>
+/// The handshake deadline covers the QUIC handshake and the stream setup that follows it. A peer that
+/// completes TLS and then stalls before opening the control, command, and snapshot streams is reported
+/// as <see cref="TransportErrorCode.Timeout"/>, never as a generic internal failure.
+/// </para>
+/// <para>
+/// <see cref="System.Net.Quic"/> exposes no public round-trip or jitter statistic, so the session
+/// reports zero for both. The transport does not synthesize one from a local clock.
+/// </para>
 /// </remarks>
 public sealed class QuicTransportClient : ITransportClient
 {
     private readonly QuicTransportOptions _options;
     private readonly ConcurrentDictionary<SessionId, QuicSessionChannel> _sessions = new();
+    private readonly Lock _sessionGate = new();
     private int _disposed;
 
     /// <summary>Creates a client with the requested options.</summary>
@@ -84,19 +96,33 @@ public sealed class QuicTransportClient : ITransportClient
         {
             VerifyNegotiation(connection);
 
-            var session = await QuicSessionChannel.ConnectClientAsync(
-                connection,
-                _options,
-                RemoveSession,
-                ct).ConfigureAwait(false);
+            QuicSessionChannel session;
 
-            if (Volatile.Read(ref _disposed) != 0)
+            try
+            {
+                // The same deadline covers stream setup: TLS can complete while a peer stalls before
+                // opening the streams the session needs.
+                session = await QuicSessionChannel.ConnectClientAsync(
+                    connection,
+                    _options,
+                    RemoveSession,
+                    timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException exception) when (!ct.IsCancellationRequested)
+            {
+                throw new TransportException(
+                    new TransportError(
+                        TransportErrorCode.Timeout,
+                        "The QUIC session timed out while opening its control, command, and snapshot streams."),
+                    exception);
+            }
+
+            if (!TryTrackSession(session))
             {
                 await session.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
                 throw TransportException.Closed(TransportCloseReason.Normal);
             }
 
-            _sessions[session.Id] = session;
             return session;
         }
         catch
@@ -114,12 +140,18 @@ public sealed class QuicTransportClient : ITransportClient
             return;
         }
 
-        foreach (var session in _sessions.Values)
+        QuicSessionChannel[] sessions;
+
+        lock (_sessionGate)
+        {
+            sessions = [.. _sessions.Values];
+            _sessions.Clear();
+        }
+
+        foreach (var session in sessions)
         {
             await session.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
         }
-
-        _sessions.Clear();
     }
 
     private QuicClientConnectionOptions CreateClientOptions(TransportAddress address)
@@ -160,11 +192,43 @@ public sealed class QuicTransportClient : ITransportClient
                 "The peer did not negotiate the CryBits ALPN."));
         }
 
-        if (connection.SslProtocol is not (SslProtocols.None or SslProtocols.Tls13))
+        // QUIC is always carried inside TLS 1.3 (RFC 9001); there is no earlier version to fall back to.
+        // Any other reported protocol therefore means the negotiation did not complete as required.
+        if (connection.SslProtocol != SslProtocols.Tls13)
         {
             throw new TransportException(new TransportError(
                 TransportErrorCode.Unsupported,
                 "The peer did not negotiate TLS 1.3."));
+        }
+    }
+
+    /// <summary>
+    /// Registers <paramref name="session"/> unless the client is already disposing.
+    /// </summary>
+    /// <remarks>
+    /// The check and the add share one lock with <see cref="DisposeAsync"/>. Without it, a connect that
+    /// passed the disposed check could add a session after the dispose snapshot was taken, and that
+    /// session would never be closed or removed.
+    /// </remarks>
+    private bool TryTrackSession(QuicSessionChannel session)
+    {
+        lock (_sessionGate)
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return false;
+            }
+
+            _sessions[session.Id] = session;
+            return true;
+        }
+    }
+
+    private void RemoveSession(QuicSessionChannel session)
+    {
+        lock (_sessionGate)
+        {
+            _sessions.TryRemove(session.Id, out _);
         }
     }
 
@@ -189,6 +253,4 @@ public sealed class QuicTransportClient : ITransportClient
             // Idempotent disposal.
         }
     }
-
-    private void RemoveSession(QuicSessionChannel session) => _sessions.TryRemove(session.Id, out _);
 }

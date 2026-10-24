@@ -16,20 +16,25 @@ internal static class QuicTestOptions
         int maxBidirectionalStreams = 8,
         int maxUnidirectionalStreams = 8,
         ChannelQueueOptions? controlQueue = null,
-        ChannelQueueOptions? bulkQueue = null) => new()
+        ChannelQueueOptions? bulkQueue = null,
+        ChannelQueueOptions? snapshotsQueue = null,
+        int handshakeTimeoutSeconds = 5,
+        string? certificatePath = null,
+        string listenHost = "127.0.0.1") => new()
         {
-            ListenHost = "127.0.0.1",
+            ListenHost = listenHost,
             ListenPort = port,
-            CertificatePath = certificate.Path,
-            CertificatePassword = QuicTestCertificate.Password,
+            CertificatePath = certificatePath ?? certificate.PemPath,
+            CertificatePassword = null,
             Alpn = alpn,
             MaxBidirectionalStreams = maxBidirectionalStreams,
             MaxUnidirectionalStreams = maxUnidirectionalStreams,
             IdleTimeoutSeconds = 15,
-            HandshakeTimeoutSeconds = 5,
+            HandshakeTimeoutSeconds = handshakeTimeoutSeconds,
             ShutdownDrainSeconds = 0,
             ControlQueue = controlQueue ?? ChannelQueueOptions.Default,
             BulkQueue = bulkQueue ?? ChannelQueueOptions.Default,
+            SnapshotsQueue = snapshotsQueue ?? ChannelQueueOptions.Default,
         };
 
     /// <summary>Builds a client that pins the test certificate.</summary>
@@ -38,12 +43,13 @@ internal static class QuicTestOptions
         string alpn = QuicTransportOptions.DefaultAlpn,
         string? pinnedFingerprint = null,
         ChannelQueueOptions? controlQueue = null,
-        ChannelQueueOptions? bulkQueue = null) => new()
+        ChannelQueueOptions? bulkQueue = null,
+        int handshakeTimeoutSeconds = 5) => new()
         {
             Alpn = alpn,
             PinnedServerFingerprint = pinnedFingerprint ?? certificate.Fingerprint,
             IdleTimeoutSeconds = 15,
-            HandshakeTimeoutSeconds = 5,
+            HandshakeTimeoutSeconds = handshakeTimeoutSeconds,
             ControlQueue = controlQueue ?? ChannelQueueOptions.Default,
             BulkQueue = bulkQueue ?? ChannelQueueOptions.Default,
         };

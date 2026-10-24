@@ -13,6 +13,12 @@ namespace CryBits.Net.Abstractions;
 /// policy never leaks across channels, so a saturated bulk stream cannot stall control traffic.
 /// </para>
 /// <para>
+/// Snapshots are state rather than events: only the newest snapshot matters. A transport that cannot
+/// drop datagrams carries <see cref="ChannelKind.Snapshots"/> on a reliable, ordered stream and coalesces
+/// a newer payload over the one still waiting, so a slow peer costs latency instead of memory.
+/// <see cref="Capabilities"/> reports which policy the session offers.
+/// </para>
+/// <para>
 /// Failures are reported asymmetrically. <see cref="ReceiveAsync"/> returns errors as values, because a
 /// caller already inspects a result on every receive. <see cref="SendAsync"/> returns no result, so a
 /// rejected send surfaces as <see cref="TransportException"/>; callers must branch on
@@ -37,6 +43,32 @@ public interface ISessionChannel : IAsyncDisposable
 {
     /// <summary>The identity minted for this session when it was established.</summary>
     SessionId Id { get; }
+
+    /// <summary>What this session can guarantee beyond the base channel contract.</summary>
+    /// <remarks>
+    /// The transport contract requires every channel to work. This value describes the optional
+    /// guarantees a transport adds on top, so a runtime can choose its snapshot policy up front instead
+    /// of learning from a failed send.
+    /// </remarks>
+    TransportCapabilities Capabilities { get; }
+
+    /// <summary>
+    /// Whether <see cref="ChannelKind.Snapshots"/> may be sent with an unreliable delivery mode on this
+    /// session.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When this is <see langword="false"/>, an unreliable snapshot send fails with
+    /// <see cref="TransportErrorCode.Unsupported"/>. Snapshots remain deliverable: send them with
+    /// <see cref="DeliveryMode.ReliableOrdered"/>, which a non-datagram transport coalesces so only one
+    /// snapshot waits behind the one in flight.
+    /// </para>
+    /// <para>
+    /// The default implementation forwards <see cref="TransportCapabilities.SupportsUnreliableSnapshots"/>
+    /// so the capability is the single source of truth.
+    /// </para>
+    /// </remarks>
+    bool SupportsUnreliableSnapshots => Capabilities.SupportsUnreliableSnapshots;
 
     /// <summary>A snapshot of this session's traffic counters and round-trip estimates.</summary>
     ConnectionMetrics Metrics { get; }

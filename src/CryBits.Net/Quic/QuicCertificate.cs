@@ -18,6 +18,15 @@ namespace CryBits.Net.Quic;
 /// Pinning compares the SHA-256 digest of the complete DER certificate with a fixed-time comparison, so
 /// an attacker cannot learn the expected digest from timing.
 /// </para>
+/// <para>
+/// A PEM file that contains the certificate and its private key is the preferred format on every
+/// platform: the key stays in process memory and never enters an OS keystore. A PKCS#12 file still
+/// works. On Windows and Linux it is loaded into an ephemeral key set. macOS rejects an ephemeral key
+/// set for PKCS#12, so the loader imports an exportable key into the login keychain, re-materializes the
+/// pair from in-memory PEM, and hands the ephemeral copy to the TLS handshake. The imported keychain
+/// entry can outlive the process on macOS; preferring PEM avoids that entirely, and the difference is
+/// documented rather than hidden.
+/// </para>
 /// </remarks>
 public static class QuicCertificate
 {
@@ -125,16 +134,7 @@ public static class QuicCertificate
     {
         try
         {
-            // macOS rejects EphemeralKeySet for PKCS#12 loading; the default storage keeps the key
-            // available for the TLS handshake there. Windows and Linux can keep the key off disk.
-            var keyStorageFlags = OperatingSystem.IsMacOS()
-                ? X509KeyStorageFlags.DefaultKeySet
-                : X509KeyStorageFlags.EphemeralKeySet;
-
-            var certificate = X509CertificateLoader.LoadPkcs12FromFile(
-                options.CertificatePath!,
-                options.CertificatePassword,
-                keyStorageFlags);
+            var certificate = LoadFromPemOrPkcs12(options);
 
             if (!certificate.HasPrivateKey)
             {
@@ -150,14 +150,93 @@ public static class QuicCertificate
         {
             throw;
         }
-        catch (Exception exception) when (exception is CryptographicException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is CryptographicException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The cause is deliberately not attached: a file-system or crypto message can contain the
+            // configured path, and the path and password must never reach an exception or a log line.
+            throw new TransportException(
+                new TransportError(
+                    TransportErrorCode.Unsupported,
+                    "The configured server certificate could not be loaded."));
+        }
+    }
+
+    /// <summary>
+    /// Loads a certificate pair from PEM, or converts a PKCS#12 file into an in-memory pair on macOS.
+    /// </summary>
+    /// <remarks>
+    /// The password and the path only ever reach this method: neither is copied into an exception.
+    /// </remarks>
+    private static X509Certificate2 LoadFromPemOrPkcs12(QuicTransportOptions options)
+    {
+        var path = options.CertificatePath!;
+        var password = options.CertificatePassword;
+        var hasPassword = !string.IsNullOrEmpty(password);
+
+        if (IsPemFile(path))
+        {
+            return hasPassword
+                ? X509Certificate2.CreateFromEncryptedPemFile(path, password!)
+                : X509Certificate2.CreateFromPemFile(path);
+        }
+
+        // macOS rejects EphemeralKeySet for PKCS#12. Windows and Linux can keep the key off disk. The
+        // macOS key is marked exportable so it can be re-materialized in process; the OS import itself
+        // cannot be avoided through the public API.
+        var keyStorageFlags = OperatingSystem.IsMacOS()
+            ? X509KeyStorageFlags.DefaultKeySet | X509KeyStorageFlags.Exportable
+            : X509KeyStorageFlags.EphemeralKeySet;
+
+        var imported = X509CertificateLoader.LoadPkcs12FromFile(path, password, keyStorageFlags);
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            return imported;
+        }
+
+        // The macOS keychain import is a transient step: re-materialize the pair from PEM so the TLS
+        // handshake uses an in-process key instead of one the keychain may not authorize for MsQuic.
+        try
+        {
+            using (imported)
+            {
+                var certificatePem = imported.ExportCertificatePem();
+                var keyPem = ExportPrivateKeyPem(imported);
+                return X509Certificate2.CreateFromPem(certificatePem, keyPem);
+            }
+        }
+        catch (Exception exception) when (exception is CryptographicException or InvalidOperationException)
         {
             throw new TransportException(
                 new TransportError(
                     TransportErrorCode.Unsupported,
-                    "The configured server certificate could not be loaded."),
-                exception);
+                    "The configured server certificate does not contain a usable private key."));
         }
+    }
+
+    private static string ExportPrivateKeyPem(X509Certificate2 certificate)
+    {
+        using var rsa = certificate.GetRSAPrivateKey();
+
+        if (rsa is not null)
+        {
+            return rsa.ExportPkcs8PrivateKeyPem();
+        }
+
+        using var ecdsa = certificate.GetECDsaPrivateKey();
+
+        if (ecdsa is not null)
+        {
+            return ecdsa.ExportPkcs8PrivateKeyPem();
+        }
+
+        throw new CryptographicException("The certificate private key algorithm is not supported.");
+    }
+
+    private static bool IsPemFile(string path)
+    {
+        using var reader = new StreamReader(path);
+        return reader.ReadLine()?.StartsWith("-----BEGIN", StringComparison.Ordinal) == true;
     }
 
     private static X509Certificate2 LoadFromStore(string thumbprint)

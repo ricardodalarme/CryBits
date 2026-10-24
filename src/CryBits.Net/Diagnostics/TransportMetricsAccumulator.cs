@@ -31,6 +31,9 @@ internal struct TransportMetricsAccumulator
     /// <summary>Packets suppressed because they duplicated an already-delivered reliable message.</summary>
     public long PacketsDeduplicated { get; private set; }
 
+    /// <summary>Snapshot payloads replaced by a newer snapshot before they were written.</summary>
+    public long SnapshotsCoalesced { get; private set; }
+
     /// <summary>Records one packet handed to the network.</summary>
     /// <param name="bytes">The packet length in bytes.</param>
     public void AddSent(int bytes)
@@ -55,11 +58,22 @@ internal struct TransportMetricsAccumulator
     /// <param name="packets">The number of duplicate packets suppressed.</param>
     public void AddDeduplicated(long packets = 1) => PacketsDeduplicated += packets;
 
+    /// <summary>Records snapshot payloads replaced by a newer snapshot before they were written.</summary>
+    /// <param name="snapshots">The number of replaced snapshot payloads.</param>
+    public void AddCoalescedSnapshot(long snapshots = 1) => SnapshotsCoalesced += snapshots;
+
     /// <summary>Projects the counters into an immutable snapshot.</summary>
     /// <param name="roundTripMilliseconds">The current smoothed round-trip estimate.</param>
     /// <param name="jitterMilliseconds">The current smoothed round-trip variation.</param>
+    /// <param name="snapshotsCoalesced">
+    /// Snapshot payloads replaced before they were written, when the session tracks that policy outside
+    /// this accumulator.
+    /// </param>
     /// <returns>The snapshot.</returns>
-    public readonly ConnectionMetrics ToMetrics(int roundTripMilliseconds, int jitterMilliseconds) =>
+    public readonly ConnectionMetrics ToMetrics(
+        int roundTripMilliseconds,
+        int jitterMilliseconds,
+        long snapshotsCoalesced = 0) =>
         new(
             BytesSent,
             BytesReceived,
@@ -68,5 +82,6 @@ internal struct TransportMetricsAccumulator
             PacketsLost,
             roundTripMilliseconds,
             jitterMilliseconds,
-            PacketsDeduplicated);
+            PacketsDeduplicated,
+            SnapshotsCoalesced + snapshotsCoalesced);
 }

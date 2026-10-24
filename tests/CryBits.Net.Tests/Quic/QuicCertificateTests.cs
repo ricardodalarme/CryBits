@@ -144,6 +144,70 @@ public sealed class QuicCertificateTests
         Assert.False(QuicCertificate.TryNormalizeThumbprint(value, out _));
     }
 
+    [Fact]
+    public void PemCertificate_LoadsItsPrivateKeyInProcess()
+    {
+        using var material = QuicTestCertificate.Create();
+
+        using var certificate = QuicCertificate.LoadServerCertificate(PemOptions(material, encrypted: false));
+
+        Assert.True(certificate.HasPrivateKey);
+    }
+
+    [Fact]
+    public void EncryptedPemCertificate_LoadsWithItsPassword()
+    {
+        using var material = QuicTestCertificate.Create();
+
+        using var certificate = QuicCertificate.LoadServerCertificate(PemOptions(material, encrypted: true));
+
+        Assert.True(certificate.HasPrivateKey);
+    }
+
+    [Fact]
+    public void EncryptedPemCertificate_WithTheWrongPassword_StaysSecretFree()
+    {
+        using var material = QuicTestCertificate.Create();
+        var options = PemOptions(material, encrypted: true, password: "the-wrong-password");
+
+        var exception = Assert.Throws<TransportException>(() => QuicCertificate.LoadServerCertificate(options));
+
+        Assert.Equal(TransportErrorCode.Unsupported, exception.TransportErrorValue.Code);
+        Assert.DoesNotContain("the-wrong-password", exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(material.EncryptedPemPath, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NonexistentCertificatePath_ProducesACleanError()
+    {
+        const string path = "/nonexistent/crybits/secret-location.pfx";
+        const string password = "the-secret-password";
+        var options = new QuicTransportOptions
+        {
+            ListenHost = "127.0.0.1",
+            ListenPort = 0,
+            CertificatePath = path,
+            CertificatePassword = password,
+        };
+
+        var exception = Assert.Throws<TransportException>(() => QuicCertificate.LoadServerCertificate(options));
+
+        Assert.Equal(TransportErrorCode.Unsupported, exception.TransportErrorValue.Code);
+        Assert.DoesNotContain(path, exception.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(password, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    private static QuicTransportOptions PemOptions(
+        QuicTestCertificate material,
+        bool encrypted,
+        string? password = null) => new()
+        {
+            ListenHost = "127.0.0.1",
+            ListenPort = 0,
+            CertificatePath = encrypted ? material.EncryptedPemPath : material.PemPath,
+            CertificatePassword = encrypted ? password ?? QuicTestCertificate.Password : null,
+        };
+
     private static QuicTransportOptions ListenerOptions(
         QuicTestCertificate material,
         string certificatePassword = QuicTestCertificate.Password) => new()

@@ -15,13 +15,26 @@ namespace CryBits.Net.Quic;
 /// </para>
 /// <para>
 /// Every channel owns its own bounded outbound queue, so a saturated bulk transfer cannot consume the
-/// capacity reserved for control traffic.
+/// capacity reserved for control traffic. Snapshot sends are the one exception: they are coalesced into
+/// a single pending slot rather than queued, because a snapshot is state that a newer snapshot replaces.
+/// </para>
+/// <para>
+/// <see cref="System.Net.Quic"/> does not expose MsQuic transport statistics, so
+/// <see cref="Abstractions.ConnectionMetrics.RoundTripMilliseconds"/> and
+/// <see cref="Abstractions.ConnectionMetrics.JitterMilliseconds"/> are always zero. The transport does
+/// not synthesize an estimate from a local clock, and datagram options are reserved rather than
+/// functional: <see cref="EnableDatagrams"/> must stay <see langword="false"/>.
 /// </para>
 /// </remarks>
 public sealed class QuicTransportOptions
 {
     /// <summary>The default ALPN identifier spoken by the CryBits protocol.</summary>
     public const string DefaultAlpn = "crybits/1";
+
+    /// <summary>
+    /// The number of bidirectional streams one session needs: control, commands, and snapshots.
+    /// </summary>
+    public const int RequiredBidirectionalStreams = 3;
 
     private const int MaxAlpnLength = 255;
     private const int MaxStreamCount = 65_535;
@@ -40,12 +53,19 @@ public sealed class QuicTransportOptions
     /// <summary>The UDP port the listener binds to. <c>0</c> asks the platform for an ephemeral port.</summary>
     public int ListenPort { get; init; } = 7777;
 
-    /// <summary>The PKCS#12 certificate file the listener presents, or <see langword="null"/>.</summary>
-    /// <remarks>Exactly one of <see cref="CertificatePath"/> and <see cref="CertificateThumbprint"/> is required for a listener.</remarks>
+    /// <summary>The certificate file the listener presents, or <see langword="null"/>.</summary>
+    /// <remarks>
+    /// A PEM file holding the certificate and its private key is preferred on every platform because the
+    /// key never enters an OS keystore. A PKCS#12 file is also accepted. Exactly one of
+    /// <see cref="CertificatePath"/> and <see cref="CertificateThumbprint"/> is required for a listener.
+    /// </remarks>
     public string? CertificatePath { get; init; }
 
-    /// <summary>The password of the PKCS#12 certificate file, or <see langword="null"/> when it is not protected.</summary>
-    /// <remarks>This value is never logged and is never part of an exception message.</remarks>
+    /// <summary>The password of the certificate file, or <see langword="null"/> when it is not protected.</summary>
+    /// <remarks>
+    /// It protects a PKCS#12 file or an encrypted PEM private key. This value is never logged and is never
+    /// part of an exception message.
+    /// </remarks>
     public string? CertificatePassword { get; init; }
 
     /// <summary>
@@ -61,13 +81,19 @@ public sealed class QuicTransportOptions
     /// <summary>The ALPN identifier offered by the endpoint.</summary>
     public string Alpn { get; init; } = DefaultAlpn;
 
-    /// <summary>Whether the endpoint negotiates QUIC datagrams for snapshot traffic.</summary>
+    /// <summary>Whether the endpoint asks for QUIC datagrams for snapshot traffic.</summary>
     /// <remarks>
-    /// <see cref="System.Net.Quic"/> does not expose the MsQuic datagram API on any supported platform,
-    /// so snapshot sends currently fail with <see cref="TransportErrorCode.Unsupported"/>. The option is
-    /// validated and retained so the policy is ready when the runtime exposes datagrams.
+    /// <para>
+    /// Reserved and validated, not functional. <see cref="System.Net.Quic"/> does not expose the MsQuic
+    /// datagram API on any supported platform, so snapshots travel on a reliable ordered stream that
+    /// coalesces a newer snapshot over the pending one.
+    /// </para>
+    /// <para>
+    /// The transport refuses to accept an option it cannot honor: setting this to <see langword="true"/>
+    /// fails validation with a structured error instead of silently doing nothing.
+    /// </para>
     /// </remarks>
-    public bool EnableDatagrams { get; init; } = true;
+    public bool EnableDatagrams { get; init; }
 
     /// <summary>How many concurrent inbound bidirectional streams the peer may open.</summary>
     public int MaxBidirectionalStreams { get; init; } = 8;
@@ -82,6 +108,10 @@ public sealed class QuicTransportOptions
     public int HandshakeTimeoutSeconds { get; init; } = 10;
 
     /// <summary>The largest datagram frame the endpoint accepts, in bytes.</summary>
+    /// <remarks>
+    /// Reserved and validated only. The option is part of the transport contract for a future datagram
+    /// transport; this transport carries every channel on streams, so the value never affects framing.
+    /// </remarks>
     public int MaxDatagramFrameSize { get; init; } = 1200;
 
     /// <summary>The lowercase or uppercase hex SHA-256 fingerprint of the server certificate to pin.</summary>
@@ -121,7 +151,11 @@ public sealed class QuicTransportOptions
     /// <summary>The bounded outbound queue of the bulk channel.</summary>
     public ChannelQueueOptions BulkQueue { get; init; } = ChannelQueueOptions.Default;
 
-    /// <summary>The bounded outbound queue of the snapshot channel.</summary>
+    /// <summary>The bounded inbound queue of the snapshot channel.</summary>
+    /// <remarks>
+    /// Outbound snapshots are coalesced into a single pending slot, so this capacity bounds the queue of
+    /// snapshots an application has not read yet. It does not create an outbound backlog.
+    /// </remarks>
     public ChannelQueueOptions SnapshotsQueue { get; init; } = ChannelQueueOptions.Default;
 
     /// <summary>Returns the queue settings configured for <paramref name="channel"/>.</summary>
@@ -246,6 +280,22 @@ public sealed class QuicTransportOptions
 
         ValidateStreamLimit(MaxBidirectionalStreams, nameof(MaxBidirectionalStreams));
         ValidateStreamLimit(MaxUnidirectionalStreams, nameof(MaxUnidirectionalStreams));
+
+        if (MaxBidirectionalStreams < RequiredBidirectionalStreams)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(MaxBidirectionalStreams),
+                MaxBidirectionalStreams,
+                $"QUIC requires at least {RequiredBidirectionalStreams} bidirectional streams: control, commands, and snapshots.");
+        }
+
+        if (EnableDatagrams)
+        {
+            throw new ArgumentException(
+                $"{QuicTransportCapabilities.DatagramsUnavailableReason} " +
+                "Set EnableDatagrams to false and send snapshots with DeliveryMode.ReliableOrdered.",
+                nameof(EnableDatagrams));
+        }
         ValidateSeconds(IdleTimeoutSeconds, 1, MaxTimeoutSeconds, nameof(IdleTimeoutSeconds));
         ValidateSeconds(HandshakeTimeoutSeconds, 1, MaxHandshakeTimeoutSeconds, nameof(HandshakeTimeoutSeconds));
         ValidateSeconds(ShutdownDrainSeconds, 0, MaxShutdownDrainSeconds, nameof(ShutdownDrainSeconds));

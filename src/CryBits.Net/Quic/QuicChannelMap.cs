@@ -58,17 +58,27 @@ public static class QuicChannelMap
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "The wire channel is not declared."),
     };
 
-    /// <summary>Returns the delivery guarantee QUIC can honor on <paramref name="channel"/>.</summary>
+    /// <summary>Returns the delivery guarantee QUIC honors on <paramref name="channel"/>.</summary>
     /// <param name="channel">The channel whose semantics are requested.</param>
-    /// <returns>
-    /// <see cref="DeliveryMode.ReliableOrdered"/> for streams and <see cref="DeliveryMode.Unreliable"/>
-    /// for the snapshot datagram channel.
-    /// </returns>
+    /// <returns><see cref="DeliveryMode.ReliableOrdered"/> for every channel.</returns>
+    /// <remarks>
+    /// <para>
+    /// Control, Commands, and Bulk map to reliable ordered streams. Snapshots also map to a reliable
+    /// ordered stream because <see cref="System.Net.Quic"/> exposes no datagram API: the sender coalesces
+    /// them so only the newest pending snapshot is written, which keeps the "newest state wins" behavior
+    /// without pretending to offer loss.
+    /// </para>
+    /// <para>
+    /// A caller that needs an unreliable boundary must check
+    /// <see cref="QuicTransportCapabilities.SupportsUnreliableSnapshots"/> first; it is
+    /// <see langword="false"/> here.
+    /// </para>
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="channel"/> is not defined.</exception>
     public static DeliveryMode GetDeliveryMode(ChannelKind channel) => channel switch
     {
-        ChannelKind.Control or ChannelKind.Commands or ChannelKind.Bulk => DeliveryMode.ReliableOrdered,
-        ChannelKind.Snapshots => DeliveryMode.Unreliable,
+        ChannelKind.Control or ChannelKind.Commands or ChannelKind.Bulk or ChannelKind.Snapshots =>
+            DeliveryMode.ReliableOrdered,
         _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, "The channel is not defined."),
     };
 

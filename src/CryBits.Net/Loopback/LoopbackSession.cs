@@ -22,6 +22,10 @@ public sealed class LoopbackSession : ISessionChannel
     public SessionId Id => _link.Id;
 
     /// <inheritdoc />
+    /// <remarks>The loopback models loss, so it accepts unreliable snapshots.</remarks>
+    public TransportCapabilities Capabilities => TransportCapabilities.UnreliableSnapshots;
+
+    /// <inheritdoc />
     public ConnectionMetrics Metrics =>
         _link.Metrics.ToMetrics(_link.RoundTrip.RoundTripMilliseconds, _link.RoundTrip.JitterMilliseconds);
 

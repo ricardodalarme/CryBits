@@ -39,17 +39,30 @@ internal sealed class QuicTestFixture : IAsyncDisposable
     public QuicTransportListener Listener => _listener;
 
     /// <summary>Connects and accepts one session.</summary>
+    /// <param name="listenerOptions">The listener options, or the test defaults.</param>
+    /// <param name="clientOptions">The client options, or the test defaults.</param>
+    /// <param name="configureListener">
+    /// Builds listener options from the fixture's certificate, for a test that needs to tune the listener
+    /// while keeping the certificate the fixture presents.
+    /// </param>
+    /// <param name="configureClient">
+    /// Builds client options from the fixture's certificate, for a test that needs a pin or validator
+    /// tied to the certificate the listener actually presents.
+    /// </param>
     public static async Task<QuicTestFixture> CreateAsync(
         QuicTransportOptions? listenerOptions = null,
-        QuicTransportOptions? clientOptions = null)
+        QuicTransportOptions? clientOptions = null,
+        Func<QuicTestCertificate, QuicTransportOptions>? configureListener = null,
+        Func<QuicTestCertificate, QuicTransportOptions>? configureClient = null)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var certificate = QuicTestCertificate.Create();
         var listener = await QuicTransportListener.ListenAsync(
-            listenerOptions ?? QuicTestOptions.Listener(certificate),
+            configureListener?.Invoke(certificate) ?? listenerOptions ?? QuicTestOptions.Listener(certificate),
             cancellationToken);
 
-        var client = new QuicTransportClient(clientOptions ?? QuicTestOptions.Client(certificate));
+        var client = new QuicTransportClient(
+            configureClient?.Invoke(certificate) ?? clientOptions ?? QuicTestOptions.Client(certificate));
 
         try
         {

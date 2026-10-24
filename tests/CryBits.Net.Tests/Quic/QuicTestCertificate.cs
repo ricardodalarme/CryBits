@@ -6,27 +6,35 @@ using System.Security.Cryptography.X509Certificates;
 namespace CryBits.Net.Tests.Quic;
 
 /// <summary>
-/// A self-signed server certificate written to a temporary PKCS#12 file for the integration tests.
+/// A self-signed server certificate written to temporary PKCS#12 and PEM files for the integration tests.
 /// </summary>
 internal sealed class QuicTestCertificate : IDisposable
 {
-    /// <summary>The password that protects the temporary file.</summary>
+    /// <summary>The password that protects the temporary PFX and encrypted PEM files.</summary>
     public const string Password = "crybits-test-certificate";
 
-    private QuicTestCertificate(string path, string fingerprint)
+    private QuicTestCertificate(string path, string pemPath, string encryptedPemPath, string fingerprint)
     {
         Path = path;
+        PemPath = pemPath;
+        EncryptedPemPath = encryptedPemPath;
         Fingerprint = fingerprint;
     }
 
     /// <summary>The path of the temporary PKCS#12 file.</summary>
     public string Path { get; }
 
+    /// <summary>The path of the temporary PEM file holding the certificate and its unencrypted key.</summary>
+    public string PemPath { get; }
+
+    /// <summary>The path of the temporary PEM file holding the certificate and an encrypted key.</summary>
+    public string EncryptedPemPath { get; }
+
     /// <summary>The SHA-256 fingerprint of the generated certificate.</summary>
     public string Fingerprint { get; }
 
     /// <summary>Generates a self-signed certificate for <c>localhost</c> and <c>127.0.0.1</c>.</summary>
-    /// <returns>The temporary certificate data. Dispose it to delete the file.</returns>
+    /// <returns>The temporary certificate data. Dispose it to delete the files.</returns>
     public static QuicTestCertificate Create()
     {
         using var key = RSA.Create(2048);
@@ -63,10 +71,29 @@ internal sealed class QuicTestCertificate : IDisposable
         var path = System.IO.Path.Combine(directory, "server.pfx");
         File.WriteAllBytes(path, certificate.Export(X509ContentType.Pfx, Password));
 
-        return new QuicTestCertificate(path, QuicCertificate.ComputeSha256Fingerprint(certificate));
+        var certificatePem = certificate.ExportCertificatePem();
+        var unencryptedPath = System.IO.Path.Combine(directory, "server.pem");
+        File.WriteAllText(
+            unencryptedPath,
+            certificatePem + Environment.NewLine + key.ExportPkcs8PrivateKeyPem() + Environment.NewLine);
+
+        var encryptedPath = System.IO.Path.Combine(directory, "server-encrypted.pem");
+        File.WriteAllText(
+            encryptedPath,
+            certificatePem + Environment.NewLine +
+            key.ExportEncryptedPkcs8PrivateKeyPem(
+                Password,
+                new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 100_000)) +
+            Environment.NewLine);
+
+        return new QuicTestCertificate(
+            path,
+            unencryptedPath,
+            encryptedPath,
+            QuicCertificate.ComputeSha256Fingerprint(certificate));
     }
 
-    /// <summary>Deletes the temporary certificate file and its directory.</summary>
+    /// <summary>Deletes the temporary certificate files and their directory.</summary>
     public void Dispose()
     {
         try

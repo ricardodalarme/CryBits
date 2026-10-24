@@ -89,6 +89,27 @@ public sealed class QuicTransportOptionsTests
         Assert.Throws<ArgumentOutOfRangeException>(options.ValidateForListener);
     }
 
+    [Fact]
+    public void FewerThanThreeBidirectionalStreams_AreRejected()
+    {
+        var options = ListenerOptions(maxBidirectionalStreams: 2);
+
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(options.ValidateForListener);
+
+        Assert.Contains("control, commands, and snapshots", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnableDatagrams_IsRejectedWhileTheRuntimeCannotCarryThem()
+    {
+        var options = ListenerOptions(enableDatagrams: true);
+
+        var exception = Assert.Throws<ArgumentException>(options.ValidateForListener);
+
+        Assert.False(new QuicTransportOptions().EnableDatagrams);
+        Assert.Contains("datagram", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
@@ -217,7 +238,8 @@ public sealed class QuicTransportOptionsTests
         int handshakeTimeoutSeconds = 10,
         int maxDatagramFrameSize = 1200,
         string? pinnedServerFingerprint = null,
-        ChannelQueueOptions? controlQueue = null) => new()
+        ChannelQueueOptions? controlQueue = null,
+        bool enableDatagrams = false) => new()
         {
             ListenHost = listenHost,
             ListenPort = listenPort,
@@ -225,6 +247,7 @@ public sealed class QuicTransportOptionsTests
             CertificatePassword = certificatePassword,
             CertificateThumbprint = certificateThumbprint,
             Alpn = alpn,
+            EnableDatagrams = enableDatagrams,
             MaxBidirectionalStreams = maxBidirectionalStreams,
             MaxUnidirectionalStreams = maxUnidirectionalStreams,
             IdleTimeoutSeconds = idleTimeoutSeconds,

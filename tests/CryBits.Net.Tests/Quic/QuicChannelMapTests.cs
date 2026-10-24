@@ -60,8 +60,10 @@ public sealed class QuicChannelMapTests
     [InlineData(ChannelKind.Commands, DeliveryMode.Unreliable, false)]
     [InlineData(ChannelKind.Bulk, DeliveryMode.ReliableOrdered, true)]
     [InlineData(ChannelKind.Bulk, DeliveryMode.UnreliableSequenced, false)]
-    [InlineData(ChannelKind.Snapshots, DeliveryMode.Unreliable, true)]
-    [InlineData(ChannelKind.Snapshots, DeliveryMode.ReliableOrdered, false)]
+    [InlineData(ChannelKind.Snapshots, DeliveryMode.ReliableOrdered, true)]
+    [InlineData(ChannelKind.Snapshots, DeliveryMode.Unreliable, false)]
+    [InlineData(ChannelKind.Snapshots, DeliveryMode.UnreliableSequenced, false)]
+    [InlineData(ChannelKind.Snapshots, DeliveryMode.ReliableUnordered, false)]
     public void DeliverySupport_MatchesTheTransportGuarantee(
         ChannelKind channel,
         DeliveryMode delivery,
@@ -74,6 +76,12 @@ public sealed class QuicChannelMapTests
     public void Datagrams_AreReportedUnavailableRatherThanEmulated()
     {
         Assert.False(QuicTransportCapabilities.SupportsDatagrams);
+        Assert.False(QuicTransportCapabilities.SupportsUnreliableSnapshots);
+        Assert.False(QuicTransportCapabilities.Capabilities.SupportsUnreliableSnapshots);
         Assert.Contains("datagram", QuicTransportCapabilities.DatagramsUnavailableReason, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "ReliableOrdered",
+            QuicTransportCapabilities.UnreliableSnapshotsUnavailableReason,
+            StringComparison.Ordinal);
     }
 }

@@ -48,11 +48,16 @@ public sealed class QuicTransportListener : ITransportListener
         _listener = listener;
         _options = options;
         _certificate = certificate;
-        LocalAddress = new TransportAddress(options.ListenHost, listener.LocalEndPoint.Port);
+        LocalAddress = ToAddress(listener.LocalEndPoint);
         _ = AcceptLoopAsync();
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// This is the endpoint the platform actually bound, reported as a literal address and the real
+    /// port. With an ephemeral port, or a wildcard or <c>localhost</c> listen host, the configured string
+    /// is not what a client has to dial, so it is never echoed here.
+    /// </remarks>
     public TransportAddress LocalAddress { get; }
 
     /// <summary>Starts a listener with the requested options.</summary>
@@ -211,6 +216,13 @@ public sealed class QuicTransportListener : ITransportListener
         "localhost" => new IPEndPoint(IPAddress.Loopback, options.ListenPort),
         _ when IPAddress.TryParse(options.ListenHost, out var address) => new IPEndPoint(address, options.ListenPort),
         _ => throw new ArgumentException("The listen host is not a literal address.", nameof(options)),
+    };
+
+    private static TransportAddress ToAddress(EndPoint endPoint) => endPoint switch
+    {
+        IPEndPoint ip => new TransportAddress(ip.Address.ToString(), ip.Port),
+        DnsEndPoint dns => new TransportAddress(dns.Host, dns.Port),
+        _ => new TransportAddress(string.Empty, 0),
     };
 
     private static QuicServerConnectionOptions CreateServerOptions(

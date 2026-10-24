@@ -21,9 +21,11 @@ namespace CryBits.Net.Quic;
 /// <para>
 /// Control and Commands share one QUIC connection but each owns a dedicated bidirectional stream, so a
 /// command burst cannot delay a control message. Bulk opens one unidirectional stream per transfer and
-/// reads it to end. Snapshots would use QUIC datagrams, but <see cref="System.Net.Quic"/> does not expose
-/// the datagram API, so a snapshot send is rejected with
-/// <see cref="TransportErrorCode.Unsupported"/> rather than silently downgraded to a reliable stream.
+/// reads it to end. Snapshots own a third bidirectional stream: <see cref="System.Net.Quic"/> does not
+/// expose the datagram API, so the channel carries reliable ordered payloads but coalesces them in the
+/// sender. At most one snapshot waits behind the one being written, and a newer snapshot replaces the
+/// pending one; <see cref="Metrics"/> reports the replaced payloads in
+/// <see cref="ConnectionMetrics.SnapshotsCoalesced"/>.
 /// </para>
 /// <para>
 /// Each payload written to a Control or Commands stream is prefixed with a four-byte little-endian
@@ -46,7 +48,9 @@ namespace CryBits.Net.Quic;
 /// <para>
 /// <see cref="System.Net.Quic"/> does not expose MsQuic transport statistics. Bytes and messages are
 /// counted at the transport boundary; round-trip time and jitter stay zero rather than being synthesized
-/// from a local clock.
+/// from a local clock. <see cref="ConnectionMetrics.PacketsSent"/> and
+/// <see cref="ConnectionMetrics.PacketsReceived"/> are framed-message counts, not datagrams, and
+/// <see cref="ConnectionMetrics.PacketsLost"/> stays zero because loss recovery is internal to MsQuic.
 /// </para>
 /// </remarks>
 public sealed class QuicSessionChannel : ISessionChannel
@@ -71,6 +75,8 @@ public sealed class QuicSessionChannel : ISessionChannel
     private readonly Channel<InboundMessage>[] _inbound;
     private readonly DeliveryMode?[] _channelDelivery = new DeliveryMode?[ChannelCount];
     private readonly SemaphoreSlim _receiveSignal = new(0);
+    private readonly SemaphoreSlim _snapshotSignal = new(0, 1);
+    private readonly QuicSnapshotCoalescer _snapshotCoalescer = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly TaskCompletionSource<bool> _streamsReady =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -82,8 +88,9 @@ public sealed class QuicSessionChannel : ISessionChannel
     private TransportMetricsAccumulator _metrics;
     private QuicStream? _control;
     private QuicStream? _commands;
+    private QuicStream? _snapshots;
     private Task? _closeTask;
-    private TransportCloseReason _closeReason = TransportCloseReason.Normal;
+    private int _closeReasonCode;
     private int _receiveCursor;
     private int _closed;
     private int _disposed;
@@ -130,6 +137,7 @@ public sealed class QuicSessionChannel : ISessionChannel
         _ = AcceptInboundStreamsAsync();
         _ = WriteFramedLoopAsync(ChannelKind.Control);
         _ = WriteFramedLoopAsync(ChannelKind.Commands);
+        _ = WriteSnapshotLoopAsync();
         _ = WriteBulkLoopAsync();
     }
 
@@ -145,8 +153,16 @@ public sealed class QuicSessionChannel : ISessionChannel
     /// <summary>Whether the session has stopped accepting work.</summary>
     public bool IsClosed => Volatile.Read(ref _closed) != 0;
 
+    /// <inheritdoc />
+    /// <remarks>QUIC carries snapshots on a coalesced reliable stream; unreliable snapshot delivery is unavailable.</remarks>
+    public TransportCapabilities Capabilities => QuicTransportCapabilities.Capabilities;
+
     /// <summary>Whether the platform can carry snapshot datagrams.</summary>
     public bool SupportsDatagrams => QuicTransportCapabilities.SupportsDatagrams;
+
+    /// <summary>Whether snapshot payloads may be sent with an unreliable delivery mode.</summary>
+    /// <remarks>QUIC has no datagram facility here, so an unreliable snapshot send is rejected.</remarks>
+    public bool SupportsUnreliableSnapshots => QuicTransportCapabilities.SupportsUnreliableSnapshots;
 
     /// <inheritdoc />
     public ConnectionMetrics Metrics
@@ -155,21 +171,29 @@ public sealed class QuicSessionChannel : ISessionChannel
         {
             lock (_metricsGate)
             {
-                return _metrics.ToMetrics(roundTripMilliseconds: 0, jitterMilliseconds: 0);
+                return _metrics.ToMetrics(
+                    roundTripMilliseconds: 0,
+                    jitterMilliseconds: 0,
+                    snapshotsCoalesced: _snapshotCoalescer.ReplacedCount);
             }
         }
     }
 
-    /// <inheritdoc />
-    public TransportCloseReason? CloseReason => IsClosed ? _closeReason : null;
+    /// <summary>Why the session closed, or <see langword="null"/> while it is open.</summary>
+    public TransportCloseReason? CloseReason => IsClosed ? CurrentCloseReason : null;
 
-    /// <summary>Creates a client session and opens its control and command streams.</summary>
+    /// <summary>Creates a client session and opens its control, command, and snapshot streams.</summary>
     /// <param name="connection">The connected QUIC connection.</param>
     /// <param name="options">The validated transport options.</param>
     /// <param name="onClosed">Receives the session once when it closes.</param>
-    /// <param name="ct">Cancels the stream setup.</param>
+    /// <param name="ct">
+    /// Cancels the stream setup. The caller passes the handshake deadline here as well as to the QUIC
+    /// handshake, so a peer that completes TLS but stalls stream setup still fails with
+    /// <see cref="TransportErrorCode.Timeout"/>.
+    /// </param>
     /// <returns>The ready client session.</returns>
-    /// <exception cref="TransportException">The control or command stream could not be opened.</exception>
+    /// <exception cref="TransportException">A required stream could not be opened.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled.</exception>
     internal static async ValueTask<QuicSessionChannel> ConnectClientAsync(
         QuicConnection connection,
         QuicTransportOptions options,
@@ -181,13 +205,15 @@ public sealed class QuicSessionChannel : ISessionChannel
         return session;
     }
 
-    /// <summary>Creates a server session and waits for the client's control and command streams.</summary>
+    /// <summary>Creates a server session and waits for the client's control, command, and snapshot streams.</summary>
     /// <param name="connection">The accepted QUIC connection.</param>
     /// <param name="options">The validated transport options.</param>
     /// <param name="onClosed">Receives the session once when it closes.</param>
-    /// <param name="ct">Cancels the wait.</param>
+    /// <param name="ct">Cancels the wait when the listener drains.</param>
     /// <returns>The ready server session.</returns>
-    /// <exception cref="TransportException">The peer did not open both required streams in time.</exception>
+    /// <exception cref="TransportException">
+    /// The peer did not open all required streams in time, or the connection ended first.
+    /// </exception>
     internal static async ValueTask<QuicSessionChannel> AcceptServerAsync(
         QuicConnection connection,
         QuicTransportOptions options,
@@ -199,22 +225,27 @@ public sealed class QuicSessionChannel : ISessionChannel
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(options.HandshakeTimeoutSeconds));
 
+        bool ready;
+
         try
         {
-            if (!await session.WaitForStreamsReadyAsync(timeout.Token).ConfigureAwait(false))
-            {
-                await session.CloseAsync(TransportCloseReason.ProtocolError).ConfigureAwait(false);
-                throw TransportException.Closed(TransportCloseReason.ProtocolError);
-            }
+            ready = await session._streamsReady.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException exception)
         {
-            await session.CloseAsync(TransportCloseReason.Timeout).ConfigureAwait(false);
-            throw new TransportException(
-                new TransportError(
-                    TransportErrorCode.Timeout,
-                    "The peer did not open its control and command streams in time."),
-                exception);
+            // A listener drain and an expired handshake deadline both cancel this wait. Only the
+            // deadline is a timeout; a drain is a deliberate shutdown.
+            var failure = QuicErrorMapper.MapHandshakeCancellation(ct.IsCancellationRequested);
+            await session.CloseAsync(failure.CloseReason).ConfigureAwait(false);
+            throw new TransportException(failure.Error, exception);
+        }
+
+        if (!ready)
+        {
+            await session.CloseAsync(TransportCloseReason.ProtocolError).ConfigureAwait(false);
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Closed,
+                "The QUIC connection ended before the peer opened its control, command, and snapshot streams."));
         }
 
         return session;
@@ -235,18 +266,18 @@ public sealed class QuicSessionChannel : ISessionChannel
             throw new ArgumentOutOfRangeException(nameof(options), options.Delivery, "The delivery mode is not defined.");
         }
 
+        if (options.Channel == ChannelKind.Snapshots && options.Delivery != DeliveryMode.ReliableOrdered)
+        {
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Unsupported,
+                QuicTransportCapabilities.UnreliableSnapshotsUnavailableReason));
+        }
+
         if (!QuicChannelMap.IsSupported(options.Channel, options.Delivery))
         {
             throw new TransportException(new TransportError(
                 TransportErrorCode.Unsupported,
                 $"The {options.Channel} channel cannot carry {options.Delivery} over QUIC."));
-        }
-
-        if (options.Channel == ChannelKind.Snapshots)
-        {
-            throw new TransportException(new TransportError(
-                TransportErrorCode.Unsupported,
-                QuicTransportCapabilities.DatagramsUnavailableReason));
         }
 
         var frameError = QuicFrameChannelPolicy.Validate(options.Channel, payload);
@@ -286,6 +317,24 @@ public sealed class QuicSessionChannel : ISessionChannel
 
         BindDelivery(options.Channel, options.Delivery);
 
+        if (options.Channel == ChannelKind.Snapshots)
+        {
+            // Coalesce instead of queueing: a newer snapshot replaces the pending one, so a slow peer
+            // never accumulates a backlog of stale state. The metric counts the payloads replaced here.
+            _snapshotCoalescer.TryStore(payload);
+
+            try
+            {
+                _snapshotSignal.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+                // A wake-up is already pending; the writer will observe the newest payload.
+            }
+
+            return;
+        }
+
         var message = new OutboundMessage(payload.ToArray(), options.Delivery, TimeSpan.Zero);
         var queue = _outbound[(int)options.Channel];
 
@@ -323,7 +372,7 @@ public sealed class QuicSessionChannel : ISessionChannel
             {
                 return TransportReceiveResult.Fail(new TransportError(
                     TransportErrorCode.Closed,
-                    $"The QUIC session closed. Reason: {_closeReason}."));
+                    $"The QUIC session closed. Reason: {CurrentCloseReason}."));
             }
 
             await _receiveSignal.WaitAsync(ct).ConfigureAwait(false);
@@ -389,15 +438,27 @@ public sealed class QuicSessionChannel : ISessionChannel
             var commands = await _connection.OpenOutboundStreamAsync(QuicStreamType.Bidirectional, ct).ConfigureAwait(false);
             await commands.WriteAsync(new byte[] { QuicChannelMap.CommandsWireValue }, ct).ConfigureAwait(false);
 
+            var snapshots = await _connection.OpenOutboundStreamAsync(QuicStreamType.Bidirectional, ct).ConfigureAwait(false);
+            await snapshots.WriteAsync(new byte[] { QuicChannelMap.SnapshotsWireValue }, ct).ConfigureAwait(false);
+
             lock (_streamGate)
             {
                 _control = control;
                 _commands = commands;
+                _snapshots = snapshots;
             }
 
             _ = ReadFramesAsync(control, ChannelKind.Control);
             _ = ReadFramesAsync(commands, ChannelKind.Commands);
+            _ = ReadFramesAsync(snapshots, ChannelKind.Snapshots);
             _streamsReady.TrySetResult(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // The handshake deadline or the caller's cancellation ended the setup. The client maps the
+            // difference; the session records the aborted handshake as a timeout.
+            await CloseAsync(TransportCloseReason.Timeout).ConfigureAwait(false);
+            throw;
         }
         catch (Exception exception)
         {
@@ -451,7 +512,7 @@ public sealed class QuicSessionChannel : ISessionChannel
 
             if (stream.Type == QuicStreamType.Bidirectional)
             {
-                if (_isClient || channel is not (ChannelKind.Control or ChannelKind.Commands))
+                if (_isClient || channel is not (ChannelKind.Control or ChannelKind.Commands or ChannelKind.Snapshots))
                 {
                     await RejectStreamAsync(stream).ConfigureAwait(false);
                     return;
@@ -461,17 +522,26 @@ public sealed class QuicSessionChannel : ISessionChannel
 
                 lock (_streamGate)
                 {
-                    existing = channel == ChannelKind.Control ? _control : _commands;
+                    existing = channel switch
+                    {
+                        ChannelKind.Control => _control,
+                        ChannelKind.Commands => _commands,
+                        _ => _snapshots,
+                    };
 
                     if (existing is null)
                     {
-                        if (channel == ChannelKind.Control)
+                        switch (channel)
                         {
-                            _control = stream;
-                        }
-                        else
-                        {
-                            _commands = stream;
+                            case ChannelKind.Control:
+                                _control = stream;
+                                break;
+                            case ChannelKind.Commands:
+                                _commands = stream;
+                                break;
+                            default:
+                                _snapshots = stream;
+                                break;
                         }
                     }
                 }
@@ -631,6 +701,49 @@ public sealed class QuicSessionChannel : ISessionChannel
         }
     }
 
+    private async Task WriteSnapshotLoopAsync()
+    {
+        try
+        {
+            if (!await WaitForStreamsReadyAsync(_lifetime.Token).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            QuicStream stream;
+
+            lock (_streamGate)
+            {
+                stream = _snapshots!;
+            }
+
+            while (!_lifetime.IsCancellationRequested)
+            {
+                await _snapshotSignal.WaitAsync(_lifetime.Token).ConfigureAwait(false);
+
+                if (!_snapshotCoalescer.TryTake(out var payload))
+                {
+                    continue;
+                }
+
+                var frame = GC.AllocateUninitializedArray<byte>(LengthPrefixLength + payload.Length);
+                BinaryPrimitives.WriteUInt32LittleEndian(frame, (uint)payload.Length);
+                payload.CopyTo(frame.AsSpan(LengthPrefixLength));
+
+                await stream.WriteAsync(frame, _lifetime.Token).ConfigureAwait(false);
+                RecordSent(payload.Length);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The session is closing.
+        }
+        catch (Exception exception)
+        {
+            await FailAsync(exception).ConfigureAwait(false);
+        }
+    }
+
     private async Task WriteBulkLoopAsync()
     {
         try
@@ -697,7 +810,7 @@ public sealed class QuicSessionChannel : ISessionChannel
 
         lock (_streamGate)
         {
-            ready = _control is not null && _commands is not null;
+            ready = _control is not null && _commands is not null && _snapshots is not null;
         }
 
         if (ready)
@@ -758,9 +871,12 @@ public sealed class QuicSessionChannel : ISessionChannel
     {
         if (IsClosed)
         {
-            throw TransportException.Closed(_closeReason);
+            throw TransportException.Closed(CurrentCloseReason);
         }
     }
+
+    /// <summary>The close reason published before the closed flag, so no reader sees a stale value.</summary>
+    private TransportCloseReason CurrentCloseReason => (TransportCloseReason)Volatile.Read(ref _closeReasonCode);
 
     private void RecordSent(int bytes)
     {
@@ -823,12 +939,16 @@ public sealed class QuicSessionChannel : ISessionChannel
 
     private async Task CloseCoreAsync(TransportCloseReason reason)
     {
+        // Publish the reason before the closed flag. A reader that observes IsClosed must never see the
+        // initial Normal value of a session that closed because of a shutdown or a protocol error.
+        Volatile.Write(ref _closeReasonCode, (int)reason);
+
         if (Interlocked.Exchange(ref _closed, 1) != 0)
         {
             return;
         }
 
-        _closeReason = reason;
+        _snapshotCoalescer.Clear();
 
         for (var index = 0; index < ChannelCount; index++)
         {
@@ -842,15 +962,18 @@ public sealed class QuicSessionChannel : ISessionChannel
 
         QuicStream? control;
         QuicStream? commands;
+        QuicStream? snapshots;
 
         lock (_streamGate)
         {
             control = _control;
             commands = _commands;
+            snapshots = _snapshots;
         }
 
         AbortStream(control, reason);
         AbortStream(commands, reason);
+        AbortStream(snapshots, reason);
 
         if (control is not null)
         {
@@ -860,6 +983,11 @@ public sealed class QuicSessionChannel : ISessionChannel
         if (commands is not null)
         {
             await DisposeStreamAsync(commands).ConfigureAwait(false);
+        }
+
+        if (snapshots is not null)
+        {
+            await DisposeStreamAsync(snapshots).ConfigureAwait(false);
         }
 
         try

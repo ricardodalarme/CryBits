@@ -14,9 +14,11 @@ public sealed class QuicFrameChannelPolicyTests
     [InlineData(ChannelKind.Control)]
     [InlineData(ChannelKind.Commands)]
     [InlineData(ChannelKind.Bulk)]
+    [InlineData(ChannelKind.Snapshots)]
     public void MatchingStreamFrameChannel_Passes(ChannelKind channel)
     {
         Assert.Null(QuicFrameChannelPolicy.Validate(channel, StreamFrame(channel)));
+        Assert.Null(QuicFrameChannelPolicy.ValidateStream(channel, StreamFrame(channel)));
     }
 
     [Theory]
@@ -57,13 +59,24 @@ public sealed class QuicFrameChannelPolicyTests
     [Fact]
     public void MatchingDatagramFrameChannel_Passes()
     {
-        Assert.Null(QuicFrameChannelPolicy.Validate(ChannelKind.Snapshots, DatagramFrame()));
+        Assert.Null(QuicFrameChannelPolicy.ValidateDatagram(ChannelKind.Snapshots, DatagramFrame()));
+    }
+
+    [Fact]
+    public void DatagramLayout_IsNotUsedByTheAuthoritativeStreamCheck()
+    {
+        // Snapshots travel on a stream here, so a datagram-shaped payload is too short for the
+        // stream header and must not be accepted by the transport path.
+        var error = QuicFrameChannelPolicy.Validate(ChannelKind.Snapshots, DatagramFrame());
+
+        Assert.NotNull(error);
+        Assert.Equal(TransportErrorCode.Malformed, error.Value.Code);
     }
 
     [Fact]
     public void ShortDatagramFrame_IsRejected()
     {
-        var error = QuicFrameChannelPolicy.Validate(ChannelKind.Snapshots, new byte[11]);
+        var error = QuicFrameChannelPolicy.ValidateDatagram(ChannelKind.Snapshots, new byte[11]);
 
         Assert.NotNull(error);
         Assert.Equal(TransportErrorCode.Malformed, error.Value.Code);
