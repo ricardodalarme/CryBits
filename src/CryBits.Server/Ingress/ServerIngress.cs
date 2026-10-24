@@ -1,0 +1,550 @@
+using System.Buffers;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Net.Abstractions;
+using CryBits.Protocol.Framing;
+using CryBits.Protocol.Messages;
+using CryBits.Server.Sessions;
+using CryBits.Server.Ticking;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Events;
+using Microsoft.Extensions.Logging;
+
+namespace CryBits.Server.Ingress;
+
+/// <summary>
+/// What one ingress drain did.
+/// </summary>
+/// <param name="Tick">The tick the commands were drained for.</param>
+/// <param name="Accepted">The commands appended to a zone command buffer.</param>
+/// <param name="Rejected">The commands that produced a rejection fact.</param>
+/// <param name="DecodeFailures">The frames that could not be decoded.</param>
+/// <param name="Backlog">The commands still queued after the drain.</param>
+/// <param name="ClosedSessions">The sessions ingress closed as invalid or overloaded.</param>
+public readonly record struct IngressResult(
+    Tick Tick,
+    int Accepted,
+    int Rejected,
+    int DecodeFailures,
+    int Backlog,
+    int ClosedSessions);
+
+/// <summary>
+/// The ingress step of the ordered tick.
+/// </summary>
+/// <remarks>
+/// The driver depends on this seam, not on <see cref="ServerIngress"/>, so the tick ordering can be tested
+/// with a fake drain and the real ingress can be tested with a fake step.
+/// </remarks>
+public interface ICommandIngressStep
+{
+    /// <summary>Drains one bounded command batch per live session.</summary>
+    /// <param name="tick">The tick the commands are applied in.</param>
+    /// <returns>What the drain did.</returns>
+    IngressResult Drain(Tick tick);
+}
+
+/// <summary>
+/// Turns framed session commands into typed simulation commands at the tick boundary.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This is the single reader of <see cref="ISessionCommandSource"/> (ADR-051). The queue is
+/// process-global and ordered per session, so the drain enumerates sessions by ascending identity, takes
+/// at most one bounded batch per session, and appends the typed commands to the zone buffer the session's
+/// character lives in. The buffer order is therefore <c>(SessionId, Sequence)</c> by construction: sessions
+/// ascend, and a session's frames ascend because a duplicate or regressed frame is rejected instead of
+/// appended.
+/// </para>
+/// <para>
+/// A transport callback never reaches this type: the session actor copies the frame into the queue, and the
+/// tick calls <see cref="Drain"/>. Nothing here mutates the world, the database, or the content catalog;
+/// the only mutation is appending a command to a buffer that systems consume later in the same tick.
+/// </para>
+/// <para>
+/// Every refusal is a <see cref="CommandRejectedEvent"/> with a stable reason. A tick is never aborted by a
+/// client command. A session that is not in a state to command, or that saturates its batch for several
+/// consecutive ticks, is closed through the actor's public abort request, not by reaching into session
+/// internals.
+/// </para>
+/// </remarks>
+public sealed class ServerIngress : ICommandIngressStep
+{
+    private const int ChannelCount = 4;
+
+    private readonly ISessionCommandSource _source;
+    private readonly ISessionManager _sessions;
+    private readonly IZoneTickSource _zones;
+    private readonly ICommandMessageDecoder _decoder;
+    private readonly ICommandRejectionSink _rejections;
+    private readonly ServerIngressOptions _options;
+    private readonly int _hertz;
+    private readonly IngressMetrics? _metrics;
+    private readonly ILogger<ServerIngress> _logger;
+    private readonly Dictionary<SessionId, SessionIngressState> _states = [];
+    private readonly ZoneActorIndex _actors = new();
+    private readonly List<SessionId> _pruneScratch = [];
+
+    private SessionActor[] _sessionScratch = new SessionActor[16];
+
+    /// <summary>Creates ingress.</summary>
+    /// <param name="source">The ordered command queue the actors write to.</param>
+    /// <param name="sessions">The live session registry.</param>
+    /// <param name="zones">The simulated zones and their command buffers.</param>
+    /// <param name="decoder">The typed command decoder.</param>
+    /// <param name="rejections">The rejection sink.</param>
+    /// <param name="rate">The fixed tick rate, used to refill the per-session command budget.</param>
+    /// <param name="options">The bounds, or <see langword="null"/> for the defaults.</param>
+    /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
+    /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The options are out of range.</exception>
+    public ServerIngress(
+        ISessionCommandSource source,
+        ISessionManager sessions,
+        IZoneTickSource zones,
+        ICommandMessageDecoder decoder,
+        ICommandRejectionSink rejections,
+        TickRate rate,
+        ServerIngressOptions? options = null,
+        IngressMetrics? metrics = null,
+        ILogger<ServerIngress>? logger = null)
+    {
+        _source = source ?? throw new ArgumentNullException(nameof(source));
+        _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
+        _zones = zones ?? throw new ArgumentNullException(nameof(zones));
+        _decoder = decoder ?? throw new ArgumentNullException(nameof(decoder));
+        _rejections = rejections ?? throw new ArgumentNullException(nameof(rejections));
+
+        if (rate.Hertz < TickRate.MinHertz)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(rate),
+                rate,
+                "The tick rate is not initialized; construct it with a positive hertz value.");
+        }
+
+        _hertz = rate.Hertz;
+        _options = options ?? new ServerIngressOptions();
+        _options.Validate();
+        _metrics = metrics;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerIngress>.Instance;
+    }
+
+    /// <summary>The commands still queued after the last drain.</summary>
+    public int Backlog => _source.Count;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The method is deterministic for a given queue state: sessions are visited in ascending identity
+    /// order and a session's own commands are visited in arrival order, which is its frame sequence order.
+    /// </remarks>
+    public IngressResult Drain(Tick tick)
+    {
+        var count = SnapshotSessions();
+        var accepted = 0;
+        var rejected = 0;
+        var decodeFailures = 0;
+        var closed = 0;
+
+        for (var index = 0; index < count; index++)
+        {
+            var actor = _sessionScratch[index];
+            var state = GetState(actor.Id);
+            state.Refill(_options, _hertz);
+
+            var saturated = true;
+
+            for (var commandIndex = 0; commandIndex < _options.MaxCommandsPerSessionPerTick; commandIndex++)
+            {
+                if (!_source.TryDequeue(actor.Id, out var command))
+                {
+                    saturated = false;
+                    break;
+                }
+
+                var outcome = Process(in command, actor, tick, state);
+
+                switch (outcome)
+                {
+                    case CommandOutcome.Accepted:
+                        accepted++;
+                        break;
+
+                    case CommandOutcome.Rejected:
+                        rejected++;
+                        break;
+
+                    case CommandOutcome.DecodeFailed:
+                        rejected++;
+                        decodeFailures++;
+                        break;
+
+                    case CommandOutcome.SessionInvalid:
+                        closed++;
+                        saturated = false;
+                        break;
+
+                    default:
+                        break;
+                }
+
+                if (outcome == CommandOutcome.SessionInvalid)
+                {
+                    break;
+                }
+            }
+
+            if (saturated)
+            {
+                state.SaturatedTicks++;
+
+                if (state.SaturatedTicks >= _options.MaxSaturatedTicks)
+                {
+                    CloseSession(actor, SessionCloseReason.InternalError, "its command batch stayed saturated");
+                    closed++;
+                }
+            }
+            else
+            {
+                state.SaturatedTicks = 0;
+            }
+        }
+
+        PruneDisconnected();
+
+        var backlog = _source.Count;
+        _metrics?.RecordBacklog(backlog);
+
+        return new IngressResult(tick, accepted, rejected, decodeFailures, backlog, closed);
+    }
+
+    /// <summary>Processes one queued command.</summary>
+    private CommandOutcome Process(
+        in SessionCommand command,
+        SessionActor actor,
+        Tick tick,
+        SessionIngressState state)
+    {
+        if (command.Payload.Length > _options.MaxPayloadBytes)
+        {
+            return Reject(actor.Id, EntityHandle.None, command.Sequence, CommandRejectionReason.OutOfRange, tick);
+        }
+
+        var frame = FrameCodec.Read(new ReadOnlySequence<byte>(command.Payload));
+        if (!frame.Success)
+        {
+            _metrics?.DecodeFailed();
+            _logger.LogDebug(
+                "Session {SessionId} sent a frame that failed to decode with {FrameError}; the command is rejected without closing the session.",
+                actor.Id,
+                frame.Error?.Code ?? FrameErrorCode.None);
+
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                command.Sequence,
+                CommandRejectionReason.InvalidMessage,
+                tick,
+                decoded: false);
+        }
+
+        var header = frame.Header;
+
+        if (command.Channel != ChannelKind.Commands || header.Channel != MessageChannel.Commands)
+        {
+            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.Unauthorized, tick);
+        }
+
+        if (!state.TryConsumeToken())
+        {
+            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.RateLimited, tick);
+        }
+
+        if (header.Sequence == 0 || !state.TryAdvanceSequence((int)header.Channel, header.Sequence))
+        {
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.InvalidSequence,
+                tick);
+        }
+
+        if (actor.State != SessionState.Active || actor.Character is null)
+        {
+            CloseSession(actor, SessionCloseReason.NotReady, "it sent a command outside the Active state");
+            return CommandOutcome.SessionInvalid;
+        }
+
+        if (actor.Observer.Zone.IsEmpty || !_zones.TryGet(actor.Observer.Zone, out var plan))
+        {
+            CloseSession(actor, SessionCloseReason.InternalError, "its observed zone is not simulated");
+            return CommandOutcome.SessionInvalid;
+        }
+
+        if (!_actors.TryResolve(plan.Zone, tick, actor.Character.Key, out var handle)
+            || !plan.Zone.World.Entities.IsAlive(handle))
+        {
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.InvalidState,
+                tick);
+        }
+
+        var decoded = new CommandFrame(
+            actor.Id,
+            plan.Zone.Id,
+            handle,
+            header.Sequence,
+            header.Channel,
+            header.MessageId,
+            frame.Payload.IsEmpty
+                ? ReadOnlyMemory<byte>.Empty
+                : frame.Payload.IsSingleSegment ? frame.Payload.First : frame.Payload.ToArray());
+
+        CommandDecodeStatus status;
+
+        try
+        {
+            status = _decoder.Decode(in decoded, plan.Boundary.Commands);
+        }
+        catch (CommandValidationException exception)
+        {
+            return Reject(actor.Id, handle, header.Sequence, exception.Reason, tick);
+        }
+
+        switch (status)
+        {
+            case CommandDecodeStatus.Decoded:
+                _metrics?.Accepted();
+                return CommandOutcome.Accepted;
+
+            case CommandDecodeStatus.UnknownMessage:
+                _metrics?.DecodeFailed();
+                return Reject(
+                    actor.Id,
+                    handle,
+                    header.Sequence,
+                    CommandRejectionReason.InvalidMessage,
+                    tick,
+                    decoded: false);
+
+            case CommandDecodeStatus.MalformedPayload:
+                _metrics?.DecodeFailed();
+                return Reject(
+                    actor.Id,
+                    handle,
+                    header.Sequence,
+                    CommandRejectionReason.InvalidMessage,
+                    tick,
+                    decoded: false);
+
+            default:
+                _metrics?.DecodeFailed();
+                return Reject(
+                    actor.Id,
+                    handle,
+                    header.Sequence,
+                    CommandRejectionReason.InvalidMessage,
+                    tick,
+                    decoded: false);
+        }
+    }
+
+    /// <summary>Emits one rejection fact and records it.</summary>
+    private CommandOutcome Reject(
+        SessionId sessionId,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason,
+        Tick tick,
+        bool decoded = true)
+    {
+        _metrics?.Rejected(reason);
+
+        var rejection = new CommandRejectedEvent(actor, sequence, reason, tick);
+        _rejections.Reject(in rejection);
+
+        _logger.LogDebug(
+            "Session {SessionId} command {Sequence} was rejected with {Reason}.",
+            sessionId,
+            sequence,
+            reason);
+
+        return decoded ? CommandOutcome.Rejected : CommandOutcome.DecodeFailed;
+    }
+
+    /// <summary>Closes a session through the actor's public abort request.</summary>
+    private void CloseSession(SessionActor actor, SessionCloseReason reason, string detail)
+    {
+        _logger.LogWarning("Session {SessionId} is being closed because {Detail}.", actor.Id, detail);
+        _metrics?.SessionClosed();
+        actor.RequestAbort(reason);
+        Purge(actor.Id);
+    }
+
+    /// <summary>Drops every queued command of a session that can no longer apply them.</summary>
+    private void Purge(SessionId sessionId)
+    {
+        while (_source.TryDequeue(sessionId, out _))
+        {
+        }
+
+        _states.Remove(sessionId);
+    }
+
+    /// <summary>Forgets sessions that disconnected without ingress closing them.</summary>
+    private void PruneDisconnected()
+    {
+        _pruneScratch.Clear();
+
+        foreach (var pair in _states)
+        {
+            if (!_sessions.TryGet(pair.Key, out _))
+            {
+                _pruneScratch.Add(pair.Key);
+            }
+        }
+
+        for (var index = 0; index < _pruneScratch.Count; index++)
+        {
+            Purge(_pruneScratch[index]);
+        }
+    }
+
+    /// <summary>Copies the live sessions into the reusable scratch array and sorts by identity.</summary>
+    /// <returns>The number of sessions copied.</returns>
+    private int SnapshotSessions()
+    {
+        var live = _sessions.Sessions;
+
+        if (_sessionScratch.Length < live.Count)
+        {
+            _sessionScratch = new SessionActor[Math.Max(live.Count, _sessionScratch.Length * 2)];
+        }
+
+        var count = 0;
+        foreach (var actor in live)
+        {
+            _sessionScratch[count++] = actor;
+        }
+
+        Array.Sort(_sessionScratch, 0, count, SessionOrder.Instance);
+        return count;
+    }
+
+    /// <summary>Gets or creates the per-session ingress bookkeeping.</summary>
+    private SessionIngressState GetState(SessionId sessionId)
+    {
+        if (!_states.TryGetValue(sessionId, out var state))
+        {
+            state = new SessionIngressState();
+            _states.Add(sessionId, state);
+        }
+
+        return state;
+    }
+
+    /// <summary>Orders sessions by ascending identity so the drain order never depends on a dictionary.</summary>
+    private sealed class SessionOrder : IComparer<SessionActor>
+    {
+        /// <summary>The shared comparer.</summary>
+        public static SessionOrder Instance { get; } = new();
+
+        /// <inheritdoc />
+        public int Compare(SessionActor? x, SessionActor? y)
+        {
+            if (ReferenceEquals(x, y))
+            {
+                return 0;
+            }
+
+            if (x is null)
+            {
+                return -1;
+            }
+
+            if (y is null)
+            {
+                return 1;
+            }
+
+            return x.Id.Value.CompareTo(y.Id.Value);
+        }
+    }
+
+    /// <summary>The per-session sequence, budget, and saturation state.</summary>
+    private sealed class SessionIngressState
+    {
+        private readonly uint[] _lastSequence = new uint[ChannelCount];
+
+        public int Tokens { get; private set; }
+
+        public int Remainder { get; private set; }
+
+        public int SaturatedTicks { get; set; }
+
+        /// <summary>Refills the token bucket for one tick.</summary>
+        public void Refill(ServerIngressOptions options, int hertz)
+        {
+            var tokens = options.CommandsPerSecond / hertz;
+            Remainder += options.CommandsPerSecond % hertz;
+
+            if (Remainder >= hertz)
+            {
+                Remainder -= hertz;
+                tokens++;
+            }
+
+            Tokens = Math.Min(options.BurstCapacity, Tokens + tokens);
+        }
+
+        /// <summary>Spends one token, or reports that the session is over its budget.</summary>
+        public bool TryConsumeToken()
+        {
+            if (Tokens <= 0)
+            {
+                return false;
+            }
+
+            Tokens--;
+            return true;
+        }
+
+        /// <summary>Advances the per-channel sequence, rejecting a zero, duplicate, or regressed frame.</summary>
+        public bool TryAdvanceSequence(int channelIndex, uint sequence)
+        {
+            if (sequence == 0 || (uint)channelIndex >= (uint)_lastSequence.Length)
+            {
+                return false;
+            }
+
+            if (sequence <= _lastSequence[channelIndex])
+            {
+                return false;
+            }
+
+            _lastSequence[channelIndex] = sequence;
+            return true;
+        }
+    }
+
+    /// <summary>What one command produced.</summary>
+    private enum CommandOutcome
+    {
+        /// <summary>The typed command was appended.</summary>
+        Accepted = 0,
+
+        /// <summary>The command was rejected and the session kept its state.</summary>
+        Rejected = 1,
+
+        /// <summary>The frame could not be decoded and the command was rejected.</summary>
+        DecodeFailed = 2,
+
+        /// <summary>The session was closed because it could not command.</summary>
+        SessionInvalid = 3,
+    }
+}
