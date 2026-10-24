@@ -82,7 +82,8 @@ public sealed record TickPersistenceOptions
 /// pipeline) before it calls <see cref="FlushAsync"/>; flushing while a tick is in progress is a host
 /// programming error. The boundary enforces the contract instead of trusting it: a flush seals the boundary,
 /// so a later <see cref="BeginTick"/>, <see cref="Pump"/>, <see cref="TryEnqueue"/>, or
-/// <see cref="RequestSave"/> is ignored rather than mutating a queue the flush already drained, and the
+/// <see cref="RequestSave(CryBits.Persistence.Models.CharacterRecord, CharacterSavePriority)"/> is ignored
+/// rather than mutating a queue the flush already drained, and the
 /// flush uses its own scratch buffer so it can never overwrite the tick's due batch.
 /// </para>
 /// </remarks>
@@ -95,6 +96,16 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     private readonly ILogger<TickCharacterPersistence> _logger;
     private readonly Dictionary<EntityKey, CharacterRecord> _bindings = [];
     private readonly Dictionary<Guid, EntityKey> _keysByCharacter = [];
+
+    /// <summary>
+    /// The authoritative tick each binding was last saved at, or bound at.
+    /// </summary>
+    /// <remarks>
+    /// This is the source of played time. A character's played ticks advance by the authoritative ticks it
+    /// was bound to the world between two saves; downtime, a reload, and a character that is not loaded
+    /// therefore add nothing. A wall clock is never read, so the value stays deterministic against a replay.
+    /// </remarks>
+    private readonly Dictionary<EntityKey, long> _playedSince = [];
     private readonly CharacterSaveRequest[] _due;
     private readonly CharacterSaveRequest[] _flushBuffer;
 
@@ -170,10 +181,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         if (_keysByCharacter.TryGetValue(record.Id, out var previousKey) && previousKey != key)
         {
             _bindings.Remove(previousKey);
+            _playedSince.Remove(previousKey);
         }
 
         _bindings[key] = record;
         _keysByCharacter[record.Id] = key;
+        _playedSince[key] = _tick.Value;
     }
 
     /// <summary>Releases the binding of a character that left the world.</summary>
@@ -181,6 +194,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <returns><see langword="true"/> when a binding was released.</returns>
     public bool UnbindCharacter(EntityKey key)
     {
+        _playedSince.Remove(key);
+
         if (!_bindings.Remove(key, out var record))
         {
             return false;
@@ -204,7 +219,52 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
+        _playedSince.Remove(key);
         _bindings.Remove(key);
+        return true;
+    }
+
+    /// <summary>Queues a session's character from the drain path, with its played time applied.</summary>
+    /// <param name="snapshot">The runtime snapshot the session loaded and last projected.</param>
+    /// <param name="priority">The urgency; a disconnect or a shutdown bypasses the debounce window.</param>
+    /// <returns><see langword="true"/> when the snapshot is queued.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// <para>
+    /// The drain path does not pass through the simulation's persistence phase, so it calls this overload
+    /// instead of <see cref="RequestSave(CharacterRecord, CharacterSavePriority)"/>: the played time accrued
+    /// since the last save is added here, from the same authoritative-tick source the tick path uses.
+    /// </para>
+    /// <para>
+    /// An unbound snapshot is still queued with its own record. A session that never reached replication has
+    /// no binding, and refusing the save would lose the character it selected.
+    /// </para>
+    /// </remarks>
+    public bool RequestSave(Characters.CharacterSnapshot snapshot, CharacterSavePriority priority)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        var record = snapshot.Record;
+
+        if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
+        {
+            var elapsed = _tick.Value - savedAt;
+            if (elapsed > 0)
+            {
+                record = WithPlayedTicks(record, record.State.PlayedTicks + elapsed);
+            }
+        }
+
+        if (!RequestSave(record, priority))
+        {
+            return false;
+        }
+
+        if (_bindings.ContainsKey(snapshot.Key))
+        {
+            _playedSince[snapshot.Key] = _tick.Value;
+        }
+
         return true;
     }
 
@@ -279,7 +339,26 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         var updatedAt = _timeProvider.GetUtcNow();
 
-        if (!CharacterSnapshotProjector.TryProject(baseline, in snapshot, updatedAt, out var record, out var error))
+        // Played time advances by the authoritative ticks the character was bound for, never by a wall
+        // clock: a replay of the same tick range must produce the same total.
+        var playedTicks = baseline.State.PlayedTicks;
+
+        if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
+        {
+            var elapsed = snapshot.Tick.Value - savedAt;
+            if (elapsed > 0)
+            {
+                playedTicks += elapsed;
+            }
+        }
+
+        if (!CharacterSnapshotProjector.TryProject(
+                baseline,
+                in snapshot,
+                updatedAt,
+                out var record,
+                out var error,
+                playedTicks))
         {
             _metrics?.ProjectionFailed();
             _logger.LogError(
@@ -297,9 +376,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _logger.LogWarning(
                 "The character persistence queue refused the dirty save of character {CharacterId}; the snapshot is retried on a later tick.",
                 record.Id);
+            return false;
         }
 
-        return queued;
+        _playedSince[snapshot.Key] = snapshot.Tick.Value;
+        return true;
     }
 
     /// <inheritdoc />
@@ -373,6 +454,25 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
 
         return complete;
+    }
+
+    /// <summary>Updates the played-time total of a durable record.</summary>
+    /// <param name="record">The record whose document is copied.</param>
+    /// <param name="playedTicks">The new total; it must not be negative.</param>
+    /// <returns>The same record when the total is unchanged, otherwise a record with the new total.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="playedTicks"/> is negative.</exception>
+    private static CharacterRecord WithPlayedTicks(CharacterRecord record, long playedTicks)
+    {
+        if (playedTicks == record.State.PlayedTicks)
+        {
+            return record;
+        }
+
+        return record.WithState(
+            record.State with { PlayedTicks = playedTicks },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
     }
 
     /// <summary>Hands every pending snapshot to the worker at shutdown priority.</summary>

@@ -27,10 +27,9 @@ namespace CryBits.Server.Persistence;
 /// explicit W7-H decision; until it lands, a save must not overwrite a membership it cannot express.
 /// </para>
 /// <para>
-/// <c>PlayedTicks</c> is preserved from the loaded record, not advanced: the simulation snapshot carries no
-/// accumulated playtime, and guessing one from the tick number would count downtime, reloads, and every
-/// character on the server as playtime. W7-H owns accumulating it while the character is online; until
-/// then the field is stable instead of wrong.
+/// <c>PlayedTicks</c> is supplied by the caller, which owns the authoritative-tick accumulator while the
+/// character is bound to the world. The simulation snapshot carries no playtime, and guessing one from the
+/// tick number would count downtime, reloads, and every character on the server as playtime.
 /// </para>
 /// <para>
 /// The projector runs on the tick thread and allocates only the immutable document arrays. It performs no
@@ -45,6 +44,11 @@ public static class CharacterSnapshotProjector
     /// <param name="updatedAt">The wall-clock timestamp of the write.</param>
     /// <param name="record">The projected record when the projection succeeded.</param>
     /// <param name="errorCode">A stable failure code when the projection was refused.</param>
+    /// <param name="playedTicks">
+    /// The total played time to write, or <see langword="null"/> to keep the loaded value. The caller owns
+    /// the accumulator: the simulation snapshot carries no playtime, and deriving one from the tick number
+    /// would count downtime, reloads, and every other character as playtime.
+    /// </param>
     /// <returns><see langword="true"/> when the record is safe to write.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="baseline"/> is <see langword="null"/>.</exception>
     public static bool TryProject(
@@ -52,14 +56,15 @@ public static class CharacterSnapshotProjector
         in SimulationSnapshot snapshot,
         DateTimeOffset updatedAt,
         out CharacterRecord record,
-        out string errorCode)
+        out string errorCode,
+        long? playedTicks = null)
     {
         ArgumentNullException.ThrowIfNull(baseline);
 
         record = baseline;
         errorCode = string.Empty;
 
-        if (!TryBuildState(baseline, in snapshot, updatedAt, out var state, out errorCode))
+        if (!TryBuildState(baseline, in snapshot, updatedAt, playedTicks, out var state, out errorCode))
         {
             return false;
         }
@@ -83,6 +88,7 @@ public static class CharacterSnapshotProjector
         CharacterRecord baseline,
         in SimulationSnapshot snapshot,
         DateTimeOffset updatedAt,
+        long? playedTicks,
         out CharacterState state,
         out string errorCode)
     {
@@ -148,7 +154,7 @@ public static class CharacterSnapshotProjector
                 ProjectEquipment(in snapshot),
                 ProjectHotbar(in snapshot),
                 baseline.State.PartyId,
-                baseline.State.PlayedTicks,
+                playedTicks ?? baseline.State.PlayedTicks,
                 updatedAt);
             return true;
         }

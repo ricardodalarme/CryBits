@@ -87,10 +87,10 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton<IPersistenceTickStep>(provider =>
             provider.GetRequiredService<TickCharacterPersistence>());
+        services.TryAddSingleton(provider =>
+            new TickCharacterSessionPersistence(provider.GetRequiredService<TickCharacterPersistence>()));
         services.TryAddSingleton<ICharacterSessionPersistence>(provider =>
-            new CharacterSessionPersistence(
-                provider.GetRequiredService<ICharacterPersistenceWorker>(),
-                provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TickCharacterSessionPersistence>());
 
         services.TryAddSingleton<IPasswordHasher>(provider =>
         {

@@ -549,6 +549,7 @@ public sealed class ServerTickHost :
         }
 
         var result = builder.Build(observer);
+        ApplyFlowHint(actor.Id, observer, result.Flow);
 
         switch (result.Status)
         {
@@ -629,6 +630,34 @@ public sealed class ServerTickHost :
             result.ErrorCode);
 
         return true;
+    }
+
+    /// <summary>Applies the flow hint of one built snapshot to the observer's interest state.</summary>
+    private void ApplyFlowHint(SessionId session, ObserverInterest observer, in SnapshotFlowHint hint)
+    {
+        _interest.SetSlowClient(session, hint.SuggestedSlowClient);
+
+        if (hint.SuggestedRadiusChunks != observer.Policy.RadiusChunks)
+        {
+            _interest.SetPolicy(
+                session,
+                new InterestPolicy(
+                    hint.SuggestedRadiusChunks,
+                    observer.Policy.Party,
+                    observer.Policy.Budget));
+        }
+
+        if (hint.AliasExhausted)
+        {
+            _metrics.AliasExhausted();
+        }
+
+        if (hint.SuggestedReconnect)
+        {
+            _logger.LogWarning(
+                "Session {SessionId} spent its lifetime alias budget and its own player has no alias; the client needs a fresh session.",
+                session);
+        }
     }
 
     /// <summary>Registers an observer and binds the character it loaded.</summary>
