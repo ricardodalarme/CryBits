@@ -2,27 +2,29 @@ using System.Buffers;
 using CryBits.Protocol.Commands;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
+using CryBits.Protocol.Snapshots;
 
 namespace CryBits.Protocol.Tests.Gameplay;
 
 /// <summary>
-/// Gameplay events and keyframes are framed on their declared channels and decode
-/// back through the generated registry.
+/// Gameplay events and keyframes encode to generated payloads; the caller owns
+/// framing and the single per-channel sequence lane.
 /// </summary>
 public sealed class GameplayEventSenderTests
 {
-    [Fact]
-    public void ChatEvent_FramesOnControlAndDecodes()
-    {
-        var sender = new GameplayEventSender();
-        var message = new ChatMessage(GameplayTestData.Actor, ChatChannel.Party, "ready", 250);
-        var writer = new ArrayBufferWriter<byte>();
+    private static readonly GameplayEventSender Sender = GameplayEventSender.Instance;
 
-        Assert.True(
-            sender.TryFrame(GameplayEventKind.ChatMessage, message, writer, out FrameHeader header, out var error));
+    [Fact]
+    public void ChatEvent_EncodesAndFramesOnControl()
+    {
+        var message = new ChatMessage(GameplayTestData.Actor, WireChatChannel.Party, "ready", 250);
+        Assert.True(Sender.TryEncode(GameplayEventKind.ChatMessage, message, out var payload, out var error));
         Assert.False(error.IsError);
 
-        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
+        var sequences = new FrameSequence();
+        byte[] frame = Frame(MessageIds.ChatMessage, MessageChannel.Control, payload, sequences);
+
+        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
         Assert.True(read.Success);
         Assert.Equal(MessageIds.ChatMessage, read.Header.MessageId);
         Assert.Equal(MessageChannel.Control, read.Header.Channel);
@@ -34,19 +36,18 @@ public sealed class GameplayEventSenderTests
     }
 
     [Fact]
-    public void EveryEvent_FramesAndDecodes()
+    public void EveryEvent_EncodesAndDecodesThroughAFrame()
     {
-        var sender = new GameplayEventSender();
+        var sequences = new FrameSequence();
 
         foreach (var (kind, id, message) in GameplayTestData.EventMessages())
         {
-            var writer = new ArrayBufferWriter<byte>();
-            Assert.True(sender.TryFrame(kind, message, writer, out FrameHeader header, out var error), kind.ToString());
+            Assert.True(Sender.TryEncode(kind, message, out var payload, out var error), kind.ToString());
             Assert.False(error.IsError, kind.ToString());
-            Assert.Equal(id, header.MessageId);
-            Assert.Equal(MessageChannel.Control, header.Channel);
+            Assert.Equal(MessageChannel.Control, MessageChannels.Of(id));
 
-            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
+            byte[] frame = Frame(id, MessageChannel.Control, payload, sequences);
+            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
             Assert.True(read.Success, kind.ToString());
             Assert.True(MessageRegistry.TryRead(read.Header.MessageId, read.Payload.ToArray(), out object? decoded, out _), kind.ToString());
             Assert.NotNull(decoded);
@@ -56,96 +57,122 @@ public sealed class GameplayEventSenderTests
     }
 
     [Fact]
-    public void EventSequences_AreMonotonicPerChannel()
+    public void Sequence_IsOwnedByTheCaller()
     {
-        var sender = new GameplayEventSender();
-        var firstWriter = new ArrayBufferWriter<byte>();
-        var secondWriter = new ArrayBufferWriter<byte>();
+        var sequences = new FrameSequence();
+        Assert.True(Sender.TryEncode(GameplayEventKind.LevelUp, new LevelUp(1, 2, 3), out var first, out _));
+        Assert.True(Sender.TryEncode(GameplayEventKind.LevelUp, new LevelUp(1, 3, 4), out var second, out _));
 
-        Assert.Equal(0u, sender.PeekSequence(MessageChannel.Control));
-        Assert.True(sender.TryFrame(GameplayEventKind.LevelUp, new LevelUp(1, 2, 3), firstWriter, out FrameHeader first, out _));
-        Assert.True(sender.TryFrame(GameplayEventKind.LevelUp, new LevelUp(1, 3, 4), secondWriter, out FrameHeader second, out _));
+        // Encoding payloads must not advance any sequence lane.
+        Assert.Equal(0u, sequences.Peek(MessageChannel.Control));
 
-        Assert.Equal(0u, first.Sequence);
-        Assert.Equal(1u, second.Sequence);
-        Assert.Equal(2u, sender.PeekSequence(MessageChannel.Control));
+        byte[] firstFrame = Frame(MessageIds.LevelUp, MessageChannel.Control, first, sequences);
+        byte[] secondFrame = Frame(MessageIds.LevelUp, MessageChannel.Control, second, sequences);
+
+        Assert.Equal(0u, FrameCodec.Read(new ReadOnlySequence<byte>(firstFrame)).Header.Sequence);
+        Assert.Equal(1u, FrameCodec.Read(new ReadOnlySequence<byte>(secondFrame)).Header.Sequence);
+        Assert.Equal(2u, sequences.Peek(MessageChannel.Control));
     }
 
     [Fact]
-    public void KeyframeMessages_UseTheirDeclaredChannels()
+    public void KeyframeMessages_ReportTheirDeclaredChannels()
     {
-        var sender = new GameplayEventSender();
-        var requestWriter = new ArrayBufferWriter<byte>();
-        var responseWriter = new ArrayBufferWriter<byte>();
-
-        Assert.True(sender.TryFrameKeyframe(
+        Assert.True(Sender.TryEncodeKeyframe(
             GameplayEventIds.KeyframeRequest,
             new CryBits.Protocol.Messages.KeyframeRequest(GameplayTestData.Map, 4),
-            requestWriter,
-            out FrameHeader request,
+            out var requestPayload,
             out var requestError));
         Assert.False(requestError.IsError);
-        Assert.Equal(MessageChannel.Control, request.Channel);
-        Assert.Equal(0u, request.Sequence);
+        Assert.Equal(MessageChannel.Control, MessageChannels.Of(GameplayEventIds.KeyframeRequest));
 
-        Assert.True(sender.TryFrameKeyframe(
+        Assert.True(Sender.TryEncodeKeyframe(
             GameplayEventIds.KeyframeResponse,
             new CryBits.Protocol.Messages.KeyframeResponse(GameplayTestData.Map, 5, new byte[] { 1, 2, 3 }),
-            responseWriter,
-            out FrameHeader response,
+            out var responsePayload,
             out var responseError));
         Assert.False(responseError.IsError);
-        Assert.Equal(MessageChannel.Bulk, response.Channel);
-        Assert.Equal(0u, response.Sequence);
+        Assert.Equal(MessageChannel.Bulk, MessageChannels.Of(GameplayEventIds.KeyframeResponse));
+
+        Assert.Equal(20, requestPayload.Length);
+        Assert.Equal(KeyframeCodec.ResponseHeaderSize + 3, responsePayload.Length);
     }
 
     [Fact]
     public void WrongPayloadType_IsRejected()
     {
-        var sender = new GameplayEventSender();
-        var writer = new ArrayBufferWriter<byte>();
-
-        Assert.False(sender.TryFrame(
-            GameplayEventKind.ChatMessage,
-            new LevelUp(1, 2, 3),
-            writer,
-            out _,
-            out var error));
+        Assert.False(Sender.TryEncode(GameplayEventKind.ChatMessage, new LevelUp(1, 2, 3), out var payload, out var error));
 
         Assert.Equal(GameplayEventSendErrorCode.WrongPayloadType, error.Code);
-        Assert.Equal(0, writer.WrittenCount);
+        Assert.True(payload.IsEmpty);
     }
 
     [Fact]
     public void UnknownOrNonEventId_IsRejected()
     {
-        var sender = new GameplayEventSender();
-        var writer = new ArrayBufferWriter<byte>();
-
-        Assert.False(sender.TryFrameKeyframe(
+        Assert.False(Sender.TryEncodeKeyframe(
             MessageIds.ClientHello,
             new ClientHello(default, default, string.Empty, Guid.Empty, 0),
-            writer,
             out _,
             out var error));
-
         Assert.Equal(GameplayEventSendErrorCode.UnknownMessageId, error.Code);
+
+        Assert.False(Sender.TryEncodeKeyframe(
+            MessageIds.ChatMessage,
+            GameplayTestData.EventMessages()[0].Message,
+            out _,
+            out var eventAsKeyframeError));
+        Assert.Equal(GameplayEventSendErrorCode.UnknownMessageId, eventAsKeyframeError.Code);
     }
 
     [Fact]
-    public void OversizeKeyframeResponse_IsRejectedByTheChannelLimit()
+    public void UndeclaredKind_IsAStructuredUnknownMessageId()
     {
-        var sender = new GameplayEventSender();
-        var writer = new ArrayBufferWriter<byte>();
-        var oversized = new byte[FrameCodec.MaxPayloadLength + 1];
+        var exception = Record.Exception(() =>
+        {
+            Assert.False(Sender.TryEncode((GameplayEventKind)200, new LevelUp(1, 2, 3), out var payload, out var error));
+            Assert.Equal(GameplayEventSendErrorCode.UnknownMessageId, error.Code);
+            Assert.True(payload.IsEmpty);
+        });
 
-        Assert.False(sender.TryFrameKeyframe(
+        Assert.Null(exception);
+    }
+
+    [Fact]
+    public void KeyframeSizeCeiling_MatchesTheW5DCodec()
+    {
+        var sender = GameplayEventSender.Instance;
+
+        Assert.True(sender.TryEncodeKeyframe(
             GameplayEventIds.KeyframeResponse,
-            new CryBits.Protocol.Messages.KeyframeResponse(GameplayTestData.Map, 1, oversized),
-            writer,
-            out _,
-            out var error));
+            new CryBits.Protocol.Messages.KeyframeResponse(
+                GameplayTestData.Map,
+                1,
+                new byte[KeyframeCodec.MaxKeyframeBytes]),
+            out var atLimit,
+            out var atLimitError));
+        Assert.False(atLimitError.IsError);
+        Assert.Equal(FrameCodec.MaxPayloadLength, atLimit.Length);
 
-        Assert.Equal(GameplayEventSendErrorCode.PayloadTooLarge, error.Code);
+        Assert.False(sender.TryEncodeKeyframe(
+            GameplayEventIds.KeyframeResponse,
+            new CryBits.Protocol.Messages.KeyframeResponse(
+                GameplayTestData.Map,
+                1,
+                new byte[KeyframeCodec.MaxKeyframeBytes + 1]),
+            out var overLimit,
+            out var overLimitError));
+        Assert.Equal(GameplayEventSendErrorCode.PayloadTooLarge, overLimitError.Code);
+        Assert.True(overLimit.IsEmpty);
+    }
+
+    private static byte[] Frame(ushort messageId, MessageChannel channel, ReadOnlyMemory<byte> payload, FrameSequence sequences)
+    {
+        uint sequence = sequences.Next(channel);
+        var writer = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + payload.Length);
+        FrameCodec.Write(
+            writer,
+            FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, payload.Span),
+            payload.Span);
+        return writer.WrittenSpan.ToArray();
     }
 }

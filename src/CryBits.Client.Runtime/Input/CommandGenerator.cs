@@ -227,6 +227,18 @@ public sealed class CommandGenerator
     /// </remarks>
     public void Reset() => _sequence = 0;
 
+    /// <summary>Allocates the next monotonic sequence for a UI-initiated command.</summary>
+    /// <returns>The sequence the caller must copy into the typed command and its frame.</returns>
+    /// <exception cref="InvalidOperationException">The sequence wrapped.</exception>
+    /// <remarks>
+    /// Movement, attack, hotbar, and item commands are sampled by <see cref="Generate"/>; chat, warp,
+    /// shop, party, and trade commands originate in the UI. They share the same session-wide sequence
+    /// lane so one acknowledgement retires every command up to and including it. Unlike
+    /// <see cref="Generate"/>, this method does not sample or read input; the caller builds the typed
+    /// command and the client encoder frames it with this sequence.
+    /// </remarks>
+    public uint AllocateSequence() => NextSequence();
+
     private uint NextSequence()
     {
         if (_sequence == uint.MaxValue)

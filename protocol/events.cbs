@@ -25,7 +25,7 @@
 package crybits.game.v1;
 
 /// <summary>The stable reason a command was rejected; matches W3-B exactly.</summary>
-enum CommandRejectionReason {
+enum WireCommandRejectionReason {
     InvalidState = 0;
     OutOfRange = 1;
     NotVisible = 2;
@@ -42,7 +42,7 @@ enum CommandRejectionReason {
 }
 
 /// <summary>The kind of party membership change; matches W3-B exactly.</summary>
-enum PartyChangeKind {
+enum WirePartyChangeKind {
     Invited = 0;
     Joined = 1;
     Left = 2;
@@ -68,7 +68,7 @@ message KeyframeResponse(id = 10, channel = bulk) {
 /// <summary>One accepted chat line, addressed to the channel audience.</summary>
 message ChatMessage(id = 30, channel = control) {
     1: u32 sender;
-    2: ChatChannel channel;
+    2: WireChatChannel channel;
     3: fixed_string<256> message;
     4: u64 tick;
 }
@@ -115,7 +115,7 @@ message LevelUp(id = 35, channel = control) {
 message CommandRejected(id = 36, channel = control) {
     1: u32 actor;
     2: u32 sequence;
-    3: CommandRejectionReason reason;
+    3: WireCommandRejectionReason reason;
     4: u64 tick;
 }
 
@@ -129,14 +129,14 @@ message ItemUsed(id = 37, channel = control) {
 /// <summary>An entity equipped one equipment slot.</summary>
 message ItemEquipped(id = 38, channel = control) {
     1: u32 entity;
-    2: EquipmentSlot slot;
+    2: WireEquipmentSlot slot;
     3: u64 tick;
 }
 
 /// <summary>An entity unequipped one equipment slot.</summary>
 message ItemUnequipped(id = 39, channel = control) {
     1: u32 entity;
-    2: EquipmentSlot slot;
+    2: WireEquipmentSlot slot;
     3: u64 tick;
 }
 
@@ -175,7 +175,7 @@ message ShopSale(id = 43, channel = control) {
 /// <summary>The party membership of an entity changed.</summary>
 message PartyChanged(id = 44, channel = control) {
     1: u32 entity;
-    2: PartyChangeKind kind;
+    2: WirePartyChangeKind kind;
     3: u64 tick;
 }
 

@@ -85,6 +85,25 @@ public sealed class GameplaySchemaTests
     }
 
     [Fact]
+    public void MessageIdRangeBoundaries_AreExact()
+    {
+        Assert.False(GameplayMessageIds.IsCommand(GameplayMessageIds.FirstCommand - 1));
+        Assert.True(GameplayMessageIds.IsCommand(GameplayMessageIds.FirstCommand));
+        Assert.True(GameplayMessageIds.IsCommand(GameplayMessageIds.LastCommand));
+        Assert.False(GameplayMessageIds.IsCommand(GameplayMessageIds.LastCommand + 1));
+
+        Assert.False(GameplayMessageIds.IsEvent(GameplayMessageIds.FirstEvent - 1));
+        Assert.True(GameplayMessageIds.IsEvent(GameplayMessageIds.FirstEvent));
+        Assert.True(GameplayMessageIds.IsEvent(GameplayMessageIds.LastEvent));
+        Assert.False(GameplayMessageIds.IsEvent(GameplayMessageIds.LastEvent + 1));
+
+        Assert.True(GameplayMessageIds.IsKeyframe(MessageIds.KeyframeRequest));
+        Assert.True(GameplayMessageIds.IsKeyframe(MessageIds.KeyframeResponse));
+        Assert.False(GameplayMessageIds.IsKeyframe(MessageIds.ProtocolError));
+        Assert.False(GameplayMessageIds.IsKeyframe(GameplayMessageIds.FirstCommand));
+    }
+
+    [Fact]
     public void CommandChannels_AreDeclaredOnTheCommandsChannel()
     {
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
@@ -124,48 +143,48 @@ public sealed class GameplaySchemaTests
     {
         // The wire enums are generated because Protocol cannot reference
         // Simulation.Contracts. These literals are the W3-B definitions.
-        Assert.Equal(0, (int)Direction.None);
-        Assert.Equal(1, (int)Direction.Up);
-        Assert.Equal(2, (int)Direction.Right);
-        Assert.Equal(3, (int)Direction.Down);
-        Assert.Equal(4, (int)Direction.Left);
+        Assert.Equal(0, (int)WireDirection.None);
+        Assert.Equal(1, (int)WireDirection.Up);
+        Assert.Equal(2, (int)WireDirection.Right);
+        Assert.Equal(3, (int)WireDirection.Down);
+        Assert.Equal(4, (int)WireDirection.Left);
 
-        Assert.Equal(0, (int)MovementMode.Walk);
-        Assert.Equal(1, (int)MovementMode.Run);
+        Assert.Equal(0, (int)WireMovementMode.Walk);
+        Assert.Equal(1, (int)WireMovementMode.Run);
 
-        Assert.Equal(0, (int)EquipmentSlot.Weapon);
-        Assert.Equal(1, (int)EquipmentSlot.Armor);
-        Assert.Equal(2, (int)EquipmentSlot.Helmet);
-        Assert.Equal(3, (int)EquipmentSlot.Shield);
-        Assert.Equal(4, (int)EquipmentSlot.Boots);
-        Assert.Equal(5, (int)EquipmentSlot.Accessory);
+        Assert.Equal(0, (int)WireEquipmentSlot.Weapon);
+        Assert.Equal(1, (int)WireEquipmentSlot.Armor);
+        Assert.Equal(2, (int)WireEquipmentSlot.Helmet);
+        Assert.Equal(3, (int)WireEquipmentSlot.Shield);
+        Assert.Equal(4, (int)WireEquipmentSlot.Boots);
+        Assert.Equal(5, (int)WireEquipmentSlot.Accessory);
 
-        Assert.Equal(0, (int)ChatChannel.Local);
-        Assert.Equal(1, (int)ChatChannel.Global);
-        Assert.Equal(2, (int)ChatChannel.Party);
-        Assert.Equal(3, (int)ChatChannel.Trade);
-        Assert.Equal(4, (int)ChatChannel.Private);
-        Assert.Equal(5, (int)ChatChannel.System);
+        Assert.Equal(0, (int)WireChatChannel.Local);
+        Assert.Equal(1, (int)WireChatChannel.Global);
+        Assert.Equal(2, (int)WireChatChannel.Party);
+        Assert.Equal(3, (int)WireChatChannel.Trade);
+        Assert.Equal(4, (int)WireChatChannel.Private);
+        Assert.Equal(5, (int)WireChatChannel.System);
 
-        Assert.Equal(0, (int)CommandRejectionReason.InvalidState);
-        Assert.Equal(1, (int)CommandRejectionReason.OutOfRange);
-        Assert.Equal(2, (int)CommandRejectionReason.NotVisible);
-        Assert.Equal(3, (int)CommandRejectionReason.OutOfRangeTarget);
-        Assert.Equal(4, (int)CommandRejectionReason.OnCooldown);
-        Assert.Equal(5, (int)CommandRejectionReason.NotEnoughCurrency);
-        Assert.Equal(6, (int)CommandRejectionReason.InventoryFull);
-        Assert.Equal(7, (int)CommandRejectionReason.ReservationConflict);
-        Assert.Equal(8, (int)CommandRejectionReason.RateLimited);
-        Assert.Equal(9, (int)CommandRejectionReason.Unauthorized);
-        Assert.Equal(10, (int)CommandRejectionReason.UnknownTarget);
-        Assert.Equal(11, (int)CommandRejectionReason.InvalidSequence);
-        Assert.Equal(12, (int)CommandRejectionReason.InvalidMessage);
+        Assert.Equal(0, (int)WireCommandRejectionReason.InvalidState);
+        Assert.Equal(1, (int)WireCommandRejectionReason.OutOfRange);
+        Assert.Equal(2, (int)WireCommandRejectionReason.NotVisible);
+        Assert.Equal(3, (int)WireCommandRejectionReason.OutOfRangeTarget);
+        Assert.Equal(4, (int)WireCommandRejectionReason.OnCooldown);
+        Assert.Equal(5, (int)WireCommandRejectionReason.NotEnoughCurrency);
+        Assert.Equal(6, (int)WireCommandRejectionReason.InventoryFull);
+        Assert.Equal(7, (int)WireCommandRejectionReason.ReservationConflict);
+        Assert.Equal(8, (int)WireCommandRejectionReason.RateLimited);
+        Assert.Equal(9, (int)WireCommandRejectionReason.Unauthorized);
+        Assert.Equal(10, (int)WireCommandRejectionReason.UnknownTarget);
+        Assert.Equal(11, (int)WireCommandRejectionReason.InvalidSequence);
+        Assert.Equal(12, (int)WireCommandRejectionReason.InvalidMessage);
 
-        Assert.Equal(0, (int)PartyChangeKind.Invited);
-        Assert.Equal(1, (int)PartyChangeKind.Joined);
-        Assert.Equal(2, (int)PartyChangeKind.Left);
-        Assert.Equal(3, (int)PartyChangeKind.Kicked);
-        Assert.Equal(4, (int)PartyChangeKind.LeaderChanged);
-        Assert.Equal(5, (int)PartyChangeKind.Disbanded);
+        Assert.Equal(0, (int)WirePartyChangeKind.Invited);
+        Assert.Equal(1, (int)WirePartyChangeKind.Joined);
+        Assert.Equal(2, (int)WirePartyChangeKind.Left);
+        Assert.Equal(3, (int)WirePartyChangeKind.Kicked);
+        Assert.Equal(4, (int)WirePartyChangeKind.LeaderChanged);
+        Assert.Equal(5, (int)WirePartyChangeKind.Disbanded);
     }
 }

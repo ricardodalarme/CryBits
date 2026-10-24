@@ -6,10 +6,10 @@ using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Simulation.Contracts.Commands;
 using ContractChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
-using WireChatChannel = CryBits.Protocol.Messages.ChatChannel;
-using WireDirection = CryBits.Protocol.Messages.Direction;
-using WireEquipmentSlot = CryBits.Protocol.Messages.EquipmentSlot;
-using WireMovementMode = CryBits.Protocol.Messages.MovementMode;
+using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
+using WireDirection = CryBits.Protocol.Messages.WireDirection;
+using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
+using WireMovementMode = CryBits.Protocol.Messages.WireMovementMode;
 
 namespace CryBits.Client.Runtime.Input;
 
@@ -130,6 +130,41 @@ public sealed class ClientCommandEncoder
 
     /// <summary>Forgets the last sequence for a new session.</summary>
     public void Reset() => _lastSequence = 0;
+
+    /// <summary>Encodes one typed command and enforces the frame sequence invariant.</summary>
+    /// <param name="command">A W3-B command contract value.</param>
+    /// <param name="sequence">
+    /// The sequence the caller allocated, normally with
+    /// <see cref="CommandGenerator.AllocateSequence"/>. It must equal the
+    /// sequence carried by <paramref name="command"/> so the payload and the
+    /// frame header cannot disagree.
+    /// </param>
+    /// <param name="destination">Destination buffer writer.</param>
+    /// <param name="error">Structured failure on failure.</param>
+    /// <returns><see langword="true"/> when the frame was written.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="command"/> or <paramref name="destination"/> is <see langword="null"/>.</exception>
+    public bool TryEncode(object command, uint sequence, IBufferWriter<byte> destination, out CommandEncodeError error)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        if (!TryDescribe(command, out GameplayCommandKind kind, out uint commandSequence))
+        {
+            return Fail(CommandEncodeErrorCode.UnknownCommand, 0, "The value is not a W3-B command contract.", out error);
+        }
+
+        if (commandSequence != sequence)
+        {
+            return Fail(
+                CommandEncodeErrorCode.InvalidSequence,
+                GameplayCommandIds.MessageId(kind),
+                "The command sequence " + commandSequence.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " does not match the allocated frame sequence " + sequence.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
+                out error);
+        }
+
+        return TryEncode(command, destination, out error);
+    }
 
     /// <summary>Encodes one typed command into a framed commands-channel message.</summary>
     /// <param name="command">A W3-B command contract value.</param>
@@ -467,7 +502,15 @@ public sealed class ClientCommandEncoder
         var payload = new ArrayBufferWriter<byte>(64);
         try
         {
-            MessageRegistry.TryWrite(messageId, message, payload);
+            if (!MessageRegistry.TryWrite(messageId, message, payload))
+            {
+                return Fail(
+                    CommandEncodeErrorCode.InvalidValue,
+                    messageId,
+                    "The generated encoder rejected the payload type for message id "
+                        + messageId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
+                    out error);
+            }
         }
         catch (ProtocolEncodeException exception)
         {
@@ -489,6 +532,93 @@ public sealed class ClientCommandEncoder
         _lastSequence = sequence;
         error = default;
         return true;
+    }
+
+    private static bool TryDescribe(object command, out GameplayCommandKind kind, out uint sequence)
+    {
+        switch (command)
+        {
+            case MoveCommand move:
+                kind = GameplayCommandKind.Move;
+                sequence = move.Sequence;
+                return true;
+            case AttackCommand attack:
+                kind = GameplayCommandKind.Attack;
+                sequence = attack.Sequence;
+                return true;
+            case UseItemCommand useItem:
+                kind = GameplayCommandKind.UseItem;
+                sequence = useItem.Sequence;
+                return true;
+            case UseHotbarCommand useHotbar:
+                kind = GameplayCommandKind.UseHotbar;
+                sequence = useHotbar.Sequence;
+                return true;
+            case EquipCommand equip:
+                kind = GameplayCommandKind.Equip;
+                sequence = equip.Sequence;
+                return true;
+            case UnequipCommand unequip:
+                kind = GameplayCommandKind.Unequip;
+                sequence = unequip.Sequence;
+                return true;
+            case DropItemCommand drop:
+                kind = GameplayCommandKind.DropItem;
+                sequence = drop.Sequence;
+                return true;
+            case PickupItemCommand pickup:
+                kind = GameplayCommandKind.PickupItem;
+                sequence = pickup.Sequence;
+                return true;
+            case ShopBuyCommand buy:
+                kind = GameplayCommandKind.ShopBuy;
+                sequence = buy.Sequence;
+                return true;
+            case ShopSellCommand sell:
+                kind = GameplayCommandKind.ShopSell;
+                sequence = sell.Sequence;
+                return true;
+            case ChatCommand chat:
+                kind = GameplayCommandKind.Chat;
+                sequence = chat.Sequence;
+                return true;
+            case WarpCommand warp:
+                kind = GameplayCommandKind.Warp;
+                sequence = warp.Sequence;
+                return true;
+            case PartyInviteCommand invite:
+                kind = GameplayCommandKind.PartyInvite;
+                sequence = invite.Sequence;
+                return true;
+            case PartyAcceptCommand accept:
+                kind = GameplayCommandKind.PartyAccept;
+                sequence = accept.Sequence;
+                return true;
+            case PartyLeaveCommand leave:
+                kind = GameplayCommandKind.PartyLeave;
+                sequence = leave.Sequence;
+                return true;
+            case TradeInviteCommand invite:
+                kind = GameplayCommandKind.TradeInvite;
+                sequence = invite.Sequence;
+                return true;
+            case TradeOfferCommand offer:
+                kind = GameplayCommandKind.TradeOffer;
+                sequence = offer.Sequence;
+                return true;
+            case TradeConfirmCommand confirm:
+                kind = GameplayCommandKind.TradeConfirm;
+                sequence = confirm.Sequence;
+                return true;
+            case TradeCancelCommand cancel:
+                kind = GameplayCommandKind.TradeCancel;
+                sequence = cancel.Sequence;
+                return true;
+            default:
+                kind = default;
+                sequence = 0;
+                return false;
+        }
     }
 
     private static bool Fail(

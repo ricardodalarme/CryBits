@@ -23,6 +23,14 @@ namespace CryBits.Protocol.Commands;
 /// reference the simulation contracts. The server ingress adapter maps the
 /// payload onto the typed command after ownership and visibility checks.
 /// </para>
+/// <para>
+/// The W7-D adapter must call the overload that receives the frame header
+/// sequence. It must also derive the expected actor alias from a server-owned
+/// reverse <c>EntityKey</c>/<c>EntityHandle</c> to <c>WireEntityId</c> lookup,
+/// never from the payload itself. A payload sequence that differs from the frame
+/// sequence is rejected with
+/// <see cref="GameplayCommandDecodeErrorCode.SequenceMismatch"/>.
+/// </para>
 /// </remarks>
 public sealed class GeneratedCommandMessageDecoder
 {
@@ -40,6 +48,52 @@ public sealed class GeneratedCommandMessageDecoder
     /// <param name="error">Structured failure when the method returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the command decoded and validated.</returns>
     public bool TryDecode(
+        ushort messageId,
+        ReadOnlySpan<byte> payload,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        return TryDecodeCore(messageId, payload, expectedActor, out command, out error);
+    }
+
+    /// <summary>Decodes one command and enforces the frame sequence invariant.</summary>
+    /// <param name="messageId">Stable wire id of the command message.</param>
+    /// <param name="payload">Payload bytes, exactly as framed.</param>
+    /// <param name="expectedActor">
+    /// The actor alias resolved by a server-owned reverse entity lookup.
+    /// </param>
+    /// <param name="frameSequence">The sequence carried by the enclosing frame header.</param>
+    /// <param name="command">Decoded command when the method returns <see langword="true"/>.</param>
+    /// <param name="error">Structured failure when the method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the command decoded and both invariants hold.</returns>
+    public bool TryDecode(
+        ushort messageId,
+        ReadOnlySpan<byte> payload,
+        uint expectedActor,
+        uint frameSequence,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (!TryDecodeCore(messageId, payload, expectedActor, out command, out error))
+        {
+            return false;
+        }
+
+        if (command.Sequence != frameSequence)
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.SequenceMismatch,
+                "The payload sequence " + command.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " does not match the frame sequence " + frameSequence.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
+                out command,
+                out error);
+        }
+
+        return true;
+    }
+
+    private static bool TryDecodeCore(
         ushort messageId,
         ReadOnlySpan<byte> payload,
         uint expectedActor,
@@ -110,7 +164,7 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
-        if (move.Direction == Direction.None)
+        if (move.Direction == WireDirection.None)
         {
             return Fail(
                 GameplayCommandDecodeErrorCode.OutOfRange,
@@ -351,7 +405,7 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
-        if (chat.Channel == ChatChannel.System)
+        if (chat.Channel == WireChatChannel.System)
         {
             return Fail(
                 GameplayCommandDecodeErrorCode.Unauthorized,

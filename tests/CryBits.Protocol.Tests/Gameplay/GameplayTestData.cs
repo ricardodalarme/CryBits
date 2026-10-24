@@ -19,17 +19,17 @@ internal static class GameplayTestData
     {
         return
         [
-            (GameplayCommandKind.Move, MessageIds.Move, new Move(Actor, 1, Direction.Right, MovementMode.Run)),
+            (GameplayCommandKind.Move, MessageIds.Move, new Move(Actor, 1, WireDirection.Right, WireMovementMode.Run)),
             (GameplayCommandKind.Attack, MessageIds.Attack, new Attack(Actor, 2, Target)),
             (GameplayCommandKind.UseItem, MessageIds.UseItem, new UseItem(Actor, 3, 4)),
             (GameplayCommandKind.UseHotbar, MessageIds.UseHotbar, new UseHotbar(Actor, 4, 5)),
             (GameplayCommandKind.Equip, MessageIds.Equip, new Equip(Actor, 5, 6)),
-            (GameplayCommandKind.Unequip, MessageIds.Unequip, new Unequip(Actor, 6, EquipmentSlot.Armor)),
+            (GameplayCommandKind.Unequip, MessageIds.Unequip, new Unequip(Actor, 6, WireEquipmentSlot.Armor)),
             (GameplayCommandKind.DropItem, MessageIds.DropItem, new DropItem(Actor, 7, 8, 2)),
             (GameplayCommandKind.PickupItem, MessageIds.PickupItem, new PickupItem(Actor, 8, Target)),
             (GameplayCommandKind.ShopBuy, MessageIds.ShopBuy, new ShopBuy(Actor, 9, Shop, Item, 2)),
             (GameplayCommandKind.ShopSell, MessageIds.ShopSell, new ShopSell(Actor, 10, Shop, Item, 3)),
-            (GameplayCommandKind.Chat, MessageIds.Chat, new Chat(Actor, 11, ChatChannel.Global, "hello", "target")),
+            (GameplayCommandKind.Chat, MessageIds.Chat, new Chat(Actor, 11, WireChatChannel.Global, "hello", "target")),
             (GameplayCommandKind.Warp, MessageIds.Warp, new Warp(Actor, 12, Map, 10, 20)),
             (GameplayCommandKind.PartyInvite, MessageIds.PartyInvite, new PartyInvite(Actor, 13, Target)),
             (GameplayCommandKind.PartyAccept, MessageIds.PartyAccept, new PartyAccept(Actor, 14, Target)),
@@ -46,21 +46,21 @@ internal static class GameplayTestData
     {
         return
         [
-            (GameplayEventKind.ChatMessage, MessageIds.ChatMessage, new ChatMessage(Actor, ChatChannel.Local, "hello", 100)),
+            (GameplayEventKind.ChatMessage, MessageIds.ChatMessage, new ChatMessage(Actor, WireChatChannel.Local, "hello", 100)),
             (GameplayEventKind.DamageDealt, MessageIds.DamageDealt, new DamageDealt(1, 2, 10, true, 100)),
             (GameplayEventKind.EntityDied, MessageIds.EntityDied, new EntityDied(1, 2, 100)),
             (GameplayEventKind.EntityRespawned, MessageIds.EntityRespawned, new EntityRespawned(1, 5, 6, 100)),
             (GameplayEventKind.ExperienceAwarded, MessageIds.ExperienceAwarded, new ExperienceAwarded(1, 50, 100)),
             (GameplayEventKind.LevelUp, MessageIds.LevelUp, new LevelUp(1, 5, 100)),
-            (GameplayEventKind.CommandRejected, MessageIds.CommandRejected, new CommandRejected(1, 7, CommandRejectionReason.OnCooldown, 100)),
+            (GameplayEventKind.CommandRejected, MessageIds.CommandRejected, new CommandRejected(1, 7, WireCommandRejectionReason.OnCooldown, 100)),
             (GameplayEventKind.ItemUsed, MessageIds.ItemUsed, new ItemUsed(1, 2, 100)),
-            (GameplayEventKind.ItemEquipped, MessageIds.ItemEquipped, new ItemEquipped(1, EquipmentSlot.Weapon, 100)),
-            (GameplayEventKind.ItemUnequipped, MessageIds.ItemUnequipped, new ItemUnequipped(1, EquipmentSlot.Shield, 100)),
+            (GameplayEventKind.ItemEquipped, MessageIds.ItemEquipped, new ItemEquipped(1, WireEquipmentSlot.Weapon, 100)),
+            (GameplayEventKind.ItemUnequipped, MessageIds.ItemUnequipped, new ItemUnequipped(1, WireEquipmentSlot.Shield, 100)),
             (GameplayEventKind.ItemDropped, MessageIds.ItemDropped, new ItemDropped(1, 9, 100)),
             (GameplayEventKind.ItemPickedUp, MessageIds.ItemPickedUp, new ItemPickedUp(1, 9, 100)),
             (GameplayEventKind.ShopPurchase, MessageIds.ShopPurchase, new ShopPurchase(1, Item, 2, 50, 100)),
             (GameplayEventKind.ShopSale, MessageIds.ShopSale, new ShopSale(1, Item, 3, 40, 100)),
-            (GameplayEventKind.PartyChanged, MessageIds.PartyChanged, new PartyChanged(1, PartyChangeKind.Joined, 100)),
+            (GameplayEventKind.PartyChanged, MessageIds.PartyChanged, new PartyChanged(1, WirePartyChangeKind.Joined, 100)),
             (GameplayEventKind.TradeCommitted, MessageIds.TradeCommitted, new TradeCommitted(1, 2, 100)),
         ];
     }

@@ -25,7 +25,7 @@
 package crybits.game.v1;
 
 /// <summary>The cardinal facing a movement command asks for; matches W3-B exactly.</summary>
-enum Direction {
+enum WireDirection {
     None = 0;
     Up = 1;
     Right = 2;
@@ -34,13 +34,13 @@ enum Direction {
 }
 
 /// <summary>The pace of a movement command; matches W3-B exactly.</summary>
-enum MovementMode {
+enum WireMovementMode {
     Walk = 0;
     Run = 1;
 }
 
 /// <summary>The equipment slot a command addresses; matches W3-B exactly.</summary>
-enum EquipmentSlot {
+enum WireEquipmentSlot {
     Weapon = 0;
     Armor = 1;
     Helmet = 2;
@@ -51,7 +51,7 @@ enum EquipmentSlot {
 
 /// <summary>The chat audience a client asks for; matches W3-B exactly.</summary>
 /// <remarks><c>System</c> is server-authored and is never accepted from a client.</remarks>
-enum ChatChannel {
+enum WireChatChannel {
     Local = 0;
     Global = 1;
     Party = 2;
@@ -64,8 +64,8 @@ enum ChatChannel {
 message Move(id = 11, channel = commands) {
     1: u32 actor;
     2: u32 sequence;
-    3: Direction direction;
-    4: MovementMode mode;
+    3: WireDirection direction;
+    4: WireMovementMode mode;
 }
 
 /// <summary>Request an attack against one session-scoped alias.</summary>
@@ -100,7 +100,7 @@ message Equip(id = 15, channel = commands) {
 message Unequip(id = 16, channel = commands) {
     1: u32 actor;
     2: u32 sequence;
-    3: EquipmentSlot slot;
+    3: WireEquipmentSlot slot;
 }
 
 /// <summary>Drop a positive amount from one inventory slot.</summary>
@@ -140,7 +140,7 @@ message ShopSell(id = 20, channel = commands) {
 message Chat(id = 21, channel = commands) {
     1: u32 actor;
     2: u32 sequence;
-    3: ChatChannel channel;
+    3: WireChatChannel channel;
     4: fixed_string<256> message;
     5: fixed_string<64> target_name;
 }

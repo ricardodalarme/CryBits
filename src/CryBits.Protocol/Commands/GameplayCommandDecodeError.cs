@@ -23,6 +23,9 @@ public enum GameplayCommandDecodeErrorCode : byte
 
     /// <summary>A slot, amount, target, or content identity is outside its permitted range.</summary>
     OutOfRange = 6,
+
+    /// <summary>The payload sequence does not equal the enclosing frame header sequence.</summary>
+    SequenceMismatch = 7,
 }
 
 /// <summary>A structured, non-throwing command decode failure.</summary>
@@ -44,11 +47,35 @@ public readonly record struct GameplayCommandDecodeError(
 /// typed payload.
 /// </summary>
 /// <remarks>
+/// <para>
 /// <see cref="Payload"/> is the generated <c>CryBits.Protocol.Messages</c>
 /// payload type for <see cref="Kind"/>. The decoder never boxes a typed W3-B
 /// simulation command: the protocol layer may not reference
 /// <c>CryBits.Simulation.Contracts</c>, so the server ingress adapter maps this
 /// wire payload onto the typed command after it has resolved session ownership.
+/// </para>
+/// <para>
+/// The future W7-D adapter owns the identity invariants, because only the
+/// server session can enforce them:
+/// </para>
+/// <list type="bullet">
+/// <item><description>
+/// <see cref="Sequence"/> must equal the enclosing frame header sequence. The
+/// client allocates one monotonic sequence, writes it into both the payload and
+/// the frame, and the server rejects a mismatch instead of trusting either one.
+/// </description></item>
+/// <item><description>
+/// <see cref="Actor"/> is a session-scoped alias. The server resolves the
+/// session's <c>EntityKey</c>/<c>EntityHandle</c> through a server-owned reverse
+/// lookup and passes that alias as the decoder's expected actor; the payload is
+/// never allowed to name another actor.
+/// </description></item>
+/// <item><description>
+/// Target aliases are resolved by the same server-owned lookup. A target alias
+/// the session does not own or cannot see is rejected before a typed command is
+/// appended.
+/// </description></item>
+/// </list>
 /// </remarks>
 /// <param name="Kind">The command kind.</param>
 /// <param name="Actor">The session-scoped actor alias carried by the payload.</param>

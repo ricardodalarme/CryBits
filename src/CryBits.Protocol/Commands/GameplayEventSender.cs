@@ -5,7 +5,7 @@ using CryBits.Protocol.Messages;
 
 namespace CryBits.Protocol.Commands;
 
-/// <summary>Classifies why a gameplay message could not be framed.</summary>
+/// <summary>Classifies why a gameplay message could not be encoded.</summary>
 public enum GameplayEventSendErrorCode : byte
 {
     /// <summary>No failure occurred.</summary>
@@ -23,11 +23,11 @@ public enum GameplayEventSendErrorCode : byte
     /// <summary>The payload is larger than the destination channel allows.</summary>
     PayloadTooLarge = 4,
 
-    /// <summary>The id is declared on a channel events must not use.</summary>
+    /// <summary>The id is not declared, or is declared on a channel the message family must not use.</summary>
     ChannelMismatch = 5,
 }
 
-/// <summary>A structured, non-throwing gameplay frame failure.</summary>
+/// <summary>A structured, non-throwing gameplay payload failure.</summary>
 /// <param name="Code">Failure classification.</param>
 /// <param name="Detail">Deterministic, non-sensitive detail.</param>
 public readonly record struct GameplayEventSendError(
@@ -42,81 +42,86 @@ public readonly record struct GameplayEventSendError(
 }
 
 /// <summary>
-/// Frames generated gameplay events and keyframe messages on their declared
-/// channels.
+/// Encodes generated gameplay events and keyframe messages into wire payloads.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The sender owns one monotonic sequence per channel for one session. Events
-/// are reliable and ordered on <c>control</c>; a keyframe request uses the
-/// generated <c>control</c> declaration and a keyframe response uses the
-/// generated <c>bulk</c> declaration. Nothing here knows the wire layout: the
-/// payload comes from the generated <see cref="MessageRegistry"/> and the frame
-/// comes from <see cref="FrameCodec"/>.
+/// This type is payload-only. It owns no sequence counter and writes no frame:
+/// the server session owns the single per-channel <see cref="FrameSequence"/>
+/// and frames the payload through <c>ISessionFrames</c>, so control, event, and
+/// replication traffic cannot drift onto independent sequence lanes. The caller
+/// reads the generated message id from <see cref="GameplayEventIds"/> or
+/// <see cref="GameplayMessageIds"/> and frames the returned bytes with
+/// <see cref="FrameCodec"/>.
 /// </para>
 /// <para>
-/// Typed simulation events are mapped onto these generated payloads by the
-/// server composition layer, because <c>CryBits.Protocol</c> may not reference
-/// <c>CryBits.Simulation.Contracts</c>. The generated payload carries only
-/// session-scoped aliases and the authoritative tick.
+/// Nothing here knows the wire layout: the payload comes from the generated
+/// <see cref="MessageRegistry"/>. Typed simulation events are mapped onto these
+/// generated payloads by the server composition layer, because
+/// <c>CryBits.Protocol</c> may not reference <c>CryBits.Simulation.Contracts</c>.
+/// The generated payload carries only session-scoped aliases and the
+/// authoritative tick.
 /// </para>
 /// </remarks>
 public sealed class GameplayEventSender
 {
-    private readonly uint[] _sequences = new uint[4];
+    /// <summary>The shared, stateless encoder instance.</summary>
+    public static GameplayEventSender Instance { get; } = new();
 
-    /// <summary>Returns the next per-channel frame sequence without consuming it.</summary>
-    /// <param name="channel">Channel to inspect.</param>
-    /// <returns>The sequence the next frame on the channel will carry.</returns>
-    public uint PeekSequence(MessageChannel channel)
-    {
-        int index = ChannelIndex(channel);
-        return _sequences[index];
-    }
-
-    /// <summary>Frames one generated gameplay event.</summary>
+    /// <summary>Encodes one generated gameplay event payload.</summary>
     /// <param name="kind">Event kind.</param>
     /// <param name="payload">Generated event payload for <paramref name="kind"/>.</param>
-    /// <param name="destination">Destination buffer writer.</param>
-    /// <param name="header">Header of the written frame on success.</param>
+    /// <param name="payloadBytes">Encoded payload bytes on success.</param>
     /// <param name="error">Structured failure on failure.</param>
-    /// <returns><see langword="true"/> when the frame was written.</returns>
-    public bool TryFrame(
+    /// <returns><see langword="true"/> when the payload encoded.</returns>
+    /// <remarks>
+    /// An undefined <paramref name="kind"/> is reported as
+    /// <see cref="GameplayEventSendErrorCode.UnknownMessageId"/> instead of
+    /// throwing. A missing generated channel declaration is never replaced by a
+    /// fallback; it is reported as
+    /// <see cref="GameplayEventSendErrorCode.ChannelMismatch"/>.
+    /// </remarks>
+    public bool TryEncode(
         GameplayEventKind kind,
         object payload,
-        IBufferWriter<byte> destination,
-        out FrameHeader header,
+        out ReadOnlyMemory<byte> payloadBytes,
         out GameplayEventSendError error)
     {
-        return TryFrame(GameplayEventIds.MessageId(kind), payload, GameplayEventChannel.Event, destination, out header, out error);
+        if (!Enum.IsDefined(kind))
+        {
+            return Fail(
+                GameplayEventSendErrorCode.UnknownMessageId,
+                "The event kind is not declared by the gameplay schema.",
+                out payloadBytes,
+                out error);
+        }
+
+        return TryEncode(GameplayEventIds.MessageId(kind), payload, GameplayEventChannel.Event, out payloadBytes, out error);
     }
 
-    /// <summary>Frames one generated keyframe request or response.</summary>
+    /// <summary>Encodes one generated keyframe request or response payload.</summary>
     /// <param name="messageId">Keyframe message id (<c>9</c> or <c>10</c>).</param>
     /// <param name="payload">Generated keyframe payload.</param>
-    /// <param name="destination">Destination buffer writer.</param>
-    /// <param name="header">Header of the written frame on success.</param>
+    /// <param name="payloadBytes">Encoded payload bytes on success.</param>
     /// <param name="error">Structured failure on failure.</param>
-    /// <returns><see langword="true"/> when the frame was written.</returns>
-    public bool TryFrameKeyframe(
+    /// <returns><see langword="true"/> when the payload encoded.</returns>
+    public bool TryEncodeKeyframe(
         ushort messageId,
         object payload,
-        IBufferWriter<byte> destination,
-        out FrameHeader header,
+        out ReadOnlyMemory<byte> payloadBytes,
         out GameplayEventSendError error)
     {
-        return TryFrame(messageId, payload, GameplayEventChannel.Keyframe, destination, out header, out error);
+        return TryEncode(messageId, payload, GameplayEventChannel.Keyframe, out payloadBytes, out error);
     }
 
-    private bool TryFrame(
+    private bool TryEncode(
         ushort messageId,
         object payload,
         GameplayEventChannel channelKind,
-        IBufferWriter<byte> destination,
-        out FrameHeader header,
+        out ReadOnlyMemory<byte> payloadBytes,
         out GameplayEventSendError error)
     {
-        header = default;
+        payloadBytes = ReadOnlyMemory<byte>.Empty;
 
         bool known = channelKind == GameplayEventChannel.Event
             ? GameplayEventIds.IsEvent(messageId)
@@ -124,25 +129,37 @@ public sealed class GameplayEventSender
 
         if (!known)
         {
-            error = new GameplayEventSendError(
+            return Fail(
                 GameplayEventSendErrorCode.UnknownMessageId,
                 "Message id " + messageId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " is not a gameplay event or a keyframe message.");
-            return false;
+                    + " is not a gameplay event or a keyframe message.",
+                out payloadBytes,
+                out error);
         }
 
-        MessageChannel channel = MessageChannels.Of(messageId) ?? MessageChannel.Control;
+        MessageChannel? declared = MessageChannels.Of(messageId);
+        if (declared is not { } channel)
+        {
+            return Fail(
+                GameplayEventSendErrorCode.ChannelMismatch,
+                "Message id " + messageId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " has no generated channel declaration.",
+                out payloadBytes,
+                out error);
+        }
+
         bool allowed = channelKind == GameplayEventChannel.Event
             ? channel is MessageChannel.Control or MessageChannel.Commands
             : channel is MessageChannel.Control or MessageChannel.Bulk;
 
         if (!allowed)
         {
-            error = new GameplayEventSendError(
+            return Fail(
                 GameplayEventSendErrorCode.ChannelMismatch,
                 "Message id " + messageId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " is declared on " + channel + ".");
-            return false;
+                    + " is declared on " + channel + ".",
+                out payloadBytes,
+                out error);
         }
 
         var payloadBuffer = new ArrayBufferWriter<byte>(64);
@@ -150,47 +167,45 @@ public sealed class GameplayEventSender
         {
             if (!MessageRegistry.TryWrite(messageId, payload, payloadBuffer))
             {
-                error = new GameplayEventSendError(
+                return Fail(
                     GameplayEventSendErrorCode.WrongPayloadType,
                     "The payload is not the generated type declared for message id "
-                        + messageId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
-                return false;
+                        + messageId.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
+                    out payloadBytes,
+                    out error);
             }
         }
         catch (ProtocolEncodeException exception)
         {
-            error = new GameplayEventSendError(GameplayEventSendErrorCode.EncodeFailed, exception.Message);
-            return false;
+            return Fail(GameplayEventSendErrorCode.EncodeFailed, exception.Message, out payloadBytes, out error);
         }
 
-        ReadOnlyMemory<byte> payloadBytes = payloadBuffer.WrittenMemory;
-        if (payloadBytes.Length > FrameCodec.GetMaxPayloadLength(channel))
+        ReadOnlyMemory<byte> bytes = payloadBuffer.WrittenMemory;
+        if (bytes.Length > FrameCodec.GetMaxPayloadLength(channel))
         {
-            error = new GameplayEventSendError(
+            return Fail(
                 GameplayEventSendErrorCode.PayloadTooLarge,
-                "The payload carries " + payloadBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                "The payload carries " + bytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " byte(s); the " + channel + " channel allows "
-                    + FrameCodec.GetMaxPayloadLength(channel).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
-            return false;
+                    + FrameCodec.GetMaxPayloadLength(channel).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".",
+                out payloadBytes,
+                out error);
         }
 
-        uint sequence = NextSequence(channel);
-        header = FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, payloadBytes.Span);
-        FrameCodec.Write(destination, header, payloadBytes.Span);
+        payloadBytes = bytes;
         error = default;
         return true;
     }
 
-    private uint NextSequence(MessageChannel channel)
+    private static bool Fail(
+        GameplayEventSendErrorCode code,
+        string detail,
+        out ReadOnlyMemory<byte> payloadBytes,
+        out GameplayEventSendError error)
     {
-        int index = ChannelIndex(channel);
-        return _sequences[index]++;
-    }
-
-    private static int ChannelIndex(MessageChannel channel)
-    {
-        int index = (int)channel;
-        return (uint)index < (uint)4 ? index : 0;
+        payloadBytes = ReadOnlyMemory<byte>.Empty;
+        error = new GameplayEventSendError(code, detail);
+        return false;
     }
 
     private enum GameplayEventChannel : byte

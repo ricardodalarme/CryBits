@@ -12,7 +12,7 @@ using ContractChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
 using ContractDirection = CryBits.Core.Math.Direction;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using ContractMovementMode = CryBits.Simulation.Contracts.Components.MovementMode;
-using WireChatChannel = CryBits.Protocol.Messages.ChatChannel;
+using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
 
 namespace CryBits.Client.Tests.Gameplay;
 
@@ -24,8 +24,10 @@ public sealed class ClientCommandEncoderTests
 {
     private static readonly EntityHandle Actor = new(1, 4);
     private static readonly EntityHandle Target = new(2, 7);
+    private static readonly EntityHandle SecondTarget = new(3, 2);
     private static readonly WireEntityId WireActor = new(7);
     private static readonly WireEntityId WireTarget = new(21);
+    private static readonly WireEntityId WireSecondTarget = new(22);
     private static readonly Guid ShopId = new("11111111-2222-3333-4444-555555555555");
     private static readonly Guid ItemId = new("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     private static readonly Guid MapIdValue = new("01234567-89ab-cdef-0123-456789abcdef");
@@ -198,6 +200,197 @@ public sealed class ClientCommandEncoderTests
     }
 
     [Fact]
+    public void EqualSequence_IsRejected()
+    {
+        var encoder = CreateEncoder();
+        var writer = new ArrayBufferWriter<byte>();
+
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 5, ContractDirection.Up, ContractMovementMode.Walk), writer, out _));
+        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 5, ContractDirection.Up, ContractMovementMode.Walk), writer, out CommandEncodeError error));
+
+        Assert.Equal(CommandEncodeErrorCode.InvalidSequence, error.Code);
+    }
+
+    [Fact]
+    public void CommandAndAllocatedSequence_MustAgree()
+    {
+        var encoder = CreateEncoder();
+        var writer = new ArrayBufferWriter<byte>();
+        var command = new MoveCommand(Actor, 4, ContractDirection.Up, ContractMovementMode.Walk);
+
+        Assert.False(encoder.TryEncode(command, 5, writer, out CommandEncodeError mismatch));
+        Assert.Equal(CommandEncodeErrorCode.InvalidSequence, mismatch.Code);
+        Assert.Equal(0, writer.WrittenCount);
+
+        Assert.True(encoder.TryEncode(command, 4, writer, out CommandEncodeError match));
+        Assert.False(match.IsError);
+    }
+
+    [Fact]
+    public void SecondTargetHandle_ResolvesToItsOwnAlias()
+    {
+        var encoder = CreateEncoder();
+        object[] targetCommands =
+        [
+            new AttackCommand(Actor, 1, SecondTarget),
+            new PickupItemCommand(Actor, 2, SecondTarget),
+            new PartyInviteCommand(Actor, 3, SecondTarget),
+            new PartyAcceptCommand(Actor, 4, SecondTarget),
+            new TradeInviteCommand(Actor, 5, SecondTarget),
+            new TradeOfferCommand(Actor, 6, SecondTarget, 2, 1),
+            new TradeConfirmCommand(Actor, 7, SecondTarget),
+            new TradeCancelCommand(Actor, 8, SecondTarget),
+        ];
+
+        foreach (object command in targetCommands)
+        {
+            var writer = new ArrayBufferWriter<byte>();
+            Assert.True(encoder.TryEncode(command, writer, out CommandEncodeError error), command.GetType().Name);
+            Assert.False(error.IsError, command.GetType().Name);
+
+            FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
+            Assert.True(frame.Success);
+            Assert.True(GeneratedCommandMessageDecoder.Instance.TryDecode(
+                frame.Header.MessageId,
+                frame.Payload.ToArray(),
+                WireActor.Value,
+                out DecodedGameplayCommand decoded,
+                out _));
+
+            uint target = decoded.Payload switch
+            {
+                Attack attack => attack.Target,
+                PickupItem pickup => pickup.GroundItem,
+                PartyInvite invite => invite.Target,
+                PartyAccept accept => accept.Leader,
+                TradeInvite invite => invite.Target,
+                TradeOffer offer => offer.Target,
+                TradeConfirm confirm => confirm.Target,
+                TradeCancel cancel => cancel.Target,
+                _ => throw new InvalidOperationException("Unexpected payload " + decoded.Payload.GetType().Name),
+            };
+
+            Assert.Equal(WireSecondTarget.Value, target);
+        }
+    }
+
+    [Fact]
+    public void EveryTargetCommand_ResolvesTheConfiguredAlias()
+    {
+        var encoder = CreateEncoder();
+        object[] targetCommands =
+        [
+            new AttackCommand(Actor, 1, Target),
+            new PickupItemCommand(Actor, 2, Target),
+            new PartyInviteCommand(Actor, 3, Target),
+            new PartyAcceptCommand(Actor, 4, Target),
+            new TradeInviteCommand(Actor, 5, Target),
+            new TradeOfferCommand(Actor, 6, Target, 2, 1),
+            new TradeConfirmCommand(Actor, 7, Target),
+            new TradeCancelCommand(Actor, 8, Target),
+        ];
+
+        foreach (object command in targetCommands)
+        {
+            var writer = new ArrayBufferWriter<byte>();
+            Assert.True(encoder.TryEncode(command, writer, out _), command.GetType().Name);
+
+            FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
+            Assert.True(GeneratedCommandMessageDecoder.Instance.TryDecode(
+                frame.Header.MessageId,
+                frame.Payload.ToArray(),
+                WireActor.Value,
+                out DecodedGameplayCommand decoded,
+                out _));
+
+            uint target = decoded.Payload switch
+            {
+                Attack attack => attack.Target,
+                PickupItem pickup => pickup.GroundItem,
+                PartyInvite invite => invite.Target,
+                PartyAccept accept => accept.Leader,
+                TradeInvite invite => invite.Target,
+                TradeOffer offer => offer.Target,
+                TradeConfirm confirm => confirm.Target,
+                TradeCancel cancel => cancel.Target,
+                _ => throw new InvalidOperationException("Unexpected payload " + decoded.Payload.GetType().Name),
+            };
+
+            Assert.Equal(WireTarget.Value, target);
+        }
+    }
+
+    [Fact]
+    public void UiInitiatedCommands_UseTheSharedSequenceAllocator()
+    {
+        var generator = new CommandGenerator(Actor);
+        var encoder = new ClientCommandEncoder(Actor, WireActor, ResolveTarget);
+        object[] commands =
+        [
+            new ChatCommand(Actor, generator.AllocateSequence(), ContractChatChannel.Global, FixedString256.From("hello"), default),
+            new WarpCommand(Actor, generator.AllocateSequence(), new MapId(MapIdValue), new TilePosition(1, 2)),
+            new ShopBuyCommand(Actor, generator.AllocateSequence(), new ContentId<ShopDefinition>(ShopId), new ContentId<ItemDefinition>(ItemId), 1),
+            new ShopSellCommand(Actor, generator.AllocateSequence(), new ContentId<ShopDefinition>(ShopId), new ContentId<ItemDefinition>(ItemId), 1),
+            new PartyInviteCommand(Actor, generator.AllocateSequence(), Target),
+            new TradeOfferCommand(Actor, generator.AllocateSequence(), Target, 1, 1),
+        ];
+
+        foreach (object command in commands)
+        {
+            var writer = new ArrayBufferWriter<byte>();
+            Assert.True(encoder.TryEncode(command, writer, out CommandEncodeError error), command.GetType().Name);
+            Assert.False(error.IsError, command.GetType().Name);
+        }
+
+        Assert.Equal(6u, generator.Sequence);
+        Assert.Equal(6u, encoder.LastSequence);
+    }
+
+    [Fact]
+    public void SequenceContinuation_ResumesAfterARecordedValue()
+    {
+        var generator = new CommandGenerator(Actor, startSequence: 41);
+        Assert.Equal(42u, generator.AllocateSequence());
+        Assert.Equal(43u, generator.AllocateSequence());
+
+        generator.Reset();
+        Assert.Equal(1u, generator.AllocateSequence());
+    }
+
+    [Fact]
+    public void ContinuationEncoder_AcceptsARecordedSequence()
+    {
+        var encoder = CreateEncoder();
+        var writer = new ArrayBufferWriter<byte>();
+
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 42, ContractDirection.Up, ContractMovementMode.Walk), writer, out _));
+        Assert.Equal(42u, encoder.LastSequence);
+        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 41, ContractDirection.Up, ContractMovementMode.Walk), writer, out CommandEncodeError error));
+        Assert.Equal(CommandEncodeErrorCode.InvalidSequence, error.Code);
+    }
+
+    [Fact]
+    public void AllocateSequence_RejectsWrap()
+    {
+        var generator = new CommandGenerator(Actor, startSequence: uint.MaxValue);
+
+        Assert.Throws<InvalidOperationException>(() => generator.AllocateSequence());
+    }
+
+    [Fact]
+    public void MoveFrame_HasFrozenGoldenBytes()
+    {
+        var encoder = CreateEncoder();
+        var writer = new ArrayBufferWriter<byte>();
+
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 1, ContractDirection.Right, ContractMovementMode.Run), writer, out _));
+
+        Assert.Equal(
+            "0a0000000b0000010100000006a7b8a207000000010000000201",
+            Convert.ToHexString(writer.WrittenSpan.ToArray()).ToLowerInvariant());
+    }
+
+    [Fact]
     public void Reset_AllowsAFreshSequence()
     {
         var encoder = CreateEncoder();
@@ -219,20 +412,25 @@ public sealed class ClientCommandEncoderTests
 
     private static ClientCommandEncoder CreateEncoder()
     {
-        return new ClientCommandEncoder(
-            Actor,
-            WireActor,
-            static (EntityHandle handle, out WireEntityId id) =>
-            {
-                if (handle == Target)
-                {
-                    id = WireTarget;
-                    return true;
-                }
+        return new ClientCommandEncoder(Actor, WireActor, ResolveTarget);
+    }
 
-                id = WireEntityId.None;
-                return false;
-            });
+    private static bool ResolveTarget(EntityHandle handle, out WireEntityId id)
+    {
+        if (handle == Target)
+        {
+            id = WireTarget;
+            return true;
+        }
+
+        if (handle == SecondTarget)
+        {
+            id = WireSecondTarget;
+            return true;
+        }
+
+        id = WireEntityId.None;
+        return false;
     }
 
     private static object[] TypedCommands()
@@ -281,26 +479,41 @@ public sealed class ClientCommandEncoderTests
         return decoded.Payload switch
         {
             Move move => new MoveCommand(Actor, move.Sequence, (ContractDirection)(byte)move.Direction, (ContractMovementMode)(byte)move.Mode),
-            Attack attack => new AttackCommand(Actor, attack.Sequence, Target),
+            Attack attack => new AttackCommand(Actor, attack.Sequence, FromWire(attack.Target)),
             UseItem use => new UseItemCommand(Actor, use.Sequence, use.InventorySlot),
             UseHotbar use => new UseHotbarCommand(Actor, use.Sequence, use.HotbarSlot),
             Equip equip => new EquipCommand(Actor, equip.Sequence, equip.InventorySlot),
             Unequip unequip => new UnequipCommand(Actor, unequip.Sequence, (ContractEquipmentSlot)(byte)unequip.Slot),
             DropItem drop => new DropItemCommand(Actor, drop.Sequence, drop.InventorySlot, drop.Amount),
-            PickupItem pickup => new PickupItemCommand(Actor, pickup.Sequence, Target),
+            PickupItem pickup => new PickupItemCommand(Actor, pickup.Sequence, FromWire(pickup.GroundItem)),
             ShopBuy buy => new ShopBuyCommand(Actor, buy.Sequence, new ContentId<ShopDefinition>(buy.Shop), new ContentId<ItemDefinition>(buy.Item), buy.Amount),
             ShopSell sell => new ShopSellCommand(Actor, sell.Sequence, new ContentId<ShopDefinition>(sell.Shop), new ContentId<ItemDefinition>(sell.Item), sell.Amount),
             Chat chat => new ChatCommand(Actor, chat.Sequence, (ContractChatChannel)(byte)chat.Channel, FixedString256.From(chat.Message), FixedString64.From(chat.TargetName)),
             Warp warp => new WarpCommand(Actor, warp.Sequence, new MapId(warp.Map), new TilePosition(warp.X, warp.Y)),
-            PartyInvite invite => new PartyInviteCommand(Actor, invite.Sequence, Target),
-            PartyAccept accept => new PartyAcceptCommand(Actor, accept.Sequence, Target),
+            PartyInvite invite => new PartyInviteCommand(Actor, invite.Sequence, FromWire(invite.Target)),
+            PartyAccept accept => new PartyAcceptCommand(Actor, accept.Sequence, FromWire(accept.Leader)),
             PartyLeave leave => new PartyLeaveCommand(Actor, leave.Sequence),
-            TradeInvite invite => new TradeInviteCommand(Actor, invite.Sequence, Target),
-            TradeOffer offer => new TradeOfferCommand(Actor, offer.Sequence, Target, offer.InventorySlot, offer.Amount),
-            TradeConfirm confirm => new TradeConfirmCommand(Actor, confirm.Sequence, Target),
-            TradeCancel cancel => new TradeCancelCommand(Actor, cancel.Sequence, Target),
+            TradeInvite invite => new TradeInviteCommand(Actor, invite.Sequence, FromWire(invite.Target)),
+            TradeOffer offer => new TradeOfferCommand(Actor, offer.Sequence, FromWire(offer.Target), offer.InventorySlot, offer.Amount),
+            TradeConfirm confirm => new TradeConfirmCommand(Actor, confirm.Sequence, FromWire(confirm.Target)),
+            TradeCancel cancel => new TradeCancelCommand(Actor, cancel.Sequence, FromWire(cancel.Target)),
             _ => throw new InvalidOperationException("Unexpected payload " + decoded.Payload.GetType().Name),
         };
+    }
+
+    private static EntityHandle FromWire(uint wireId)
+    {
+        if (wireId == WireTarget.Value)
+        {
+            return Target;
+        }
+
+        if (wireId == WireSecondTarget.Value)
+        {
+            return SecondTarget;
+        }
+
+        throw new InvalidOperationException("Unexpected wire target alias " + wireId);
     }
 
     private static uint SequenceOf(object command)
