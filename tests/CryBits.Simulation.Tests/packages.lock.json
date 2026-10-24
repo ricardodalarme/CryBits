@@ -182,6 +182,16 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
+      "crybits.simulation.harness": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )",
+          "CryBits.Simulation.Movement": "[1.0.0, )"
+        }
+      },
       "crybits.simulation.movement": {
         "type": "Project",
         "dependencies": {

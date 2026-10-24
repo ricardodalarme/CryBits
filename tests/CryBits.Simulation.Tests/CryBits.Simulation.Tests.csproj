@@ -19,5 +19,6 @@
     <ProjectReference Include="../../src/CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
     <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
+    <ProjectReference Include="../../src/CryBits.Simulation.Harness/CryBits.Simulation.Harness.csproj" />
   </ItemGroup>
 </Project>
