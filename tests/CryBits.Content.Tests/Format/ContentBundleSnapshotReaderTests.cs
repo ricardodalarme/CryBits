@@ -1,0 +1,455 @@
+using System.Collections.Immutable;
+using System.Text;
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Compiler;
+using CryBits.Content.Compiler.Maps;
+using CryBits.Content.Definitions;
+using CryBits.Content.Format.Bundles;
+using CryBits.Content.Format.Reading;
+using CryBits.Content.Format.Serialization;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Rules;
+using CryBits.Content.Tests.Compiler;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+
+namespace CryBits.Content.Tests.Format;
+
+/// <summary>
+/// Pins the runtime bundle decoder to the compiler: a compiled fixture must decode into the same
+/// catalogs, and malformed input must produce a structured failure instead of an exception.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The parity test compiles the shared authoring fixture, decodes the produced bundle, and compares every
+/// catalog the snapshot carries. Chunk payloads are re-encoded with the compiler codec and compared byte
+/// for byte, which proves the runtime chunk reader is the exact inverse of the writer.
+/// </para>
+/// <para>
+/// The malformed matrix rebuilds bundles whose section payloads are individually corrupted, so each
+/// decode path is exercised against a container whose section digest and Merkle root are still valid. A
+/// failure therefore comes from the section reader, not from the container reader.
+/// </para>
+/// </remarks>
+public sealed class ContentBundleSnapshotReaderTests
+{
+    /// <summary>The fixture compiles and decodes back into the same content.</summary>
+    [Fact]
+    public void Read_round_trips_the_compiled_fixture()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.UiPath] =
+                $$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}""");
+        var (bytes, result) = workspace.CompileToBytes();
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
+
+        Assert.True(decoded.Success, Describe(decoded.Error));
+        Assert.Equal(CompilerTestWorkspace.Revision, decoded.Revision);
+        Assert.Equal(result.SchemaHash, decoded.SchemaHash);
+        Assert.Equal(result.BundleHash, decoded.BundleHash);
+        Assert.NotNull(decoded.Snapshot);
+        Assert.NotNull(decoded.Metadata);
+        Assert.Equal(ContentBundleFormat.CurrentVersion, decoded.Metadata!.FormatVersion);
+        Assert.Equal(ContentSchemaVersion.Current.Value, decoded.Metadata.SchemaVersion);
+        Assert.Equal(0, decoded.Metadata.ErrorCount);
+        Assert.Equal(0, decoded.Metadata.WarningCount);
+
+        var snapshot = decoded.Snapshot!;
+        Assert.Equal(ContentSchemaVersion.Current, snapshot.SchemaVersion);
+
+        AssertDefinitions(snapshot.Definitions);
+        AssertMaps(snapshot.Maps, bytes, result.SchemaHash);
+        Assert.Equal(GameRules.Default, snapshot.Rules);
+        AssertLocalization(snapshot.Localization);
+        AssertAssets(snapshot.Assets);
+        AssertUiDocuments(decoded.UiDocuments);
+    }
+
+    /// <summary>The decode result reports the bundle digests the caller can verify independently.</summary>
+    [Fact]
+    public void Read_returns_the_digest_of_the_bundle_bytes()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
+
+        Assert.True(decoded.Success, Describe(decoded.Error));
+        Assert.Equal(ContentHash.From(bytes), decoded.BundleHash);
+    }
+
+    /// <summary>The empty input is a container failure, not an exception.</summary>
+    [Fact]
+    public void Read_rejects_empty_input()
+    {
+        var decoded = ContentBundleSnapshotReader.Read([], ContentHash.Empty);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.BundleInvalid, decoded.Error!.Value.Code);
+        Assert.Null(decoded.Snapshot);
+    }
+
+    /// <summary>A truncated bundle is reported as a container failure.</summary>
+    [Fact]
+    public void Read_rejects_a_truncated_bundle()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes[..(bytes.Length / 2)], result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.BundleInvalid, decoded.Error!.Value.Code);
+    }
+
+    /// <summary>Trailing bytes past the footer are rejected.</summary>
+    [Fact]
+    public void Read_rejects_trailing_bytes()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+        var extended = new byte[bytes.Length + 1];
+        bytes.CopyTo(extended, 0);
+
+        var decoded = ContentBundleSnapshotReader.Read(extended, result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.BundleInvalid, decoded.Error!.Value.Code);
+    }
+
+    /// <summary>A bundle compiled for another schema is rejected before any section is decoded.</summary>
+    [Fact]
+    public void Read_rejects_a_schema_mismatch()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, _) = workspace.CompileToBytes();
+        var otherSchema = ContentSchemaIdentity.Compute(new ContentSchemaVersion(2));
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes, otherSchema);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.BundleInvalid, decoded.Error!.Value.Code);
+    }
+
+    /// <summary>An activation for a different revision is refused.</summary>
+    [Fact]
+    public void Read_rejects_a_revision_mismatch()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+        var otherRevision = new ContentRevision(Guid.Parse("bbbbbbbb-0000-0000-0000-00000000000f"));
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash, otherRevision);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.RevisionMismatch, decoded.Error!.Value.Code);
+        Assert.Null(decoded.Snapshot);
+    }
+
+    /// <summary>A bundle that is missing a required section cannot be activated.</summary>
+    [Fact]
+    public void Read_rejects_a_missing_section()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+        var bundle = ReadBundle(bytes, result.SchemaHash);
+        var reduced = new ContentBundle(
+            bundle.Revision,
+            bundle.SchemaHash,
+            bundle.Sections.RemoveAll(static section => section.Id == ContentSectionId.Localization));
+
+        var decoded = ContentBundleSnapshotReader.Read(ContentBundleWriter.Write(reduced), result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.MissingSection, decoded.Error!.Value.Code);
+        Assert.Equal(ContentSectionId.Localization, decoded.Error!.Value.Section);
+    }
+
+    /// <summary>Every malformed section fails structurally and keeps no snapshot.</summary>
+    /// <param name="section">The section to corrupt.</param>
+    /// <param name="mutate">The mutation applied to the section payload.</param>
+    /// <param name="expected">
+    /// The expected error code: a section failure for a corrupt payload, a metadata mismatch when the
+    /// metadata disagrees with the decoded catalogs.
+    /// </param>
+    [Theory]
+    [MemberData(nameof(MalformedSections))]
+    public void Read_reports_malformed_sections(
+        ContentSectionId section,
+        Func<byte[], byte[]> mutate,
+        ContentSnapshotReadErrorCode expected)
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+        var corrupted = RewriteSection(bytes, result.SchemaHash, section, mutate);
+
+        var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(expected, decoded.Error!.Value.Code);
+        Assert.False(string.IsNullOrWhiteSpace(decoded.Error!.Value.Message));
+        Assert.Null(decoded.Snapshot);
+        Assert.Empty(decoded.UiDocuments);
+    }
+
+    /// <summary>The malformed-input matrix.</summary>
+    public static TheoryData<ContentSectionId, Func<byte[], byte[]>, ContentSnapshotReadErrorCode> MalformedSections =>
+        new()
+        {
+            {
+                ContentSectionId.Definitions,
+                static payload => Set(payload, 4, 2),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Definitions,
+                static payload => Set(payload, 8, 0xFF),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Maps,
+                static payload => Set(payload, 4, 9),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Maps,
+                static payload => Truncate(payload, 1),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Rules,
+                static payload => Truncate(payload, 3),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Localization,
+                static payload => Truncate(payload, 2),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.UiDocuments,
+                static payload => Set(payload, 8, 0xFF),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Assets,
+                static payload => Set(payload, 4, 3),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Assets,
+                static payload => Truncate(payload, 4),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+            {
+                ContentSectionId.Metadata,
+                static payload => Set(payload, 9, 1),
+                ContentSnapshotReadErrorCode.MetadataMismatch
+            },
+            {
+                ContentSectionId.Metadata,
+                static payload => Set(payload, 8, 0),
+                ContentSnapshotReadErrorCode.MalformedSection
+            },
+        };
+
+    private static string Describe(ContentSnapshotReadError? error) =>
+        error is not { } value ? "success" : $"{value.Code} in {value.Section?.ToString() ?? "bundle"} at {value.Offset?.ToString() ?? "?"}: {value.Message}";
+
+    private static byte[] Set(byte[] payload, int index, byte value)
+    {
+        payload[index] = value;
+        return payload;
+    }
+
+    private static byte[] Truncate(byte[] payload, int bytes) => payload[..^bytes];
+
+    private static ContentBundle ReadBundle(byte[] bytes, ContentHash schemaHash)
+    {
+        var read = ContentBundleReader.Read(bytes, schemaHash);
+        Assert.True(read.Success, read.Error?.Message);
+        return read.Bundle!;
+    }
+
+    private static byte[] RewriteSection(
+        byte[] bytes,
+        ContentHash schemaHash,
+        ContentSectionId id,
+        Func<byte[], byte[]> mutate)
+    {
+        var bundle = ReadBundle(bytes, schemaHash);
+        var sections = ImmutableArray.CreateBuilder<ContentSection>(bundle.Sections.Length);
+        foreach (var section in bundle.Sections)
+        {
+            if (section.Id != id)
+            {
+                sections.Add(section);
+                continue;
+            }
+
+            var payload = mutate(section.Payload.ToArray());
+            sections.Add(new ContentSection(section.Id, section.Version, payload, section.Compress));
+        }
+
+        return ContentBundleWriter.Write(new ContentBundle(bundle.Revision, bundle.SchemaHash, sections.MoveToImmutable()));
+    }
+
+    private static void AssertDefinitions(DefinitionSet definitions)
+    {
+        Assert.Equal(1, definitions.Classes.Count);
+        var classDefinition = definitions.Classes.All[0];
+        Assert.Equal(CompilerTestWorkspace.ClassId, classDefinition.Id.Value);
+        Assert.Equal("class.warrior.name", classDefinition.Name.Value);
+        Assert.Equal("class.warrior.description", classDefinition.Description!.Value.Value);
+        Assert.Equal(CompilerTestWorkspace.SpriteAssetId, classDefinition.Sprite.Value);
+        Assert.Null(classDefinition.FemaleSprite);
+        Assert.Equal(Gender.Unisex, classDefinition.AllowedGenders);
+        Assert.Equal(new StatBlock(5, 4, 3, 2, 1), classDefinition.BaseStats);
+        Assert.Equal(new Vitals(100, 50, 100, 50), classDefinition.BaseVitals);
+        Assert.Single(classDefinition.StartingItems);
+        Assert.Equal(CompilerTestWorkspace.ItemId, classDefinition.StartingItems[0].Item.Value);
+        Assert.Equal(3, classDefinition.StartingItems[0].Amount);
+        Assert.Equal(CompilerTestWorkspace.FirstMapId, classDefinition.StartMap.Value);
+        Assert.Equal(new TilePosition(10, 10), classDefinition.StartPosition);
+        Assert.Equal(Direction.Down, classDefinition.StartDirection);
+
+        Assert.Equal(1, definitions.Items.Count);
+        var item = definitions.Items.All[0];
+        Assert.Equal(CompilerTestWorkspace.ItemId, item.Id.Value);
+        Assert.Equal("item.potion.name", item.Name.Value);
+        Assert.Equal(CompilerTestWorkspace.IconAssetId, item.Icon.Value);
+        Assert.Equal(ItemKind.Consumable, item.Kind);
+        Assert.True(item.Stackable);
+        Assert.Equal(99, item.MaxStack);
+        Assert.Null(item.EquipSlot);
+        Assert.Null(item.RequiredClass);
+        Assert.Equal(25, item.Price);
+        Assert.Equal(15, item.PotionExperience);
+        Assert.Single(item.Modifiers);
+        Assert.Equal(AttributeKind.Intelligence, item.Modifiers[0].Kind);
+        Assert.Equal(2, item.Modifiers[0].Amount);
+        Assert.Single(item.PotionEffects);
+        Assert.Equal(new PotionEffect(VitalKind.Hp, 30, 0), item.PotionEffects[0]);
+
+        Assert.Equal(1, definitions.Npcs.Count);
+        var npc = definitions.Npcs.All[0];
+        Assert.Equal(CompilerTestWorkspace.NpcId, npc.Id.Value);
+        Assert.Equal(NpcBehavior.Aggressive, npc.Behavior);
+        Assert.Equal(new StatBlock(1, 2, 0, 1, 0), npc.Stats);
+        Assert.Equal(new Vitals(20, 0, 20, 0), npc.Vitals);
+        Assert.Equal(4, npc.AggroRangeTiles);
+        Assert.Equal(8, npc.MovementSpeed);
+        Assert.Equal(40, npc.ExperienceReward);
+        Assert.Single(npc.Drops);
+        Assert.Equal(500, npc.Drops[0].ChancePerMille);
+        Assert.Equal("npc.slime.dialogue", npc.Dialogue!.Value.Value);
+        Assert.Equal(CompilerTestWorkspace.ShopId, npc.Shop!.Value.Value);
+        Assert.Equal(30, npc.RespawnSeconds);
+
+        Assert.Equal(1, definitions.Shops.Count);
+        var shop = definitions.Shops.All[0];
+        Assert.Equal(CompilerTestWorkspace.ShopId, shop.Id.Value);
+        Assert.Single(shop.Items);
+        Assert.Equal(25, shop.Items[0].BuyPrice);
+        Assert.Equal(12, shop.Items[0].SellPrice);
+
+        Assert.Equal(1, definitions.Tilesets.Count);
+        var tileset = definitions.Tilesets.All[0];
+        Assert.Equal(CompilerTestWorkspace.TilesetId, tileset.Id.Value);
+        Assert.Equal(CompilerTestWorkspace.TilesetTextureAssetId, tileset.Texture.Value);
+        Assert.Equal(32, tileset.TileWidth);
+        Assert.Equal(32, tileset.TileHeight);
+        Assert.Equal(2, tileset.Tiles.Length);
+        Assert.True(tileset.Tiles[1].Blocked);
+        Assert.Equal(TileFlags.FlipX | TileFlags.Autotile, tileset.Tiles[1].Flags);
+    }
+
+    private static void AssertMaps(MapCatalog maps, byte[] bundleBytes, ContentHash schemaHash)
+    {
+        Assert.Equal(2, maps.Count);
+        var first = maps.Get(new MapId(CompilerTestWorkspace.FirstMapId));
+        Assert.Equal(new ZoneId(CompilerTestWorkspace.ZoneId), first.Definition.Zone);
+        Assert.Equal("map.arena.name", first.Definition.Name.Value);
+        Assert.Equal(new TileRect(0, 0, 64, 64), first.Definition.Bounds);
+        Assert.Equal(CompilerTestWorkspace.MusicAssetId, first.Definition.Environment.Music!.Value.Value);
+        Assert.Equal(3, first.Definition.Environment.AmbientLight);
+        Assert.Equal(WeatherKind.Rain, first.Definition.Environment.Weather);
+        Assert.Null(first.Definition.Environment.FogTexture);
+        Assert.Single(first.Definition.AssetPalette);
+        Assert.Equal(CompilerTestWorkspace.TilesetTextureAssetId, first.Definition.AssetPalette[0].Value);
+        Assert.Equal(1, first.Definition.Revision);
+        Assert.Single(first.Definition.Spawns);
+        Assert.Equal(SpawnKind.Player, first.Definition.Spawns[0].Kind);
+        Assert.Equal(new TilePosition(10, 10), first.Definition.Spawns[0].Position);
+        Assert.Single(first.Definition.Npcs);
+        Assert.True(first.Definition.Npcs[0].InheritsRespawn);
+        Assert.Single(first.Definition.Warps);
+        Assert.Equal(CompilerTestWorkspace.SecondMapId, first.Definition.Warps[0].Target.Map.Value);
+        Assert.Equal(Direction.Up, first.Definition.Warps[0].Target.Facing);
+
+        Assert.Single(first.Chunks);
+        var chunk = first.GetChunk(new ChunkCoord(0, 0));
+        Assert.Equal(1, chunk.Revision);
+        Assert.Equal(ContentHash.From(MapChunkCodec.Encode(chunk)), chunk.Hash);
+        Assert.True(chunk.Collision.IsBlocked(5, 5));
+        Assert.Equal(2, chunk.Attributes[TileGeometry.LocalIndex(5, 5)].Light);
+        Assert.Equal("trap", chunk.Attributes[TileGeometry.LocalIndex(5, 5)].Trigger);
+        Assert.Equal(4, chunk.Attributes.Count);
+
+        // The re-encoded payload must be the exact bytes the bundle carries, which pins the runtime
+        // chunk reader to the compiler writer rather than to a plausible reimplementation.
+        var section = ReadBundle(bundleBytes, schemaHash).Sections.First(
+            static candidate => candidate.Id == ContentSectionId.Maps);
+        Assert.Contains(MapChunkCodec.Encode(chunk), section.Payload.ToArray());
+
+        var second = maps.Get(new MapId(CompilerTestWorkspace.SecondMapId));
+        Assert.Equal(2, second.Definition.Revision);
+        Assert.Null(second.Definition.Environment.Music);
+        Assert.Equal(WeatherKind.None, second.Definition.Environment.Weather);
+        Assert.Empty(second.Definition.Npcs);
+        Assert.Empty(second.Definition.Warps);
+        Assert.Single(second.Chunks);
+    }
+
+    private static void AssertLocalization(LocalizationSet localization)
+    {
+        Assert.Equal("en", localization.FallbackLocale);
+        Assert.Single(localization.Locales);
+        Assert.Equal("Café Potion", localization.Get(new LocalizationKey("item.potion.name")));
+        Assert.Equal("Warrior", localization.Get(new LocalizationKey("class.warrior.name")));
+        Assert.Equal(13, localization.Locales["en"].Count);
+    }
+
+    private static void AssertAssets(AssetCatalog assets)
+    {
+        // Six authored assets plus the derived texture-atlas page asset the compiler appends.
+        Assert.Equal(7, assets.Count);
+        var sprite = assets.Get(new AssetId(CompilerTestWorkspace.SpriteAssetId));
+        Assert.Equal(AssetKind.Animation, sprite.Kind);
+        Assert.Equal(2, sprite.Frames.Length);
+        Assert.Equal(4, sprite.Frames[0].DurationTicks);
+        Assert.Equal(16, sprite.PivotX);
+        Assert.Equal(24, sprite.PivotY);
+
+        var music = assets.Get(new AssetId(CompilerTestWorkspace.MusicAssetId));
+        Assert.Equal(AssetKind.Music, music.Kind);
+        Assert.Equal(AssetKind.Font, assets.Get(new AssetId(CompilerTestWorkspace.FontAssetId)).Kind);
+    }
+
+    private static void AssertUiDocuments(ImmutableArray<ContentUiDocument> documents)
+    {
+        Assert.Single(documents);
+        Assert.Equal(CompilerTestWorkspace.UiDocumentId, documents[0].Id);
+
+        // Canonical JSON of a single-property object is deterministic, so the exact bytes pin the
+        // document payload without re-implementing the canonicalizer in the test.
+        var payload = Encoding.UTF8.GetString(documents[0].Payload.Span);
+        Assert.Equal(
+            FormattableString.Invariant($$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}"""),
+            payload);
+    }
+}
