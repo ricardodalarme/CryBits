@@ -57,5 +57,5 @@ is [`STATUS.md`](STATUS.md).
 | W7-A | 9 | 3632 | `@oracle` | FAIL ×3 → PASS | Server composition/sessions/auth/host merged at `35c55c11`. |
 | W4-L | 4 | 3651 | `@oracle` | FAIL → PASS | Span-over-temporary hasher fix and action-abort hardening merged at `1810bd1d`. Follow-ups for W10-B: name-sensitivity and abort tests, replay config completeness, structural rejections. |
 | W5-H | 5 | 3821 | `@oracle` | PASS WITH WARNINGS → PASS | Gameplay wire schema merged at `c861834c`. |
-| W7-E | 4 | 3891 | `@oracle` | FAIL → re-review | Never-reuse aliases, observer-state ownership handoff, keyframe-on-zone-change, keyed party visibility; final re-review in flight. |
+| W7-E | 5 | 3891 | `@oracle` | FAIL → PASS | Retired aliases, single observer-state handoff, keyframe-on-zone-change, keyed party visibility merged at `302ebe48`. W7-F conditions: per-tick key index reuse, alias lifetime budget/recovery decision. |
 | W8-D/E | 5 | 3851 | `@oracle` | review in flight | Rendering seam and backends. |
