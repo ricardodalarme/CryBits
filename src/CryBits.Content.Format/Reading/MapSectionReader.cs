@@ -29,8 +29,7 @@ internal static class MapSectionReader
     private const uint ChunkMagic = 0x4B48434D; // "MCHK"
     private const int ChunkHeaderSize = 20;
     private const int LayerLength = TileLayer.Length;
-    private const byte DefinedTileFlags =
-        (byte)(TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated);
+    private static readonly byte DefinedTileFlags = SectionEnums.DefinedByteFlags<TileFlags>();
 
     private const ushort ChunkFlagGround = 1;
     private const ushort ChunkFlagFringe = 2;

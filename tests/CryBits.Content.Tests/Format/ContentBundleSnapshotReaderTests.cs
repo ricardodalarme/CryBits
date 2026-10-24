@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler;
@@ -41,8 +42,11 @@ public sealed class ContentBundleSnapshotReaderTests
     public void Read_round_trips_the_compiled_fixture()
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
             files.Authoring[CompilerTestWorkspace.UiPath] =
-                $$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}""");
+                $$"""{"id":"{{CompilerTestWorkspace.UiDocumentId}}"}""";
+            AddSecondChunk(files);
+        });
         var (bytes, result) = workspace.CompileToBytes();
 
         var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
@@ -260,6 +264,83 @@ public sealed class ContentBundleSnapshotReaderTests
     private static string Describe(ContentSnapshotReadError? error) =>
         error is not { } value ? "success" : $"{value.Code} in {value.Section?.ToString() ?? "bundle"} at {value.Offset?.ToString() ?? "?"}: {value.Message}";
 
+    /// <summary>Rules decode with distinct non-default tunables; the default values are not assumed.</summary>
+    [Fact]
+    public void Read_decodes_non_default_rules()
+    {
+        var expected = new GameRules(
+            new MovementRules(48, 96, 5, 3),
+            new CombatRules(7, 2, 25, 1750, 17, 2),
+            new VitalsRules(20, 2, 3),
+            new ProgressionRules(250, 175, 80, 4, 60),
+            new LootRules(850),
+            new ShopRules(900, 400));
+
+        using var workspace = CompilerTestWorkspace.Create(
+            files => files.Authoring["rules.json"] = NonDefaultRules());
+        var (bytes, result) = workspace.CompileToBytes();
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
+
+        Assert.True(decoded.Success, Describe(decoded.Error));
+        Assert.Equal(expected, decoded.Snapshot!.Rules);
+    }
+
+    /// <summary>Adds a second authored chunk so chunk parity covers more than one coordinate.</summary>
+    /// <param name="files">The fixture files to extend.</param>
+    private static void AddSecondChunk(WorkspaceFiles files)
+    {
+        var map = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.FirstMapPath])!;
+        var chunks = map["chunks"]!.AsArray();
+        var added = JsonNode.Parse(chunks[0]!.ToJsonString())!;
+        added["x"] = 1;
+        added["y"] = 0;
+        chunks.Add(added);
+        files.Authoring[CompilerTestWorkspace.FirstMapPath] = map.ToJsonString();
+    }
+
+    /// <summary>A complete rules document whose values differ from every default.</summary>
+    /// <returns>The rules JSON.</returns>
+    private static string NonDefaultRules() =>
+        """
+        {
+          "fallbackLocale": "en",
+          "movement": {
+            "walkUnitsPerTick": 48,
+            "runUnitsPerTick": 96,
+            "diagonalCostNumerator": 5,
+            "diagonalCostDenominator": 3
+          },
+          "combat": {
+            "baseDamage": 7,
+            "defenseScale": 2,
+            "criticalChancePerMille": 25,
+            "criticalMultiplierPerMille": 1750,
+            "attackCooldownTicks": 17,
+            "attackRangeTiles": 2
+          },
+          "vitals": {
+            "regenIntervalTicks": 20,
+            "hpPerRegen": 2,
+            "mpPerRegen": 3
+          },
+          "progression": {
+            "baseExperience": 250,
+            "experienceGrowthPerMille": 175,
+            "maxLevel": 80,
+            "statPointsPerLevel": 4,
+            "partySharePercent": 60
+          },
+          "loot": {
+            "globalChanceMultiplierPerMille": 850
+          },
+          "shops": {
+            "buyMultiplierPerMille": 900,
+            "sellMultiplierPerMille": 400
+          }
+        }
+        """;
+
     private static byte[] Set(byte[] payload, int index, byte value)
     {
         payload[index] = value;
@@ -391,7 +472,7 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(CompilerTestWorkspace.SecondMapId, first.Definition.Warps[0].Target.Map.Value);
         Assert.Equal(Direction.Up, first.Definition.Warps[0].Target.Facing);
 
-        Assert.Single(first.Chunks);
+        Assert.Equal(2, first.Chunks.Count);
         var chunk = first.GetChunk(new ChunkCoord(0, 0));
         Assert.Equal(1, chunk.Revision);
         Assert.Equal(ContentHash.From(MapChunkCodec.Encode(chunk)), chunk.Hash);
@@ -399,12 +480,20 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(2, chunk.Attributes[TileGeometry.LocalIndex(5, 5)].Light);
         Assert.Equal("trap", chunk.Attributes[TileGeometry.LocalIndex(5, 5)].Trigger);
         Assert.Equal(4, chunk.Attributes.Count);
+        Assert.True(first.TryGetChunk(new ChunkCoord(1, 0), out var neighbor));
 
         // The re-encoded payload must be the exact bytes the bundle carries, which pins the runtime
         // chunk reader to the compiler writer rather than to a plausible reimplementation.
         var section = ReadBundle(bundleBytes, schemaHash).Sections.First(
             static candidate => candidate.Id == ContentSectionId.Maps);
-        Assert.Contains(MapChunkCodec.Encode(chunk), section.Payload.ToArray());
+        var mapsPayload = section.Payload.ToArray();
+        foreach (var map in maps.Items)
+        {
+            foreach (var payload in map.Chunks.Values)
+            {
+                Assert.Contains(MapChunkCodec.Encode(payload), mapsPayload);
+            }
+        }
 
         var second = maps.Get(new MapId(CompilerTestWorkspace.SecondMapId));
         Assert.Equal(2, second.Definition.Revision);

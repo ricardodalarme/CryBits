@@ -49,13 +49,12 @@ public sealed class ContentServiceLiveSource : ILiveContentSource, IDisposable
 
         foreach (var revision in page.Revisions)
         {
-            if (revision.Status != RevisionStatus.Live || !TryParseRevision(revision.Revision, out var value))
+            if (revision.Status != RevisionStatus.Live)
             {
                 continue;
             }
 
-            var hash = TryParseHash(revision.BundleHash);
-            return new LiveContentDescriptor(value, hash);
+            return DescribeLiveRevision(revision);
         }
 
         return LiveContentDescriptor.Empty;
@@ -69,6 +68,34 @@ public sealed class ContentServiceLiveSource : ILiveContentSource, IDisposable
         using var buffer = new MemoryStream();
         await Client.DownloadBundleAsync(descriptor.Revision, buffer, cancellationToken).ConfigureAwait(false);
         return buffer.ToArray();
+    }
+
+    /// <summary>Maps one revision reply to the descriptor the agent may activate.</summary>
+    /// <param name="revision">The revision reply from the content service.</param>
+    /// <returns>The live descriptor.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The reply carries no usable revision identity or no verifiable bundle digest. A live revision the
+    /// server cannot verify is a service failure, never an empty digest the agent might accept.
+    /// </exception>
+    public static LiveContentDescriptor DescribeLiveRevision(RevisionMessage revision)
+    {
+        ArgumentNullException.ThrowIfNull(revision);
+
+        if (!TryParseRevision(revision.Revision, out var value))
+        {
+            throw new InvalidOperationException(
+                "The live revision does not carry a usable revision identity.");
+        }
+
+        if (!TryParseHash(revision.BundleHash, out var hash))
+        {
+            // Reporting an empty digest would make the agent retry a bundle it can never accept as a
+            // misleading hash mismatch, so the failure is surfaced as a service problem instead.
+            throw new InvalidOperationException(
+                "The live revision does not carry a verifiable bundle digest.");
+        }
+
+        return new LiveContentDescriptor(value, hash);
     }
 
     /// <inheritdoc />
@@ -137,20 +164,23 @@ public sealed class ContentServiceLiveSource : ILiveContentSource, IDisposable
         return false;
     }
 
-    private static ContentHash TryParseHash(string? text)
+    private static bool TryParseHash(string? text, out ContentHash hash)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            return ContentHash.Empty;
+            hash = ContentHash.Empty;
+            return false;
         }
 
         try
         {
-            return ContentHash.Parse(text);
+            hash = ContentHash.Parse(text);
+            return true;
         }
         catch (FormatException)
         {
-            return ContentHash.Empty;
+            hash = ContentHash.Empty;
+            return false;
         }
     }
 }

@@ -45,6 +45,16 @@ public sealed class ContentAgentOptions
     /// <summary>How long to wait before re-opening a revision watch stream that ended, in milliseconds.</summary>
     public int WatchRetryMilliseconds { get; set; } = 5000;
 
+    /// <summary>
+    /// How long startup may wait for the first activation attempt, in milliseconds.
+    /// </summary>
+    /// <remarks>
+    /// An unreachable content service must not hold the listener bind for the client deadline or fail
+    /// host startup. When the budget expires the host starts with content not-ready and the agent keeps
+    /// polling in the background.
+    /// </remarks>
+    public int StartupBudgetMilliseconds { get; set; } = 5000;
+
     /// <summary>The poll interval as a duration.</summary>
     public TimeSpan PollInterval => TimeSpan.FromMilliseconds(PollIntervalMilliseconds);
 
@@ -56,4 +66,7 @@ public sealed class ContentAgentOptions
 
     /// <summary>The watch re-open delay as a duration.</summary>
     public TimeSpan WatchRetry => TimeSpan.FromMilliseconds(WatchRetryMilliseconds);
+
+    /// <summary>The startup budget as a duration.</summary>
+    public TimeSpan StartupBudget => TimeSpan.FromMilliseconds(StartupBudgetMilliseconds);
 }

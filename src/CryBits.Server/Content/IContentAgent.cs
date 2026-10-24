@@ -6,8 +6,9 @@ namespace CryBits.Server.Content;
 /// The content agent that keeps a live immutable snapshot published.
 /// </summary>
 /// <remarks>
-/// W7-G delivers the concrete gRPC client and revision watcher. Until then the composition root leaves
-/// the seam <see langword="null"/>, and zone entry stays closed because no content is ready.
+/// The runtime owns the lifecycle and calls <see cref="StartAsync"/> before it binds a listener and
+/// <see cref="StopAsync"/> during shutdown. An agent that is not ready leaves zone entry closed; it never
+/// fails the host because a publisher has not promoted a revision.
 /// </remarks>
 public interface IContentAgent
 {

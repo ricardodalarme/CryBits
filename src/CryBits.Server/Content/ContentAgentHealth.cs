@@ -28,6 +28,9 @@ public enum ContentAgentFailureCode
 
     /// <summary>An unexpected local failure occurred while activating.</summary>
     Unexpected = 5,
+
+    /// <summary>The decoded snapshot was compiled against a different content schema than this server supports.</summary>
+    SchemaMismatch = 6,
 }
 
 /// <summary>

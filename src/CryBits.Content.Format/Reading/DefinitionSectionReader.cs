@@ -132,7 +132,7 @@ internal static class DefinitionSectionReader
             var stackable = reader.ReadBool();
             var maxStack = reader.ReadInt32();
             var equipped = reader.ReadUInt16();
-            if (equipped > 6)
+            if (equipped != 0 && !Enum.IsDefined(typeof(EquipmentSlot), (int)(equipped - 1)))
             {
                 throw new SectionDecodeException(
                     FormattableString.Invariant($"The item equipment slot {equipped} is not defined."),
@@ -355,8 +355,7 @@ internal static class DefinitionSectionReader
         return builder.MoveToImmutable();
     }
 
-    private const byte DefinedTileFlags =
-        (byte)(TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated);
+    private static readonly byte DefinedTileFlags = SectionEnums.DefinedByteFlags<TileFlags>();
 
     private static (Guid Id, LocalizationKey Name, LocalizationKey? Description) ReadCommon(
         ref SectionPayloadReader reader)

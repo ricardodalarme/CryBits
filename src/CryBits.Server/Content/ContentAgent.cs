@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Validation;
+using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Server.World;
@@ -28,6 +29,11 @@ namespace CryBits.Server.Content;
 /// loop are plain background tasks, and the only shared state they mutate is the readiness snapshot and
 /// the health record.
 /// </para>
+/// <para>
+/// Nothing else is notified. Interest management already derives the revision it simulates from the
+/// zone's pinned <c>ZoneState.Content</c>, which the tick pipeline replaces at a tick boundary, so a
+/// publish needs no push and the agent owns no observer seam.
+/// </para>
 /// </remarks>
 public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDisposable, IDisposable
 {
@@ -35,7 +41,6 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
     private readonly ILiveContentSource _source;
     private readonly IContentBundleDecoder _decoder;
     private readonly ContentAgentOptions _options;
-    private readonly IContentRevisionObserver[] _observers;
     private readonly ContentAgentMetrics? _metrics;
     private readonly ILogger<ContentAgent> _logger;
     private readonly SemaphoreSlim _wake = new(0, 1);
@@ -58,7 +63,6 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
     /// <param name="source">The content-service port.</param>
     /// <param name="decoder">The bundle decoder.</param>
     /// <param name="options">The agent configuration.</param>
-    /// <param name="observers">The revision observers notified after a publication.</param>
     /// <param name="metrics">The optional metrics sink.</param>
     /// <param name="logger">The logger. It never receives a token or a peer address.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
@@ -67,7 +71,6 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         ILiveContentSource source,
         IContentBundleDecoder decoder,
         ContentAgentOptions options,
-        IEnumerable<IContentRevisionObserver> observers,
         ILogger<ContentAgent> logger,
         ContentAgentMetrics? metrics = null)
     {
@@ -75,7 +78,6 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _decoder = decoder ?? throw new ArgumentNullException(nameof(decoder));
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _observers = (observers ?? throw new ArgumentNullException(nameof(observers))).ToArray();
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _metrics = metrics;
         _schemaHash = ContentSchemaIdentity.Compute(options.SchemaVersion);
@@ -104,10 +106,17 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
 
     /// <inheritdoc />
     /// <remarks>
+    /// <para>
     /// A configured endpoint without a bearer token fails fast: that is a deployment error, not a
     /// transient one. An agent with no endpoint is disabled and leaves content not-ready instead of
-    /// failing a host that simply does not run a content service. A content service that is unreachable
-    /// does not fail startup either; the agent stays not-ready and retries with bounded backoff.
+    /// failing a host that simply does not run a content service.
+    /// </para>
+    /// <para>
+    /// The first activation attempt is bounded by <see cref="ContentAgentOptions.StartupBudget"/>. A
+    /// content service that is unreachable, or a call that hangs until the client deadline, must not
+    /// delay the listener bind or fail host startup: startup returns after the budget with content
+    /// not-ready and the worker keeps polling.
+    /// </para>
     /// </remarks>
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -132,10 +141,18 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         _watcher = Task.Run(() => WatchAsync(token), token);
 
         // Startup publishes readiness (or records why it could not) before the host begins accepting
-        // sessions, so the entry gate never observes a half-started agent.
+        // sessions, so the entry gate never observes a half-started agent. The wait is bounded: an
+        // unreachable service leaves content not-ready instead of delaying the listener bind.
         try
         {
-            await _firstAttempt.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _firstAttempt.Task
+                .WaitAsync(_options.StartupBudget, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning(
+                "The content agent started with content not ready; activation continues in the background.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -251,7 +268,7 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
                     continue;
                 }
 
-                if (descriptor.Revision == _applied)
+                if (descriptor.Revision == AppliedRevision)
                 {
                     // The live revision is already published. A repeated promotion is a no-op.
                     _firstAttempt.TrySetResult();
@@ -291,7 +308,7 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         {
             try
             {
-                await foreach (var change in _source.WatchAsync(_applied, token).ConfigureAwait(false))
+                await foreach (var change in _source.WatchAsync(AppliedRevision, token).ConfigureAwait(false))
                 {
                     if (!change.AffectsLive || change.Revision.IsEmpty)
                     {
@@ -329,6 +346,17 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
     {
         try
         {
+            if (descriptor.BundleHash == ContentHash.Empty)
+            {
+                // Never verify against an empty expectation: a live revision without a recorded digest is
+                // a service failure, not a bundle the agent may accept.
+                RecordFailure(
+                    ContentAgentFailureCode.SourceUnavailable,
+                    FormattableString.Invariant(
+                        $"The live revision '{descriptor.Revision.Value:D}' has no verifiable bundle digest."));
+                return false;
+            }
+
             var bytes = await _source.DownloadBundleAsync(descriptor, token).ConfigureAwait(false);
             if (ContentHash.From(bytes.Span) != descriptor.BundleHash)
             {
@@ -358,21 +386,34 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
                 return false;
             }
 
+            if (decoded.Snapshot.SchemaVersion != _options.SchemaVersion ||
+                ContentSchemaIdentity.Compute(decoded.Snapshot.SchemaVersion) != _schemaHash)
+            {
+                RecordFailure(
+                    ContentAgentFailureCode.SchemaMismatch,
+                    FormattableString.Invariant(
+                        $"The snapshot for revision '{descriptor.Revision.Value:D}' declares schema version {decoded.Snapshot.SchemaVersion.Value} instead of {_options.SchemaVersion.Value}."));
+                return false;
+            }
+
             var report = ContentValidator.Validate(decoded.Snapshot);
             if (report.HasErrors)
             {
-                RecordFailure(
-                    ContentAgentFailureCode.ValidationFailed,
-                    FormattableString.Invariant(
-                        $"The snapshot for revision '{descriptor.Revision.Value:D}' has {report.ErrorCount} validation error(s)."));
+                var codes = FirstErrorCodes(report, 3);
+                var detail = FormattableString.Invariant(
+                    $"The snapshot for revision '{descriptor.Revision.Value:D}' has {report.ErrorCount} validation error(s): {codes}.");
+                RecordFailure(ContentAgentFailureCode.ValidationFailed, detail);
+                _logger.LogWarning(
+                    "The snapshot for revision {ContentRevision} failed content validation with {ValidationCodes} ({ErrorCount} error(s)).",
+                    descriptor.Revision.Value,
+                    codes,
+                    report.ErrorCount);
                 return false;
             }
 
             // The single atomic step: readers see the previous snapshot or this one, never a merge.
             _readiness.Publish(decoded.Snapshot);
-            _applied = descriptor.Revision;
             RecordActivation(descriptor.Revision);
-            NotifyObservers(descriptor.Revision);
             return true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -386,20 +427,18 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         }
     }
 
-    private void NotifyObservers(ContentRevision revision)
+    /// <summary>Reads the revision the agent last published, without racing the worker's write.</summary>
+    /// <remarks>
+    /// <see cref="ContentRevision"/> is a sixteen-byte struct, so a torn read is possible without a lock.
+    /// The watch loop and the poll loop both read it; the worker is the only writer.
+    /// </remarks>
+    private ContentRevision AppliedRevision
     {
-        foreach (var observer in _observers)
+        get
         {
-            try
+            lock (_healthGate)
             {
-                observer.OnContentRevisionActivated(revision);
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                // An observer cannot roll back an activation that already happened atomically.
-                _logger.LogWarning(
-                    "A content revision observer faulted with {ExceptionType}.",
-                    exception.GetType().Name);
+                return _applied;
             }
         }
     }
@@ -408,6 +447,7 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
     {
         lock (_healthGate)
         {
+            _applied = revision;
             _health = new ContentAgentHealth(
                 revision,
                 true,
@@ -440,8 +480,28 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         // Only the code is logged: the detail may carry a server-side message and the endpoint and token
         // are never logged at all.
         _logger.LogWarning(
-            "Content activation failed with {ContentFailureCode}; the previous revision stays live.",
+            "Content activation failed with {ContentFailureCode}; the live revision is unchanged.",
             code);
+    }
+
+    private static string FirstErrorCodes(ValidationReport report, int limit)
+    {
+        var codes = new List<string>(limit);
+        foreach (var diagnostic in report.Diagnostics)
+        {
+            if (diagnostic.Severity != DiagnosticSeverity.Error)
+            {
+                continue;
+            }
+
+            codes.Add(diagnostic.Code);
+            if (codes.Count == limit)
+            {
+                break;
+            }
+        }
+
+        return codes.Count == 0 ? "none" : string.Join(", ", codes);
     }
 
     private TimeSpan NextBackoff()
@@ -530,7 +590,8 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
         if (_options.PollIntervalMilliseconds <= 0 ||
             _options.InitialBackoffMilliseconds <= 0 ||
             _options.MaxBackoffMilliseconds <= 0 ||
-            _options.WatchRetryMilliseconds <= 0)
+            _options.WatchRetryMilliseconds <= 0 ||
+            _options.StartupBudgetMilliseconds <= 0)
         {
             throw new InvalidOperationException("The content agent intervals must be positive.");
         }

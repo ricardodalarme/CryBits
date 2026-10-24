@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -6,8 +7,10 @@ using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using CryBits.Server.Content;
 using CryBits.Server.World;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.LiveContent;
 
@@ -16,17 +19,16 @@ namespace CryBits.Server.Tests.LiveContent;
 /// </summary>
 /// <remarks>
 /// Every test drives the agent through its public surface and the two ports, so activation is observed
-/// exactly as the server observes it: the readiness snapshot, the health record, the metrics, and the
-/// revision observers.
+/// exactly as the server observes it: the readiness snapshot, the health record, and the metrics.
 /// </remarks>
 public sealed class ContentAgentTests
 {
-    /// <summary>A live revision becomes the readiness snapshot and the interest revision.</summary>
+    /// <summary>A live revision becomes the readiness snapshot the runtime serves.</summary>
     [Fact]
     public async Task Start_activates_the_live_revision()
     {
         using var metrics = new ContentAgentMetrics();
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, out var observer, metrics);
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, metrics);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
 
         await agent.StartAsync(TestContext.Current.CancellationToken);
@@ -35,7 +37,6 @@ public sealed class ContentAgentTests
         Assert.Equal(ContentAgentTestKit.RevisionA, agent.LiveRevision);
         Assert.Equal(ContentAgentTestKit.RevisionA, readiness.ContentRevision);
         Assert.NotNull(readiness.Snapshot);
-        Assert.Equal(ContentAgentTestKit.RevisionA, Assert.Single(observer.Revisions));
         Assert.Equal(1, decoder.Calls);
         Assert.Equal(1, metrics.ActivationCount);
 
@@ -54,7 +55,7 @@ public sealed class ContentAgentTests
     [Fact]
     public async Task Start_without_a_live_revision_stays_not_ready()
     {
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, out _);
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder);
 
         await agent.StartAsync(TestContext.Current.CancellationToken);
 
@@ -79,7 +80,7 @@ public sealed class ContentAgentTests
     [Fact]
     public async Task Repeated_promotion_of_the_same_revision_is_a_no_op()
     {
-        var agent = ContentAgentTestKit.Create(out _, out var source, out var decoder, out var observer);
+        var agent = ContentAgentTestKit.Create(out _, out var source, out var decoder);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
         var liveReads = source.GetLiveCalls;
@@ -89,8 +90,30 @@ public sealed class ContentAgentTests
 
         await ContentAgentTestKit.WaitUntilAsync(() => source.GetLiveCalls >= liveReads + 2);
         Assert.Equal(1, decoder.Calls);
-        Assert.Single(observer.Revisions);
         Assert.Equal(1, agent.Health.ActivationCount);
+
+        await agent.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>A rollback A to B to A activates A again; idempotence only skips the current revision.</summary>
+    [Fact]
+    public async Task Rollback_activates_the_previous_revision_again()
+    {
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out _);
+        ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA, seed: 1);
+        await agent.StartAsync(TestContext.Current.CancellationToken);
+
+        ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionB, seed: 2);
+        source.Push(new LiveContentChange(ContentAgentTestKit.RevisionB, AffectsLive: true));
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.LiveRevision == ContentAgentTestKit.RevisionB);
+
+        // A rollback re-promotes A: it differs from the applied revision, so it must be fetched again.
+        ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA, seed: 3);
+        source.Push(new LiveContentChange(ContentAgentTestKit.RevisionA, AffectsLive: true));
+
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.LiveRevision == ContentAgentTestKit.RevisionA);
+        Assert.Equal(ContentAgentTestKit.RevisionA, readiness.ContentRevision);
+        Assert.Equal(3, agent.Health.ActivationCount);
 
         await agent.StopAsync(TestContext.Current.CancellationToken);
     }
@@ -100,14 +123,14 @@ public sealed class ContentAgentTests
     public async Task Hash_mismatch_keeps_the_previous_revision_and_degrades()
     {
         using var metrics = new ContentAgentMetrics();
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, out _, metrics);
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, metrics);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
 
         // The service reports revision B but serves bytes that do not match the recorded digest.
         var (otherBytes, _) = ContentAgentTestKit.Bundle(9);
         var recorded = ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionB, seed: 3);
-        source.Bundle = otherBytes;
+        source.SetBundle(otherBytes);
         source.Push(new LiveContentChange(recorded.Revision, AffectsLive: true));
 
         await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.IsDegraded);
@@ -132,11 +155,30 @@ public sealed class ContentAgentTests
         await agent.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>A live revision without a recorded digest is a source failure, not a hash mismatch.</summary>
+    [Fact]
+    public async Task Missing_bundle_digest_is_a_source_failure()
+    {
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out _);
+        var (bytes, _) = ContentAgentTestKit.Bundle(1);
+        source.SetLive(new LiveContentDescriptor(ContentAgentTestKit.RevisionA, ContentHash.Empty), bytes);
+
+        await agent.StartAsync(TestContext.Current.CancellationToken);
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.FailureCount > 0);
+
+        Assert.False(agent.IsReady);
+        Assert.Null(readiness.Snapshot);
+        Assert.Equal(0, source.DownloadCalls);
+        Assert.Equal(ContentAgentFailureCode.SourceUnavailable, agent.Health.LastFailure!.Value.Code);
+
+        await agent.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>A decode failure keeps the previous revision live and records the code.</summary>
     [Fact]
     public async Task Decode_failure_keeps_the_previous_revision()
     {
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, out _);
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
 
@@ -153,11 +195,39 @@ public sealed class ContentAgentTests
         await agent.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>A snapshot built for another schema version is rejected before publication.</summary>
+    [Fact]
+    public async Task Schema_mismatch_is_rejected_before_publish()
+    {
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder);
+        ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
+        await agent.StartAsync(TestContext.Current.CancellationToken);
+
+        decoder.Handler = static (_, _, revision) => ContentSnapshotDecodeResult.Ok(
+            new ContentSnapshot(
+                revision,
+                new ContentSchemaVersion(2),
+                DefinitionSet.Empty,
+                MapCatalog.Empty,
+                AssetCatalog.Empty,
+                GameRules.Default,
+                LocalizationSet.Empty));
+        ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionB, seed: 2);
+        source.Push(new LiveContentChange(ContentAgentTestKit.RevisionB, AffectsLive: true));
+
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.FailureCount > 0);
+
+        Assert.Equal(ContentAgentTestKit.RevisionA, readiness.ContentRevision);
+        Assert.Equal(ContentAgentFailureCode.SchemaMismatch, agent.Health.LastFailure!.Value.Code);
+
+        await agent.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>A snapshot that fails content validation is never published.</summary>
     [Fact]
     public async Task Validation_failure_is_not_published()
     {
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, out _);
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
 
@@ -205,9 +275,9 @@ public sealed class ContentAgentTests
     [Fact]
     public async Task Download_failure_retries_and_recovers()
     {
-        var agent = ContentAgentTestKit.Create(out _, out var source, out _, out _);
+        var agent = ContentAgentTestKit.Create(out _, out var source, out _);
         var (bytes, hash) = ContentAgentTestKit.Bundle(7);
-        source.Live = new LiveContentDescriptor(ContentAgentTestKit.RevisionA, hash);
+        source.SetLive(new LiveContentDescriptor(ContentAgentTestKit.RevisionA, hash));
         var attempts = 0;
         source.DownloadHandler = _ =>
         {
@@ -234,8 +304,9 @@ public sealed class ContentAgentTests
     [Fact]
     public async Task Unavailable_service_keeps_the_agent_running()
     {
-        var agent = ContentAgentTestKit.Create(out _, out var source, out _, out _);
+        var agent = ContentAgentTestKit.Create(out _, out var source, out _);
         source.GetLiveFailure = new InvalidOperationException("The content service is unavailable.");
+
         await agent.StartAsync(TestContext.Current.CancellationToken);
         Assert.False(agent.IsReady);
         Assert.True(agent.Health.FailureCount > 0);
@@ -249,21 +320,50 @@ public sealed class ContentAgentTests
         await agent.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>Startup returns within the budget when the live read never completes.</summary>
+    [Fact]
+    public async Task Startup_is_bounded_by_the_startup_budget()
+    {
+        var agent = ContentAgentTestKit.Create(
+            out var readiness,
+            out var source,
+            out _,
+            configure: options => options.StartupBudgetMilliseconds = 200);
+        var release = new TaskCompletionSource<LiveContentDescriptor>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        source.GetLiveHandler = _ => release.Task;
+
+        var stopwatch = Stopwatch.StartNew();
+        await agent.StartAsync(TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(4),
+            FormattableString.Invariant($"Startup took {stopwatch.Elapsed.TotalMilliseconds} ms."));
+        Assert.False(agent.IsReady);
+        Assert.Null(readiness.Snapshot);
+
+        // The worker is still polling: completing the pending read activates without a restart.
+        var (bytes, hash) = ContentAgentTestKit.Bundle(1);
+        source.SetLive(new LiveContentDescriptor(ContentAgentTestKit.RevisionA, hash), bytes);
+        release.SetResult(new LiveContentDescriptor(ContentAgentTestKit.RevisionA, hash));
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.IsReady);
+
+        await agent.StopAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Watch events that do not change the live revision are ignored.</summary>
     [Fact]
     public async Task Watch_ignores_non_live_events()
     {
         using var metrics = new ContentAgentMetrics();
-        var agent = ContentAgentTestKit.Create(out _, out var source, out var decoder, out _, metrics);
+        var agent = ContentAgentTestKit.Create(out _, out var source, out var decoder, metrics);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
-        var liveReads = source.GetLiveCalls;
 
         source.Push(new LiveContentChange(ContentAgentTestKit.RevisionB, AffectsLive: false));
         await ContentAgentTestKit.WaitUntilAsync(() => metrics.IgnoredChangeCount == 1);
 
-        // Give the worker a chance to react if it (incorrectly) treated the event as live-affecting.
-        await ContentAgentTestKit.WaitUntilAsync(() => source.GetLiveCalls >= liveReads);
         Assert.Equal(1, decoder.Calls);
         Assert.Equal(1, source.DownloadCalls);
 
@@ -277,7 +377,6 @@ public sealed class ContentAgentTests
         var agent = ContentAgentTestKit.Create(
             out _,
             out var source,
-            out _,
             out _,
             configure: options => options.Token = "  ");
 
@@ -297,7 +396,6 @@ public sealed class ContentAgentTests
             out _,
             out var source,
             out _,
-            out _,
             configure: options => options.Endpoint = "");
 
         await agent.StartAsync(TestContext.Current.CancellationToken);
@@ -311,7 +409,7 @@ public sealed class ContentAgentTests
     [Fact]
     public async Task Activation_never_runs_on_the_tick_thread()
     {
-        var agent = ContentAgentTestKit.Create(out _, out var source, out var decoder, out var observer);
+        var agent = ContentAgentTestKit.Create(out _, out var source, out var decoder);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
 
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -335,7 +433,6 @@ public sealed class ContentAgentTests
         Assert.NotEqual(0, tickThreadId);
         Assert.NotEmpty(source.ThreadIds);
         Assert.All(source.ThreadIds, id => Assert.NotEqual(tickThreadId, id));
-        Assert.NotEqual(tickThreadId, observer.ThreadId);
         Assert.Equal(1, decoder.Calls);
 
         await agent.StopAsync(TestContext.Current.CancellationToken);
@@ -345,7 +442,7 @@ public sealed class ContentAgentTests
     [Fact]
     public async Task Stop_ends_background_work()
     {
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder, out _);
+        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out var decoder);
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
         var downloads = source.DownloadCalls;
@@ -353,8 +450,9 @@ public sealed class ContentAgentTests
         await agent.StopAsync(TestContext.Current.CancellationToken);
         Assert.False(agent.IsActive);
 
+        // The watch stream ended, so no background loop is left to observe a queued change.
+        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStops >= 1);
         source.Push(new LiveContentChange(ContentAgentTestKit.RevisionB, AffectsLive: true));
-        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         Assert.Equal(downloads, source.DownloadCalls);
         Assert.Equal(1, decoder.Calls);
@@ -363,20 +461,31 @@ public sealed class ContentAgentTests
         Assert.Equal(ContentAgentTestKit.RevisionA, readiness.ContentRevision);
     }
 
-    /// <summary>An observer fault cannot roll back an activation that already happened.</summary>
+    /// <summary>An in-flight tick keeps the snapshot it pinned; the next tick sees the new revision.</summary>
     [Fact]
-    public async Task Observer_failure_does_not_roll_back_the_activation()
+    public async Task Publish_mid_tick_does_not_change_the_running_tick()
     {
-        var agent = ContentAgentTestKit.Create(out var readiness, out var source, out _, out var observer);
-        observer.Failure = new InvalidOperationException("The observer failed.");
-        ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
+        var readiness = new ContentReadinessState();
+        var contentA = ContentAgentTestKit.Snapshot(ContentAgentTestKit.RevisionA);
+        var contentB = ContentAgentTestKit.Snapshot(ContentAgentTestKit.RevisionB);
+        readiness.Publish(contentA);
 
-        await agent.StartAsync(TestContext.Current.CancellationToken);
+        var zone = new ZoneState(new ZoneId(Guid.Parse("eeeeeeee-0000-0000-0000-000000000005")), contentA);
+        var tick = Tick.Zero;
 
-        Assert.True(agent.IsReady);
-        Assert.Equal(ContentAgentTestKit.RevisionA, readiness.ContentRevision);
-        Assert.False(agent.Health.IsDegraded);
+        zone.BeginTick(tick, ReadinessSnapshot(readiness));
+        readiness.Publish(contentB);
 
-        await agent.StopAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(ContentAgentTestKit.RevisionA, zone.Content.Revision);
+        Assert.Equal(ContentAgentTestKit.RevisionB, readiness.ContentRevision);
+
+        zone.EndTick();
+        zone.BeginTick(tick.Next, ReadinessSnapshot(readiness));
+
+        Assert.Equal(ContentAgentTestKit.RevisionB, zone.Content.Revision);
+        zone.EndTick();
     }
+
+    private static ContentSnapshot ReadinessSnapshot(ContentReadinessState readiness) =>
+        readiness.Snapshot ?? throw new InvalidOperationException("Content is not ready.");
 }

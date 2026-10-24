@@ -10,9 +10,10 @@ namespace CryBits.Server.Composition;
 /// </summary>
 /// <remarks>
 /// The adapter lives in the composition root because the runtime bundle reader belongs to
-/// <c>CryBits.Content.Format</c>, which the server layer does not reference (ADR-052). The agent only
-/// sees the narrow <see cref="IContentBundleDecoder"/> port, so a decode failure stays a structured
-/// result and never unwinds the agent.
+/// <c>CryBits.Content.Format</c>, which the server layer does not reference (ADR-052). Composition
+/// references it directly, so the edge is guarded by the architecture rules instead of being satisfied
+/// transitively. The agent only sees the narrow <see cref="IContentBundleDecoder"/> port, so a decode
+/// failure stays a structured result and never unwinds the agent.
 /// </remarks>
 public sealed class ContentBundleDecoder : IContentBundleDecoder
 {

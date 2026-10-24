@@ -64,7 +64,9 @@ public static class ServerHealthPolicy
         {
             return (
                 ServerHealth.Degraded,
-                "The server is running but the content agent is degraded; the previous revision stays live.");
+                status.ContentReady
+                    ? "The server is running but the content agent is degraded; the previous revision stays live."
+                    : "The server is running but content is not ready and the content agent is degraded.");
         }
 
         return status.ContentReady

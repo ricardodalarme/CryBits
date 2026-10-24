@@ -46,10 +46,8 @@ internal static class ContentAgentTestKit
         byte seed = 1)
     {
         var (bytes, hash) = Bundle(seed);
-        source.Bundle = bytes;
-        var descriptor = new LiveContentDescriptor(revision, hash);
-        source.Live = descriptor;
-        return descriptor;
+        source.SetLive(new LiveContentDescriptor(revision, hash), bytes);
+        return new LiveContentDescriptor(revision, hash);
     }
 
     /// <summary>Creates a snapshot carrying a revision but no catalogs.</summary>
@@ -62,7 +60,6 @@ internal static class ContentAgentTestKit
     /// <param name="readiness">The readiness state the agent publishes into.</param>
     /// <param name="source">The fake content-service port.</param>
     /// <param name="decoder">The fake decoder.</param>
-    /// <param name="observer">The recording revision observer.</param>
     /// <param name="metrics">The optional metrics sink.</param>
     /// <param name="configure">An optional options override.</param>
     /// <returns>The agent to exercise.</returns>
@@ -70,14 +67,12 @@ internal static class ContentAgentTestKit
         out ContentReadinessState readiness,
         out FakeLiveContentSource source,
         out FakeBundleDecoder decoder,
-        out FakeRevisionObserver observer,
         ContentAgentMetrics? metrics = null,
         Action<ContentAgentOptions>? configure = null)
     {
         readiness = new ContentReadinessState();
         source = new FakeLiveContentSource();
         decoder = new FakeBundleDecoder();
-        observer = new FakeRevisionObserver();
 
         var options = new ContentAgentOptions
         {
@@ -87,6 +82,7 @@ internal static class ContentAgentTestKit
             InitialBackoffMilliseconds = 1,
             MaxBackoffMilliseconds = 5,
             WatchRetryMilliseconds = 5,
+            StartupBudgetMilliseconds = 2000,
         };
         configure?.Invoke(options);
 
@@ -95,7 +91,6 @@ internal static class ContentAgentTestKit
             source,
             decoder,
             options,
-            [observer],
             NullLogger<ContentAgent>.Instance,
             metrics);
     }
@@ -126,24 +121,140 @@ internal static class ContentAgentTestKit
 /// A fake content-service port that records the threads it is called on and lets a test push watch
 /// events.
 /// </summary>
+/// <remarks>
+/// The live descriptor, its bundle bytes, and the failure switches are guarded by one lock so a test can
+/// reconfigure the source while the agent is polling.
+/// </remarks>
 internal sealed class FakeLiveContentSource : ILiveContentSource
 {
     private readonly Channel<LiveContentChange> _changes = Channel.CreateUnbounded<LiveContentChange>();
     private readonly ConcurrentQueue<int> _threadIds = new();
+    private readonly Lock _gate = new();
+    private LiveContentDescriptor _live = LiveContentDescriptor.Empty;
+    private byte[] _bundle = [];
+    private Exception? _getLiveFailure;
+    private Func<LiveContentDescriptor, Task<ReadOnlyMemory<byte>>>? _downloadHandler;
+    private Func<CancellationToken, Task<LiveContentDescriptor>>? _getLiveHandler;
     private int _getLiveCalls;
     private int _downloadCalls;
+    private int _watchStops;
+    private bool _watchCompleted;
+
+    /// <summary>Sets the descriptor <see cref="GetLiveAsync"/> reports and the bytes it serves.</summary>
+    /// <param name="descriptor">The live descriptor.</param>
+    /// <param name="bundle">The bundle bytes the default download returns.</param>
+    internal void SetLive(LiveContentDescriptor descriptor, byte[] bundle)
+    {
+        lock (_gate)
+        {
+            _live = descriptor;
+            _bundle = bundle;
+        }
+    }
+
+    /// <summary>Sets only the live descriptor, leaving the served bundle unchanged.</summary>
+    /// <param name="descriptor">The live descriptor.</param>
+    internal void SetLive(LiveContentDescriptor descriptor)
+    {
+        lock (_gate)
+        {
+            _live = descriptor;
+        }
+    }
+
+    /// <summary>Sets the bytes the default download returns.</summary>
+    /// <param name="bundle">The bundle bytes.</param>
+    internal void SetBundle(byte[] bundle)
+    {
+        lock (_gate)
+        {
+            _bundle = bundle;
+        }
+    }
 
     /// <summary>The descriptor <see cref="GetLiveAsync"/> reports.</summary>
-    internal LiveContentDescriptor Live { get; set; } = LiveContentDescriptor.Empty;
+    internal LiveContentDescriptor Live
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _live;
+            }
+        }
+    }
 
     /// <summary>The bytes the default download returns.</summary>
-    internal byte[] Bundle { get; set; } = [];
+    internal byte[] Bundle
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _bundle;
+            }
+        }
+    }
 
-    /// <summary>An optional download override; the default returns <see cref="Bundle"/>.</summary>
-    internal Func<LiveContentDescriptor, Task<ReadOnlyMemory<byte>>>? DownloadHandler { get; set; }
+    /// <summary>An optional download override; the default returns the installed bundle.</summary>
+    internal Func<LiveContentDescriptor, Task<ReadOnlyMemory<byte>>>? DownloadHandler
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _downloadHandler;
+            }
+        }
+
+        set
+        {
+            lock (_gate)
+            {
+                _downloadHandler = value;
+            }
+        }
+    }
+
+    /// <summary>An optional live-read override; the default reports <see cref="Live"/>.</summary>
+    internal Func<CancellationToken, Task<LiveContentDescriptor>>? GetLiveHandler
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _getLiveHandler;
+            }
+        }
+
+        set
+        {
+            lock (_gate)
+            {
+                _getLiveHandler = value;
+            }
+        }
+    }
 
     /// <summary>A failure thrown by <see cref="GetLiveAsync"/> when set.</summary>
-    internal Exception? GetLiveFailure { get; set; }
+    internal Exception? GetLiveFailure
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _getLiveFailure;
+            }
+        }
+
+        set
+        {
+            lock (_gate)
+            {
+                _getLiveFailure = value;
+            }
+        }
+    }
 
     /// <summary>The managed thread ids the source was called on.</summary>
     internal IReadOnlyCollection<int> ThreadIds => _threadIds;
@@ -154,18 +265,33 @@ internal sealed class FakeLiveContentSource : ILiveContentSource
     /// <summary>The number of bundle downloads.</summary>
     internal int DownloadCalls => Volatile.Read(ref _downloadCalls);
 
+    /// <summary>The number of watch streams that ended.</summary>
+    internal int WatchStops => Volatile.Read(ref _watchStops);
+
     /// <inheritdoc />
     public Task<LiveContentDescriptor> GetLiveAsync(CancellationToken cancellationToken = default)
     {
         _threadIds.Enqueue(Environment.CurrentManagedThreadId);
         Interlocked.Increment(ref _getLiveCalls);
 
-        if (GetLiveFailure is { } failure)
+        Func<CancellationToken, Task<LiveContentDescriptor>>? handler;
+        Exception? failure;
+        LiveContentDescriptor live;
+        lock (_gate)
         {
-            return Task.FromException<LiveContentDescriptor>(failure);
+            handler = _getLiveHandler;
+            failure = _getLiveFailure;
+            live = _live;
         }
 
-        return Task.FromResult(Live);
+        if (handler is not null)
+        {
+            return handler(cancellationToken);
+        }
+
+        return failure is not null
+            ? Task.FromException<LiveContentDescriptor>(failure)
+            : Task.FromResult(live);
     }
 
     /// <inheritdoc />
@@ -177,13 +303,20 @@ internal sealed class FakeLiveContentSource : ILiveContentSource
         Interlocked.Increment(ref _downloadCalls);
         await Task.Yield();
 
-        var installed = DownloadHandler;
-        if (installed is null)
+        byte[] bundle;
+        Func<LiveContentDescriptor, Task<ReadOnlyMemory<byte>>>? handler;
+        lock (_gate)
         {
-            return Bundle;
+            bundle = _bundle;
+            handler = _downloadHandler;
         }
 
-        return await installed(descriptor).ConfigureAwait(false);
+        if (handler is not null)
+        {
+            return await handler(descriptor).ConfigureAwait(false);
+        }
+
+        return bundle;
     }
 
     /// <inheritdoc />
@@ -193,15 +326,38 @@ internal sealed class FakeLiveContentSource : ILiveContentSource
     {
         _threadIds.Enqueue(Environment.CurrentManagedThreadId);
 
-        await foreach (var change in _changes.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        try
         {
-            yield return change;
+            await foreach (var change in _changes.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            {
+                yield return change;
+            }
+        }
+        finally
+        {
+            Interlocked.Increment(ref _watchStops);
         }
     }
 
     /// <summary>Queues one watch event.</summary>
     /// <param name="change">The event to deliver.</param>
     internal void Push(LiveContentChange change) => _changes.Writer.TryWrite(change);
+
+    /// <summary>Completes the watch stream so the agent re-opens it.</summary>
+    internal void CompleteWatch()
+    {
+        lock (_gate)
+        {
+            if (_watchCompleted)
+            {
+                return;
+            }
+
+            _watchCompleted = true;
+        }
+
+        _changes.Writer.TryComplete();
+    }
 }
 
 /// <summary>A decoder stub that records its calls and can be scripted to fail.</summary>
@@ -230,33 +386,5 @@ internal sealed class FakeBundleDecoder : IContentBundleDecoder
         return installed is null
             ? ContentSnapshotDecodeResult.Ok(ContentAgentTestKit.Snapshot(expectedRevision))
             : installed(bundle, expectedSchemaHash, expectedRevision);
-    }
-}
-
-/// <summary>Records the revisions the agent publishes.</summary>
-internal sealed class FakeRevisionObserver : IContentRevisionObserver
-{
-    private readonly ConcurrentQueue<ContentRevision> _revisions = new();
-    private int _threadId;
-
-    /// <summary>The revisions observed, in publication order.</summary>
-    internal IReadOnlyCollection<ContentRevision> Revisions => _revisions;
-
-    /// <summary>The managed thread id of the last notification.</summary>
-    internal int ThreadId => Volatile.Read(ref _threadId);
-
-    /// <summary>An optional failure thrown to prove an observer cannot roll back an activation.</summary>
-    internal Exception? Failure { get; set; }
-
-    /// <inheritdoc />
-    public void OnContentRevisionActivated(ContentRevision revision)
-    {
-        Volatile.Write(ref _threadId, Environment.CurrentManagedThreadId);
-        _revisions.Enqueue(revision);
-
-        if (Failure is { } failure)
-        {
-            throw failure;
-        }
     }
 }
