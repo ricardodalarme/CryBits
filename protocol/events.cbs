@@ -1,0 +1,187 @@
+// Gameplay server -> client events and the snapshot keyframe reservation.
+//
+// Events are facts, not requests: the server emits them in tick order and the
+// client must not answer them. They travel reliable and ordered on the `control`
+// channel because a chat line, a rejection, or a death fact must not be lost or
+// reordered behind a snapshot. Snapshot state stays in the W5-D snapshot codec;
+// these messages only carry facts that are not derivable from a later snapshot.
+//
+// Keyframe ids 9 and 10 resolve the W5-D reservation. The request is small and
+// ordered (control); the response may carry a full zone snapshot, so it travels
+// on the bulk channel, which FrameCodec limits to 1 MiB.
+//
+// Wire id ranges (append-only, never reused):
+//   1..8     handshake, authentication, content readiness (handshake.cbs/auth.cbs)
+//   9..10    snapshot keyframe request/response (this file)
+//   11..29   gameplay commands (commands.cbs)
+//   30..45   gameplay server events (this file)
+//   46..999  reserved for future command/event declarations
+//   1000+    reserved for non-gameplay message families
+//
+// Event payloads carry session-scoped WireEntityId aliases (u32) only, never a
+// durable EntityKey, a server handle, or a content object. The `tick` field is
+// the authoritative simulation tick, and every value is bounded and validated
+// on read.
+package crybits.game.v1;
+
+/// <summary>The stable reason a command was rejected; matches W3-B exactly.</summary>
+enum CommandRejectionReason {
+    InvalidState = 0;
+    OutOfRange = 1;
+    NotVisible = 2;
+    OutOfRangeTarget = 3;
+    OnCooldown = 4;
+    NotEnoughCurrency = 5;
+    InventoryFull = 6;
+    ReservationConflict = 7;
+    RateLimited = 8;
+    Unauthorized = 9;
+    UnknownTarget = 10;
+    InvalidSequence = 11;
+    InvalidMessage = 12;
+}
+
+/// <summary>The kind of party membership change; matches W3-B exactly.</summary>
+enum PartyChangeKind {
+    Invited = 0;
+    Joined = 1;
+    Left = 2;
+    Kicked = 3;
+    LeaderChanged = 4;
+    Disbanded = 5;
+}
+
+/// <summary>The client asks for a full zone snapshot when its baseline is unusable.</summary>
+message KeyframeRequest(id = 9, channel = control) {
+    1: uuid zone_id;
+    2: u32 last_snapshot_sequence;
+}
+
+/// <summary>The server answers with a full zone snapshot payload.</summary>
+/// <remarks>The payload length is the generated `bytes` length prefix.</remarks>
+message KeyframeResponse(id = 10, channel = bulk) {
+    1: uuid zone_id;
+    2: u32 snapshot_sequence;
+    3: bytes payload;
+}
+
+/// <summary>One accepted chat line, addressed to the channel audience.</summary>
+message ChatMessage(id = 30, channel = control) {
+    1: u32 sender;
+    2: ChatChannel channel;
+    3: fixed_string<256> message;
+    4: u64 tick;
+}
+
+/// <summary>Damage applied by one entity to another in one tick.</summary>
+message DamageDealt(id = 31, channel = control) {
+    1: u32 attacker;
+    2: u32 victim;
+    3: i32 amount;
+    4: bool critical;
+    5: u64 tick;
+}
+
+/// <summary>An entity died; the killer is absent when no entity owns the kill.</summary>
+message EntityDied(id = 32, channel = control) {
+    1: u32 entity;
+    2: optional<u32> killer;
+    3: u64 tick;
+}
+
+/// <summary>An entity respawned at a tile position.</summary>
+message EntityRespawned(id = 33, channel = control) {
+    1: u32 entity;
+    2: i32 x;
+    3: i32 y;
+    4: u64 tick;
+}
+
+/// <summary>Experience awarded to one entity; the amount may be negative for a correction.</summary>
+message ExperienceAwarded(id = 34, channel = control) {
+    1: u32 entity;
+    2: i64 amount;
+    3: u64 tick;
+}
+
+/// <summary>An entity reached a new level.</summary>
+message LevelUp(id = 35, channel = control) {
+    1: u32 entity;
+    2: i32 new_level;
+    3: u64 tick;
+}
+
+/// <summary>A command was rejected; the client retires the sequence and reconciles.</summary>
+message CommandRejected(id = 36, channel = control) {
+    1: u32 actor;
+    2: u32 sequence;
+    3: CommandRejectionReason reason;
+    4: u64 tick;
+}
+
+/// <summary>An entity used one inventory slot.</summary>
+message ItemUsed(id = 37, channel = control) {
+    1: u32 entity;
+    2: i32 slot;
+    3: u64 tick;
+}
+
+/// <summary>An entity equipped one equipment slot.</summary>
+message ItemEquipped(id = 38, channel = control) {
+    1: u32 entity;
+    2: EquipmentSlot slot;
+    3: u64 tick;
+}
+
+/// <summary>An entity unequipped one equipment slot.</summary>
+message ItemUnequipped(id = 39, channel = control) {
+    1: u32 entity;
+    2: EquipmentSlot slot;
+    3: u64 tick;
+}
+
+/// <summary>An entity dropped an item; the ground item is a session-scoped alias.</summary>
+message ItemDropped(id = 40, channel = control) {
+    1: u32 entity;
+    2: u32 ground_item;
+    3: u64 tick;
+}
+
+/// <summary>An entity picked up a ground item alias.</summary>
+message ItemPickedUp(id = 41, channel = control) {
+    1: u32 entity;
+    2: u32 ground_item;
+    3: u64 tick;
+}
+
+/// <summary>A shop purchase committed at the charged total price.</summary>
+message ShopPurchase(id = 42, channel = control) {
+    1: u32 entity;
+    2: uuid item;
+    3: i32 amount;
+    4: i32 total_price;
+    5: u64 tick;
+}
+
+/// <summary>A shop sale committed at the paid total price.</summary>
+message ShopSale(id = 43, channel = control) {
+    1: u32 entity;
+    2: uuid item;
+    3: i32 amount;
+    4: i32 total_price;
+    5: u64 tick;
+}
+
+/// <summary>The party membership of an entity changed.</summary>
+message PartyChanged(id = 44, channel = control) {
+    1: u32 entity;
+    2: PartyChangeKind kind;
+    3: u64 tick;
+}
+
+/// <summary>Two entities committed a trade in one tick.</summary>
+message TradeCommitted(id = 45, channel = control) {
+    1: u32 a;
+    2: u32 b;
+    3: u64 tick;
+}
