@@ -1,5 +1,12 @@
+using CryBits.Client.Runtime.Input;
+using CryBits.Client.UI.Adapters;
+using CryBits.Client.UI.Ports;
+using CryBits.Client.UI.Theme;
 using CryBits.Client.UI.ViewModels;
+using CryBits.Client.UI.ViewModels.Overlays;
 using CryBits.Client.UI.Views;
+using CryBits.UI.Hud;
+using CryBits.UI.Theme;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CryBits.Client.UI.Composition;
@@ -10,13 +17,14 @@ namespace CryBits.Client.UI.Composition;
 /// <remarks>
 /// <para>
 /// Registration is explicit and constructor based. There is no service locator: a view model receives
-/// its ports through its constructor, and the only object that resolves is the shell the application
-/// lifetime owns.
+/// its ports through its constructor, and the only objects the application resolves are the shell window
+/// and the shell view model the lifetime owns.
 /// </para>
 /// <para>
-/// The interface layer ports (<c>IClientSessionCommands</c>, <c>IGameViewportHost</c>) are registered
-/// here with placeholder implementations. The client host replaces them at composition time with the
-/// wired implementations; nothing in the screens knows which one it received.
+/// The session ports are registered with placeholders so the shell starts and shows precise errors without
+/// a client host. W8-H's composition replaces <see cref="IClientSessionCommands"/>,
+/// <see cref="IClientUiEventSource"/>, and <see cref="IItemLabelResolver"/> with the live implementations
+/// before the window is shown; no screen checks which one it received.
 /// </para>
 /// </remarks>
 public static class ClientUiComposition
@@ -33,6 +41,29 @@ public static class ClientUiComposition
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton(options ?? new ClientUiOptions());
+        services.AddSingleton(UiThemes.Dark);
+
+        services.AddSingleton(static _ => new HudRuntime(HudDocuments.Classic));
+        services.AddSingleton(static provider => new HudBinder(
+            provider.GetRequiredService<HudRuntime>(),
+            provider.GetRequiredService<UiTheme>(),
+            HudElementIds.RequiredForGameScreen));
+
+        // The focus coordinator is the single object the runtime router and the visual tree share
+        // (ADR-041). The router is registered here so the host's input loop resolves the same instance.
+        services.AddSingleton<UiFocusCoordinator>();
+        services.AddSingleton<IUiFocusCoordinator>(static provider => provider.GetRequiredService<UiFocusCoordinator>());
+        services.AddSingleton<IInputFocusSource>(static provider => provider.GetRequiredService<UiFocusCoordinator>());
+        services.AddSingleton(static provider => new InputRouter(provider.GetRequiredService<IInputFocusSource>()));
+
+        services.AddSingleton<IClientSessionCommands, UnavailableClientSessionCommands>();
+        services.AddSingleton<IItemLabelResolver, EmptyItemLabelResolver>();
+        services.AddSingleton<IClientUiEventSource>(EmptyClientUiEventSource.Instance);
+
+        services.AddSingleton<IShellAppearance, AvaloniaShellAppearance>();
+        services.AddSingleton<IOverlayViewModelFactory, OverlayViewModelFactory>();
+        services.AddSingleton<IScreenFactory, ScreenFactory>();
+
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();
 

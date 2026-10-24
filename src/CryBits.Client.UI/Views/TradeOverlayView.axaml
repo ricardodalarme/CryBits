@@ -1,0 +1,48 @@
+<UserControl
+    x:Class="CryBits.Client.UI.Views.TradeOverlayView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:design="using:CryBits.Client.UI.Design"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ov="using:CryBits.Client.UI.ViewModels.Overlays"
+    x:DataType="ov:TradeOverlayViewModel"
+    d:Design.DataContext="{x:Static design:DesignData.Trade}"
+    mc:Ignorable="d">
+
+    <Border
+        Classes="card"
+        MinWidth="380"
+        MaxWidth="600">
+        <StackPanel Spacing="{DynamicResource ui.space.md}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="title" Text="{Binding Title}" />
+                <Button
+                    Grid.Column="1"
+                    Command="{Binding CloseCommand}"
+                    Content="Close" />
+            </Grid>
+
+            <TextBlock Classes="caption" Text="{Binding PartnerName}" />
+            <TextBlock Classes="caption" Text="{Binding Notice}" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource ui.space.md}">
+                <StackPanel Grid.Column="0" Spacing="{DynamicResource ui.space.xs}">
+                    <TextBlock Classes="heading" Text="Your offer" />
+                    <TextBlock Text="{Binding MyOffer}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{DynamicResource ui.space.xs}">
+                    <TextBlock Classes="heading" Text="Their offer" />
+                    <TextBlock Text="{Binding TheirOffer}" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel
+                Orientation="Horizontal"
+                Spacing="{DynamicResource ui.space.sm}">
+                <Button Command="{Binding ConfirmCommand}" Content="Confirm" />
+                <Button Command="{Binding CloseCommand}" Content="Cancel" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

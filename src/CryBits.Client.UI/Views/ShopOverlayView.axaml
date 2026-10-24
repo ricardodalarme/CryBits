@@ -1,0 +1,58 @@
+<UserControl
+    x:Class="CryBits.Client.UI.Views.ShopOverlayView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:design="using:CryBits.Client.UI.Design"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ov="using:CryBits.Client.UI.ViewModels.Overlays"
+    x:DataType="ov:ShopOverlayViewModel"
+    d:Design.DataContext="{x:Static design:DesignData.Shop}"
+    mc:Ignorable="d">
+
+    <Border
+        Classes="card"
+        MinWidth="380"
+        MaxWidth="600"
+        MaxHeight="560">
+        <StackPanel Spacing="{DynamicResource ui.space.md}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="title" Text="{Binding Title}" />
+                <Button
+                    Grid.Column="1"
+                    Command="{Binding CloseCommand}"
+                    Content="Close" />
+            </Grid>
+
+            <TextBlock Classes="caption" Text="{Binding Notice}" />
+
+            <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding Offers}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="ov:ShopOfferViewModel">
+                            <Grid
+                                Margin="0,0,0,4"
+                                ColumnDefinitions="*,Auto,Auto">
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Classes="caption"
+                                    Margin="{DynamicResource ui.inset.md}"
+                                    Text="{Binding StockLabel}" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Classes="caption"
+                                    Text="{Binding Price}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Button
+                HorizontalAlignment="Left"
+                Command="{Binding BuyCommand}"
+                Content="Buy" />
+        </StackPanel>
+    </Border>
+</UserControl>

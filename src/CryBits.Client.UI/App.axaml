@@ -2,8 +2,38 @@
     x:Class="CryBits.Client.UI.App"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ov="using:CryBits.Client.UI.ViewModels.Overlays"
+    xmlns:views="using:CryBits.Client.UI.Views"
+    xmlns:vm="using:CryBits.Client.UI.ViewModels"
     RequestedThemeVariant="Dark">
+    <Application.DataTemplates>
+        <DataTemplate DataType="{x:Type vm:LoginViewModel}" x:DataType="vm:LoginViewModel">
+            <views:LoginView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:CharacterSelectViewModel}" x:DataType="vm:CharacterSelectViewModel">
+            <views:CharacterSelectView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GameViewModel}" x:DataType="vm:GameViewModel">
+            <views:GameView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ov:InventoryOverlayViewModel}" x:DataType="ov:InventoryOverlayViewModel">
+            <views:InventoryOverlayView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ov:ShopOverlayViewModel}" x:DataType="ov:ShopOverlayViewModel">
+            <views:ShopOverlayView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ov:PartyOverlayViewModel}" x:DataType="ov:PartyOverlayViewModel">
+            <views:PartyOverlayView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ov:TradeOverlayViewModel}" x:DataType="ov:TradeOverlayViewModel">
+            <views:TradeOverlayView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ov:SettingsOverlayViewModel}" x:DataType="ov:SettingsOverlayViewModel">
+            <views:SettingsOverlayView />
+        </DataTemplate>
+    </Application.DataTemplates>
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://CryBits.Client.UI/Styles/AppStyles.axaml" />
     </Application.Styles>
 </Application>

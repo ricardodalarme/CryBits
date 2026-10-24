@@ -1,0 +1,55 @@
+<UserControl
+    x:Class="CryBits.Client.UI.Views.LoginView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:design="using:CryBits.Client.UI.Design"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:CryBits.Client.UI.ViewModels"
+    x:DataType="vm:LoginViewModel"
+    d:Design.DataContext="{x:Static design:DesignData.Login}"
+    mc:Ignorable="d">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <Border
+            Classes="card"
+            MaxWidth="420"
+            Margin="{DynamicResource ui.inset.xl}"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+            <StackPanel Spacing="{DynamicResource ui.space.md}">
+                <TextBlock Classes="title" Text="CryBits" />
+                <TextBlock Classes="caption" Text="Sign in to continue." />
+
+                <TextBlock Classes="caption" Text="Account" />
+                <TextBox
+                    Name="UsernameBox"
+                    MaxLength="32"
+                    PlaceholderText="Account name"
+                    Text="{Binding Username, Mode=TwoWay}" />
+
+                <TextBlock Classes="caption" Text="Password" />
+                <TextBox
+                    Name="PasswordBox"
+                    MaxLength="128"
+                    PasswordChar="•"
+                    PlaceholderText="Password"
+                    Text="{Binding Password, Mode=TwoWay}" />
+
+                <TextBlock
+                    Classes="error"
+                    IsVisible="{Binding HasError}"
+                    Text="{Binding ErrorMessage}" />
+
+                <Button
+                    HorizontalAlignment="Stretch"
+                    Command="{Binding SubmitCommand}"
+                    Content="Sign in"
+                    IsDefault="True"
+                    IsVisible="{Binding IsNotBusy}" />
+
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</UserControl>

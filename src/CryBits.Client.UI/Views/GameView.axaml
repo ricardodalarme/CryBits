@@ -1,0 +1,145 @@
+<UserControl
+    x:Class="CryBits.Client.UI.Views.GameView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CryBits.Client.UI.Views.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:design="using:CryBits.Client.UI.Design"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:CryBits.Client.UI.ViewModels"
+    x:DataType="vm:GameViewModel"
+    d:Design.DataContext="{x:Static design:DesignData.Game}"
+    mc:Ignorable="d">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border
+            Grid.Row="0"
+            Padding="{DynamicResource ui.inset.sm}"
+            Background="{DynamicResource ui.brush.surface.raised}"
+            BorderBrush="{DynamicResource ui.brush.border}"
+            BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel
+                    Grid.Column="0"
+                    Orientation="Horizontal"
+                    Spacing="{DynamicResource ui.space.md}"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        Classes="heading"
+                        Text="{Binding ViewState.PlayerName}" />
+                    <TextBlock
+                        Classes="caption"
+                        VerticalAlignment="Center"
+                        Text="Level" />
+                    <TextBlock
+                        Classes="heading"
+                        VerticalAlignment="Center"
+                        Text="{Binding ViewState.Level}" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="{DynamicResource ui.space.xs}">
+                    <Button Command="{Binding OpenInventoryCommand}" Content="Inventory" />
+                    <Button Command="{Binding OpenShopCommand}" Content="Shop" />
+                    <Button Command="{Binding OpenPartyCommand}" Content="Party" />
+                    <Button Command="{Binding OpenTradeCommand}" Content="Trade" />
+                    <Button Command="{Binding OpenSettingsCommand}" Content="Settings" />
+                    <Button Command="{Binding ReturnToLoginCommand}" Content="Leave" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Panel Grid.Row="1">
+            <Border
+                Name="ViewportPlaceholder"
+                Background="{DynamicResource ui.brush.surface}"
+                BorderBrush="{DynamicResource ui.brush.border}"
+                BorderThickness="1">
+                <TextBlock
+                    Classes="muted"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Text="Game viewport host" />
+            </Border>
+
+            <controls:HudControl
+                Name="Hud"
+                Binder="{Binding Binder}"
+                ViewState="{Binding ViewState}" />
+
+            <ItemsControl
+                Margin="{DynamicResource ui.inset.lg}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                ItemsSource="{Binding Toasts}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ToastViewModel">
+                        <Border
+                            Classes="card"
+                            Margin="0,0,0,4"
+                            Padding="{DynamicResource ui.inset.sm}">
+                            <TextBlock
+                                Classes.error="{Binding IsError}"
+                                Text="{Binding Message}" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border
+                Classes="scrim"
+                IsVisible="{Binding IsDisconnected}">
+                <Border
+                    Classes="card"
+                    MaxWidth="420"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                    <StackPanel Spacing="{DynamicResource ui.space.md}">
+                        <TextBlock Classes="heading" Text="Connection lost" />
+                        <TextBlock Text="{Binding ConnectionMessage}" />
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsReconnecting}" />
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="{DynamicResource ui.space.sm}">
+                            <Button Command="{Binding ReconnectCommand}" Content="Reconnect" />
+                            <Button Command="{Binding ReturnToLoginCommand}" Content="Return to login" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <Border
+                Name="ModalLayer"
+                Classes="scrim"
+                IsVisible="{Binding IsOverlayOpen}">
+                <ContentControl
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Content="{Binding ActiveOverlay}" />
+            </Border>
+        </Panel>
+
+        <Border
+            Grid.Row="2"
+            Padding="{DynamicResource ui.inset.sm}"
+            Background="{DynamicResource ui.brush.surface.raised}"
+            BorderBrush="{DynamicResource ui.brush.border}"
+            BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBox
+                    Grid.Column="0"
+                    Name="ChatInput"
+                    MaxLength="512"
+                    PlaceholderText="Say something…"
+                    Text="{Binding ChatInput, Mode=TwoWay}" />
+                <Button
+                    Grid.Column="1"
+                    Margin="{DynamicResource ui.inset.sm}"
+                    Command="{Binding SendChatCommand}"
+                    Content="Send" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

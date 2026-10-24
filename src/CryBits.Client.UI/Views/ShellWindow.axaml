@@ -4,16 +4,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:CryBits.Client.UI.ViewModels"
     x:DataType="vm:ShellViewModel"
-    Title="CryBits"
+    Title="{Binding Title}"
     Width="1280"
     Height="720"
     MinWidth="720"
     MinHeight="480"
-    Background="#101014">
-    <TextBlock
-        HorizontalAlignment="Center"
-        VerticalAlignment="Center"
-        FontSize="20"
-        Foreground="#F4F4F5"
-        Text="CryBits" />
+    Background="{DynamicResource ui.brush.surface}">
+    <ContentControl Content="{Binding Current}" />
 </Window>
