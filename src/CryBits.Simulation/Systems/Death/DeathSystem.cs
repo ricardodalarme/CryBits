@@ -1,0 +1,355 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Movement.Steps;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
+using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
+using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Systems.Death;
+
+/// <summary>
+/// The authoritative death and player-respawn lifecycle of a zone.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The system runs in PostSimulation after damage and level-up facts are settled. A character whose hit
+/// points reach zero is marked dead by state, never by a host tag: movement and pathing stop, combat and
+/// aggro are cleared, and an <see cref="EntityDiedEvent"/> names the killing blow of the tick when one
+/// exists. The entity stays in place while dead. NPC resurrection is W4-I, which owns spawn points and
+/// placement overrides; this system records the respawn tick that package consumes.
+/// </para>
+/// <para>
+/// Players respawn here. Until a dedicated player respawn component exists, the shared
+/// <see cref="SpawnComponent"/> is the death ledger: death writes the class's start tile and the
+/// respawn tick, and respawn removes it again through the structural command buffer. This keeps the
+/// pending respawn in authoritative component state instead of a hidden field on the system, so a
+/// replay of the tick produces the same transition.
+/// </para>
+/// <para>
+/// The system draws no randomness, reads no wall clock, and writes only through scoped writes or the
+/// structural command buffer. It reconciles <see cref="ZoneSpatialIndex"/> after the respawn move so no
+/// occupancy entry is left on the death tile.
+/// </para>
+/// </remarks>
+[System(
+    Phase = SystemPhase.PostSimulation,
+    Reads = [
+        typeof(VitalsComponent),
+        typeof(Position),
+        typeof(PlayerProfile),
+        typeof(NpcState),
+        typeof(SpawnComponent),
+    ],
+    Writes = [
+        typeof(VitalsComponent),
+        typeof(CombatComponent),
+        typeof(Aggro),
+        typeof(Position),
+        typeof(MovementComponent),
+        typeof(PathFollow),
+        typeof(ZoneTransfer),
+        typeof(SpawnComponent),
+    ],
+    After = [typeof(Progression.LevelingSystem)],
+    Cadence = 1)]
+public sealed class DeathSystem : ISystem
+{
+    /// <summary>
+    /// The number of ticks a player stays dead before respawning at the class start.
+    /// </summary>
+    /// <remarks>
+    /// Player death has no configurable delay rule in <c>GameRules</c> yet. The package uses one tick,
+    /// the smallest delay that keeps death observable as a completed state transition; W4-K or a later
+    /// content rule can replace the constant when a respawn timer is authored.
+    /// </remarks>
+    public const int PlayerRespawnDelayTicks = 1;
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var world = context.World;
+        var events = context.Events;
+        var damage = events is null
+            ? ReadOnlySpan<DamageDealtEvent>.Empty
+            : events.Read<DamageDealtEvent>();
+
+        foreach (var handle in world.Query<VitalsComponent, Position>())
+        {
+            var vitals = world.Read<VitalsComponent>(handle);
+            if (!vitals.IsDead)
+            {
+                continue;
+            }
+
+            if (world.Has<NpcState>(handle))
+            {
+                HandleNpc(context, world, handle, damage);
+                continue;
+            }
+
+            if (world.Has<PlayerProfile>(handle))
+            {
+                HandlePlayer(context, world, handle, damage);
+            }
+        }
+    }
+
+    /// <summary>Records an NPC death once and schedules the respawn tick W4-I consumes.</summary>
+    private static void HandleNpc(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        ReadOnlySpan<DamageDealtEvent> damage)
+    {
+        var spawn = world.Has<SpawnComponent>(handle)
+            ? world.Read<SpawnComponent>(handle)
+            : default;
+        var npc = world.Read<NpcState>(handle);
+
+        var hasSpawn = world.Has<SpawnComponent>(handle);
+        if ((hasSpawn && spawn.RespawnAtTick != 0) || npc.RespawnTick != 0)
+        {
+            return;
+        }
+
+        var tick = context.Tick.Tick.Value;
+        var respawnAt = RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
+
+        ResolveDeath(context, world, handle, damage);
+
+        if (hasSpawn)
+        {
+            using var write = world.Write<SpawnComponent>(handle);
+            write.Value = spawn with { RespawnAtTick = respawnAt };
+        }
+
+        using (var write = world.Write<NpcState>(handle))
+        {
+            write.Value = npc with { Target = EntityHandle.None, RespawnTick = respawnAt };
+        }
+    }
+
+    /// <summary>Records a player death and respawns the player at the class start on the respawn tick.</summary>
+    private static void HandlePlayer(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        ReadOnlySpan<DamageDealtEvent> damage)
+    {
+        if (world.Has<SpawnComponent>(handle))
+        {
+            var spawn = world.Read<SpawnComponent>(handle);
+            if (spawn.RespawnAtTick != 0)
+            {
+                if (spawn.RespawnAtTick <= context.Tick.Tick.Value)
+                {
+                    RespawnPlayer(context, world, handle, spawn);
+                }
+
+                return;
+            }
+        }
+
+        var tick = context.Tick.Tick.Value;
+        var respawnAt = DelayTicks(tick, PlayerRespawnDelayTicks);
+
+        ResolveDeath(context, world, handle, damage);
+        SchedulePlayerRespawn(context, world, handle, respawnAt);
+    }
+
+    /// <summary>Clears the transient combat state and emits the death fact.</summary>
+    private static void ResolveDeath(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        ReadOnlySpan<DamageDealtEvent> damage)
+    {
+        var position = world.Read<Position>(handle);
+
+        if (world.Has<CombatComponent>(handle))
+        {
+            using var write = world.Write<CombatComponent>(handle);
+            write.Value = new CombatComponent(EntityHandle.None, 0, 0);
+        }
+
+        if (world.Has<Aggro>(handle))
+        {
+            using var write = world.Write<Aggro>(handle);
+            write.Value = new Aggro(EntityHandle.None, 0, 0);
+        }
+
+        if (world.Has<PathFollow>(handle))
+        {
+            using var write = world.Write<PathFollow>(handle);
+            write.Value = PathFollow.Empty;
+        }
+
+        if (world.Has<MovementComponent>(handle))
+        {
+            var movement = world.Read<MovementComponent>(handle);
+            using var write = world.Write<MovementComponent>(handle);
+            write.Value = movement with
+            {
+                Target = MovementKernel.TileCenter(position.Tile),
+                Destination = position.Tile,
+                Direction = position.Facing,
+                Moving = false,
+            };
+        }
+
+        if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
+        {
+            using var write = world.Write<ZoneTransfer>(handle);
+            write.Value = default;
+        }
+
+        var events = context.Events;
+        if (events is not null)
+        {
+            events.Emit(new EntityDiedEvent(handle, FindKiller(world, handle, damage), context.Tick.Tick));
+        }
+    }
+
+    /// <summary>Writes or stages the player respawn binding.</summary>
+    private static void SchedulePlayerRespawn(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        long respawnAt)
+    {
+        var position = world.Read<Position>(handle);
+        var spawnTile = position.Tile;
+
+        if (world.Has<PlayerProfile>(handle)
+            && context.Content.Definitions.Classes.TryGet(
+                world.Read<PlayerProfile>(handle).Class,
+                out var definition))
+        {
+            spawnTile = definition.StartPosition;
+        }
+
+        if (world.Has<SpawnComponent>(handle))
+        {
+            var spawn = world.Read<SpawnComponent>(handle);
+            using var write = world.Write<SpawnComponent>(handle);
+            write.Value = spawn with { SpawnTile = spawnTile, RespawnAtTick = respawnAt };
+            return;
+        }
+
+        var structural = context.Structural;
+        if (structural is null)
+        {
+            return;
+        }
+
+        structural.AddComponent(
+            new AddComponentCommand<SpawnComponent>(
+                handle,
+                new SpawnComponent(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt)));
+    }
+
+    /// <summary>Restores a player at the class start and clears the death ledger.</summary>
+    private static void RespawnPlayer(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        in SpawnComponent spawn)
+    {
+        var position = world.Read<Position>(handle);
+        var map = position.Map;
+        var tile = spawn.SpawnTile;
+        var facing = position.Facing;
+
+        if (world.Has<PlayerProfile>(handle)
+            && context.Content.Definitions.Classes.TryGet(
+                world.Read<PlayerProfile>(handle).Class,
+                out var definition))
+        {
+            map = definition.StartMap;
+            tile = definition.StartPosition;
+            facing = definition.StartDirection;
+        }
+
+        var vitals = world.Read<VitalsComponent>(handle);
+        using (var write = world.Write<VitalsComponent>(handle))
+        {
+            write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
+        }
+
+        var respawned = new Position(map, tile, MovementKernel.TileCenter(tile), facing);
+        using (var write = world.Write<Position>(handle))
+        {
+            write.Value = respawned;
+        }
+
+        SpatialIndexSync.Reconcile(world, context.Spatial, handle, position, respawned);
+
+        if (world.Has<MovementComponent>(handle))
+        {
+            var movement = world.Read<MovementComponent>(handle);
+            using var write = world.Write<MovementComponent>(handle);
+            write.Value = movement with
+            {
+                Target = respawned.World,
+                Destination = tile,
+                Direction = facing,
+                Moving = false,
+            };
+        }
+
+        if (world.Has<PathFollow>(handle))
+        {
+            using var write = world.Write<PathFollow>(handle);
+            write.Value = PathFollow.Empty;
+        }
+
+        var structural = context.Structural;
+        structural?.RemoveComponent(new RemoveComponentCommand(handle, ComponentId.Spawn));
+
+        var events = context.Events;
+        events?.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+    }
+
+    /// <summary>Finds the last live attacker credited with the killing blow.</summary>
+    private static EntityHandle? FindKiller(
+        World world,
+        EntityHandle victim,
+        ReadOnlySpan<DamageDealtEvent> damage)
+    {
+        for (var i = damage.Length - 1; i >= 0; i--)
+        {
+            var hit = damage[i];
+            if (hit.Victim != victim || hit.Attacker == victim || !world.Entities.IsAlive(hit.Attacker))
+            {
+                continue;
+            }
+
+            return hit.Attacker;
+        }
+
+        return null;
+    }
+
+    /// <summary>Computes a respawn tick from a delay in seconds, never scheduling it for the death tick.</summary>
+    private static long RespawnTick(long tick, int seconds, int hertz)
+    {
+        var delay = (long)Math.Max(seconds, 0) * hertz;
+        return DelayTicks(tick, delay);
+    }
+
+    /// <summary>Adds a tick delay without overflowing or scheduling the transition in the current tick.</summary>
+    private static long DelayTicks(long tick, long delay)
+    {
+        var at = tick > long.MaxValue - delay ? long.MaxValue : tick + delay;
+        return at <= tick ? tick + 1 : at;
+    }
+}
