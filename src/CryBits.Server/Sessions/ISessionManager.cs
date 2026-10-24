@@ -1,0 +1,57 @@
+using CryBits.Net.Abstractions;
+
+namespace CryBits.Server.Sessions;
+
+/// <summary>
+/// Creates the actor for one accepted transport session.
+/// </summary>
+/// <remarks>
+/// The factory is the composition seam between the transport and the actor graph. It binds the channel's
+/// outbound adapter and the drain/entry seams exactly once per session.
+/// </remarks>
+public interface ISessionActorFactory
+{
+    /// <summary>Creates an actor for a transport channel.</summary>
+    /// <param name="channel">The accepted transport session.</param>
+    /// <returns>The actor in <see cref="SessionState.Connecting"/>.</returns>
+    SessionActor Create(ISessionChannel channel);
+}
+
+/// <summary>
+/// Owns the accepted sessions and their receive/process loops.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The manager is the only component that accepts transport sessions. A receive callback enqueues an
+/// immutable message; it never decodes into world state, never touches the database, and never mutates
+/// the content catalog.
+/// </para>
+/// <para>
+/// Shutdown is staged so the host can assert the order: stop accepting, stop ingress (which drains each
+/// session), then let the runtime drain snapshots, stop zones, and close the transport.
+/// </para>
+/// </remarks>
+public interface ISessionManager
+{
+    /// <summary>The number of accepted sessions that are not closed.</summary>
+    int Count { get; }
+
+    /// <summary>A snapshot of the accepted sessions.</summary>
+    IReadOnlyCollection<SessionActor> Sessions { get; }
+
+    /// <summary>Accepts sessions until the token is cancelled.</summary>
+    /// <param name="listener">The transport listener.</param>
+    /// <param name="cancellationToken">Stops the accept loop.</param>
+    /// <returns>A task that completes when the accept loop exits.</returns>
+    Task RunAsync(ITransportListener listener, CancellationToken cancellationToken);
+
+    /// <summary>Stops accepting new sessions.</summary>
+    /// <returns>A task that completes when the accept loop has stopped.</returns>
+    ValueTask StopAcceptingAsync();
+
+    /// <summary>Stops ingress and drains every accepted session.</summary>
+    /// <param name="timeout">The drain deadline.</param>
+    /// <param name="cancellationToken">Cancels the drain.</param>
+    /// <returns>A task that completes when every session is closed or the deadline passes.</returns>
+    Task StopIngressAsync(TimeSpan timeout, CancellationToken cancellationToken = default);
+}

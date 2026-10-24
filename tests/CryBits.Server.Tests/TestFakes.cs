@@ -1,0 +1,273 @@
+using System.Collections.Concurrent;
+using CryBits.Core.Ids;
+using CryBits.Net.Abstractions;
+using CryBits.Server.Characters;
+using CryBits.Server.Sessions;
+using CryBits.Server.World;
+
+namespace CryBits.Server.Tests;
+
+internal sealed class FakeServerClock : IServerClock
+{
+    public long Now { get; set; } = 1_000;
+
+    public long NowMilliseconds => Now;
+
+    public void Advance(long milliseconds) => Now += milliseconds;
+}
+
+internal sealed class RecordingTransport : ISessionTransport
+{
+    private readonly List<string>? _order;
+
+    public RecordingTransport(List<string>? order = null) => _order = order;
+
+    public List<(ChannelKind Channel, DeliveryMode Delivery)> Sent { get; } = [];
+
+    public List<SessionCloseReason> Closes { get; } = [];
+
+    public ValueTask SendAsync(
+        ReadOnlyMemory<byte> payload,
+        ChannelKind channel,
+        DeliveryMode delivery,
+        CancellationToken cancellationToken = default)
+    {
+        Sent.Add((channel, delivery));
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask CloseAsync(SessionCloseReason reason, CancellationToken cancellationToken = default)
+    {
+        Closes.Add(reason);
+        _order?.Add("transport");
+        return ValueTask.CompletedTask;
+    }
+}
+
+internal sealed class RecordingDrainSteps : ISessionDrainSteps
+{
+    public List<string>? Order { get; init; }
+
+    public List<string> Steps { get; } = [];
+
+    private void Record(string step)
+    {
+        Steps.Add(step);
+        Order?.Add(step);
+    }
+
+    public CharacterSnapshot? Flushed { get; private set; }
+
+    public ValueTask StopCommandsAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    {
+        Record("stop");
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask FlushCharacterSnapshotAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    {
+        Record("flush");
+        Flushed = context.Character;
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    {
+        Record("release");
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    {
+        Record("party");
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
+    {
+        Record("trade");
+        return ValueTask.CompletedTask;
+    }
+}
+
+internal sealed class FakeEntryGate : IWorldEntryGate
+{
+    public bool IsContentReady { get; set; } = true;
+
+    public HashSet<Guid> Baselines { get; } = [];
+
+    public bool CanEnter(ZoneId zone) => IsContentReady && Baselines.Contains(zone.Value);
+}
+
+internal sealed class FakeSessionManager : ISessionManager
+{
+    private readonly List<string>? _order;
+
+    public FakeSessionManager(List<string>? order = null) => _order = order;
+
+    public List<string> Calls { get; } = [];
+
+    public int Count => 0;
+
+    public IReadOnlyCollection<SessionActor> Sessions => [];
+
+    public Task RunAsync(ITransportListener listener, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
+    public ValueTask StopAcceptingAsync()
+    {
+        Calls.Add("accepting");
+        _order?.Add("accepting");
+        return ValueTask.CompletedTask;
+    }
+
+    public Task StopIngressAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        Calls.Add("ingress");
+        _order?.Add("ingress");
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeTransportListener : ITransportListener
+{
+    public TransportAddress LocalAddress { get; } = new("127.0.0.1", 0);
+
+    public ValueTask<ISessionChannel> AcceptAsync(CancellationToken ct) =>
+        throw new NotSupportedException("The fake listener is not driven by a test.");
+
+    public FakeTransportListener(List<string>? order = null) => _order = order;
+
+    private readonly List<string>? _order;
+
+    public ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        _order?.Add("transport");
+        return ValueTask.CompletedTask;
+    }
+
+    public bool Disposed { get; private set; }
+}
+
+internal sealed class FakeTransportFactory : CryBits.Server.Composition.IServerTransportFactory
+{
+    public FakeTransportFactory(List<string>? order = null) => Listener = new FakeTransportListener(order);
+
+    public FakeTransportListener Listener { get; }
+
+    public ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken) =>
+        ValueTask.FromResult<ITransportListener>(Listener);
+}
+
+internal sealed class RecordingSnapshotService : Snapshots.ISnapshotService
+{
+    private readonly List<string>? _order;
+
+    public RecordingSnapshotService(List<string>? order = null) => _order = order;
+
+    public List<string> Calls { get; } = [];
+
+    public bool HasBaseline(ZoneId zone) => true;
+
+    public void MarkBaseline(ZoneId zone)
+    {
+    }
+
+    public ValueTask DrainAsync(CancellationToken cancellationToken = default)
+    {
+        Calls.Add("snapshots");
+        _order?.Add("snapshots");
+        return ValueTask.CompletedTask;
+    }
+
+    public void Release(ZoneId zone)
+    {
+    }
+}
+
+internal sealed class RecordingWorldRuntime : IWorldRuntime
+{
+    private readonly List<string>? _order;
+
+    public RecordingWorldRuntime(List<string>? order = null) => _order = order;
+
+    public List<string> Calls { get; } = [];
+
+    public bool IsContentReady => true;
+
+    public ContentRevision ContentRevision => new(Guid.CreateVersion7());
+
+    public Simulation.Zones.ZoneState? FindZone(ZoneId zone) => null;
+
+    public bool IsZoneReady(ZoneId zone) => true;
+
+    public ValueTask StopAsync(CancellationToken cancellationToken = default)
+    {
+        Calls.Add("zones");
+        _order?.Add("zones");
+        return ValueTask.CompletedTask;
+    }
+}
+
+internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersistenceWorker
+{
+    private readonly List<string>? _order;
+
+    public RecordingPersistenceWorker(List<string>? order = null) => _order = order;
+
+    public List<string> Calls { get; } = [];
+
+    public int SavedCount => 0;
+
+    public int FailedCount => 0;
+
+    public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
+
+    public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        Calls.Add("persistence");
+        _order?.Add("persistence");
+        return Task.FromResult(true);
+    }
+}
+
+internal sealed class FakeServiceProvider : IServiceProvider
+{
+    public object? GetService(Type serviceType) => null;
+}
+
+internal sealed class FakeAdminService : Admin.IAdminService
+{
+    public Task<CryBits.Core.Results.Result<Admin.AdminCommandResult>> ExecuteAsync(
+        Admin.AdminCommand command,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            CryBits.Core.Results.Result<Admin.AdminCommandResult>.Ok(
+                new Admin.AdminCommandResult("ok", new Dictionary<string, string>())));
+}
+
+internal static class TestActorFactory
+{
+    public static SessionActor Create(
+        FakeServerClock? clock = null,
+        RecordingTransport? transport = null,
+        RecordingDrainSteps? drain = null,
+        FakeEntryGate? gate = null,
+        int capacity = 8,
+        int authenticatingTimeout = 10_000)
+    {
+        return new SessionActor(
+            new SessionId(Guid.CreateVersion7()),
+            clock ?? new FakeServerClock(),
+            transport ?? new RecordingTransport(),
+            drain ?? new RecordingDrainSteps(),
+            gate ?? new FakeEntryGate { Baselines = { ZoneA } },
+            new CryBits.Server.Options.SessionTimeoutOptions { AuthenticatingMilliseconds = authenticatingTimeout },
+            capacity);
+    }
+
+    public static readonly Guid ZoneA = Guid.Parse("11111111-1111-1111-1111-111111111111");
+}
