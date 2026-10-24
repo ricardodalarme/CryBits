@@ -39,6 +39,7 @@ public enum SnapshotBuildStatus : byte
 /// The complete encoded snapshot, exactly as it must travel: one payload is one snapshot (ADR-039a).
 /// </param>
 /// <param name="Error">The invariant failure when <see cref="Status"/> is <see cref="SnapshotBuildStatus.Invariant"/>.</param>
+/// <param name="Flow">The client-flow facts the caller applies to the interest manager.</param>
 public readonly record struct SnapshotBuildResult(
     SnapshotBuildStatus Status,
     uint SnapshotSequence,
@@ -50,7 +51,8 @@ public readonly record struct SnapshotBuildResult(
     int DeferredCount,
     int BytesUsed,
     ReadOnlyMemory<byte> Payload,
-    SnapshotError Error)
+    SnapshotError Error,
+    SnapshotFlowHint Flow)
 {
     /// <summary>Returns whether the result carries a payload that must be sent.</summary>
     public bool HasPayload =>

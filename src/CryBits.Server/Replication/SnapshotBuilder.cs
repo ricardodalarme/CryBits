@@ -66,6 +66,7 @@ public sealed class SnapshotBuilder
     private readonly ZoneState _zone;
     private readonly SnapshotProjection _projection;
     private readonly SnapshotCodecOptions _options;
+    private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly Dictionary<SessionId, ObserverReplicationLedger> _ledgers = [];
     private readonly Dictionary<EntityHandle, BitSet256> _changed = [];
     private readonly List<RecordCandidate> _records = [];
@@ -83,15 +84,19 @@ public sealed class SnapshotBuilder
     /// <param name="zone">The zone whose observers are replicated.</param>
     /// <param name="projection">The component projection; the default projection when omitted.</param>
     /// <param name="codecOptions">The codec limits; <see cref="SnapshotCodecOptions.Default"/> when omitted.</param>
+    /// <param name="flowPolicy">The client-flow policy; <see cref="SnapshotClientFlowPolicy.Default"/> when omitted.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
     public SnapshotBuilder(
         ZoneState zone,
         SnapshotProjection? projection = null,
-        SnapshotCodecOptions? codecOptions = null)
+        SnapshotCodecOptions? codecOptions = null,
+        SnapshotClientFlowPolicy? flowPolicy = null)
     {
         _zone = zone ?? throw new ArgumentNullException(nameof(zone));
         _projection = projection ?? new SnapshotProjection();
         _options = codecOptions ?? SnapshotCodecOptions.Default;
+        _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
+        _flowPolicy.Validate();
     }
 
     /// <summary>The zone this builder replicates.</summary>
@@ -102,6 +107,9 @@ public sealed class SnapshotBuilder
 
     /// <summary>The codec limits this builder encodes with.</summary>
     public SnapshotCodecOptions CodecOptions => _options;
+
+    /// <summary>The client-flow policy this builder applies.</summary>
+    public SnapshotClientFlowPolicy FlowPolicy => _flowPolicy;
 
     /// <summary>The number of observers with replication state.</summary>
     public int ObserverCount => _ledgers.Count;
@@ -252,15 +260,42 @@ public sealed class SnapshotBuilder
             keyframe = true;
         }
 
+        int backlog = ledger.Backlog;
+        bool slow = observer.IsSlowClient || backlog >= _flowPolicy.SlowClientBacklogSnapshots;
+        var hint = new SnapshotFlowHint(
+            backlog,
+            slow,
+            slow,
+            _flowPolicy.SuggestRadius(observer.Policy.RadiusChunks, slow),
+            observer.UnaliasedCount);
+
+        if (!keyframe && slow && _zone.Tick.Value % _flowPolicy.SlowClientIntervalTicks != 0)
+        {
+            return new SnapshotBuildResult(
+                SnapshotBuildStatus.Skipped,
+                0,
+                observer.LastAckedSnapshot,
+                (ulong)_zone.Tick.Value,
+                0,
+                0,
+                0,
+                0,
+                0,
+                ReadOnlyMemory<byte>.Empty,
+                default,
+                hint);
+        }
+
         return keyframe
-            ? BuildKeyframeCore(observer, ledger)
-            : BuildDeltaCore(observer, ledger, frames);
+            ? BuildKeyframeCore(observer, ledger, hint)
+            : BuildDeltaCore(observer, ledger, frames, hint);
     }
 
     private SnapshotBuildResult BuildDeltaCore(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
-        ImmutableArray<ReplicationFrame> frames)
+        ImmutableArray<ReplicationFrame> frames,
+        SnapshotFlowHint hint)
     {
         AccumulateChanges(frames);
 
@@ -281,7 +316,7 @@ public sealed class SnapshotBuilder
             {
                 if (!TryAddSpawnRecord(alias, handle, key, isOwner, out SnapshotError error))
                 {
-                    return Invariant(observer, ledger, error);
+                    return Invariant(observer, ledger, error, hint);
                 }
 
                 continue;
@@ -291,7 +326,7 @@ public sealed class SnapshotBuilder
             {
                 if (!TryAddUpdateRecord(alias, handle, changed, isOwner, out SnapshotError error))
                 {
-                    return Invariant(observer, ledger, error);
+                    return Invariant(observer, ledger, error, hint);
                 }
             }
         }
@@ -315,7 +350,8 @@ public sealed class SnapshotBuilder
 
     private SnapshotBuildResult BuildKeyframeCore(
         ObserverInterest observer,
-        ObserverReplicationLedger ledger)
+        ObserverReplicationLedger ledger,
+        SnapshotFlowHint hint)
     {
         _records.Clear();
         _spawnPairs.Clear();
@@ -330,7 +366,7 @@ public sealed class SnapshotBuilder
 
             if (!TryAddSpawnRecord(alias, handle, key, isOwner: alias == observer.LocalPlayer, out SnapshotError error))
             {
-                return Invariant(observer, ledger, error);
+                return Invariant(observer, ledger, error, hint);
             }
         }
 
@@ -426,7 +462,8 @@ public sealed class SnapshotBuilder
                 deferred,
                 bytesUsed,
                 ReadOnlyMemory<byte>.Empty,
-                new SnapshotError(SnapshotErrorCode.OversizeSnapshot, exception.Message));
+                new SnapshotError(SnapshotErrorCode.OversizeSnapshot, exception.Message),
+                ComputeHint(observer));
         }
 
         ledger.Record(
@@ -447,7 +484,8 @@ public sealed class SnapshotBuilder
             deferred,
             bytesUsed,
             _payload.WrittenMemory.ToArray(),
-            default);
+            default,
+            ComputeHint(observer));
     }
 
     private bool TryAddSpawnRecord(
@@ -630,7 +668,8 @@ public sealed class SnapshotBuilder
     private SnapshotBuildResult Invariant(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
-        SnapshotError error)
+        SnapshotError error,
+        SnapshotFlowHint hint)
     {
         return new SnapshotBuildResult(
             SnapshotBuildStatus.Invariant,
@@ -643,7 +682,25 @@ public sealed class SnapshotBuilder
             0,
             0,
             ReadOnlyMemory<byte>.Empty,
-            error);
+            error,
+            hint);
+    }
+
+    private SnapshotFlowHint ComputeHint(ObserverInterest observer)
+    {
+        int backlog = 0;
+        if (_ledgers.TryGetValue(observer.Session, out var ledger))
+        {
+            backlog = ledger.Backlog;
+        }
+
+        bool slow = observer.IsSlowClient || backlog >= _flowPolicy.SlowClientBacklogSnapshots;
+        return new SnapshotFlowHint(
+            backlog,
+            slow,
+            slow,
+            _flowPolicy.SuggestRadius(observer.Policy.RadiusChunks, slow),
+            observer.UnaliasedCount);
     }
 
     private ObserverReplicationLedger GetLedger(SessionId session)
