@@ -57,6 +57,12 @@ public readonly record struct ProjectionResult(
 /// result is an invariant failure instead of a partial entity. The caller rejects the whole snapshot for
 /// that observer, because a client that received the partial spawn would desynchronize permanently.
 /// </para>
+/// <para>
+/// <b>Thread affinity.</b> The projection owns a reusable component-set buffer, so one instance belongs to
+/// exactly one tick thread and normally to one zone's <see cref="SnapshotBuilder"/>. It must not be shared
+/// between zones that tick on different threads, and it must not be called concurrently. Encoding one
+/// entity never mutates another entity's result because every result is an independent exact-size copy.
+/// </para>
 /// </remarks>
 public sealed class SnapshotProjection
 {

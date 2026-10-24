@@ -27,6 +27,7 @@ namespace CryBits.Server.Tests.Replication;
 /// Covers the server half of ADR-056: typed W3-B events become generated payloads framed by
 /// <see cref="ISessionFrames"/>, which owns the only per-channel sequence counter.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class GameplayEventEmissionTests
 {
     [Fact]
@@ -191,6 +192,36 @@ public sealed class GameplayEventEmissionTests
     }
 
     [Fact]
+    public async Task AChatFromAnInvisibleSenderIsSkipped()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+
+        // A global line from a player far outside the observer's area of interest has no session alias,
+        // and the payload carries no display name, so the emitter drops the line and meters the skip.
+        var fact = new ChatMessageFact(
+            new EntityHandle(4242, 3),
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Global,
+            FixedString256.From("hello world"),
+            new Tick(4));
+
+        Assert.False(await emitter.EmitAsync(fact));
+        Assert.Empty(frames.Sent);
+        Assert.Equal(1, emitter.SkippedEventCount);
+    }
+
+    [Fact]
+    public void WireEnumsMirrorTheSimulationContracts()
+    {
+        AssertNumericParity<CommandRejectionReason, WireCommandRejectionReason>();
+        AssertNumericParity<CryBits.Simulation.Contracts.Commands.ChatChannel, WireChatChannel>();
+        AssertNumericParity<PartyChangeKind, WirePartyChangeKind>();
+        AssertNumericParity<EquipmentSlot, WireEquipmentSlot>();
+    }
+
+    [Fact]
     public async Task SessionFramesIsTheOnlySequenceAuthority()
     {
         var harness = new ReplicationHarness();
@@ -273,6 +304,25 @@ public sealed class GameplayEventEmissionTests
         SnapshotBuildResult skipped = default;
         Assert.False(await sender.SendAsync(skipped));
         Assert.Empty(transport.Sent);
+    }
+
+    private static void AssertNumericParity<TContract, TWire>()
+        where TContract : struct, Enum
+        where TWire : struct, Enum
+    {
+        TContract[] contract = Enum.GetValues<TContract>();
+        TWire[] wire = Enum.GetValues<TWire>();
+
+        Assert.Equal(contract.Length, wire.Length);
+
+        foreach (TContract value in contract)
+        {
+            int numeric = Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
+            var copy = (TWire)Enum.ToObject(typeof(TWire), numeric);
+
+            Assert.True(Enum.IsDefined(copy), typeof(TWire).Name + " is missing " + value + " (" + numeric + ").");
+            Assert.Equal(value.ToString(), copy.ToString());
+        }
     }
 
     private static uint ReadSequence(byte[] framed)

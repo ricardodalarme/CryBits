@@ -10,7 +10,6 @@ namespace CryBits.Server.Replication;
 /// <param name="Tick">The simulation tick the snapshot describes.</param>
 /// <param name="Keyframe">Whether the snapshot replaces the client's whole live set.</param>
 /// <param name="Spawns">The entity handles and aliases the snapshot introduces.</param>
-/// <param name="Updates">The aliases whose component state the snapshot brought up to date.</param>
 /// <param name="Pending">
 /// The aliases that still had a deferred change when the snapshot was built, so their acknowledged
 /// freshness must not advance past it.
@@ -21,7 +20,6 @@ internal sealed record SentSnapshot(
     long Tick,
     bool Keyframe,
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
-    WireEntityId[] Updates,
     WireEntityId[] Pending,
     WireEntityId[] Despawns);
 
@@ -73,6 +71,8 @@ public sealed class ObserverReplicationLedger
     private readonly Dictionary<WireEntityId, long> _freshness = [];
     private readonly List<WireEntityId> _freshnessScratch = [];
     private readonly List<(WireEntityId Alias, long Tick)> _pendingScratch = [];
+    private readonly Dictionary<WireEntityId, int> _invariantFailures = [];
+    private readonly HashSet<WireEntityId> _quarantined = [];
 
     private int _start;
     private int _count;
@@ -83,6 +83,7 @@ public sealed class ObserverReplicationLedger
     private bool _hasBaseline;
     private bool _resyncRequired;
     private uint _keyframeOutstanding;
+    private long _lastKeyframeResponseTick = -1;
 
     /// <summary>The aliases the client provably knows, mapped to the entity handle they name.</summary>
     /// <remarks>
@@ -104,6 +105,19 @@ public sealed class ObserverReplicationLedger
 
     /// <summary>Returns whether the observer has an acknowledged baseline.</summary>
     public bool HasBaseline => _hasBaseline;
+
+    /// <summary>The number of aliases quarantined because the server cannot encode them.</summary>
+    /// <remarks>
+    /// A quarantined alias is skipped instead of failing every snapshot of the observer, so one
+    /// unencodable entity cannot stall the whole session. Aliases are never reused, so the quarantine is
+    /// permanent for the alias; a replacement entity receives a fresh alias and a clean slate.
+    /// </remarks>
+    public int QuarantinedCount => _quarantined.Count;
+
+    /// <summary>Returns whether an alias is quarantined.</summary>
+    /// <param name="alias">The session-scoped alias.</param>
+    /// <returns><see langword="true"/> when the alias is skipped instead of encoded.</returns>
+    public bool IsQuarantined(WireEntityId alias) => _quarantined.Contains(alias);
 
     /// <summary>Returns the tick at which the client's state of an alias is complete.</summary>
     /// <param name="alias">The session-scoped alias.</param>
@@ -217,7 +231,6 @@ public sealed class ObserverReplicationLedger
     /// <param name="tick">The simulation tick the snapshot describes.</param>
     /// <param name="keyframe">Whether the snapshot is a keyframe.</param>
     /// <param name="spawns">The spawned entity handles and aliases.</param>
-    /// <param name="updates">The aliases the snapshot brought up to date.</param>
     /// <param name="pending">The aliases whose deferred change must keep an older freshness.</param>
     /// <param name="despawns">The despawned aliases.</param>
     internal void Record(
@@ -225,7 +238,6 @@ public sealed class ObserverReplicationLedger
         long tick,
         bool keyframe,
         (EntityHandle Handle, WireEntityId Alias)[] spawns,
-        WireEntityId[] updates,
         WireEntityId[] pending,
         WireEntityId[] despawns)
     {
@@ -243,7 +255,7 @@ public sealed class ObserverReplicationLedger
         }
 
         int slot = (_start + _count) % _sent.Length;
-        _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, updates, pending, despawns);
+        _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, pending, despawns);
         _count++;
 
         if (keyframe)
@@ -257,12 +269,53 @@ public sealed class ObserverReplicationLedger
         }
     }
 
-    /// <summary>Marks the observer as needing a full resynchronization.</summary>
-    internal void MarkResync()
+    /// <summary>Reserves the right to answer one keyframe request.</summary>
+    /// <param name="tick">The tick the request arrived on.</param>
+    /// <param name="minimumIntervalTicks">
+    /// The number of ticks that must pass between two keyframe responses; zero disables the limit.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when the request should be answered; <see langword="false"/> when a fresh
+    /// response was built too recently and the request is refused as rate limited.
+    /// </returns>
+    /// <remarks>
+    /// A keyframe is a full zone snapshot, so answering every repeat request would let a client turn a
+    /// small control message into unbounded encode and bandwidth work. Coalescing the responses is safe:
+    /// the refused client still holds a keyframe built at most
+    /// <paramref name="minimumIntervalTicks"/> ticks ago.
+    /// </remarks>
+    internal bool TryBeginKeyframeResponse(long tick, int minimumIntervalTicks)
     {
-        _resyncRequired = true;
-        _hasBaseline = false;
+        if (_lastKeyframeResponseTick >= 0 && tick - _lastKeyframeResponseTick < minimumIntervalTicks)
+        {
+            return false;
+        }
+
+        _lastKeyframeResponseTick = tick;
+        return true;
     }
+
+    /// <summary>Counts one invariant failure for an alias and quarantines it at the threshold.</summary>
+    /// <param name="alias">The session-scoped alias that cannot be encoded.</param>
+    /// <param name="threshold">The number of consecutive failures that quarantines the alias.</param>
+    /// <returns><see langword="true"/> when this failure quarantined the alias.</returns>
+    internal bool RegisterInvariantFailure(WireEntityId alias, int threshold)
+    {
+        _invariantFailures.TryGetValue(alias, out int failures);
+        failures++;
+        _invariantFailures[alias] = failures;
+
+        if (failures < threshold)
+        {
+            return false;
+        }
+
+        return _quarantined.Add(alias);
+    }
+
+    /// <summary>Clears the consecutive invariant failures of an alias after a successful encode.</summary>
+    /// <param name="alias">The session-scoped alias.</param>
+    internal void ClearInvariantFailures(WireEntityId alias) => _invariantFailures.Remove(alias);
 
     /// <summary>Releases the ledger when the session ends.</summary>
     internal void Clear()
@@ -281,6 +334,9 @@ public sealed class ObserverReplicationLedger
         _freshness.Clear();
         _freshnessScratch.Clear();
         _pendingScratch.Clear();
+        _invariantFailures.Clear();
+        _quarantined.Clear();
+        _lastKeyframeResponseTick = -1;
     }
 
     /// <summary>Applies one acknowledged snapshot to the known alias set and its freshness.</summary>
@@ -342,8 +398,11 @@ public sealed class ObserverReplicationLedger
 
         for (var index = 0; index < entry.Despawns.Length; index++)
         {
-            _known.Remove(entry.Despawns[index]);
-            _freshness.Remove(entry.Despawns[index]);
+            WireEntityId alias = entry.Despawns[index];
+            _known.Remove(alias);
+            _freshness.Remove(alias);
+            _invariantFailures.Remove(alias);
+            _quarantined.Remove(alias);
         }
     }
 

@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
 
@@ -7,6 +8,7 @@ namespace CryBits.Server.Tests.Replication;
 /// Pins the ADR-039a delivery rule: one coalesced transport payload is one complete snapshot, and a
 /// snapshot at the configured ceiling is never fragmented.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class SnapshotPayloadTests
 {
     [Fact]
@@ -98,6 +100,41 @@ public sealed class SnapshotPayloadTests
         SnapshotReadResult decoded = SnapshotCodec.Read(payload);
         Assert.True(decoded.Success);
         Assert.True((decoded.Header.Flags & SnapshotFlags.Fragment) == 0);
+    }
+
+    [Fact]
+    public void AClientAliasTableAcceptsTheWholeServerStream()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        var clientAliases = new SnapshotAliasTable();
+
+        // Keyframe first: the client applies it atomically and binds every alias.
+        SnapshotBuildResult keyframe = harness.Tick();
+        SnapshotReadResult decodedKeyframe = SnapshotCodec.Read(
+            new System.Buffers.ReadOnlySequence<byte>(keyframe.Payload),
+            clientAliases);
+        Assert.True(decodedKeyframe.Success);
+        clientAliases.Apply(decodedKeyframe);
+        Assert.Equal(keyframe.SpawnCount, clientAliases.Count);
+        harness.Ack(keyframe.SnapshotSequence);
+
+        // A delta with a move, a spawn, and a despawn must validate against the applied bindings.
+        EntityHandle doomed = ReplicationTestKit.NewGroundItem(harness.Zone, 13, 10);
+        SnapshotBuildResult spawnAndUpdate = harness.Tick(zone =>
+        {
+            ReplicationTestKit.Move(zone, npc, 12, 11);
+            ReplicationTestKit.Despawn(zone, doomed);
+        });
+        SnapshotReadResult decodedDelta = SnapshotCodec.Read(
+            new System.Buffers.ReadOnlySequence<byte>(spawnAndUpdate.Payload),
+            clientAliases);
+        Assert.True(decodedDelta.Success, decodedDelta.Error?.ToString());
+        clientAliases.Apply(decodedDelta);
+
+        Assert.Equal(keyframe.SpawnCount + 1 - 1, clientAliases.Count);
+        Assert.True(clientAliases.TryGet(harness.AliasOf(npc), out EntityKey bound));
+        Assert.Equal(harness.Zone.World.Entities.Key(npc), bound);
     }
 
     [Fact]

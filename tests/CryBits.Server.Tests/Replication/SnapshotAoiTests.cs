@@ -13,6 +13,7 @@ namespace CryBits.Server.Tests.Replication;
 /// Covers the area-of-interest contract of the builder: only visible chunks, party visibility, and no
 /// alias leak between observers.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class SnapshotAoiTests
 {
     [Fact]

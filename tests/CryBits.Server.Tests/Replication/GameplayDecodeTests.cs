@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Protocol.Commands;
 using CryBits.Protocol.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Replication;
@@ -14,6 +15,7 @@ namespace CryBits.Server.Tests.Replication;
 /// Covers the ADR-056 gameplay decode adapter: actor ownership, reverse alias resolution, the frame
 /// sequence invariant, and error mapping.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class GameplayDecodeTests
 {
     [Fact]
@@ -111,6 +113,74 @@ public sealed class GameplayDecodeTests
             buffer));
         Assert.Single(buffer.Get<WarpCommand>().ToArray());
         Assert.Equal(new CryBits.Core.Math.TilePosition(3, 4), buffer.Get<WarpCommand>()[0].Position);
+    }
+
+    [Fact]
+    public void EveryDeclaredCommandKindBinds()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        uint actor = harness.AliasOf(harness.LocalPlayer).Value;
+        uint target = harness.AliasOf(npc).Value;
+        GameplayCommandMessageDecoder decoder = Decoder(harness);
+        var buffer = new CommandBuffer();
+
+        var cases = new (ushort Id, object Payload, Func<CommandBuffer, int> Count)[]
+        {
+            (MessageIds.Move, new Move(actor, 1, WireDirection.Up, WireMovementMode.Walk), b => b.Get<MoveCommand>().Length),
+            (MessageIds.Attack, new Attack(actor, 2, target), b => b.Get<AttackCommand>().Length),
+            (MessageIds.UseItem, new UseItem(actor, 3, 0), b => b.Get<UseItemCommand>().Length),
+            (MessageIds.UseHotbar, new UseHotbar(actor, 4, 0), b => b.Get<UseHotbarCommand>().Length),
+            (MessageIds.Equip, new Equip(actor, 5, 0), b => b.Get<EquipCommand>().Length),
+            (MessageIds.Unequip, new Unequip(actor, 6, WireEquipmentSlot.Armor), b => b.Get<UnequipCommand>().Length),
+            (MessageIds.DropItem, new DropItem(actor, 7, 0, 1), b => b.Get<DropItemCommand>().Length),
+            (MessageIds.PickupItem, new PickupItem(actor, 8, target), b => b.Get<PickupItemCommand>().Length),
+            (MessageIds.ShopBuy, new ShopBuy(actor, 9, ShopId, ReplicationTestKit.ItemId.Value, 1), b => b.Get<ShopBuyCommand>().Length),
+            (MessageIds.ShopSell, new ShopSell(actor, 10, ShopId, ReplicationTestKit.ItemId.Value, 1), b => b.Get<ShopSellCommand>().Length),
+            (MessageIds.Chat, new Chat(actor, 11, WireChatChannel.Local, "hi", string.Empty), b => b.Get<ChatCommand>().Length),
+            (MessageIds.Warp, new Warp(actor, 12, ReplicationTestKit.Map.Value, 1, 2), b => b.Get<WarpCommand>().Length),
+            (MessageIds.PartyInvite, new PartyInvite(actor, 13, target), b => b.Get<PartyInviteCommand>().Length),
+            (MessageIds.PartyAccept, new PartyAccept(actor, 14, target), b => b.Get<PartyAcceptCommand>().Length),
+            (MessageIds.PartyLeave, new PartyLeave(actor, 15), b => b.Get<PartyLeaveCommand>().Length),
+            (MessageIds.TradeInvite, new TradeInvite(actor, 16, target), b => b.Get<TradeInviteCommand>().Length),
+            (MessageIds.TradeOffer, new TradeOffer(actor, 17, target, 0, 1), b => b.Get<TradeOfferCommand>().Length),
+            (MessageIds.TradeConfirm, new TradeConfirm(actor, 18, target), b => b.Get<TradeConfirmCommand>().Length),
+            (MessageIds.TradeCancel, new TradeCancel(actor, 19, target), b => b.Get<TradeCancelCommand>().Length),
+        };
+
+        Assert.Equal(GameplayCommandIds.Last - GameplayCommandIds.First + 1, cases.Length);
+
+        foreach ((ushort id, object payload, Func<CommandBuffer, int> count) in cases)
+        {
+            var frame = Frame(harness, harness.LocalPlayer, SequenceOf(payload), id, Encode(id, payload));
+            Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(frame, buffer));
+            Assert.Equal(1, count(buffer));
+        }
+    }
+
+    [Fact]
+    public void AnUnknownPayloadShapeIsRejectedByTheBinding()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var buffer = new CommandBuffer();
+
+        // The wire decoder and the binding normally agree on the payload type. This pins the binding's own
+        // guard for the case where a caller decodes elsewhere and hands over a mismatched payload.
+        var mismatched = new CryBits.Protocol.Commands.DecodedGameplayCommand(
+            GameplayCommandKind.Move,
+            harness.AliasOf(harness.LocalPlayer).Value,
+            1,
+            new UseItem(harness.AliasOf(harness.LocalPlayer).Value, 1, 0));
+
+        Assert.False(GameplayCommandMessageDecoder.TryBind(
+            mismatched,
+            harness.LocalPlayer,
+            harness.Observer,
+            buffer));
+        Assert.Empty(buffer.Get<MoveCommand>().ToArray());
     }
 
     [Fact]
@@ -269,6 +339,32 @@ public sealed class GameplayDecodeTests
         Assert.True(harness.Observer.Aliases.TryResolve(harness.AliasOf(npc), out EntityHandle resolved));
         Assert.Equal(npc, resolved);
     }
+
+    private static readonly Guid ShopId = Guid.Parse("01010101-1111-1111-1111-111111111111");
+
+    private static uint SequenceOf(object payload) => payload switch
+    {
+        Move move => move.Sequence,
+        Attack attack => attack.Sequence,
+        UseItem useItem => useItem.Sequence,
+        UseHotbar useHotbar => useHotbar.Sequence,
+        Equip equip => equip.Sequence,
+        Unequip unequip => unequip.Sequence,
+        DropItem drop => drop.Sequence,
+        PickupItem pickup => pickup.Sequence,
+        ShopBuy buy => buy.Sequence,
+        ShopSell sell => sell.Sequence,
+        Chat chat => chat.Sequence,
+        Warp warp => warp.Sequence,
+        PartyInvite invite => invite.Sequence,
+        PartyAccept accept => accept.Sequence,
+        PartyLeave leave => leave.Sequence,
+        TradeInvite invite => invite.Sequence,
+        TradeOffer offer => offer.Sequence,
+        TradeConfirm confirm => confirm.Sequence,
+        TradeCancel cancel => cancel.Sequence,
+        _ => 0,
+    };
 
     private static GameplayCommandMessageDecoder Decoder(ReplicationHarness harness) =>
         new(harness.Interest);

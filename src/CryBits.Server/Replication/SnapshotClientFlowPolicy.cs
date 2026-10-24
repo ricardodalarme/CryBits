@@ -12,6 +12,11 @@ namespace CryBits.Server.Replication;
 /// leaves the previous payload in place instead of adding work (ADR-039).
 /// </para>
 /// <para>
+/// The same policy bounds the two ways a client could otherwise force unbounded server work: a repeat
+/// keyframe request (<see cref="KeyframeMinIntervalTicks"/>) and an entity the server cannot encode
+/// (<see cref="QuarantineAfterFailures"/>).
+/// </para>
+/// <para>
 /// The thresholds are data, so a host can tune them without touching the builder. The defaults suit the
 /// fixed 30 Hz tick: eight unacknowledged snapshots is roughly a quarter second of loss.
 /// </para>
@@ -30,6 +35,27 @@ public sealed record SnapshotClientFlowPolicy
     /// <summary>The smallest radius a slow client is suggested, in chunks.</summary>
     public int MinimumRadiusChunks { get; init; } = 1;
 
+    /// <summary>
+    /// The minimum number of ticks between two keyframe responses for one observer; zero disables the
+    /// limit.
+    /// </summary>
+    /// <remarks>
+    /// A keyframe is a full zone snapshot, so answering every repeat request would let a client turn a
+    /// 20-byte control message into unbounded encode and bandwidth work. A refused request is answered
+    /// with <see cref="KeyframeResponseErrorCode.RateLimited"/> rather than ignored.
+    /// </remarks>
+    public int KeyframeMinIntervalTicks { get; init; } = 2;
+
+    /// <summary>
+    /// The number of consecutive encode failures after which one entity alias is quarantined.
+    /// </summary>
+    /// <remarks>
+    /// A quarantined alias is skipped for the rest of the session, so one unencodable entity can never
+    /// stall every snapshot of its observer. Aliases are never reused, so the decision cannot leak onto a
+    /// replacement entity, which receives a fresh alias.
+    /// </remarks>
+    public int QuarantineAfterFailures { get; init; } = 8;
+
     /// <summary>Returns the interest radius to suggest for an observer.</summary>
     /// <param name="radiusChunks">The observer's current radius.</param>
     /// <param name="slowClient">Whether the observer is slow.</param>
@@ -44,6 +70,8 @@ public sealed record SnapshotClientFlowPolicy
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SlowClientBacklogSnapshots);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SlowClientIntervalTicks);
         ArgumentOutOfRangeException.ThrowIfNegative(MinimumRadiusChunks);
+        ArgumentOutOfRangeException.ThrowIfNegative(KeyframeMinIntervalTicks);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(QuarantineAfterFailures);
     }
 }
 
@@ -51,13 +79,29 @@ public sealed record SnapshotClientFlowPolicy
 /// What the builder concluded about an observer's flow for the tick it built.
 /// </summary>
 /// <param name="BacklogSnapshots">The number of built snapshots the client has not acknowledged.</param>
-/// <param name="ReducedBudget">Whether the reduced slow-client budget was applied.</param>
+/// <param name="ReducedBudget">
+/// Whether the reduced slow-client snapshot budget and rate governed this build. It is reported on a
+/// skipped tick too, because it describes the budget the observer is on, not the bytes of one payload.
+/// </param>
 /// <param name="SuggestedSlowClient">Whether the caller should mark the observer slow.</param>
 /// <param name="SuggestedRadiusChunks">The interest radius the caller should apply.</param>
 /// <param name="UnaliasedEntities">Visible entities the alias budget could not alias.</param>
+/// <param name="AliasExhausted">
+/// Whether the observer's lifetime alias budget is spent. Every alias that could not be issued is
+/// skipped and metered; aliases are never reused, so the set cannot recover within the session.
+/// </param>
+/// <param name="SuggestedReconnect">
+/// Whether the host should end the session instead of starving it. Set when the observer's own player has
+/// no alias, because the client could neither see itself nor have its commands resolved, so a fresh
+/// session with a fresh alias budget is the only correct recovery.
+/// </param>
+/// <param name="QuarantinedEntities">Aliases quarantined because the server cannot encode them.</param>
 public readonly record struct SnapshotFlowHint(
     int BacklogSnapshots,
     bool ReducedBudget,
     bool SuggestedSlowClient,
     int SuggestedRadiusChunks,
-    int UnaliasedEntities);
+    int UnaliasedEntities,
+    bool AliasExhausted,
+    bool SuggestedReconnect,
+    int QuarantinedEntities);

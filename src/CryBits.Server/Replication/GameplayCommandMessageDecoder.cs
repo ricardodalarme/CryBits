@@ -84,7 +84,7 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 "The session has no observer in the zone the command names.");
         }
 
-        if (!observer.Aliases.TryGetAlias(frame.Actor, out WireEntityId actor))
+        if (!observer.Aliases.TryGetAlias(frame.Actor, out WireEntityId actorAlias))
         {
             throw new CommandValidationException(
                 CommandRejectionReason.Unauthorized,
@@ -94,7 +94,7 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
         if (!_decoder.TryDecode(
                 frame.MessageId,
                 frame.Payload.Span,
-                actor.Value,
+                actorAlias.Value,
                 frame.Sequence,
                 out DecodedGameplayCommand decoded,
                 out GameplayCommandDecodeError error))
@@ -102,18 +102,36 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
             throw new CommandValidationException(ToReason(error.Code), error.Detail);
         }
 
-        return Append(decoded, observer, frame.Actor, destination)
+        return TryBind(decoded, frame.Actor, observer, destination)
             ? CommandDecodeStatus.Decoded
             : CommandDecodeStatus.MalformedPayload;
     }
 
-    /// <summary>Maps one decoded payload onto the typed command contract and appends it.</summary>
-    private static bool Append(
+    /// <summary>
+    /// Maps one decoded payload onto the typed command contract and appends it.
+    /// </summary>
+    /// <param name="decoded">The generated command the wire decoder accepted.</param>
+    /// <param name="actor">The zone-local handle of the session's acting entity.</param>
+    /// <param name="observer">The observer whose alias table resolves target aliases.</param>
+    /// <param name="destination">The buffer the typed command is appended to.</param>
+    /// <returns>
+    /// <see langword="false"/> when the payload type does not match the decoded kind, which is the one
+    /// failure the wire decoder cannot produce and this adapter must therefore still define. The caller
+    /// reports it as <see cref="CommandDecodeStatus.MalformedPayload"/>.
+    /// </returns>
+    /// <exception cref="CommandValidationException">A target alias does not resolve, or a contract guard rejects a value.</exception>
+    /// <remarks>
+    /// Exposed so a host that decodes a command through another route binds it with exactly the same
+    /// mapping instead of duplicating the switch.
+    /// </remarks>
+    public static bool TryBind(
         in DecodedGameplayCommand decoded,
-        ObserverInterest observer,
         EntityHandle actor,
+        ObserverInterest observer,
         CommandBuffer destination)
     {
+        ArgumentNullException.ThrowIfNull(observer);
+        ArgumentNullException.ThrowIfNull(destination);
 
         switch (decoded.Kind)
         {

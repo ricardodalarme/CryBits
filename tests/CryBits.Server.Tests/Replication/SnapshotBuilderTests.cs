@@ -12,6 +12,7 @@ namespace CryBits.Server.Tests.Replication;
 /// Covers the per-observer snapshot builder: spawns, updates, despawns, keyframes, determinism, and the
 /// invariant that encoding never mutates the observer's interest state.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class SnapshotBuilderTests
 {
     [Fact]
@@ -348,6 +349,165 @@ public sealed class SnapshotBuilderTests
 
         Assert.Equal(0, second.SpawnCount);
         Assert.Equal(0, second.DeferredCount);
+    }
+
+
+    [Fact]
+    public void AKeyframeIsByteDeterministicWithExplicitKeys()
+    {
+        static SnapshotBuildResult Run()
+        {
+            var harness = new ReplicationHarness(
+                localPlayerKey: new EntityKey(Guid.Parse("03030303-0303-0303-0303-030303030303")));
+            _ = ReplicationTestKit.NewNpc(
+                harness.Zone,
+                11,
+                10,
+                key: new EntityKey(Guid.Parse("04040404-0404-0404-0404-040404040404")));
+            _ = ReplicationTestKit.NewGroundItem(
+                harness.Zone,
+                12,
+                10,
+                new EntityKey(Guid.Parse("05050505-0505-0505-0505-050505050505")));
+
+            SnapshotBuildResult first = harness.Tick();
+            Assert.Equal(SnapshotBuildStatus.Keyframe, first.Status);
+            return first;
+        }
+
+        SnapshotBuildResult left = Run();
+        SnapshotBuildResult right = Run();
+
+        Assert.Equal(left.Payload.ToArray(), right.Payload.ToArray());
+        Assert.Equal(left.SnapshotSequence, right.SnapshotSequence);
+        Assert.Equal(left.SpawnCount, right.SpawnCount);
+    }
+
+    [Fact]
+    public void AnEffectSpawnCarriesPositionAndAppearanceOnly()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle effect = ReplicationTestKit.NewEffect(harness.Zone, 11, 10);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(harness.Tick());
+
+        EntitySpawnSnapshot spawn = decoded.Spawns
+            .Single(record => record.Key == harness.Zone.World.Entities.Key(effect));
+        Assert.Equal(EntityKind.Effect, spawn.Kind);
+        Assert.Equal(
+            new[] { SnapshotComponentId.Position, SnapshotComponentId.Appearance },
+            EntryIds(spawn.Components.Span));
+    }
+
+    [Fact]
+    public void AnOwnerUpdateCarriesThePrivateSheetAndAnotherPlayersDoesNot()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 11, 10, "Other");
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        SnapshotBuildResult second = harness.Tick(zone =>
+        {
+            ReplicationTestKit.SetInventorySlot(zone, harness.LocalPlayer, 1, 4);
+            ReplicationTestKit.SetInventorySlot(zone, other, 1, 9);
+        });
+
+        EntityUpdateSnapshot update = Assert.Single(ReplicationHarness.Decode(second).Updates);
+        Assert.Equal(harness.AliasOf(harness.LocalPlayer), update.Id);
+        Assert.Equal(
+            new[] { SnapshotComponentId.Inventory },
+            EntryIds(update.Components.Span));
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventory(
+            FindEntry(update.Components.Span, SnapshotComponentId.Inventory),
+            out InventoryState inventory));
+        Assert.Equal(4, inventory.GetSlot(1).Amount);
+    }
+
+    [Fact]
+    public void AnUnencodableEntityIsQuarantinedInsteadOfStallingTheObserver()
+    {
+        var harness = new ReplicationHarness(
+            flowPolicy: new SnapshotClientFlowPolicy { QuarantineAfterFailures = 2 });
+        EntityHandle broken = harness.Zone.World.Create(EntityKey.New());
+        _ = harness.Zone.World.Add(broken, ReplicationTestKit.Place(11, 10));
+        _ = harness.Zone.World.Add(broken, new NpcState(ReplicationTestKit.NpcId, EntityHandle.None, 0, 0));
+        ReplicationTestKit.Index(harness.Zone, broken);
+
+        SnapshotBuildResult first = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Invariant, first.Status);
+        Assert.Equal(SnapshotErrorCode.SpawnMissingRequiredComponent, first.Error.Code);
+
+        // The second consecutive failure reaches the threshold, so the alias is quarantined and the same
+        // build succeeds without it.
+        SnapshotBuildResult second = harness.Tick();
+        Assert.Equal(SnapshotBuildStatus.Keyframe, second.Status);
+        Assert.Equal(1, second.Flow.QuarantinedEntities);
+
+        SnapshotBuildResult third = harness.Tick();
+        Assert.Equal(SnapshotBuildStatus.Keyframe, third.Status);
+        Assert.True(third.SpawnCount >= 1);
+        Assert.Equal(1, third.Flow.QuarantinedEntities);
+        Assert.True(harness.Builder.TryGetLedger(harness.Session, out var ledger));
+        Assert.Equal(1, ledger.QuarantinedCount);
+        Assert.True(ledger.IsQuarantined(harness.AliasOf(broken)));
+    }
+
+    [Fact]
+    public void PendingSpawnsAreReportedOnlyOnceTheSpawnIsEncoded()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        Assert.Contains(npc, harness.Observer.PendingSpawns.ToArray());
+
+        _ = harness.Tick();
+
+        Assert.Empty(harness.Observer.PendingSpawns.ToArray());
+        Assert.True(harness.Observer.IsVisible(npc));
+    }
+
+    [Fact]
+    public void ADeferredSpawnStaysPending()
+    {
+        var harness = new ReplicationHarness(
+            radiusChunks: 2,
+            budget: new SnapshotBandwidthPolicy(1, 1));
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(1, result.DeferredCount);
+        Assert.Contains(npc, harness.Observer.PendingSpawns.ToArray());
+    }
+
+    [Fact]
+    public void AFailedEncodeDoesNotReportTheSpawn()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        var builder = new SnapshotBuilder(
+            harness.Zone,
+            codecOptions: new SnapshotCodecOptions(
+                64,
+                SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
+                SnapshotCodecOptions.MaxComponentsPerEntityDefault,
+                SnapshotSpawnPolicy.Default));
+
+        SnapshotBuildResult result = builder.Build(harness.Observer);
+
+        Assert.Equal(SnapshotBuildStatus.Invariant, result.Status);
+        Assert.Equal(SnapshotErrorCode.OversizeSnapshot, result.Error.Code);
+
+        // The spawns were collected but the payload was never written, so the interest queue must still
+        // hold them: a failed encode reports nothing.
+        Assert.Contains(npc, harness.Observer.PendingSpawns.ToArray());
+        Assert.Contains(harness.LocalPlayer, harness.Observer.PendingSpawns.ToArray());
+        Assert.False(builder.TryGetLedger(harness.Session, out var ledger) && ledger.Backlog > 0);
     }
 
     [Fact]

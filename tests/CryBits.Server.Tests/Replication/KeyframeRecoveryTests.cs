@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
@@ -9,6 +10,7 @@ namespace CryBits.Server.Tests.Replication;
 /// <summary>
 /// Covers baseline recovery: journal gaps, missing baselines, aborted ticks, and keyframe requests.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class KeyframeRecoveryTests
 {
     [Fact]
@@ -164,6 +166,104 @@ public sealed class KeyframeRecoveryTests
         SnapshotBuildResult result = harness.Builder.Build(harness.Observer);
 
         Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+    }
+
+    [Fact]
+    public void ARepeatKeyframeRequestInsideTheIntervalIsCoalesced()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
+
+        KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        KeyframeResponseResult second = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+
+        Assert.True(first.Success);
+        Assert.False(second.Success);
+        Assert.Equal(KeyframeResponseErrorCode.RateLimited, second.ErrorCode);
+    }
+
+    [Fact]
+    public void AKeyframeRequestIsAnsweredAgainAfterTheInterval()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
+
+        KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        Assert.True(first.Success);
+
+        for (var tick = 0; tick < harness.Builder.FlowPolicy.KeyframeMinIntervalTicks; tick++)
+        {
+            harness.Advance();
+        }
+
+        harness.Sync();
+        KeyframeResponseResult second = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        Assert.True(second.Success);
+        Assert.True(second.SnapshotSequence > first.SnapshotSequence);
+    }
+
+    [Fact]
+    public void AnInvariantKeyframeIsNotRecordedAndStaysOnTheKeyframePath()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        EntityHandle broken = harness.Zone.World.Create(CryBits.Core.Ids.EntityKey.New());
+        _ = harness.Zone.World.Add(broken, ReplicationTestKit.Place(11, 10));
+        _ = harness.Zone.World.Add(
+            broken,
+            new CryBits.Simulation.Contracts.Components.NpcState(
+                ReplicationTestKit.NpcId,
+                CryBits.Core.Ids.EntityHandle.None,
+                0,
+                0));
+        ReplicationTestKit.Index(harness.Zone, broken);
+        harness.Sync();
+        byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
+
+        KeyframeResponseResult response = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+
+        Assert.False(response.Success);
+        Assert.Equal(KeyframeResponseErrorCode.Invariant, response.ErrorCode);
+
+        Assert.True(harness.Builder.TryGetLedger(harness.Session, out var ledger));
+        Assert.Equal(0, ledger.Backlog);
+        Assert.False(ledger.HasBaseline);
+
+        // The failed response must not have advanced the baseline, so the next build still keyframes
+        // instead of sending a delta the client cannot apply.
+        harness.Zone.BeginTick(new CryBits.Core.Time.Tick(harness.Zone.Tick.Value + 1), harness.Content);
+        ReplicationTestKit.Despawn(harness.Zone, broken);
+        harness.Zone.EndTick();
+        harness.Sync();
+        Assert.Equal(0, ledger.Backlog);
+
+        SnapshotBuildResult next = harness.Builder.Build(harness.Observer);
+        Assert.Equal(SnapshotBuildStatus.Keyframe, next.Status);
+    }
+
+    [Fact]
+    public void AnOversizeKeyframeIsNotRecorded()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        var builder = new SnapshotBuilder(harness.Zone, maxKeyframeResponseBytes: 128);
+        byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
+
+        KeyframeResponseResult response = builder.BuildKeyframeResponse(harness.Observer, request);
+
+        Assert.False(response.Success);
+        Assert.Equal(KeyframeResponseErrorCode.OversizeKeyframe, response.ErrorCode);
+        Assert.True(builder.TryGetLedger(harness.Session, out var ledger));
+        Assert.Equal(0, ledger.Backlog);
+        Assert.False(ledger.HasBaseline);
+
+        // The refused response released no baseline, so the observer is still on the keyframe path.
+        SnapshotBuildResult next = builder.Build(harness.Observer);
+        Assert.Equal(SnapshotBuildStatus.Keyframe, next.Status);
+        Assert.True(next.Payload.Length > 128);
     }
 
     private static byte[] EncodeKeyframeRequest(CryBits.Core.Ids.ZoneId zone, uint lastSequence)

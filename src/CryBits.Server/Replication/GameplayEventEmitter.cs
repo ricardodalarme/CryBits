@@ -32,6 +32,15 @@ namespace CryBits.Server.Replication;
 /// <see cref="SkippedEventCount"/> so the replication metrics can see it.
 /// </para>
 /// <para>
+/// <b>Chat outside the area of interest.</b> The generated <c>ChatMessage</c> carries a session alias, a
+/// channel, the text, and the tick; it carries no display name and no durable key. A global or trade line
+/// from a sender the observer cannot see therefore has no alias to put on the wire and is skipped, and
+/// <see cref="SkippedEventCount"/> records it. This is a deliberate, pinned limitation: cross-AOI chat
+/// needs the sender's display name (or <c>EntityKey</c>) in the payload, which is a W5-H schema decision,
+/// with W7-D deciding which observers receive the line. Until then W7-D routes chat only among observers
+/// that can resolve the sender.
+/// </para>
+/// <para>
 /// Emission is per observer. A broadcast (a local chat line, a party change) is the caller's fan-out over
 /// the observers that should receive it; this type never reaches into a session manager.
 /// </para>

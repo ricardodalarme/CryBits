@@ -81,6 +81,9 @@ public enum KeyframeResponseErrorCode : byte
 
     /// <summary>The observer's zone state cannot be encoded without breaking the wire contract.</summary>
     Invariant = 4,
+
+    /// <summary>A keyframe response was built for this observer within the coalescing interval.</summary>
+    RateLimited = 5,
 }
 
 /// <summary>

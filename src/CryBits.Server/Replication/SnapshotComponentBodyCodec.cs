@@ -282,8 +282,11 @@ public static class SnapshotComponentBodyCodec
     {
         ArgumentNullException.ThrowIfNull(writer);
 
-        ReadOnlySpan<byte> name = value.Name.AsSpan();
-        int total = checked(PlayerProfileHeaderSize + name.Length);
+        // Copy the inline string out of the property result first. `value.Name` returns a temporary, and
+        // a span over that temporary does not survive the statement in which it is taken.
+        FixedString64 name = value.Name;
+        ReadOnlySpan<byte> nameBytes = name.AsSpan();
+        int total = checked(PlayerProfileHeaderSize + nameBytes.Length);
         Span<byte> body = writer.GetSpan(total);
 
         if (!value.Class.Value.TryWriteBytes(body.Slice(0, GuidSize)))
@@ -292,8 +295,8 @@ public static class SnapshotComponentBodyCodec
         }
 
         body[GuidSize] = value.AccessLevel;
-        body[GuidSize + 1] = checked((byte)name.Length);
-        name.CopyTo(body.Slice(PlayerProfileHeaderSize));
+        body[GuidSize + 1] = checked((byte)nameBytes.Length);
+        nameBytes.CopyTo(body.Slice(PlayerProfileHeaderSize));
         writer.Advance(total);
     }
 
@@ -428,13 +431,15 @@ public static class SnapshotComponentBodyCodec
     public static bool TryReadInventory(ReadOnlySpan<byte> body, out InventoryState value)
     {
         value = InventoryState.Empty;
-        if (!TryReadSlots(body, out ItemStack[] slots))
+        if (!TryReadSlots(body, out ItemStack[] slots) || slots.Length != InventoryState.Capacity)
         {
+            // The server always writes the full fixed-width body, so a short or padded slot count is a
+            // malformed body, not a valid smaller inventory.
             return false;
         }
 
         var result = InventoryState.Empty;
-        for (var index = 0; index < slots.Length && index < InventoryState.Capacity; index++)
+        for (var index = 0; index < slots.Length; index++)
         {
             result = result.WithSlot(index, slots[index]);
         }

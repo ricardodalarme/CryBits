@@ -22,6 +22,7 @@ namespace CryBits.Server.Tests.Replication;
 /// <see cref="ReplicaComponentBodyReader"/> so a layout drift fails here instead of desynchronizing a
 /// connected client.
 /// </remarks>
+[Collection(ReplicationCollection.Name)]
 public sealed class ComponentBodyCodecTests
 {
     private static readonly AssetId Sprite = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
@@ -241,6 +242,46 @@ public sealed class ComponentBodyCodecTests
         Assert.False(SnapshotComponentBodyCodec.TryReadPlayerProfile([0x01], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadNpcState([0x01], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadGroundItem([0x01], out _));
+    }
+
+    [Fact]
+    public void Inventory_RejectsAtruncatedOrPaddedSlotCount()
+    {
+        // One slot entry is internally consistent but is not the fixed-width body the server writes.
+        var shortBody = new byte[2 + 21];
+        BinaryPrimitives.WriteUInt16LittleEndian(shortBody, 1);
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventory(shortBody, out _));
+
+        // A body that declares fewer slots than it carries bytes is truncated, not valid.
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventory(
+            new byte[2 + (2 * 21)],
+            out _));
+
+        InventoryState full = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 1));
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventory(
+            Write(w => SnapshotComponentBodyCodec.WriteInventory(w, full)),
+            out InventoryState decoded));
+        Assert.Equal(full, decoded);
+    }
+
+    [Fact]
+    public void PlayerProfile_RoundTripsAFullLengthName()
+    {
+        // The name span is copied out of an inline property result before it is used; a full-length name
+        // is the case that would expose a span over a temporary.
+        string name = new string('N', FixedString64.Capacity);
+        var profile = new PlayerProfile(
+            FixedString64.From(name),
+            new ContentId<ClassDefinition>(Guid.Parse("99999999-9999-9999-9999-999999999999")),
+            2);
+
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WritePlayerProfile(w, profile));
+
+        Assert.Equal(SnapshotComponentBodyCodec.PlayerProfileHeaderSize + FixedString64.Capacity, body.Length);
+        Assert.Equal(FixedString64.Capacity, body[16 + 1]);
+        Assert.True(SnapshotComponentBodyCodec.TryReadPlayerProfile(body, out PlayerProfile decoded));
+        Assert.Equal(name, decoded.Name.ToString());
+        Assert.Equal(2, decoded.AccessLevel);
     }
 
     [Fact]

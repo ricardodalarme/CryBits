@@ -77,9 +77,13 @@ public sealed class SnapshotSender
     {
         if (!result.Success)
         {
-            ProtocolErrorCode code = result.ErrorCode == KeyframeResponseErrorCode.ZoneMismatch
-                ? ProtocolErrorCode.InvalidState
-                : ProtocolErrorCode.BadFrame;
+            ProtocolErrorCode code = result.ErrorCode switch
+            {
+                KeyframeResponseErrorCode.ZoneMismatch => ProtocolErrorCode.InvalidState,
+                KeyframeResponseErrorCode.RateLimited => ProtocolErrorCode.RateLimited,
+                KeyframeResponseErrorCode.OversizeKeyframe => ProtocolErrorCode.BadFrame,
+                _ => ProtocolErrorCode.BadFrame,
+            };
 
             return _frames.SendProtocolErrorAsync(code, result.Detail, cancellationToken);
         }

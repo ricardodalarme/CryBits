@@ -169,6 +169,16 @@ internal static class ReplicationTestKit
         return handle;
     }
 
+    /// <summary>Creates a pure visual effect entity and indexes it in the zone.</summary>
+    internal static EntityHandle NewEffect(ZoneState zone, int x, int y, EntityKey? key = null)
+    {
+        EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
+        _ = zone.World.Add(handle, Place(x, y));
+        _ = zone.World.Add(handle, new Appearance(new AssetId(Guid.Parse("99999999-9999-9999-9999-999999999999")), 0, 0, 0, 0));
+        Index(zone, handle);
+        return handle;
+    }
+
     /// <summary>Creates an NPC entity and indexes it in the zone.</summary>
     internal static EntityHandle NewNpc(
         ZoneState zone,
@@ -218,6 +228,13 @@ internal static class ReplicationTestKit
         _ = zone.World.Destroy(handle);
     }
 
+    /// <summary>Sets the stack in one inventory slot of an entity.</summary>
+    internal static void SetInventorySlot(ZoneState zone, EntityHandle handle, int index, int amount)
+    {
+        using var writer = zone.World.Write<InventoryState>(handle);
+        writer.Value = writer.Value.WithSlot(index, new ItemStack(ItemId, amount));
+    }
+
     /// <summary>Sets the current vitals of an entity.</summary>
     internal static void SetVitals(ZoneState zone, EntityHandle handle, int hp)
     {
@@ -246,12 +263,18 @@ internal sealed class ReplicationHarness
     /// <param name="sessionSeed">The session identity seed.</param>
     /// <param name="content">The pinned content; the shared test catalog when omitted.</param>
     /// <param name="budget">The snapshot bandwidth budget; the policy default when omitted.</param>
+    /// <param name="localPlayerKey">The durable key of the observer's player; random when omitted.</param>
+    /// <param name="aliasCapacity">The observer's lifetime alias budget.</param>
+    /// <param name="flowPolicy">The client-flow policy; the default when omitted.</param>
     public ReplicationHarness(
         int radiusChunks = 2,
         int journalCapacity = ReplicationJournal.DefaultCapacity,
         byte sessionSeed = 1,
         ContentSnapshot? content = null,
-        SnapshotBandwidthPolicy? budget = null)
+        SnapshotBandwidthPolicy? budget = null,
+        EntityKey? localPlayerKey = null,
+        int aliasCapacity = InterestManager.DefaultAliasCapacity,
+        SnapshotClientFlowPolicy? flowPolicy = null)
     {
         Zone = ReplicationTestKit.NewZone(content, journalCapacity);
         Content = content ?? ReplicationTestKit.NewContent();
@@ -262,14 +285,15 @@ internal sealed class ReplicationHarness
         State = new ObserverState();
         State.EnterZone(Zone.Id);
 
-        LocalPlayer = ReplicationTestKit.NewPlayer(Zone, 10, 10, "Observer");
+        LocalPlayer = ReplicationTestKit.NewPlayer(Zone, 10, 10, "Observer", localPlayerKey);
         Observer = Interest.RegisterObserver(
             Session,
             Zone.Id,
             LocalPlayer,
-            Zone.World.Read<Position>(LocalPlayer));
+            Zone.World.Read<Position>(LocalPlayer),
+            aliasCapacity);
 
-        Builder = new SnapshotBuilder(Zone);
+        Builder = new SnapshotBuilder(Zone, flowPolicy: flowPolicy);
     }
 
     /// <summary>The zone under test.</summary>

@@ -9,6 +9,7 @@ namespace CryBits.Server.Tests.Replication;
 /// Covers the bandwidth policy: priority ordering, deferral, the slow-client budget, and the guarantee
 /// that the builder never waits for a client.
 /// </summary>
+[Collection(ReplicationCollection.Name)]
 public sealed class SnapshotBandwidthTests
 {
     [Fact]
@@ -245,6 +246,123 @@ public sealed class SnapshotBandwidthTests
             SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
             | SnapshotComponentId.Mask(SnapshotComponentId.Position);
         Assert.Equal(expected, update.ComponentMask);
+    }
+
+    [Fact]
+    public void ABackloggedClientUsesTheReducedBudgetEvenWithoutTheSlowFlag()
+    {
+        var harness = new ReplicationHarness(
+            radiusChunks: 2,
+            budget: new SnapshotBandwidthPolicy(24 * 1024, 200));
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 14, 10);
+
+        harness.Interest.SetSlowClient(harness.Session, false);
+
+        SnapshotBuildResult latest = harness.Tick();
+        for (var tick = 0; tick < 40 && !latest.Flow.SuggestedSlowClient; tick++)
+        {
+            latest = harness.Tick();
+        }
+
+        // The observer was never flagged slow; the backlog alone puts it on the reduced budget, and the
+        // hint must say so.
+        Assert.False(harness.Observer.IsSlowClient);
+        Assert.True(latest.Flow.SuggestedSlowClient);
+        Assert.True(latest.Flow.ReducedBudget);
+
+        // The reduced 200-byte budget cannot fit the NPCs next to the always-sent local player, so they
+        // are deferred even though a healthy budget would carry them.
+        Assert.True(latest.DeferredCount >= 1);
+    }
+
+    [Fact]
+    public void ASkippedTickReportsTheReducedBudgetAndCoalesces()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        harness.Interest.SetSlowClient(harness.Session, true);
+
+        var statuses = new List<SnapshotBuildStatus>();
+        var hints = new List<SnapshotFlowHint>();
+        for (var tick = 0; tick < 6; tick++)
+        {
+            SnapshotBuildResult result = harness.Tick();
+            statuses.Add(result.Status);
+            hints.Add(result.Flow);
+        }
+
+        SnapshotBuildStatus[] skipped = [.. statuses.Where(status => status == SnapshotBuildStatus.Skipped)];
+        Assert.NotEmpty(skipped);
+        Assert.All(hints, hint => Assert.True(hint.ReducedBudget));
+        Assert.All(hints, hint => Assert.True(hint.SuggestedSlowClient));
+    }
+
+    [Fact]
+    public void AKeyframeIsNeverSkippedOnASlowClientTick()
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+
+        // Land on a tick the slow-client interval would skip.
+        while (harness.NextTick % harness.Builder.FlowPolicy.SlowClientIntervalTicks == 0)
+        {
+            harness.Advance();
+        }
+
+        harness.Interest.SetSlowClient(harness.Session, true);
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+        Assert.True(result.SpawnCount >= 1);
+    }
+
+    [Fact]
+    public void APartyMemberOutranksACloserNonPartyEntity()
+    {
+        var harness = new ReplicationHarness(
+            radiusChunks: 2,
+            budget: new SnapshotBandwidthPolicy(1400, 1400));
+        EntityHandle partyMember = ReplicationTestKit.NewPlayer(harness.Zone, 40, 40, "Ally");
+        EntityHandle closerStringer = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        harness.Interest.SetParty(harness.Session, [harness.Zone.World.Entities.Key(partyMember)]);
+        harness.Query();
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.True(result.DeferredCount >= 1);
+        EntityKey[] keys = [.. ReplicationHarness.Decode(result).Spawns.Select(spawn => spawn.Key)];
+        Assert.Contains(harness.Zone.World.Entities.Key(partyMember), keys);
+        Assert.DoesNotContain(harness.Zone.World.Entities.Key(closerStringer), keys);
+    }
+
+    [Fact]
+    public void ALocalPlayerUpdateIsNeverDeferred()
+    {
+        var harness = new ReplicationHarness(
+            radiusChunks: 2,
+            budget: new SnapshotBandwidthPolicy(24 * 1024, 24 * 1024));
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 12, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        harness.Interest.SetPolicy(
+            harness.Session,
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(1, 1)));
+        SnapshotBuildResult second = harness.Tick(zone =>
+        {
+            ReplicationTestKit.SetVitals(zone, harness.LocalPlayer, 11);
+            ReplicationTestKit.SetVitals(zone, npc, 1);
+        });
+
+        Assert.Equal(1, second.UpdateCount);
+        Assert.Equal(1, second.DeferredCount);
+        EntityUpdateSnapshot update = ReplicationHarness.Decode(second).Updates.Single();
+        Assert.Equal(harness.AliasOf(harness.LocalPlayer), update.Id);
     }
 
     [Fact]
