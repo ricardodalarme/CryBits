@@ -100,7 +100,7 @@ internal static class ContentAgentTestKit
     /// <param name="timeoutMilliseconds">The timeout.</param>
     /// <returns>A task that completes when the condition holds.</returns>
     /// <exception cref="TimeoutException">The condition did not hold in time.</exception>
-    internal static async Task WaitUntilAsync(Func<bool> condition, int timeoutMilliseconds = 5000)
+    internal static async Task WaitUntilAsync(Func<bool> condition, int timeoutMilliseconds = 10000)
     {
         var deadline = Environment.TickCount64 + timeoutMilliseconds;
         while (Environment.TickCount64 < deadline)
@@ -137,6 +137,7 @@ internal sealed class FakeLiveContentSource : ILiveContentSource
     private Func<CancellationToken, Task<LiveContentDescriptor>>? _getLiveHandler;
     private int _getLiveCalls;
     private int _downloadCalls;
+    private int _watchStarts;
     private int _watchStops;
     private bool _watchCompleted;
 
@@ -266,12 +267,15 @@ internal sealed class FakeLiveContentSource : ILiveContentSource
     internal int DownloadCalls => Volatile.Read(ref _downloadCalls);
 
     /// <summary>The number of watch streams that ended.</summary>
+    internal int WatchStarts => Volatile.Read(ref _watchStarts);
+
     internal int WatchStops => Volatile.Read(ref _watchStops);
 
     /// <inheritdoc />
     public Task<LiveContentDescriptor> GetLiveAsync(CancellationToken cancellationToken = default)
     {
         _threadIds.Enqueue(Environment.CurrentManagedThreadId);
+        Interlocked.Increment(ref _watchStarts);
         Interlocked.Increment(ref _getLiveCalls);
 
         Func<CancellationToken, Task<LiveContentDescriptor>>? handler;

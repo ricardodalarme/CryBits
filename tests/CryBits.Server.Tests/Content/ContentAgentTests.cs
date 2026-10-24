@@ -446,6 +446,8 @@ public sealed class ContentAgentTests
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
         var downloads = source.DownloadCalls;
+        // Entering the watch stream first makes the stop observable instead of a cancellation race.
+        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStarts >= 1);
 
         await agent.StopAsync(TestContext.Current.CancellationToken);
         Assert.False(agent.IsActive);

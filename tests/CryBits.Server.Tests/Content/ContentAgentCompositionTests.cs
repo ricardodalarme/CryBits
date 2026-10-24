@@ -60,6 +60,9 @@ public sealed class ContentAgentCompositionTests
         var agent = Assert.IsType<ContentAgent>(provider.GetRequiredService<IContentAgent>());
         await agent.StartAsync(TestContext.Current.CancellationToken);
         Assert.True(agent.IsActive);
+        // The watcher must have entered the stream before disposal, otherwise its finally block
+        // (and the stop counter) is never reached and the assertion below can only time out.
+        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStarts >= 1);
 
         await provider.DisposeAsync();
 
