@@ -1,0 +1,342 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using CryBits.Client.Runtime.Replication;
+using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Protocol.Snapshots;
+using CryBits.Presentation.Views;
+using CryBits.Server.Replication;
+using CryBits.Simulation.Contracts.Components;
+using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Server.Tests.Replication;
+
+/// <summary>
+/// Pins the server component bodies: golden bytes, round-trips, and parity with the client projection.
+/// </summary>
+/// <remarks>
+/// The golden vectors are the wire contract. One of them is byte-for-byte equal to the vector the client
+/// test suite pins for <c>Movement</c>, and the parity tests read the real
+/// <see cref="ReplicaComponentBodyReader"/> so a layout drift fails here instead of desynchronizing a
+/// connected client.
+/// </remarks>
+public sealed class ComponentBodyCodecTests
+{
+    private static readonly AssetId Sprite = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
+    [Fact]
+    public void Position_GoldenBytes()
+    {
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WritePosition(w, ReplicationTestKit.Place(3, 4)));
+
+        Assert.Equal(17, body.Length);
+        Assert.Equal(3, BinaryPrimitives.ReadInt32LittleEndian(body));
+        Assert.Equal(4, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(4)));
+        Assert.Equal(WorldPosition.FromTile(new TilePosition(3, 4)).X, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(8)));
+        Assert.Equal(WorldPosition.FromTile(new TilePosition(3, 4)).Y, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(12)));
+        Assert.Equal((byte)Direction.Down, body[16]);
+    }
+
+    [Fact]
+    public void Movement_GoldenBytes_MatchTheClientVector()
+    {
+        // The client suite pins the same eleven bytes for protocol id 2: i32 targetX, i32 targetY,
+        // u8 direction, u8 pace, u8 moving.
+        var movement = new Movement(new WorldPosition(1536, 512), default, Direction.Right, MovementMode.Run, 64, true);
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteMovement(w, movement));
+
+        byte[] expected =
+        [
+            0x00, 0x06, 0x00, 0x00,
+            0x00, 0x02, 0x00, 0x00,
+            0x02,
+            0x01,
+            0x01,
+        ];
+
+        Assert.Equal(expected, body);
+    }
+
+    [Fact]
+    public void Vitals_GoldenBytes()
+    {
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new Vitals(100, 50, 120, 60)));
+
+        Assert.Equal(16, body.Length);
+        Assert.Equal(100, BinaryPrimitives.ReadInt32LittleEndian(body));
+        Assert.Equal(50, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(4)));
+        Assert.Equal(120, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(8)));
+        Assert.Equal(60, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(12)));
+    }
+
+    [Fact]
+    public void Appearance_GoldenBytes()
+    {
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteAppearance(w, new Appearance(Sprite, 7, 1, 2, 3)));
+
+        Assert.Equal(23, body.Length);
+        Assert.Equal(Sprite.Value.ToByteArray(), body.AsSpan(0, 16).ToArray());
+        Assert.Equal(7, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(16)));
+        Assert.Equal(1, body[20]);
+        Assert.Equal(2, body[21]);
+        Assert.Equal(3, body[22]);
+    }
+
+    [Fact]
+    public void Inventory_IsTheFixedClientLayout()
+    {
+        InventoryState inventory = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5));
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteInventory(w, inventory));
+
+        Assert.Equal(2 + (InventoryState.Capacity * 21), body.Length);
+        Assert.Equal(InventoryState.Capacity, BinaryPrimitives.ReadUInt16LittleEndian(body));
+        Assert.Equal(1, body[2]);
+        Assert.Equal(ReplicationTestKit.ItemId.Value.ToByteArray(), body.AsSpan(3, 16).ToArray());
+        Assert.Equal(5, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(19)));
+        Assert.Equal(0, body[2 + 21]);
+    }
+
+    [Fact]
+    public void EveryComponent_RoundTripsThroughItsBody()
+    {
+        Assert.True(SnapshotComponentBodyCodec.TryReadPosition(
+            Write(w => SnapshotComponentBodyCodec.WritePosition(w, ReplicationTestKit.Place(9, 11))),
+            out Position position));
+        Assert.Equal(new TilePosition(9, 11), position.Tile);
+        Assert.Equal(Direction.Down, position.Facing);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadMovement(
+            Write(w => SnapshotComponentBodyCodec.WriteMovement(
+                w,
+                new Movement(new WorldPosition(100, 200), new TilePosition(1, 2), Direction.Left, MovementMode.Run, 64, true))),
+            out Movement movement));
+        Assert.Equal(new WorldPosition(100, 200), movement.Target);
+        Assert.Equal(Direction.Left, movement.Direction);
+        Assert.Equal(MovementMode.Run, movement.Mode);
+        Assert.True(movement.Moving);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
+            Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new Vitals(1, 2, 3, 4))),
+            out Vitals vitals));
+        Assert.Equal(new Vitals(1, 2, 3, 4), vitals);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+            Write(w => SnapshotComponentBodyCodec.WriteAppearance(w, new Appearance(Sprite, 7, 1, 2, 3))),
+            out Appearance appearance));
+        Assert.Equal(new Appearance(Sprite, 7, 1, 2, 3), appearance);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadPlayerProfile(
+            Write(w => SnapshotComponentBodyCodec.WritePlayerProfile(
+                w,
+                new PlayerProfile(FixedString64.From("Aria"), new ContentId<ClassDefinition>(Guid.Parse("99999999-9999-9999-9999-999999999999")), 3))),
+            out PlayerProfile profile));
+        Assert.Equal("Aria", profile.Name.ToString());
+        Assert.Equal(3, profile.AccessLevel);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadNpcState(
+            Write(w => SnapshotComponentBodyCodec.WriteNpcState(
+                w,
+                new NpcState(ReplicationTestKit.NpcId, new EntityHandle(42, 1), 2, 99))),
+            out NpcState npc));
+        Assert.Equal(ReplicationTestKit.NpcId, npc.Definition);
+        Assert.Equal(2, npc.SpawnIndex);
+        Assert.Equal(99, npc.RespawnTick);
+        Assert.False(npc.HasTarget);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadGroundItem(
+            Write(w => SnapshotComponentBodyCodec.WriteGroundItem(
+                w,
+                new GroundItem(ReplicationTestKit.ItemId, 4, 1234))),
+            out GroundItem groundItem));
+        Assert.Equal(new GroundItem(ReplicationTestKit.ItemId, 4, 1234), groundItem);
+
+        InventoryState inventory = InventoryState.Empty
+            .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
+            .WithSlot(29, new ItemStack(ReplicationTestKit.ItemId, 6));
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventory(
+            Write(w => SnapshotComponentBodyCodec.WriteInventory(w, inventory)),
+            out InventoryState decodedInventory));
+        Assert.Equal(inventory, decodedInventory);
+
+        EquipmentState equipment = EquipmentState.Empty.With((EquipmentSlot)2, new ItemStack(ReplicationTestKit.ItemId, 1));
+        Assert.True(SnapshotComponentBodyCodec.TryReadEquipment(
+            Write(w => SnapshotComponentBodyCodec.WriteEquipment(w, equipment)),
+            out EquipmentState decodedEquipment));
+        Assert.Equal(equipment, decodedEquipment);
+
+        HotbarState hotbar = HotbarState.Empty.With(3, new HotbarSlot(ReplicationTestKit.ItemId, SlotType.Equipment));
+        Assert.True(SnapshotComponentBodyCodec.TryReadHotbar(
+            Write(w => SnapshotComponentBodyCodec.WriteHotbar(w, hotbar)),
+            out HotbarState decodedHotbar));
+        Assert.Equal(hotbar, decodedHotbar);
+
+        var progression = new Progression(900, 7, 2, 1, 2, 3, 4, 5);
+        Assert.True(SnapshotComponentBodyCodec.TryReadProgression(
+            Write(w => SnapshotComponentBodyCodec.WriteProgression(w, progression)),
+            out Progression decodedProgression));
+        Assert.Equal(progression, decodedProgression);
+
+        var combat = new Combat(new EntityHandle(7, 1), 400, 12);
+        Assert.True(SnapshotComponentBodyCodec.TryReadCombat(
+            Write(w => SnapshotComponentBodyCodec.WriteCombat(w, combat)),
+            out Combat decodedCombat));
+        Assert.Equal(400, decodedCombat.LastAttackTick);
+        Assert.Equal(12, decodedCombat.CooldownTicks);
+
+        var aggro = new Aggro(new EntityHandle(7, 1), 25, 500);
+        Assert.True(SnapshotComponentBodyCodec.TryReadAggro(
+            Write(w => SnapshotComponentBodyCodec.WriteAggro(w, aggro)),
+            out Aggro decodedAggro));
+        Assert.Equal(25, decodedAggro.Threat);
+        Assert.Equal(500, decodedAggro.LastUpdatedTick);
+
+        PathFollow path = PathFollow.Empty.WithPath([Direction.Up, Direction.Right, Direction.Down]);
+        Assert.True(SnapshotComponentBodyCodec.TryReadPathFollow(
+            Write(w => SnapshotComponentBodyCodec.WritePathFollow(w, path.Advance())),
+            out PathFollow decodedPath));
+        Assert.Equal(path.Length, decodedPath.Length);
+        Assert.Equal(1, decodedPath.Index);
+        Assert.Equal(path.GetStep(0), decodedPath.GetStep(0));
+
+        var spawn = new Spawn(
+            ReplicationTestKit.NpcId,
+            new TilePosition(3, 4),
+            9,
+            600,
+            ReplicationTestKit.Map);
+        Assert.True(SnapshotComponentBodyCodec.TryReadSpawn(
+            Write(w => SnapshotComponentBodyCodec.WriteSpawn(w, spawn)),
+            out Spawn decodedSpawn));
+        Assert.Equal(spawn, decodedSpawn);
+
+        var transfer = new ZoneTransfer(
+            new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212")),
+            ReplicationTestKit.Map,
+            new TilePosition(5, 6),
+            TransferState.Ready);
+        Assert.True(SnapshotComponentBodyCodec.TryReadZoneTransfer(
+            Write(w => SnapshotComponentBodyCodec.WriteZoneTransfer(w, transfer)),
+            out ZoneTransfer decodedTransfer));
+        Assert.Equal(transfer, decodedTransfer);
+    }
+
+    [Fact]
+    public void Readers_RejectAMalformedBodyInsteadOfThrowing()
+    {
+        Assert.False(SnapshotComponentBodyCodec.TryReadPosition([0x01, 0x02], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadMovement([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadVitals([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadAppearance([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventory([0xFF, 0x7F], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadEquipment([0x00], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadHotbar([0x00], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadProgression([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadCombat([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadAggro([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadPathFollow([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadSpawn([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadZoneTransfer([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadPlayerProfile([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadNpcState([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadGroundItem([0x01], out _));
+    }
+
+    [Fact]
+    public void ComponentSetWriter_DerivesTheMaskFromTheEntries()
+    {
+        var writer = new SnapshotComponentSetWriter();
+        writer.WritePosition(ReplicationTestKit.Place(1, 1));
+        writer.WriteVitals(new Vitals(1, 2, 3, 4));
+
+        ulong expected =
+            SnapshotComponentId.Mask(SnapshotComponentId.Position)
+            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals);
+
+        Assert.Equal(expected, writer.Mask);
+        Assert.Equal(2, writer.Count);
+        Assert.Equal((2 * 4) + 17 + 16, writer.Length);
+
+        byte[] set = writer.ToMemory().ToArray();
+        Assert.Equal(SnapshotComponentId.Position, BinaryPrimitives.ReadUInt16LittleEndian(set));
+        Assert.Equal(17, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(2)));
+        Assert.Equal(SnapshotComponentId.Vitals, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 17)));
+
+        writer.Reset();
+        Assert.Equal(0UL, writer.Mask);
+        Assert.Equal(0, writer.Length);
+    }
+
+    [Fact]
+    public void ClientProjection_DecodesEveryReplicatedStraightComponent()
+    {
+        var writer = new SnapshotComponentSetWriter();
+        writer.WritePosition(ReplicationTestKit.Place(6, 7));
+        writer.WriteMovement(new Movement(new WorldPosition(1536, 512), default, Direction.Right, MovementMode.Walk, 32, true));
+        writer.WriteVitals(new Vitals(90, 40, 100, 50));
+        writer.WriteAppearance(new Appearance(Sprite, 3, 1, 2, 3));
+        writer.WriteInventory(InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5)));
+
+        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(writer.ToMemory().Span);
+
+        Assert.NotNull(set.Position);
+        Assert.Equal(6, set.Position!.Value.Tile.X);
+        Assert.Equal(7, set.Position.Value.Tile.Y);
+        Assert.Equal(ReplicationTestKit.Place(6, 7).World, set.Position.Value.World);
+        Assert.Equal(Direction.Down, set.Position.Value.Facing);
+
+        Assert.NotNull(set.Movement);
+        Assert.Equal(new WorldPosition(1536, 512), set.Movement!.Value.Target);
+        Assert.Equal(Direction.Right, set.Movement.Value.Direction);
+        Assert.Equal(MovementPace.Walk, set.Movement.Value.Pace);
+        Assert.True(set.Movement.Value.Moving);
+
+        Assert.NotNull(set.Vitals);
+        Assert.Equal(90, set.Vitals!.Value.Hp);
+        Assert.Equal(40, set.Vitals.Value.Mp);
+        Assert.Equal(100, set.Vitals.Value.MaxHp);
+        Assert.Equal(50, set.Vitals.Value.MaxMp);
+
+        Assert.NotNull(set.Appearance);
+        Assert.Equal(Sprite, set.Appearance!.Value.Sprite);
+        Assert.Equal(3, set.Appearance.Value.Palette);
+        Assert.Equal(1, set.Appearance.Value.Gender);
+        Assert.Equal(2, set.Appearance.Value.Hair);
+        Assert.Equal(3, set.Appearance.Value.Body);
+
+        Assert.NotNull(set.Inventory);
+        Assert.Equal(InventoryState.Capacity, set.Inventory!.Slots.Length);
+        Assert.False(set.Inventory.Slots[0].IsEmpty);
+        Assert.Equal(ReplicationTestKit.ItemId.Value, set.Inventory.Slots[0].Item.Value);
+        Assert.Equal(5, set.Inventory.Slots[0].Amount);
+    }
+
+    [Fact]
+    public void ClientProjection_RejectsNoBodyTheServerWrites()
+    {
+        // Every body the server writes for a projected component must be readable by the client: a body
+        // that reader drops would silently erase the component on the replica.
+        var writer = new SnapshotComponentSetWriter();
+        writer.WritePosition(ReplicationTestKit.Place(0, 0));
+        writer.WriteMovement(new Movement(default, default, Direction.None, MovementMode.Walk, 0, false));
+        writer.WriteVitals(default);
+        writer.WriteAppearance(default);
+        writer.WriteInventory(InventoryState.Empty);
+
+        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(writer.ToMemory().Span);
+
+        Assert.NotNull(set.Position);
+        Assert.NotNull(set.Movement);
+        Assert.NotNull(set.Vitals);
+        Assert.NotNull(set.Appearance);
+        Assert.NotNull(set.Inventory);
+    }
+
+    private static byte[] Write(Action<IBufferWriter<byte>> write)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        write(buffer);
+        return buffer.WrittenSpan.ToArray();
+    }
+}
