@@ -4,10 +4,18 @@ namespace CryBits.Simulation.Tests.Harness;
 /// Guards the harness path against the ambient state a deterministic run must never consume.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The harness is the reference runner of the determinism contract, so a wall-clock read, a process-wide
 /// random source, or a random identity inside it would defeat every replay at once. The check reads the harness
 /// sources of the checkout and fails on a forbidden API, which keeps a future edit from reintroducing one
 /// silently.
+/// </para>
+/// <para>
+/// The second check guards the narrower path that turns simulation state into canonical text and hashes. That
+/// path must be a pure function of its input, so it may not iterate a hash-ordered collection: a
+/// <c>Dictionary</c> or <c>HashSet</c> enumeration order is an implementation detail of the runtime and would
+/// make the corpus depend on the process that produced it.
+/// </para>
 /// </remarks>
 public sealed class HarnessSourceHygieneTests
 {
@@ -20,19 +28,31 @@ public sealed class HarnessSourceHygieneTests
         "System.Random",
         "Guid.NewGuid",
         "Environment.TickCount",
+        "Environment.ProcessId",
         "Stopwatch",
         "TimeProvider",
         "Task.Delay",
+        "HashCode.Combine",
+    ];
+
+    private static readonly string[] UnorderedCollectionTokens =
+    [
+        "Dictionary<",
+        "HashSet<",
+        "ImmutableDictionary<",
+        "ImmutableHashSet<",
+        "ConcurrentDictionary<",
+        "ToDictionary(",
+        "ToHashSet(",
+        ".Keys",
+        ".Values",
     ];
 
     /// <summary>The harness sources never read the wall clock or process-wide randomness.</summary>
     [Fact]
     public void Harness_sources_do_not_read_the_wall_clock_or_process_randomness()
     {
-        var directory = Path.Combine(FindRepositoryRoot(), "src", "CryBits.Simulation.Harness");
-        Assert.True(Directory.Exists(directory), $"The harness source directory was not found at {directory}.");
-
-        foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+        foreach (var file in SourceFiles(Path.Combine("src", "CryBits.Simulation.Harness")))
         {
             var text = File.ReadAllText(file);
 
@@ -45,22 +65,37 @@ public sealed class HarnessSourceHygieneTests
         }
     }
 
-    /// <summary>Finds the repository root by walking up to the solution file.</summary>
-    private static string FindRepositoryRoot()
+    /// <summary>The hashing and replay sources never iterate an unordered collection into their output.</summary>
+    [Fact]
+    public void Hashing_and_replay_sources_do_not_iterate_unordered_collections()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        var files = SourceFiles(Path.Combine("src", "CryBits.Simulation.Harness", "Hashing"))
+            .Concat(SourceFiles(Path.Combine("src", "CryBits.Simulation.Harness", "Replay")))
+            .ToArray();
 
-        while (directory is not null)
+        Assert.NotEmpty(files);
+
+        foreach (var file in files)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "CryBits.slnx")))
+            var text = File.ReadAllText(file);
+
+            foreach (var token in UnorderedCollectionTokens)
             {
-                return directory.FullName;
+                Assert.False(
+                    text.Contains(token, StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)} uses the order-unstable token '{token}' on the canonical output path.");
             }
-
-            directory = directory.Parent;
         }
+    }
 
-        throw new InvalidOperationException(
-            $"The repository root could not be found above the test output directory {AppContext.BaseDirectory}.");
+    /// <summary>Enumerates the C# files under a repository-relative directory.</summary>
+    /// <param name="relativeDirectory">The directory, relative to the repository root.</param>
+    /// <returns>The absolute paths of the source files.</returns>
+    private static string[] SourceFiles(string relativeDirectory)
+    {
+        var directory = Path.Combine(HarnessCorpus.RepositoryRoot(), relativeDirectory);
+        Assert.True(Directory.Exists(directory), $"The source directory was not found at {directory}.");
+
+        return [.. Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
     }
 }

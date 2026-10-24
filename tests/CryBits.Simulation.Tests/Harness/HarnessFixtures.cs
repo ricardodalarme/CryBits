@@ -8,6 +8,8 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Harness;
 using CryBits.Simulation.Harness.Scenarios;
 using System.Collections.Immutable;
@@ -188,6 +190,8 @@ internal static class HarnessFixtures
     /// <param name="withParty">Whether the scenario forms a party.</param>
     /// <param name="bobGold">The amount of gold the second player starts with.</param>
     /// <param name="groundItemDespawnTicks">The ground-stack lifetime, or zero for no expiry.</param>
+    /// <param name="partyIdSeed">The first party identity value of the run.</param>
+    /// <param name="tradeIdSeed">The first trade identity value of the run.</param>
     /// <returns>The built scenario.</returns>
     internal static HarnessScenario Scenario(
         ContentSnapshot? content = null,
@@ -195,7 +199,9 @@ internal static class HarnessFixtures
         int ticks = 300,
         bool withParty = true,
         int bobGold = 5,
-        int groundItemDespawnTicks = 0)
+        int groundItemDespawnTicks = 0,
+        ulong partyIdSeed = PartyRegistry.DefaultIdSeed,
+        ulong tradeIdSeed = TradeRegistry.DefaultIdSeed)
     {
         var snapshot = content ?? Content();
 
@@ -203,6 +209,8 @@ internal static class HarnessFixtures
             .WithTickRate(30)
             .WithTicks(ticks)
             .WithGroundItemDespawnTicks(groundItemDespawnTicks)
+            .WithPartyIdSeed(partyIdSeed)
+            .WithTradeIdSeed(tradeIdSeed)
             .Player(
                 Alice,
                 new TilePosition(1, 1),
