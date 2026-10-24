@@ -43,8 +43,8 @@
 | W2-D | `MERGED` | W2-C | `b3db3fab`; validation rules after palette/animation/manifest hardening. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
 | W2-F | `MERGED` | W2-E, W2-D | `cc5a0204`; compiler, assets, deterministic bundle, flag-safe chunks. |
-| W2-G | `IN_PROGRESS` | W2-F | `feat/w2-g-content-workspace`; workspace/diff/merge. |
-| W2-H | `BLOCKED` | W2-G | Store/service. |
+| W2-G | `MERGED` | W2-F | `99b79b18`; workspace edits/diff/merge/validation. |
+| W2-H | `READY` | W2-G | Store/service/client/CLI. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
 | W3-B | `MERGED` | W3-A | `9acce69e`; commands/events/snapshot contracts. |
@@ -57,8 +57,8 @@
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
 | W4-E | `MERGED` | W4-D | `2356595b`; system graph/scheduler + journal abort/watermark. |
 | W4-F | `MERGED` | W4-E | `bbd1b956`; typed buffers, structural commands, scheduler boundary. |
-| W4-G | `IN_PROGRESS` | W4-F | `feat/w4-g-core-systems`; core gameplay systems. |
-| W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
+| W4-G | `MERGED` | W4-F | `2b493432`; movement/combat/vitals/leveling/death. |
+| W4-H | `IN_PROGRESS` | W4-G | `feat/w4-h-inventory-shops`; inventory/equipment/hotbar/shops. |
 | W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
 | W4-J | `BLOCKED` | W4-H, W4-I | Party/trade/presence/handoff. |
 | W4-K | `BLOCKED` | W4-J | Character snapshots. |
@@ -85,7 +85,7 @@
 | W7-H | `BLOCKED` | W7-G | Persistence integration. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
 | W7-J | `BLOCKED` | W7-I | Multi-client integration. |
-| W8-A | `IN_PROGRESS` | W5-D, W3-C | `feat/w8-a-client-replica`; replica/runtime/prediction. |
+| W8-A | `REVIEW` | W5-D, W3-C | 3054 tests; replica/runtime/prediction; final re-review in flight. |
 | W8-B | `BLOCKED` | W8-A, W5-C | Client runtime/cache; folds into W8-A lane. |
 | W8-C | `BLOCKED` | W8-B, W3-C | Prediction/reconciliation. |
 | W8-D | `BLOCKED` | W8-A | Rendering abstraction. |
