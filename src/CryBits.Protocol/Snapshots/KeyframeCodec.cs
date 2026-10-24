@@ -201,16 +201,16 @@ public static class KeyframeCodec
 
     /// <summary>Returns the channel a keyframe request is routed on.</summary>
     /// <remarks>
-    /// The declared channel comes from the generated schema table when the message
-    /// id is registered; the fallback keeps the codec usable before the keyframe
-    /// messages are declared.
+    /// The declared channel comes from the generated schema table; <c>9</c> is
+    /// declared on the control channel by <c>protocol/events.cbs</c>.
     /// </remarks>
     public static MessageChannel RequestChannel => SnapshotChannels.KeyframeRequest;
 
     /// <summary>Returns the channel a keyframe response is routed on.</summary>
     /// <remarks>
-    /// Response payloads may be large, so the fallback is the bulk channel when the
-    /// schema does not declare the message.
+    /// The declared channel comes from the generated schema table; <c>10</c> is
+    /// declared on the bulk channel so a full zone snapshot can travel in one
+    /// reliable frame.
     /// </remarks>
     public static MessageChannel ResponseChannel => SnapshotChannels.KeyframeResponse;
 }

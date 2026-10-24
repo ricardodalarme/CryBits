@@ -1,0 +1,125 @@
+using CryBits.Protocol.Messages;
+
+namespace CryBits.Protocol.Commands;
+
+/// <summary>
+/// Stable wire ids and ranges of the generated gameplay command messages.
+/// </summary>
+/// <remarks>
+/// The ids are sourced from the generated <see cref="MessageIds"/> table, so a
+/// schema change that renumbers a command fails to compile here instead of
+/// silently moving a wire identity. Ranges are append-only:
+/// <c>11..29</c> commands, <c>30..45</c> events, <c>9..10</c> keyframes.
+/// </remarks>
+public static class GameplayCommandIds
+{
+    /// <summary>Wire id of the first gameplay command.</summary>
+    public const ushort First = MessageIds.Move;
+
+    /// <summary>Wire id of the last gameplay command.</summary>
+    public const ushort Last = MessageIds.TradeCancel;
+
+    /// <summary>Wire id of a command.</summary>
+    /// <param name="kind">Command kind.</param>
+    /// <returns>The stable id declared by the schema.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not declared.</exception>
+    public static ushort MessageId(GameplayCommandKind kind) => kind switch
+    {
+        GameplayCommandKind.Move => MessageIds.Move,
+        GameplayCommandKind.Attack => MessageIds.Attack,
+        GameplayCommandKind.UseItem => MessageIds.UseItem,
+        GameplayCommandKind.UseHotbar => MessageIds.UseHotbar,
+        GameplayCommandKind.Equip => MessageIds.Equip,
+        GameplayCommandKind.Unequip => MessageIds.Unequip,
+        GameplayCommandKind.DropItem => MessageIds.DropItem,
+        GameplayCommandKind.PickupItem => MessageIds.PickupItem,
+        GameplayCommandKind.ShopBuy => MessageIds.ShopBuy,
+        GameplayCommandKind.ShopSell => MessageIds.ShopSell,
+        GameplayCommandKind.Chat => MessageIds.Chat,
+        GameplayCommandKind.Warp => MessageIds.Warp,
+        GameplayCommandKind.PartyInvite => MessageIds.PartyInvite,
+        GameplayCommandKind.PartyAccept => MessageIds.PartyAccept,
+        GameplayCommandKind.PartyLeave => MessageIds.PartyLeave,
+        GameplayCommandKind.TradeInvite => MessageIds.TradeInvite,
+        GameplayCommandKind.TradeOffer => MessageIds.TradeOffer,
+        GameplayCommandKind.TradeConfirm => MessageIds.TradeConfirm,
+        GameplayCommandKind.TradeCancel => MessageIds.TradeCancel,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The command kind is not declared by the gameplay schema."),
+    };
+
+    /// <summary>Returns whether an id is a gameplay command.</summary>
+    /// <param name="messageId">Stable wire id.</param>
+    /// <returns><see langword="true"/> when <paramref name="messageId"/> is in <c>11..29</c>.</returns>
+    public static bool IsCommand(ushort messageId) => messageId >= First && messageId <= Last;
+
+    /// <summary>Maps a command id onto its kind.</summary>
+    /// <param name="messageId">Stable wire id.</param>
+    /// <param name="kind">Command kind when the id is a gameplay command.</param>
+    /// <returns><see langword="true"/> when the id is a declared gameplay command.</returns>
+    public static bool TryGetKind(ushort messageId, out GameplayCommandKind kind)
+    {
+        switch (messageId)
+        {
+            case MessageIds.Move:
+                kind = GameplayCommandKind.Move;
+                return true;
+            case MessageIds.Attack:
+                kind = GameplayCommandKind.Attack;
+                return true;
+            case MessageIds.UseItem:
+                kind = GameplayCommandKind.UseItem;
+                return true;
+            case MessageIds.UseHotbar:
+                kind = GameplayCommandKind.UseHotbar;
+                return true;
+            case MessageIds.Equip:
+                kind = GameplayCommandKind.Equip;
+                return true;
+            case MessageIds.Unequip:
+                kind = GameplayCommandKind.Unequip;
+                return true;
+            case MessageIds.DropItem:
+                kind = GameplayCommandKind.DropItem;
+                return true;
+            case MessageIds.PickupItem:
+                kind = GameplayCommandKind.PickupItem;
+                return true;
+            case MessageIds.ShopBuy:
+                kind = GameplayCommandKind.ShopBuy;
+                return true;
+            case MessageIds.ShopSell:
+                kind = GameplayCommandKind.ShopSell;
+                return true;
+            case MessageIds.Chat:
+                kind = GameplayCommandKind.Chat;
+                return true;
+            case MessageIds.Warp:
+                kind = GameplayCommandKind.Warp;
+                return true;
+            case MessageIds.PartyInvite:
+                kind = GameplayCommandKind.PartyInvite;
+                return true;
+            case MessageIds.PartyAccept:
+                kind = GameplayCommandKind.PartyAccept;
+                return true;
+            case MessageIds.PartyLeave:
+                kind = GameplayCommandKind.PartyLeave;
+                return true;
+            case MessageIds.TradeInvite:
+                kind = GameplayCommandKind.TradeInvite;
+                return true;
+            case MessageIds.TradeOffer:
+                kind = GameplayCommandKind.TradeOffer;
+                return true;
+            case MessageIds.TradeConfirm:
+                kind = GameplayCommandKind.TradeConfirm;
+                return true;
+            case MessageIds.TradeCancel:
+                kind = GameplayCommandKind.TradeCancel;
+                return true;
+            default:
+                kind = default;
+                return false;
+        }
+    }
+}

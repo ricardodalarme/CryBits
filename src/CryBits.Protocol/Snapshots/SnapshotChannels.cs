@@ -19,11 +19,10 @@ namespace CryBits.Protocol.Snapshots;
 /// snapshot and therefore falls back to <see cref="MessageChannel.Bulk"/>.
 /// </para>
 /// <para>
-/// Known limitation for W7-F: ids 9 and 10 are reserved here but are not declared
-/// by <c>protocol/*.cbs</c> yet, so <see cref="MessageChannels.TryGet"/> rejects
-/// them and <c>FrameCodec</c> cannot carry a
-/// keyframe message. The fallbacks keep this package testable in the meantime;
-/// W7-F must add the schema declarations before keyframes travel on a real frame.
+/// Both ids are now declared by <c>protocol/events.cbs</c>: <c>9</c> on the
+/// control channel and <c>10</c> on the bulk channel. The generated
+/// <see cref="MessageChannels"/> entry is therefore authoritative; the fallbacks
+/// only keep the resolver total if a future schema removes or renames an id.
 /// </para>
 /// </remarks>
 public static class SnapshotChannels

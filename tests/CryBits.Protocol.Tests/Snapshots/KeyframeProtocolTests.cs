@@ -4,6 +4,8 @@ using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
 using static CryBits.Protocol.Tests.Snapshots.SnapshotTestData;
+using KeyframeRequest = CryBits.Protocol.Snapshots.KeyframeRequest;
+using KeyframeResponse = CryBits.Protocol.Snapshots.KeyframeResponse;
 
 namespace CryBits.Protocol.Tests.Snapshots;
 

@@ -1,0 +1,215 @@
+using CryBits.Core.Ids;
+using CryBits.Protocol.Commands;
+using CryBits.Protocol.Errors;
+using CryBits.Protocol.Messages;
+
+namespace CryBits.Protocol.Tests.Gameplay;
+
+/// <summary>
+/// The generated command decoder validates identity, sequence, bounds, and
+/// authorization and reports every failure structurally.
+/// </summary>
+public sealed class CommandDecoderTests
+{
+    private static readonly GeneratedCommandMessageDecoder Decoder = GeneratedCommandMessageDecoder.Instance;
+
+    [Fact]
+    public void EveryCommand_DecodesToItsTypedPayload()
+    {
+        foreach (var (kind, id, message) in GameplayTestData.CommandMessages())
+        {
+            byte[] payload = GameplayTestData.Encode(id, message);
+
+            Assert.True(Decoder.TryDecode(id, payload, GameplayTestData.Actor, out DecodedGameplayCommand command, out var error));
+            Assert.False(error.IsError, kind.ToString());
+            Assert.Equal(kind, command.Kind);
+            Assert.Equal(GameplayTestData.Actor, command.Actor);
+            Assert.Equal(GetSequence(message), command.Sequence);
+            GameplayTestData.AssertPayloadEqual(message, command.Payload);
+        }
+    }
+
+    [Fact]
+    public void UnknownMessageId_IsAStructuredError()
+    {
+        Assert.False(
+            Decoder.TryDecode(MessageIds.ServerHello, ReadOnlySpan<byte>.Empty, GameplayTestData.Actor, out _, out var error));
+
+        Assert.Equal(GameplayCommandDecodeErrorCode.UnknownMessageId, error.Code);
+        Assert.True(error.IsError);
+        Assert.False(string.IsNullOrWhiteSpace(error.Detail));
+    }
+
+    [Fact]
+    public void EventIds_AreNotCommands()
+    {
+        byte[] payload = GameplayTestData.Encode(
+            MessageIds.ChatMessage,
+            new ChatMessage(1, ChatChannel.Local, "hi", 1));
+
+        Assert.False(Decoder.TryDecode(MessageIds.ChatMessage, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.UnknownMessageId, error.Code);
+    }
+
+    [Fact]
+    public void TruncatedPayload_IsAMalformedPayload()
+    {
+        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, Direction.Up, MovementMode.Walk));
+
+        Assert.False(
+            Decoder.TryDecode(MessageIds.Move, payload.AsSpan(0, payload.Length - 1), GameplayTestData.Actor, out _, out var error));
+
+        Assert.Equal(GameplayCommandDecodeErrorCode.MalformedPayload, error.Code);
+    }
+
+    [Fact]
+    public void TrailingBytes_AreAMalformedPayload()
+    {
+        byte[] payload = [.. GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, Direction.Up, MovementMode.Walk)), 0];
+
+        Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.MalformedPayload, error.Code);
+    }
+
+    [Fact]
+    public void ZeroSequence_IsRejected()
+    {
+        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 0, Direction.None, MovementMode.Walk));
+
+        Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.ZeroSequence, error.Code);
+    }
+
+    [Fact]
+    public void WrongActor_IsRejected()
+    {
+        byte[] payload = GameplayTestData.Encode(MessageIds.Attack, new Attack(GameplayTestData.OtherActor, 1, GameplayTestData.Target));
+
+        Assert.False(Decoder.TryDecode(MessageIds.Attack, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.ActorMismatch, error.Code);
+    }
+
+    [Fact]
+    public void SystemChatChannel_IsUnauthorized()
+    {
+        byte[] payload = GameplayTestData.Encode(
+            MessageIds.Chat,
+            new Chat(GameplayTestData.Actor, 1, ChatChannel.System, "notice", string.Empty));
+
+        Assert.False(Decoder.TryDecode(MessageIds.Chat, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.Unauthorized, error.Code);
+    }
+
+    [Fact]
+    public void OversizedChatText_IsAMalformedPayload()
+    {
+        byte[] payload =
+        [
+            7, 0, 0, 0,
+            1, 0, 0, 0,
+            1,
+            1, 1,
+            .. new byte[257],
+            0, 0,
+        ];
+
+        Assert.False(Decoder.TryDecode(MessageIds.Chat, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.MalformedPayload, error.Code);
+    }
+
+    [Fact]
+    public void NegativeSlot_IsOutOfRange()
+    {
+        byte[] payload = GameplayTestData.Encode(MessageIds.UseItem, new UseItem(GameplayTestData.Actor, 1, -1));
+
+        Assert.False(Decoder.TryDecode(MessageIds.UseItem, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
+    }
+
+    [Fact]
+    public void NonPositiveAmount_IsOutOfRange()
+    {
+        byte[] payload = GameplayTestData.Encode(MessageIds.DropItem, new DropItem(GameplayTestData.Actor, 1, 0, 0));
+
+        Assert.False(Decoder.TryDecode(MessageIds.DropItem, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
+    }
+
+    [Fact]
+    public void EmptyContentIdentity_IsOutOfRange()
+    {
+        byte[] payload = GameplayTestData.Encode(
+            MessageIds.ShopBuy,
+            new ShopBuy(GameplayTestData.Actor, 1, Guid.Empty, GameplayTestData.Item, 1));
+
+        Assert.False(Decoder.TryDecode(MessageIds.ShopBuy, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
+    }
+
+    [Fact]
+    public void EmptyWarpMap_IsOutOfRange()
+    {
+        byte[] payload = GameplayTestData.Encode(
+            MessageIds.Warp,
+            new Warp(GameplayTestData.Actor, 1, Guid.Empty, 0, 0));
+
+        Assert.False(Decoder.TryDecode(MessageIds.Warp, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
+    }
+
+    [Fact]
+    public void NoneTargetAlias_IsOutOfRange()
+    {
+        byte[] payload = GameplayTestData.Encode(
+            MessageIds.Attack,
+            new Attack(GameplayTestData.Actor, 1, WireEntityId.None.Value));
+
+        Assert.False(Decoder.TryDecode(MessageIds.Attack, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
+    }
+
+    [Fact]
+    public void NonCardinalDirection_IsOutOfRange()
+    {
+        byte[] payload = GameplayTestData.Encode(
+            MessageIds.Move,
+            new Move(GameplayTestData.Actor, 1, Direction.None, MovementMode.Walk));
+
+        Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
+    }
+
+    [Fact]
+    public void ArbitraryBytes_NeverThrow()
+    {
+        for (int length = 0; length <= 24; length++)
+        {
+            var payload = new byte[length];
+            for (int i = 0; i < payload.Length; i++)
+            {
+                payload[i] = (byte)(i * 37 + length);
+            }
+
+            foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
+            {
+                bool decoded = Decoder.TryDecode(
+                    GameplayCommandIds.MessageId(kind),
+                    payload,
+                    GameplayTestData.Actor,
+                    out DecodedGameplayCommand command,
+                    out GameplayCommandDecodeError error);
+
+                Assert.False(decoded, kind + " length " + length);
+                Assert.True(error.IsError, kind + " length " + length);
+                Assert.True(command == default, kind + " length " + length);
+            }
+        }
+    }
+
+    private static uint GetSequence(object message)
+    {
+        var property = message.GetType().GetProperty("Sequence");
+        Assert.NotNull(property);
+        return (uint)property.GetValue(message)!;
+    }
+}
