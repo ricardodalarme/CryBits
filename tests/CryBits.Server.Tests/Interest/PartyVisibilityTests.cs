@@ -162,18 +162,25 @@ public sealed class PartyVisibilityTests
 
         var results = new List<EntityHandle>(16);
         _ = manager.Query(Session, results);
-        for (var i = 0; i < 8; i++)
+        // Warm through tiered compilation and lazy statics before measuring.
+        for (var i = 0; i < 200; i++)
         {
             _ = manager.Query(Session, results);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        // Tiered JIT can allocate on the measuring thread at promotion boundaries. Two windows with
+        // the minimum keeps the per-query churn assertion while excluding that one-time cost.
+        var allocated = long.MaxValue;
+        for (var pass = 0; pass < 2; pass++)
         {
-            _ = manager.Query(Session, results);
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++)
+            {
+                _ = manager.Query(Session, results);
+            }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
 
         Assert.Equal([baseEntity, member], results);
         Assert.Single(observer.Party);

@@ -443,18 +443,25 @@ public sealed class ChunkInterestTests
 
         var results = new List<EntityHandle>(16);
         _ = manager.Query(Session, results);
-        for (var i = 0; i < 8; i++)
+        // Warm through tiered compilation and lazy statics before measuring.
+        for (var i = 0; i < 200; i++)
         {
             _ = manager.Query(Session, results);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100; i++)
+        // Tiered JIT can allocate on the measuring thread at promotion boundaries. Two windows with
+        // the minimum keeps the per-query churn assertion while excluding that one-time cost.
+        var allocated = long.MaxValue;
+        for (var pass = 0; pass < 2; pass++)
         {
-            _ = manager.Query(Session, results);
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++)
+            {
+                _ = manager.Query(Session, results);
+            }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
 
         Assert.Equal(6, results.Count);
         Assert.Equal(InterestRecomputeReason.None, observer.LastRecompute);
@@ -490,7 +497,7 @@ public sealed class ChunkInterestTests
         _ = InterestTestKit.Spawn(zone, 166, 5);
         var results = new List<EntityHandle>(16);
 
-        for (var i = 0; i < 16; i++)
+        for (var i = 0; i < 64; i++)
         {
             InterestTestKit.Move(zone, mover, 5, i % 2);
             _ = manager.Query(Session, results);
@@ -502,16 +509,20 @@ public sealed class ChunkInterestTests
         InterestTestKit.Move(zone, mover, 165, 0);
         _ = manager.Query(Session, results);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 50; i++)
+        var allocated = long.MaxValue;
+        for (var pass = 0; pass < 2; pass++)
         {
-            InterestTestKit.Move(zone, mover, 5, i % 2);
-            _ = manager.Query(Session, results);
-            InterestTestKit.Move(zone, mover, 165, i % 2);
-            _ = manager.Query(Session, results);
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 50; i++)
+            {
+                InterestTestKit.Move(zone, mover, 5, i % 2);
+                _ = manager.Query(Session, results);
+                InterestTestKit.Move(zone, mover, 165, i % 2);
+                _ = manager.Query(Session, results);
+            }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
 
         Assert.Equal(1, observer.VisibleEntityCount);
         // One-time runtime allocations (JIT, statics) are tolerated; per-query churn is not.
