@@ -1,0 +1,176 @@
+using System.Buffers;
+using CryBits.Protocol.Messages;
+using CryBits.Protocol.Snapshots;
+using WireKeyframeRequest = CryBits.Protocol.Messages.KeyframeRequest;
+using CryBits.Server.Replication;
+
+namespace CryBits.Server.Tests.Replication;
+
+/// <summary>
+/// Covers baseline recovery: journal gaps, missing baselines, aborted ticks, and keyframe requests.
+/// </summary>
+public sealed class KeyframeRecoveryTests
+{
+    [Fact]
+    public void AFreshObserverGetsAKeyframe()
+    {
+        var harness = new ReplicationHarness();
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+        Assert.Equal(0u, result.BaselineSequence);
+    }
+
+    [Fact]
+    public void ABaselineOutsideTheJournalWindowForcesAKeyframe()
+    {
+        var harness = new ReplicationHarness(journalCapacity: 2);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        for (var tick = 0; tick < 4; tick++)
+        {
+            harness.Advance();
+        }
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+        Assert.True(result.IsKeyframe);
+    }
+
+    [Fact]
+    public void AnAbortedTickInvalidatesTheBaseline()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        harness.Zone.BeginTick(harness.Zone.Tick.Next, harness.Content);
+        harness.Zone.AbortTick();
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+    }
+
+    [Fact]
+    public void AKeyframeIsRetriedUntilTheClientAcknowledgesIt()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult first = harness.Tick();
+        Assert.Equal(SnapshotBuildStatus.Keyframe, first.Status);
+
+        SnapshotBuildResult second = harness.Tick();
+        SnapshotBuildResult third = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, second.Status);
+        Assert.Equal(SnapshotBuildStatus.Keyframe, third.Status);
+        Assert.NotEqual(first.SnapshotSequence, second.SnapshotSequence);
+        Assert.NotEqual(second.SnapshotSequence, third.SnapshotSequence);
+
+        harness.Ack(third.SnapshotSequence);
+        SnapshotBuildResult delta = harness.Tick();
+        Assert.Equal(SnapshotBuildStatus.Delta, delta.Status);
+        Assert.Equal(third.SnapshotSequence, delta.BaselineSequence);
+    }
+
+    [Fact]
+    public void AKeyframeRequestIsAnsweredWithOneKeyframeResponsePayload()
+    {
+        var harness = new ReplicationHarness();
+        _ = harness.Tick();
+
+        byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
+        KeyframeResponseResult result = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+
+        Assert.True(result.Success, result.Detail);
+        Assert.NotEqual(0u, result.SnapshotSequence);
+
+        // The response is the generated message 10 payload; the W5-D keyframe codec reads the same
+        // layout (uuid, u32 sequence, u32 length, payload), which is the ADR-039a one-payload rule.
+        KeyframeResponseReadResult decoded = KeyframeCodec.ReadResponse(
+            new ReadOnlySequence<byte>(result.Payload));
+        Assert.True(decoded.Success);
+        Assert.Equal(ReplicationTestKit.ZoneId, decoded.Response.Zone);
+        Assert.Equal(result.SnapshotSequence, decoded.Response.SnapshotSequence);
+
+        SnapshotReadResult snapshot = SnapshotCodec.Read(
+            new ReadOnlySequence<byte>(decoded.Response.Payload));
+        Assert.True(snapshot.Success);
+        Assert.True((snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0);
+        Assert.Single(snapshot.Spawns);
+        Assert.Empty(snapshot.Updates);
+        Assert.Empty(snapshot.Despawns);
+    }
+
+    [Fact]
+    public void AKeyframeRequestForAnotherZoneIsAStructuredError()
+    {
+        var harness = new ReplicationHarness();
+        byte[] request = EncodeKeyframeRequest(
+            new CryBits.Core.Ids.ZoneId(Guid.Parse("dededede-0000-0000-0000-000000000000")),
+            0);
+
+        KeyframeResponseResult result = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+
+        Assert.False(result.Success);
+        Assert.Equal(KeyframeResponseErrorCode.ZoneMismatch, result.ErrorCode);
+        Assert.False(string.IsNullOrWhiteSpace(result.Detail));
+    }
+
+    [Fact]
+    public void AMalformedKeyframeRequestIsAStructuredError()
+    {
+        var harness = new ReplicationHarness();
+
+        KeyframeResponseResult result = harness.Builder.BuildKeyframeResponse(harness.Observer, [0x01, 0x02]);
+
+        Assert.False(result.Success);
+        Assert.Equal(KeyframeResponseErrorCode.MalformedRequest, result.ErrorCode);
+    }
+
+    [Fact]
+    public void TheBaselineResetsToTheAcknowledgedKeyframe()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
+        KeyframeResponseResult response = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        Assert.True(response.Success);
+
+        harness.Ack(response.SnapshotSequence);
+        SnapshotBuildResult delta = harness.Tick();
+
+        Assert.True(harness.Builder.TryGetLedger(harness.Session, out var ledger));
+        Assert.True(ledger.HasBaseline);
+        Assert.Single(ledger.Known);
+        Assert.Equal(SnapshotBuildStatus.Delta, delta.Status);
+        Assert.Equal(response.SnapshotSequence, delta.BaselineSequence);
+        Assert.Equal(0, delta.SpawnCount);
+    }
+
+    [Fact]
+    public void AnAcknowledgedAckOfASnapshotTheServerNeverBuiltResynchronizes()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        harness.State.AcknowledgeSnapshot(first.SnapshotSequence + 100);
+        harness.Sync();
+
+        SnapshotBuildResult result = harness.Builder.Build(harness.Observer);
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+    }
+
+    private static byte[] EncodeKeyframeRequest(CryBits.Core.Ids.ZoneId zone, uint lastSequence)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        var request = new WireKeyframeRequest(zone.Value, lastSequence);
+        Assert.True(MessageRegistry.TryWrite(MessageIds.KeyframeRequest, request, buffer));
+        return buffer.WrittenSpan.ToArray();
+    }
+}

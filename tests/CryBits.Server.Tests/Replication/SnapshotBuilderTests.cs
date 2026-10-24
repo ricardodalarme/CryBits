@@ -1,0 +1,428 @@
+using System.Buffers.Binary;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Protocol.Snapshots;
+using CryBits.Server.Replication;
+using CryBits.Simulation.Contracts.Components;
+using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Server.Tests.Replication;
+
+/// <summary>
+/// Covers the per-observer snapshot builder: spawns, updates, despawns, keyframes, determinism, and the
+/// invariant that encoding never mutates the observer's interest state.
+/// </summary>
+public sealed class SnapshotBuilderTests
+{
+    [Fact]
+    public void FirstSnapshot_IsAKeyframeWithEveryVisibleEntity()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        EntityHandle groundItem = ReplicationTestKit.NewGroundItem(harness.Zone, 12, 10);
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
+        Assert.True(result.IsKeyframe);
+        Assert.Equal(1u, result.SnapshotSequence);
+        Assert.Equal(0u, result.BaselineSequence);
+        Assert.Equal(3, result.SpawnCount);
+        Assert.Equal(0, result.UpdateCount);
+        Assert.Equal(0, result.DespawnCount);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(result);
+        Assert.True(decoded.Success);
+        Assert.True((decoded.Header.Flags & SnapshotFlags.Keyframe) != 0);
+        Assert.Equal(ReplicationTestKit.ZoneId, decoded.Header.Zone);
+        Assert.Equal(3, decoded.Spawns.Count);
+        Assert.Empty(decoded.Updates);
+        Assert.Empty(decoded.Despawns);
+
+        Assert.Equal(EntityKind.Player, decoded.Spawns[0].Kind);
+        Assert.Equal(EntityKind.Npc, decoded.Spawns[1].Kind);
+        Assert.Equal(EntityKind.GroundItem, decoded.Spawns[2].Kind);
+        Assert.Equal(new[] { 0u, 1u, 2u }, decoded.Spawns.Select(spawn => spawn.Id.Value).ToArray());
+
+        Assert.Equal(npc, harness.Visible[1]);
+        Assert.Equal(groundItem, harness.Visible[2]);
+    }
+
+    [Fact]
+    public void PlayerSpawn_CarriesThePrivateSheetForTheOwnerOnly()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult result = harness.Tick();
+
+        EntitySpawnSnapshot spawn = ReplicationHarness.Decode(result).Spawns[0];
+        ushort[] ids = EntryIds(spawn.Components.Span);
+
+        Assert.Contains(SnapshotComponentId.Position, ids);
+        Assert.Contains(SnapshotComponentId.Movement, ids);
+        Assert.Contains(SnapshotComponentId.Vitals, ids);
+        Assert.Contains(SnapshotComponentId.Appearance, ids);
+        Assert.Contains(SnapshotComponentId.PlayerProfile, ids);
+        Assert.Contains(SnapshotComponentId.Inventory, ids);
+        Assert.Contains(SnapshotComponentId.Equipment, ids);
+        Assert.Contains(SnapshotComponentId.Hotbar, ids);
+        Assert.Contains(SnapshotComponentId.Progression, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Combat, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Aggro, ids);
+        Assert.DoesNotContain(SnapshotComponentId.PathFollow, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Spawn, ids);
+        Assert.DoesNotContain(SnapshotComponentId.ZoneTransfer, ids);
+
+        Assert.Equal(ids.Order(), ids);
+    }
+
+    [Fact]
+    public void AnotherPlayersPrivateSheetIsNotReplicated()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
+
+        SnapshotBuildResult result = harness.Tick();
+
+        EntitySpawnSnapshot spawn = ReplicationHarness.Decode(result).Spawns
+            .Single(record => record.Key == harness.Zone.World.Entities.Key(other));
+
+        ushort[] ids = EntryIds(spawn.Components.Span);
+        Assert.Contains(SnapshotComponentId.PlayerProfile, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Inventory, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Equipment, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Hotbar, ids);
+        Assert.DoesNotContain(SnapshotComponentId.Progression, ids);
+    }
+
+    [Fact]
+    public void NpcAndGroundItemGetTheirAppearanceSynthesizedFromContent()
+    {
+        var harness = new ReplicationHarness();
+        ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        ReplicationTestKit.NewGroundItem(harness.Zone, 12, 10);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(harness.Tick());
+
+        EntitySpawnSnapshot npc = decoded.Spawns.Single(record => record.Kind == EntityKind.Npc);
+        EntitySpawnSnapshot item = decoded.Spawns.Single(record => record.Kind == EntityKind.GroundItem);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+            FindEntry(npc.Components.Span, SnapshotComponentId.Appearance),
+            out Appearance npcAppearance));
+        Assert.Equal(ReplicationTestKit.NpcSprite, npcAppearance.Sprite);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+            FindEntry(item.Components.Span, SnapshotComponentId.Appearance),
+            out Appearance itemAppearance));
+        Assert.Equal(ReplicationTestKit.ItemIcon, itemAppearance.Sprite);
+    }
+
+    [Fact]
+    public void AppearanceIsOmittedWhenTheContentDoesNotResolve()
+    {
+        var harness = new ReplicationHarness(content: ReplicationTestKit.NewContent());
+        EntityHandle npc = ReplicationTestKit.NewNpc(
+            harness.Zone,
+            11,
+            10,
+            new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.NpcDefinition>(Guid.Parse("abababab-abab-abab-abab-abababababab")));
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(harness.Tick());
+
+        EntitySpawnSnapshot spawn = decoded.Spawns.Single(record => record.Key == harness.Zone.World.Entities.Key(npc));
+        Assert.Equal(EntityKind.Npc, spawn.Kind);
+        Assert.DoesNotContain(SnapshotComponentId.Appearance, EntryIds(spawn.Components.Span));
+        Assert.True(decoded.Success);
+    }
+
+    [Fact]
+    public void ACKedBaselineProducesAnEmptyDelta()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        SnapshotBuildResult second = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Delta, second.Status);
+        Assert.Equal(2u, second.SnapshotSequence);
+        Assert.Equal(1u, second.BaselineSequence);
+        Assert.Equal(0, second.SpawnCount);
+        Assert.Equal(0, second.UpdateCount);
+        Assert.Equal(0, second.DespawnCount);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(second);
+        Assert.True(decoded.Success);
+        Assert.Empty(decoded.Spawns);
+        Assert.Empty(decoded.Updates);
+        Assert.Empty(decoded.Despawns);
+    }
+
+    [Fact]
+    public void ChangedEntityProducesAnUpdateWithOnlyTheChangedComponent()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 12, 10));
+
+        Assert.Equal(SnapshotBuildStatus.Delta, second.Status);
+        Assert.Equal(0, second.SpawnCount);
+        Assert.Equal(1, second.UpdateCount);
+        Assert.Equal(0, second.DespawnCount);
+
+        EntityUpdateSnapshot update = ReplicationHarness.Decode(second).Updates.Single();
+        Assert.Equal(harness.AliasOf(npc), update.Id);
+        Assert.Equal(SnapshotComponentId.Mask(SnapshotComponentId.Position), update.ComponentMask);
+        Assert.Equal(
+            new[] { SnapshotComponentId.Position },
+            EntryIds(update.Components.Span));
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadPosition(update.Components.Span[4..], out Position position));
+        Assert.Equal(new TilePosition(12, 10), position.Tile);
+    }
+
+    [Fact]
+    public void CoalescedChangesSinceTheAckedBaselineAreReplayed()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        // Two ticks pass without an acknowledgement: the client never adopted either snapshot, so the
+        // next delta must still carry both changes.
+        _ = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 12, 10));
+        _ = harness.Tick(zone => ReplicationTestKit.SetVitals(zone, npc, 5));
+
+        SnapshotBuildResult fourth = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 13, 10));
+
+        Assert.Equal(SnapshotBuildStatus.Delta, fourth.Status);
+        Assert.Equal(1u, fourth.BaselineSequence);
+
+        EntityUpdateSnapshot update = ReplicationHarness.Decode(fourth).Updates.Single();
+        ulong expected =
+            SnapshotComponentId.Mask(SnapshotComponentId.Position)
+            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals);
+        Assert.Equal(expected, update.ComponentMask);
+        Assert.Equal(2, EntryIds(update.Components.Span).Length);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
+            FindEntry(update.Components.Span, SnapshotComponentId.Vitals),
+            out Vitals vitals));
+        Assert.Equal(5, vitals.Hp);
+    }
+
+    [Fact]
+    public void DespawnFollowsAnAcknowledgedSpawn()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        SnapshotBuildResult first = harness.Tick();
+        WireEntityId alias = harness.AliasOf(npc);
+        harness.Ack(first.SnapshotSequence);
+
+        SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.Despawn(zone, npc));
+
+        Assert.Equal(SnapshotBuildStatus.Delta, second.Status);
+        Assert.Equal(1, second.DespawnCount);
+        Assert.Equal(0, second.SpawnCount);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(second);
+        Assert.Equal(alias, decoded.Despawns.Single().Id);
+        Assert.Empty(decoded.Updates);
+    }
+
+    [Fact]
+    public void MixedSnapshotCarriesSpawnsUpdatesAndDespawns()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        EntityHandle doomed = ReplicationTestKit.NewGroundItem(harness.Zone, 12, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        SnapshotBuildResult second = harness.Tick(zone =>
+        {
+            ReplicationTestKit.Move(zone, npc, 12, 10);
+            ReplicationTestKit.Despawn(zone, doomed);
+            ReplicationTestKit.NewGroundItem(zone, 13, 10);
+        });
+
+        Assert.Equal(SnapshotBuildStatus.Delta, second.Status);
+        Assert.Equal(1, second.SpawnCount);
+        Assert.Equal(1, second.UpdateCount);
+        Assert.Equal(1, second.DespawnCount);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(second);
+        Assert.True(decoded.Success);
+        Assert.Single(decoded.Spawns);
+        Assert.Single(decoded.Updates);
+        Assert.Single(decoded.Despawns);
+    }
+
+    [Fact]
+    public void ASpawnMissingARequiredComponentIsAnInvariantFailure()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle broken = harness.Zone.World.Create(EntityKey.New());
+        _ = harness.Zone.World.Add(broken, ReplicationTestKit.Place(11, 10));
+        _ = harness.Zone.World.Add(broken, new NpcState(ReplicationTestKit.NpcId, EntityHandle.None, 0, 0));
+        ReplicationTestKit.Index(harness.Zone, broken);
+
+        SnapshotBuildResult result = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Invariant, result.Status);
+        Assert.Equal(SnapshotErrorCode.SpawnMissingRequiredComponent, result.Error.Code);
+        Assert.True(result.Payload.IsEmpty);
+    }
+
+    [Fact]
+    public void NDeltasAreProducedAfterTheKeyframeIsAcknowledged()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult keyframe = harness.Tick();
+        harness.Ack(keyframe.SnapshotSequence);
+
+        SnapshotBuildResult delta = harness.Tick();
+
+        Assert.Equal(SnapshotBuildStatus.Delta, delta.Status);
+        Assert.False(delta.IsKeyframe);
+        Assert.Equal(keyframe.SnapshotSequence, delta.BaselineSequence);
+    }
+
+    [Fact]
+    public void EncodingDoesNotMutateTheObserverAliasState()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        WireEntityId[] assigned = [.. harness.Observer.AssignedAliases];
+        int issued = harness.Observer.Aliases.Issued;
+        int count = harness.Observer.Aliases.Count;
+
+        _ = harness.Builder.Build(harness.Observer);
+
+        Assert.Equal(assigned, harness.Observer.AssignedAliases);
+        Assert.Equal(issued, harness.Observer.Aliases.Issued);
+        Assert.Equal(count, harness.Observer.Aliases.Count);
+        Assert.True(harness.Observer.IsVisible(npc));
+    }
+
+    [Fact]
+    public void IdenticalInputProducesIdenticalBytes()
+    {
+        static (SnapshotBuildResult Result, ReplicationHarness Harness) Run()
+        {
+            var harness = new ReplicationHarness();
+            var npcKey = new EntityKey(Guid.Parse("01010101-0101-0101-0101-010101010101"));
+            var itemKey = new EntityKey(Guid.Parse("02020202-0202-0202-0202-020202020202"));
+            EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10, key: npcKey);
+            _ = ReplicationTestKit.NewGroundItem(harness.Zone, 12, 10, itemKey);
+
+            SnapshotBuildResult first = harness.Tick();
+            harness.Ack(first.SnapshotSequence);
+            SnapshotBuildResult second = harness.Tick(zone => ReplicationTestKit.Move(zone, npc, 11, 11));
+            return (second, harness);
+        }
+
+        (SnapshotBuildResult left, _) = Run();
+        (SnapshotBuildResult right, _) = Run();
+
+        Assert.Equal(left.Payload.ToArray(), right.Payload.ToArray());
+        Assert.Equal(left.SnapshotSequence, right.SnapshotSequence);
+    }
+
+    [Fact]
+    public void ADeltaNeverSpawnsAnEntityTwice()
+    {
+        var harness = new ReplicationHarness();
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+
+        SnapshotBuildResult second = harness.Tick();
+
+        Assert.Equal(0, second.SpawnCount);
+        Assert.Equal(0, second.DeferredCount);
+    }
+
+    [Fact]
+    public void BuildingWhileTheTickIsOpenIsRejected()
+    {
+        var harness = new ReplicationHarness();
+        harness.Zone.BeginTick(harness.Zone.Tick.Next, harness.Content);
+
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => harness.Builder.Build(harness.Observer));
+        }
+        finally
+        {
+            harness.Zone.AbortTick();
+        }
+    }
+
+    [Fact]
+    public void AForeignObserverIsRejected()
+    {
+        var harness = new ReplicationHarness();
+        using var other = new SnapshotBuilderScope();
+
+        Assert.Throws<ArgumentException>(() => other.Builder.Build(harness.Observer));
+    }
+
+    private static ushort[] EntryIds(ReadOnlySpan<byte> set)
+    {
+        var ids = new List<ushort>();
+        var offset = 0;
+        while (set.Length - offset >= 4)
+        {
+            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
+            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
+            ids.Add(id);
+            offset += 4 + length;
+        }
+
+        return [.. ids];
+    }
+
+    private static byte[] FindEntry(ReadOnlySpan<byte> set, ushort componentId)
+    {
+        var offset = 0;
+        while (set.Length - offset >= 4)
+        {
+            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
+            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
+            if (id == componentId)
+            {
+                return set.Slice(offset + 4, length).ToArray();
+            }
+
+            offset += 4 + length;
+        }
+
+        throw new Xunit.Sdk.XunitException($"Component {componentId} is not in the set.");
+    }
+
+    /// <summary>A second zone and builder, used to prove the builder refuses a foreign observer.</summary>
+    private sealed class SnapshotBuilderScope : IDisposable
+    {
+        public SnapshotBuilderScope()
+        {
+            Zone = ReplicationTestKit.NewZone(zoneId: new ZoneId(Guid.Parse("abababab-0000-0000-0000-000000000000")));
+            Builder = new SnapshotBuilder(Zone);
+        }
+
+        public CryBits.Simulation.Zones.ZoneState Zone { get; }
+
+        public SnapshotBuilder Builder { get; }
+
+        public void Dispose()
+        {
+        }
+    }
+}

@@ -1,0 +1,420 @@
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Protocol.Snapshots;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Zones;
+
+namespace CryBits.Server.Replication;
+
+/// <summary>
+/// What the projection produced for one entity.
+/// </summary>
+public enum ProjectionStatus : byte
+{
+    /// <summary>Nothing replicated changed; the entity needs no record in this snapshot.</summary>
+    Empty = 0,
+
+    /// <summary>The component set was encoded.</summary>
+    Encoded = 1,
+
+    /// <summary>The entity cannot be encoded without breaking the wire contract.</summary>
+    Invariant = 2,
+}
+
+/// <summary>
+/// The result of projecting one entity into a snapshot component set.
+/// </summary>
+/// <param name="Status">What the projection produced.</param>
+/// <param name="Kind">The wire kind the entity was classified as.</param>
+/// <param name="Mask">The changed-component mask of the encoded entries.</param>
+/// <param name="Components">The encoded component set, exactly as it travels.</param>
+/// <param name="Error">The invariant failure when <see cref="Status"/> is <see cref="ProjectionStatus.Invariant"/>.</param>
+public readonly record struct ProjectionResult(
+    ProjectionStatus Status,
+    EntityKind Kind,
+    ulong Mask,
+    ReadOnlyMemory<byte> Components,
+    SnapshotError Error);
+
+/// <summary>
+/// Projects simulation entities onto the wire component sets of one zone.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The projection is the single place that reads components and applies the replication rule. It never
+/// mutates the world, the observer, the alias table, or the content catalog: encoding a snapshot must
+/// not change what the next snapshot is allowed to contain.
+/// </para>
+/// <para>
+/// An NPC and a ground item have no simulation <c>Appearance</c> (ADR-050). Their renderable avatar is a
+/// projection obligation: this type synthesizes it from <c>NpcDefinition.Sprite</c> or
+/// <c>ItemDefinition.Icon</c>. When the content does not resolve, the component is omitted, which is the
+/// ADR-050 fallback; the spawn policy does not require it for those kinds.
+/// </para>
+/// <para>
+/// A spawn is all-or-nothing: when the projected set misses a component the spawn policy requires, the
+/// result is an invariant failure instead of a partial entity. The caller rejects the whole snapshot for
+/// that observer, because a client that received the partial spawn would desynchronize permanently.
+/// </para>
+/// </remarks>
+public sealed class SnapshotProjection
+{
+    private readonly SnapshotComponentSetWriter _writer = new();
+
+    /// <summary>Creates a projection.</summary>
+    /// <param name="spawnPolicy">Required-component policy; <see cref="SnapshotSpawnPolicy.Default"/> when omitted.</param>
+    /// <param name="filter">Replication rule; <see cref="ReplicationComponentFilter.Default"/> when omitted.</param>
+    public SnapshotProjection(
+        SnapshotSpawnPolicy? spawnPolicy = null,
+        ReplicationComponentFilter? filter = null)
+    {
+        SpawnPolicy = spawnPolicy ?? SnapshotSpawnPolicy.Default;
+        Filter = filter ?? ReplicationComponentFilter.Default;
+    }
+
+    /// <summary>The required-component policy applied to spawns.</summary>
+    public SnapshotSpawnPolicy SpawnPolicy { get; }
+
+    /// <summary>The replication rule applied to every component.</summary>
+    public ReplicationComponentFilter Filter { get; }
+
+    /// <summary>Classifies an entity by the marker component it owns.</summary>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="kind">The wire kind when the entity is classified.</param>
+    /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
+    public bool TryClassify(ZoneState zone, EntityHandle handle, out EntityKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        if (Has<PlayerProfile>(zone, handle))
+        {
+            kind = EntityKind.Player;
+            return true;
+        }
+
+        if (Has<NpcState>(zone, handle))
+        {
+            kind = EntityKind.Npc;
+            return true;
+        }
+
+        if (Has<GroundItem>(zone, handle))
+        {
+            kind = EntityKind.GroundItem;
+            return true;
+        }
+
+        if (Has<Appearance>(zone, handle))
+        {
+            kind = EntityKind.Effect;
+            return true;
+        }
+
+        kind = default;
+        return false;
+    }
+
+    /// <summary>Projects the full component set of a spawn.</summary>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="isOwner">Whether the observer owns the entity.</param>
+    /// <returns>The projected spawn set, or an invariant failure.</returns>
+    public ProjectionResult ProjectSpawn(ZoneState zone, EntityHandle handle, bool isOwner)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        if (!TryClassify(zone, handle, out EntityKind kind))
+        {
+            return new ProjectionResult(
+                ProjectionStatus.Invariant,
+                default,
+                0,
+                ReadOnlyMemory<byte>.Empty,
+                new SnapshotError(
+                    SnapshotErrorCode.UnknownKind,
+                    "Entity " + handle + " has no replication marker component."));
+        }
+
+        _writer.Reset();
+        WriteFixedComponents(zone, handle, kind, isOwner);
+
+        if ((_writer.Mask & SpawnPolicy.RequiredMask(kind)) != SpawnPolicy.RequiredMask(kind))
+        {
+            ulong missing = SpawnPolicy.RequiredMask(kind) & ~_writer.Mask;
+            return new ProjectionResult(
+                ProjectionStatus.Invariant,
+                kind,
+                0,
+                ReadOnlyMemory<byte>.Empty,
+                new SnapshotError(
+                    SnapshotErrorCode.SpawnMissingRequiredComponent,
+                    "A " + kind + " spawn is missing required component mask 0x"
+                        + missing.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + "."));
+        }
+
+        return new ProjectionResult(
+            ProjectionStatus.Encoded,
+            kind,
+            _writer.Mask,
+            _writer.ToMemory(),
+            default);
+    }
+
+    /// <summary>Projects the changed components of an update.</summary>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="kind">The wire kind of the entity.</param>
+    /// <param name="changed">The components that changed since the observer's baseline.</param>
+    /// <param name="isOwner">Whether the observer owns the entity.</param>
+    /// <returns>
+    /// <see cref="ProjectionStatus.Empty"/> when no replicated component changed,
+    /// <see cref="ProjectionStatus.Encoded"/> when a body was written, or an invariant failure.
+    /// </returns>
+    public ProjectionResult ProjectUpdate(
+        ZoneState zone,
+        EntityHandle handle,
+        EntityKind kind,
+        BitSet256 changed,
+        bool isOwner)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        _writer.Reset();
+
+        foreach (int id in changed)
+        {
+            if (id is < SnapshotComponentId.Position or > SnapshotComponentId.Highest)
+            {
+                // A component id this build does not declare cannot be projected; a newer component
+                // reached the simulation without a wire layout, which is not a snapshot failure.
+                continue;
+            }
+
+            var componentId = (ushort)id;
+            if (!Filter.IsReplicated(kind, componentId, isOwner))
+            {
+                continue;
+            }
+
+            WriteOne(zone, handle, kind, componentId);
+        }
+
+        return _writer.Mask == 0
+            ? new ProjectionResult(ProjectionStatus.Empty, kind, 0, ReadOnlyMemory<byte>.Empty, default)
+            : new ProjectionResult(ProjectionStatus.Encoded, kind, _writer.Mask, _writer.ToMemory(), default);
+    }
+
+    /// <summary>Writes every replicated component of a spawn in ascending id order.</summary>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="kind">The wire kind of the entity.</param>
+    /// <param name="isOwner">Whether the observer owns the entity.</param>
+    private void WriteFixedComponents(ZoneState zone, EntityHandle handle, EntityKind kind, bool isOwner)
+    {
+        for (ushort componentId = SnapshotComponentId.Position; componentId <= SnapshotComponentId.Highest; componentId++)
+        {
+            if (Filter.IsReplicated(kind, componentId, isOwner))
+            {
+                WriteOne(zone, handle, kind, componentId);
+            }
+        }
+    }
+
+    /// <summary>Writes one component entry, or the synthesized appearance it stands in for.</summary>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="kind">The wire kind of the entity.</param>
+    /// <param name="componentId">The wire component id.</param>
+    private void WriteOne(ZoneState zone, EntityHandle handle, EntityKind kind, ushort componentId)
+    {
+        switch (componentId)
+        {
+            case SnapshotComponentId.Position:
+                if (Has<Position>(zone, handle))
+                {
+                    _writer.WritePosition(zone.World.Read<Position>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Movement:
+                if (Has<Movement>(zone, handle))
+                {
+                    _writer.WriteMovement(zone.World.Read<Movement>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Vitals:
+                if (Has<Vitals>(zone, handle))
+                {
+                    _writer.WriteVitals(zone.World.Read<Vitals>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Appearance:
+                if (Has<Appearance>(zone, handle))
+                {
+                    _writer.WriteAppearance(zone.World.Read<Appearance>(handle));
+                }
+                else if (TrySynthesizeAppearance(zone, handle, kind, out Appearance appearance))
+                {
+                    _writer.WriteAppearance(appearance);
+                }
+
+                break;
+
+            case SnapshotComponentId.PlayerProfile:
+                if (Has<PlayerProfile>(zone, handle))
+                {
+                    _writer.WritePlayerProfile(zone.World.Read<PlayerProfile>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.NpcState:
+                if (Has<NpcState>(zone, handle))
+                {
+                    _writer.WriteNpcState(zone.World.Read<NpcState>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.GroundItem:
+                if (Has<GroundItem>(zone, handle))
+                {
+                    _writer.WriteGroundItem(zone.World.Read<GroundItem>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Inventory:
+                if (Has<InventoryState>(zone, handle))
+                {
+                    _writer.WriteInventory(zone.World.Read<InventoryState>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Equipment:
+                if (Has<EquipmentState>(zone, handle))
+                {
+                    _writer.WriteEquipment(zone.World.Read<EquipmentState>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Hotbar:
+                if (Has<HotbarState>(zone, handle))
+                {
+                    _writer.WriteHotbar(zone.World.Read<HotbarState>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Progression:
+                if (Has<Progression>(zone, handle))
+                {
+                    _writer.WriteProgression(zone.World.Read<Progression>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Combat:
+                if (Has<Combat>(zone, handle))
+                {
+                    _writer.WriteCombat(zone.World.Read<Combat>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Aggro:
+                if (Has<Aggro>(zone, handle))
+                {
+                    _writer.WriteAggro(zone.World.Read<Aggro>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.PathFollow:
+                if (Has<PathFollow>(zone, handle))
+                {
+                    _writer.WritePathFollow(zone.World.Read<PathFollow>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Spawn:
+                if (Has<Spawn>(zone, handle))
+                {
+                    _writer.WriteSpawn(zone.World.Read<Spawn>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.ZoneTransfer:
+                if (Has<ZoneTransfer>(zone, handle))
+                {
+                    _writer.WriteZoneTransfer(zone.World.Read<ZoneTransfer>(handle));
+                }
+
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    /// <summary>Synthesizes the renderable avatar of an NPC or a ground item from content.</summary>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <param name="kind">The wire kind of the entity.</param>
+    /// <param name="appearance">The synthesized appearance.</param>
+    /// <returns><see langword="true"/> when the content resolved a non-empty asset.</returns>
+    private static bool TrySynthesizeAppearance(
+        ZoneState zone,
+        EntityHandle handle,
+        EntityKind kind,
+        out Appearance appearance)
+    {
+        appearance = default;
+
+        if (kind == EntityKind.Npc && Has<NpcState>(zone, handle))
+        {
+            NpcState state = zone.World.Read<NpcState>(handle);
+            if (zone.Content.Definitions.Npcs.TryGet(state.Definition, out var definition)
+                && !definition.Sprite.IsEmpty)
+            {
+                appearance = new Appearance(definition.Sprite, 0, 0, 0, 0);
+                return true;
+            }
+
+            return false;
+        }
+
+        if (kind == EntityKind.GroundItem && Has<GroundItem>(zone, handle))
+        {
+            GroundItem ground = zone.World.Read<GroundItem>(handle);
+            if (zone.Content.Definitions.Items.TryGet(ground.Item, out var definition)
+                && !definition.Icon.IsEmpty)
+            {
+                appearance = new Appearance(definition.Icon, 0, 0, 0, 0);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns whether a live entity owns a registered component.</summary>
+    /// <typeparam name="T">The unmanaged component type.</typeparam>
+    /// <param name="zone">The zone that owns the entity.</param>
+    /// <param name="handle">The entity handle.</param>
+    /// <returns><see langword="true"/> when the component is registered and present.</returns>
+    private static bool Has<T>(ZoneState zone, EntityHandle handle)
+        where T : unmanaged =>
+        zone.World.Components.TryGet<T>(out var column) && column.Has(handle);
+}
