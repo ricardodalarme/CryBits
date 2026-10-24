@@ -13,7 +13,18 @@ public sealed record MonoGameAudioOptions
     /// <summary>The channel budget used when none is configured.</summary>
     public const int DefaultChannelCapacity = 32;
 
-    /// <summary>The number of sound channels; must be positive.</summary>
+    /// <summary>The largest channel budget a backend accepts.</summary>
+    /// <remarks>
+    /// The budget is a hard array bound. Clamping a content or configuration mistake to this value keeps
+    /// a bad number from reserving an unbounded number of voices.
+    /// </remarks>
+    public const int MaxChannelCapacity = 256;
+
+    /// <summary>The number of sound channels; values above the maximum are clamped.</summary>
+    /// <remarks>
+    /// A non-positive value is rejected rather than clamped: a backend with no channel would silently
+    /// drop every sound.
+    /// </remarks>
     public int ChannelCapacity { get; init; } = DefaultChannelCapacity;
 
     /// <summary>

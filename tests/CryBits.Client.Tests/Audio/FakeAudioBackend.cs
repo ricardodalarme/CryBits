@@ -8,6 +8,7 @@ namespace CryBits.Client.Tests.Audio;
 /// <summary>An <see cref="IAudioBackend"/> that records every call instead of touching a device.</summary>
 internal sealed class FakeAudioBackend : IAudioBackend
 {
+    private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
     private int _nextSound = 1;
     private int _nextMusic = 1;
 
@@ -37,9 +38,21 @@ internal sealed class FakeAudioBackend : IAudioBackend
 
     public bool RefuseLoad { get; set; }
 
+    public bool AssertOwnerThread { get; set; }
+
+    public Action<AssetId>? OnLoadSound { get; set; }
+
+    public Action<AssetId>? OnLoadMusic { get; set; }
+
+    public int BackendCallCount { get; private set; }
+
+    public int OwnerThreadId => _ownerThreadId;
+
     public SoundHandle LoadSound(AssetId asset, ReadOnlySpan<byte> bytes)
     {
+        AssertCall();
         LoadedSounds.Add(asset);
+        OnLoadSound?.Invoke(asset);
 
         if (ThrowOnLoad)
         {
@@ -51,7 +64,9 @@ internal sealed class FakeAudioBackend : IAudioBackend
 
     public MusicHandle LoadMusic(AssetId asset, ReadOnlySpan<byte> bytes)
     {
+        AssertCall();
         LoadedMusic.Add(asset);
+        OnLoadMusic?.Invoke(asset);
 
         if (ThrowOnLoad)
         {
@@ -61,23 +76,70 @@ internal sealed class FakeAudioBackend : IAudioBackend
         return RefuseLoad ? MusicHandle.None : new MusicHandle(_nextMusic++);
     }
 
-    public void Play(SoundHandle sound, AudioPlaybackOptions options) => Plays.Add((sound, options));
+    public void Play(SoundHandle sound, AudioPlaybackOptions options)
+    {
+        AssertCall();
+        Plays.Add((sound, options));
+    }
 
-    public void PlayMusic(MusicHandle music, float volume, bool loop) => MusicPlays.Add((music, volume, loop));
+    public void PlayMusic(MusicHandle music, float volume, bool loop)
+    {
+        AssertCall();
+        MusicPlays.Add((music, volume, loop));
+    }
 
-    public void StopMusic() => StopMusicCount++;
+    public void StopMusic()
+    {
+        AssertCall();
+        StopMusicCount++;
+    }
 
-    public void StopAll() => StopAllCount++;
+    public void StopAll()
+    {
+        AssertCall();
+        StopAllCount++;
+    }
 
-    public void SetMasterVolume(float volume) => MasterVolume = volume;
+    public void SetMasterVolume(float volume)
+    {
+        AssertCall();
+        MasterVolume = volume;
+    }
 
-    public void Update() => UpdateCount++;
+    public void Update()
+    {
+        AssertCall();
+        UpdateCount++;
+    }
 
-    public void UnloadSound(SoundHandle sound) => UnloadedSounds.Add(sound);
+    public void UnloadSound(SoundHandle sound)
+    {
+        AssertCall();
+        UnloadedSounds.Add(sound);
+    }
 
-    public void UnloadMusic(MusicHandle music) => UnloadedMusic.Add(music);
+    public void UnloadMusic(MusicHandle music)
+    {
+        AssertCall();
+        UnloadedMusic.Add(music);
+    }
 
-    public void Dispose() => DisposeCount++;
+    public void Dispose()
+    {
+        AssertCall();
+        DisposeCount++;
+    }
+
+    private void AssertCall()
+    {
+        BackendCallCount++;
+
+        if (AssertOwnerThread && Environment.CurrentManagedThreadId != _ownerThreadId)
+        {
+            throw new InvalidOperationException(
+                $"The fake backend was called on thread {Environment.CurrentManagedThreadId}, not its owner {_ownerThreadId}.");
+        }
+    }
 }
 
 /// <summary>Builds audio test catalogs and revision-scoped byte sources.</summary>
@@ -111,12 +173,16 @@ internal sealed class FakeAudioAssetSource : IAudioAssetSource
 {
     private readonly Dictionary<AssetId, byte[]> _bytes = [];
 
+    public int ReadCount { get; private set; }
+
     public void Set(AssetId id, byte[] bytes) => _bytes[id] = bytes;
 
     public void Remove(AssetId id) => _bytes.Remove(id);
 
     public bool TryGet(AssetId id, out ReadOnlyMemory<byte> bytes)
     {
+        ReadCount++;
+
         if (_bytes.TryGetValue(id, out byte[]? stored))
         {
             bytes = stored;

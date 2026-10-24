@@ -13,17 +13,22 @@ namespace CryBits.Audio;
 /// that names no sound is simply not played, and the engine is the layer that records why.
 /// </para>
 /// <para>
-/// Handles are opaque integers. <see cref="LoadSound"/> and <see cref="LoadMusic"/> may be called from
-/// a content-loading worker; every other member belongs to the owner thread, which also serializes
-/// calls to <see cref="Play"/>, <see cref="Update"/>, and <see cref="Dispose"/>.
+/// Every member is called on the engine's owner thread, including <see cref="LoadSound"/> and
+/// <see cref="LoadMusic"/>. The engine reads and decodes source bytes on a worker, but it never creates
+/// or frees a device handle there: an OpenAL context is owner-thread bound, so handle creation is
+/// device work. A backend may assert the calling thread and must not be used from a worker.
+/// </para>
+/// <para>
+/// Playback must not throw for a device failure. A backend catches its platform's play-limit, missing
+/// hardware, and device-loss exceptions, frees the channel it acquired, and leaves the frame running.
 /// </para>
 /// <para>
 /// <see cref="UnloadSound"/> and <see cref="UnloadMusic"/> exist because content activation must free
 /// an asset that the new revision removed. Unloading stops any voice of that asset first, then frees
-/// the device resource.
+/// the device resource; for music it also disposes the track and deletes any spooled file.
 /// </para>
 /// </remarks>
-public interface IAudioBackend
+public interface IAudioBackend : IDisposable
 {
     /// <summary>Decodes and loads a sound effect.</summary>
     /// <param name="asset">The asset identity the handle belongs to.</param>
@@ -68,9 +73,6 @@ public interface IAudioBackend
     /// <summary>Frees one music track, stopping it first when it is current.</summary>
     /// <param name="music">The handle to free; <see cref="MusicHandle.None"/> is ignored.</param>
     void UnloadMusic(MusicHandle music);
-
-    /// <summary>Stops everything and frees every device resource.</summary>
-    void Dispose();
 }
 
 /// <summary>
@@ -125,20 +127,55 @@ public sealed class NullAudioDiagnostics : IAudioDiagnostics
 /// <summary>
 /// An <see cref="IAudioDiagnostics"/> that keeps every diagnostic for a host or a test to inspect.
 /// </summary>
-/// <remarks>The sink is not thread-safe; one audio engine owns it.</remarks>
+/// <remarks>
+/// The sink is thread-safe: it may be written from a prepare worker and read by a test or an overlay at
+/// the same time. <see cref="Items"/> returns a snapshot, so iterating it cannot race a concurrent
+/// report.
+/// </remarks>
 public sealed class CollectingAudioDiagnostics : IAudioDiagnostics
 {
+    private readonly object _gate = new();
     private readonly List<Diagnostic> _items = [];
 
-    /// <summary>The recorded diagnostics in report order.</summary>
-    public IReadOnlyList<Diagnostic> Items => _items;
+    /// <summary>The recorded diagnostics in report order, as a snapshot.</summary>
+    public IReadOnlyList<Diagnostic> Items
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _items];
+            }
+        }
+    }
 
     /// <summary>The number of recorded diagnostics.</summary>
-    public int Count => _items.Count;
+    public int Count
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _items.Count;
+            }
+        }
+    }
 
     /// <inheritdoc />
-    public void Report(in Diagnostic diagnostic) => _items.Add(diagnostic);
+    public void Report(in Diagnostic diagnostic)
+    {
+        lock (_gate)
+        {
+            _items.Add(diagnostic);
+        }
+    }
 
     /// <summary>Forgets every recorded diagnostic.</summary>
-    public void Clear() => _items.Clear();
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _items.Clear();
+        }
+    }
 }

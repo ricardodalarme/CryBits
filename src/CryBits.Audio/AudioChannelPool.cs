@@ -8,9 +8,15 @@ namespace CryBits.Audio;
 /// <param name="Channel">The acquired channel, or <c>-1</c> when the request was refused.</param>
 /// <param name="EvictedChannel">
 /// The channel whose previous sound must be stopped before reuse, or <c>-1</c> when a free channel was
-/// used.
+/// used. The pool has already reassigned that channel; the backend must stop the old voice only, never
+/// release the channel.
 /// </param>
-public readonly record struct AudioChannelAcquisition(int Channel, int EvictedChannel)
+/// <param name="Token">
+/// The acquisition token of this assignment, or zero when the request was refused. A guarded release
+/// only frees the channel when the token still matches, so a stale release cannot free a reassigned
+/// channel.
+/// </param>
+public readonly record struct AudioChannelAcquisition(int Channel, int EvictedChannel, long Token)
 {
     /// <summary>Returns whether a channel was acquired.</summary>
     public bool Success => Channel >= 0;
@@ -75,14 +81,23 @@ public sealed class AudioChannelPool
     /// <returns><see langword="false"/> for an out-of-range or free channel.</returns>
     public bool IsLooping(int channel) => InRange(channel) && _slots[channel].Active && _slots[channel].Loop;
 
+    /// <summary>Gets the acquisition token of one channel.</summary>
+    /// <param name="channel">The channel index.</param>
+    /// <returns>The token of the current assignment, or zero when the channel is free or out of range.</returns>
+    public long TokenAt(int channel) => InRange(channel) && _slots[channel].Active ? _slots[channel].Token : 0;
+
     /// <summary>Acquires a channel for one play request.</summary>
     /// <param name="asset">The asset to play; must not be empty.</param>
     /// <param name="loop">Whether the new sound loops.</param>
     /// <param name="maxInstances">The per-asset instance cap; must be at least one.</param>
     /// <returns>
-    /// The acquired channel and the channel to stop first, or a failed acquisition when the asset is at
-    /// its instance cap or every channel loops.
+    /// The acquired channel, the channel to stop first, and the assignment token, or a failed
+    /// acquisition when the asset is at its instance cap or every channel loops.
     /// </returns>
+    /// <remarks>
+    /// An eviction reassigns the channel here. The caller must stop the evicted voice but must not
+    /// release the channel: it already belongs to the new request.
+    /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="asset"/> is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxInstances"/> is not positive.</exception>
     public AudioChannelAcquisition Acquire(AssetId asset, bool loop, int maxInstances)
@@ -105,7 +120,7 @@ public sealed class AudioChannelPool
 
         if (sameAsset >= maxInstances)
         {
-            return new AudioChannelAcquisition(-1, -1);
+            return new AudioChannelAcquisition(-1, -1, 0);
         }
 
         var channel = -1;
@@ -137,25 +152,32 @@ public sealed class AudioChannelPool
 
             if (channel < 0)
             {
-                return new AudioChannelAcquisition(-1, -1);
+                return new AudioChannelAcquisition(-1, -1, 0);
             }
 
             evicted = channel;
         }
 
+        long token = ++_sequence;
         _slots[channel] = new Slot
         {
             Asset = asset,
             Loop = loop,
-            Sequence = ++_sequence,
+            Sequence = token,
+            Token = token,
             Active = true,
         };
 
-        return new AudioChannelAcquisition(channel, evicted);
+        return new AudioChannelAcquisition(channel, evicted, token);
     }
 
     /// <summary>Marks one channel free.</summary>
     /// <param name="channel">The channel index; an out-of-range or already free channel is ignored.</param>
+    /// <remarks>
+    /// This is the administrative release used by <see cref="ReleaseAll"/> callers. A backend that may
+    /// hold a stale channel index uses <see cref="Release(int, long)"/> so it cannot free a channel that
+    /// was reassigned in the meantime.
+    /// </remarks>
     public void Release(int channel)
     {
         if (!InRange(channel) || !_slots[channel].Active)
@@ -165,6 +187,23 @@ public sealed class AudioChannelPool
 
         _slots[channel] = default;
         ActiveCount--;
+    }
+
+    /// <summary>Marks one channel free only when the caller still owns its assignment.</summary>
+    /// <param name="channel">The channel index.</param>
+    /// <param name="token">The acquisition token the caller received.</param>
+    /// <returns><see langword="true"/> when the channel was freed; <see langword="false"/> for a stale
+    /// token, a free channel, or an out-of-range index.</returns>
+    public bool Release(int channel, long token)
+    {
+        if (!InRange(channel) || !_slots[channel].Active || _slots[channel].Token != token)
+        {
+            return false;
+        }
+
+        _slots[channel] = default;
+        ActiveCount--;
+        return true;
     }
 
     /// <summary>Marks every channel free.</summary>
@@ -181,6 +220,7 @@ public sealed class AudioChannelPool
         public AssetId Asset;
         public bool Loop;
         public long Sequence;
+        public long Token;
         public bool Active;
     }
 }

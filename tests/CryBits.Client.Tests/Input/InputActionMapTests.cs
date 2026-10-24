@@ -123,6 +123,31 @@ public sealed class InputActionMapTests
     }
 
     [Fact]
+    public void Parse_RejectsACombinedOrNumericEnumName()
+    {
+        Assert.Throws<FormatException>(() => InputActionMap.Parse("MoveUp,Attack = Q"));
+        Assert.Throws<FormatException>(() => InputActionMap.Parse("Attack = A, 23"));
+        Assert.False(InputControlExtensions.TryParse("A,B", out _));
+        Assert.False(InputControlExtensions.TryParse("23", out _));
+        Assert.False(InputControlExtensions.TryParse("MoveUp", out _));
+        Assert.True(InputControlExtensions.TryParse("GamepadA", out InputControl gamepad));
+        Assert.Equal(InputControl.GamepadA, gamepad);
+    }
+
+    [Fact]
+    public void ToText_RoundTripsADeadzoneExactly()
+    {
+        InputActionMap map = InputActionMap.Empty.WithDeadzone(0.123456789f).WithBinding(
+            InputAction.Attack,
+            InputControl.Q);
+
+        InputActionMap reparsed = InputActionMap.Parse(map.ToText());
+
+        Assert.Equal(map.Deadzone, reparsed.Deadzone);
+        Assert.Equal(map.ToText(), reparsed.ToText());
+    }
+
+    [Fact]
     public void TryParse_ReturnsAnErrorInsteadOfThrowing()
     {
         bool parsed = InputActionMap.TryParse("Attack = Q\nbad line", out InputActionMap? map, out string? error);

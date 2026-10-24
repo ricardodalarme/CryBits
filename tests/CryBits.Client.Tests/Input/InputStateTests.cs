@@ -130,4 +130,40 @@ public sealed class InputStateTests
         Assert.False(state.WasPressed(InputAction.Attack));
         Assert.False(state.WasReleased(InputAction.Attack));
     }
+
+    [Fact]
+    public void WheelMotionProducesEdgesAcrossFrames()
+    {
+        var state = new InputState(InputActionMap.Parse(
+            """
+            Menu = MouseWheelUp
+            Inventory = MouseWheelDown
+            """));
+
+        state.Sample(new InputSample([], wheelDelta: 1));
+        Assert.True(state.WasPressed(InputAction.Menu));
+        Assert.False(state.IsDown(InputAction.Inventory));
+
+        state.Sample(InputSample.Empty);
+        Assert.False(state.IsDown(InputAction.Menu));
+        Assert.True(state.WasReleased(InputAction.Menu));
+
+        state.Sample(new InputSample([], wheelDelta: 1));
+        Assert.True(state.WasPressed(InputAction.Menu));
+
+        state.Sample(new InputSample([], wheelDelta: -1));
+        Assert.True(state.WasPressed(InputAction.Inventory));
+        Assert.True(state.WasReleased(InputAction.Menu));
+    }
+
+    [Fact]
+    public void AnOutOfRangeAction_IsNeverActiveAndDoesNotShiftWrap()
+    {
+        var state = new InputState(InputActionMap.Empty);
+        state.Sample(new InputSample([InputControl.W]));
+
+        Assert.False(state.IsDown((InputAction)200));
+        Assert.False(state.WasPressed((InputAction)200));
+        Assert.False(state.WasReleased((InputAction)200));
+    }
 }

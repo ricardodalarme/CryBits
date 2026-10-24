@@ -17,7 +17,7 @@ public sealed class AudioEngineTests
         var backend = new FakeAudioBackend();
         using var engine = new AudioEngine(backend);
         AssetDescriptor sound = AudioTestContent.Sound(Footstep);
-        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(sound), AudioTestContent.Source(sound));
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(sound), AudioTestContent.Source(sound), TestContext.Current.CancellationToken);
         var options = new AudioPlaybackOptions(volume: 0.5f, pan: 0.25f, pitch: -0.5f, loop: true, maxInstances: 2);
 
         Assert.True(engine.PlaySound(Footstep, options));
@@ -37,7 +37,7 @@ public sealed class AudioEngineTests
         var backend = new FakeAudioBackend();
         using var engine = new AudioEngine(backend);
         AssetDescriptor sound = AudioTestContent.Sound(Footstep);
-        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(sound), AudioTestContent.Source(sound));
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(sound), AudioTestContent.Source(sound), TestContext.Current.CancellationToken);
 
         engine.PlaySound(Footstep);
 
@@ -82,7 +82,7 @@ public sealed class AudioEngineTests
         var backend = new FakeAudioBackend();
         using var engine = new AudioEngine(backend);
         AssetDescriptor music = AudioTestContent.Music(Theme);
-        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(music), AudioTestContent.Source(music));
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(music), AudioTestContent.Source(music), TestContext.Current.CancellationToken);
 
         Assert.True(engine.PlayMusic(Theme, volume: 4f, loop: false));
 
@@ -117,7 +117,7 @@ public sealed class AudioEngineTests
         AudioContentLoadResult result = engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(sound, music, texture),
-            AudioTestContent.Source(sound, music));
+            AudioTestContent.Source(sound, music), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.Loaded);
         Assert.Equal(0, result.Reused);
@@ -140,7 +140,7 @@ public sealed class AudioEngineTests
         AudioContentLoadResult result = engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(present, absent),
-            AudioTestContent.Source(present));
+            AudioTestContent.Source(present), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Loaded);
         Assert.Equal(1, result.Missing);
@@ -159,7 +159,7 @@ public sealed class AudioEngineTests
         AudioContentLoadResult result = engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(sound),
-            AudioTestContent.Source(sound));
+            AudioTestContent.Source(sound), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Loaded);
         Assert.Equal(1, result.Missing);
@@ -178,7 +178,7 @@ public sealed class AudioEngineTests
         AudioContentLoadResult result = engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(sound),
-            AudioTestContent.Source(sound));
+            AudioTestContent.Source(sound), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Loaded);
         Assert.Equal(1, result.Missing);
@@ -197,7 +197,7 @@ public sealed class AudioEngineTests
         AudioContentLoadResult result = engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(sound),
-            source);
+            source, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Missing);
         Assert.Equal(AudioDiagnosticCodes.UnreadableAsset, Assert.Single(diagnostics.Items).Code);
@@ -212,11 +212,11 @@ public sealed class AudioEngineTests
         AssetCatalog catalog = AudioTestContent.Catalog(sound);
         FakeAudioAssetSource source = AudioTestContent.Source(sound);
 
-        engine.LoadContent(ContentRevision.New(), catalog, source);
+        engine.LoadContent(ContentRevision.New(), catalog, source, TestContext.Current.CancellationToken);
         engine.PlaySound(Footstep);
         SoundHandle before = Assert.Single(backend.Plays).Handle;
 
-        AudioContentLoadResult second = engine.LoadContent(ContentRevision.New(), catalog, source);
+        AudioContentLoadResult second = engine.LoadContent(ContentRevision.New(), catalog, source, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, second.Reused);
         Assert.Equal(0, second.Loaded);
@@ -233,11 +233,11 @@ public sealed class AudioEngineTests
         AssetDescriptor first = AudioTestContent.Sound(Footstep, "first");
         AssetDescriptor second = AudioTestContent.Sound(Footstep, "second");
 
-        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(first), AudioTestContent.Source(first));
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(first), AudioTestContent.Source(first), TestContext.Current.CancellationToken);
         AudioContentLoadResult result = engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(second),
-            AudioTestContent.Source(second));
+            AudioTestContent.Source(second), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Loaded);
         Assert.Equal(1, result.Unloaded);
@@ -257,12 +257,12 @@ public sealed class AudioEngineTests
         engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(sound, music),
-            AudioTestContent.Source(sound, music));
+            AudioTestContent.Source(sound, music), TestContext.Current.CancellationToken);
 
         AudioContentLoadResult removed = engine.LoadContent(
             ContentRevision.New(),
             AssetTestContent.EmptyCatalog,
-            AudioTestContent.Source());
+            AudioTestContent.Source(), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, removed.Unloaded);
         Assert.Single(backend.UnloadedSounds);
@@ -272,23 +272,238 @@ public sealed class AudioEngineTests
     }
 
     [Fact]
-    public async Task LoadContentAsync_ActivatesTheRevisionOffThread()
+    public void PrepareContentAsync_ReadsBytesWithoutCallingTheBackend()
+    {
+        var backend = new FakeAudioBackend { AssertOwnerThread = true };
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor sound = AudioTestContent.Sound(Footstep);
+        ContentRevision revision = ContentRevision.New();
+        var source = AudioTestContent.Source(sound);
+
+        AudioContentPlan plan = AwaitOwnerThread(engine.PrepareContentAsync(
+            revision,
+            AudioTestContent.Catalog(sound),
+            source,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, plan.AssetCount);
+        Assert.Equal(revision, plan.Revision);
+        Assert.True(plan.EncodedByteCount > 0);
+        Assert.Equal(0, backend.BackendCallCount);
+        Assert.Empty(backend.LoadedSounds);
+
+        AudioContentLoadResult result = engine.ApplyContent(plan, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result.Loaded);
+        Assert.Equal(1, backend.BackendCallCount);
+        Assert.Equal(revision, engine.Revision);
+        Assert.True(engine.PlaySound(Footstep));
+    }
+
+    [Fact]
+    public void ApplyContent_FromAnotherThread_ThrowsBeforeTouchingTheBackend()
     {
         var backend = new FakeAudioBackend();
         using var engine = new AudioEngine(backend);
         AssetDescriptor sound = AudioTestContent.Sound(Footstep);
-        ContentRevision revision = ContentRevision.New();
-
-        AudioContentLoadResult result = await engine.LoadContentAsync(
-            revision,
+        AudioContentPlan plan = AwaitOwnerThread(engine.PrepareContentAsync(
+            ContentRevision.New(),
             AudioTestContent.Catalog(sound),
             AudioTestContent.Source(sound),
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken));
 
-        Assert.Equal(1, result.Loaded);
-        Assert.Equal(revision, result.Revision);
-        Assert.Equal(revision, engine.Revision);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        Exception? error = OnAnotherThread(() => engine.ApplyContent(plan, token));
+        Assert.IsType<InvalidOperationException>(error);
+
+        Assert.Empty(backend.LoadedSounds);
+        Assert.Equal(0, engine.LoadedSoundCount);
+
+        engine.ApplyContent(plan, TestContext.Current.CancellationToken);
+        Assert.Equal(1, engine.LoadedSoundCount);
+    }
+
+    [Fact]
+    public void LoadContent_FromAnotherThread_ThrowsBeforeTouchingTheBackend()
+    {
+        var backend = new FakeAudioBackend();
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor sound = AudioTestContent.Sound(Footstep);
+
+        CancellationToken token = TestContext.Current.CancellationToken;
+        Exception? error = OnAnotherThread(() => engine.LoadContent(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(sound),
+            AudioTestContent.Source(sound),
+            token));
+        Assert.IsType<InvalidOperationException>(error);
+
+        Assert.Equal(0, backend.BackendCallCount);
+    }
+
+    [Fact]
+    public void PrepareContentAsync_WhenCancelled_CreatesNoHandle()
+    {
+        var backend = new FakeAudioBackend();
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor sound = AudioTestContent.Sound(Footstep);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => AwaitOwnerThread(engine.PrepareContentAsync(
+                ContentRevision.New(),
+                AudioTestContent.Catalog(sound),
+                AudioTestContent.Source(sound),
+                cancellation.Token)));
+
+        Assert.Equal(0, backend.BackendCallCount);
+        Assert.Empty(backend.LoadedSounds);
+    }
+
+    [Fact]
+    public void ApplyContent_MidCancellation_UnloadsEveryCreatedHandle()
+    {
+        var backend = new FakeAudioBackend();
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor first = AudioTestContent.Sound(Footstep);
+        AssetDescriptor second = AudioTestContent.Sound(Theme);
+        using var cancellation = new CancellationTokenSource();
+        backend.OnLoadSound = _ => cancellation.Cancel();
+
+        AudioContentPlan plan = AwaitOwnerThread(engine.PrepareContentAsync(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(first, second),
+            AudioTestContent.Source(first, second),
+            TestContext.Current.CancellationToken));
+
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => engine.ApplyContent(plan, cancellation.Token));
+
+        Assert.Single(backend.LoadedSounds);
+        SoundHandle unloaded = Assert.Single(backend.UnloadedSounds);
+        Assert.Equal(1, unloaded.Value);
+        Assert.Equal(0, engine.LoadedSoundCount);
+    }
+
+    [Fact]
+    public void ApplyContent_ReapplyingThePlan_DoesNotReload()
+    {
+        var backend = new FakeAudioBackend();
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor sound = AudioTestContent.Sound(Footstep);
+        AudioContentPlan plan = AwaitOwnerThread(engine.PrepareContentAsync(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(sound),
+            AudioTestContent.Source(sound),
+            TestContext.Current.CancellationToken));
+
+        engine.ApplyContent(plan, TestContext.Current.CancellationToken);
+        AudioContentLoadResult second = engine.ApplyContent(plan, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, second.Loaded);
+        Assert.Equal(1, second.Reused);
+        Assert.Single(backend.LoadedSounds);
+        Assert.Empty(backend.UnloadedSounds);
+    }
+
+    [Fact]
+    public void ApplyContent_WithAPlanFromAnotherEngine_Throws()
+    {
+        var firstBackend = new FakeAudioBackend();
+        using var first = new AudioEngine(firstBackend);
+        using var second = new AudioEngine(new FakeAudioBackend());
+        AssetDescriptor sound = AudioTestContent.Sound(Footstep);
+        AudioContentPlan plan = AwaitOwnerThread(first.PrepareContentAsync(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(sound),
+            AudioTestContent.Source(sound),
+            TestContext.Current.CancellationToken));
+
+        Assert.Throws<ArgumentException>(() => second.ApplyContent(plan, TestContext.Current.CancellationToken));
+        Assert.Empty(firstBackend.LoadedSounds);
+    }
+
+    [Fact]
+    public void Dispose_AfterPreparingWithoutApplying_LeaksNothing()
+    {
+        var backend = new FakeAudioBackend();
+        var engine = new AudioEngine(backend);
+        AssetDescriptor sound = AudioTestContent.Sound(Footstep);
+        AwaitOwnerThread(engine.PrepareContentAsync(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(sound),
+            AudioTestContent.Source(sound),
+            TestContext.Current.CancellationToken));
+
+        engine.Dispose();
+
+        Assert.Empty(backend.LoadedSounds);
+        Assert.Empty(backend.UnloadedSounds);
+        Assert.Equal(1, backend.DisposeCount);
+    }
+
+    [Fact]
+    public void MissingAsset_ReportsOncePerActivation()
+    {
+        var backend = new FakeAudioBackend();
+        var diagnostics = new CollectingAudioDiagnostics();
+        using var engine = new AudioEngine(backend, diagnostics);
+        AssetDescriptor absent = AudioTestContent.Sound(Footstep);
+        FakeAudioAssetSource source = AudioTestContent.Source();
+
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(absent), source, TestContext.Current.CancellationToken);
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(absent), source, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, diagnostics.Count);
+        Assert.All(diagnostics.Items, diagnostic => Assert.Equal(AudioDiagnosticCodes.MissingAsset, diagnostic.Code));
+    }
+
+    [Fact]
+    public void ApplyContent_WithAStalePlan_Throws()
+    {
+        var backend = new FakeAudioBackend();
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor first = AudioTestContent.Sound(Footstep);
+        AssetDescriptor second = AudioTestContent.Sound(Theme, "other");
+        AudioContentPlan firstPlan = AwaitOwnerThread(engine.PrepareContentAsync(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(first),
+            AudioTestContent.Source(first),
+            TestContext.Current.CancellationToken));
+        AudioContentPlan stalePlan = AwaitOwnerThread(engine.PrepareContentAsync(
+            ContentRevision.New(),
+            AudioTestContent.Catalog(second),
+            AudioTestContent.Source(second),
+            TestContext.Current.CancellationToken));
+
+        engine.ApplyContent(firstPlan, TestContext.Current.CancellationToken);
+
+        Assert.Throws<InvalidOperationException>(
+            () => engine.ApplyContent(stalePlan, TestContext.Current.CancellationToken));
+        Assert.Equal(1, engine.LoadedSoundCount);
         Assert.True(engine.PlaySound(Footstep));
+    }
+
+    [Fact]
+    public void LoadContent_WhenMusicIsUnchanged_ReusesItsHandleAndPlayback()
+    {
+        var backend = new FakeAudioBackend();
+        using var engine = new AudioEngine(backend);
+        AssetDescriptor music = AudioTestContent.Music(Theme);
+        AssetCatalog catalog = AudioTestContent.Catalog(music);
+        FakeAudioAssetSource source = AudioTestContent.Source(music);
+
+        engine.LoadContent(ContentRevision.New(), catalog, source, TestContext.Current.CancellationToken);
+        engine.PlayMusic(Theme);
+        MusicHandle before = Assert.Single(backend.MusicPlays).Handle;
+
+        AudioContentLoadResult second = engine.LoadContent(ContentRevision.New(), catalog, source, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, second.Reused);
+        Assert.Empty(backend.UnloadedMusic);
+        engine.PlayMusic(Theme);
+        Assert.Equal(before, backend.MusicPlays[^1].Handle);
     }
 
     [Fact]
@@ -334,7 +549,7 @@ public sealed class AudioEngineTests
         engine.LoadContent(
             ContentRevision.New(),
             AudioTestContent.Catalog(sound, music),
-            AudioTestContent.Source(sound, music));
+            AudioTestContent.Source(sound, music), TestContext.Current.CancellationToken);
 
         engine.Dispose();
         engine.Dispose();
@@ -351,7 +566,7 @@ public sealed class AudioEngineTests
         var backend = new FakeAudioBackend();
         var engine = new AudioEngine(backend);
         AssetDescriptor sound = AudioTestContent.Sound(Footstep);
-        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(sound), AudioTestContent.Source(sound));
+        engine.LoadContent(ContentRevision.New(), AudioTestContent.Catalog(sound), AudioTestContent.Source(sound), TestContext.Current.CancellationToken);
         engine.Dispose();
 
         Assert.False(engine.PlaySound(Footstep));
@@ -365,7 +580,33 @@ public sealed class AudioEngineTests
         using var engine = new AudioEngine(new FakeAudioBackend());
 
         Assert.Throws<ArgumentException>(() =>
-            engine.LoadContent(ContentRevision.Empty, AssetTestContent.EmptyCatalog, AudioTestContent.Source()));
+            engine.LoadContent(ContentRevision.Empty, AssetTestContent.EmptyCatalog, AudioTestContent.Source(), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// Waits for one worker task without leaving the owner thread. The engine is thread-affine, so an
+    /// async test continuation (which may resume on a pool thread) could neither apply nor dispose it.
+    /// </summary>
+    private static T AwaitOwnerThread<T>(Task<T> task) => task.GetAwaiter().GetResult();
+
+    private static Exception? OnAnotherThread(Action action)
+    {
+        Exception? captured = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception)
+            {
+                captured = exception;
+            }
+        });
+
+        thread.Start();
+        thread.Join();
+        return captured;
     }
 }
 

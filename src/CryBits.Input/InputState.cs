@@ -116,6 +116,9 @@ public sealed class InputState
         return bits;
     }
 
-    private static bool IsSet(ulong bits, InputAction action) =>
-        action != InputAction.None && (bits & (1UL << (int)action)) != 0;
+    private static bool IsSet(ulong bits, InputAction action)
+    {
+        var index = (int)action;
+        return index is > 0 and < 64 && (bits & (1UL << index)) != 0;
+    }
 }

@@ -23,6 +23,11 @@ namespace CryBits.Client.Runtime.Input;
 /// router carries one cardinal direction. Diagonals are the movement kernel's concern, not a frame with
 /// two directions, so the choice is deterministic and does not depend on which key was pressed first.
 /// </para>
+/// <para>
+/// The adapter never produces <see cref="InputFrame.UseItemSlot"/>. An inventory slot is chosen in the
+/// UI (a click or a UI-owned shortcut) and reaches the router through
+/// <see cref="InputRouter.SetItemPressed"/>; a device control must not invent one.
+/// </para>
 /// </remarks>
 public sealed class ActionInputAdapter
 {
@@ -51,9 +56,17 @@ public sealed class ActionInputAdapter
 
     /// <summary>Applies the current sample's actions to the router.</summary>
     /// <remarks>
+    /// <para>
     /// The router latches one-shots until <see cref="InputRouter.Capture"/> consumes them, so calling this
     /// again for the same sample is a no-op. Held movement and the run pace are re-applied on every new
     /// sample.
+    /// </para>
+    /// <para>
+    /// While the router is suppressed by UI focus, no one-shot is latched. This closes the race where
+    /// focus flips between this call and <see cref="InputRouter.Capture"/>: an attack pressed behind a
+    /// dialog cannot fire when the dialog closes. Held movement is still pushed so closing a dialog
+    /// resumes walking without a new key press.
+    /// </para>
     /// </remarks>
     public void Apply()
     {
@@ -67,6 +80,11 @@ public sealed class ActionInputAdapter
         Direction? direction = ResolveDirection();
         MovementMode mode = _state.IsDown(InputAction.Run) ? MovementMode.Run : MovementMode.Walk;
         _router.SetMove(direction, mode);
+
+        if (_router.IsSuppressed)
+        {
+            return;
+        }
 
         if (_state.WasPressed(InputAction.Attack))
         {

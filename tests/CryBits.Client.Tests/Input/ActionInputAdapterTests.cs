@@ -55,6 +55,62 @@ public sealed class ActionInputAdapterTests
     }
 
     [Fact]
+    public void Apply_LatchesEveryHotbarSlotAndNoItemSlot()
+    {
+        var state = new InputState(InputActionMap.Default);
+        var adapter = new ActionInputAdapter(NewRouter(out _), state);
+        InputControl[] digits =
+        [
+            InputControl.Digit1,
+            InputControl.Digit2,
+            InputControl.Digit3,
+            InputControl.Digit4,
+            InputControl.Digit5,
+            InputControl.Digit6,
+            InputControl.Digit7,
+            InputControl.Digit8,
+            InputControl.Digit9,
+        ];
+
+        for (var slot = 0; slot < digits.Length; slot++)
+        {
+            state.Sample(new InputSample([digits[slot]]));
+            adapter.Apply();
+            InputFrame frame = adapter.Router.Capture();
+
+            Assert.Equal(slot, frame.UseHotbarSlot);
+            Assert.Null(frame.UseItemSlot);
+            Assert.False(frame.AttackPressed);
+        }
+
+        state.Sample(InputSample.Empty);
+        adapter.Apply();
+        InputFrame idle = adapter.Router.Capture();
+        Assert.Null(idle.UseHotbarSlot);
+        Assert.Null(idle.UseItemSlot);
+    }
+
+    [Fact]
+    public void Apply_WhileSuppressed_DoesNotLatchAFocusFlipAttack()
+    {
+        InputRouter router = NewRouter(out MutableUiFocusSource focus);
+        var state = new InputState(InputActionMap.Default);
+        var adapter = new ActionInputAdapter(router, state);
+        focus.IsUiFocused = true;
+
+        state.Sample(new InputSample([InputControl.MouseLeft, InputControl.Digit2]));
+        adapter.Apply();
+
+        // Focus is lost between Apply and Capture: nothing was latched for the suppressed frame.
+        focus.IsUiFocused = false;
+        InputFrame frame = router.Capture();
+
+        Assert.False(frame.AttackPressed);
+        Assert.Null(frame.UseHotbarSlot);
+        Assert.True(router.MoveDirection is null);
+    }
+
+    [Fact]
     public void Apply_IsIdempotentWithinOneSample()
     {
         var state = new InputState(InputActionMap.Default);

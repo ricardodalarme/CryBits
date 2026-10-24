@@ -381,18 +381,22 @@ public static class InputControlExtensions
                 return true;
         }
 
-        if (!Enum.TryParse(trimmed, ignoreCase: true, out control))
+        // Exact member-name matching: Enum.TryParse would also accept numeric values and combined
+        // comma-separated names, which a binding file must never smuggle into one control.
+        foreach (InputControl candidate in Enum.GetValues<InputControl>())
         {
-            control = InputControl.None;
-            return false;
+            if (string.Equals(candidate.ToString(), trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                if (candidate == InputControl.None)
+                {
+                    return false;
+                }
+
+                control = candidate;
+                return true;
+            }
         }
 
-        if (control == InputControl.None || !Enum.IsDefined(control))
-        {
-            control = InputControl.None;
-            return false;
-        }
-
-        return true;
+        return false;
     }
 }

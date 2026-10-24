@@ -2,6 +2,7 @@ using CryBits.Content.Assets;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 using System.Globalization;
 
 namespace CryBits.Audio;
@@ -16,16 +17,25 @@ namespace CryBits.Audio;
 /// to know which device resource backs a sound.
 /// </para>
 /// <para>
+/// Activation is split into two phases because device handles are owner-thread resources. Reading the
+/// encoded bytes of a revision is I/O and may happen on a worker
+/// (<see cref="PrepareContentAsync(ContentRevision, AssetCatalog, IAudioAssetSource)"/>); creating and freeing handles is device work and must happen on
+/// the thread that constructed the engine (<see cref="ApplyContent(AudioContentPlan)"/>). <see cref="LoadContent(ContentRevision, AssetCatalog, IAudioAssetSource)"/> is
+/// the synchronous one-call form for a host that is already on that thread. Every other member is also
+/// owner-thread only and throws <see cref="InvalidOperationException"/> otherwise; that is a
+/// programming error, not a gameplay failure.
+/// </para>
+/// <para>
 /// Activation is a revision switch, not a reload: an asset whose identity and content hash survived the
 /// switch keeps its handle, so music that is already playing is not interrupted and a looping ambience
 /// does not restart. Removed or changed assets are unloaded, which stops their voices before the device
 /// resource is freed.
 /// </para>
 /// <para>
-/// Every failure that can happen while the game runs is silent and diagnosed, never thrown: a play of
-/// an asset the active revision does not contain returns <see langword="false"/> and reports once, an
-/// unreadable payload is skipped, and a disposed engine ignores playback. The only throwing paths are
-/// programming errors such as a null catalog or an empty revision.
+/// Gameplay failures are silent and diagnosed, never thrown: a play of an asset the active revision
+/// does not contain returns <see langword="false"/> and reports once per activation, an unreadable
+/// payload is skipped, and a disposed engine ignores playback. A cancelled apply unloads every handle it
+/// created, so a cancellation cannot leak a device resource.
 /// </para>
 /// </remarks>
 public sealed class AudioEngine : IDisposable
@@ -36,6 +46,7 @@ public sealed class AudioEngine : IDisposable
     private readonly HashSet<AssetId> _reportedMissing = [];
     private readonly SemaphoreSlim _activation = new(1, 1);
     private readonly object _sync = new();
+    private readonly int _ownerThreadId;
 
     private ContentRevision _revision = ContentRevision.Empty;
     private float _masterVolume = 1f;
@@ -45,12 +56,17 @@ public sealed class AudioEngine : IDisposable
     /// <param name="backend">The device backend that owns handles and channels.</param>
     /// <param name="diagnostics">The diagnostic sink, or <see langword="null"/> to discard diagnostics.</param>
     /// <exception cref="ArgumentNullException"><paramref name="backend"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// The constructing thread becomes the owner thread. Every backend call and every activation apply
+    /// must happen on it.
+    /// </remarks>
     public AudioEngine(IAudioBackend backend, IAudioDiagnostics? diagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(backend);
 
         _backend = backend;
         _diagnostics = diagnostics ?? NullAudioDiagnostics.Instance;
+        _ownerThreadId = Environment.CurrentManagedThreadId;
     }
 
     /// <summary>The active content revision, or <see cref="ContentRevision.Empty"/> before activation.</summary>
@@ -95,7 +111,7 @@ public sealed class AudioEngine : IDisposable
         }
     }
 
-    /// <summary>Activates a content revision, loading its audio and unloading what it removed.</summary>
+    /// <summary>Activates a content revision synchronously on the owner thread.</summary>
     /// <param name="revision">The revision being activated; must not be empty.</param>
     /// <param name="catalog">The asset catalog of that revision.</param>
     /// <param name="source">The revision-scoped bytes source.</param>
@@ -103,65 +119,133 @@ public sealed class AudioEngine : IDisposable
     /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
     /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
+    public AudioContentLoadResult LoadContent(
+        ContentRevision revision,
+        AssetCatalog catalog,
+        IAudioAssetSource source) =>
+        LoadContent(revision, catalog, source, CancellationToken.None);
+
+    /// <summary>Activates a content revision synchronously on the owner thread.</summary>
+    /// <param name="revision">The revision being activated; must not be empty.</param>
+    /// <param name="catalog">The asset catalog of that revision.</param>
+    /// <param name="source">The revision-scoped bytes source.</param>
+    /// <param name="cancellationToken">Cancels the activation before the bank is swapped.</param>
+    /// <returns>What the activation loaded, reused, unloaded, and skipped.</returns>
+    /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
+    /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
+    /// <exception cref="OperationCanceledException">The activation was cancelled.</exception>
     /// <remarks>
-    /// The call blocks while the new assets decode. A host that must not stall its frame uses
-    /// <see cref="LoadContentAsync"/> instead; both produce the same end state.
+    /// This reads the bytes and loads the handles in one call, so a host that must not stall the frame
+    /// uses <see cref="PrepareContentAsync(ContentRevision, AssetCatalog, IAudioAssetSource)"/> and <see cref="ApplyContent(AudioContentPlan)"/> instead.
     /// </remarks>
     public AudioContentLoadResult LoadContent(
         ContentRevision revision,
         AssetCatalog catalog,
-        IAudioAssetSource source)
+        IAudioAssetSource source,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(source);
+        EnsureOwnerThread();
+
+        AudioContentPlan plan = Prepare(revision, catalog, source, cancellationToken);
+        return ApplyContent(plan, cancellationToken);
+    }
+
+    /// <summary>Reads the bytes of a revision on the thread pool without touching the backend.</summary>
+    /// <param name="revision">The revision being prepared; must not be empty.</param>
+    /// <param name="catalog">The asset catalog of that revision.</param>
+    /// <param name="source">The revision-scoped bytes source.</param>
+    /// <returns>The plan to apply on the owner thread.</returns>
+    /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
+    /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
+    public Task<AudioContentPlan> PrepareContentAsync(
+        ContentRevision revision,
+        AssetCatalog catalog,
+        IAudioAssetSource source) =>
+        PrepareContentAsync(revision, catalog, source, CancellationToken.None);
+
+    /// <summary>Reads the bytes of a revision on the thread pool without touching the backend.</summary>
+    /// <param name="revision">The revision being prepared; must not be empty.</param>
+    /// <param name="catalog">The asset catalog of that revision.</param>
+    /// <param name="source">The revision-scoped bytes source.</param>
+    /// <param name="cancellationToken">Cancels the read between assets.</param>
+    /// <returns>The plan to apply on the owner thread.</returns>
+    /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
+    /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
+    /// <remarks>
+    /// No backend handle is created on the worker. The returned plan holds the encoded bytes of every
+    /// new or changed audio asset until it is applied; see <see cref="AudioContentPlan"/> for the
+    /// memory contract.
+    /// </remarks>
+    public Task<AudioContentPlan> PrepareContentAsync(
+        ContentRevision revision,
+        AssetCatalog catalog,
+        IAudioAssetSource source,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(source);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Task.Run(() => Prepare(revision, catalog, source, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Loads a prepared plan into the backend on the owner thread.</summary>
+    /// <param name="plan">The plan returned by <see cref="PrepareContentAsync(ContentRevision, AssetCatalog, IAudioAssetSource)"/>.</param>
+    /// <returns>What the activation loaded, reused, unloaded, and skipped.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="plan"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="plan"/> belongs to a different engine.</exception>
+    /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
+    public AudioContentLoadResult ApplyContent(AudioContentPlan plan) =>
+        ApplyContent(plan, CancellationToken.None);
+
+    /// <summary>Loads a prepared plan into the backend on the owner thread.</summary>
+    /// <param name="plan">The plan returned by <see cref="PrepareContentAsync(ContentRevision, AssetCatalog, IAudioAssetSource)"/>.</param>
+    /// <param name="cancellationToken">
+    /// Cancels between assets. Every handle created before the cancellation is unloaded before the
+    /// exception leaves this method.
+    /// </param>
+    /// <returns>What the activation loaded, reused, unloaded, and skipped.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="plan"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="plan"/> belongs to a different engine.</exception>
+    /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
+    /// <exception cref="OperationCanceledException">The apply was cancelled; created handles were freed.</exception>
+    public AudioContentLoadResult ApplyContent(
+        AudioContentPlan plan,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        EnsureOwnerThread();
+
+        if (!ReferenceEquals(plan.Owner, this))
+        {
+            throw new ArgumentException("The plan belongs to a different audio engine.", nameof(plan));
+        }
 
         _activation.Wait();
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return Activate(revision, catalog, source, CancellationToken.None);
-        }
-        finally
-        {
-            _activation.Release();
-        }
-    }
+            lock (_sync)
+            {
+                if (plan.BaseRevision != _revision && plan.Revision != _revision)
+                {
+                    throw new InvalidOperationException(
+                        "The plan was prepared from a revision that is no longer active; prepare the current revision again.");
+                }
+            }
 
-    /// <summary>
-    /// Activates a content revision, decoding the new assets on the thread pool.
-    /// </summary>
-    /// <param name="revision">The revision being activated; must not be empty.</param>
-    /// <param name="catalog">The asset catalog of that revision.</param>
-    /// <param name="source">The revision-scoped bytes source.</param>
-    /// <param name="cancellationToken">Cancels the activation before it is applied.</param>
-    /// <returns>What the activation loaded, reused, unloaded, and skipped.</returns>
-    /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
-    /// <exception cref="ObjectDisposedException">The engine is disposed.</exception>
-    /// <exception cref="OperationCanceledException">The activation was cancelled.</exception>
-    /// <remarks>
-    /// Decoding and handle creation happen off the caller's thread. The engine applies the finished
-    /// bank atomically, so a half-loaded revision is never observable. Activations are serialized: a
-    /// second call waits for the first instead of racing it.
-    /// </remarks>
-    public async Task<AudioContentLoadResult> LoadContentAsync(
-        ContentRevision revision,
-        AssetCatalog catalog,
-        IAudioAssetSource source,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(source);
-
-        await _activation.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return await Task.Run(
-                () => Activate(revision, catalog, source, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
+            return Apply(plan, cancellationToken);
         }
         finally
         {
@@ -176,13 +260,17 @@ public sealed class AudioEngine : IDisposable
     /// <remarks>
     /// An asset the active revision does not contain, or one whose decode failed, is silent and reports
     /// once per activation. Calling this after <see cref="Dispose"/> returns <see langword="false"/>.
+    /// A backend device failure is swallowed by the backend so the frame survives.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public bool PlaySound(AssetId asset, AudioPlaybackOptions? options = null)
     {
         if (_disposed)
         {
             return false;
         }
+
+        EnsureOwnerThread();
 
         if (!TryGetSound(asset, out SoundHandle handle))
         {
@@ -199,12 +287,15 @@ public sealed class AudioEngine : IDisposable
     /// <param name="volume">The track volume; clamped to 0..1.</param>
     /// <param name="loop">Whether the track repeats.</param>
     /// <returns><see langword="true"/> when the backend was asked to play it.</returns>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public bool PlayMusic(AssetId asset, float volume = 1f, bool loop = true)
     {
         if (_disposed)
         {
             return false;
         }
+
+        EnsureOwnerThread();
 
         if (!TryGetMusic(asset, out MusicHandle handle))
         {
@@ -217,27 +308,33 @@ public sealed class AudioEngine : IDisposable
     }
 
     /// <summary>Stops the current music track.</summary>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public void StopMusic()
     {
         if (!_disposed)
         {
+            EnsureOwnerThread();
             _backend.StopMusic();
         }
     }
 
     /// <summary>Stops every sound and the music track.</summary>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public void StopAll()
     {
         if (!_disposed)
         {
+            EnsureOwnerThread();
             _backend.StopAll();
         }
     }
 
     /// <summary>Sets the master volume applied to sounds and music.</summary>
     /// <param name="volume">The volume; clamped to 0..1, and a non-finite value becomes zero.</param>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public void SetMasterVolume(float volume)
     {
+        EnsureOwnerThread();
         _masterVolume = new AudioPlaybackOptions(volume: volume).Volume;
 
         if (!_disposed)
@@ -247,21 +344,26 @@ public sealed class AudioEngine : IDisposable
     }
 
     /// <summary>Advances the backend once per frame, pruning finished one-shots.</summary>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public void Update()
     {
         if (!_disposed)
         {
+            EnsureOwnerThread();
             _backend.Update();
         }
     }
 
-    /// <summary>Unloads every asset and disposes the backend.</summary>
+    /// <summary>Unloads every asset and disposes the backend on the owner thread.</summary>
     /// <remarks>
-    /// A content activation already in flight finishes before disposal proceeds; the handles it created
-    /// are then unloaded with the rest. Disposal is idempotent.
+    /// Disposal is idempotent. A prepared plan that was never applied holds no handle, so dropping it
+    /// leaks nothing.
     /// </remarks>
+    /// <exception cref="InvalidOperationException">The caller is not the owner thread.</exception>
     public void Dispose()
     {
+        EnsureOwnerThread();
+
         _activation.Wait();
         try
         {
@@ -292,7 +394,7 @@ public sealed class AudioEngine : IDisposable
         }
     }
 
-    private AudioContentLoadResult Activate(
+    private AudioContentPlan Prepare(
         ContentRevision revision,
         AssetCatalog catalog,
         IAudioAssetSource source,
@@ -309,10 +411,17 @@ public sealed class AudioEngine : IDisposable
             current = new Dictionary<AssetId, LoadedAsset>(_assets);
         }
 
-        var next = new Dictionary<AssetId, LoadedAsset>();
-        var loaded = 0;
+        ContentRevision baseRevision;
+        lock (_sync)
+        {
+            baseRevision = _revision;
+        }
+
+        var assets = ImmutableArray.CreateBuilder<PlannedAudioAsset>();
+        var misses = ImmutableArray.CreateBuilder<AudioPrepareMiss>();
+        var present = ImmutableHashSet.CreateBuilder<AssetId>();
+        long byteCount = 0;
         var reused = 0;
-        var missing = 0;
 
         foreach (AssetDescriptor descriptor in catalog.All)
         {
@@ -323,57 +432,27 @@ public sealed class AudioEngine : IDisposable
                 continue;
             }
 
+            present.Add(descriptor.Id);
+
             if (current.TryGetValue(descriptor.Id, out LoadedAsset existing)
                 && existing.Kind == descriptor.Kind
                 && existing.Hash == descriptor.ContentHash)
             {
-                next.Add(descriptor.Id, existing);
                 reused++;
                 continue;
             }
 
-            if (!source.TryGet(descriptor.Id, out ReadOnlyMemory<byte> bytes))
-            {
-                missing++;
-                Report(AudioDiagnosticCodes.MissingAsset, "Asset bytes are absent from the active revision.", descriptor.Id);
-                continue;
-            }
-
-            if (bytes.IsEmpty)
-            {
-                missing++;
-                Report(AudioDiagnosticCodes.UnreadableAsset, "Asset bytes are empty.", descriptor.Id);
-                continue;
-            }
-
+            ReadOnlyMemory<byte> bytes;
             try
             {
-                if (descriptor.Kind == AssetKind.Sound)
+                if (!source.TryGet(descriptor.Id, out bytes))
                 {
-                    SoundHandle handle = _backend.LoadSound(descriptor.Id, bytes.Span);
-                    if (handle.IsNone)
-                    {
-                        missing++;
-                        Report(AudioDiagnosticCodes.UndecodableAsset, "The backend refused the sound.", descriptor.Id);
-                        continue;
-                    }
-
-                    next.Add(descriptor.Id, new LoadedAsset(descriptor.Kind, descriptor.ContentHash, handle, MusicHandle.None));
+                    misses.Add(new AudioPrepareMiss(
+                        AudioDiagnosticCodes.MissingAsset,
+                        descriptor.Id,
+                        "Asset bytes are absent from the active revision."));
+                    continue;
                 }
-                else
-                {
-                    MusicHandle handle = _backend.LoadMusic(descriptor.Id, bytes.Span);
-                    if (handle.IsNone)
-                    {
-                        missing++;
-                        Report(AudioDiagnosticCodes.UndecodableAsset, "The backend refused the music track.", descriptor.Id);
-                        continue;
-                    }
-
-                    next.Add(descriptor.Id, new LoadedAsset(descriptor.Kind, descriptor.ContentHash, SoundHandle.None, handle));
-                }
-
-                loaded++;
             }
             catch (OperationCanceledException)
             {
@@ -381,9 +460,112 @@ public sealed class AudioEngine : IDisposable
             }
             catch (Exception exception)
             {
-                missing++;
-                Report(AudioDiagnosticCodes.UndecodableAsset, exception.Message, descriptor.Id);
+                misses.Add(new AudioPrepareMiss(
+                    AudioDiagnosticCodes.UnreadableAsset,
+                    descriptor.Id,
+                    exception.Message));
+                continue;
             }
+
+            if (bytes.IsEmpty)
+            {
+                misses.Add(new AudioPrepareMiss(
+                    AudioDiagnosticCodes.UnreadableAsset,
+                    descriptor.Id,
+                    "Asset bytes are empty."));
+                continue;
+            }
+
+            byte[] copy = bytes.ToArray();
+            assets.Add(new PlannedAudioAsset(descriptor.Id, descriptor.Kind, descriptor.ContentHash, copy));
+            byteCount += copy.Length;
+        }
+
+        return new AudioContentPlan(
+            this,
+            revision,
+            baseRevision,
+            assets.ToImmutable(),
+            misses.ToImmutable(),
+            present.ToImmutable(),
+            reused,
+            byteCount);
+    }
+
+    private AudioContentLoadResult Apply(AudioContentPlan plan, CancellationToken cancellationToken)
+    {
+        Dictionary<AssetId, LoadedAsset> current;
+        lock (_sync)
+        {
+            current = new Dictionary<AssetId, LoadedAsset>(_assets);
+        }
+
+        foreach (AudioPrepareMiss miss in plan.Misses)
+        {
+            Report(miss.Code, miss.Message, miss.Id);
+        }
+
+        var next = new Dictionary<AssetId, LoadedAsset>();
+        foreach (KeyValuePair<AssetId, LoadedAsset> pair in current)
+        {
+            if (plan.PresentAssets.Contains(pair.Key))
+            {
+                next.Add(pair.Key, pair.Value);
+            }
+        }
+
+        var created = new List<LoadedAsset>();
+        var loaded = 0;
+        var reused = plan.ReusedCount;
+        var missing = plan.Misses.Length;
+
+        try
+        {
+            foreach (PlannedAudioAsset planned in plan.Assets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (current.TryGetValue(planned.Id, out LoadedAsset existing)
+                    && existing.Kind == planned.Kind
+                    && existing.Hash == planned.Hash)
+                {
+                    next[planned.Id] = existing;
+                    reused++;
+                    continue;
+                }
+
+                // A changed asset that fails to load must not silently keep the old bytes.
+                next.Remove(planned.Id);
+
+                try
+                {
+                    LoadedAsset asset = planned.Kind == AssetKind.Sound
+                        ? new LoadedAsset(
+                            AssetKind.Sound,
+                            planned.Hash,
+                            RequireSound(planned),
+                            MusicHandle.None)
+                        : new LoadedAsset(
+                            AssetKind.Music,
+                            planned.Hash,
+                            SoundHandle.None,
+                            RequireMusic(planned));
+
+                    next[planned.Id] = asset;
+                    created.Add(asset);
+                    loaded++;
+                }
+                catch (Exception exception)
+                {
+                    missing++;
+                    Report(AudioDiagnosticCodes.UndecodableAsset, exception.Message, planned.Id);
+                }
+            }
+        }
+        catch
+        {
+            UnloadCreated(created);
+            throw;
         }
 
         var unload = new List<LoadedAsset>();
@@ -406,7 +588,7 @@ public sealed class AudioEngine : IDisposable
                 _assets.Add(pair.Key, pair.Value);
             }
 
-            _revision = revision;
+            _revision = plan.Revision;
             _reportedMissing.Clear();
         }
 
@@ -415,7 +597,37 @@ public sealed class AudioEngine : IDisposable
             Unload(asset);
         }
 
-        return new AudioContentLoadResult(revision, loaded, reused, unload.Count, missing);
+        return new AudioContentLoadResult(plan.Revision, loaded, reused, unload.Count, missing);
+    }
+
+    private SoundHandle RequireSound(PlannedAudioAsset planned)
+    {
+        SoundHandle handle = _backend.LoadSound(planned.Id, planned.Bytes);
+        if (handle.IsNone)
+        {
+            throw new InvalidOperationException("The backend refused the sound.");
+        }
+
+        return handle;
+    }
+
+    private MusicHandle RequireMusic(PlannedAudioAsset planned)
+    {
+        MusicHandle handle = _backend.LoadMusic(planned.Id, planned.Bytes);
+        if (handle.IsNone)
+        {
+            throw new InvalidOperationException("The backend refused the music track.");
+        }
+
+        return handle;
+    }
+
+    private void UnloadCreated(List<LoadedAsset> created)
+    {
+        foreach (LoadedAsset asset in created)
+        {
+            Unload(asset);
+        }
     }
 
     private bool TryGetSound(AssetId asset, out SoundHandle handle)
@@ -476,6 +688,15 @@ public sealed class AudioEngine : IDisposable
         if (!asset.Music.IsNone)
         {
             _backend.UnloadMusic(asset.Music);
+        }
+    }
+
+    private void EnsureOwnerThread()
+    {
+        if (Environment.CurrentManagedThreadId != _ownerThreadId)
+        {
+            throw new InvalidOperationException(
+                "Audio playback, activation apply, and disposal must run on the engine's owner thread.");
         }
     }
 

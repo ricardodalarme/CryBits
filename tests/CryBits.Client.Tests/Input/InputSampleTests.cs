@@ -98,4 +98,14 @@ public sealed class InputSampleTests
         Assert.Equal(0, sample.WheelDelta);
         Assert.False(sample.IsDown(InputControl.Space));
     }
+
+    [Fact]
+    public void AnOutOfRangeControl_IsNeverDownAndDoesNotShiftWrap()
+    {
+        var sample = new InputSample([(InputControl)130, (InputControl)999]);
+
+        Assert.False(sample.IsDown((InputControl)130));
+        Assert.False(sample.IsDown((InputControl)999));
+        Assert.False(sample.IsActive((InputControl)999));
+    }
 }

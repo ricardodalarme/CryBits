@@ -55,4 +55,18 @@ public sealed class AudioPlaybackOptionsTests
         Assert.Equal(1, new AudioPlaybackOptions(maxInstances: -7).MaxInstances);
         Assert.Equal(4, new AudioPlaybackOptions(maxInstances: 4).MaxInstances);
     }
+
+    [Fact]
+    public void Constructor_KeepsTheBoundaryValuesUnchanged()
+    {
+        var quiet = new AudioPlaybackOptions(volume: 0f, pan: -1f, pitch: -1f);
+        var loud = new AudioPlaybackOptions(volume: 1f, pan: 1f, pitch: 1f);
+
+        Assert.Equal(0f, quiet.Volume);
+        Assert.Equal(-1f, quiet.Pan);
+        Assert.Equal(-1f, quiet.Pitch);
+        Assert.Equal(1f, loud.Volume);
+        Assert.Equal(1f, loud.Pan);
+        Assert.Equal(1f, loud.Pitch);
+    }
 }

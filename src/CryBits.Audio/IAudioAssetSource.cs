@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Core.Ids;
 
 namespace CryBits.Audio;
@@ -9,7 +10,7 @@ namespace CryBits.Audio;
 /// <para>
 /// The source is revision-scoped by its implementation, exactly like the renderer's image source: when
 /// the host activates a new revision it creates or re-points the source, then hands it to
-/// <see cref="AudioEngine.LoadContent"/>. Keeping the revision out of this interface lets a bundle, a
+/// <see cref="AudioEngine.LoadContent(ContentRevision, AssetCatalog, IAudioAssetSource)"/>. Keeping the revision out of this interface lets a bundle, a
 /// workspace, and a test all share one contract.
 /// </para>
 /// <para>

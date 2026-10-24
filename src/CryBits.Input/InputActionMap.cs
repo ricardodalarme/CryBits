@@ -188,7 +188,7 @@ public sealed class InputActionMap
     {
         var text = new StringBuilder();
         text.Append("deadzone = ")
-            .AppendLine(Deadzone.ToString("0.###", CultureInfo.InvariantCulture));
+            .AppendLine(Deadzone.ToString("R", CultureInfo.InvariantCulture));
 
         foreach (InputAction action in _boundActions)
         {
@@ -287,9 +287,7 @@ public sealed class InputActionMap
             if (name.Length == 0
                 || char.IsAsciiDigit(name[0])
                 || name[0] is '-' or '+'
-                || !Enum.TryParse(name, ignoreCase: true, out InputAction action)
-                || action == InputAction.None
-                || !Enum.IsDefined(action))
+                || !TryParseAction(name, out InputAction action))
             {
                 error = LineError(i, $"'{name}' is not a known action.");
                 return false;
@@ -331,6 +329,22 @@ public sealed class InputActionMap
 
     private static string LineError(int index, string message) =>
         string.Create(CultureInfo.InvariantCulture, $"Line {index + 1}: {message}");
+
+    private static bool TryParseAction(string name, out InputAction action)
+    {
+        // Exact member-name matching rejects numeric values and combined comma-separated names.
+        foreach (InputAction candidate in InputActions.All)
+        {
+            if (string.Equals(candidate.ToString(), name, StringComparison.OrdinalIgnoreCase))
+            {
+                action = candidate;
+                return true;
+            }
+        }
+
+        action = InputAction.None;
+        return false;
+    }
 
     private Dictionary<InputAction, InputBinding[]> CopyBindings()
     {

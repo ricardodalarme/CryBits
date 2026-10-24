@@ -144,6 +144,22 @@ public sealed class AudioChannelPoolTests
     }
 
     [Fact]
+    public void Acquire_ReassignsAStaleTokenSoItCannotBeReleased()
+    {
+        var pool = new AudioChannelPool(1);
+        AudioChannelAcquisition first = pool.Acquire(First, loop: false, maxInstances: 1);
+        AudioChannelAcquisition second = pool.Acquire(Second, loop: false, maxInstances: 1);
+
+        Assert.True(second.Evicted);
+        Assert.NotEqual(first.Token, second.Token);
+        Assert.False(pool.Release(second.Channel, first.Token));
+        Assert.True(pool.IsActive(second.Channel));
+        Assert.Equal(Second, pool.AssetAt(second.Channel));
+        Assert.True(pool.Release(second.Channel, second.Token));
+        Assert.False(pool.IsActive(second.Channel));
+    }
+
+    [Fact]
     public void Constructor_RequiresAPositiveCapacity()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioChannelPool(0));

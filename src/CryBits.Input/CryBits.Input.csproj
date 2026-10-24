@@ -5,8 +5,4 @@
     <RootNamespace>CryBits.Input</RootNamespace>
     <AssemblyName>CryBits.Input</AssemblyName>
   </PropertyGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
-  </ItemGroup>
 </Project>

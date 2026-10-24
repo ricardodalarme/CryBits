@@ -12,7 +12,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
-    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Audio/CryBits.Audio.csproj" />
   </ItemGroup>
 </Project>
