@@ -15,7 +15,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// The system runs in <see cref="SystemPhase.Simulation"/> before the NPC brain. An aggressive or fleeing
 /// NPC selects the closest living player of its map inside the definition's
 /// <see cref="CryBits.Content.Definitions.NpcDefinition.AggroRangeTiles"/>. Distance is the Chebyshev tile
-/// distance; an exact tie is broken by the ascending <see cref="EntityKey"/> ordinal, then the lower
+/// distance; an exact tie is broken by the ascending handle index, then the lower
 /// handle, so the choice is independent of query order. The system draws no randomness.
 /// </para>
 /// <para>
@@ -79,7 +79,6 @@ public sealed class AggroSystem : ISystem
             }
 
             var best = EntityHandle.None;
-            var bestKey = EntityKey.Empty;
             var bestDistance = long.MaxValue;
 
             foreach (var candidate in world.Query<PlayerProfile, Position>())
@@ -104,12 +103,10 @@ public sealed class AggroSystem : ISystem
                     continue;
                 }
 
-                var key = world.Entities.Key(candidate);
                 if (distance < bestDistance
-                    || (distance == bestDistance && key.CompareTo(bestKey) < 0))
+                    || (distance == bestDistance && (best.IsNone || candidate.Index < best.Index)))
                 {
                     best = candidate;
-                    bestKey = key;
                     bestDistance = distance;
                 }
             }

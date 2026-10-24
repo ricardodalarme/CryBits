@@ -29,20 +29,22 @@ public sealed class AggroSystemTests
         Assert.NotEqual(far, zone.World.Read<Aggro>(npc).Target);
     }
 
-    /// <summary>An exact distance tie is broken by the ascending entity key, not by handle order.</summary>
+    /// <summary>An exact distance tie is broken by the ascending handle index, not by key order.</summary>
     [Fact]
-    public void Tie_breaks_on_the_entity_key()
+    public void Tie_breaks_on_the_handle_index()
     {
         var zone = new AiZone(AiTestKit.NewContent());
         var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(4, 4), AiTestKit.AggressiveNpc);
 
-        // The lower key is created second, so its handle is higher: handle order and key order differ.
-        _ = AiTestKit.AddPlayer(zone, 9, new TilePosition(4, 2));
-        var lowerKey = AiTestKit.AddPlayer(zone, 3, new TilePosition(2, 4));
+        // Equal distance; the first-created player has the lower handle but the higher key.
+        var earlier = AiTestKit.AddPlayer(zone, 9, new TilePosition(4, 2));
+        var later = AiTestKit.AddPlayer(zone, 3, new TilePosition(2, 4));
+
+        Assert.True(zone.World.Entities.Key(later).CompareTo(zone.World.Entities.Key(earlier)) < 0);
 
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(lowerKey, zone.World.Read<Aggro>(npc).Target);
+        Assert.Equal(earlier, zone.World.Read<Aggro>(npc).Target);
     }
 
     /// <summary>A target beyond the aggro range is dropped.</summary>
