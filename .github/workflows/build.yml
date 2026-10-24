@@ -74,3 +74,31 @@ jobs:
 
       - name: Deprecated packages
         run: dotnet list CryBits.slnx package --deprecated
+
+  postgres-tests:
+    name: postgres-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      CRYBITS_REQUIRE_POSTGRES: "1"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Install libmsquic
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmsquic || echo "libmsquic unavailable; QUIC tests will skip"
+
+      - name: Restore
+        run: dotnet restore CryBits.slnx
+
+      - name: Persistence and content PostgreSQL tests
+        run: dotnet test CryBits.slnx -c Debug --no-restore --nologo

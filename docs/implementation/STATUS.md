@@ -44,8 +44,8 @@
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
 | W2-F | `MERGED` | W2-E, W2-D | `cc5a0204`; compiler, assets, deterministic bundle, flag-safe chunks. |
 | W2-G | `MERGED` | W2-F | `99b79b18`; workspace edits/diff/merge/validation. |
-| W2-H | `REVIEW` | W2-G | 3328 tests; store/gRPC service/client/CLI; Oracle in flight. |
-| W2-I | `REVIEW` | W2-H | Delivered in the W2-H lane (client + CLI). |
+| W2-H | `MERGED` | W2-G | `3ba63476`; content store, gRPC service, client, CLI. Postgres CI gate before release. |
+| W2-I | `MERGED` | W2-H | Delivered in the W2-H lane (client + CLI). |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
 | W3-B | `MERGED` | W3-A | `9acce69e`; commands/events/snapshot contracts. |
 | W3-C | `MERGED` | W3-B, W2-B | `8efc305d`; deterministic movement kernel. |
@@ -75,7 +75,7 @@
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
 | W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
 | W6-D | `MERGED` | W6-C | Covered by W6-B SQLite/Postgres tests; Docker gate before W7-H. |
-| W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host; W5-F/W6-C merged, W2-H pending. |
+| W7-A | `IN_PROGRESS` | W2-H, W5-F, W6-C | `feat/w7-a-server-foundation`; composition/sessions/auth/host. |
 | W7-B | `BLOCKED` | W7-A | Session actors. |
 | W7-C | `BLOCKED` | W7-B, W6-C | Auth/characters. |
 | W7-D | `BLOCKED` | W7-C | Tick/ingress. |
