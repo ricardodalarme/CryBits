@@ -50,6 +50,64 @@ jobs:
       - name: Test
         run: dotnet test CryBits.slnx -c Debug --no-build --nologo
 
+  determinism:
+    name: determinism (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      CRYBITS_REQUIRE_DETERMINISM: "1"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      # Only the simulation test graph is restored: no server, transport, Docker, or PostgreSQL dependency.
+      - name: Restore harness tests
+        run: dotnet restore tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj
+
+      # The corpus test fails on a missing corpus (CRYBITS_REQUIRE_DETERMINISM=1), a replayed hash mismatch,
+      # a stale canonical text, or a fingerprint that differs from the pinned one.
+      - name: Replay the determinism corpus
+        run: >-
+          dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj
+          -c Debug --no-restore --nologo
+          --filter "FullyQualifiedName~Harness"
+
+      # Fails the leg when the fingerprint this operating system produced is not the pinned one, so a
+      # cross-platform divergence cannot pass as a formatting difference.
+      - name: Compare and print the fingerprint
+        shell: bash
+        run: |
+          set -euo pipefail
+          corpus=tests/CryBits.Simulation.Tests/Harness/Corpus/harness-fixture-300.v1.corpus.txt
+          emitted=artifacts/determinism/fingerprint.txt
+
+          if [ ! -f "$emitted" ]; then
+            echo "::error::the determinism test did not emit $emitted"
+            exit 1
+          fi
+
+          produced="$(tr -d '\r\n' < "$emitted")"
+          pinned="$(sed -n 's/^fingerprint://p' "$corpus" | tr -d '\r\n')"
+
+          echo "determinism fingerprint on ${{ matrix.os }}: $produced"
+          echo "### Determinism fingerprint (${{ matrix.os }}): \`$produced\`" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -z "$produced" ] || [ "$produced" != "$pinned" ]; then
+            echo "::error::fingerprint mismatch on ${{ matrix.os }}: produced '$produced', pinned '$pinned'"
+            exit 1
+          fi
+
   dependency-audit:
     name: dependency-audit
     runs-on: ubuntu-latest
