@@ -490,20 +490,15 @@ public static class HudValidator
                     diagnostics);
             }
 
-            if (!element.Image.IsEmpty &&
-                !ValidateAsset(
+            if (!element.Image.IsEmpty)
+            {
+                ValidateAsset(
                     element.Image,
                     [AssetKind.UiAtlas, AssetKind.Texture, AssetKind.SpriteSheet],
                     HudValidationCodes.MissingImage,
                     FormattableString.Invariant($"The element '{element.Id}' image"),
                     context.Assets,
-                    diagnostics))
-            {
-                diagnostics.Add(Error(
-                    HudValidationCodes.AssetKindMismatch,
-                    FormattableString.Invariant(
-                        $"The element '{element.Id}' image is not a drawable UI asset."),
-                    element.Id.Value));
+                    diagnostics);
             }
         }
     }
@@ -563,6 +558,10 @@ public static class HudValidator
             }
         }
 
+        diagnostics.Add(Error(
+            HudValidationCodes.AssetKindMismatch,
+            FormattableString.Invariant($"{description} asset is {descriptor.Kind}, expected a drawable UI asset."),
+            id.Value.ToString("D")));
         return false;
     }
 

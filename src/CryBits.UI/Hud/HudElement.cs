@@ -1,3 +1,6 @@
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
+
 namespace CryBits.UI.Hud;
 
 /// <summary>
@@ -112,17 +115,17 @@ public sealed record HudElement
     /// <summary>The typed runtime value the element displays.</summary>
     public HudBindingKind Binding { get; init; }
 
-    /// <summary>The localization key for static text, or <see cref="CryBits.Content.Localization.LocalizationKey.Empty"/>.</summary>
+    /// <summary>The localization key for static text, or <see cref="LocalizationKey.Empty"/>.</summary>
     public CryBits.Content.Localization.LocalizationKey TextKey { get; init; }
 
     /// <summary>The theme text style token; required for text and bar value text.</summary>
     public string TextStyleToken { get; init; } = string.Empty;
 
-    /// <summary>The content font asset, or <see cref="CryBits.Core.Ids.AssetId.Empty"/> to inherit the style font.</summary>
-    public CryBits.Core.Ids.AssetId Font { get; init; }
+    /// <summary>The content font asset, or <see cref="AssetId.Empty"/> to inherit the style font.</summary>
+    public AssetId Font { get; init; }
 
-    /// <summary>The content UI atlas image, or <see cref="CryBits.Core.Ids.AssetId.Empty"/> for a themed fill.</summary>
-    public CryBits.Core.Ids.AssetId Image { get; init; }
+    /// <summary>The content UI atlas image, or <see cref="AssetId.Empty"/> for a themed fill.</summary>
+    public AssetId Image { get; init; }
 
     /// <summary>The zero-based hotbar slot for a <see cref="HudBindingKind.Hotbar"/> element, or <c>-1</c> for all.</summary>
     public int HotbarSlot { get; init; } = -1;

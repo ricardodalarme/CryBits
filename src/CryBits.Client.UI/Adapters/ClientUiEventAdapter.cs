@@ -42,6 +42,7 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
     private readonly int _chatLimit;
     private long _chatSequence;
     private int _unreadChat;
+    private bool _rebuildRequired;
     private string _targetName = string.Empty;
 
     /// <summary>Creates the adapter and subscribes to the stream.</summary>
@@ -85,19 +86,24 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
     {
         _notifications.Clear();
 
+        // The replica is authoritative and already holds the changes the queued events describe, so it is
+        // refreshed before the events are read: a chat line for an entity spawned in this batch resolves
+        // its display name from the current replica, not from the previous frame's map.
+        RebuildEntities();
+
         while (_reader.TryRead(out ClientEvent clientEvent))
         {
             Apply(clientEvent);
         }
 
-        if (_reader.DroppedEvents != 0)
+        if (_rebuildRequired)
         {
-            // The stream dropped events before this reader; the replica is still authoritative, so the
-            // rebuild below restores the state instead of replaying a gap.
-            _entities.Clear();
+            // A keyframe replaced the live set inside this batch. The replica already holds the new set,
+            // so the projection is rebuilt from it before the state is published.
+            _rebuildRequired = false;
+            RebuildEntities();
         }
 
-        RebuildEntities();
         LocalInventory = _replica.ReadLocalInventory();
         ViewState = BuildViewState();
 
@@ -112,9 +118,9 @@ public sealed class ClientUiEventAdapter : IClientUiEventSource
         switch (clientEvent.Kind)
         {
             case ClientEventKind.ReplicaReset:
-                // The keyframe replaced the live set; drop every entity derived from the old one and
-                // rebuild from the replica in Drain. Notifications keep the player oriented.
-                _entities.Clear();
+                // The keyframe replaced the live set; every entity derived from the old one is stale. The
+                // rebuild below replaces the map from the replica, which already holds the new set.
+                _rebuildRequired = true;
                 Notify(UiNotificationKind.ReplicaReset, UiStrings.ReplicaRebuilt, ToastSeverity.Info);
                 break;
 

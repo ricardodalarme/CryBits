@@ -24,6 +24,7 @@
                 <TextBlock Classes="caption" Text="Account" />
                 <TextBox
                     Name="UsernameBox"
+                    AutomationProperties.Name="Account name"
                     MaxLength="32"
                     PlaceholderText="Account name"
                     Text="{Binding Username, Mode=TwoWay}" />
@@ -31,6 +32,7 @@
                 <TextBlock Classes="caption" Text="Password" />
                 <TextBox
                     Name="PasswordBox"
+                    AutomationProperties.Name="Password"
                     MaxLength="128"
                     PasswordChar="•"
                     PlaceholderText="Password"

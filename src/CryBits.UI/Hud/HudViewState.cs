@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 
 namespace CryBits.UI.Hud;
 
@@ -133,16 +134,16 @@ public sealed record HudViewState
     public int UnreadChatCount { get; init; }
 
     /// <summary>The hotbar slots in slot order.</summary>
-    public System.Collections.Immutable.ImmutableArray<HudHotbarSlot> Hotbar { get; init; } = [];
+    public ImmutableArray<HudHotbarSlot> Hotbar { get; init; } = [];
 
     /// <summary>The chat history, oldest first.</summary>
-    public System.Collections.Immutable.ImmutableArray<HudChatLine> Chat { get; init; } = [];
+    public ImmutableArray<HudChatLine> Chat { get; init; } = [];
 
     /// <summary>The hotbar slots, normalizing an uninitialized array to an empty one.</summary>
-    internal System.Collections.Immutable.ImmutableArray<HudHotbarSlot> SafeHotbar =>
+    internal ImmutableArray<HudHotbarSlot> SafeHotbar =>
         Hotbar.IsDefault ? [] : Hotbar;
 
     /// <summary>The chat history, normalizing an uninitialized array to an empty one.</summary>
-    internal System.Collections.Immutable.ImmutableArray<HudChatLine> SafeChat =>
+    internal ImmutableArray<HudChatLine> SafeChat =>
         Chat.IsDefault ? [] : Chat;
 }

@@ -73,6 +73,13 @@ public sealed class HudControl : Canvas
     /// <summary>The last resolved frame.</summary>
     public HudFrame Frame { get; private set; } = HudFrame.Empty;
 
+    /// <summary>Requests one frame from the host.</summary>
+    /// <remarks>
+    /// A host-driven game loop calls this when its surface has a new frame to present. The control does not
+    /// run a timer of its own; the host owns the cadence.
+    /// </remarks>
+    public void InvalidateFrame() => InvalidateVisual();
+
     /// <summary>The controls created for the current frame, keyed by element id.</summary>
     public IReadOnlyDictionary<HudElementId, Control> Elements => _controls;
 
@@ -139,10 +146,17 @@ public sealed class HudControl : Canvas
             }
 
             live.Add(frame.Id);
-            Control control = _controls.TryGetValue(frame.Id, out Control? existing)
-                ? existing
-                : Create(frame);
+            Control? existing = _controls.TryGetValue(frame.Id, out Control? candidate) ? candidate : null;
+            if (existing is not null && !Matches(existing, frame.Kind))
+            {
+                // A document revision may change an id's kind. The old control cannot be patched into the
+                // new shape, so it is replaced; every other frame keeps its control.
+                Children.Remove(existing);
+                _controls.Remove(frame.Id);
+                existing = null;
+            }
 
+            Control control = existing ?? Create(frame);
             Update(control, frame, tabIndex);
             if (frame.IsFocusable)
             {
@@ -175,6 +189,15 @@ public sealed class HudControl : Canvas
             }
         }
     }
+
+    private static bool Matches(Control control, HudElementKind kind) => kind switch
+    {
+        HudElementKind.Text => control is TextBlock,
+        HudElementKind.Bar => control is Grid,
+        HudElementKind.Button => control is Button,
+        HudElementKind.Image => control is Border,
+        _ => false,
+    };
 
     private Control Create(HudElementFrame frame) => frame.Kind switch
     {
@@ -294,6 +317,10 @@ public sealed class HudControl : Canvas
         fill.Width = Math.Max(0, filled);
         fill.Height = frame.Bounds.Height;
 
+        // The value sits on a small surface chip so it stays readable over the fill and over an empty
+        // track: the chip is the theme surface and the style color clears the AA contrast floor on it.
+        text.Padding = new Thickness(4, 0);
+        text.Background = Brush(UiThemeTokenNames.Surface);
         text.Text = frame.Text;
         text.FontSize = FontSize(frame.TextStyleToken);
         text.Foreground = Brush(TextColorToken(frame.TextStyleToken));
@@ -342,12 +369,27 @@ public sealed class HudControl : Canvas
         return UiThemeTokenNames.TextPrimary;
     }
 
-    private double FontSize(string styleToken) =>
-        _theme is not null
-        && !string.IsNullOrEmpty(styleToken)
-        && _theme.TryGetTextStyle(styleToken, out UiTextStyle? style)
-            ? style.SizePixels
-            : 14;
+    private double FontSize(string styleToken)
+    {
+        // The application resources carry the theme size multiplied by the player's text scale. Reading
+        // them keeps the HUD in step with the shell when the settings overlay changes the scale.
+        if (!string.IsNullOrEmpty(styleToken)
+            && Application.Current is { } application
+            && application.TryGetResource(
+                UiThemeResourceKeys.Font(styleToken),
+                null,
+                out object? value)
+            && value is double size)
+        {
+            return size;
+        }
+
+        return _theme is not null
+            && !string.IsNullOrEmpty(styleToken)
+            && _theme.TryGetTextStyle(styleToken, out UiTextStyle? style)
+                ? style.SizePixels
+                : 14;
+    }
 
     private IBrush Brush(string token)
     {

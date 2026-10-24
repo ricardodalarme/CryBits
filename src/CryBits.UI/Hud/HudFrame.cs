@@ -55,9 +55,9 @@ public sealed class HudFrame
     {
         Viewport = viewport;
         ContentBounds = contentBounds;
-        Elements = elements;
-        _byId = new Dictionary<HudElementId, HudElementFrame>(elements.Length);
-        foreach (var element in elements)
+        Elements = elements.IsDefault ? [] : elements;
+        _byId = new Dictionary<HudElementId, HudElementFrame>(Elements.Length);
+        foreach (var element in Elements)
         {
             _byId[element.Id] = element;
         }

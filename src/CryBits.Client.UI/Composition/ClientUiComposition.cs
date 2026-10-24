@@ -5,6 +5,7 @@ using CryBits.Client.UI.Theme;
 using CryBits.Client.UI.ViewModels;
 using CryBits.Client.UI.ViewModels.Overlays;
 using CryBits.Client.UI.Views;
+using CryBits.Client.UI.Views.Controls;
 using CryBits.UI.Hud;
 using CryBits.UI.Theme;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,7 +48,8 @@ public static class ClientUiComposition
         services.AddSingleton(static provider => new HudBinder(
             provider.GetRequiredService<HudRuntime>(),
             provider.GetRequiredService<UiTheme>(),
-            HudElementIds.RequiredForGameScreen));
+            HudElementIds.RequiredForGameScreen,
+            HudTextFallback.Resolve));
 
         // The focus coordinator is the single object the runtime router and the visual tree share
         // (ADR-041). The router is registered here so the host's input loop resolves the same instance.
@@ -63,6 +65,11 @@ public static class ClientUiComposition
         services.AddSingleton<IShellAppearance, AvaloniaShellAppearance>();
         services.AddSingleton<IOverlayViewModelFactory, OverlayViewModelFactory>();
         services.AddSingleton<IScreenFactory, ScreenFactory>();
+
+        // The placeholder owns no device. W8-H replaces this registration with the native host; the
+        // screens and the visual tree do not change.
+        services.AddSingleton<PlaceholderGameViewportHost>();
+        services.AddSingleton<IGameViewportHost>(static provider => provider.GetRequiredService<PlaceholderGameViewportHost>());
 
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

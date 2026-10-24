@@ -1,5 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.UI.Theme;
+using System.Collections.Immutable;
 
 namespace CryBits.UI.Hud;
 
@@ -39,10 +40,10 @@ public sealed record HudDocument
     public int DesignHeight { get; init; } = DefaultDesignHeight;
 
     /// <summary>The elements, in authoring order; layout order is decided by z-order.</summary>
-    public System.Collections.Immutable.ImmutableArray<HudElement> Elements { get; init; } = [];
+    public ImmutableArray<HudElement> Elements { get; init; } = [];
 
     /// <summary>The elements, normalizing an uninitialized array to an empty one.</summary>
-    internal System.Collections.Immutable.ImmutableArray<HudElement> SafeElements =>
+    internal ImmutableArray<HudElement> SafeElements =>
         Elements.IsDefault ? [] : Elements;
 }
 

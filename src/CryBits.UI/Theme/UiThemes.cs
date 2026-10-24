@@ -153,6 +153,6 @@ public static class UiThemes
             new(UiThemeTokenNames.StyleHudName, AssetId.Empty, 15, new UiColor(0xF4, 0xF4, 0xF5), IsBold: true),
             new(UiThemeTokenNames.StyleHudValue, AssetId.Empty, 13, new UiColor(0xC4, 0xC4, 0xCC)),
             new(UiThemeTokenNames.StyleHudChat, AssetId.Empty, 13, new UiColor(0xF4, 0xF4, 0xF5)),
-            new(UiThemeTokenNames.StyleHudBar, AssetId.Empty, 11, new UiColor(0x10, 0x10, 0x14), IsBold: true),
+            new(UiThemeTokenNames.StyleHudBar, AssetId.Empty, 11, new UiColor(0xF4, 0xF4, 0xF5), IsBold: true),
         ]);
 }

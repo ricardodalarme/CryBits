@@ -2,6 +2,7 @@ using CryBits.Client.UI.Adapters;
 using CryBits.Client.UI.Composition;
 using CryBits.Client.UI.Ports;
 using CryBits.Client.UI.ViewModels.Overlays;
+using CryBits.Client.UI.Views.Controls;
 using CryBits.UI.Hud;
 using System.Collections.ObjectModel;
 
@@ -35,6 +36,7 @@ public sealed class GameViewModel : ScreenViewModel
     private readonly IClientSessionCommands _commands;
     private readonly IOverlayViewModelFactory _overlays;
     private readonly IItemLabelResolver _labels;
+    private readonly IGameViewportHost _viewportHost;
 
     private HudViewState _viewState = HudViewState.Empty;
     private OverlayViewModel? _activeOverlay;
@@ -54,6 +56,7 @@ public sealed class GameViewModel : ScreenViewModel
     /// <param name="commands">The session port.</param>
     /// <param name="overlays">The overlay factory.</param>
     /// <param name="labels">The item-label resolver.</param>
+    /// <param name="viewportHost">The game viewport host the game view embeds.</param>
     /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
     public GameViewModel(
         HudBinder binder,
@@ -62,7 +65,8 @@ public sealed class GameViewModel : ScreenViewModel
         IScreenNavigator navigator,
         IClientSessionCommands commands,
         IOverlayViewModelFactory overlays,
-        IItemLabelResolver labels)
+        IItemLabelResolver labels,
+        IGameViewportHost viewportHost)
     {
         ArgumentNullException.ThrowIfNull(binder);
         ArgumentNullException.ThrowIfNull(events);
@@ -71,6 +75,7 @@ public sealed class GameViewModel : ScreenViewModel
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(overlays);
         ArgumentNullException.ThrowIfNull(labels);
+        ArgumentNullException.ThrowIfNull(viewportHost);
 
         _binder = binder;
         _events = events;
@@ -79,6 +84,7 @@ public sealed class GameViewModel : ScreenViewModel
         _commands = commands;
         _overlays = overlays;
         _labels = labels;
+        _viewportHost = viewportHost;
 
         SendChatCommand = new AsyncRelayCommand(SendChatAsync, CanSendChat, ShowUnexpected);
         OpenInventoryCommand = new RelayCommand(() => OpenOverlay(OverlayKind.Inventory));
@@ -93,6 +99,12 @@ public sealed class GameViewModel : ScreenViewModel
 
     /// <summary>The typed HUD binder the HUD control renders.</summary>
     public HudBinder Binder => _binder;
+
+    /// <summary>The focus coordinator the runtime router also reads.</summary>
+    public IUiFocusCoordinator Focus => _focus;
+
+    /// <summary>The game viewport host the game view embeds.</summary>
+    public IGameViewportHost ViewportHost => _viewportHost;
 
     /// <summary>The latest bound view state.</summary>
     public HudViewState ViewState
@@ -223,11 +235,16 @@ public sealed class GameViewModel : ScreenViewModel
 
     /// <summary>Drains the client events and updates the HUD state.</summary>
     /// <remarks>
-    /// Called once per UI frame by the host timer and directly by tests. It allocates only when the chat
-    /// history or a toast changes.
+    /// Called by the client host on the UI thread (the event stream is single-threaded) and directly by
+    /// tests. It allocates only when the chat history or a toast changes.
     /// </remarks>
     public void Pump()
     {
+        if (IsChatInputFocused)
+        {
+            _events.MarkChatRead();
+        }
+
         var notifications = _events.Drain();
         foreach (UiNotification notification in notifications)
         {
@@ -240,17 +257,15 @@ public sealed class GameViewModel : ScreenViewModel
         {
             inventory.Load(_events.LocalInventory, _labels);
         }
-
-        if (IsChatInputFocused)
-        {
-            _events.MarkChatRead();
-        }
     }
 
     /// <summary>Reports a lost connection and shows the reconnect overlay.</summary>
     /// <param name="message">The player-safe message, or <see langword="null"/> for the default.</param>
     public void ShowDisconnected(string? message = null)
     {
+        // A modal must not sit on top of the reconnect overlay; closing it also releases the focus lease so
+        // the reconnect controls are reachable.
+        CloseOverlay();
         IsDisconnected = true;
         IsReconnecting = false;
         ConnectionMessage = message ?? UiStrings.ConnectionLost;

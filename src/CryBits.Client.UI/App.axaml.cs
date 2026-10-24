@@ -25,15 +25,6 @@ namespace CryBits.Client.UI;
 /// </remarks>
 public sealed class App : Application
 {
-    private ServiceProvider? _services;
-
-    /// <summary>The services the shell was resolved from, or <see langword="null"/> before startup.</summary>
-    /// <remarks>
-    /// Exposed so the headless host can dispose the container it owns; product code resolves services
-    /// through constructors, never through this property.
-    /// </remarks>
-    public IServiceProvider? Services => _services;
-
     /// <inheritdoc />
     public override void Initialize()
     {
@@ -46,8 +37,9 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            _services = ClientUiComposition.Build();
-            desktop.MainWindow = _services.GetRequiredService<ShellWindow>();
+            ServiceProvider services = ClientUiComposition.Build();
+            desktop.MainWindow = services.GetRequiredService<ShellWindow>();
+            desktop.Exit += (_, _) => services.Dispose();
         }
 
         base.OnFrameworkInitializationCompleted();

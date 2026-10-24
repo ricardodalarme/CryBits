@@ -76,6 +76,7 @@
                             Orientation="Horizontal"
                             Spacing="{DynamicResource ui.space.sm}">
                             <TextBox
+                                AutomationProperties.Name="Character name"
                                 MinWidth="220"
                                 MaxLength="20"
                                 PlaceholderText="Character name"

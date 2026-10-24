@@ -2,41 +2,191 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using CryBits.Client.UI.ViewModels;
+using CryBits.Client.UI.Views.Controls;
+using System.ComponentModel;
 
 namespace CryBits.Client.UI.Views;
 
 /// <summary>
-/// The game screen view: viewport placeholder, HUD, chat, toasts, connection overlay, and modals.
+/// The game screen view: viewport host, HUD, chat, toasts, connection overlay, and modals.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The view owns keyboard plumbing only. Enter in the chat box invokes the chat command; every other
-/// action is a compiled binding to a command. The HUD is a <c>HudControl</c> bound to the typed binder and
-/// the typed view state, so no element is addressed by name from code-behind.
+/// The view owns the toolkit plumbing that a view model cannot: it attaches the input-focus scope so a text
+/// box suppresses gameplay input, traps focus while a modal is open and restores it on close, sends Enter
+/// from the chat box, and closes a modal on Escape. Every other action is a compiled binding to a command.
 /// </para>
 /// <para>
-/// The game viewport is a placeholder in this package. W8-H replaces the host implementation behind
-/// <c>IGameViewportHost</c>; the view does not know whether a native surface exists.
+/// The viewport itself is an <see cref="IGameViewportHost"/> behind a control, so the view never sees a
+/// platform surface or a graphics device.
 /// </para>
 /// </remarks>
 public sealed partial class GameView : UserControl
 {
+    private GameViewModel? _viewModel;
+    private InputFocusScope? _focusScope;
+    private ModalFocusScope? _modalScope;
+    private TextBox? _chatInput;
+
     /// <summary>Creates the view.</summary>
     public GameView()
     {
         AvaloniaXamlLoader.Load(this);
         AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel);
+        DataContextChanged += OnDataContextChanged;
     }
 
-    private void OnTunnelKeyDown(object? sender, KeyEventArgs e)
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
-        if (e.Key != Key.Enter || DataContext is not GameViewModel viewModel)
+        base.OnAttachedToVisualTree(e);
+
+        _chatInput = this.FindControl<TextBox>("ChatInput");
+        if (_chatInput is not null)
+        {
+            _chatInput.GotFocus += OnChatGotFocus;
+            _chatInput.LostFocus += OnChatLostFocus;
+        }
+
+        BindViewModel();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        ReleaseModalFocus();
+        _focusScope?.Dispose();
+        _focusScope = null;
+
+        if (_chatInput is not null)
+        {
+            _chatInput.GotFocus -= OnChatGotFocus;
+            _chatInput.LostFocus -= OnChatLostFocus;
+            _chatInput = null;
+        }
+
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel = null;
+        }
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e) => BindViewModel();
+
+    private void BindViewModel()
+    {
+        GameViewModel? next = DataContext as GameViewModel;
+        if (!ReferenceEquals(next, _viewModel))
+        {
+            if (_viewModel is not null)
+            {
+                _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            }
+
+            _viewModel = next;
+            if (_viewModel is not null)
+            {
+                _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            }
+        }
+
+        AttachFocusScope();
+        SyncModalFocus();
+    }
+
+    private void AttachFocusScope()
+    {
+        if (_focusScope is null && _viewModel is not null && TopLevel.GetTopLevel(this) is not null)
+        {
+            _focusScope = InputFocusScope.Attach(this, _viewModel.Focus);
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(GameViewModel.IsOverlayOpen))
+        {
+            SyncModalFocus();
+        }
+    }
+
+    private void SyncModalFocus()
+    {
+        if (_viewModel is not { } viewModel)
         {
             return;
         }
 
-        if (this.FindControl<TextBox>("ChatInput") is not { IsFocused: true })
+        if (viewModel.IsOverlayOpen)
+        {
+            // The overlay view is created by the ContentControl during the next layout pass. Trapping in
+            // the property-changed callback would inspect a container that is not visible yet and find no
+            // focusable control, so the trap runs once the layout pass has produced the modal content.
+            Dispatcher.UIThread.Post(TryTrapModal, DispatcherPriority.Loaded);
+            return;
+        }
+
+        ReleaseModalFocus();
+    }
+
+    private void TryTrapModal()
+    {
+        if (_viewModel is not { IsOverlayOpen: true } || _modalScope is not null)
+        {
+            return;
+        }
+
+        if (this.FindControl<Border>("ModalLayer") is not { } modalLayer)
+        {
+            return;
+        }
+
+        modalLayer.UpdateLayout();
+        _modalScope = ModalFocusScope.Trap(modalLayer);
+    }
+
+    private void ReleaseModalFocus()
+    {
+        _modalScope?.Dispose();
+        _modalScope = null;
+    }
+
+    private void OnChatGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (DataContext is GameViewModel viewModel)
+        {
+            viewModel.SetChatFocus(true);
+        }
+    }
+
+    private void OnChatLostFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (DataContext is GameViewModel viewModel)
+        {
+            viewModel.SetChatFocus(false);
+        }
+    }
+
+    private void OnTunnelKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape && viewModel.IsOverlayOpen)
+        {
+            viewModel.CloseOverlayCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key != Key.Enter || _chatInput is not { IsFocused: true })
         {
             return;
         }

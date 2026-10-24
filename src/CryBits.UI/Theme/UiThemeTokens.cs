@@ -1,3 +1,5 @@
+using CryBits.Core.Ids;
+
 namespace CryBits.UI.Theme;
 
 /// <summary>
@@ -23,18 +25,18 @@ public readonly record struct UiSpacingToken(string Token, int Pixels);
 /// style to a toolkit font. No view hardcodes a size or a color, so a theme swap changes every screen.
 /// </para>
 /// <para>
-/// <see cref="Font"/> is the content font asset identity. <see cref="CryBits.Core.Ids.AssetId.Empty"/>
+/// <see cref="Font"/> is the content font asset identity. <see cref="AssetId.Empty"/>
 /// means the host's default UI font, which keeps a theme usable before a content revision is loaded.
 /// </para>
 /// </remarks>
 /// <param name="Token">The stable style token, such as <c>body</c>.</param>
-/// <param name="Font">The content font asset, or <see cref="CryBits.Core.Ids.AssetId.Empty"/> for the host default.</param>
+/// <param name="Font">The content font asset, or <see cref="AssetId.Empty"/> for the host default.</param>
 /// <param name="SizePixels">The font size in device-independent pixels; must be positive.</param>
 /// <param name="Color">The text color.</param>
 /// <param name="IsBold">Whether the style asks for a bold face.</param>
 public sealed record UiTextStyle(
     string Token,
-    CryBits.Core.Ids.AssetId Font,
+    AssetId Font,
     int SizePixels,
     UiColor Color,
     bool IsBold = false);

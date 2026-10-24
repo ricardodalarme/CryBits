@@ -4,6 +4,7 @@ using CryBits.Client.UI.Ports;
 using CryBits.Client.UI.Theme;
 using CryBits.Client.UI.ViewModels;
 using CryBits.Client.UI.ViewModels.Overlays;
+using CryBits.Client.UI.Views.Controls;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Presentation.Views;
@@ -26,7 +27,7 @@ public static class DesignData
         new HudRuntime(HudDocuments.Classic),
         UiThemes.Dark,
         HudElementIds.RequiredForGameScreen,
-        key => key.Value);
+        HudTextFallback.Resolve);
 
     private static readonly IItemLabelResolver Labels = new DesignItemLabelResolver();
     private static readonly IShellAppearance Appearance = new AvaloniaShellAppearance(UiThemes.Dark);
@@ -76,7 +77,8 @@ public static class DesignData
             Navigator,
             Commands,
             new OverlayViewModelFactory(Appearance),
-            Labels);
+            Labels,
+            new PlaceholderGameViewportHost());
 
         viewModel.Pump();
         return viewModel;

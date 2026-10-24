@@ -4,6 +4,7 @@ using CryBits.Client.UI.Ports;
 using CryBits.Client.UI.Theme;
 using CryBits.Client.UI.ViewModels;
 using CryBits.Client.UI.ViewModels.Overlays;
+using CryBits.Client.UI.Views.Controls;
 using CryBits.UI.Hud;
 
 namespace CryBits.Client.UI.Composition;
@@ -24,6 +25,7 @@ public sealed class ScreenFactory : IScreenFactory
     private readonly IUiFocusCoordinator _focus;
     private readonly IOverlayViewModelFactory _overlays;
     private readonly IItemLabelResolver _labels;
+    private readonly IGameViewportHost _viewportHost;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="commands">The session port.</param>
@@ -32,6 +34,7 @@ public sealed class ScreenFactory : IScreenFactory
     /// <param name="focus">The focus coordinator.</param>
     /// <param name="overlays">The overlay factory.</param>
     /// <param name="labels">The item-label resolver.</param>
+    /// <param name="viewportHost">The game viewport host.</param>
     /// <exception cref="ArgumentNullException">A dependency is <see langword="null"/>.</exception>
     public ScreenFactory(
         IClientSessionCommands commands,
@@ -39,7 +42,8 @@ public sealed class ScreenFactory : IScreenFactory
         IClientUiEventSource events,
         IUiFocusCoordinator focus,
         IOverlayViewModelFactory overlays,
-        IItemLabelResolver labels)
+        IItemLabelResolver labels,
+        IGameViewportHost viewportHost)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(binder);
@@ -47,6 +51,7 @@ public sealed class ScreenFactory : IScreenFactory
         ArgumentNullException.ThrowIfNull(focus);
         ArgumentNullException.ThrowIfNull(overlays);
         ArgumentNullException.ThrowIfNull(labels);
+        ArgumentNullException.ThrowIfNull(viewportHost);
 
         _commands = commands;
         _binder = binder;
@@ -54,6 +59,7 @@ public sealed class ScreenFactory : IScreenFactory
         _focus = focus;
         _overlays = overlays;
         _labels = labels;
+        _viewportHost = viewportHost;
     }
 
     /// <inheritdoc />
@@ -71,7 +77,8 @@ public sealed class ScreenFactory : IScreenFactory
         navigator,
         _commands,
         _overlays,
-        _labels);
+        _labels,
+        _viewportHost);
 }
 
 /// <summary>

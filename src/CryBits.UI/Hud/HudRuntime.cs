@@ -1,3 +1,5 @@
+using CryBits.Core.Ids;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Immutable;
 
 namespace CryBits.UI.Hud;
@@ -66,7 +68,7 @@ public sealed class HudRuntime
     /// <param name="id">The element id.</param>
     /// <param name="element">The authored element, when present.</param>
     /// <returns><see langword="true"/> when the document defines the id.</returns>
-    public bool TryGetElement(HudElementId id, out HudElement? element) => _byId.TryGetValue(id, out element);
+    public bool TryGetElement(HudElementId id, [NotNullWhen(true)] out HudElement? element) => _byId.TryGetValue(id, out element);
 
     /// <summary>Lays the document out for a viewport.</summary>
     /// <param name="viewport">The viewport size.</param>

@@ -83,9 +83,9 @@ public sealed class HudLayout
     {
         Viewport = viewport;
         ContentBounds = contentBounds;
-        Elements = elements;
-        _byId = new Dictionary<HudElementId, HudLayoutElement>(elements.Length);
-        foreach (var element in elements)
+        Elements = elements.IsDefault ? [] : elements;
+        _byId = new Dictionary<HudElementId, HudLayoutElement>(Elements.Length);
+        foreach (var element in Elements)
         {
             _byId[element.Element.Id] = element;
         }

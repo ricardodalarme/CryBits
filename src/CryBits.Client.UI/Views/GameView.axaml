@@ -53,15 +53,14 @@
 
         <Panel Grid.Row="1">
             <Border
-                Name="ViewportPlaceholder"
                 Background="{DynamicResource ui.brush.surface}"
                 BorderBrush="{DynamicResource ui.brush.border}"
                 BorderThickness="1">
-                <TextBlock
-                    Classes="muted"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Text="Game viewport host" />
+                <controls:GameViewportHostControl
+                    Name="Viewport"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    Host="{Binding ViewportHost}" />
             </Border>
 
             <controls:HudControl
@@ -131,6 +130,7 @@
                 <TextBox
                     Grid.Column="0"
                     Name="ChatInput"
+                    AutomationProperties.Name="Chat message"
                     MaxLength="512"
                     PlaceholderText="Say something…"
                     Text="{Binding ChatInput, Mode=TwoWay}" />

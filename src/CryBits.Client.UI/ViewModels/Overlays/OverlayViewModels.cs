@@ -197,8 +197,11 @@ public sealed record PartyMemberViewModel(string Name, int Level, int HpPermille
 public sealed class PartyOverlayViewModel : OverlayViewModel
 {
     /// <summary>Creates the overlay.</summary>
-    public PartyOverlayViewModel() =>
+    public PartyOverlayViewModel()
+    {
         LeaveCommand = new RelayCommand(() => Notice = UiStrings.PartyUnavailable);
+        Members.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasParty));
+    }
 
     /// <inheritdoc />
     public override string Title => "Party";
