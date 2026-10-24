@@ -1,0 +1,215 @@
+using System.Collections.Immutable;
+using CryBits.Content.Definitions;
+using CryBits.Persistence.Models;
+using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
+
+namespace CryBits.Server.Persistence;
+
+/// <summary>
+/// Projects one immutable simulation snapshot onto the durable character document.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This is the tick-side persistence boundary. The simulation snapshot carries only simulated state; the
+/// durable identity, account, optimistic version, and creation timestamps come from the record the session
+/// loaded, which is bound to the character's entity key before the tick can extract a snapshot. A
+/// projection therefore never invents an identity or a version, and it never writes a record the loader did
+/// not supply.
+/// </para>
+/// <para>
+/// A projection that cannot preserve the durable invariants fails instead of writing a partial document: a
+/// changed class, an empty placement, an out-of-range vital pool, or a slot shape the durable model rejects
+/// is refused and reported, so the last known good row survives and the failure is visible.
+/// </para>
+/// <para>
+/// Party identity is deliberately preserved from the loaded record. The simulation party identity is a
+/// deterministic <c>ulong</c>, the durable party is a <see cref="Guid"/>, and mapping between them is an
+/// explicit W7-H decision; until it lands, a save must not overwrite a membership it cannot express.
+/// </para>
+/// <para>
+/// The projector runs on the tick thread and allocates only the immutable document arrays. It performs no
+/// I/O and consults no clock; the caller supplies the write timestamp.
+/// </para>
+/// </remarks>
+public static class CharacterSnapshotProjector
+{
+    /// <summary>Projects a simulation snapshot onto the loaded record.</summary>
+    /// <param name="baseline">The record the session loaded, carrying identity and version.</param>
+    /// <param name="snapshot">The snapshot the persistence phase extracted.</param>
+    /// <param name="updatedAt">The wall-clock timestamp of the write.</param>
+    /// <param name="record">The projected record when the projection succeeded.</param>
+    /// <param name="errorCode">A stable failure code when the projection was refused.</param>
+    /// <returns><see langword="true"/> when the record is safe to write.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="baseline"/> is <see langword="null"/>.</exception>
+    public static bool TryProject(
+        CharacterRecord baseline,
+        in SimulationSnapshot snapshot,
+        DateTimeOffset updatedAt,
+        out CharacterRecord record,
+        out string errorCode)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+
+        record = baseline;
+        errorCode = string.Empty;
+
+        if (!TryBuildState(baseline, in snapshot, updatedAt, out var state, out errorCode))
+        {
+            return false;
+        }
+
+        try
+        {
+            record = baseline.WithState(state, snapshot.ContentRevision, updatedAt, updatedAt);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            // The row invariants reject the document: a class mismatch, a display-name mismatch, or a
+            // schema the record does not describe. Never write a row that disagrees with itself.
+            errorCode = "persistence.character.projection_invalid";
+            return false;
+        }
+    }
+
+    /// <summary>Builds the durable document from the simulated components.</summary>
+    private static bool TryBuildState(
+        CharacterRecord baseline,
+        in SimulationSnapshot snapshot,
+        DateTimeOffset updatedAt,
+        out CharacterState state,
+        out string errorCode)
+    {
+        state = baseline.State;
+        errorCode = string.Empty;
+
+        var placement = snapshot.Position;
+        if (placement.Map.IsEmpty || snapshot.Zone.IsEmpty)
+        {
+            errorCode = "persistence.character.missing_placement";
+            return false;
+        }
+
+        if (!snapshot.Profile.Class.Equals(baseline.State.ClassId))
+        {
+            errorCode = "persistence.character.class_changed";
+            return false;
+        }
+
+        var name = snapshot.Profile.Name.IsEmpty ? baseline.State.DisplayName : snapshot.Profile.Name.ToString();
+        var progression = snapshot.Progression;
+        var vitals = snapshot.Vitals;
+
+        if (vitals.MaxHp < 0
+            || vitals.MaxMp < 0
+            || vitals.Hp < 0
+            || vitals.Hp > vitals.MaxHp
+            || vitals.Mp < 0
+            || vitals.Mp > vitals.MaxMp)
+        {
+            errorCode = "persistence.character.invalid_vitals";
+            return false;
+        }
+
+        if (progression.Level < 1)
+        {
+            errorCode = "persistence.character.invalid_progression";
+            return false;
+        }
+
+        try
+        {
+            state = new CharacterState(
+                baseline.State.SchemaVersion,
+                snapshot.Zone,
+                placement.Map,
+                placement.Tile,
+                placement.World,
+                placement.Facing,
+                baseline.State.ClassId,
+                name,
+                progression.Level,
+                progression.Experience,
+                progression.StatPoints,
+                new StatBlock(
+                    progression.Strength,
+                    progression.Endurance,
+                    progression.Intelligence,
+                    progression.Agility,
+                    progression.Will),
+                new Vitals(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
+                ProjectInventory(in snapshot),
+                ProjectEquipment(in snapshot),
+                ProjectHotbar(in snapshot),
+                baseline.State.PartyId,
+                baseline.State.PlayedTicks,
+                updatedAt);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            errorCode = "persistence.character.invalid_state";
+            return false;
+        }
+    }
+
+    /// <summary>Copies the occupied inventory slots into the durable sparse form.</summary>
+    private static ImmutableArray<InventorySlotState> ProjectInventory(in SimulationSnapshot snapshot)
+    {
+        var inventory = snapshot.Inventory;
+        var slots = inventory.Slots;
+        var builder = ImmutableArray.CreateBuilder<InventorySlotState>(inventory.UsedSlotCount);
+
+        for (var index = 0; index < slots.Length; index++)
+        {
+            var stack = slots[index];
+
+            if (!stack.IsEmpty)
+            {
+                builder.Add(new InventorySlotState(index, stack.Item, stack.Amount));
+            }
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Copies the worn equipment slots into the durable sparse form.</summary>
+    private static ImmutableArray<EquipmentSlotState> ProjectEquipment(in SimulationSnapshot snapshot)
+    {
+        var equipment = snapshot.Equipment;
+        var slots = equipment.Slots;
+        var builder = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipment.UsedSlotCount);
+
+        for (var index = 0; index < slots.Length; index++)
+        {
+            var stack = slots[index];
+
+            if (!stack.IsEmpty)
+            {
+                builder.Add(new EquipmentSlotState((EquipmentSlot)index, stack.Item));
+            }
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Copies the bound hotbar slots into the durable sparse form.</summary>
+    private static ImmutableArray<HotbarSlotState> ProjectHotbar(in SimulationSnapshot snapshot)
+    {
+        var hotbar = snapshot.Hotbar;
+        var slots = hotbar.Slots;
+        var builder = ImmutableArray.CreateBuilder<HotbarSlotState>(hotbar.UsedSlotCount);
+
+        for (var index = 0; index < slots.Length; index++)
+        {
+            var slot = slots[index];
+
+            if (!slot.IsEmpty)
+            {
+                builder.Add(new HotbarSlotState(index, slot.Item));
+            }
+        }
+
+        return builder.ToImmutable();
+    }
+}
