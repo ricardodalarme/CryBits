@@ -428,6 +428,7 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
+          "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Content.Service.Contracts": "[1.0.0, )",
           "CryBits.Content.Workspace": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
