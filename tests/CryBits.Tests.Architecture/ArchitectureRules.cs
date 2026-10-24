@@ -21,7 +21,7 @@ public sealed class ArchitectureRules
             ["CryBits.Content.Service.Contracts"] = [],
             ["CryBits.Content.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Workspace", "CryBits.Content.Service.Contracts"],
             ["CryBits.Content.Service"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Workspace", "CryBits.Content.Store", "CryBits.Content.Service.Contracts"],
-            ["CryBits.Content.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Store"],
+            ["CryBits.Content.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Store", "CryBits.Content.Client"],
             ["CryBits.Protocol.Schema"] = [],
             ["CryBits.CodeGen"] = ["CryBits.Protocol.Schema"],
             ["CryBits.Protocol"] = ["CryBits.Core", "CryBits.Protocol.Schema", "CryBits.CodeGen"],
