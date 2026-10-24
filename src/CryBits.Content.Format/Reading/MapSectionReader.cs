@@ -1,0 +1,454 @@
+using System.Collections.Immutable;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+
+namespace CryBits.Content.Format.Reading;
+
+/// <summary>
+/// Decodes the compiler's maps section, including every chunk payload, into a <see cref="MapCatalog"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The reader mirrors <c>ContentSectionWriters.WriteMaps</c> and the canonical chunk layout of
+/// <c>MapChunkCodec</c>. Chunk payloads are decoded in place, the manifest is rebuilt from the payload
+/// digests, and the resulting <see cref="MapContent"/> must pass
+/// <see cref="MapContent.TryValidateManifest"/>: a bundle whose manifest and payloads disagree is
+/// rejected rather than published as a partially usable map.
+/// </para>
+/// <para>
+/// Chunk payloads are sorted by coordinate and unique. A payload that repeats a coordinate, appears out
+/// of order, or belongs to a different revision than its map is malformed.
+/// </para>
+/// </remarks>
+internal static class MapSectionReader
+{
+    private const uint MapsMagic = 0x50414D43; // "CMAP"
+    private const uint ChunkMagic = 0x4B48434D; // "MCHK"
+    private const int ChunkHeaderSize = 20;
+    private const int LayerLength = TileLayer.Length;
+    private const byte DefinedTileFlags =
+        (byte)(TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated);
+
+    private const ushort ChunkFlagGround = 1;
+    private const ushort ChunkFlagFringe = 2;
+    private const ushort ChunkFlagCollision = 4;
+    private const ushort ChunkFlagAttributes = 8;
+    private const ushort ChunkFlagAll = ChunkFlagGround | ChunkFlagFringe | ChunkFlagCollision | ChunkFlagAttributes;
+
+    private const byte AttributeBlocked = 1;
+    private const byte AttributeWarp = 2;
+    private const byte AttributeSpawn = 4;
+    private const byte AttributeLight = 8;
+    private const byte AttributeTrigger = 16;
+    private const byte AttributeAll = AttributeBlocked | AttributeWarp | AttributeSpawn | AttributeLight | AttributeTrigger;
+
+    /// <summary>Decodes the maps section.</summary>
+    /// <param name="payload">The uncompressed section payload.</param>
+    /// <returns>The decoded map catalog.</returns>
+    /// <exception cref="SectionDecodeException">The payload is not a supported canonical maps section.</exception>
+    internal static MapCatalog Read(ReadOnlySpan<byte> payload)
+    {
+        var reader = new SectionPayloadReader(payload);
+        reader.ReadHeader(MapsMagic, "maps");
+
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 48);
+        var builder = ImmutableArray.CreateBuilder<MapContent>(checked((int)count));
+
+        for (var i = 0; i < count; i++)
+        {
+            builder.Add(ReadMap(ref reader));
+        }
+
+        reader.EnsureEnd();
+        return new MapCatalog(builder.MoveToImmutable());
+    }
+
+    private static MapContent ReadMap(ref SectionPayloadReader reader)
+    {
+        var mapId = new MapId(RequireIdentity(reader.ReadGuid(), "map"));
+        var zoneId = new ZoneId(RequireIdentity(reader.ReadGuid(), "map zone"));
+        var name = new LocalizationKey(reader.ReadString());
+        var bounds = new TileRect(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+        var hasMusic = reader.ReadBool();
+        var musicId = reader.ReadGuid();
+        var music = hasMusic ? new AssetId(musicId) : (AssetId?)null;
+        var ambientLight = reader.ReadInt32();
+        var weather = (WeatherKind)reader.ReadUInt16();
+        if (!Enum.IsDefined(weather))
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The weather value {(ushort)weather} is not defined."),
+                reader.Offset);
+        }
+
+        var hasFog = reader.ReadBool();
+        var fogId = reader.ReadGuid();
+        var fog = hasFog ? new AssetId(fogId) : (AssetId?)null;
+
+        var paletteCount = reader.ReadUInt32();
+        if (paletteCount > MapDefinition.MaxAssetPaletteLength)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant(
+                    $"The map asset palette declares {paletteCount} entries, above {MapDefinition.MaxAssetPaletteLength}."),
+                reader.Offset);
+        }
+
+        reader.EnsureCount(paletteCount, 16);
+        var palette = ImmutableArray.CreateBuilder<AssetId>(checked((int)paletteCount));
+        for (var i = 0; i < paletteCount; i++)
+        {
+            palette.Add(new AssetId(reader.ReadGuid()));
+        }
+
+        var spawnCount = reader.ReadUInt32();
+        reader.EnsureCount(spawnCount, 10);
+        var spawns = ImmutableArray.CreateBuilder<SpawnPoint>(checked((int)spawnCount));
+        for (var i = 0; i < spawnCount; i++)
+        {
+            var id = reader.ReadInt32();
+            var position = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var facing = ReadDirection(ref reader, "spawn facing");
+            var kind = (SpawnKind)reader.ReadByte();
+            if (!Enum.IsDefined(kind))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The spawn kind value {(byte)kind} is not defined."),
+                    reader.Offset);
+            }
+
+            spawns.Add(new SpawnPoint(id, position, facing, kind));
+        }
+
+        var npcCount = reader.ReadUInt32();
+        reader.EnsureCount(npcCount, 28);
+        var npcs = ImmutableArray.CreateBuilder<NpcPlacement>(checked((int)npcCount));
+        for (var i = 0; i < npcCount; i++)
+        {
+            var npc = new ContentId<Definitions.NpcDefinition>(RequireIdentity(reader.ReadGuid(), "map npc"));
+            var position = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var respawn = reader.ReadInt32();
+            npcs.Add(new NpcPlacement(npc, position, respawn));
+        }
+
+        var warpCount = reader.ReadUInt32();
+        reader.EnsureCount(warpCount, 29);
+        var warps = ImmutableArray.CreateBuilder<WarpEdge>(checked((int)warpCount));
+        for (var i = 0; i < warpCount; i++)
+        {
+            var from = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var targetMap = new MapId(RequireIdentity(reader.ReadGuid(), "warp target map"));
+            var targetPosition = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var facing = ReadDirection(ref reader, "warp facing");
+            warps.Add(new WarpEdge(from, new WarpTarget(targetMap, targetPosition, facing)));
+        }
+
+        var revision = reader.ReadInt32();
+
+        var chunkCount = reader.ReadUInt32();
+        reader.EnsureCount(chunkCount, 40);
+        var chunks = ImmutableDictionary.CreateBuilder<ChunkCoord, MapChunk>();
+        var entries = ImmutableArray.CreateBuilder<ChunkEntry>(checked((int)chunkCount));
+        var previous = default(ChunkCoord?);
+        for (var i = 0; i < chunkCount; i++)
+        {
+            var coord = new ChunkCoord(reader.ReadInt32(), reader.ReadInt32());
+            if (previous is { } prior &&
+                (coord.X < prior.X || (coord.X == prior.X && coord.Y <= prior.Y)))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The chunk '{coord.X},{coord.Y}' is duplicated or out of canonical order."),
+                    reader.Offset);
+            }
+
+            previous = coord;
+
+            var payload = reader.ReadBlob();
+            var chunk = ReadChunk(payload, coord, revision);
+            chunks.Add(coord, chunk);
+            entries.Add(new ChunkEntry(coord, chunk.Hash));
+        }
+
+        var definition = new MapDefinition
+        {
+            Id = mapId,
+            Zone = zoneId,
+            Name = name,
+            Bounds = bounds,
+            Environment = new MapEnvironment(music, ambientLight, weather, fog),
+            AssetPalette = palette.MoveToImmutable(),
+            Chunks = new ChunkIndex(entries.MoveToImmutable()),
+            Spawns = spawns.MoveToImmutable(),
+            Npcs = npcs.MoveToImmutable(),
+            Warps = warps.MoveToImmutable(),
+            Revision = revision,
+        };
+
+        var content = new MapContent(definition, chunks.ToImmutable());
+        if (!content.TryValidateManifest(out var manifestError))
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The chunk manifest is inconsistent: {manifestError}"),
+                reader.Offset);
+        }
+
+        return content;
+    }
+
+    /// <summary>Decodes one canonical chunk payload.</summary>
+    /// <param name="payload">The chunk payload bytes.</param>
+    /// <param name="expectedCoord">The coordinate the map section declared for the chunk.</param>
+    /// <param name="expectedRevision">The revision of the owning map.</param>
+    /// <returns>The decoded chunk with its payload digest.</returns>
+    /// <exception cref="SectionDecodeException">The payload is not a supported canonical chunk.</exception>
+    private static MapChunk ReadChunk(ReadOnlySpan<byte> payload, ChunkCoord expectedCoord, int expectedRevision)
+    {
+        if (payload.Length < ChunkHeaderSize)
+        {
+            throw new SectionDecodeException("A chunk payload is shorter than its header.", 0);
+        }
+
+        var reader = new SectionPayloadReader(payload);
+        if (reader.ReadUInt32() != ChunkMagic)
+        {
+            throw new SectionDecodeException("A chunk payload magic is not recognized.", 0);
+        }
+
+        var version = reader.ReadUInt16();
+        if (version != 1)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The chunk payload version {version} is not supported."),
+                4);
+        }
+
+        var flags = reader.ReadUInt16();
+        if ((flags & ~ChunkFlagAll) != 0)
+        {
+            throw new SectionDecodeException("A chunk payload carries an unknown flag.", 6);
+        }
+
+        var coord = new ChunkCoord(reader.ReadInt32(), reader.ReadInt32());
+        if (coord != expectedCoord)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant(
+                    $"A chunk payload declares coordinate '{coord.X},{coord.Y}' instead of its manifest coordinate '{expectedCoord.X},{expectedCoord.Y}'."),
+                8);
+        }
+
+        var revision = reader.ReadInt32();
+        if (revision != expectedRevision)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"A chunk payload revision {revision} differs from its map revision {expectedRevision}."),
+                16);
+        }
+
+        var ground = (flags & ChunkFlagGround) != 0 ? ReadLayer(ref reader) : TileLayer.Empty;
+        var fringe = (flags & ChunkFlagFringe) != 0 ? ReadLayer(ref reader) : TileLayer.Empty;
+        var collision = CollisionMask.Empty;
+        if ((flags & ChunkFlagCollision) != 0)
+        {
+            var words = new ulong[CollisionMask.WordCount];
+            for (var i = 0; i < words.Length; i++)
+            {
+                words[i] = reader.ReadUInt64();
+            }
+
+            collision = new CollisionMask(ImmutableArray.Create(words));
+        }
+
+        var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+        if ((flags & ChunkFlagAttributes) != 0)
+        {
+            var count = reader.ReadUInt32();
+            if (count > TileGeometry.TilesPerChunk)
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"A chunk payload declares {count} attributes, above {TileGeometry.TilesPerChunk}."),
+                    reader.Offset);
+            }
+
+            reader.EnsureCount(count, 3);
+            var previous = -1;
+            for (var i = 0; i < count; i++)
+            {
+                var index = reader.ReadUInt16();
+                if (index >= TileGeometry.TilesPerChunk)
+                {
+                    throw new SectionDecodeException(
+                        FormattableString.Invariant($"The chunk attribute index {index} is outside the chunk."),
+                        reader.Offset);
+                }
+
+                if (index <= previous)
+                {
+                    throw new SectionDecodeException(
+                        "The chunk attributes are not sorted by ascending local index.",
+                        reader.Offset);
+                }
+
+                previous = index;
+                attributes.Add(index, ReadAttribute(ref reader));
+            }
+        }
+
+        reader.EnsureEnd();
+
+        return new MapChunk(
+            coord,
+            revision,
+            ContentHash.From(payload),
+            ground,
+            fringe,
+            collision,
+            attributes.ToImmutable());
+    }
+
+    private static TileLayer ReadLayer(ref SectionPayloadReader reader)
+    {
+        var length = reader.ReadUInt16();
+        if (length != LayerLength)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"A chunk layer declares {length} tiles instead of {LayerLength}."),
+                reader.Offset);
+        }
+
+        var assetIndex = new ushort[LayerLength];
+        for (var i = 0; i < LayerLength; i++)
+        {
+            assetIndex[i] = reader.ReadUInt16();
+        }
+
+        var sourceX = new byte[LayerLength];
+        for (var i = 0; i < LayerLength; i++)
+        {
+            sourceX[i] = reader.ReadByte();
+        }
+
+        var sourceY = new byte[LayerLength];
+        for (var i = 0; i < LayerLength; i++)
+        {
+            sourceY[i] = reader.ReadByte();
+        }
+
+        var flags = new TileFlags[LayerLength];
+        for (var i = 0; i < LayerLength; i++)
+        {
+            var raw = reader.ReadByte();
+            if ((raw & ~DefinedTileFlags) != 0)
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"A chunk layer tile flag value {raw} is not defined."),
+                    reader.Offset);
+            }
+
+            flags[i] = (TileFlags)raw;
+        }
+
+        return new TileLayer(
+            ImmutableArray.Create(assetIndex),
+            ImmutableArray.Create(sourceX),
+            ImmutableArray.Create(sourceY),
+            ImmutableArray.Create(flags));
+    }
+
+    private static TileAttribute ReadAttribute(ref SectionPayloadReader reader)
+    {
+        var flags = reader.ReadByte();
+        if ((flags & ~AttributeAll) != 0)
+        {
+            throw new SectionDecodeException("A chunk attribute carries an unknown flag.", reader.Offset);
+        }
+
+        WarpTarget? warp = null;
+        if ((flags & AttributeWarp) != 0)
+        {
+            var map = new MapId(RequireIdentity(reader.ReadGuid(), "attribute warp map"));
+            var position = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var facing = ReadDirection(ref reader, "attribute warp facing");
+            warp = new WarpTarget(map, position, facing);
+        }
+
+        SpawnPoint? spawn = null;
+        if ((flags & AttributeSpawn) != 0)
+        {
+            var id = reader.ReadInt32();
+            var position = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var facing = ReadDirection(ref reader, "attribute spawn facing");
+            var kind = (SpawnKind)reader.ReadByte();
+            if (!Enum.IsDefined(kind))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The spawn kind value {(byte)kind} is not defined."),
+                    reader.Offset);
+            }
+
+            spawn = new SpawnPoint(id, position, facing, kind);
+        }
+
+        var light = 0;
+        if ((flags & AttributeLight) != 0)
+        {
+            light = reader.ReadInt32();
+            if (light <= 0)
+            {
+                throw new SectionDecodeException(
+                    "A chunk attribute light must be positive when the flag is set.",
+                    reader.Offset);
+            }
+        }
+
+        string? trigger = null;
+        if ((flags & AttributeTrigger) != 0)
+        {
+            trigger = reader.ReadString();
+            if (trigger.Length == 0)
+            {
+                throw new SectionDecodeException(
+                    "A chunk attribute trigger must not be empty when the flag is set.",
+                    reader.Offset);
+            }
+        }
+
+        return new TileAttribute
+        {
+            Blocked = (flags & AttributeBlocked) != 0,
+            Warp = warp,
+            Spawn = spawn,
+            Light = light,
+            Trigger = trigger,
+        };
+    }
+
+    private static Direction ReadDirection(ref SectionPayloadReader reader, string name)
+    {
+        var raw = reader.ReadByte();
+        if (!Enum.IsDefined(typeof(Direction), (int)raw))
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The {name} value {raw} is not defined."),
+                reader.Offset);
+        }
+
+        return (Direction)raw;
+    }
+
+    private static Guid RequireIdentity(Guid value, string kind)
+    {
+        if (value == Guid.Empty)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"A {kind} identity is empty."),
+                0);
+        }
+
+        return value;
+    }
+}

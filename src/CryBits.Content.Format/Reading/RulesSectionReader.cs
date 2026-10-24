@@ -1,0 +1,51 @@
+using CryBits.Content.Rules;
+
+namespace CryBits.Content.Format.Reading;
+
+/// <summary>
+/// Decodes the compiler's rules section into a <see cref="GameRules"/> value.
+/// </summary>
+/// <remarks>
+/// The field order is fixed and mirrors <c>ContentSectionWriters.WriteRules</c>. The nested rule types
+/// validate their own ranges, so an out-of-range tunable surfaces as a malformed section instead of a
+/// rule set the simulation would misinterpret.
+/// </remarks>
+internal static class RulesSectionReader
+{
+    private const uint RulesMagic = 0x4C555243; // "CRUL"
+
+    /// <summary>Decodes the rules section.</summary>
+    /// <param name="payload">The uncompressed section payload.</param>
+    /// <returns>The decoded rule set.</returns>
+    /// <exception cref="SectionDecodeException">The payload is not a supported canonical rules section.</exception>
+    internal static GameRules Read(ReadOnlySpan<byte> payload)
+    {
+        var reader = new SectionPayloadReader(payload);
+        reader.ReadHeader(RulesMagic, "rules");
+
+        var movement = new MovementRules(
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32());
+        var combat = new CombatRules(
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32());
+        var vitals = new VitalsRules(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+        var progression = new ProgressionRules(
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32());
+        var loot = new LootRules(reader.ReadInt32());
+        var shops = new ShopRules(reader.ReadInt32(), reader.ReadInt32());
+
+        reader.EnsureEnd();
+        return new GameRules(movement, combat, vitals, progression, loot, shops);
+    }
+}
