@@ -44,8 +44,8 @@
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
 | W2-F | `MERGED` | W2-E, W2-D | `cc5a0204`; compiler, assets, deterministic bundle, flag-safe chunks. |
 | W2-G | `MERGED` | W2-F | `99b79b18`; workspace edits/diff/merge/validation. |
-| W2-H | `IN_PROGRESS` | W2-G | `feat/w2-h-content-service`; store/gRPC service/client/CLI. |
-| W2-I | `BLOCKED` | W2-H | Client/CLI. |
+| W2-H | `REVIEW` | W2-G | 3328 tests; store/gRPC service/client/CLI; Oracle in flight. |
+| W2-I | `REVIEW` | W2-H | Delivered in the W2-H lane (client + CLI). |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
 | W3-B | `MERGED` | W3-A | `9acce69e`; commands/events/snapshot contracts. |
 | W3-C | `MERGED` | W3-B, W2-B | `8efc305d`; deterministic movement kernel. |

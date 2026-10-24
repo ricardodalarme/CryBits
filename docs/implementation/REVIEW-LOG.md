@@ -51,3 +51,4 @@ is [`STATUS.md`](STATUS.md).
 | W5-F rework | 6 | 2741 | `@oracle` | FAIL → PASS | Coalesced reliable snapshot lane, capability flag, timeout/close-reason/error mapping, bound LocalAddress, PEM preference merged at `0b62611f`. ADR-039a records one-payload-per-snapshot and forbids fragmentation over the lane. |
 | W8-A | 6 | 3054 | `@oracle` | FAIL ×2 → PASS | Per-tick prediction (ADR-040a), keyframe recovery closure, UI-safe event mirrors, monotonic clear, ReplicaReset merged at `2682abec`. Follow-up: held-direction duplicate admission parity in W8-C. |
 | W4-H | 4 | 3294 | `@oracle` | FAIL → PASS | Equipment-aware level-up, no-op guards, reservation/shop boundaries merged at `d837c684`. |
+| W2-H/I | 5 | 3328 | `@oracle` | review in flight | Content store, gRPC service, client, CLI; 7 Docker-gated Postgres tests skipped. |
