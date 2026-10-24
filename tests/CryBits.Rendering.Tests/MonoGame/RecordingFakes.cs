@@ -2,7 +2,6 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.MonoGame;
-using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Rendering.Tests.MonoGame;
 
@@ -89,14 +88,6 @@ internal sealed class RecordingTextureFactory : ITextureFactory
         Created.Add(texture);
         return texture;
     }
-}
-
-/// <summary>A decoded image source backed by a dictionary.</summary>
-internal sealed class FakeImageSource : IAssetImageSource
-{
-    public Dictionary<AssetId, AssetImage> Images { get; } = [];
-
-    public bool TryGet(AssetId id, [NotNullWhen(true)] out AssetImage? image) => Images.TryGetValue(id, out image);
 }
 
 /// <summary>A texture cache that knows a fixed set of assets.</summary>

@@ -90,6 +90,54 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
+    public void RenderingCore_DoesNotReferenceABackendStack()
+    {
+        var root = FindRepositoryRoot();
+        string project = Path.Combine(root, "src", "CryBits.Rendering", "CryBits.Rendering.csproj");
+        var failures = new List<string>();
+
+        foreach (var package in PackageReferences(project))
+        {
+            if (package.StartsWith("MonoGame", StringComparison.OrdinalIgnoreCase)
+                || package.StartsWith("SkiaSharp", StringComparison.OrdinalIgnoreCase)
+                || package.StartsWith("Avalonia", StringComparison.OrdinalIgnoreCase))
+            {
+                failures.Add($"CryBits.Rendering: must not reference the backend package {package}.");
+            }
+        }
+
+        string directory = Path.GetDirectoryName(project)!;
+        string[] forbiddenTokens =
+        [
+            "using Microsoft.Xna",
+            "using SkiaSharp",
+            "using Avalonia",
+            "using SFML",
+            "using Iguina",
+        ];
+
+        foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
+                file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var text = File.ReadAllText(file);
+            foreach (var token in forbiddenTokens)
+            {
+                if (text.Contains(token, StringComparison.Ordinal))
+                {
+                    failures.Add($"{Path.GetRelativePath(root, file)}: forbidden backend token '{token}'.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
     public void TargetProjects_DoNotUseForbiddenPackages()
     {
         var root = FindRepositoryRoot();

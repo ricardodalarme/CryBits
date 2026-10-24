@@ -19,6 +19,11 @@ namespace CryBits.Rendering.Text;
 /// shifts each line horizontally around the anchor. A newline advances by
 /// <see cref="FontAtlas.LineHeight"/> without drawing anything.
 /// </para>
+/// <para>
+/// Glyph metrics are in draw-list units, one per font pixel. World-space text therefore needs a font
+/// atlas baked at the render scale, or a screen-space pass with an identity camera; the backends do not
+/// guess a world scale for text.
+/// </para>
 /// </remarks>
 public static class TextLayout
 {

@@ -145,9 +145,9 @@ public sealed class RenderCamera
         int maxX = (int)(FloorDiv(bounds.Right, step) * step) - ViewportWidthUnits;
         int maxY = (int)(FloorDiv(bounds.Bottom, step) * step) - ViewportHeightUnits;
 
-        _view = _view.WithOrigin(new WorldPosition(
+        _view = Snap(_view.WithOrigin(new WorldPosition(
             ClampAxis(Origin.X, minX, maxX),
-            ClampAxis(Origin.Y, minY, maxY)));
+            ClampAxis(Origin.Y, minY, maxY))));
     }
 
     /// <summary>Returns whether a world position is inside the viewport.</summary>

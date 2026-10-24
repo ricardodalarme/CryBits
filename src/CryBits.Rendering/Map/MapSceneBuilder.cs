@@ -28,6 +28,11 @@ namespace CryBits.Rendering.Map;
 /// <see cref="Activate"/> drops everything from a previous content revision. Activating also happens
 /// lazily when a caller asks for a chunk built from a different revision.
 /// </para>
+/// <para>
+/// A tile whose palette entry is <see cref="AssetId.Empty"/>, or whose asset is absent from the
+/// catalog, contributes no sprite. That is how an unauthored tile inside a complete 32x32 layer is
+/// represented: the layer addresses every cell, and the empty palette slot means "nothing here".
+/// </para>
 /// </remarks>
 public sealed class MapSceneBuilder
 {

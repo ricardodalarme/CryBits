@@ -25,6 +25,10 @@ public readonly record struct RectI(int X, int Y, int Width, int Height)
     /// <summary>Returns whether the rectangle covers no pixel.</summary>
     public bool IsEmpty => Width <= 0 || Height <= 0;
 
+    /// <summary>Converts the pixel rectangle to a draw-list rectangle.</summary>
+    /// <returns>The equivalent rectangle with the same coordinates.</returns>
+    public RectF ToRectF() => new(X, Y, Width, Height);
+
     /// <summary>Returns the overlap of two rectangles.</summary>
     /// <param name="other">The rectangle to intersect with.</param>
     /// <returns>The overlap, or <see cref="Empty"/> when the rectangles do not intersect.</returns>

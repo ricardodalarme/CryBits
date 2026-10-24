@@ -167,12 +167,14 @@ public sealed class MonoGameRendererTests
         var clip = new RectI(4, 5, 60, 70);
 
         renderer.Draw(
-            List(
+            new DrawList(
+            [
                 new SetCamera(Camera),
                 new SetScissor(clip),
                 Sprite(),
                 new SetScissor(null),
-                Sprite()),
+                Sprite(),
+            ]),
             Camera);
 
         Assert.Equal(3, batch.Begins.Count);
