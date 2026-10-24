@@ -1,7 +1,7 @@
 namespace CryBits.Client.Runtime.Connection;
 
 /// <summary>
-/// The lifecycle states of a client session.
+/// The nine lifecycle states of a client session.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -107,15 +107,30 @@ public enum ClientSessionError : byte
 /// <param name="From">The state before the event.</param>
 /// <param name="To">The state after the event; equal to <paramref name="From"/> on failure.</param>
 /// <param name="Event">The event that was offered, or <see langword="null"/> for a timeout check.</param>
-/// <param name="Error">Why the transition did not happen, or <see cref="ClientSessionError.None"/>.</param>
+/// <param name="Error">Why the session closed, or <see cref="ClientSessionError.None"/>.</param>
+/// <param name="Terminated">Whether the session closed because of <paramref name="Error"/>.</param>
+/// <remarks>
+/// <para>
+/// <see cref="Succeeded"/> means exactly one thing: the state moved, so <see cref="From"/> and
+/// <see cref="To"/> differ. A refused event does not move the state and is the only case where it is
+/// <see langword="false"/>.
+/// </para>
+/// <para>
+/// A terminal path — a timeout or a lost connection — does move the state, to
+/// <see cref="ClientSessionState.Disconnected"/>, and is therefore successful with
+/// <see cref="Terminated"/> set. Callers that only care whether the session is still usable read
+/// <see cref="Terminated"/>; callers that drive the machine read <see cref="Succeeded"/>.
+/// </para>
+/// </remarks>
 public readonly record struct ClientSessionTransition(
     bool Succeeded,
     ClientSessionState From,
     ClientSessionState To,
     ClientSessionEvent? Event,
-    ClientSessionError Error)
+    ClientSessionError Error,
+    bool Terminated)
 {
-    /// <summary>Creates a successful transition.</summary>
+    /// <summary>Creates a transition that advanced the state.</summary>
     /// <param name="from">The state before the event.</param>
     /// <param name="to">The state after the event.</param>
     /// <param name="event">The event that was applied.</param>
@@ -123,7 +138,7 @@ public readonly record struct ClientSessionTransition(
     public static ClientSessionTransition Success(
         ClientSessionState from,
         ClientSessionState to,
-        ClientSessionEvent @event) => new(true, from, to, @event, ClientSessionError.None);
+        ClientSessionEvent @event) => new(true, from, to, @event, ClientSessionError.None, Terminated: false);
 
     /// <summary>Creates a failed transition that leaves the state unchanged.</summary>
     /// <param name="state">The current state.</param>
@@ -133,5 +148,16 @@ public readonly record struct ClientSessionTransition(
     public static ClientSessionTransition Failure(
         ClientSessionState state,
         ClientSessionEvent @event,
-        ClientSessionError error) => new(false, state, state, @event, error);
+        ClientSessionError error) => new(false, state, state, @event, error, Terminated: false);
+
+    /// <summary>Creates a transition that closed the session because of an error.</summary>
+    /// <param name="from">The state before the failure.</param>
+    /// <param name="event">The event that closed the session, or <see langword="null"/> for a timeout.</param>
+    /// <param name="error">The reason the session closed.</param>
+    /// <returns>A terminal transition value.</returns>
+    public static ClientSessionTransition Terminal(
+        ClientSessionState from,
+        ClientSessionEvent? @event,
+        ClientSessionError error) =>
+        new(true, from, ClientSessionState.Disconnected, @event, error, Terminated: true);
 }

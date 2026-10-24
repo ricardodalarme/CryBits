@@ -63,9 +63,9 @@ public sealed class ClientSessionTests
 
                 if (@event == ClientSessionEvent.ConnectionLost && state != ClientSessionState.Disconnected)
                 {
-                    // ConnectionLost is applied by closing the session, but it is reported as a
-                    // failure because the session did not proceed.
-                    Assert.False(transition.Succeeded);
+                    // A terminal path is a state move: Succeeded is true and Terminated names why.
+                    Assert.True(transition.Succeeded);
+                    Assert.True(transition.Terminated);
                     Assert.Equal(state, transition.From);
                     Assert.Equal(ClientSessionState.Disconnected, transition.To);
                     Assert.Equal(@event, transition.Event);
@@ -82,6 +82,7 @@ public sealed class ClientSessionTests
                 else
                 {
                     Assert.False(transition.Succeeded, $"{state} + {@event} should be refused.");
+                    Assert.False(transition.Terminated);
                     Assert.Equal(state, transition.From);
                     Assert.Equal(state, transition.To);
                     Assert.Equal(state, session.State);
@@ -113,10 +114,54 @@ public sealed class ClientSessionTests
 
         ClientSessionTransition transition = session.Fire(ClientSessionEvent.Connected, 101);
 
-        Assert.False(transition.Succeeded);
+        // The event moved the state, so it succeeded; it did so by terminating the session.
+        Assert.True(transition.Succeeded);
+        Assert.True(transition.Terminated);
         Assert.Equal(ClientSessionError.Timeout, transition.Error);
         Assert.Null(transition.Event);
         Assert.Equal(ClientSessionState.Disconnected, session.State);
+    }
+
+    [Fact]
+    public void Disconnect_AfterTheDeadline_IsReportedAsATimeout()
+    {
+        var session = new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = 100 });
+        session.Fire(ClientSessionEvent.Connect, 0);
+
+        ClientSessionTransition transition = session.Fire(ClientSessionEvent.Disconnect, 200);
+
+        Assert.True(transition.Terminated);
+        Assert.Equal(ClientSessionError.Timeout, transition.Error);
+        Assert.Equal(ClientSessionState.Disconnected, session.State);
+    }
+
+    [Fact]
+    public void Reconnect_ClearsTheTerminalError()
+    {
+        var session = new ClientSession(new ClientSessionOptions { TransitionTimeoutUnits = 100 });
+        session.Fire(ClientSessionEvent.Connect, 0);
+        session.Advance(101);
+        Assert.Equal(ClientSessionError.Timeout, session.LastError);
+
+        ClientSessionTransition reconnect = session.Fire(ClientSessionEvent.Connect, 200);
+
+        Assert.True(reconnect.Succeeded);
+        Assert.Equal(ClientSessionState.Connecting, session.State);
+        Assert.Equal(ClientSessionError.None, session.LastError);
+        Assert.Equal(300, session.Deadline);
+    }
+
+    [Fact]
+    public void ConnectionLost_LeavesATerminalErrorThatReconnectClears()
+    {
+        var session = SessionIn(ClientSessionState.Active);
+        session.Fire(ClientSessionEvent.ConnectionLost, 0);
+        Assert.Equal(ClientSessionError.ConnectionLost, session.LastError);
+
+        session.Fire(ClientSessionEvent.Connect, 0);
+
+        Assert.Equal(ClientSessionError.None, session.LastError);
+        Assert.Equal(ClientSessionState.Connecting, session.State);
     }
 
     [Fact]

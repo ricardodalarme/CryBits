@@ -105,7 +105,11 @@ public sealed class ReplicaSynchronizerTests
 
         Assert.True(result.RequiresKeyframe);
         Assert.NotNull(result.KeyframeRequest);
-        Assert.Equal(1u, result.KeyframeRequest.Value.LastSnapshotSequence);
+
+        // A self-invalidation must ask for sequence zero: KeyframePolicy always answers that with a
+        // keyframe, while the applied sequence could still be covered and answered with a delta the client
+        // would refuse again.
+        Assert.Equal(0u, result.KeyframeRequest.Value.LastSnapshotSequence);
         Assert.Equal(1u, world.LastSnapshotSequence);
         Assert.Equal(1, sync.AliasCount);
         world.TryGet(SnapshotFactory.NewKey(0x01), out ReplicaEntity? entity);

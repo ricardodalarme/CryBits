@@ -1,0 +1,206 @@
+using CryBits.Client.Runtime.Diagnostics;
+using CryBits.Client.Runtime.Events;
+using CryBits.Client.Runtime.Prediction;
+using CryBits.Client.Runtime.Replication;
+using CryBits.Core.Ids;
+using CryBits.Presentation.Views;
+using CryBits.Protocol.Snapshots;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+
+namespace CryBits.Client.Runtime;
+
+/// <summary>
+/// The client runtime façade: one object the host composes the zone loop around.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The façade connects the three pieces that must agree on a snapshot: the replica pipeline
+/// (<see cref="ReplicaSynchronizer"/>), the local prediction (<see cref="PredictionQueue"/>), and the
+/// immutable event stream the user interface and the audio layer consume (<see cref="Events"/>).
+/// Applying a snapshot in one call keeps them from drifting apart, which is exactly the failure mode a
+/// per-call-site wiring invites.
+/// </para>
+/// <para>
+/// Its ordering contract is:
+/// </para>
+/// <list type="number">
+/// <item><description>replica pipeline: validate, commit aliases, apply records;</description></item>
+/// <item><description>replica changes become events, in apply order;</description></item>
+/// <item><description>the local prediction reconciles against the placement the result exposes.</description></item>
+/// </list>
+/// <para>
+/// The stream is the W8-G binding point. The server's social facts — damage, chat, shop, party, trade,
+/// level-up — are decoded by the event pipeline and published through <see cref="Publish"/>, so the UI
+/// sees one ordered stream regardless of whether a fact came from a snapshot difference or from a decoded
+/// server event. Nothing in the façade reads a clock and nothing allocates per event beyond the ring slot.
+/// </para>
+/// </remarks>
+public sealed class ClientRuntime : IReplicaChangeSink
+{
+    private readonly PredictionQueue? _prediction;
+    private readonly ClientDiagnostics? _diagnostics;
+
+    private ulong _tick;
+
+    /// <summary>Creates a runtime façade.</summary>
+    /// <param name="synchronizer">The replica pipeline to drive.</param>
+    /// <param name="prediction">The local prediction, or <see langword="null"/> for a spectating session.</param>
+    /// <param name="events">The event stream, or <see langword="null"/> for a private one.</param>
+    /// <param name="diagnostics">The counters to update, or <see langword="null"/> for none.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="synchronizer"/> is <see langword="null"/>.</exception>
+    public ClientRuntime(
+        ReplicaSynchronizer synchronizer,
+        PredictionQueue? prediction = null,
+        ClientEventStream? events = null,
+        ClientDiagnostics? diagnostics = null)
+    {
+        ArgumentNullException.ThrowIfNull(synchronizer);
+
+        Synchronizer = synchronizer;
+        _prediction = prediction;
+        _diagnostics = diagnostics;
+        Events = events ?? new ClientEventStream();
+    }
+
+    /// <summary>The replica pipeline.</summary>
+    public ReplicaSynchronizer Synchronizer { get; }
+
+    /// <summary>The local prediction, or <see langword="null"/>.</summary>
+    public PredictionQueue? Prediction => _prediction;
+
+    /// <summary>The immutable event stream the UI and audio layers bind to.</summary>
+    public ClientEventStream Events { get; }
+
+    /// <summary>The durable key of the predicted entity, or <see cref="EntityKey.Empty"/>.</summary>
+    public EntityKey LocalPlayerKey => Synchronizer.LocalPlayerKey;
+
+    /// <summary>Applies one decoded snapshot end to end.</summary>
+    /// <param name="snapshot">The decoded snapshot.</param>
+    /// <returns>What the replica pipeline did with the snapshot.</returns>
+    /// <remarks>
+    /// A snapshot that is superseded, rejected, or for another zone publishes nothing and does not touch
+    /// the prediction. An applied snapshot reconciles the prediction even when it acknowledges no command,
+    /// because the authoritative placement may still have moved the player.
+    /// </remarks>
+    public SnapshotSyncResult ApplySnapshot(in SnapshotReadResult snapshot)
+    {
+        _tick = snapshot.Success ? snapshot.Header.ServerTick : _tick;
+
+        SnapshotSyncResult result = Synchronizer.Apply(snapshot, this);
+
+        if (result.Applied)
+        {
+            _diagnostics?.RecordSnapshotApplied(result.Spawned, result.Updated, result.Despawned);
+        }
+        else if (result.Superseded)
+        {
+            _diagnostics?.RecordSnapshotSuperseded();
+        }
+        else if (result.RequiresKeyframe)
+        {
+            _diagnostics?.RecordKeyframeRequested();
+        }
+
+        if (result.Applied && _prediction is not null && result.LocalPlayer is { } local)
+        {
+            Position authoritative = new(
+                _prediction.AuthoritativePosition.Map,
+                local.Position.Tile,
+                local.Position.World,
+                local.Position.Facing);
+
+            PredictionReconcileResult reconcile = _prediction.Reconcile(
+                authoritative,
+                local.Movement,
+                result.AckInputSequence);
+
+            if (reconcile.CorrectionStarted)
+            {
+                _diagnostics?.RecordCorrection();
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Records a server rejection and publishes it for the UI.</summary>
+    /// <param name="rejected">The rejection event from the server.</param>
+    /// <returns><see langword="true"/> when the rejected command was still pending locally.</returns>
+    /// <remarks>
+    /// The rejection is published even for a command that was already acknowledged: the player pressed a
+    /// key and the server refused it, and the UI must say so either way.
+    /// </remarks>
+    public bool ApplyCommandRejection(in CommandRejectedEvent rejected)
+    {
+        bool removed = _prediction?.ApplyRejection(rejected) ?? false;
+
+        _diagnostics?.RecordCommandRejected();
+        Publish(ClientEvent.CommandRejected(TickOf(rejected.Tick), LocalPlayerKey, rejected.Reason));
+
+        return removed;
+    }
+
+    /// <summary>Publishes a decoded server fact for the UI and the audio layer.</summary>
+    /// <param name="clientEvent">The event to publish.</param>
+    /// <remarks>
+    /// The event decoder publishes through this method. A fact the replica can derive itself — a move, a
+    /// death, a spawn, a despawn — is already published by <see cref="ApplySnapshot"/>.
+    /// </remarks>
+    public void Publish(in ClientEvent clientEvent) => Events.Publish(clientEvent);
+
+    /// <summary>Resets every derived table for a reconnect or a zone change.</summary>
+    /// <param name="localStart">The authoritative placement the local player starts from.</param>
+    /// <remarks>
+    /// The command sequence belongs to the command generator, which the host resets alongside this call.
+    /// </remarks>
+    public void Reset(in Position localStart)
+    {
+        Synchronizer.Reset();
+        _prediction?.Reset(localStart);
+        Events.Clear();
+        _diagnostics?.Reset();
+        _tick = 0;
+    }
+
+    /// <inheritdoc />
+    void IReplicaChangeSink.OnReplicaReset()
+    {
+        // The keyframe's spawns describe the new live set, so a per-entity event would only add noise.
+    }
+
+    /// <inheritdoc />
+    void IReplicaChangeSink.OnEntitySpawned(ReplicaEntity entity)
+    {
+        Events.Publish(ClientEvent.EntitySpawned(_tick, entity.Key));
+    }
+
+    /// <inheritdoc />
+    void IReplicaChangeSink.OnEntityUpdated(
+        ReplicaEntity entity,
+        in PositionView previousPosition,
+        bool positionChanged,
+        bool died)
+    {
+        _ = previousPosition;
+
+        if (positionChanged)
+        {
+            Events.Publish(ClientEvent.EntityMoved(_tick, entity.Key));
+        }
+
+        if (died)
+        {
+            Events.Publish(ClientEvent.EntityDied(_tick, entity.Key, EntityKey.Empty));
+        }
+    }
+
+    /// <inheritdoc />
+    void IReplicaChangeSink.OnEntityDespawned(ReplicaEntity entity)
+    {
+        Events.Publish(ClientEvent.EntityDespawned(_tick, entity.Key));
+    }
+
+    private static ulong TickOf(CryBits.Core.Time.Tick tick) =>
+        tick.Value > 0 ? (ulong)tick.Value : 0;
+}

@@ -141,6 +141,35 @@ public sealed class PositionInterpolatorTests
     }
 
     [Fact]
+    public void HugeTicks_SaturateInsteadOfThrowing()
+    {
+        // The tick comes from the wire: a hostile value must clamp the render window, not fault a frame.
+        long saturated = PositionInterpolator.TickToUnits(ulong.MaxValue);
+
+        Assert.True(saturated <= long.MaxValue);
+        Assert.Equal(PositionInterpolator.TickToUnits(PositionInterpolator.MaxTick), saturated);
+        Assert.Equal(PositionInterpolator.MaxTick, (ulong)(saturated / Units));
+
+        IReadOnlyList<SnapshotSample<PositionView>> samples =
+        [
+            new SnapshotSample<PositionView>(0, 1, Sample(0, 0)),
+            new SnapshotSample<PositionView>(ulong.MaxValue, 2, Sample(4, 4)),
+        ];
+
+        PositionView clamped = PositionInterpolator.Interpolate(samples, long.MaxValue);
+        Assert.Equal(samples[^1].Value, clamped);
+
+        var clock = new InterpolationClock(delayTicks: 1);
+        clock.Reset(ulong.MaxValue);
+        Assert.True(clock.RenderTimeUnits <= long.MaxValue);
+
+        clock.Advance(int.MaxValue);
+        Assert.Equal(long.MaxValue, clock.RenderTimeUnits);
+        Assert.Equal(PositionInterpolator.TickToUnits(ulong.MaxValue), clock.Clamp(samples));
+        Assert.Equal(samples[^1].Value, clock.Resolve(samples));
+    }
+
+    [Fact]
     public void Clock_RejectsNegativeConfiguration()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new InterpolationClock(-1));

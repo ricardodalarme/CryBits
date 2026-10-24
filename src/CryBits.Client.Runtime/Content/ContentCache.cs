@@ -161,6 +161,12 @@ public sealed record ContentCacheOptions
 /// The cache never reads a clock: <see cref="ContentCacheEntry.LastUsed"/> is a local monotonic
 /// counter.
 /// </para>
+/// <para>
+/// This type is the store primitive only. The revision-change flow — manifest diff, fetching changed
+/// assets by hash, the file store, flushing on shutdown, and the offline store — is a host flow owned by
+/// W8-H with W2-I (ADR-042). The host pins both revisions for the duration of a switch; this type makes
+/// that cheap by never evicting the active revision and by keeping the previous one readable.
+/// </para>
 /// </remarks>
 public sealed class ContentCache
 {
@@ -219,16 +225,19 @@ public sealed class ContentCache
             throw new ArgumentException("A cache entry needs a real content hash.", nameof(hash));
         }
 
-        var key = (revision, hash);
-        if (_blobs.TryGetValue(key, out Blob? existing))
-        {
-            existing.LastUsed = ++_accessCounter;
-            return new ContentCacheResult(ContentCacheStatus.Stored, revision, hash, 0, 0);
-        }
-
+        // Verify before anything else: a payload that does not hash to its claimed identity is rejected
+        // even when an entry for that identity already exists, so a corrupted download can never be
+        // mistaken for the good blob it collides with.
         if (ContentHash.From(payload) != hash)
         {
             return new ContentCacheResult(ContentCacheStatus.HashMismatch, revision, hash, 0, 0);
+        }
+
+        var key = (revision, hash);
+        if (_blobs.TryGetValue(key, out Blob? existing))
+        {
+            existing.Touch(++_accessCounter);
+            return new ContentCacheResult(ContentCacheStatus.Stored, revision, hash, 0, 0);
         }
 
         if (payload.Length > _budgetBytes)
@@ -271,7 +280,8 @@ public sealed class ContentCache
             evictedEntries++;
         }
 
-        _blobs[key] = new Blob(revision, hash, payload.ToArray(), ++_accessCounter);
+        long stamp = ++_accessCounter;
+        _blobs[key] = new Blob(revision, hash, payload.ToArray(), stamp, insertionOrder: stamp);
         TotalBytes += payload.Length;
 
         return new ContentCacheResult(
@@ -296,7 +306,7 @@ public sealed class ContentCache
     {
         if (_blobs.TryGetValue((revision, hash), out Blob? blob))
         {
-            blob.LastUsed = ++_accessCounter;
+            blob.Touch(++_accessCounter);
             payload = blob.Data;
             return true;
         }
@@ -375,6 +385,14 @@ public sealed class ContentCache
         StagedRevision = ContentRevision.Empty;
     }
 
+    /// <summary>Evicts the least recently used unpinned blob.</summary>
+    /// <param name="evicted">The evicted blob.</param>
+    /// <returns><see langword="false"/> when every resident blob is pinned by the active revision.</returns>
+    /// <remarks>
+    /// The comparison is total: the access stamp is unique per touch, and the insertion order breaks a tie
+    /// if a stamp is ever reused. Eviction is therefore deterministic for a given operation sequence, not
+    /// dependent on dictionary ordering.
+    /// </remarks>
     private bool TryEvictOne(out Blob evicted)
     {
         Blob? candidate = null;
@@ -385,7 +403,7 @@ public sealed class ContentCache
                 continue;
             }
 
-            if (candidate is null || blob.LastUsed < candidate.LastUsed)
+            if (candidate is null || blob.IsOlderThan(candidate))
             {
                 candidate = blob;
             }
@@ -402,7 +420,12 @@ public sealed class ContentCache
         return true;
     }
 
-    private sealed class Blob(ContentRevision revision, ContentHash hash, byte[] data, long lastUsed)
+    private sealed class Blob(
+        ContentRevision revision,
+        ContentHash hash,
+        byte[] data,
+        long lastUsed,
+        long insertionOrder)
     {
         public ContentRevision Revision { get; } = revision;
 
@@ -410,7 +433,16 @@ public sealed class ContentCache
 
         public byte[] Data { get; } = data;
 
-        public long LastUsed { get; set; } = lastUsed;
+        public long LastUsed { get; private set; } = lastUsed;
+
+        private long InsertionOrder { get; } = insertionOrder;
+
+        public void Touch(long stamp) => LastUsed = stamp;
+
+        public bool IsOlderThan(Blob other) =>
+            LastUsed != other.LastUsed
+                ? LastUsed < other.LastUsed
+                : InsertionOrder < other.InsertionOrder;
 
         public ContentCacheEntry ToEntry() =>
             new(Revision, Hash, Data.Length, ContentCachePaths.For(Revision, Hash), LastUsed);

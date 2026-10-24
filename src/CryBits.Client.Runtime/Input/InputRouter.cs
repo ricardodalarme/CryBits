@@ -22,6 +22,15 @@ namespace CryBits.Client.Runtime.Input;
 /// <para>
 /// The router never reads a clock and never allocates. The host decides when a sample tick happens.
 /// </para>
+/// <para>
+/// This is the only focus-aware merging router in the client (ADR-041). <c>CryBits.Input</c> owns
+/// backend sampling and action maps and exposes neutral action state; this router is the seam where
+/// those neutral samples, the keyboard, the mouse, and the gamepad become one <see cref="InputFrame"/>,
+/// and where UI focus is honoured. `CryBits.Input` must never reference a client runtime type: the
+/// dependency points from the runtime to the input package, never back. W8-F binds the backends to
+/// <see cref="SetMove"/>, <see cref="SetAttackPressed"/>, <see cref="SetHotbarPressed"/>, and
+/// <see cref="SetItemPressed"/> and supplies the focus source; it must not add a second router.
+/// </para>
 /// </remarks>
 public sealed class InputRouter
 {

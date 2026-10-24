@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Presentation.Views;
@@ -125,13 +126,17 @@ public enum ReplicaApplyStatus : byte
 /// <param name="Updated">Entities updated by the snapshot.</param>
 /// <param name="Despawned">Entities removed by the snapshot.</param>
 /// <param name="DroppedSpawns">Spawn records dropped because they carried no usable position.</param>
+/// <param name="IgnoredUpdates">
+/// Update records tolerated for an alias the client knows but cannot render.
+/// </param>
 public readonly record struct ReplicaApplyResult(
     ReplicaApplyStatus Status,
     uint SnapshotSequence,
     int Spawned,
     int Updated,
     int Despawned,
-    int DroppedSpawns)
+    int DroppedSpawns,
+    int IgnoredUpdates)
 {
     /// <summary>Returns whether the snapshot was applied.</summary>
     public bool Applied => Status == ReplicaApplyStatus.Applied;
@@ -146,13 +151,13 @@ public readonly record struct ReplicaApplyResult(
     /// <param name="snapshotSequence">The rejected snapshot sequence.</param>
     /// <returns>A result with no counts.</returns>
     public static ReplicaApplyResult SupersededResult(uint snapshotSequence) =>
-        new(ReplicaApplyStatus.Superseded, snapshotSequence, 0, 0, 0, 0);
+        new(ReplicaApplyStatus.Superseded, snapshotSequence, 0, 0, 0, 0, 0);
 
     /// <summary>Creates a result that asks for a keyframe.</summary>
     /// <param name="snapshotSequence">The violating snapshot sequence.</param>
     /// <returns>A result with no counts.</returns>
     public static ReplicaApplyResult KeyframeRequired(uint snapshotSequence) =>
-        new(ReplicaApplyStatus.RequiresKeyframe, snapshotSequence, 0, 0, 0, 0);
+        new(ReplicaApplyStatus.RequiresKeyframe, snapshotSequence, 0, 0, 0, 0, 0);
 }
 
 /// <summary>
@@ -181,9 +186,15 @@ public readonly record struct SnapshotSample<T>(ulong Tick, uint Sequence, T Val
 /// sequence is the better answer.
 /// </para>
 /// <para>
-/// <see cref="Samples"/> aliases the internal buffer: it stays valid until the next
-/// <see cref="Add"/> or <see cref="Clear"/> and must not be retained or cast back to a mutable
-/// collection.
+/// A sample older than or equal to the newest tick replaces the newest sample instead of being
+/// inserted, so a late, duplicate, or regressing snapshot cannot reorder the history: equal ticks
+/// describe the same instant and the later sequence wins, and an older tick can only ever describe
+/// state the newest sample has already superseded.
+/// </para>
+/// <para>
+/// Only the replica builds a history: the mutators are internal, and <see cref="Samples"/> is a
+/// read-only wrapper over the buffer, so a renderer cannot corrupt interpolation by writing into the
+/// sample list.
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The replicated view value.</typeparam>
@@ -193,9 +204,10 @@ public sealed class SnapshotHistory<T>
     public const int DefaultCapacity = 3;
 
     private readonly List<SnapshotSample<T>> _samples;
+    private readonly ReadOnlyCollection<SnapshotSample<T>> _view;
 
     /// <summary>Creates a history with the default capacity.</summary>
-    public SnapshotHistory()
+    internal SnapshotHistory()
         : this(DefaultCapacity)
     {
     }
@@ -203,12 +215,13 @@ public sealed class SnapshotHistory<T>
     /// <summary>Creates a history with an explicit capacity.</summary>
     /// <param name="capacity">The maximum number of samples to retain; must be at least two.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is smaller than two.</exception>
-    public SnapshotHistory(int capacity)
+    internal SnapshotHistory(int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 2);
 
         Capacity = capacity;
         _samples = new List<SnapshotSample<T>>(capacity);
+        _view = _samples.AsReadOnly();
     }
 
     /// <summary>The maximum number of retained samples.</summary>
@@ -218,7 +231,17 @@ public sealed class SnapshotHistory<T>
     public int Count => _samples.Count;
 
     /// <summary>The retained samples, oldest first.</summary>
-    public IReadOnlyList<SnapshotSample<T>> Samples => _samples;
+    /// <remarks>
+    /// The wrapper is live but read-only: it reflects later additions and evictions yet cannot be cast
+    /// to a mutable collection. Never retain a reference to it across an <c>Apply</c>.
+    /// </remarks>
+    public IReadOnlyList<SnapshotSample<T>> Samples => _view;
+
+    /// <summary>The tick of the oldest retained sample, or zero when the history is empty.</summary>
+    public ulong OldestTick => _samples.Count != 0 ? _samples[0].Tick : 0;
+
+    /// <summary>The tick of the newest retained sample, or zero when the history is empty.</summary>
+    public ulong NewestTick => _samples.Count != 0 ? _samples[^1].Tick : 0;
 
     /// <summary>Returns whether the history holds a sample.</summary>
     public bool HasSamples => _samples.Count != 0;
@@ -245,7 +268,7 @@ public sealed class SnapshotHistory<T>
     /// A sample older than or equal to the newest tick replaces the newest sample instead of being
     /// inserted, so a late or duplicate snapshot cannot reorder the history.
     /// </remarks>
-    public void Add(ulong tick, uint sequence, T value)
+    internal void Add(ulong tick, uint sequence, T value)
     {
         if (_samples.Count != 0 && tick <= _samples[^1].Tick)
         {
@@ -262,7 +285,7 @@ public sealed class SnapshotHistory<T>
     }
 
     /// <summary>Drops every sample.</summary>
-    public void Clear() => _samples.Clear();
+    internal void Clear() => _samples.Clear();
 
     /// <summary>Gets a retained sample by index, oldest first.</summary>
     /// <param name="index">The zero-based index from the oldest sample.</param>

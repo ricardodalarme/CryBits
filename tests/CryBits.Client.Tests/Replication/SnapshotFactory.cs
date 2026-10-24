@@ -26,7 +26,8 @@ internal static class SnapshotFactory
         ulong serverTick = 100,
         EntitySpawnSnapshot[]? spawns = null,
         EntityUpdateSnapshot[]? updates = null,
-        EntityDespawnSnapshot[]? despawns = null)
+        EntityDespawnSnapshot[]? despawns = null,
+        ZoneId? zone = null)
     {
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(
@@ -36,7 +37,7 @@ internal static class SnapshotFactory
                 snapshotSequence,
                 baselineSequence,
                 ackInputSequence,
-                Zone,
+                zone ?? Zone,
                 keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None),
             spawns ?? [],
             updates ?? [],
@@ -135,9 +136,20 @@ internal static class SnapshotFactory
 
     public static byte[] Movement()
     {
-        // A movement body is not part of the view projection; the bytes only satisfy the protocol's
-        // required-component policy for a player spawn.
-        return new byte[11];
+        // An idle movement body: the required-component policy is satisfied and the client seeds an idle
+        // step, which is correct for a freshly spawned entity.
+        return Movement(targetX: 0, targetY: 0, Direction.None, moving: false);
+    }
+
+    public static byte[] Movement(int targetX, int targetY, Direction direction, bool moving)
+    {
+        var body = new byte[11];
+        BinaryPrimitives.WriteInt32LittleEndian(body, targetX);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), targetY);
+        body[8] = (byte)direction;
+        body[9] = 0;
+        body[10] = moving ? (byte)1 : (byte)0;
+        return body;
     }
 
     public static byte[] Appearance(Guid sprite, int palette, byte gender, byte hair, byte body)

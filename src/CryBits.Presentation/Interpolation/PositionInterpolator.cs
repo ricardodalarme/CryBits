@@ -32,18 +32,20 @@ public static class PositionInterpolator
     /// <summary>The factor denominator used for interpolation.</summary>
     public const int FractionScale = UnitsPerTick;
 
-    /// <summary>Converts a tick count to render-time units.</summary>
+    /// <summary>The largest tick that converts to render-time units without overflowing.</summary>
+    public static ulong MaxTick { get; } = (ulong)(long.MaxValue / UnitsPerTick);
+
+    /// <summary>Converts a tick count to render-time units, saturating at the representable maximum.</summary>
     /// <param name="tick">The tick to convert.</param>
-    /// <returns>The tick in render-time units.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The tick is too large to represent.</exception>
+    /// <returns>The tick in render-time units, clamped to <see cref="long.MaxValue"/>.</returns>
+    /// <remarks>
+    /// Saturation matters because the tick comes from the wire: a hostile or corrupt
+    /// <see cref="ulong.MaxValue"/> must clamp the render window, never throw out of a frame.
+    /// </remarks>
     public static long TickToUnits(ulong tick)
     {
-        if (tick > (ulong)(long.MaxValue / UnitsPerTick))
-        {
-            throw new ArgumentOutOfRangeException(nameof(tick), tick, "The tick is too large to convert.");
-        }
-
-        return (long)tick * UnitsPerTick;
+        ulong clamped = Math.Min(tick, MaxTick);
+        return (long)clamped * UnitsPerTick;
     }
 
     /// <summary>Interpolates a position at a clamped render time.</summary>

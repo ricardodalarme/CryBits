@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Presentation.Views;
+using CryBits.Protocol.Snapshots;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 
@@ -13,7 +14,7 @@ namespace CryBits.Client.Runtime.Replication;
 /// <remarks>
 /// <para>
 /// A component set is a sequence of <c>u16 id, u16 length, bytes[length]</c> entries, exactly the
-/// envelope the protocol codec already validated. This reader understands the four components the
+/// envelope the protocol codec already validated. This reader understands the components the
 /// presentation layer renders and drops every other id, so a newer server can add a component without
 /// breaking an older client.
 /// </para>
@@ -29,6 +30,10 @@ namespace CryBits.Client.Runtime.Replication;
 /// </para>
 /// <list type="bullet">
 /// <item><description><c>Position</c> (17): <c>i32 tileX, i32 tileY, i32 worldX, i32 worldY, u8 facing</c>.</description></item>
+/// <item><description>
+/// <c>Movement</c> (11): <c>i32 targetX, i32 targetY, u8 direction, u8 pace, u8 moving</c>. The
+/// destination tile and the speed are derived by the client, exactly as ADR-040 requires.
+/// </description></item>
 /// <item><description><c>Vitals</c> (16): <c>i32 hp, i32 mp, i32 maxHp, i32 maxMp</c>.</description></item>
 /// <item><description>
 /// <c>Appearance</c> (23): <c>16-byte asset id, i32 palette, u8 gender, u8 hair, u8 body</c>.
@@ -46,16 +51,9 @@ namespace CryBits.Client.Runtime.Replication;
 /// </remarks>
 public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 {
-    // The protocol component ids the presentation layer renders. They mirror
-    // CryBits.Protocol.Snapshots.SnapshotComponentId; the values are repeated here because the
-    // presentation projection only ever names the ids it understands.
-    private const ushort FileFormatPositionId = 1;
-    private const ushort FileFormatVitalsId = 3;
-    private const ushort FileFormatAppearanceId = 4;
-    private const ushort FileFormatInventoryId = 13;
-
     private const int EntryHeaderSize = 4;
     private const int PositionBodySize = 17;
+    private const int MovementBodySize = 11;
     private const int VitalsBodySize = 16;
     private const int AppearanceBodySize = 23;
     private const int InventoryHeaderSize = 2;
@@ -69,6 +67,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     public ReplicaComponentSet Read(ReadOnlySpan<byte> components)
     {
         PositionView? position = null;
+        MovementView? movement = null;
         VitalsView? vitals = null;
         AppearanceView? appearance = null;
         InventoryView? inventory = null;
@@ -93,7 +92,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
             switch (id)
             {
-                case FileFormatPositionId:
+                case SnapshotComponentId.Position:
                     if (TryReadPosition(body, out PositionView decodedPosition))
                     {
                         position = decodedPosition;
@@ -101,7 +100,15 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                case FileFormatVitalsId:
+                case SnapshotComponentId.Movement:
+                    if (TryReadMovement(body, out MovementView decodedMovement))
+                    {
+                        movement = decodedMovement;
+                    }
+
+                    break;
+
+                case SnapshotComponentId.Vitals:
                     if (body.Length == VitalsBodySize)
                     {
                         vitals = new VitalsView(
@@ -113,7 +120,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                case FileFormatAppearanceId:
+                case SnapshotComponentId.Appearance:
                     if (TryReadAppearance(body, out AppearanceView decodedAppearance))
                     {
                         appearance = decodedAppearance;
@@ -121,7 +128,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                case FileFormatInventoryId:
+                case SnapshotComponentId.Inventory:
                     if (TryReadInventory(body, out InventoryView decodedInventory))
                     {
                         inventory = decodedInventory;
@@ -135,12 +142,9 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             }
         }
 
-        return new ReplicaComponentSet(position, vitals, appearance, inventory);
+        return new ReplicaComponentSet(position, vitals, appearance, inventory, movement);
     }
 
-    // The protocol component ids the presentation layer renders. They mirror
-    // CryBits.Protocol.Snapshots.SnapshotComponentId; the runtime aliases them here so the reader
-    // stays readable and does not depend on the protocol comment order.
     private static bool TryReadPosition(ReadOnlySpan<byte> body, out PositionView position)
     {
         position = PositionView.Zero;
@@ -158,6 +162,29 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
                 BinaryPrimitives.ReadInt32LittleEndian(body[(2 * sizeof(int))..]),
                 BinaryPrimitives.ReadInt32LittleEndian(body[(3 * sizeof(int))..])),
             facing <= (byte)Direction.Left ? (Direction)facing : Direction.None);
+
+        return true;
+    }
+
+    private static bool TryReadMovement(ReadOnlySpan<byte> body, out MovementView movement)
+    {
+        movement = MovementView.Idle;
+        if (body.Length != MovementBodySize)
+        {
+            return false;
+        }
+
+        byte direction = body[2 * sizeof(int)];
+        byte pace = body[(2 * sizeof(int)) + 1];
+        byte moving = body[(2 * sizeof(int)) + 2];
+
+        movement = new MovementView(
+            new WorldPosition(
+                BinaryPrimitives.ReadInt32LittleEndian(body),
+                BinaryPrimitives.ReadInt32LittleEndian(body[sizeof(int)..])),
+            direction <= (byte)Direction.Left ? (Direction)direction : Direction.None,
+            pace <= (byte)MovementPace.Run ? (MovementPace)pace : MovementPace.Walk,
+            moving != 0);
 
         return true;
     }

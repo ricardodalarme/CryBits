@@ -13,15 +13,18 @@ public sealed class ClientArchitectureTests
     private static readonly string[] ForbiddenSourceTokens = ["SFML", "Iguina", "MemoryPack"];
 
     [Fact]
-    public void Presentation_ReferencesOnlyCoreAndContent()
+    public void Presentation_ReferencesAnAllowlistedSetOfCryBitsAssemblies()
     {
-        string[] referenced = ReferencedAssemblyNames(typeof(ReplicaWorld).Assembly);
+        // Allowlist, not a deny list: a new product reference has to be justified here, so the presentation
+        // layer cannot silently acquire the protocol, the simulation, the transport, or persistence.
+        string[] allowed = ["CryBits.Core", "CryBits.Content"];
 
-        Assert.DoesNotContain("CryBits.Simulation", referenced, StringComparer.Ordinal);
-        Assert.DoesNotContain("CryBits.Simulation.Contracts", referenced, StringComparer.Ordinal);
-        Assert.DoesNotContain("CryBits.Protocol", referenced, StringComparer.Ordinal);
-        Assert.DoesNotContain("CryBits.Net", referenced, StringComparer.Ordinal);
-        Assert.DoesNotContain("CryBits.Persistence", referenced, StringComparer.Ordinal);
+        string[] unexpected = ReferencedAssemblyNames(typeof(ReplicaWorld).Assembly)
+            .Where(name => name.StartsWith("CryBits.", StringComparison.Ordinal))
+            .Where(name => !allowed.Contains(name, StringComparer.Ordinal))
+            .ToArray();
+
+        Assert.Empty(unexpected);
     }
 
     [Fact]

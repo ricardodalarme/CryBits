@@ -153,11 +153,13 @@ public sealed class ClientSession
 
     /// <summary>Checks the current state's deadline against the caller clock.</summary>
     /// <param name="nowUnits">The current caller clock value; must not be negative.</param>
-    /// <returns><see langword="true"/> when the session timed out on this call.</returns>
+    /// <returns><see langword="true"/> when this call closed the session on its deadline.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="nowUnits"/> is negative.</exception>
     /// <remarks>
     /// A timeout closes the session with <see cref="ClientSessionError.Timeout"/>. A state without a
-    /// deadline never times out, so an idle character select or a live session is left alone.
+    /// deadline never times out, so an idle character select or a live session is left alone. The return
+    /// value reports that the state moved, which matches the terminal-transition semantics of
+    /// <see cref="ClientSessionTransition.Succeeded"/>.
     /// </remarks>
     public bool Advance(long nowUnits)
     {
@@ -192,12 +194,7 @@ public sealed class ClientSession
         Enter(ClientSessionState.Disconnected, nowUnits);
         LastError = ClientSessionError.Timeout;
 
-        return new ClientSessionTransition(
-            false,
-            from,
-            ClientSessionState.Disconnected,
-            Event: null,
-            ClientSessionError.Timeout);
+        return ClientSessionTransition.Terminal(from, @event: null, ClientSessionError.Timeout);
     }
 
     private ClientSessionTransition Close(
@@ -216,11 +213,18 @@ public sealed class ClientSession
         ClientSessionState from = State;
         Enter(ClientSessionState.Disconnected, nowUnits);
         LastError = error;
-        return new ClientSessionTransition(false, from, ClientSessionState.Disconnected, @event, error);
+        return ClientSessionTransition.Terminal(from, @event, error);
     }
 
     private void Enter(ClientSessionState next, long nowUnits)
     {
+        // A reconnect is a fresh attempt: the previous attempt's terminal error is history, not state the
+        // new attempt should inherit.
+        if (next == ClientSessionState.Connecting)
+        {
+            LastError = ClientSessionError.None;
+        }
+
         State = next;
         Deadline = IsTransitional(next) ? nowUnits + _transitionTimeoutUnits : null;
     }

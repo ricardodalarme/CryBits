@@ -12,14 +12,16 @@ namespace CryBits.Presentation.Views;
 /// is never written by the simulation.
 /// </para>
 /// <para>
-/// The identity pair is fixed for the entity's lifetime. <see cref="WireId"/> is the session-scoped
-/// alias the snapshot stream addresses; <see cref="Key"/> is the durable identity that survives an
-/// alias change, a reconnect, and a zone transfer.
+/// Identity follows the durable <see cref="Key"/>, not the alias. When a spawn re-identifies the same
+/// entity under a new wire alias, the replica keeps this instance and moves it to the new alias, so the
+/// UI keeps its selection, its inventory, and its interpolation history instead of seeing a despawn and
+/// a spawn. A respawn in a later snapshot is a different instance; the UI must therefore re-resolve by
+/// <see cref="Key"/> every frame rather than caching an instance or an alias.
 /// </para>
 /// <para>
-/// Mutations go through the replica: <see cref="ApplySpawn"/> and <see cref="ApplyUpdate"/> are
-/// internal so a caller cannot change a view without the snapshot's sequence and tick, which would
-/// corrupt the interpolation history.
+/// Mutations go through the replica: <see cref="ApplySpawn"/>, <see cref="ApplyUpdate"/>, and
+/// <see cref="ApplyAlias"/> are internal so a caller cannot change a view without the snapshot's
+/// sequence and tick, which would corrupt the interpolation history.
 /// </para>
 /// </remarks>
 public sealed class ReplicaEntity
@@ -35,10 +37,14 @@ public sealed class ReplicaEntity
         PositionHistory = new SnapshotHistory<PositionView>(SnapshotHistory<PositionView>.DefaultCapacity);
     }
 
-    /// <summary>The session-scoped alias the snapshot stream addresses.</summary>
-    public WireEntityId WireId { get; }
+    /// <summary>The current session-scoped alias the snapshot stream addresses.</summary>
+    /// <remarks>
+    /// The alias changes when the server re-identifies the entity. Never cache it across snapshots;
+    /// resolve by <see cref="Key"/> instead.
+    /// </remarks>
+    public WireEntityId WireId { get; private set; }
 
-    /// <summary>The durable identity of the entity.</summary>
+    /// <summary>The durable identity of the entity. It never changes.</summary>
     public EntityKey Key { get; }
 
     /// <summary>What the entity represents.</summary>
@@ -56,35 +62,45 @@ public sealed class ReplicaEntity
     /// <summary>The latest replicated inventory, or <see langword="null"/> when none is replicated.</summary>
     public InventoryView? Inventory { get; private set; }
 
+    /// <summary>The latest replicated in-flight movement, or <see langword="null"/> when none is replicated.</summary>
+    public MovementView? Movement { get; private set; }
+
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
+
+    /// <summary>Re-identifies the entity under a new wire alias.</summary>
+    /// <param name="wireId">The new session-scoped alias.</param>
+    /// <exception cref="ArgumentException"><paramref name="wireId"/> is <see cref="WireEntityId.None"/>.</exception>
+    internal void ApplyAlias(WireEntityId wireId)
+    {
+        if (wireId.IsNone)
+        {
+            throw new ArgumentException("An entity alias cannot be the none value.", nameof(wireId));
+        }
+
+        WireId = wireId;
+    }
 
     /// <summary>Applies the component set a spawn carried.</summary>
     /// <param name="components">The spawned components.</param>
     /// <param name="serverTick">The tick of the spawning snapshot.</param>
     /// <param name="sequence">The sequence of the spawning snapshot.</param>
-    internal void ApplySpawn(in ReplicaComponentSet components, ulong serverTick, uint sequence)
+    /// <param name="resetHistory">
+    /// Whether to drop the existing samples first. A keyframe is authoritative and must not interpolate
+    /// across the discontinuity it repairs.
+    /// </param>
+    internal void ApplySpawn(
+        in ReplicaComponentSet components,
+        ulong serverTick,
+        uint sequence,
+        bool resetHistory = false)
     {
-        if (components.Position is { } position)
+        if (resetHistory)
         {
-            Position = position;
-            PositionHistory.Add(serverTick, sequence, position);
+            PositionHistory.Clear();
         }
 
-        if (components.Vitals is { } vitals)
-        {
-            Vitals = vitals;
-        }
-
-        if (components.Appearance is { } appearance)
-        {
-            Appearance = appearance;
-        }
-
-        if (components.Inventory is { } inventory)
-        {
-            Inventory = inventory;
-        }
+        Apply(components, serverTick, sequence);
     }
 
     /// <summary>Applies the components an update carried.</summary>
@@ -93,6 +109,14 @@ public sealed class ReplicaEntity
     /// <param name="sequence">The sequence of the updating snapshot.</param>
     internal void ApplyUpdate(in ReplicaComponentSet components, ulong serverTick, uint sequence)
     {
+        Apply(components, serverTick, sequence);
+    }
+
+    /// <inheritdoc />
+    public override string ToString() => $"{Kind}:{WireId}";
+
+    private void Apply(in ReplicaComponentSet components, ulong serverTick, uint sequence)
+    {
         if (components.Position is { } position)
         {
             Position = position;
@@ -113,8 +137,10 @@ public sealed class ReplicaEntity
         {
             Inventory = inventory;
         }
-    }
 
-    /// <inheritdoc />
-    public override string ToString() => $"{Kind}:{WireId}";
+        if (components.Movement is { } movement)
+        {
+            Movement = movement;
+        }
+    }
 }

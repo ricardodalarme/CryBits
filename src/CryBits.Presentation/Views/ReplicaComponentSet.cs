@@ -20,15 +20,18 @@ namespace CryBits.Presentation.Views;
 /// <param name="Vitals">The health and mana pools, when they are part of the record.</param>
 /// <param name="Appearance">The avatar description, when it is part of the record.</param>
 /// <param name="Inventory">The inventory, when it is part of the record.</param>
+/// <param name="Movement">The in-flight movement, when it is part of the record.</param>
 public readonly record struct ReplicaComponentSet(
     PositionView? Position,
     VitalsView? Vitals,
     AppearanceView? Appearance,
-    InventoryView? Inventory)
+    InventoryView? Inventory,
+    MovementView? Movement = null)
 {
     /// <summary>A set with no components.</summary>
-    public static readonly ReplicaComponentSet Empty = new(null, null, null, null);
+    public static readonly ReplicaComponentSet Empty = new(null, null, null, null, null);
 
     /// <summary>Returns whether the set carries at least one known component.</summary>
-    public bool IsEmpty => Position is null && Vitals is null && Appearance is null && Inventory is null;
+    public bool IsEmpty =>
+        Position is null && Vitals is null && Appearance is null && Inventory is null && Movement is null;
 }

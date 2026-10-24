@@ -206,6 +206,81 @@ public sealed class ContentCacheTests
     }
 
     [Fact]
+    public void Store_TheSameIdentityWithADifferentPayload_IsRejected()
+    {
+        var cache = new ContentCache();
+        byte[] good = [1, 2, 3];
+        ContentHash hash = ContentHash.From(good);
+        cache.Store(RevisionA, hash, good);
+
+        // A corrupted download cannot hide behind an identity that is already resident.
+        ContentCacheResult result = cache.Store(RevisionA, hash, [9, 9, 9]);
+
+        Assert.Equal(ContentCacheStatus.HashMismatch, result.Status);
+        Assert.True(cache.TryRead(RevisionA, hash, out ReadOnlyMemory<byte> payload));
+        Assert.Equal(good, payload.ToArray());
+        Assert.Equal(1, cache.EntryCount);
+    }
+
+    [Fact]
+    public void Read_AfterEviction_IsAMiss()
+    {
+        var cache = new ContentCache(new ContentCacheOptions { ByteBudget = 8 });
+        byte[] first = [1, 2, 3, 4];
+        byte[] second = [5, 6, 7, 8];
+        ContentHash firstHash = ContentHash.From(first);
+        cache.Store(RevisionA, firstHash, first);
+        cache.Store(RevisionA, ContentHash.From(second), second);
+        cache.Store(RevisionA, ContentHash.From([9, 9, 9, 9]), [9, 9, 9, 9]);
+
+        Assert.False(cache.TryRead(RevisionA, firstHash, out ReadOnlyMemory<byte> payload));
+        Assert.True(payload.IsEmpty);
+        Assert.Equal(2, cache.EntryCount);
+    }
+
+    [Fact]
+    public void Clear_WithAnActiveRevision_DropsItsBlobsToo()
+    {
+        var cache = new ContentCache();
+        byte[] pinned = [1, 2, 3];
+        byte[] other = [4, 5, 6];
+        cache.Store(RevisionA, ContentHash.From(pinned), pinned);
+        cache.Store(RevisionB, ContentHash.From(other), other);
+        cache.Stage(RevisionA);
+        cache.ActivateStaged();
+
+        cache.Clear();
+
+        Assert.Equal(RevisionA, cache.ActiveRevision);
+        Assert.Equal(0, cache.EntryCount);
+        Assert.Equal(0, cache.TotalBytes);
+        Assert.False(cache.TryRead(RevisionA, ContentHash.From(pinned), out _));
+    }
+
+    [Fact]
+    public void Eviction_IsDeterministicForTheSameOperationSequence()
+    {
+        static (int Count, long Bytes) Run()
+        {
+            var cache = new ContentCache(new ContentCacheOptions { ByteBudget = 10 });
+            byte[] first = [1, 2, 3, 4];
+            byte[] second = [5, 6, 7, 8];
+            byte[] third = [9, 9, 9, 9];
+            cache.Store(RevisionA, ContentHash.From(first), first);
+            cache.Store(RevisionA, ContentHash.From(second), second);
+            cache.TryRead(RevisionA, ContentHash.From(first), out _);
+            cache.Store(RevisionB, ContentHash.From(third), third);
+
+            return (cache.EntryCount, cache.TotalBytes);
+        }
+
+        // The access stamp is unique per touch, so the survivor set is a function of the operations, not of
+        // dictionary iteration order.
+        Assert.Equal(Run(), Run());
+        Assert.Equal((2, 8L), Run());
+    }
+
+    [Fact]
     public void Paths_AreContentAddressedByRevisionAndHash()
     {
         byte[] blob = [1, 2, 3];

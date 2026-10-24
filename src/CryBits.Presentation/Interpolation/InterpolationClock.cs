@@ -47,8 +47,9 @@ public sealed class InterpolationClock
     /// </remarks>
     public void Reset(ulong serverTick)
     {
-        RenderTimeUnits = PositionInterpolator.TickToUnits(serverTick)
-            - ((long)DelayTicks * PositionInterpolator.UnitsPerTick);
+        long units = PositionInterpolator.TickToUnits(serverTick);
+        long delay = (long)DelayTicks * PositionInterpolator.UnitsPerTick;
+        RenderTimeUnits = units > long.MinValue + delay ? units - delay : long.MinValue;
     }
 
     /// <summary>Advances the render time by the ticks the host simulated.</summary>
@@ -58,8 +59,10 @@ public sealed class InterpolationClock
     {
         ArgumentOutOfRangeException.ThrowIfNegative(elapsedTicks);
 
-        RenderTimeUnits = checked(RenderTimeUnits
-            + ((long)elapsedTicks * PositionInterpolator.UnitsPerTick));
+        long delta = (long)elapsedTicks * PositionInterpolator.UnitsPerTick;
+        RenderTimeUnits = RenderTimeUnits > long.MaxValue - delta
+            ? long.MaxValue
+            : RenderTimeUnits + delta;
     }
 
     /// <summary>Clamps the render time to a sample window.</summary>

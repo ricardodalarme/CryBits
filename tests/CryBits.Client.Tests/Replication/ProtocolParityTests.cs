@@ -1,0 +1,99 @@
+using CryBits.Client.Runtime.Replication;
+using CryBits.Presentation.Views;
+using CryBits.Protocol.Snapshots;
+using PresentationKind = CryBits.Presentation.Views.EntityKind;
+using ProtocolKind = CryBits.Protocol.Snapshots.EntityKind;
+using SimulationMode = CryBits.Simulation.Contracts.Components.MovementMode;
+
+namespace CryBits.Client.Tests.Replication;
+
+/// <summary>
+/// The presentation mirrors of wire data must stay numerically identical to their sources.
+/// </summary>
+/// <remarks>
+/// The presentation package cannot reference the protocol or the simulation contracts, so it redeclares
+/// the wire-adjacent enums and ids. These tests are the contract that keeps the copies honest.
+/// </remarks>
+public sealed class ProtocolParityTests
+{
+    [Fact]
+    public void PresentationEntityKind_MirrorsTheWireKind()
+    {
+        ProtocolKind[] wire = Enum.GetValues<ProtocolKind>();
+        PresentationKind[] mirrored = Enum.GetValues<PresentationKind>();
+
+        Assert.Equal(wire.Length, mirrored.Length);
+
+        foreach (ProtocolKind kind in wire)
+        {
+            var copy = (PresentationKind)(byte)kind;
+
+            Assert.True(Enum.IsDefined(copy), $"Presentation kind {kind} ({kind}) is missing.");
+            Assert.Equal(kind.ToString(), copy.ToString());
+            Assert.Equal((byte)kind, (byte)copy);
+        }
+    }
+
+    [Fact]
+    public void PresentationMovementPace_MirrorsTheSimulationMode()
+    {
+        SimulationMode[] simulation = Enum.GetValues<SimulationMode>();
+        MovementPace[] mirrored = Enum.GetValues<MovementPace>();
+
+        Assert.Equal(simulation.Length, mirrored.Length);
+
+        foreach (SimulationMode mode in simulation)
+        {
+            var copy = (MovementPace)(int)mode;
+
+            Assert.True(Enum.IsDefined(copy), $"Presentation pace {mode} ({mode}) is missing.");
+            Assert.Equal(mode.ToString(), copy.ToString());
+            Assert.Equal((int)mode, (int)copy);
+        }
+    }
+
+    [Fact]
+    public void ComponentIds_TheProjectionReads_AreTheDeclaredWireValues()
+    {
+        // Pinned on purpose: these are wire data and must never be renumbered, so a change here is a
+        // protocol revision, not a refactor.
+        Assert.Equal(1, SnapshotComponentId.Position);
+        Assert.Equal(2, SnapshotComponentId.Movement);
+        Assert.Equal(3, SnapshotComponentId.Vitals);
+        Assert.Equal(4, SnapshotComponentId.Appearance);
+        Assert.Equal(13, SnapshotComponentId.Inventory);
+
+        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Position));
+        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Movement));
+        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Vitals));
+        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Appearance));
+        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Inventory));
+    }
+
+    [Fact]
+    public void Reader_DecodesMovementUnderTheDeclaredComponentId()
+    {
+        byte[] components = SnapshotFactory.Set(
+            (SnapshotComponentId.Movement, SnapshotFactory.Movement(1536, 512, CryBits.Core.Math.Direction.Right, moving: true)));
+
+        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(components);
+
+        Assert.NotNull(set.Movement);
+        Assert.Equal(new CryBits.Core.Math.WorldPosition(1536, 512), set.Movement!.Value.Target);
+        Assert.Equal(CryBits.Core.Math.Direction.Right, set.Movement.Value.Direction);
+        Assert.Equal(MovementPace.Walk, set.Movement.Value.Pace);
+        Assert.True(set.Movement.Value.Moving);
+    }
+
+    [Fact]
+    public void Reader_DropsAMalformedMovementBody()
+    {
+        byte[] components = SnapshotFactory.Set(
+            (SnapshotComponentId.Movement, [0x01, 0x02, 0x03]));
+
+        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(components);
+
+        Assert.Null(set.Movement);
+        Assert.True(set.IsEmpty);
+    }
+}

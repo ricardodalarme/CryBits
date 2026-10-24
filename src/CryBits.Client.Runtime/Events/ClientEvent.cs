@@ -1,0 +1,195 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Events;
+
+namespace CryBits.Client.Runtime.Events;
+
+/// <summary>
+/// What happened, from the point of view of the user interface and the audio layer.
+/// </summary>
+/// <remarks>
+/// The values are stable: a consumer switches on them and a new kind is appended, never renumbered.
+/// </remarks>
+public enum ClientEventKind : byte
+{
+    /// <summary>One entity damaged another.</summary>
+    Damage = 0,
+
+    /// <summary>A chat message arrived.</summary>
+    Chat = 1,
+
+    /// <summary>A shop transaction completed.</summary>
+    Shop = 2,
+
+    /// <summary>A party membership changed.</summary>
+    Party = 3,
+
+    /// <summary>A trade completed.</summary>
+    Trade = 4,
+
+    /// <summary>An entity gained a level.</summary>
+    LevelUp = 5,
+
+    /// <summary>The server rejected a command this client sent.</summary>
+    CommandRejected = 6,
+
+    /// <summary>An entity changed tile.</summary>
+    EntityMoved = 7,
+
+    /// <summary>An entity died.</summary>
+    EntityDied = 8,
+
+    /// <summary>An entity appeared in the replica.</summary>
+    EntitySpawned = 9,
+
+    /// <summary>An entity left the replica.</summary>
+    EntityDespawned = 10,
+}
+
+/// <summary>
+/// One immutable fact for the user interface and the audio layer.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The event is a flat, allocation-free value keyed by durable <see cref="EntityKey"/> identities, never
+/// by zone-local handles: the UI outlives one zone, one alias table, and one session. A field that does
+/// not apply to <see cref="Kind"/> keeps its default, which keeps the type copyable inside a ring buffer
+/// without boxing or inheritance.
+/// </para>
+/// <para>
+/// <see cref="Detail"/> is a kind-specific number: for <see cref="ClientEventKind.Damage"/> it is one when
+/// the hit was critical, for <see cref="ClientEventKind.Party"/> it is the
+/// <see cref="PartyChangeKind"/> value, and for <see cref="ClientEventKind.CommandRejected"/> it is the
+/// <see cref="CommandRejectionReason"/> value.
+/// </para>
+/// <para>
+/// <see cref="Message"/> is the only reference field and is only set for chat. Strings are immutable, so
+/// publishing one never hands out mutable state.
+/// </para>
+/// </remarks>
+/// <param name="Kind">What happened.</param>
+/// <param name="ServerTick">The authoritative tick the fact belongs to.</param>
+/// <param name="Subject">The entity the fact is about.</param>
+/// <param name="Target">The second entity involved, or <see cref="EntityKey.Empty"/>.</param>
+/// <param name="Amount">A kind-specific count: damage, item amount, or level.</param>
+/// <param name="Price">The total price of a shop transaction, or zero.</param>
+/// <param name="Detail">A kind-specific flag or enum value.</param>
+/// <param name="Channel">The chat channel, for chat events.</param>
+/// <param name="Item">The item involved, for shop events.</param>
+/// <param name="Message">The chat text, or <see langword="null"/>.</param>
+public readonly record struct ClientEvent(
+    ClientEventKind Kind,
+    ulong ServerTick,
+    EntityKey Subject,
+    EntityKey Target,
+    int Amount,
+    int Price,
+    int Detail,
+    ChatChannel Channel,
+    ContentId<ItemDefinition> Item,
+    string? Message)
+{
+    /// <summary>Creates a damage event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="attacker">The entity that dealt the damage.</param>
+    /// <param name="victim">The entity that took it.</param>
+    /// <param name="amount">The damage amount.</param>
+    /// <param name="critical">Whether the hit was critical.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Damage(
+        ulong serverTick,
+        EntityKey attacker,
+        EntityKey victim,
+        int amount,
+        bool critical) =>
+        new(ClientEventKind.Damage, serverTick, attacker, victim, amount, 0, critical ? 1 : 0, default, default, null);
+
+    /// <summary>Creates a chat event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="sender">The entity that sent the message.</param>
+    /// <param name="channel">The chat channel.</param>
+    /// <param name="message">The message text.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Chat(ulong serverTick, EntityKey sender, ChatChannel channel, string message) =>
+        new(ClientEventKind.Chat, serverTick, sender, EntityKey.Empty, 0, 0, 0, channel, default, message);
+
+    /// <summary>Creates a shop event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that traded with the shop.</param>
+    /// <param name="item">The item that changed hands.</param>
+    /// <param name="amount">The number of items.</param>
+    /// <param name="totalPrice">The total price paid or received.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Shop(
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<ItemDefinition> item,
+        int amount,
+        int totalPrice) =>
+        new(ClientEventKind.Shop, serverTick, entity, EntityKey.Empty, amount, totalPrice, 0, default, item, null);
+
+    /// <summary>Creates a party event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity whose party membership changed.</param>
+    /// <param name="change">The kind of change.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Party(ulong serverTick, EntityKey entity, PartyChangeKind change) =>
+        new(ClientEventKind.Party, serverTick, entity, EntityKey.Empty, 0, 0, (int)change, default, default, null);
+
+    /// <summary>Creates a trade event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="first">The first trader.</param>
+    /// <param name="second">The second trader.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Trade(ulong serverTick, EntityKey first, EntityKey second) =>
+        new(ClientEventKind.Trade, serverTick, first, second, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates a level-up event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that gained the level.</param>
+    /// <param name="level">The new level.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent LevelUp(ulong serverTick, EntityKey entity, int level) =>
+        new(ClientEventKind.LevelUp, serverTick, entity, EntityKey.Empty, level, 0, 0, default, default, null);
+
+    /// <summary>Creates a command-rejected event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity whose command was rejected.</param>
+    /// <param name="reason">The structured rejection reason.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent CommandRejected(
+        ulong serverTick,
+        EntityKey entity,
+        CommandRejectionReason reason) =>
+        new(ClientEventKind.CommandRejected, serverTick, entity, EntityKey.Empty, 0, 0, (int)reason, default, default, null);
+
+    /// <summary>Creates an entity-moved event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that moved.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent EntityMoved(ulong serverTick, EntityKey entity) =>
+        new(ClientEventKind.EntityMoved, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates an entity-died event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that died.</param>
+    /// <param name="killer">The entity that killed it, or <see cref="EntityKey.Empty"/>.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent EntityDied(ulong serverTick, EntityKey entity, EntityKey killer) =>
+        new(ClientEventKind.EntityDied, serverTick, entity, killer, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates an entity-spawned event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that appeared.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent EntitySpawned(ulong serverTick, EntityKey entity) =>
+        new(ClientEventKind.EntitySpawned, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates an entity-despawned event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that left.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent EntityDespawned(ulong serverTick, EntityKey entity) =>
+        new(ClientEventKind.EntityDespawned, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+}
