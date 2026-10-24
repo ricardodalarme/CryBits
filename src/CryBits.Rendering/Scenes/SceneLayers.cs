@@ -1,0 +1,30 @@
+namespace CryBits.Rendering.Scenes;
+
+/// <summary>
+/// The render layers of a composed scene.
+/// </summary>
+/// <remarks>
+/// Layers are coarse groups that never interleave: a tile is either below the ground entities or above
+/// every character. The Y sort inside a layer resolves overlapping sprites, so a character with a
+/// larger Y draws in front of one with a smaller Y.
+/// </remarks>
+public static class SceneLayers
+{
+    /// <summary>The map ground tiles.</summary>
+    public const int Ground = 0;
+
+    /// <summary>Items and effects lying on the ground.</summary>
+    public const int GroundEntities = 100;
+
+    /// <summary>Players and non-player characters.</summary>
+    public const int Characters = 200;
+
+    /// <summary>The map fringe tiles, drawn above every character.</summary>
+    public const int Fringe = 300;
+
+    /// <summary>Screen effects, weather, and other overlays.</summary>
+    public const int Overlays = 400;
+
+    /// <summary>Debug aids drawn last.</summary>
+    public const int Debug = 500;
+}

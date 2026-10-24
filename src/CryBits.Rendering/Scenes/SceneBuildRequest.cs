@@ -1,0 +1,49 @@
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Presentation.Views;
+using CryBits.Rendering.Camera;
+using CryBits.Rendering.DrawLists;
+
+namespace CryBits.Rendering.Scenes;
+
+/// <summary>
+/// The inputs of one <see cref="SceneBuilder"/> pass.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The request is a value object: the builder reads it, produces a <see cref="SceneFrame"/>, and keeps
+/// no reference to it. A host can therefore reuse one request shape per frame with a new camera or a
+/// new placement function without a builder-side reset.
+/// </para>
+/// <para>
+/// <see cref="Placement"/> is the interpolation seam. A host that owns an
+/// <see cref="CryBits.Presentation.Interpolation.InterpolationClock"/> passes the resolved world
+/// position here; the scene builder never reads the clock or the protocol itself. Leaving it
+/// <see langword="null"/> uses the newest replicated position, which is the freeze-on-stall behaviour
+/// the interpolation layer documents.
+/// </para>
+/// </remarks>
+public sealed record SceneBuildRequest
+{
+    /// <summary>The published map to draw.</summary>
+    public required MapContent Map { get; init; }
+
+    /// <summary>The content revision the map belongs to.</summary>
+    public required ContentRevision Revision { get; init; }
+
+    /// <summary>The camera the frame is built for.</summary>
+    public required CameraView Camera { get; init; }
+
+    /// <summary>The replica to draw entities from, or <see langword="null"/> for map-only frames.</summary>
+    public ReplicaWorld? Replica { get; init; }
+
+    /// <summary>Resolves a render position for an entity, or <see langword="null"/> for the replicated one.</summary>
+    public Func<ReplicaEntity, WorldPosition>? Placement { get; init; }
+
+    /// <summary>Extra commands appended above the fringe layer, or <see langword="null"/> for none.</summary>
+    public DrawList? Overlays { get; init; }
+
+    /// <summary>Whether chunks outside the camera are skipped. Defaults to <see langword="true"/>.</summary>
+    public bool CullChunks { get; init; } = true;
+}

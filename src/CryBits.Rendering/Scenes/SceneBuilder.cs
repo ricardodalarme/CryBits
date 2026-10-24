@@ -1,0 +1,216 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Presentation.Camera;
+using CryBits.Presentation.Views;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Map;
+
+namespace CryBits.Rendering.Scenes;
+
+/// <summary>
+/// Composes map chunks and replicated entities into one deterministic draw list.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The frame order is fixed: the map ground layer, ground entities, characters, the map fringe layer,
+/// then caller-supplied overlays. Each map layer is made of cached per-chunk lists, so a frame only
+/// walks the chunks the camera can see and never rebuilds tile sprites.
+/// </para>
+/// <para>
+/// Entities are sorted by layer, then by world Y, then by durable <see cref="EntityKey"/>. The key
+/// tiebreaker is what makes two entities standing on the same coordinate draw in the same order on
+/// every run and every host, instead of depending on dictionary order or wire aliases.
+/// </para>
+/// <para>
+/// The builder never reads the simulation, the protocol, or a clock. It consumes the presentation
+/// replica and an optional placement function, so interpolation policy stays in the presentation layer
+/// while the renderer stays a pure function of its inputs.
+/// </para>
+/// </remarks>
+public sealed class SceneBuilder
+{
+    private readonly MapSceneBuilder _maps;
+    private readonly AssetCatalog _assets;
+
+    /// <summary>Creates a scene builder.</summary>
+    /// <param name="maps">The chunk cache to read static geometry from.</param>
+    /// <param name="assets">The asset catalog used to resolve entity sprite dimensions.</param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="maps"/> or <paramref name="assets"/> is <see langword="null"/>.
+    /// </exception>
+    public SceneBuilder(MapSceneBuilder maps, AssetCatalog assets)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        ArgumentNullException.ThrowIfNull(assets);
+
+        _maps = maps;
+        _assets = assets;
+    }
+
+    /// <summary>Builds one frame.</summary>
+    /// <param name="request">The frame inputs.</param>
+    /// <returns>The composed, immutable frame.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is <see langword="null"/>.</exception>
+    public SceneFrame Build(SceneBuildRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var builder = new DrawListBuilder();
+        builder.Add(new SetCamera(request.Camera));
+
+        WorldBounds visible = request.Camera.VisibleWorld;
+        IReadOnlyList<MapChunkDrawList> chunks = CollectChunks(request, visible);
+
+        for (var index = 0; index < chunks.Count; index++)
+        {
+            builder.AddRange(chunks[index].Ground);
+        }
+
+        AddEntities(builder, request, visible);
+
+        for (var index = 0; index < chunks.Count; index++)
+        {
+            builder.AddRange(chunks[index].Fringe);
+        }
+
+        if (request.Overlays is { } overlays)
+        {
+            builder.AddRange(overlays);
+        }
+
+        return new SceneFrame(builder.Build(), request.Camera, request.Revision, chunks.Count);
+    }
+
+    /// <summary>Collects the visible chunk lists in manifest order.</summary>
+    /// <param name="request">The frame inputs.</param>
+    /// <param name="visible">The visible world rectangle.</param>
+    /// <returns>The chunk draw lists that contribute to the frame.</returns>
+    private List<MapChunkDrawList> CollectChunks(SceneBuildRequest request, WorldBounds visible)
+    {
+        var chunks = new List<MapChunkDrawList>(request.Map.Definition.Chunks.Count);
+        foreach (ChunkEntry entry in request.Map.Definition.Chunks.All)
+        {
+            if (request.CullChunks && !IsVisible(entry.Coord, visible))
+            {
+                continue;
+            }
+
+            chunks.Add(_maps.GetChunk(request.Map, request.Revision, entry.Coord));
+        }
+
+        return chunks;
+    }
+
+    /// <summary>Adds ground entities and characters in deterministic layer/Y/key order.</summary>
+    /// <param name="builder">The destination builder.</param>
+    /// <param name="request">The frame inputs.</param>
+    /// <param name="visible">The visible world rectangle.</param>
+    private void AddEntities(DrawListBuilder builder, SceneBuildRequest request, WorldBounds visible)
+    {
+        if (request.Replica is null || request.Replica.Count == 0)
+        {
+            return;
+        }
+
+        var draws = new List<EntityDraw>(request.Replica.Count);
+        foreach (ReplicaEntity entity in request.Replica.Entities)
+        {
+            if (!entity.Appearance.HasSprite
+                || !_assets.TryGet(entity.Appearance.Sprite, out AssetDescriptor? descriptor)
+                || descriptor.Width <= 0
+                || descriptor.Height <= 0)
+            {
+                continue;
+            }
+
+            WorldPosition position = request.Placement is null
+                ? entity.Position.World
+                : request.Placement(entity);
+
+            int layer = entity.Kind is EntityKind.GroundItem or EntityKind.Effect
+                ? SceneLayers.GroundEntities
+                : SceneLayers.Characters;
+
+            var rect = new RectF(
+                position.X - (descriptor.PivotX * MapSceneBuilder.WorldUnitsPerPixel),
+                position.Y - (descriptor.PivotY * MapSceneBuilder.WorldUnitsPerPixel),
+                descriptor.Width * MapSceneBuilder.WorldUnitsPerPixel,
+                descriptor.Height * MapSceneBuilder.WorldUnitsPerPixel);
+
+            if (!Intersects(rect, visible))
+            {
+                continue;
+            }
+
+            draws.Add(new EntityDraw(layer, position.Y, entity.Key, entity.Appearance.Sprite, rect));
+        }
+
+        if (draws.Count == 0)
+        {
+            return;
+        }
+
+        EntityDraw[] ordered = [.. draws];
+        Array.Sort(ordered, static (left, right) =>
+        {
+            int comparison = left.Layer.CompareTo(right.Layer);
+            if (comparison != 0)
+            {
+                return comparison;
+            }
+
+            comparison = left.YSort.CompareTo(right.YSort);
+            return comparison != 0 ? comparison : left.Key.CompareTo(right.Key);
+        });
+
+        foreach (EntityDraw draw in ordered)
+        {
+            builder.Add(new DrawSprite(
+                draw.Asset,
+                draw.Destination,
+                null,
+                draw.Layer,
+                draw.YSort,
+                Rgba.White,
+                SpriteFlip.None));
+        }
+    }
+
+    /// <summary>Returns whether a chunk rectangle overlaps the visible world.</summary>
+    /// <param name="coord">The chunk coordinate.</param>
+    /// <param name="visible">The visible world rectangle.</param>
+    /// <returns><see langword="true"/> when any part of the chunk is visible.</returns>
+    private static bool IsVisible(ChunkCoord coord, WorldBounds visible)
+    {
+        WorldBounds chunk = WorldBounds.FromTiles(coord.ToTileRect());
+        return chunk.X < visible.Right
+            && visible.X < chunk.Right
+            && chunk.Y < visible.Bottom
+            && visible.Y < chunk.Bottom;
+    }
+
+    /// <summary>Returns whether a draw rectangle overlaps the visible world.</summary>
+    /// <param name="rect">The draw rectangle.</param>
+    /// <param name="visible">The visible world rectangle.</param>
+    /// <returns><see langword="true"/> when any part of the rectangle is visible.</returns>
+    private static bool Intersects(RectF rect, WorldBounds visible) =>
+        rect.X < visible.Right
+        && visible.X < rect.Right
+        && rect.Y < visible.Bottom
+        && visible.Y < rect.Bottom;
+
+    /// <summary>One sorted entity sprite.</summary>
+    /// <param name="Layer">The render layer.</param>
+    /// <param name="YSort">The world Y used for the sort.</param>
+    /// <param name="Key">The durable identity used as the final tiebreaker.</param>
+    /// <param name="Asset">The sprite asset.</param>
+    /// <param name="Destination">The destination rectangle in draw-list space.</param>
+    private readonly record struct EntityDraw(
+        int Layer,
+        int YSort,
+        EntityKey Key,
+        AssetId Asset,
+        RectF Destination);
+}
