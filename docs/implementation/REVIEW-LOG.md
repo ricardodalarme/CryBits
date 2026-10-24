@@ -60,4 +60,4 @@ is [`STATUS.md`](STATUS.md).
 | W7-E | 5 | 3891 | `@oracle` | FAIL → PASS | Retired aliases, single observer-state handoff, keyframe-on-zone-change, keyed party visibility merged at `302ebe48`. W7-F conditions: per-tick key index reuse, alias lifetime budget/recovery decision. |
 | W8-D/E | 5 | 3851 | `@oracle` | review in flight | Rendering seam and backends. |
 | W7-F | 8 | 4100 | `@oracle` | review in flight | Body codec, per-observer snapshots/keyframes, bandwidth, decode adapter, events. |
-| W8-F | 4 | 4111 | `@oracle` | review in flight | Audio pools/backend, action maps, neutral input samples. |
+| W8-F | 5 | 4152 | `@oracle` | FAIL → PASS | Channel eviction token, `Song` disposal, owner-thread device work, strict parsing, focus-flip merged at `b257b991`. Follow-ups: owner-thread assertions and off-thread prepare are unasserted. |
