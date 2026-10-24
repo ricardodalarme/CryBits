@@ -59,10 +59,10 @@
 | W4-F | `MERGED` | W4-E | `bbd1b956`; typed buffers, structural commands, scheduler boundary. |
 | W4-G | `MERGED` | W4-F | `2b493432`; movement/combat/vitals/leveling/death. |
 | W4-H | `MERGED` | W4-G | `d837c684`; inventory/equipment/hotbar/shops with ADR-045 derivation. |
-| W4-I | `IN_PROGRESS` | W4-H | `feat/w4-i-ai-spawning-chat`; AI/spawning/ground items/chat. |
-| W4-J | `BLOCKED` | W4-H, W4-I | Party/trade/presence/handoff. |
-| W4-K | `BLOCKED` | W4-J | Character snapshots. |
-| W4-L | `BLOCKED` | W4-K | Harness/replay/invariants. |
+| W4-I | `MERGED` | W4-H | `94d42987`; AI/spawning/ground items/chat + component 17. |
+| W4-J | `IN_PROGRESS` | W4-I | `feat/w4-jkl-domains-harness`; party/trade/snapshots/harness. |
+| W4-K | `IN_PROGRESS` | W4-J | Same lane; character snapshot extraction. |
+| W4-L | `IN_PROGRESS` | W4-K | Same lane; deterministic harness. |
 | W5-A | `MERGED` | W1-B | `9c190610`; schema parser/validator/canonicalizer. |
 | W5-B | `MERGED` | W5-A | `0cb98d60`; wire generator with structs/hash32. |
 | W5-C | `MERGED` | W5-B | `7aab1fd8`; framing/versioning/handshake + first .cbs build. |

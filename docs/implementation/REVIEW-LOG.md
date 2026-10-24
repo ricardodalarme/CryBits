@@ -52,3 +52,4 @@ is [`STATUS.md`](STATUS.md).
 | W8-A | 6 | 3054 | `@oracle` | FAIL ×2 → PASS | Per-tick prediction (ADR-040a), keyframe recovery closure, UI-safe event mirrors, monotonic clear, ReplicaReset merged at `2682abec`. Follow-up: held-direction duplicate admission parity in W8-C. |
 | W4-H | 4 | 3294 | `@oracle` | FAIL → PASS | Equipment-aware level-up, no-op guards, reservation/shop boundaries merged at `d837c684`. |
 | W2-H/I | 7 | 3345 | `@oracle` | FAIL → PASS | Base-UI preservation, republishable audio, text report hash, gRPC size limits, watch/GC/retry/lineage fixes merged at `3ba63476`. Unverified until CI runs `CRYBITS_REQUIRE_POSTGRES=1`: migrations, text report hash, serializable promote. |
+| W4-I | 6 | 3414 | `@oracle` | FAIL → PASS | AI/spawning/ground items/chat merged at `94d42987`. |
