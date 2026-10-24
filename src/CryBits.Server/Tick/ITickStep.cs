@@ -31,8 +31,27 @@ public readonly record struct TickResult(
     int SavesRejected,
     ulong StateHash)
 {
+    /// <summary>
+    /// Whether a completed tick could not mark a zone's replication baseline.
+    /// </summary>
+    /// <remarks>
+    /// The zone's journal frame exists, so the tick is authoritative and is kept. The failure is a host
+    /// fault: the entry gate for that zone stays closed, and it is surfaced here instead of being folded
+    /// into <see cref="ZonesFaulted"/>.
+    /// </remarks>
+    public bool BaselineFaulted { get; init; }
+
+    /// <summary>
+    /// Whether the persistence boundary was degraded at the end of the tick.
+    /// </summary>
+    /// <remarks>
+    /// A degraded boundary still accepts snapshots and retries them, so it is not a tick fault. It is
+    /// surfaced so the host can report the durable path as unhealthy instead of hiding a failed flush.
+    /// </remarks>
+    public bool PersistenceDegraded { get; init; }
+
     /// <summary>Returns <see langword="true"/> when the tick surfaced a fault.</summary>
-    public bool IsFaulted => ZonesFaulted != 0 || GlobalDomainFaulted;
+    public bool IsFaulted => ZonesFaulted != 0 || GlobalDomainFaulted || BaselineFaulted;
 }
 
 /// <summary>

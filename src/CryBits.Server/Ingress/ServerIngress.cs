@@ -134,6 +134,13 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <summary>The commands still queued after the last drain.</summary>
     public int Backlog => _source.Count;
 
+    /// <summary>The number of zone indexes built during the last drain.</summary>
+    /// <remarks>
+    /// At most one per zone that had a live session in the tick. It is diagnostic data: a value that grows
+    /// with the session count instead of the zone count means the per-zone cache regressed.
+    /// </remarks>
+    public int ZoneIndexBuilds => _actors.BuildsThisTick;
+
     /// <inheritdoc />
     /// <remarks>
     /// The method is deterministic for a given queue state: sessions are visited in ascending identity
@@ -141,6 +148,9 @@ public sealed class ServerIngress : ICommandIngressStep
     /// </remarks>
     public IngressResult Drain(Tick tick)
     {
+        PurgeVanishedSessions();
+        _actors.BeginTick(tick);
+
         var count = SnapshotSessions();
         var accepted = 0;
         var rejected = 0;
@@ -211,8 +221,6 @@ public sealed class ServerIngress : ICommandIngressStep
             }
         }
 
-        PruneDisconnected();
-
         var backlog = _source.Count;
         _metrics?.RecordBacklog(backlog);
 
@@ -254,6 +262,20 @@ public sealed class ServerIngress : ICommandIngressStep
         if (command.Channel != ChannelKind.Commands || header.Channel != MessageChannel.Commands)
         {
             return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.Unauthorized, tick);
+        }
+
+        // The frame channel is only a transport hint. The schema is the authority on which message a
+        // peer may send, so a declared control/bulk/snapshot message carried on the command stream is a
+        // protocol misuse, not a game command: reject it before the typed decoder ever sees it.
+        if (_options.RequireDeclaredCommandChannel
+            && MessageChannels.Of(header.MessageId) is not MessageChannel.Commands)
+        {
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.InvalidMessage,
+                tick);
         }
 
         if (!state.TryConsumeToken())
@@ -389,16 +411,36 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <summary>Drops every queued command of a session that can no longer apply them.</summary>
     private void Purge(SessionId sessionId)
     {
-        while (_source.TryDequeue(sessionId, out _))
+        var dropped = _source.Remove(sessionId);
+
+        if (dropped > 0)
         {
+            _logger.LogDebug(
+                "Dropped {Dropped} command(s) of session {SessionId} because it is no longer live.",
+                dropped,
+                sessionId);
         }
 
         _states.Remove(sessionId);
     }
 
     /// <summary>Forgets sessions that disconnected without ingress closing them.</summary>
-    private void PruneDisconnected()
+    /// <remarks>
+    /// A session can vanish between drains: the actor is aborted, or the transport closes, before ingress
+    /// ever dequeued its commands. The queue's own session set is the authority here, because a session
+    /// that was never drained has no ingress state entry to prune; enumerating only the live sessions
+    /// would leave those commands queued for the process lifetime.
+    /// </remarks>
+    private void PurgeVanishedSessions()
     {
+        foreach (var sessionId in _source.QueuedSessions)
+        {
+            if (!_sessions.TryGet(sessionId, out _))
+            {
+                Purge(sessionId);
+            }
+        }
+
         _pruneScratch.Clear();
 
         foreach (var pair in _states)
@@ -411,7 +453,7 @@ public sealed class ServerIngress : ICommandIngressStep
 
         for (var index = 0; index < _pruneScratch.Count; index++)
         {
-            Purge(_pruneScratch[index]);
+            _states.Remove(_pruneScratch[index]);
         }
     }
 

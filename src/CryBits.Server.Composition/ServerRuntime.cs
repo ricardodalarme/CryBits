@@ -1,10 +1,12 @@
 using CryBits.Net.Abstractions;
 using CryBits.Server.Admin;
 using CryBits.Server.Content;
+using CryBits.Server.Ingress;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
+using CryBits.Server.Ticking;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
 using Microsoft.Extensions.Hosting;
@@ -36,7 +38,26 @@ public sealed record ServerRuntimeStatus(
     long ProtocolErrors,
     long PersistenceFailures,
     int FaultedSessions,
-    bool Accepting);
+    bool Accepting)
+{
+    /// <summary>The number of authoritative ticks that faulted since startup.</summary>
+    /// <remarks>
+    /// A tick that faults on every iteration must not leave the process reading as healthy. The value is
+    /// additive so existing status construction keeps working; <see cref="IsRunning"/> already folds the
+    /// latch in when the runtime produced the status.
+    /// </remarks>
+    public long TickFaults { get; init; }
+
+    /// <summary>
+    /// Whether a gameplay command decoder is bound.
+    /// </summary>
+    /// <remarks>
+    /// The unbound decoder is the explicit transitional state: the server can authenticate and load a
+    /// client, but every command frame is rejected until W5-H declares the command messages. Defaults to
+    /// <see langword="true"/> so a hand-built status is not degraded by omission.
+    /// </remarks>
+    public bool CommandDecoderBound { get; init; } = true;
+}
 
 /// <summary>
 /// The composed server graph and its ordered lifecycle.
@@ -66,6 +87,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ILogger<ServerRuntime> _logger;
     private readonly ServerOptions _options;
     private readonly TimeProvider _timeProvider;
+    private readonly ITickHealth[] _tickHealth;
+    private readonly ICommandMessageDecoder[] _commandDecoders;
+    private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
     private IContentAgent? _contentAgent;
@@ -89,6 +113,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="options">The server options.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="tickHealth">
+    /// The registered tick loops, or <see langword="null"/> when the host runs no authoritative tick. The
+    /// hosted service reads them directly; the container resolves an empty sequence when nothing is
+    /// registered, so the parameter never forces a tick registration.
+    /// </param>
+    /// <param name="commandDecoders">
+    /// The registered gameplay command decoders. A host that has not bound a generated decoder still
+    /// composes; the runtime reports the command channel as unavailable instead of pretending otherwise.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -101,7 +134,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         IEnumerable<IContentAgent> contentAgents,
         IOptions<ServerOptions> options,
         ILogger<ServerRuntime> logger,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IEnumerable<ITickHealth>? tickHealth = null,
+        IEnumerable<ICommandMessageDecoder>? commandDecoders = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -115,6 +150,11 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _tickHealth = tickHealth is null ? [] : [.. tickHealth];
+        _commandDecoders = commandDecoders is null ? [] : [.. commandDecoders];
+
+        // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
+        _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
     }
 
     /// <summary>The admin command service.</summary>
@@ -124,17 +164,45 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     public IContentAgent? ContentAgent => _contentAgent;
 
     /// <summary>A point-in-time status view.</summary>
-    public ServerRuntimeStatus Status => new(
-        _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed,
-        _stopping,
-        _sessions.Count,
-        _world.IsContentReady,
-        _persistence.SavedCount,
-        _persistence.FailedCount,
-        _metrics.ProtocolErrorCount,
-        _metrics.PersistenceFailureCount,
-        _sessions.FaultedSessions,
-        _started && !_stopping && !_sessions.HasFaulted);
+    /// <remarks>
+    /// A faulted tick loop is latched into the running flag as well as reported through
+    /// <see cref="ServerRuntimeStatus.TickFaults"/>, so health evaluation cannot report a healthy server
+    /// whose world stopped ticking.
+    /// </remarks>
+    public ServerRuntimeStatus Status
+    {
+        get
+        {
+            var tickFaults = 0L;
+            var tickFaulted = false;
+
+            for (var index = 0; index < _tickHealth.Length; index++)
+            {
+                tickFaults += _tickHealth[index].FaultedTickCount;
+
+                if (_tickHealth[index].HasFaulted)
+                {
+                    tickFaulted = true;
+                }
+            }
+
+            return new ServerRuntimeStatus(
+                _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed && !tickFaulted,
+                _stopping,
+                _sessions.Count,
+                _world.IsContentReady,
+                _persistence.SavedCount,
+                _persistence.FailedCount,
+                _metrics.ProtocolErrorCount,
+                _metrics.PersistenceFailureCount,
+                _sessions.FaultedSessions,
+                _started && !_stopping && !_sessions.HasFaulted && !tickFaulted)
+            {
+                TickFaults = tickFaults,
+                CommandDecoderBound = _commandDecoderBound,
+            };
+        }
+    }
 
     /// <summary>Starts the content agent, persistence worker, transport, and accept loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
@@ -144,6 +212,17 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         if (_started)
         {
             return;
+        }
+
+        // A host must not discover at the first client command that the command channel was never bound.
+        // The unbound decoder is the documented transitional state until W5-H declares the command
+        // messages; once a generated decoder exists, registering it clears the warning and readiness.
+        _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
+
+        if (!_commandDecoderBound)
+        {
+            _logger.LogWarning(
+                "No gameplay command decoder is bound; the server will reject every command frame as an unknown message until W5-H declares the command messages. Compose every frame except authentication and selection as unavailable.");
         }
 
         if (_contentAgent is not null)

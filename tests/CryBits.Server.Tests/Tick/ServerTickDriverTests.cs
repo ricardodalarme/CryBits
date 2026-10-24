@@ -103,6 +103,72 @@ public sealed class ServerTickDriverTests
     }
 
     [Fact]
+    public async Task Driver_CountsLagAtThirtyHertz()
+    {
+        var clock = new ManualMonotonicClock();
+        using var lifetime = new CancellationTokenSource();
+        using var metrics = new TickMetrics();
+        const long PeriodMicroseconds = 1_000_000 / 30;
+
+        var step = new RecordingTickStep
+        {
+            OnTick = tick =>
+            {
+                if (tick.Value == 0)
+                {
+                    // Ten periods of stall at the production rate, whose period is not an exact number of
+                    // microseconds: the scheduler accumulates the remainder instead of drifting.
+                    clock.Advance(10 * PeriodMicroseconds);
+                }
+
+                if (tick.Value == 2)
+                {
+                    lifetime.Cancel();
+                }
+            },
+        };
+
+        var driver = new ServerTickDriver(step, ThirtyHertz, clock, metrics);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
+
+        Assert.Equal([0L, 1L, 2L], step.Ticks);
+
+        // The 30 Hz period is 33 333.33 microseconds, so a stall measured in whole periods lands within a
+        // tick of the nominal count; the scheduler's exact remainder accumulation is pinned separately.
+        Assert.InRange(metrics.LagTickCount, 7, 8);
+        Assert.Equal(3, metrics.TickCount);
+        Assert.Equal(1, metrics.MissedDeadlineCount);
+    }
+
+    [Fact]
+    public async Task Driver_LatchesTheFaultCountForHealth()
+    {
+        var clock = new ManualMonotonicClock();
+        using var lifetime = new CancellationTokenSource();
+        var step = new RecordingTickStep
+        {
+            Handler = tick =>
+            {
+                if (tick.Value == 1)
+                {
+                    lifetime.Cancel();
+                }
+
+                return new TickResult(tick, 0, 0, 0, 1, false, 0, 0, 0);
+            },
+        };
+
+        var driver = new ServerTickDriver(step, ThirtyHertz, clock);
+        await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken)
+            .WaitAsync(Timeout, TestContext.Current.CancellationToken);
+
+        Assert.True(driver.HasFaulted);
+        Assert.Equal(2, driver.FaultedTickCount);
+        Assert.Equal(1, driver.LastTick.Value);
+    }
+
+    [Fact]
     public async Task Driver_ThrowingTickIsUnhealthyAndKeepsRunning()
     {
         var clock = new ManualMonotonicClock();
@@ -154,7 +220,7 @@ public sealed class ServerTickDriverTests
         var driver = new ServerTickDriver(step, ThirtyHertz, clock, metrics);
         await Task.Run(() => driver.RunAsync(lifetime.Token), TestContext.Current.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
-        Assert.False(driver.HasFaulted);
+        Assert.True(driver.HasFaulted);
         Assert.Equal(2, metrics.FaultedTickCount);
     }
 

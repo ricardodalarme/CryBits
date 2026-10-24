@@ -23,8 +23,8 @@ namespace CryBits.Server.Ticking;
 /// </description></item>
 /// <item><description>
 /// Run every zone sequentially, in ascending zone order: begin the tick, execute the zone graph through its
-/// <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, end the tick, and mark the replication
-/// baseline.
+/// <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, and end the tick. The replication
+/// baseline is marked only after the tick committed its journal frame, outside the abort path.
 /// </description></item>
 /// <item><description>Run the cross-zone global domain once.</description></item>
 /// <item><description>
@@ -40,8 +40,18 @@ namespace CryBits.Server.Ticking;
 /// instead of being swallowed.
 /// </para>
 /// <para>
-/// Snapshot encoding and per-observer sending belong to W7-F. This pipeline marks a zone's baseline once a
-/// frame exists for it and leaves the transport work to the replication package.
+/// Snapshot encoding and per-observer sending belong to W7-F, and so does the real replicable baseline.
+/// Until then the pipeline marks a zone as having a baseline only because the tick really did append a
+/// journal frame for it: <c>HasBaseline</c> therefore means "this zone has completed at least one
+/// authoritative tick and its journal holds a frame", which is the strongest honest guarantee a
+/// pre-replication host can give the entry gate. A completed tick marks it even if it ran without
+/// sessions; a faulted or aborted tick never does. W7-F replaces the mark with a built snapshot baseline.
+/// </para>
+/// <para>
+/// The zone body (<c>BeginTick</c> through <c>EndTick</c>) is the only region whose failure aborts a tick.
+/// A baseline seam that throws afterwards is a host fault: the tick already committed its frame, so it is
+/// reported through <see cref="TickResult.BaselineFaulted"/> instead of being reset and re-reported as a
+/// simulation fault.
 /// </para>
 /// <para>
 /// The method is synchronous on purpose: the authoritative tick runs to completion on one thread, and the
@@ -102,12 +112,30 @@ public sealed class ServerTickPipeline : ITickStep
     /// <inheritdoc />
     public TickResult Execute(Tick tick)
     {
+        // The persistence boundary debounces in authoritative ticks, so it must know the tick before the
+        // persistence phase can extract a snapshot for it.
+        _persistence.BeginTick(tick);
+
         var ingress = _ingress.Drain(tick);
 
+        // The content interface is the single source of truth: readiness, the revision every tick context
+        // declares, and the snapshot a zone pins. A torn read (a snapshot whose revision is not the live
+        // revision) must not simulate, because the zone would pin a revision the tick does not declare.
         var content = _content.Snapshot;
-        var contentReady = content is not null && !content.Revision.IsEmpty;
+        var revision = _content.ContentRevision;
+        var contentReady = _content.IsContentReady && content is not null && content.Revision == revision;
+
+        if (_content.IsContentReady && !contentReady)
+        {
+            _logger.LogError(
+                "Content reports itself ready but the pinned snapshot is missing or declares revision {SnapshotRevision} instead of {LiveRevision}; zones stay stopped for this tick.",
+                content?.Revision.Value ?? Guid.Empty,
+                revision.Value);
+        }
+
         var zonesTicked = 0;
         var zonesFaulted = 0;
+        var baselineFaulted = false;
 
         for (var index = 0; index < _zones.Zones.Count; index++)
         {
@@ -121,7 +149,7 @@ public sealed class ServerTickPipeline : ITickStep
                 continue;
             }
 
-            if (ExecuteZone(plan, tick, content!))
+            if (ExecuteZone(plan, tick, content!, ref baselineFaulted))
             {
                 zonesTicked++;
             }
@@ -131,7 +159,7 @@ public sealed class ServerTickPipeline : ITickStep
             }
         }
 
-        var globalFaulted = ExecuteGlobalDomain(tick, content, zonesTicked);
+        var globalFaulted = ExecuteGlobalDomain(tick, revision, zonesTicked);
         var pump = _persistence.Pump(tick);
         var stateHash = ZoneStateHash.Compute(_zones.Zones);
 
@@ -144,11 +172,15 @@ public sealed class ServerTickPipeline : ITickStep
             globalFaulted,
             pump.Enqueued,
             pump.Rejected,
-            stateHash);
+            stateHash)
+        {
+            BaselineFaulted = baselineFaulted,
+            PersistenceDegraded = pump.Degraded,
+        };
     }
 
     /// <summary>Runs one zone's graph between its tick boundaries.</summary>
-    private bool ExecuteZone(ZoneTickPlan plan, Tick tick, ContentSnapshot content)
+    private bool ExecuteZone(ZoneTickPlan plan, Tick tick, ContentSnapshot content, ref bool baselineFaulted)
     {
         var zone = plan.Zone;
         var boundary = plan.Boundary;
@@ -176,9 +208,6 @@ public sealed class ServerTickPipeline : ITickStep
 
             // The commands of the tick were consumed by the graph; the next tick must not see them again.
             boundary.Commands.Clear();
-
-            _snapshots.MarkBaseline(zone.Id);
-            return true;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -200,15 +229,33 @@ public sealed class ServerTickPipeline : ITickStep
 
             return false;
         }
+
+        // The tick committed its journal frame, so the baseline seam runs outside the abort path. A seam
+        // failure is a host fault, not a simulation fault: the tick is not reset and is not reported as
+        // faulted, but the failure is surfaced so an operator can see the entry gate stays closed.
+        try
+        {
+            _snapshots.MarkBaseline(zone.Id);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            baselineFaulted = true;
+            _logger.LogError(
+                exception,
+                "Marking the baseline of zone {ZoneId} failed at tick {Tick}; the completed tick is kept and the zone stays unavailable for entry.",
+                zone.Id,
+                tick.Value);
+        }
+
+        return true;
     }
 
     /// <summary>Runs the global domain and reports a fault without aborting the persistence step.</summary>
-    private bool ExecuteGlobalDomain(Tick tick, ContentSnapshot? content, int zonesTicked)
+    private bool ExecuteGlobalDomain(Tick tick, CryBits.Core.Ids.ContentRevision revision, int zonesTicked)
     {
         try
         {
-            _global.Execute(
-                new GlobalDomainContext(tick, content?.Revision ?? CryBits.Core.Ids.ContentRevision.Empty, zonesTicked));
+            _global.Execute(new GlobalDomainContext(tick, revision, zonesTicked));
             return false;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)

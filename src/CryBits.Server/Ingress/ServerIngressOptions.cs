@@ -46,6 +46,26 @@ public sealed record ServerIngressOptions
     /// <summary>The largest frame payload accepted from a client.</summary>
     public int MaxPayloadBytes { get; init; } = FrameCodec.MaxPayloadLength;
 
+    /// <summary>
+    /// Whether the message id of a command frame must be declared on the command channel.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The default is strict: a frame whose id the schema declares on the control, bulk, or snapshot
+    /// channel is rejected with <c>InvalidMessage</c>, so a peer cannot drive a game command by wrapping a
+    /// control message in a command frame. This is the only sane production setting and it should be
+    /// removed once the schema declares the gameplay command messages (W5-H).
+    /// </para>
+    /// <para>
+    /// The transitional bridge sets it to <see langword="false"/> exactly while the schema declares no
+    /// command message at all: the frame codec cannot encode an id the schema does not declare, so a
+    /// strict check would reject every frame before the generated decoder could ever see one. The unbound
+    /// decoder still rejects every id it does not understand, and the composition root logs that the
+    /// command channel is not declared. Never leave this disabled once W5-H has landed.
+    /// </para>
+    /// </remarks>
+    public bool RequireDeclaredCommandChannel { get; init; } = true;
+
     /// <summary>Validates the option values.</summary>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
     public void Validate()

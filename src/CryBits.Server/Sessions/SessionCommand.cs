@@ -58,6 +58,24 @@ public interface ISessionCommandSource
     /// <summary>The number of commands waiting for ingress.</summary>
     int Count { get; }
 
+    /// <summary>The sessions that currently have at least one queued command.</summary>
+    /// <remarks>
+    /// A session may vanish between two drains — it disconnects, or its actor is aborted — and its queued
+    /// commands are then unreachable through the live-session enumeration. Ingress reads this set to purge
+    /// those commands with <see cref="Remove"/> instead of leaking them for the process lifetime.
+    /// </remarks>
+    IReadOnlyCollection<SessionId> QueuedSessions { get; }
+
+    /// <summary>Drops every queued command of one session.</summary>
+    /// <param name="sessionId">The session whose commands must not be applied.</param>
+    /// <returns>The number of commands dropped.</returns>
+    /// <remarks>
+    /// Called when a session closed, was aborted, or is no longer live. Dropping is explicit because the
+    /// queue is process-global: no command is ever discarded implicitly, and a filtered read of a live
+    /// session never touches another session's commands.
+    /// </remarks>
+    int Remove(SessionId sessionId);
+
     /// <summary>Reads the next command in arrival order without waiting.</summary>
     /// <param name="command">The next command when one is queued.</param>
     /// <returns><see langword="true"/> when a command was read.</returns>
@@ -114,6 +132,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
 {
     private readonly object _sync = new();
     private readonly LinkedList<SessionCommand> _commands = new();
+    private readonly Dictionary<SessionId, int> _sessionCounts = [];
     private readonly SemaphoreSlim _available = new(0);
 
     private bool _completed;
@@ -144,6 +163,18 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
     }
 
     /// <inheritdoc />
+    public IReadOnlyCollection<SessionId> QueuedSessions
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _sessionCounts.Count == 0 ? [] : [.. _sessionCounts.Keys];
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public bool TryEnqueue(in SessionCommand command)
     {
         lock (_sync)
@@ -154,10 +185,38 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
             }
 
             _commands.AddLast(command);
+            _sessionCounts[command.SessionId] = _sessionCounts.GetValueOrDefault(command.SessionId) + 1;
         }
 
         ReleaseSignal();
         return true;
+    }
+
+    /// <inheritdoc />
+    public int Remove(SessionId sessionId)
+    {
+        lock (_sync)
+        {
+            if (!_sessionCounts.TryGetValue(sessionId, out var removed))
+            {
+                return 0;
+            }
+
+            for (var node = _commands.First; node is not null;)
+            {
+                var next = node.Next;
+
+                if (node.Value.SessionId == sessionId)
+                {
+                    _commands.Remove(node);
+                }
+
+                node = next;
+            }
+
+            _sessionCounts.Remove(sessionId);
+            return removed;
+        }
     }
 
     /// <inheritdoc />
@@ -253,6 +312,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
                     {
                         command = node.Value;
                         _commands.Remove(node);
+                        DecrementSession(session);
                         return true;
                     }
                 }
@@ -261,12 +321,27 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
             {
                 command = first.Value;
                 _commands.RemoveFirst();
+                DecrementSession(command.SessionId);
                 return true;
             }
 
             command = default;
             return false;
         }
+    }
+
+    /// <summary>Drops one count of a session and forgets the session when its last command left.</summary>
+    private void DecrementSession(SessionId sessionId)
+    {
+        var remaining = _sessionCounts.GetValueOrDefault(sessionId) - 1;
+
+        if (remaining <= 0)
+        {
+            _sessionCounts.Remove(sessionId);
+            return;
+        }
+
+        _sessionCounts[sessionId] = remaining;
     }
 
     private void ReleaseSignal()

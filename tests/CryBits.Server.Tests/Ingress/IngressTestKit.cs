@@ -3,6 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
+using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
 using CryBits.Server.Options;
@@ -10,6 +11,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using ZoneState = CryBits.Simulation.Zones.ZoneState;
@@ -71,9 +73,16 @@ internal sealed class RecordingCommandDecoder : ICommandMessageDecoder
 
     public CommandDecodeStatus Result { get; set; } = CommandDecodeStatus.Decoded;
 
+    public Func<CommandFrame, CommandValidationException>? ThrowOnDecode { get; set; }
+
     public CommandDecodeStatus Decode(in CommandFrame frame, CommandBuffer destination)
     {
         Frames.Add((frame.SessionId, frame.Sequence, frame.Actor));
+
+        if (ThrowOnDecode is not null)
+        {
+            throw ThrowOnDecode(frame);
+        }
 
         if (Result == CommandDecodeStatus.Decoded)
         {
@@ -119,14 +128,26 @@ internal static class IngressTestKit
     public static SessionCommand Command(SessionId sessionId, uint sequence, ReadOnlyMemory<byte>? frame = null) =>
         new(sessionId, ChannelKind.Commands, sequence, frame ?? FrameBytes(sequence));
 
+    /// <summary>
+    /// Options that model the transitional command channel.
+    /// </summary>
+    /// <remarks>
+    /// The current schema declares no gameplay command message, so the strict channel check would reject
+    /// every frame the codec can encode before a test decoder could ever see one. Accept-path tests use this
+    /// bridge; the default-options test covers the strict production check.
+    /// </remarks>
+    public static ServerIngressOptions Transitional => new() { RequireDeclaredCommandChannel = false };
+
     public static async Task<SessionActor> CreateActiveSessionAsync(
         SessionCommandQueue queue,
         ZoneId zone = default,
-        EntityKey? key = null)
+        EntityKey? key = null,
+        SessionId? sessionId = null,
+        CharacterRecord? record = null)
     {
         var gate = new FakeEntryGate { Baselines = { (zone.IsEmpty ? TestData.Zone : zone).Value } };
         var actor = new SessionActor(
-            id: new SessionId(Guid.CreateVersion7()),
+            id: sessionId ?? new SessionId(Guid.CreateVersion7()),
             clock: new FakeServerClock(),
             frames: new SessionFrames(new RecordingTransport()),
             drainSteps: new RecordingDrainSteps(),
@@ -135,7 +156,7 @@ internal static class IngressTestKit
             timeouts: new SessionTimeoutOptions(),
             inboxCapacity: 16);
 
-        var record = TestData.Character();
+        record ??= TestData.Character();
         var spawn = CharacterStateMapper.ToSpawn(record, key ?? PlayerKey, accessLevel: 0);
         Assert.True(spawn.IsSuccess);
 

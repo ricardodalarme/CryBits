@@ -27,6 +27,12 @@ namespace CryBits.Server.Persistence;
 /// explicit W7-H decision; until it lands, a save must not overwrite a membership it cannot express.
 /// </para>
 /// <para>
+/// <c>PlayedTicks</c> is preserved from the loaded record, not advanced: the simulation snapshot carries no
+/// accumulated playtime, and guessing one from the tick number would count downtime, reloads, and every
+/// character on the server as playtime. W7-H owns accumulating it while the character is online; until
+/// then the field is stable instead of wrong.
+/// </para>
+/// <para>
 /// The projector runs on the tick thread and allocates only the immutable document arrays. It performs no
 /// I/O and consults no clock; the caller supplies the write timestamp.
 /// </para>

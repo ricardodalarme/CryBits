@@ -4,6 +4,26 @@ using Microsoft.Extensions.Logging;
 namespace CryBits.Server.Ticking;
 
 /// <summary>
+/// The health of the authoritative tick loop as the host sees it.
+/// </summary>
+/// <remarks>
+/// A zone or pipeline fault must make the server read unhealthy; otherwise a tick that fails on every
+/// iteration still reports a healthy process. The driver is the only owner of that state, so the host
+/// reads it through this narrow seam instead of scraping a meter.
+/// </remarks>
+public interface ITickHealth
+{
+    /// <summary>Returns whether a tick faulted since the driver started.</summary>
+    bool HasFaulted { get; }
+
+    /// <summary>The number of ticks that faulted since the driver started.</summary>
+    long FaultedTickCount { get; }
+
+    /// <summary>The last tick that completed, or the tick before the start when none ran.</summary>
+    CryBits.Core.Time.Tick LastTick { get; }
+}
+
+/// <summary>
 /// Drives the authoritative tick at a fixed rate on a monotonic deadline.
 /// </summary>
 /// <remarks>
@@ -24,7 +44,7 @@ namespace CryBits.Server.Ticking;
 /// clock while other sessions still need their state saved.
 /// </para>
 /// </remarks>
-public sealed class ServerTickDriver : IAsyncDisposable
+public sealed class ServerTickDriver : ITickHealth, IAsyncDisposable
 {
     private readonly ITickStep _step;
     private readonly IMonotonicClock _clock;
@@ -32,6 +52,7 @@ public sealed class ServerTickDriver : IAsyncDisposable
     private readonly TickMetrics? _metrics;
     private readonly ILogger<ServerTickDriver> _logger;
     private int _faulted;
+    private long _faultedTicks;
     private long _lastTick;
 
     /// <summary>Creates the driver.</summary>
@@ -76,8 +97,11 @@ public sealed class ServerTickDriver : IAsyncDisposable
     /// <summary>The last tick that ran, or the tick before the start when none ran yet.</summary>
     public Tick LastTick => new(Volatile.Read(ref _lastTick));
 
-    /// <summary>Returns whether a tick threw since the driver started.</summary>
+    /// <inheritdoc />
     public bool HasFaulted => Volatile.Read(ref _faulted) != 0;
+
+    /// <inheritdoc />
+    public long FaultedTickCount => Interlocked.Read(ref _faultedTicks);
 
     /// <inheritdoc />
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -154,11 +178,18 @@ public sealed class ServerTickDriver : IAsyncDisposable
         catch (Exception exception)
         {
             faulted = true;
-            Volatile.Write(ref _faulted, 1);
             _logger.LogError(
                 exception,
                 "The tick pipeline threw at tick {Tick}; the driver keeps the fixed cadence and reports the server unhealthy.",
                 tick.Value);
+        }
+
+        if (faulted)
+        {
+            // Latch both the flag and the count: a zone that faults on every tick must read unhealthy,
+            // and the host must be able to report how often it happened.
+            Volatile.Write(ref _faulted, 1);
+            Interlocked.Increment(ref _faultedTicks);
         }
 
         Volatile.Write(ref _lastTick, tick.Value);

@@ -47,6 +47,12 @@ public static class ServerMetricsText
             "# HELP crybits_server_sessions_faulted Sessions whose process loop faulted.",
             "# TYPE crybits_server_sessions_faulted gauge",
             "crybits_server_sessions_faulted " + status.FaultedSessions.ToString(invariant),
+            "# HELP crybits_server_tick_faults Authoritative ticks that faulted.",
+            "# TYPE crybits_server_tick_faults counter",
+            "crybits_server_tick_faults " + status.TickFaults.ToString(invariant),
+            "# HELP crybits_server_commands_ready Whether a gameplay command decoder is bound.",
+            "# TYPE crybits_server_commands_ready gauge",
+            "crybits_server_commands_ready " + (status.CommandDecoderBound ? "1" : "0"),
             string.Empty);
     }
 }

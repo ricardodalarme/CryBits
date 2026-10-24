@@ -77,6 +77,14 @@ public sealed record TickPersistenceOptions
 /// complete marks the boundary degraded. The host reads <see cref="IsDegraded"/> (or its runtime status) to
 /// report the server unhealthy; a failed flush is never silently ignored.
 /// </para>
+/// <para>
+/// <b>Quiescence:</b> the boundary is driven by the tick thread. The host stops the tick driver (or the
+/// pipeline) before it calls <see cref="FlushAsync"/>; flushing while a tick is in progress is a host
+/// programming error. The boundary enforces the contract instead of trusting it: a flush seals the boundary,
+/// so a later <see cref="BeginTick"/>, <see cref="Pump"/>, <see cref="TryEnqueue"/>, or
+/// <see cref="RequestSave"/> is ignored rather than mutating a queue the flush already drained, and the
+/// flush uses its own scratch buffer so it can never overwrite the tick's due batch.
+/// </para>
 /// </remarks>
 public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep
 {
@@ -86,9 +94,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     private readonly PersistenceMetrics? _metrics;
     private readonly ILogger<TickCharacterPersistence> _logger;
     private readonly Dictionary<EntityKey, CharacterRecord> _bindings = [];
+    private readonly Dictionary<Guid, EntityKey> _keysByCharacter = [];
     private readonly CharacterSaveRequest[] _due;
+    private readonly CharacterSaveRequest[] _flushBuffer;
 
     private Tick _tick;
+    private int _tickStarted;
+    private int _sealed;
     private int _degraded;
 
     /// <summary>Creates the boundary.</summary>
@@ -116,6 +128,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         var resolved = options ?? new TickPersistenceOptions();
         _queue = new CharacterSaveQueue(resolved.Capacity, resolved.ResolveDebounceTicks(rate));
         _due = new CharacterSaveRequest[resolved.Capacity];
+        _flushBuffer = new CharacterSaveRequest[resolved.Capacity];
     }
 
     /// <summary>The pending-save queue.</summary>
@@ -133,8 +146,17 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <exception cref="ArgumentException"><paramref name="key"/> is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
     /// <remarks>
-    /// Rebinding replaces the record, which is how a reconnect hands the boundary the newer loaded version
-    /// after the previous session released the character.
+    /// <para>
+    /// The binding is keyed by both the entity key the simulation uses and the durable character identity,
+    /// so rebinding the same character under a new key (a reconnect after a zone handoff or a respawn on a
+    /// fresh entity) replaces the old binding instead of leaking it. The identity is authoritative: a
+    /// character has at most one binding at a time.
+    /// </para>
+    /// <para>
+    /// The key must stay stable for the whole life of the spawned entity and is released through
+    /// <see cref="UnbindCharacter(EntityKey)"/> on despawn or zone leave; a host that never unbinds keeps
+    /// one small record per character that ever played, which is a leak, not a save.
+    /// </para>
     /// </remarks>
     public void BindCharacter(EntityKey key, CharacterRecord record)
     {
@@ -144,13 +166,65 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
 
         ArgumentNullException.ThrowIfNull(record);
+
+        if (_keysByCharacter.TryGetValue(record.Id, out var previousKey) && previousKey != key)
+        {
+            _bindings.Remove(previousKey);
+        }
+
         _bindings[key] = record;
+        _keysByCharacter[record.Id] = key;
     }
 
     /// <summary>Releases the binding of a character that left the world.</summary>
     /// <param name="key">The entity key the session bound.</param>
     /// <returns><see langword="true"/> when a binding was released.</returns>
-    public bool UnbindCharacter(EntityKey key) => _bindings.Remove(key);
+    public bool UnbindCharacter(EntityKey key)
+    {
+        if (!_bindings.Remove(key, out var record))
+        {
+            return false;
+        }
+
+        if (_keysByCharacter.TryGetValue(record.Id, out var boundKey) && boundKey == key)
+        {
+            _keysByCharacter.Remove(record.Id);
+        }
+
+        return true;
+    }
+
+    /// <summary>Releases the binding of a character by its durable identity.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    /// <returns><see langword="true"/> when a binding was released.</returns>
+    public bool UnbindCharacter(Guid characterId)
+    {
+        if (!_keysByCharacter.Remove(characterId, out var key))
+        {
+            return false;
+        }
+
+        _bindings.Remove(key);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public void BeginTick(Tick tick)
+    {
+        if (Volatile.Read(ref _sealed) != 0)
+        {
+            return;
+        }
+
+        if (Volatile.Read(ref _tickStarted) != 0 && tick.Value < _tick.Value)
+        {
+            throw new InvalidOperationException(
+                $"The persistence boundary is at tick {_tick.Value} and cannot begin tick {tick.Value}; authoritative ticks never move backwards.");
+        }
+
+        _tick = tick;
+        Volatile.Write(ref _tickStarted, 1);
+    }
 
     /// <summary>Queues a disconnect-priority save for a record that is leaving the world.</summary>
     /// <param name="record">The record to write.</param>
@@ -160,6 +234,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     public bool RequestSave(CharacterRecord record, CharacterSavePriority priority)
     {
         ArgumentNullException.ThrowIfNull(record);
+
+        if (Volatile.Read(ref _sealed) != 0)
+        {
+            _logger.LogWarning(
+                "The character persistence boundary is sealed; the {Priority} save of character {CharacterId} was refused.",
+                priority,
+                record.Id);
+            return false;
+        }
 
         if (_queue.TryEnqueue(record, priority, _tick))
         {
@@ -178,6 +261,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <inheritdoc />
     public bool TryEnqueue(in SimulationSnapshot snapshot)
     {
+        if (Volatile.Read(ref _sealed) != 0)
+        {
+            return false;
+        }
+
         if (!_bindings.TryGetValue(snapshot.Key, out var baseline))
         {
             // The character was not bound before the persistence phase ran. Refusing is the only safe
@@ -217,6 +305,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <inheritdoc />
     public PersistencePumpResult Pump(Tick tick)
     {
+        if (Volatile.Read(ref _sealed) != 0)
+        {
+            return new PersistencePumpResult(0, _queue.Count, 0, IsDegraded);
+        }
+
+        BeginTick(tick);
         _tick = tick;
 
         var collected = _queue.CollectDue(tick, _due);
@@ -257,6 +351,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// </remarks>
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
+        if (Interlocked.Exchange(ref _sealed, 1) != 0)
+        {
+            _logger.LogWarning("The character persistence boundary was already flushed; the second flush is ignored.");
+            return _queue.Count == 0 && !IsDegraded;
+        }
+
         DrainQueueIntoWorker();
 
         var flushed = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
@@ -280,7 +380,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     {
         while (true)
         {
-            var collected = _queue.CollectAll(_due);
+            var collected = _queue.CollectAll(_flushBuffer);
 
             if (collected == 0)
             {
@@ -291,7 +391,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
             for (var index = 0; index < collected; index++)
             {
-                var request = _due[index];
+                var request = _flushBuffer[index];
 
                 if (_worker.TryEnqueue(request.Record, disconnectPriority: true))
                 {

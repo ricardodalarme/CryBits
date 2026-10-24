@@ -10,6 +10,115 @@ public sealed class TickCharacterPersistenceTests
     private static readonly TickRate ThirtyHertz = new(30);
 
     [Fact]
+    public void BeginTickSetsTheDebounceOriginInsteadOfTickZero()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        var snapshot = PersistenceTestKit.Snapshot();
+
+        persistence.BeginTick(new Tick(10));
+        Assert.True(persistence.TryEnqueue(in snapshot));
+
+        Assert.Equal(0, persistence.Pump(new Tick(39)).Enqueued);
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Single(worker.Enqueued);
+    }
+
+    [Fact]
+    public void BeginTickRejectsANonMonotonicTick()
+    {
+        var persistence = NewPersistence(new FakeWorker(), metrics: null);
+        persistence.BeginTick(new Tick(10));
+
+        Assert.Throws<InvalidOperationException>(() => persistence.BeginTick(new Tick(9)));
+    }
+
+    [Fact]
+    public void RebindingACharacterByItsIdentityDoesNotGrowTheBindingTable()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        Assert.Equal(1, persistence.BoundCharacterCount);
+
+        // A reconnect hands over the same durable character under a fresh spawn key.
+        var reconnectKey = new CryBits.Core.Ids.EntityKey(Guid.CreateVersion7());
+        persistence.BindCharacter(reconnectKey, record);
+
+        Assert.Equal(1, persistence.BoundCharacterCount);
+
+        var oldKeySnapshot = PersistenceTestKit.Snapshot();
+        Assert.False(persistence.TryEnqueue(in oldKeySnapshot));
+
+        persistence.BeginTick(Tick.Zero);
+        var newKeySnapshot = PersistenceTestKit.Snapshot(key: reconnectKey);
+        Assert.True(persistence.TryEnqueue(in newKeySnapshot));
+    }
+
+    [Fact]
+    public void UnbindingACharacterStopsSavingItAndReleasesTheSlot()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.False(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.Equal(0, persistence.BoundCharacterCount);
+
+        var snapshot = PersistenceTestKit.Snapshot();
+        Assert.False(persistence.TryEnqueue(in snapshot));
+
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        Assert.True(persistence.UnbindCharacter(record.Id));
+        Assert.Equal(0, persistence.BoundCharacterCount);
+    }
+
+    [Fact]
+    public async Task FlushSealsTheBoundaryAgainstLaterTicks()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        var snapshot = PersistenceTestKit.Snapshot();
+        persistence.TryEnqueue(in snapshot);
+
+        Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+
+        // The documented order is: stop the tick driver, then flush. A stray later tick is ignored.
+        persistence.BeginTick(new Tick(100));
+        Assert.False(persistence.TryEnqueue(in snapshot));
+        Assert.False(persistence.RequestSave(PersistenceTestKit.Record(), CharacterSavePriority.Disconnect));
+
+        var pump = persistence.Pump(new Tick(100));
+
+        Assert.Equal(0, pump.Enqueued);
+        Assert.Equal(0, pump.Deferred);
+        Assert.Single(worker.Enqueued);
+    }
+
+    [Fact]
+    public void QueueDepthIsReportedAndDegradedIsPropagated()
+    {
+        var worker = new FakeWorker { Accept = false };
+        using var metrics = new PersistenceMetrics();
+        var persistence = NewPersistence(worker, metrics);
+        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        var snapshot = PersistenceTestKit.Snapshot();
+        persistence.TryEnqueue(in snapshot);
+
+        var pump = persistence.Pump(new Tick(30));
+
+        Assert.Equal(1, pump.Deferred);
+        Assert.Equal(1, pump.Rejected);
+        Assert.Equal(1, metrics.QueuedCount);
+        Assert.Equal(persistence.IsDegraded, pump.Degraded);
+    }
+
+    [Fact]
     public void UnboundCharacterSnapshotIsRefused()
     {
         var worker = new FakeWorker();

@@ -1,50 +1,35 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
+using SimulationWorld = CryBits.Simulation.Ecs.World;
 
 namespace CryBits.Server.Ticking;
-
-/// <summary>
-/// What one persistence pump did.
-/// </summary>
-/// <param name="Enqueued">The snapshots handed to the persistence worker.</param>
-/// <param name="Deferred">The snapshots still waiting for their debounce deadline or a free save slot.</param>
-/// <param name="Rejected">The snapshots the boundary refused and will retry.</param>
-/// <param name="Degraded">Whether the boundary is unhealthy: a save was rejected or a flush failed.</param>
-public readonly record struct PersistencePumpResult(
-    int Enqueued,
-    int Deferred,
-    int Rejected,
-    bool Degraded);
-
-/// <summary>
-/// The tick's durable boundary: extract, debounce, and enqueue character snapshots.
-/// </summary>
-/// <remarks>
-/// The step never writes to a database. It moves immutable records into the worker's queue and reports
-/// backpressure, so a slow store slows the queue instead of the tick. The worker owns the actual write,
-/// the optimistic conflict handling, and the flush.
-/// </remarks>
-public interface IPersistenceTickStep
-{
-    /// <summary>Returns whether the boundary is currently degraded.</summary>
-    bool IsDegraded { get; }
-
-    /// <summary>Enqueues every snapshot that is due and reports backpressure.</summary>
-    /// <param name="tick">The tick that just ran.</param>
-    /// <returns>What the pump did.</returns>
-    PersistencePumpResult Pump(CryBits.Core.Time.Tick tick);
-}
 
 /// <summary>
 /// The deterministic fingerprint of the authoritative state after one tick.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The hash covers, per zone in ascending zone order: the zone identity, the zone tick, the world
-/// revision, and every live entity in ascending slot order with its generation, stable key, component
-/// signature, and per-component revision. It deliberately does not cover the wall clock, the scheduler,
-/// or any diagnostic counter, so two runs that execute the same commands against the same content must
-/// produce the same sequence of hashes.
+/// The hash covers, per zone in ascending zone order: the zone identity, the zone tick, the world revision,
+/// and every live entity in ascending slot order with its generation, stable key, component signature, and
+/// — for every component the entity owns, in ascending component id — the component revision and the raw
+/// unmanaged value bytes. It deliberately does not cover the wall clock, the scheduler, or any diagnostic
+/// counter, so two runs that execute the same commands against the same content must produce the same
+/// sequence of hashes.
+/// </para>
+/// <para>
+/// Hashing the value bytes is what makes the fingerprint detect a state change that kept the same structure:
+/// the same entity set with a different position, vital pool, or inventory must not hash the same. The bytes
+/// include struct padding; the ECS default-initializes its storage and copies whole values, so padding is
+/// stable for the same mutation history, which is exactly what a replay comparison needs.
+/// </para>
+/// <para>
+/// Component columns are visited in ascending component id, not registration order, so two hosts that
+/// register the same components in a different order still agree.
 /// </para>
 /// <para>
 /// The hash is a desync and replay fingerprint, not a durable identity and not a security digest.
@@ -52,6 +37,8 @@ public interface IPersistenceTickStep
 /// </remarks>
 public static class ZoneStateHash
 {
+    private static readonly ConcurrentDictionary<Type, Func<SimulationWorld, EntityHandle, ulong>> ValueHashers = new();
+
     /// <summary>Computes the combined hash of every supplied zone.</summary>
     /// <param name="zones">The zones, in deterministic execution order.</param>
     /// <returns>The combined fingerprint.</returns>
@@ -74,18 +61,13 @@ public static class ZoneStateHash
     /// <param name="zone">The zone to fingerprint.</param>
     /// <returns>The zone fingerprint.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
-    /// <remarks>
-    /// The component columns are copied into a local array once per call so the per-entity walk is a plain
-    /// array loop. A zone's registry is fixed in practice, so the copy is one small array per zone per
-    /// tick; it is diagnostics, not the system hot path.
-    /// </remarks>
     public static ulong Compute(Simulation.Zones.ZoneState zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
         var hasher = new StateHasher();
         var world = zone.World;
-        IComponentColumn[] columns = [.. world.Components.All];
+        var columns = ResolveColumns(world);
 
         AppendGuid(ref hasher, zone.Id.Value);
         hasher.Append(zone.Tick.Value);
@@ -103,14 +85,55 @@ public static class ZoneStateHash
             {
                 var column = columns[index];
 
-                if (column.Has(handle))
+                if (!column.Column.Has(handle))
                 {
-                    hasher.Append(column.Id);
-                    hasher.Append(column.Revision(handle));
+                    continue;
                 }
+
+                hasher.Append(column.Column.Id);
+                hasher.Append(column.Column.Revision(handle));
+                hasher.Append(column.Hasher(world, handle));
             }
         }
 
+        return hasher.Value;
+    }
+
+    /// <summary>Copies the registry's columns into an id-sorted array of value hashers.</summary>
+    private static ColumnHasher[] ResolveColumns(SimulationWorld world)
+    {
+        IComponentColumn[] registered = [.. world.Components.All];
+        Array.Sort(registered, static (left, right) => left.Id.CompareTo(right.Id));
+
+        var columns = new ColumnHasher[registered.Length];
+
+        for (var index = 0; index < registered.Length; index++)
+        {
+            columns[index] = new ColumnHasher(registered[index], ResolveHasher(registered[index].ComponentType));
+        }
+
+        return columns;
+    }
+
+    /// <summary>Gets the cached raw-byte hasher of one component type.</summary>
+    private static Func<SimulationWorld, EntityHandle, ulong> ResolveHasher(Type componentType) =>
+        ValueHashers.GetOrAdd(componentType, static type =>
+        {
+            var method = typeof(ZoneStateHash)
+                .GetMethod(nameof(HashComponentValue), BindingFlags.NonPublic | BindingFlags.Static)!
+                .MakeGenericMethod(type);
+
+            return method.CreateDelegate<Func<SimulationWorld, EntityHandle, ulong>>();
+        });
+
+    /// <summary>Hashes the raw unmanaged bytes of one component value.</summary>
+    private static ulong HashComponentValue<T>(SimulationWorld world, EntityHandle handle)
+        where T : unmanaged
+    {
+        ref readonly var value = ref world.Read<T>(handle);
+        var span = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in value), 1);
+        var hasher = new StateHasher();
+        hasher.Append(MemoryMarshal.AsBytes(span));
         return hasher.Value;
     }
 
@@ -121,4 +144,11 @@ public static class ZoneStateHash
         value.TryWriteBytes(buffer);
         hasher.Append(buffer);
     }
+
+    /// <summary>One component column and the value hasher of its component type.</summary>
+    /// <param name="Column">The column metadata.</param>
+    /// <param name="Hasher">The raw-byte hasher of the column's component type.</param>
+    private readonly record struct ColumnHasher(
+        IComponentColumn Column,
+        Func<SimulationWorld, EntityHandle, ulong> Hasher);
 }

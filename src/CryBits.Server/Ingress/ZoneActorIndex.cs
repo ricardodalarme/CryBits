@@ -1,6 +1,5 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Server.Ticking;
 using SimulationWorld = CryBits.Simulation.Ecs.World;
 
 namespace CryBits.Server.Ingress;
@@ -15,20 +14,31 @@ namespace CryBits.Server.Ingress;
 /// index keeps the first slot deterministically instead of depending on walk order if they ever appear.
 /// </para>
 /// <para>
-/// A handle is authoritative only for the tick it was resolved in. The index is rebuilt when the tick
-/// changes or when a different zone is asked for, so a stale handle from a previous tick can never be
-/// handed to a typed command.
+/// The index is cached per zone for exactly one tick. Sessions are visited in session order, not zone
+/// order, so a per-session rebuild would walk a zone once per session whenever two sessions alternate
+/// zones; instead the first session of a zone in a tick builds its index and every later session of that
+/// zone reuses it. <see cref="BeginTick"/> drops the previous tick's maps, so the cache can never serve a
+/// stale handle or grow with the number of zones ever simulated.
+/// </para>
+/// <para>
+/// A handle is authoritative only for the tick it was resolved in. A stale handle from a previous tick is
+/// therefore never handed to a typed command.
 /// </para>
 /// </remarks>
 internal sealed class ZoneActorIndex
 {
-    private readonly Dictionary<EntityKey, EntityHandle> _handles = [];
-    private SimulationWorld? _world;
-    private Tick _tick;
-    private bool _built;
+    private readonly Dictionary<ZoneId, ZoneHandles> _zones = [];
 
-    /// <summary>The number of entities indexed in the current snapshot.</summary>
-    public int Count => _handles.Count;
+    /// <summary>The number of zone indexes built since the last <see cref="BeginTick"/>.</summary>
+    public int BuildsThisTick { get; private set; }
+
+    /// <summary>Starts the index cache of one tick and drops every map of the previous tick.</summary>
+    /// <param name="tick">The tick the index will be built for.</param>
+    public void BeginTick(Tick tick)
+    {
+        _zones.Clear();
+        BuildsThisTick = 0;
+    }
 
     /// <summary>Resolves the handle of a key in the zone of the current tick.</summary>
     /// <param name="zone">The zone the acting entity lives in.</param>
@@ -44,27 +54,31 @@ internal sealed class ZoneActorIndex
     {
         ArgumentNullException.ThrowIfNull(zone);
 
-        if (!_built
-            || !ReferenceEquals(_world, zone.World)
-            || _tick != tick)
+        if (!_zones.TryGetValue(zone.Id, out var cached) || cached.Tick != tick)
         {
-            Rebuild(zone.World, tick);
+            cached = new ZoneHandles(tick, Build(zone.World));
+            _zones[zone.Id] = cached;
+            BuildsThisTick++;
         }
 
-        return _handles.TryGetValue(key, out handle);
+        return cached.Handles.TryGetValue(key, out handle);
     }
 
-    /// <summary>Rebuilds the index from the live entities of one world.</summary>
-    private void Rebuild(SimulationWorld world, Tick tick)
+    /// <summary>Builds the key-to-handle map of one world.</summary>
+    private static Dictionary<EntityKey, EntityHandle> Build(SimulationWorld world)
     {
-        _handles.Clear();
-        _world = world;
-        _tick = tick;
-        _built = true;
+        var handles = new Dictionary<EntityKey, EntityHandle>(world.Entities.AliveCount);
 
         foreach (var handle in world.Entities.Alive())
         {
-            _handles.TryAdd(world.Entities.Key(handle), handle);
+            handles.TryAdd(world.Entities.Key(handle), handle);
         }
+
+        return handles;
     }
+
+    /// <summary>One zone's map for one tick.</summary>
+    /// <param name="Tick">The tick the map was built for.</param>
+    /// <param name="Handles">The key-to-handle map.</param>
+    private sealed record ZoneHandles(Tick Tick, Dictionary<EntityKey, EntityHandle> Handles);
 }

@@ -2,6 +2,7 @@ using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Content;
+using CryBits.Server.Ingress;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
@@ -114,6 +115,12 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
                 metrics: provider.GetRequiredService<ServerMetrics>()));
         services.TryAddSingleton<IAdminService, AdminService>();
+
+        // The gameplay command decoder is a W5-H artifact. Until the schema declares command messages the
+        // only decoder is the explicit unbound one; registering it here keeps the seam resolvable and makes
+        // the runtime report that commands are unavailable instead of failing to compose.
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<ICommandMessageDecoder>(UnboundCommandMessageDecoder.Instance));
 
         services.TryAddSingleton<ServerRuntime>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerRuntime>());

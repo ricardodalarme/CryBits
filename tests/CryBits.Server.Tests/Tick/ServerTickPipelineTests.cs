@@ -5,6 +5,7 @@ using CryBits.Server.Ingress;
 using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 
@@ -20,7 +21,7 @@ public sealed class ServerTickPipelineTests
         var order = new List<string>();
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(new RecordingSystem(order))]);
-        var snapshots = new RecordingSnapshotService();
+        var snapshots = new RecordingBaselineService();
         var persistence = new RecordingPersistenceStep(order);
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
@@ -32,10 +33,11 @@ public sealed class ServerTickPipelineTests
 
         var result = pipeline.Execute(Tick.Zero);
 
-        Assert.Equal(["ingress", "zone", "global", "persistence"], order);
+        Assert.Equal(["persistence:tick", "ingress", "zone", "global", "persistence"], order);
         Assert.Equal(1, result.ZonesTicked);
         Assert.False(result.IsFaulted);
         Assert.True(snapshots.HasBaseline(zone.Id));
+        Assert.Equal([zone.Id], snapshots.Marked);
         Assert.Equal(1, persistence.Pumps);
     }
 
@@ -54,7 +56,7 @@ public sealed class ServerTickPipelineTests
             ingress,
             new ZoneTickRegistry([plan]),
             NoGlobalDomainStep.Instance,
-            new RecordingSnapshotService(),
+            new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
 
@@ -63,6 +65,44 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(1, counter.Executions);
         Assert.Equal(1, counter.SeenCommands);
         Assert.Equal(0, plan.Boundary.Commands.Get<TickProbe>().Length);
+    }
+
+    [Fact]
+    public void Pipeline_ExecutesZonesInAscendingIdentityOrderRegardlessOfRegistration()
+    {
+        var order = new List<string>();
+        var zoneB = TickTestKit.NewZone(TickTestKit.ZoneB);
+        var zoneA = TickTestKit.NewZone(TickTestKit.ZoneA);
+
+        // Registered in a deliberately non-ascending order.
+        var plans = new ZoneTickRegistry(
+        [
+            ZoneTickPlan.Create(zoneB, [SystemDescriptor.FromInstance(new ZoneOrderSystem(order, "b"))]),
+            ZoneTickPlan.Create(zoneA, [SystemDescriptor.FromInstance(new ZoneOrderSystem(order, "a"))]),
+        ]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            plans,
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()));
+
+        pipeline.Execute(Tick.Zero);
+
+        Assert.Equal(["a", "b"], order);
+    }
+
+    [Fact]
+    public void ZoneRegistry_RejectsADuplicateZone()
+    {
+        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var plan = ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
+
+        var error = Assert.Throws<ArgumentException>(() => new ZoneTickRegistry([plan, plan]));
+
+        Assert.Contains("declared more than once", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -82,7 +122,7 @@ public sealed class ServerTickPipelineTests
             new RecordingIngressStep(new List<string>()),
             plans,
             NoGlobalDomainStep.Instance,
-            new RecordingSnapshotService(),
+            new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
 
@@ -104,6 +144,86 @@ public sealed class ServerTickPipelineTests
     }
 
     [Fact]
+    public void Pipeline_AbortDiscardsStagedCommandsEventsAndStructuralChanges()
+    {
+        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(new StagingThenThrowingSystem())]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()));
+
+        // Stage commands the system will not consume, like ingress just filled the buffer.
+        plan.Boundary.Commands.Add(new TickProbe(1));
+
+        var result = pipeline.Execute(Tick.Zero);
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Equal(0, plan.Boundary.Commands.Count);
+        Assert.Equal(0, plan.Boundary.Structural.Count);
+        Assert.Equal(0, plan.Boundary.Events.PendingCount);
+        Assert.Equal(-1, plan.Boundary.Events.Phase);
+        Assert.Equal(0, zone.World.Entities.AliveCount);
+        Assert.False(zone.IsTickOpen);
+    }
+
+    [Fact]
+    public void Pipeline_DoesNotMarkTheBaselineOfAFaultedZone()
+    {
+        var faultedZone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
+        var snapshots = new RecordingBaselineService();
+
+        var plans = new ZoneTickRegistry(
+        [
+            ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new ThrowingSystem())]),
+            ZoneTickPlan.Create(healthyZone, Array.Empty<SystemDescriptor>()),
+        ]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            plans,
+            NoGlobalDomainStep.Instance,
+            snapshots,
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()));
+
+        pipeline.Execute(Tick.Zero);
+
+        Assert.Equal([healthyZone.Id], snapshots.Marked);
+        Assert.True(snapshots.HasBaseline(healthyZone.Id));
+        Assert.False(snapshots.HasBaseline(faultedZone.Id));
+    }
+
+    [Fact]
+    public void Pipeline_BaselineFailureDoesNotAbortTheCompletedTick()
+    {
+        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var snapshots = new RecordingBaselineService { ThrowOnMark = true };
+        var plan = ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            snapshots,
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()));
+
+        var result = pipeline.Execute(Tick.Zero);
+
+        Assert.True(result.BaselineFaulted);
+        Assert.Equal(0, result.ZonesFaulted);
+        Assert.Equal(1, result.ZonesTicked);
+        Assert.Equal(Tick.Zero, zone.Tick);
+        Assert.False(zone.IsTickOpen);
+    }
+
+    [Fact]
     public void Pipeline_DoesNotTickZonesBeforeContentIsReady()
     {
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
@@ -118,8 +238,8 @@ public sealed class ServerTickPipelineTests
             ingress,
             new ZoneTickRegistry([plan]),
             NoGlobalDomainStep.Instance,
-            new RecordingSnapshotService(),
-            new FakeContentReadiness(null),
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()) { IsContentReady = false },
             new RecordingPersistenceStep(new List<string>()));
 
         var result = pipeline.Execute(Tick.Zero);
@@ -131,6 +251,28 @@ public sealed class ServerTickPipelineTests
     }
 
     [Fact]
+    public void Pipeline_DoesNotTickWhenTheLiveRevisionDiffersFromTheSnapshot()
+    {
+        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var counter = new CountingSystem();
+        var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(counter)]);
+        var content = TickTestKit.NewContent();
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(content) { LiveRevision = new ContentRevision(Guid.CreateVersion7()) },
+            new RecordingPersistenceStep(new List<string>()));
+
+        var result = pipeline.Execute(Tick.Zero);
+
+        Assert.Equal(0, result.ZonesTicked);
+        Assert.Equal(0, counter.Executions);
+    }
+
+    [Fact]
     public void Pipeline_GlobalDomainFaultIsReportedWithoutStoppingPersistence()
     {
         var persistence = new RecordingPersistenceStep(new List<string>());
@@ -139,13 +281,32 @@ public sealed class ServerTickPipelineTests
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([TickTestKit.NewPlan()]),
             new ThrowingGlobalDomainStep(),
-            new RecordingSnapshotService(),
+            new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             persistence);
 
         var result = pipeline.Execute(Tick.Zero);
 
         Assert.True(result.GlobalDomainFaulted);
+        Assert.Equal(1, persistence.Pumps);
+    }
+
+    [Fact]
+    public void Pipeline_PropagatesADegradedPersistenceBoundary()
+    {
+        var persistence = new RecordingPersistenceStep(new List<string>()) { Degraded = true };
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([TickTestKit.NewPlan()]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            persistence);
+
+        var result = pipeline.Execute(Tick.Zero);
+
+        Assert.True(result.PersistenceDegraded);
         Assert.Equal(1, persistence.Pumps);
     }
 
@@ -179,7 +340,7 @@ public sealed class ServerTickPipelineTests
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
             NoGlobalDomainStep.Instance,
-            new RecordingSnapshotService(),
+            new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
     }
@@ -192,6 +353,44 @@ public sealed class ServerTickPipelineTests
         IContentReadiness content,
         IPersistenceTickStep persistence) =>
         new(ingress, zones, global, snapshots, content, persistence, ThirtyHertz);
+
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class RecordingSystem : ISystem
+    {
+        private readonly List<string> _order;
+
+        public RecordingSystem(List<string> order) => _order = order;
+
+        public void Execute(in SystemContext context) => _order.Add("zone");
+    }
+
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class ZoneOrderSystem : ISystem
+    {
+        private readonly List<string> _order;
+        private readonly string _name;
+
+        public ZoneOrderSystem(List<string> order, string name)
+        {
+            _order = order;
+            _name = name;
+        }
+
+        public void Execute(in SystemContext context) => _order.Add(_name);
+    }
+
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class StagingThenThrowingSystem : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+            context.Commands?.Add(new TickProbe(2));
+            context.Events?.Emit(new TickProbe(3));
+            context.Structural?.Spawn(new SpawnEntityCommand(TickTestKit.Key(9)));
+
+            throw new InvalidOperationException("The staging test system failed on purpose.");
+        }
+    }
 
     private sealed class RecordingIngressStep : ICommandIngressStep
     {
@@ -207,16 +406,6 @@ public sealed class ServerTickPipelineTests
             OnDrain?.Invoke(tick);
             return new IngressResult(tick, 0, 0, 0, 0, 0);
         }
-    }
-
-    [System(Phase = SystemPhase.Simulation)]
-    private sealed class RecordingSystem : ISystem
-    {
-        private readonly List<string> _order;
-
-        public RecordingSystem(List<string> order) => _order = order;
-
-        public void Execute(in SystemContext context) => _order.Add("zone");
     }
 
     private sealed class RecordingGlobalDomainStep : IGlobalDomainStep
@@ -242,23 +431,63 @@ public sealed class ServerTickPipelineTests
 
         public int Pumps { get; private set; }
 
-        public bool IsDegraded => false;
+        public Tick LastBeginTick { get; private set; } = new(-1);
+
+        public bool Degraded { get; init; }
+
+        public bool IsDegraded => Degraded;
+
+        public void BeginTick(Tick tick)
+        {
+            LastBeginTick = tick;
+            if (tick.Value == 0)
+            {
+                _order.Add("persistence:tick");
+            }
+        }
 
         public PersistencePumpResult Pump(Tick tick)
         {
             _order.Add("persistence");
             Pumps++;
-            return new PersistencePumpResult(0, 0, 0, false);
+            return new PersistencePumpResult(0, 0, 0, Degraded);
         }
+    }
+
+    private sealed class RecordingBaselineService : ISnapshotService
+    {
+        public bool ThrowOnMark { get; init; }
+
+        public List<ZoneId> Marked { get; } = [];
+
+        public bool HasBaseline(ZoneId zone) => Marked.Contains(zone);
+
+        public void MarkBaseline(ZoneId zone)
+        {
+            if (ThrowOnMark)
+            {
+                throw new InvalidOperationException("The baseline seam failed on purpose.");
+            }
+
+            Marked.Add(zone);
+        }
+
+        public ValueTask DrainAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+        public void Release(ZoneId zone) => Marked.Remove(zone);
     }
 
     private sealed class FakeContentReadiness : IContentReadiness
     {
         public FakeContentReadiness(ContentSnapshot? snapshot) => Snapshot = snapshot;
 
-        public bool IsContentReady => Snapshot is not null;
+        public bool IsContentReady { get; init; } = true;
 
-        public ContentRevision ContentRevision => Snapshot?.Revision ?? ContentRevision.Empty;
+        public ContentRevision LiveRevision { get; init; }
+
+        public ContentRevision ContentRevision => LiveRevision.IsEmpty
+            ? Snapshot?.Revision ?? ContentRevision.Empty
+            : LiveRevision;
 
         public ContentSnapshot? Snapshot { get; }
     }
