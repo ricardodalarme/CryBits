@@ -1,0 +1,222 @@
+using CryBits.Client.Runtime.Replication;
+using CryBits.Presentation.Views;
+using CryBits.Protocol.Snapshots;
+
+namespace CryBits.Client.Tests.Replication;
+
+/// <summary>
+/// The snapshot pipeline order: baseline, then alias table, then replica.
+/// </summary>
+public sealed class ReplicaSynchronizerTests
+{
+    [Fact]
+    public void Apply_KeyframeThenDelta_AdvancesBaselineAndAliases()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+
+        SnapshotSyncResult first = sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+
+        Assert.True(first.Applied);
+        Assert.Equal(1, first.Spawned);
+        Assert.Equal(1, world.Count);
+        Assert.Equal(1, sync.AliasCount);
+        Assert.Equal(1u, sync.BaselineSequence);
+
+        SnapshotSyncResult second = sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            spawns: [SnapshotFactory.PlayerSpawn(8, SnapshotFactory.NewKey(0x02), 2, 2)],
+            updates: [SnapshotFactory.Update(7, ReplicaComponentMask.Vitals(10, 1, 100, 40))])));
+
+        Assert.True(second.Applied);
+        Assert.Equal(2u, sync.BaselineSequence);
+        Assert.Equal(2, sync.AliasCount);
+        Assert.Equal(2, world.Count);
+        world.TryGet(SnapshotFactory.NewKey(0x01), out ReplicaEntity? entity);
+        Assert.Equal(new VitalsView(10, 1, 100, 40), entity!.Vitals);
+    }
+
+    [Fact]
+    public void Apply_SupersededSnapshot_DoesNotMutateAliasesOrReplica()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            spawns: [SnapshotFactory.PlayerSpawn(8, SnapshotFactory.NewKey(0x02), 2, 2)])));
+
+        // A retransmit of snapshot 2 also carries a spawn for a fresh alias. It must not bind it.
+        SnapshotSyncResult retransmit = sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            spawns: [SnapshotFactory.PlayerSpawn(9, SnapshotFactory.NewKey(0x03), 3, 3)])));
+
+        Assert.True(retransmit.Superseded);
+        Assert.Null(retransmit.KeyframeRequest);
+        Assert.Equal(2u, world.LastSnapshotSequence);
+        Assert.Equal(2u, sync.BaselineSequence);
+        Assert.Equal(2, sync.AliasCount);
+        Assert.Equal(2, world.Count);
+        Assert.False(world.TryGet(SnapshotFactory.NewKey(0x03), out _));
+    }
+
+    [Fact]
+    public void Apply_DeltaWithoutBaseline_RequestsAKeyframe()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+
+        SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
+            4,
+            baselineSequence: 3,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+
+        Assert.True(result.RequiresKeyframe);
+        Assert.NotNull(result.KeyframeRequest);
+        Assert.Equal(SnapshotFactory.Zone, result.KeyframeRequest.Value.Zone);
+        Assert.Equal(0u, result.KeyframeRequest.Value.LastSnapshotSequence);
+        Assert.Equal(0, world.Count);
+        Assert.Equal(0, sync.AliasCount);
+    }
+
+    [Fact]
+    public void Apply_UpdateForUnboundAlias_DropsSnapshotAndRequestsKeyframe()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+
+        SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            updates: [SnapshotFactory.Update(99, ReplicaComponentMask.Vitals(1, 1, 1, 1))])));
+
+        Assert.True(result.RequiresKeyframe);
+        Assert.NotNull(result.KeyframeRequest);
+        Assert.Equal(1u, result.KeyframeRequest.Value.LastSnapshotSequence);
+        Assert.Equal(1u, world.LastSnapshotSequence);
+        Assert.Equal(1, sync.AliasCount);
+        world.TryGet(SnapshotFactory.NewKey(0x01), out ReplicaEntity? entity);
+        Assert.Equal(new VitalsView(100, 50, 100, 50), entity!.Vitals);
+
+        // The baseline was reset by the violation, so the next delta is refused until a keyframe.
+        SnapshotSyncResult next = sync.Apply(Decode(SnapshotFactory.Encode(3, baselineSequence: 2)));
+        Assert.True(next.RequiresKeyframe);
+    }
+
+    [Fact]
+    public void Apply_DecodeFailure_RequestsAKeyframe()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+
+        SnapshotSyncResult result = sync.Apply(SnapshotFactory.Decode([0xFF, 0xFF, 0xFF]));
+
+        Assert.True(result.RequiresKeyframe);
+        Assert.NotNull(result.KeyframeRequest);
+        Assert.Equal(1, world.Count);
+    }
+
+    [Fact]
+    public void Apply_Keyframe_ReplacesLiveSetAndAliases()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns:
+            [
+                SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1),
+                SnapshotFactory.PlayerSpawn(8, SnapshotFactory.NewKey(0x02), 2, 2),
+            ])));
+
+        SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
+            5,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(30, SnapshotFactory.NewKey(0x03), 3, 3)])));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, sync.AliasCount);
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(SnapshotFactory.NewKey(0x01), out _));
+        Assert.True(world.TryGet(SnapshotFactory.NewKey(0x03), out _));
+    }
+
+    [Fact]
+    public void Apply_StaleKeyframe_DoesNotResetTheReplica()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+        sync.Apply(Decode(SnapshotFactory.Encode(4, baselineSequence: 1)));
+
+        SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(30, SnapshotFactory.NewKey(0x03), 3, 3)])));
+
+        Assert.True(result.Superseded);
+        Assert.Equal(1, sync.AliasCount);
+        Assert.True(world.TryGet(SnapshotFactory.NewKey(0x01), out _));
+    }
+
+    [Fact]
+    public void Apply_DespawnThenSpawn_UpdatesBothIndexes()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+
+        SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            despawns: [SnapshotFactory.Despawn(7)])));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Despawned);
+        Assert.Equal(0, world.Count);
+        Assert.Equal(0, sync.AliasCount);
+    }
+
+    [Fact]
+    public void Reset_ClearsEveryDerivedTable()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+
+        sync.Reset();
+
+        Assert.Equal(0, world.Count);
+        Assert.Equal(0, sync.AliasCount);
+        Assert.Equal(0u, sync.BaselineSequence);
+    }
+
+    private static SnapshotReadResult Decode(byte[] payload) => SnapshotFactory.Decode(payload);
+}

@@ -1,0 +1,343 @@
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Presentation.Views;
+
+namespace CryBits.Client.Tests.Replication;
+
+/// <summary>Replica apply rules: spawn, update, despawn, ordering, and atomicity.</summary>
+public sealed class ReplicaWorldTests
+{
+    private static readonly EntityKey KeyA = SnapshotFactory.NewKey(0xA1);
+    private static readonly EntityKey KeyB = SnapshotFactory.NewKey(0xB2);
+    private static readonly EntityKey KeyC = SnapshotFactory.NewKey(0xC3);
+
+    [Fact]
+    public void Apply_Spawn_IndexesByWireIdAndKey()
+    {
+        var world = new ReplicaWorld();
+
+        ReplicaApplyResult result = world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Spawned);
+        Assert.Equal(1, world.Count);
+        Assert.Equal(1u, world.LastSnapshotSequence);
+        Assert.True(world.TryGet(new WireEntityId(7), out ReplicaEntity? byWire));
+        Assert.True(world.TryGet(KeyA, out ReplicaEntity? byKey));
+        Assert.Same(byWire, byKey);
+        Assert.Equal(new TilePosition(3, 4), byWire.Position.Tile);
+        Assert.Equal(new VitalsView(90, 20, 100, 40), byWire.Vitals);
+        Assert.Equal(1, byWire.PositionHistory.Count);
+    }
+
+    [Fact]
+    public void Apply_Update_ChangesOnlyTheReplicatedComponents()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(
+            2,
+            tick: 101,
+            updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(9, 9), null, null, null))]));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Updated);
+        world.TryGet(KeyA, out ReplicaEntity? entity);
+        Assert.NotNull(entity);
+        Assert.Equal(new TilePosition(9, 9), entity.Position.Tile);
+        Assert.Equal(new VitalsView(90, 20, 100, 40), entity.Vitals);
+        Assert.Equal(2, entity.PositionHistory.Count);
+    }
+
+    [Fact]
+    public void Apply_Despawn_RemovesBothIndexes()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA), Spawn(8, KeyB)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(2, despawns: [new ReplicaDespawn(new WireEntityId(7))]));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Despawned);
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(new WireEntityId(7), out _));
+        Assert.False(world.TryGet(KeyA, out _));
+        Assert.True(world.TryGet(new WireEntityId(8), out _));
+    }
+
+    [Fact]
+    public void Apply_OlderSnapshot_IsSupersededAndMutatesNothing()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(5, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(4, spawns: [Spawn(8, KeyB)]));
+
+        Assert.True(result.Superseded);
+        Assert.Equal(5u, world.LastSnapshotSequence);
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(new WireEntityId(8), out _));
+    }
+
+    [Fact]
+    public void Apply_SameSequence_Twice_IsSuperseded()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(5, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(5, despawns: [new ReplicaDespawn(new WireEntityId(7))]));
+
+        Assert.True(result.Superseded);
+        Assert.Equal(1, world.Count);
+    }
+
+    [Fact]
+    public void Apply_Keyframe_ReplacesTheLiveSetAndResetsTheBaseline()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(3, spawns: [Spawn(7, KeyA), Spawn(8, KeyB)]));
+
+        ReplicaApplyResult result = world.Apply(Keyframe(9, spawns: [Spawn(20, KeyC)]));
+
+        Assert.True(result.Applied);
+        Assert.Equal(9u, world.LastSnapshotSequence);
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(KeyA, out _));
+        Assert.False(world.TryGet(KeyB, out _));
+        Assert.True(world.TryGet(new WireEntityId(20), out ReplicaEntity? entity));
+        Assert.Equal(KeyC, entity!.Key);
+    }
+
+    [Fact]
+    public void Apply_StaleKeyframe_IsSuperseded()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(9, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Keyframe(8, spawns: [Spawn(20, KeyC)]));
+
+        Assert.True(result.Superseded);
+        Assert.True(world.TryGet(KeyA, out _));
+        Assert.False(world.TryGet(KeyC, out _));
+    }
+
+    [Fact]
+    public void Apply_KeyframeWithUpdates_RequiresKeyframeAndMutatesNothing()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(new ReplicaSnapshot(
+            10,
+            5,
+            0,
+            0,
+            keyframe: true,
+            spawns: [],
+            updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(1, 1), null, null, null))],
+            despawns: []));
+
+        Assert.True(result.RequiresKeyframe);
+        Assert.Equal(1u, world.LastSnapshotSequence);
+        Assert.True(world.TryGet(KeyA, out _));
+    }
+
+    [Fact]
+    public void Apply_SpawnWithoutPosition_IsDroppedButTheSnapshotApplies()
+    {
+        var world = new ReplicaWorld();
+
+        ReplicaApplyResult result = world.Apply(Delta(
+            1,
+            spawns: [Spawn(7, KeyA), new ReplicaSpawn(new WireEntityId(8), KeyB, EntityKind.GroundItem, ReplicaComponentSet.Empty)]));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Spawned);
+        Assert.Equal(1, result.DroppedSpawns);
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(new WireEntityId(8), out _));
+    }
+
+    [Fact]
+    public void Apply_UpdateForUnboundAlias_RequiresKeyframeAndDropsTheWholeSnapshot()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(
+            2,
+            updates:
+            [
+                new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(5, 5), null, null, null)),
+                new ReplicaUpdate(new WireEntityId(99), new ReplicaComponentSet(Position(6, 6), null, null, null)),
+            ]));
+
+        Assert.True(result.RequiresKeyframe);
+        Assert.Equal(1u, world.LastSnapshotSequence);
+        world.TryGet(KeyA, out ReplicaEntity? entity);
+        Assert.Equal(new TilePosition(3, 4), entity!.Position.Tile);
+    }
+
+    [Fact]
+    public void Apply_DespawnForUnboundAlias_RequiresKeyframe()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(2, despawns: [new ReplicaDespawn(new WireEntityId(42))]));
+
+        Assert.True(result.RequiresKeyframe);
+        Assert.Equal(1, world.Count);
+    }
+
+    [Fact]
+    public void Apply_SpawnRebindingALiveAlias_RequiresKeyframe()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(2, spawns: [Spawn(7, KeyB)]));
+
+        Assert.True(result.RequiresKeyframe);
+        world.TryGet(new WireEntityId(7), out ReplicaEntity? entity);
+        Assert.Equal(KeyA, entity!.Key);
+    }
+
+    [Fact]
+    public void Apply_SpawnForAKnownKeyUnderANewAlias_ReplacesTheStaleBinding()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+        world.Apply(Delta(2, despawns: [new ReplicaDespawn(new WireEntityId(7))]));
+
+        ReplicaApplyResult result = world.Apply(Delta(3, spawns: [Spawn(21, KeyA)]));
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, world.Count);
+        Assert.False(world.TryGet(new WireEntityId(7), out _));
+        Assert.True(world.TryGet(KeyA, out ReplicaEntity? entity));
+        Assert.Equal(new WireEntityId(21), entity!.WireId);
+    }
+
+    [Fact]
+    public void Apply_AckSequence_NeverMovesBackwards()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, ack: 10, spawns: [Spawn(7, KeyA)]));
+        world.Apply(Delta(2, ack: 12));
+        world.Apply(Delta(3, ack: 11));
+
+        Assert.Equal(12u, world.LastAckedInputSequence);
+    }
+
+    [Fact]
+    public void Apply_RecordsPositionHistoryForInterpolation()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, tick: 10, spawns: [Spawn(7, KeyA)]));
+        world.Apply(Delta(2, tick: 11, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(4, 4), null, null, null))]));
+        world.Apply(Delta(3, tick: 12, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(5, 5), null, null, null))]));
+        world.Apply(Delta(4, tick: 13, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(6, 6), null, null, null))]));
+
+        world.TryGet(KeyA, out ReplicaEntity? entity);
+        Assert.NotNull(entity);
+        Assert.Equal(3, entity.PositionHistory.Count);
+        Assert.Equal(11ul, entity.PositionHistory.Oldest.Tick);
+        Assert.Equal(13ul, entity.PositionHistory.Newest.Tick);
+    }
+
+    [Fact]
+    public void Apply_TwoSnapshotsOnTheSameTick_KeepOneSample()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, tick: 10, spawns: [Spawn(7, KeyA)]));
+        world.Apply(Delta(2, tick: 10, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(4, 4), null, null, null))]));
+
+        world.TryGet(KeyA, out ReplicaEntity? entity);
+        Assert.NotNull(entity);
+        Assert.Equal(1, entity.PositionHistory.Count);
+        Assert.Equal(new TilePosition(4, 4), entity.PositionHistory.Newest.Value.Tile);
+    }
+
+    [Fact]
+    public void Apply_Heartbeat_AdvancesSequenceWithoutRecords()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
+
+        ReplicaApplyResult result = world.Apply(Delta(2, ack: 4));
+
+        Assert.True(result.Applied);
+        Assert.Equal(2u, world.LastSnapshotSequence);
+        Assert.Equal(4u, world.LastAckedInputSequence);
+        Assert.Equal(1, world.Count);
+    }
+
+    [Fact]
+    public void Reset_ClearsEntitiesAndSequences()
+    {
+        var world = new ReplicaWorld();
+        world.Apply(Delta(1, ack: 5, spawns: [Spawn(7, KeyA)]));
+
+        world.Reset();
+
+        Assert.Equal(0, world.Count);
+        Assert.Equal(0u, world.LastSnapshotSequence);
+        Assert.Equal(0u, world.LastAckedInputSequence);
+        Assert.False(world.TryGet(KeyA, out _));
+    }
+
+    private static ReplicaSnapshot Delta(
+        uint sequence,
+        uint ack = 0,
+        ulong tick = 100,
+        ReplicaSpawn[]? spawns = null,
+        ReplicaUpdate[]? updates = null,
+        ReplicaDespawn[]? despawns = null)
+    {
+        return new ReplicaSnapshot(
+            tick,
+            sequence,
+            sequence == 0 ? 0 : sequence - 1,
+            ack,
+            keyframe: false,
+            spawns ?? [],
+            updates ?? [],
+            despawns ?? []);
+    }
+
+    private static ReplicaSnapshot Keyframe(uint sequence, ReplicaSpawn[]? spawns = null)
+    {
+        return new ReplicaSnapshot(
+            100,
+            sequence,
+            0,
+            0,
+            keyframe: true,
+            spawns ?? [],
+            [],
+            []);
+    }
+
+    private static ReplicaSpawn Spawn(uint alias, EntityKey key)
+    {
+        return new ReplicaSpawn(
+            new WireEntityId(alias),
+            key,
+            EntityKind.Player,
+            new ReplicaComponentSet(
+                Position(3, 4),
+                new VitalsView(90, 20, 100, 40),
+                new AppearanceView(AssetId.Empty, 1, 1, 2, 3),
+                null));
+    }
+
+    private static PositionView Position(int tileX, int tileY)
+    {
+        return new PositionView(
+            new TilePosition(tileX, tileY),
+            new WorldPosition((tileX * WorldUnits.PerTile) + 512, (tileY * WorldUnits.PerTile) + 512),
+            Direction.Down);
+    }
+}

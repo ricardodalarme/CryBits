@@ -1,0 +1,34 @@
+namespace CryBits.Presentation.Views;
+
+/// <summary>
+/// The changed presentation components of one entity.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A spawn carries the component set the entity was created with; an update carries only the
+/// components that changed. A <see langword="null"/> member therefore means "not part of this
+/// record", never "reset to a default".
+/// </para>
+/// <para>
+/// The set is produced by decoding the opaque snapshot component bodies. A component id this build
+/// does not understand, or one whose body does not match the expected layout, is dropped while
+/// decoding, so an unknown component silently reduces the set instead of rejecting the snapshot.
+/// This keeps an older client compatible with a newer server.
+/// </para>
+/// </remarks>
+/// <param name="Position">The placement, when it is part of the record.</param>
+/// <param name="Vitals">The health and mana pools, when they are part of the record.</param>
+/// <param name="Appearance">The avatar description, when it is part of the record.</param>
+/// <param name="Inventory">The inventory, when it is part of the record.</param>
+public readonly record struct ReplicaComponentSet(
+    PositionView? Position,
+    VitalsView? Vitals,
+    AppearanceView? Appearance,
+    InventoryView? Inventory)
+{
+    /// <summary>A set with no components.</summary>
+    public static readonly ReplicaComponentSet Empty = new(null, null, null, null);
+
+    /// <summary>Returns whether the set carries at least one known component.</summary>
+    public bool IsEmpty => Position is null && Vitals is null && Appearance is null && Inventory is null;
+}
