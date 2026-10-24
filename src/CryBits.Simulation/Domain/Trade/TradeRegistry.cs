@@ -1058,7 +1058,18 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// The mask holds the reservation state of one participant's thirty slots, so a slot query is one
     /// bit test per active session instead of a scan of the session's offer list.
     /// </remarks>
-    private static ulong SlotMask(int slot) => 1UL << slot;
+    private static ulong SlotMask(int slot)
+    {
+        if ((uint)slot >= 64)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(slot),
+                slot,
+                "A trade reservation mask supports inventory slots 0..63.");
+        }
+
+        return 1UL << slot;
+    }
 
     /// <summary>Determines whether a reservation mask names one slot.</summary>
     private static bool HasReservedSlot(ulong mask, int slot) => (mask & SlotMask(slot)) != 0;
