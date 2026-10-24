@@ -222,14 +222,6 @@
           "Microsoft.Extensions.Logging": "11.0.0-rc.2.26504.105"
         }
       },
-      "Microsoft.Extensions.Options.ConfigurationExtensions": {
-        "type": "Transitive",
-        "resolved": "11.0.0-rc.2.26504.105",
-        "contentHash": "yHCV5jkkq2lVhwQJikZnkX4HalrFtBAkwObyCWO/7XTWt+wQS3r11mi+nkxKXoKpnpbveu7gDnR7G8zNmVgyPw==",
-        "dependencies": {
-          "Microsoft.Extensions.Configuration.Binder": "11.0.0-rc.2.26504.105"
-        }
-      },
       "SFML.System": {
         "type": "Transitive",
         "resolved": "3.0.0",
@@ -418,6 +410,15 @@
           "Microsoft.Extensions.Logging.Debug": "11.0.0-rc.2.26504.105",
           "Microsoft.Extensions.Logging.EventLog": "11.0.0-rc.2.26504.105",
           "Microsoft.Extensions.Logging.EventSource": "11.0.0-rc.2.26504.105"
+        }
+      },
+      "Microsoft.Extensions.Options.ConfigurationExtensions": {
+        "type": "CentralTransitive",
+        "requested": "[11.0.0-rc.2.26504.105, )",
+        "resolved": "11.0.0-rc.2.26504.105",
+        "contentHash": "yHCV5jkkq2lVhwQJikZnkX4HalrFtBAkwObyCWO/7XTWt+wQS3r11mi+nkxKXoKpnpbveu7gDnR7G8zNmVgyPw==",
+        "dependencies": {
+          "Microsoft.Extensions.Configuration.Binder": "11.0.0-rc.2.26504.105"
         }
       },
       "SQLitePCLRaw.bundle_e_sqlite3": {

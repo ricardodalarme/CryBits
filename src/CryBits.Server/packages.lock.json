@@ -1,0 +1,99 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "Konscious.Security.Cryptography.Argon2": {
+        "type": "Direct",
+        "requested": "[1.3.1, )",
+        "resolved": "1.3.1",
+        "contentHash": "T+OAGwzYYXftahpOxO7J4xA5K6urxwGnWQf3M+Jpi+76Azv/0T3M5SuN+h7/QvXuiqNw3ZEZ5QqVLI5ygDAylw==",
+        "dependencies": {
+          "Konscious.Security.Cryptography.Blake2": "1.1.1"
+        }
+      },
+      "Konscious.Security.Cryptography.Blake2": {
+        "type": "Transitive",
+        "resolved": "1.1.1",
+        "contentHash": "odwOyzj/J/lHJZNwFWJGU/LRecBShupAJ2S8TQqZfhUe9niHzu/voBYK5wuVKsvSpzbfupKQYZguVyIk1sgOkQ=="
+      },
+      "crybits.content": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.content.format": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "ZstdSharp.Port": "[0.8.8, )"
+        }
+      },
+      "crybits.content.store": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Content.Format": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.core": {
+        "type": "Project"
+      },
+      "crybits.net": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.persistence": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Protocol.Schema": "[1.0.0, )"
+        }
+      },
+      "crybits.protocol.schema": {
+        "type": "Project"
+      },
+      "crybits.simulation": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )",
+          "CryBits.Simulation.Movement": "[1.0.0, )"
+        }
+      },
+      "crybits.simulation.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.simulation.movement": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )"
+        }
+      },
+      "ZstdSharp.Port": {
+        "type": "CentralTransitive",
+        "requested": "[0.8.8, )",
+        "resolved": "0.8.8",
+        "contentHash": "UIDFkA5DC3en3tOJ3Mof11yBx9kUQLsaeo/oFdvN6Bbkr9E9+VCqfIadHci8cu+I51K2Sl7XYWVl2R/mA75NBQ=="
+      }
+    }
+  }
+}

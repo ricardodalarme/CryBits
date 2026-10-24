@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Server.Composition</RootNamespace>
+    <AssemblyName>CryBits.Server.Composition</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Content.Store/CryBits.Content.Store.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Net/CryBits.Net.csproj" />
+    <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
+    <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
+    <ProjectReference Include="../CryBits.Persistence.EntityFrameworkCore/CryBits.Persistence.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+</Project>

@@ -65,6 +65,9 @@
     <Project Path="src/CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
     <Project Path="src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
+    <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
+    <Project Path="src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
+    <Project Path="src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
@@ -77,5 +80,6 @@
     <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />
     <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Tests/CryBits.Client.Tests.csproj" />
+    <Project Path="tests/CryBits.Server.Tests/CryBits.Server.Tests.csproj" />
   </Folder>
 </Solution>
