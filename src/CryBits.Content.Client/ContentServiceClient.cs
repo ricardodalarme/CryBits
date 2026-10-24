@@ -68,8 +68,8 @@ public sealed class ContentServiceClient : IDisposable
             new GrpcChannelOptions
             {
                 HttpClient = http,
-                MaxReceiveMessageSize = checked((int)ContentBundleFormat.MaxBundleLength),
-                MaxSendMessageSize = checked((int)ContentBundleFormat.MaxBundleLength),
+                MaxReceiveMessageSize = checked((int)(ContentBundleFormat.MaxBundleLength + (1024 * 1024))),
+                MaxSendMessageSize = checked((int)(ContentBundleFormat.MaxBundleLength + (1024 * 1024))),
             });
 
         _workspaces = new Workspaces.WorkspacesClient(_channel);
