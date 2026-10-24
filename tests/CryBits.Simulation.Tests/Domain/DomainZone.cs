@@ -39,7 +39,8 @@ internal sealed class DomainZone
 {
     /// <summary>Initializes the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
-    internal DomainZone(ContentSnapshot content)
+    /// <param name="snapshotSink">The snapshot sink, or <see langword="null"/> for a recording sink.</param>
+    internal DomainZone(ContentSnapshot content, ICharacterSnapshotSink? snapshotSink = null)
     {
         Content = content;
         World = DomainTestKit.NewWorld(content);
@@ -50,6 +51,7 @@ internal sealed class DomainZone
         Party = new PartyRegistry(PartyRules.Default, new RecordingPartyStore());
         JournalPort = new RecordingTradeJournal();
         Trade = new TradeRegistry(TradeRules.Default, JournalPort);
+        Sink = snapshotSink ?? new RecordingSnapshotSink();
 
         ISystem[] systems =
         [
@@ -65,6 +67,7 @@ internal sealed class DomainZone
             new DeathSystem(),
             new PartySystem(Party),
             new TradeSystem(Trade),
+            new CharacterSnapshotSystem(Sink, Party),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -102,6 +105,9 @@ internal sealed class DomainZone
 
     /// <summary>Gets the trade journal the registry writes through.</summary>
     internal RecordingTradeJournal JournalPort { get; }
+
+    /// <summary>Gets the snapshot sink the snapshot system enqueues to.</summary>
+    internal ICharacterSnapshotSink Sink { get; }
 
     /// <summary>Gets the validated scheduler graph.</summary>
     internal SystemGraph Graph { get; }

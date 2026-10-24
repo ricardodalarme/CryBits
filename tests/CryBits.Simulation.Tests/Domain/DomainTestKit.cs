@@ -189,3 +189,13 @@ internal sealed class RecordingTradeJournal : ITradeJournal
         return true;
     }
 }
+
+/// <summary>A snapshot sink that records every enqueued snapshot.</summary>
+internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink
+{
+    /// <summary>Gets the enqueued snapshots, in enqueue order.</summary>
+    internal List<CharacterSnapshot> Snapshots { get; } = [];
+
+    /// <inheritdoc />
+    public void Enqueue(in CharacterSnapshot snapshot) => Snapshots.Add(snapshot);
+}
