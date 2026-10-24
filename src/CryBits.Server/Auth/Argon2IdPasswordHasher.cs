@@ -1,0 +1,237 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Konscious.Security.Cryptography;
+
+namespace CryBits.Server.Auth;
+
+/// <summary>
+/// Argon2id cost parameters.
+/// </summary>
+/// <remarks>
+/// The defaults follow the OWASP recommendation for interactive logins. Stored hashes carry their own
+/// parameters, so raising these values does not invalidate existing passwords: a successful login
+/// rehashes the account in place.
+/// </remarks>
+/// <param name="MemorySizeKb">Memory used by one hash, in kibibytes.</param>
+/// <param name="Iterations">Number of passes.</param>
+/// <param name="Parallelism">Number of lanes.</param>
+/// <param name="HashLength">Derived key length in bytes.</param>
+public readonly record struct Argon2Parameters(
+    int MemorySizeKb = 65_536,
+    int Iterations = 3,
+    int Parallelism = 4,
+    int HashLength = 32)
+{
+    /// <summary>The minimum accepted salt length, in bytes.</summary>
+    public const int MinSaltLength = 16;
+
+    /// <summary>The production defaults.</summary>
+    public static Argon2Parameters Default => new(65_536, 3, 4, 32);
+
+    /// <summary>Validates the parameters before they are used.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">A value is outside the supported range.</exception>
+    public void Validate()
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(MemorySizeKb, 8);
+        ArgumentOutOfRangeException.ThrowIfLessThan(Iterations, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(Parallelism, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(HashLength, 16);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(HashLength, 512);
+    }
+}
+
+/// <summary>
+/// The result of verifying a password hash.
+/// </summary>
+/// <param name="Succeeded">Whether the password matched.</param>
+/// <param name="NeedsRehash">Whether the stored hash uses outdated parameters or scheme.</param>
+public readonly record struct PasswordVerificationResult(bool Succeeded, bool NeedsRehash)
+{
+    /// <summary>A failed verification.</summary>
+    public static PasswordVerificationResult Failed => new(false, false);
+
+    /// <summary>A successful verification with a current hash.</summary>
+    public static PasswordVerificationResult Success => new(true, false);
+
+    /// <summary>A successful verification of an outdated hash.</summary>
+    public static PasswordVerificationResult SuccessNeedsRehash => new(true, true);
+}
+
+/// <summary>
+/// A password hasher used by the authentication boundary.
+/// </summary>
+/// <remarks>
+/// Hashes are self-describing and verified without a lookup of the account's old parameters. A malformed
+/// or unsupported hash always verifies as a failure, never as an exception.
+/// </remarks>
+public interface IPasswordHasher
+{
+    /// <summary>The stable scheme name stored with an account.</summary>
+    string Scheme { get; }
+
+    /// <summary>Hashes a password with the current parameters.</summary>
+    /// <param name="password">The password to hash.</param>
+    /// <returns>A self-describing hash.</returns>
+    string Hash(string password);
+
+    /// <summary>Verifies a password against a stored hash.</summary>
+    /// <param name="encodedHash">The stored self-describing hash.</param>
+    /// <param name="password">The candidate password.</param>
+    /// <returns>The verdict and whether the stored hash should be replaced.</returns>
+    PasswordVerificationResult Verify(string encodedHash, string password);
+}
+
+/// <summary>
+/// Argon2id password hashing with PHC-encoded hashes and rehash-on-login support.
+/// </summary>
+/// <remarks>
+/// The salt is generated with <see cref="RandomNumberGenerator"/> and the comparison is constant-time.
+/// This type is only used at the authentication boundary, never in the simulation.
+/// </remarks>
+public sealed class Argon2IdPasswordHasher : IPasswordHasher
+{
+    /// <summary>The stable scheme name.</summary>
+    public const string SchemeName = "argon2id";
+
+    private const string VersionLabel = "v=19";
+
+    private readonly Argon2Parameters _parameters;
+
+    /// <summary>Creates the hasher.</summary>
+    /// <param name="parameters">The cost parameters, or <see langword="null"/> for the defaults.</param>
+    public Argon2IdPasswordHasher(Argon2Parameters? parameters = null)
+    {
+        _parameters = parameters ?? Argon2Parameters.Default;
+        _parameters.Validate();
+    }
+
+    /// <inheritdoc />
+    public string Scheme => SchemeName;
+
+    /// <inheritdoc />
+    public string Hash(string password)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+
+        var salt = new byte[Argon2Parameters.MinSaltLength];
+        RandomNumberGenerator.Fill(salt);
+        var hash = Derive(password, salt, _parameters);
+        return Encode(_parameters, salt, hash);
+    }
+
+    /// <inheritdoc />
+    public PasswordVerificationResult Verify(string encodedHash, string password)
+    {
+        if (string.IsNullOrWhiteSpace(encodedHash) || string.IsNullOrEmpty(password))
+        {
+            return PasswordVerificationResult.Failed;
+        }
+
+        if (!TryDecode(encodedHash, out var stored, out var salt, out var hash))
+        {
+            return PasswordVerificationResult.Failed;
+        }
+
+        byte[] candidate;
+        try
+        {
+            candidate = Derive(password, salt, stored);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return PasswordVerificationResult.Failed;
+        }
+
+        if (!CryptographicOperations.FixedTimeEquals(candidate, hash))
+        {
+            return PasswordVerificationResult.Failed;
+        }
+
+        var outdated = stored.MemorySizeKb != _parameters.MemorySizeKb
+            || stored.Iterations != _parameters.Iterations
+            || stored.Parallelism != _parameters.Parallelism
+            || stored.HashLength != _parameters.HashLength;
+
+        return outdated
+            ? PasswordVerificationResult.SuccessNeedsRehash
+            : PasswordVerificationResult.Success;
+    }
+
+    private static byte[] Derive(string password, byte[] salt, Argon2Parameters parameters)
+    {
+        parameters.Validate();
+
+        using var argon2 = new Argon2id(Encoding.UTF8.GetBytes(password))
+        {
+            Salt = salt,
+            DegreeOfParallelism = parameters.Parallelism,
+            MemorySize = parameters.MemorySizeKb,
+            Iterations = parameters.Iterations,
+        };
+        return argon2.GetBytes(parameters.HashLength);
+    }
+
+    private static string Encode(Argon2Parameters parameters, byte[] salt, byte[] hash) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"${SchemeName}$v=19$m={parameters.MemorySizeKb},t={parameters.Iterations},p={parameters.Parallelism}${ToBase64(salt)}${ToBase64(hash)}");
+
+    private static bool TryDecode(
+        string encoded,
+        out Argon2Parameters parameters,
+        out byte[] salt,
+        out byte[] hash)
+    {
+        parameters = default;
+        salt = [];
+        hash = [];
+
+        var parts = encoded.Split('$');
+        if (parts.Length != 6 || parts[0].Length != 0 || parts[1] != SchemeName || parts[2] != VersionLabel)
+        {
+            return false;
+        }
+
+        var cost = parts[3].Split(',');
+        if (cost.Length != 3
+            || !TryParseCost(cost[0], "m=", out var memory)
+            || !TryParseCost(cost[1], "t=", out var iterations)
+            || !TryParseCost(cost[2], "p=", out var parallelism))
+        {
+            return false;
+        }
+
+        try
+        {
+            salt = FromBase64(parts[4]);
+            hash = FromBase64(parts[5]);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
+        parameters = new Argon2Parameters(memory, iterations, parallelism, hash.Length);
+        return salt.Length >= Argon2Parameters.MinSaltLength
+            && hash.Length >= 16
+            && memory >= 8
+            && iterations >= 1
+            && parallelism >= 1;
+    }
+
+    private static bool TryParseCost(string value, string prefix, out int parsed)
+    {
+        parsed = 0;
+        return value.StartsWith(prefix, StringComparison.Ordinal)
+            && int.TryParse(value.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out parsed);
+    }
+
+    private static string ToBase64(byte[] value) => Convert.ToBase64String(value).TrimEnd('=');
+
+    private static byte[] FromBase64(string value)
+    {
+        var padding = (4 - (value.Length % 4)) % 4;
+        return Convert.FromBase64String(value.PadRight(value.Length + padding, '='));
+    }
+}

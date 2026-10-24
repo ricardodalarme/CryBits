@@ -1,0 +1,260 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Results;
+using CryBits.Persistence.Models;
+using CryBits.Simulation.Contracts.Components;
+using InventoryState = CryBits.Simulation.Contracts.Components.InventoryState;
+using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Server.Characters;
+
+/// <summary>
+/// The single mapper between a durable character document, a simulation spawn request, and the runtime
+/// snapshot.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Every character read and write crosses this type. No other component field-by-field mapper is allowed:
+/// a duplicate mapper is how a durable field silently stops reaching the simulation.
+/// </para>
+/// <para>
+/// The mapper validates the required state before it produces components. A missing class, name,
+/// placement, vitals, or slot entry is an explicit <see cref="CharacterErrors.MissingState"/> failure,
+/// never a default value or a skipped component.
+/// </para>
+/// </remarks>
+public static class CharacterStateMapper
+{
+    /// <summary>Builds a validated spawn request from a durable record.</summary>
+    /// <param name="record">The record loaded for the session.</param>
+    /// <param name="key">The stable entity key assigned to the spawn.</param>
+    /// <param name="accessLevel">The account access level.</param>
+    /// <returns>The spawn request, or a stable failure when required state is missing.</returns>
+    public static Result<CharacterSpawnRequest> ToSpawn(
+        CharacterRecord? record,
+        EntityKey key,
+        byte accessLevel)
+    {
+        if (record is null)
+        {
+            return Result<CharacterSpawnRequest>.Fail(
+                CharacterErrors.MissingStateError(nameof(CharacterRecord)));
+        }
+
+        if (key.IsEmpty)
+        {
+            return Result<CharacterSpawnRequest>.Fail(
+                CharacterErrors.MissingStateError(nameof(EntityKey)));
+        }
+
+        var validation = Validate(record);
+        if (validation.IsFailure)
+        {
+            return Result<CharacterSpawnRequest>.Fail(validation.Error);
+        }
+
+        var state = record.State;
+        if (!TryBuildComponents(state, accessLevel, out var components, out var error))
+        {
+            return Result<CharacterSpawnRequest>.Fail(error);
+        }
+
+        return Result<CharacterSpawnRequest>.Ok(
+            new CharacterSpawnRequest(record, key, accessLevel, components));
+    }
+
+    /// <summary>Projects a spawn request onto its runtime snapshot.</summary>
+    /// <param name="spawn">The spawn request.</param>
+    /// <returns>The runtime snapshot.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
+    public static CharacterSnapshot ToSnapshot(CharacterSpawnRequest spawn)
+    {
+        ArgumentNullException.ThrowIfNull(spawn);
+        return new CharacterSnapshot(spawn);
+    }
+
+    /// <summary>Returns the durable state behind a spawn request.</summary>
+    /// <param name="spawn">The spawn request.</param>
+    /// <returns>The durable state document.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
+    public static CharacterState ToState(CharacterSpawnRequest spawn)
+    {
+        ArgumentNullException.ThrowIfNull(spawn);
+        return spawn.State;
+    }
+
+    /// <summary>Returns the durable record behind a runtime snapshot.</summary>
+    /// <param name="snapshot">The runtime snapshot.</param>
+    /// <returns>The durable record.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
+    public static CharacterRecord ToRecord(CharacterSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return snapshot.Record;
+    }
+
+    /// <summary>Validates the required state of a durable record.</summary>
+    /// <param name="record">The record to validate.</param>
+    /// <returns>Success, or a missing-state failure naming the first missing field.</returns>
+    public static Result Validate(CharacterRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        if (record.Id == Guid.Empty)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterRecord.Id)));
+        }
+
+        if (record.AccountId == Guid.Empty)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterRecord.AccountId)));
+        }
+
+        if (record.ContentRevision.IsEmpty)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterRecord.ContentRevision)));
+        }
+
+        if (string.IsNullOrWhiteSpace(record.NameDisplay))
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterRecord.NameDisplay)));
+        }
+
+        if (record.StateSchemaVersion != CharacterState.CurrentSchemaVersion)
+        {
+            return Result.Fail(
+                CharacterErrors.MissingStateError(nameof(CharacterRecord.StateSchemaVersion)));
+        }
+
+        return Validate(record.State);
+    }
+
+    /// <summary>Validates the required state of a durable document.</summary>
+    /// <param name="state">The document to validate.</param>
+    /// <returns>Success, or a missing-state failure naming the first missing field.</returns>
+    public static Result Validate(CharacterState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (state.ClassId.IsEmpty)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.ClassId)));
+        }
+
+        if (state.Zone.IsEmpty)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Zone)));
+        }
+
+        if (state.Map.IsEmpty)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Map)));
+        }
+
+        if (string.IsNullOrWhiteSpace(state.DisplayName))
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.DisplayName)));
+        }
+
+        if (state.Level < 1)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Level)));
+        }
+
+        if (state.Vitals.MaxHp <= 0 || state.Vitals.MaxMp < 0)
+        {
+            return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Vitals)));
+        }
+
+        foreach (var slot in state.Inventory)
+        {
+            if (!slot.IsValid)
+            {
+                return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Inventory)));
+            }
+        }
+
+        foreach (var slot in state.Equipment)
+        {
+            if (!slot.IsValid)
+            {
+                return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Equipment)));
+            }
+        }
+
+        foreach (var slot in state.Hotbar)
+        {
+            if (!slot.IsValid)
+            {
+                return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Hotbar)));
+            }
+        }
+
+        return Result.Ok();
+    }
+
+    private static bool TryBuildComponents(
+        CharacterState state,
+        byte accessLevel,
+        out PlayerSpawnComponents components,
+        out Error error)
+    {
+        components = null!;
+        error = default;
+
+        FixedString64 name;
+        try
+        {
+            name = FixedString64.From(state.DisplayName);
+        }
+        catch (ArgumentException)
+        {
+            error = CharacterErrors.MissingStateError(nameof(CharacterState.DisplayName));
+            return false;
+        }
+
+        var inventory = InventoryState.Empty;
+        foreach (var slot in state.Inventory)
+        {
+            inventory = inventory.WithSlot(slot.Slot, new ItemStack(slot.Item, slot.Amount));
+        }
+
+        var equipment = EquipmentState.Empty;
+        foreach (var slot in state.Equipment)
+        {
+            if (!slot.IsEmpty)
+            {
+                equipment = equipment.With(slot.Slot, new ItemStack(slot.Item, 1));
+            }
+        }
+
+        var hotbar = HotbarState.Empty;
+        foreach (var slot in state.Hotbar)
+        {
+            if (!slot.IsEmpty)
+            {
+                hotbar = hotbar.With(slot.Slot, new HotbarSlot(slot.Item, SlotType.Inventory));
+            }
+        }
+
+        components = new PlayerSpawnComponents(
+            new Position(state.Map, state.Tile, state.World, state.Facing),
+            new PlayerProfile(name, state.ClassId, accessLevel),
+            new Movement(state.World, state.Tile, state.Facing, MovementMode.Walk, 0, false),
+            new Progression(
+                state.Experience,
+                state.Level,
+                state.StatPoints,
+                state.AllocatedStats.Strength,
+                state.AllocatedStats.Endurance,
+                state.AllocatedStats.Intelligence,
+                state.AllocatedStats.Agility,
+                state.AllocatedStats.Will),
+            new Vitals(state.Vitals.Hp, state.Vitals.Mp, state.Vitals.MaxHp, state.Vitals.MaxMp),
+            inventory,
+            equipment,
+            hotbar);
+        return true;
+    }
+}

@@ -1,0 +1,180 @@
+using System.Globalization;
+using CryBits.Core.Results;
+using CryBits.Persistence;
+using CryBits.Persistence.Models;
+using CryBits.Server.Persistence;
+
+namespace CryBits.Server.Auth;
+
+/// <summary>
+/// Stable authentication failure codes.
+/// </summary>
+/// <remarks>
+/// Invalid username and invalid password deliberately share one code so a peer cannot enumerate
+/// accounts. A disabled account is reported separately because the client needs a different message.
+/// </remarks>
+public static class AuthenticationErrors
+{
+    /// <summary>The credentials do not identify an active account.</summary>
+    public const string InvalidCredentials = "auth.invalid_credentials";
+
+    /// <summary>The account exists but is not active.</summary>
+    public const string AccountDisabled = "auth.account_disabled";
+
+    /// <summary>The request is malformed.</summary>
+    public const string InvalidRequest = "auth.invalid_request";
+
+    /// <summary>Durable storage failed during authentication.</summary>
+    public const string PersistenceFailed = "auth.persistence_failed";
+
+    /// <summary>Creates an invalid-credentials failure.</summary>
+    public static Error InvalidCredentialsError() =>
+        new(InvalidCredentials, "The username or password is incorrect.");
+
+    /// <summary>Creates a disabled-account failure.</summary>
+    public static Error AccountDisabledError() =>
+        new(AccountDisabled, "The account is disabled.");
+
+    /// <summary>Creates an invalid-request failure.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    public static Error InvalidRequestError(string message) => new(InvalidRequest, message);
+
+    /// <summary>Creates a persistence failure.</summary>
+    /// <param name="error">The persistence failure.</param>
+    public static Error PersistenceFailedError(Error error) =>
+        new(PersistenceFailed, $"Durable storage failed: {error.Code}.");
+}
+
+/// <summary>
+/// The outcome of a successful login.
+/// </summary>
+/// <param name="Account">The authenticated account, with the stored credential metadata.</param>
+/// <param name="Rehashed">Whether the stored hash was upgraded during this login.</param>
+public sealed record AuthenticatedAccount(AccountRecord Account, bool Rehashed);
+
+/// <summary>
+/// The authentication boundary.
+/// </summary>
+/// <remarks>
+/// Verification runs off-tick. A successful login with outdated parameters upgrades the stored hash, so
+/// an operator can raise the Argon2id cost without a bulk migration and without locking anyone out.
+/// </remarks>
+public interface IAuthenticationService
+{
+    /// <summary>Authenticates a username and password.</summary>
+    /// <param name="username">The username as typed by the player.</param>
+    /// <param name="password">The password as typed by the player.</param>
+    /// <param name="cancellationToken">Cancels the database call and hashing.</param>
+    /// <returns>The authenticated account, or a stable failure.</returns>
+    Task<Result<AuthenticatedAccount>> AuthenticateAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// The default Argon2id authentication service.
+/// </summary>
+/// <remarks>
+/// Each attempt opens its own persistence scope and never runs on the simulation tick. A hash upgrade
+/// that loses an optimistic race does not fail the login: the account still authenticated, and the next
+/// login retries the upgrade.
+/// </remarks>
+public sealed class AuthenticationService : IAuthenticationService
+{
+    private readonly IPersistenceStoreFactory _storeFactory;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Creates the service.</summary>
+    /// <param name="storeFactory">The persistence scope factory.</param>
+    /// <param name="passwordHasher">The password hasher implementation.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
+    public AuthenticationService(
+        IPersistenceStoreFactory storeFactory,
+        IPasswordHasher passwordHasher,
+        TimeProvider? timeProvider = null)
+    {
+        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
+        _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<AuthenticatedAccount>> AuthenticateAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        {
+            return Result<AuthenticatedAccount>.Fail(
+                AuthenticationErrors.InvalidRequestError("A username and password are required."));
+        }
+
+        var normalized = username.Trim().ToUpper(CultureInfo.InvariantCulture);
+
+        await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+        var found = await scope.Accounts
+            .FindByNormalizedUsernameAsync(normalized, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (found.IsFailure)
+        {
+            return found.Error.Code == PersistenceErrors.NotFound
+                ? Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError())
+                : Result<AuthenticatedAccount>.Fail(AuthenticationErrors.PersistenceFailedError(found.Error));
+        }
+
+        var account = found.Value;
+        if (!AccountStatusPolicy.IsActive(account.Status))
+        {
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountDisabledError());
+        }
+
+        var verdict = _passwordHasher.Verify(account.PasswordHash, password);
+        if (!verdict.Succeeded)
+        {
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
+        }
+
+        if (!verdict.NeedsRehash)
+        {
+            return Result<AuthenticatedAccount>.Ok(new AuthenticatedAccount(account, false));
+        }
+
+        var upgraded = account with
+        {
+            PasswordHash = _passwordHasher.Hash(password),
+            PasswordScheme = _passwordHasher.Scheme,
+            UpdatedAt = _timeProvider.GetUtcNow(),
+        };
+
+        var stored = await scope.Accounts
+            .UpdateAsync(upgraded, account.Version, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Result<AuthenticatedAccount>.Ok(
+            new AuthenticatedAccount(stored.IsSuccess ? stored.Value : account, stored.IsSuccess));
+    }
+}
+
+/// <summary>
+/// The provider-defined account status policy.
+/// </summary>
+/// <remarks>
+/// Status zero is an active account. Every other provider status (disabled, suspended, banned) refuses
+/// the session before a character can be selected. The numeric values are deployment data, not protocol
+/// codes.
+/// </remarks>
+public static class AccountStatusPolicy
+{
+    /// <summary>The active status value.</summary>
+    public const short Active = 0;
+
+    /// <summary>Returns whether the status permits a login.</summary>
+    /// <param name="status">The provider-defined status.</param>
+    /// <returns><see langword="true"/> only for <see cref="Active"/>.</returns>
+    public static bool IsActive(short status) => status == Active;
+}
