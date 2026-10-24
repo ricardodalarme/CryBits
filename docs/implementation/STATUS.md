@@ -80,7 +80,7 @@
 | W7-B | `MERGED` | W7-A | Delivered in the W7-A lane (session actors + command/frame seams). |
 | W7-C | `MERGED` | W7-B, W6-C | Delivered in the W7-A lane (Argon2id auth + characters). |
 | W7-D | `MERGED` | W7-C | `5b092cba`; fixed tick, ingress, persistence boundary. |
-| W7-E | `REVIEW` | W7-D | 3861 tests; chunk interest + aliases; Oracle in flight. |
+| W7-E | `REVIEW` | W7-D | 3891 tests; retired aliases + unified observer state; final re-review in flight. |
 | W7-F | `BLOCKED` | W7-E, W5-D, W5-H | Replication/keyframes; binds the gameplay decode adapter + reverse aliases (ADR-056). |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
@@ -89,7 +89,7 @@
 | W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
 | W8-B | `MERGED` | W8-A, W5-C | Delivered in the W8-A lane (runtime, cache, session). |
 | W8-C | `MERGED` | W8-B, W3-C | Delivered in the W8-A lane (prediction/reconciliation). |
-| W8-D | `IN_PROGRESS` | W8-A | `feat/w8-d-rendering`; draw lists + backends. |
+| W8-D | `REVIEW` | W8-A | 109 rendering tests; draw lists + MonoGame/Skia; Oracle in flight. |
 | W8-E | `BLOCKED` | W8-D | MonoGame backend. |
 | W8-F | `READY` | W8-B | Audio/input. |
 | W8-G | `BLOCKED` | W8-C, W8-D | Avalonia UI. |
