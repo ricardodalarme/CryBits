@@ -1,0 +1,33 @@
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Simulation.Contracts.Components;
+
+namespace CryBits.Simulation.Domain.Trade;
+
+/// <summary>
+/// The durability record of one committed trade.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The entry carries both resulting inventories instead of an operation list. A journal implementation can
+/// therefore persist the exact post-commit state of both characters without replaying the offer list,
+/// and a recovery path can verify that the entry conserves the items the offers named.
+/// </para>
+/// <para>
+/// The record is immutable and holds no arrays, so it can cross a thread boundary and be queued by a
+/// persistence worker without a copy of a mutable buffer.
+/// </para>
+/// </remarks>
+/// <param name="Trade">The trade identity.</param>
+/// <param name="Tick">The tick at which the trade committed.</param>
+/// <param name="ParticipantA">The durable identity of the first participant.</param>
+/// <param name="ParticipantB">The durable identity of the second participant.</param>
+/// <param name="InventoryA">The first participant's inventory after the transfer.</param>
+/// <param name="InventoryB">The second participant's inventory after the transfer.</param>
+public readonly record struct TradeJournalEntry(
+    TradeId Trade,
+    Tick Tick,
+    EntityKey ParticipantA,
+    EntityKey ParticipantB,
+    InventoryState InventoryA,
+    InventoryState InventoryB);

@@ -1,0 +1,254 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Tests.Systems.Inventory;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Tests.Domain.Trade;
+
+/// <summary>
+/// Covers the trade domain through the real scheduler graph: reservations block the inventory domain,
+/// a both-confirmed commit emits exactly one fact after both inventories moved, a journal failure is not a
+/// commit, and a lifecycle change cancels the session.
+/// </summary>
+public sealed class TradeSystemTests
+{
+    /// <summary>A reserved slot cannot be dropped, sold, equipped, or consumed.</summary>
+    [Fact]
+    public void Reserved_slots_block_drop_sell_equip_and_use()
+    {
+        var content = DomainTestKit.Content();
+        var zone = new DomainZone(content);
+        var inventory = DomainTestKit.Inventory(
+            (InventoryTestKit.Sword, 1),
+            (InventoryTestKit.Elixir, 3),
+            (InventoryTestKit.Rock, 5));
+        var actor = zone.AddPlayer(1, inventory);
+        var partner = zone.AddPlayer(2);
+        Reserve(zone, actor, partner, slot: 0, amount: 1, inventory);
+
+        zone.AddCommand(new DropItemCommand(actor, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
+        Assert.Equal(1, zone.World.Read<InventoryState>(actor).GetSlot(0).Amount);
+
+        // Selling the reserved stack is rejected, and the item stays in the inventory.
+        using (var write = zone.World.Write<ShopSession>(actor))
+        {
+            write.Value = new ShopSession(InventoryTestKit.Market, Open: true);
+        }
+
+        zone.AddCommand(new ShopSellCommand(actor, 2, InventoryTestKit.Market, InventoryTestKit.Sword, 1));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
+        Assert.Equal(1, zone.World.Read<InventoryState>(actor).GetSlot(0).Amount);
+
+        zone.AddCommand(new EquipCommand(actor, 3, 0));
+        zone.RunPhase(SystemPhase.Simulation, 3);
+
+        Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
+        Assert.Equal(1, zone.World.Read<InventoryState>(actor).GetSlot(0).Amount);
+        Assert.True(zone.World.Read<EquipmentState>(actor).Get(EquipmentSlot.Weapon).IsEmpty);
+
+        ReserveSlot(zone, actor, partner, slot: 1, amount: 1);
+        zone.AddCommand(new UseItemCommand(actor, 4, 1));
+        zone.RunPhase(SystemPhase.Simulation, 4);
+
+        Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
+        Assert.Equal(3, zone.World.Read<InventoryState>(actor).GetSlot(1).Amount);
+    }
+
+    /// <summary>A both-confirmed trade moves both stacks and emits one commit fact.</summary>
+    [Fact]
+    public void Both_confirmed_commit_moves_both_stacks_and_emits_one_fact()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2, inventoryB);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
+        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
+        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        // One confirmation is not enough.
+        Assert.Equal(TradeState.Offering, SessionState(zone, a));
+        Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
+        Assert.Equal(10, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
+
+        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        var committed = zone.Events<TradeCommittedEvent>().ToArray();
+        Assert.Single(committed);
+        Assert.Equal(a, committed[0].A);
+        Assert.Equal(b, committed[0].B);
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+
+        // The inventories are already written when the fact is readable.
+        Assert.Equal(InventoryTestKit.Sword, zone.World.Read<InventoryState>(a).GetSlot(0).Item);
+        Assert.Equal(10, zone.World.Read<InventoryState>(b).GetSlot(0).Amount);
+        Assert.Equal(TradeState.Committed, SessionState(zone, a));
+        Assert.False(zone.Trade.IsSlotReserved(zone.World.Entities.Key(a), 0));
+        Assert.Single(zone.JournalPort.Entries);
+    }
+
+    /// <summary>A journal rejection is reported to the confirming client and moves nothing.</summary>
+    [Fact]
+    public void Journal_failure_is_reported_and_leaves_both_inventories_untouched()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        zone.JournalPort.Accept = false;
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2, inventoryB);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
+        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
+        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
+        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(
+            CommandRejectionReason.InvalidState,
+            SingleRejection(zone));
+        Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
+        Assert.Equal(10, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
+        Assert.Equal(InventoryTestKit.Sword, zone.World.Read<InventoryState>(b).GetSlot(0).Item);
+        Assert.Equal(TradeState.Cancelled, SessionState(zone, a));
+        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var session));
+        Assert.Equal(TradeFailure.JournalRejected, session.Failure);
+        Assert.Empty(zone.JournalPort.Entries);
+    }
+
+    /// <summary>A death cancels the session and releases the reservations before any commit.</summary>
+    [Fact]
+    public void Death_cancels_the_session_and_releases_reservations()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2);
+        Reserve(zone, a, b, slot: 0, amount: 10, inventoryA);
+
+        Assert.True(zone.Trade.IsSlotReserved(zone.World.Entities.Key(a), 0));
+
+        using (var write = zone.World.Write<VitalsComponent>(a))
+        {
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var session));
+        Assert.Equal(TradeState.Cancelled, session.State);
+        Assert.Equal(TradeCancelReason.Disconnect, session.CancelReason);
+        Assert.False(zone.Trade.IsSlotReserved(zone.World.Entities.Key(a), 0));
+        Assert.Equal(10, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
+    }
+
+    /// <summary>A participant already trading cannot open a second trade.</summary>
+    [Fact]
+    public void A_second_trade_invite_is_rejected()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var a = zone.AddPlayer(1);
+        var b = zone.AddPlayer(2);
+        var c = zone.AddPlayer(3);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        Assert.Equal(TradeState.Inviting, SessionState(zone, a));
+
+        zone.AddCommand(new TradeInviteCommand(a, 2, c));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        Assert.Equal(CommandRejectionReason.InvalidState, SingleRejection(zone));
+        Assert.Equal(TradeState.Inviting, SessionState(zone, a));
+        Assert.False(zone.Trade.TryGetSession(zone.World.Entities.Key(c), out _));
+    }
+
+    /// <summary>The ground-item system and the trade system share the inventory writer with a declared order.</summary>
+    [Fact]
+    public void The_plan_orders_the_shared_inventory_writer_before_the_trade_system()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+
+        var groundItems = IndexOf(zone, typeof(GroundItemSystem));
+        var trade = IndexOf(zone, typeof(TradeSystem));
+
+        Assert.True(groundItems < trade);
+        Assert.Equal(SystemPhase.GlobalDomain, zone.Graph.Systems[groundItems].Phase);
+        Assert.Equal(SystemPhase.GlobalDomain, zone.Graph.Systems[trade].Phase);
+        Assert.Empty(zone.Graph.ReadWriteHazards);
+    }
+
+    /// <summary>Reserves one slot of the actor's inventory through a real session.</summary>
+    private static void Reserve(
+        DomainZone zone,
+        EntityHandle actor,
+        EntityHandle partner,
+        int slot,
+        int amount,
+        in InventoryState inventory)
+    {
+        var actorKey = zone.World.Entities.Key(actor);
+        var partnerKey = zone.World.Entities.Key(partner);
+
+        Assert.True(zone.Trade.TryInvite(DomainTestKit.At(0), actorKey, actor, partnerKey, partner, out _));
+        Assert.True(zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure));
+        Assert.Equal(TradeFailure.None, failure);
+    }
+
+    /// <summary>Reserves one more slot on the session the actor already has.</summary>
+    private static void ReserveSlot(DomainZone zone, EntityHandle actor, EntityHandle partner, int slot, int amount)
+    {
+        var actorKey = zone.World.Entities.Key(actor);
+        var partnerKey = zone.World.Entities.Key(partner);
+        var inventory = zone.World.Read<InventoryState>(actor);
+
+        Assert.True(zone.Trade.TryOffer(DomainTestKit.At(0), actorKey, partnerKey, inventory, slot, amount, out var failure));
+        Assert.Equal(TradeFailure.None, failure);
+    }
+
+    /// <summary>Reads the state of the session the handle participates in.</summary>
+    private static TradeState SessionState(DomainZone zone, EntityHandle handle)
+    {
+        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(handle), out var session));
+        return session.State;
+    }
+
+    /// <summary>Reads the single rejection the last phase emitted.</summary>
+    private static CommandRejectionReason SingleRejection(DomainZone zone)
+    {
+        var rejections = zone.Events<CommandRejectedEvent>().ToArray();
+        Assert.Single(rejections);
+        return rejections[0].Reason;
+    }
+
+    /// <summary>Finds a system type in the flat plan order.</summary>
+    private static int IndexOf(DomainZone zone, Type type)
+    {
+        for (var index = 0; index < zone.Graph.Systems.Count; index++)
+        {
+            if (zone.Graph.Systems[index].SystemType == type)
+            {
+                return index;
+            }
+        }
+
+        throw new InvalidOperationException($"The system {type.Name} is not part of the plan.");
+    }
+}

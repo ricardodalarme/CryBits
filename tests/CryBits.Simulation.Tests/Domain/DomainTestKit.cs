@@ -6,6 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Steps;
@@ -61,6 +62,18 @@ internal static class DomainTestKit
     {
         var recording = store ?? new RecordingPartyStore();
         return (new PartyRegistry(rules ?? PartyRules.Default, recording), recording);
+    }
+
+    /// <summary>Creates a trade registry with a recording journal.</summary>
+    /// <param name="rules">The trade rules, or <see langword="null"/> for the defaults.</param>
+    /// <param name="journal">The recording journal, or <see langword="null"/> for a new one.</param>
+    /// <returns>The registry and its journal.</returns>
+    internal static (TradeRegistry Registry, RecordingTradeJournal Journal) NewTradeRegistry(
+        TradeRules? rules = null,
+        RecordingTradeJournal? journal = null)
+    {
+        var recording = journal ?? new RecordingTradeJournal();
+        return (new TradeRegistry(rules ?? TradeRules.Default, recording), recording);
     }
 
     /// <summary>Creates one empty world with every published component registered.</summary>
@@ -148,4 +161,31 @@ internal sealed class RecordingPartyStore : IPartyStore
 
     /// <inheritdoc />
     public void Queue(in PartyMembershipWrite write) => Writes.Add(write);
+}
+
+/// <summary>A trade journal that records entries and can reject them on demand.</summary>
+internal sealed class RecordingTradeJournal : ITradeJournal
+{
+    /// <summary>Gets or sets a value indicating whether the journal accepts a record.</summary>
+    internal bool Accept { get; set; } = true;
+
+    /// <summary>Gets the entries the journal accepted or rejected, in attempt order.</summary>
+    internal List<TradeJournalEntry> Entries { get; } = [];
+
+    /// <summary>Gets the number of record attempts.</summary>
+    internal int Attempts { get; private set; }
+
+    /// <inheritdoc />
+    public bool TryRecord(in TradeJournalEntry entry)
+    {
+        Attempts++;
+
+        if (!Accept)
+        {
+            return false;
+        }
+
+        Entries.Add(entry);
+        return true;
+    }
 }

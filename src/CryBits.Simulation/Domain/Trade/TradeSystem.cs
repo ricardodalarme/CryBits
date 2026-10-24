@@ -1,0 +1,365 @@
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.GroundItems;
+using TradeVitals = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Domain.Trade;
+
+/// <summary>
+/// The global-domain system that applies trade commands, commits both-confirmed sessions, and cancels the
+/// sessions that a lifecycle change invalidated.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The system runs in <see cref="SystemPhase.GlobalDomain"/> after the ground-item system. Both write
+/// <see cref="InventoryState"/>, and the declared ordering is what keeps a pickup or a drop from moving a
+/// stack in the same tick a trade commit moves it. Every other inventory writer (inventory, equipment,
+/// hotbar, shops) runs in the <see cref="SystemPhase.Simulation"/> phase, so no further ordering is needed
+/// and the graph has no write/write ambiguity.
+/// </para>
+/// <para>
+/// An offer reserves its slot in <see cref="TradeRegistry"/> at offer time. The composition root must pass
+/// that same registry as the <see cref="CryBits.Simulation.Systems.Inventory.IInventoryReservationQuery"/>
+/// of the inventory, equipment, hotbar, shop, and ground-item systems; a mixed set would let one of them
+/// spend a slot the trade already reserved.
+/// </para>
+/// <para>
+/// The commit happens in the tick that records the second confirmation, in the command's own order. Both
+/// inventories are written from one validated plan, then the <see cref="TradeCommittedEvent"/> is emitted,
+/// so no consumer observes a committed trade with a half-applied inventory. A rejected commit is reported
+/// against the confirming command with a stable <see cref="CommandRejectionReason"/>.
+/// </para>
+/// <para>
+/// A session is ephemeral. The system cancels a session whose participant died, vanished from the world,
+/// or started a zone handoff; the coordinator calls
+/// <see cref="TradeRegistry.CancelFor"/> on disconnect and on restart. Cancelling releases every
+/// reservation and leaves both inventories untouched.
+/// </para>
+/// </remarks>
+[System(
+    Phase = SystemPhase.GlobalDomain,
+    Reads = [
+        typeof(InventoryState),
+        typeof(PlayerProfile),
+        typeof(Position),
+        typeof(TradeVitals),
+        typeof(ZoneTransfer),
+    ],
+    Writes = [typeof(InventoryState)],
+    After = [typeof(GroundItemSystem)],
+    Cadence = 1)]
+public sealed class TradeSystem : ISystem
+{
+    private readonly TradeRegistry _registry;
+
+    /// <summary>Initializes the trade system.</summary>
+    /// <param name="registry">
+    /// The world coordinator's trade registry. The composition root must also use it as the inventory
+    /// reservation query of every inventory-mutating system.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="registry"/> is <see langword="null"/>.</exception>
+    public TradeSystem(TradeRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        _registry = registry;
+    }
+
+    /// <summary>Gets the registry this system drives.</summary>
+    public TradeRegistry Registry => _registry;
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var tick = context.Tick.Tick;
+        _registry.Advance(tick);
+        CancelInvalidSessions(context, tick);
+
+        var commands = context.Commands;
+        if (commands is null)
+        {
+            return;
+        }
+
+        var invites = commands.Get<TradeInviteCommand>();
+        for (var index = 0; index < invites.Length; index++)
+        {
+            Invite(context, invites[index], tick);
+        }
+
+        var offers = commands.Get<TradeOfferCommand>();
+        for (var index = 0; index < offers.Length; index++)
+        {
+            Offer(context, offers[index], tick);
+        }
+
+        var cancels = commands.Get<TradeCancelCommand>();
+        for (var index = 0; index < cancels.Length; index++)
+        {
+            Cancel(context, cancels[index], tick);
+        }
+
+        // Confirmations are applied last so a same-tick offer is part of the version the both-confirmed
+        // commit validates. Cross-type order is fixed here, not inherited from declaration order in the
+        // buffer.
+        var confirms = commands.Get<TradeConfirmCommand>();
+        for (var index = 0; index < confirms.Length; index++)
+        {
+            Confirm(context, confirms[index], tick);
+        }
+    }
+
+    /// <summary>Applies one invite request.</summary>
+    private void Invite(in SystemContext context, in TradeInviteCommand command, Tick tick)
+    {
+        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason, tick);
+            return;
+        }
+
+        if (!_registry.TryInvite(
+                tick,
+                actorKey,
+                command.Actor,
+                targetKey,
+                command.Target,
+                out var failure))
+        {
+            Reject(context, command.Actor, command.Sequence, Map(failure), tick);
+        }
+    }
+
+    /// <summary>Applies one offer request against the actor's current inventory.</summary>
+    private void Offer(in SystemContext context, in TradeOfferCommand command, Tick tick)
+    {
+        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason, tick);
+            return;
+        }
+
+        if (!context.World.Has<InventoryState>(command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState, tick);
+            return;
+        }
+
+        var inventory = context.World.Read<InventoryState>(command.Actor);
+
+        if (!_registry.TryOffer(
+                tick,
+                actorKey,
+                targetKey,
+                inventory,
+                command.InventorySlot,
+                command.Amount,
+                out var failure))
+        {
+            Reject(context, command.Actor, command.Sequence, Map(failure), tick);
+        }
+    }
+
+    /// <summary>Applies one confirmation and commits when both sides confirmed the same version.</summary>
+    private void Confirm(in SystemContext context, in TradeConfirmCommand command, Tick tick)
+    {
+        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason, tick);
+            return;
+        }
+
+        if (!_registry.TryConfirm(tick, actorKey, targetKey, out var failure))
+        {
+            Reject(context, command.Actor, command.Sequence, Map(failure), tick);
+            return;
+        }
+
+        if (!_registry.TryGetSession(actorKey, out var session) || session.State != TradeState.Confirmed)
+        {
+            return;
+        }
+
+        Commit(context, session, command.Actor, command.Sequence, tick);
+    }
+
+    /// <summary>Applies one cancellation request.</summary>
+    private void Cancel(in SystemContext context, in TradeCancelCommand command, Tick tick)
+    {
+        if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
+            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason, tick);
+            return;
+        }
+
+        if (!_registry.TryCancel(tick, actorKey, targetKey, out var failure))
+        {
+            Reject(context, command.Actor, command.Sequence, Map(failure), tick);
+        }
+    }
+
+    /// <summary>Commits one both-confirmed session and applies its plan.</summary>
+    private void Commit(
+        in SystemContext context,
+        in TradeSessionView session,
+        EntityHandle confirmingActor,
+        uint sequence,
+        Tick tick)
+    {
+        var world = context.World;
+
+        if (!world.Entities.IsAlive(session.HandleA)
+            || !world.Entities.IsAlive(session.HandleB)
+            || !world.Has<InventoryState>(session.HandleA)
+            || !world.Has<InventoryState>(session.HandleB))
+        {
+            _registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect);
+            Reject(context, confirmingActor, sequence, CommandRejectionReason.UnknownTarget, tick);
+            return;
+        }
+
+        var inventoryA = world.Read<InventoryState>(session.HandleA);
+        var inventoryB = world.Read<InventoryState>(session.HandleB);
+
+        if (!_registry.TryCommit(
+                context.Content,
+                tick,
+                session.Id,
+                inventoryA,
+                inventoryB,
+                out var plan,
+                out var failure))
+        {
+            Reject(context, confirmingActor, sequence, Map(failure), tick);
+            return;
+        }
+
+        if (!plan.InventoryA.Equals(inventoryA))
+        {
+            using var write = world.Write<InventoryState>(session.HandleA);
+            write.Value = plan.InventoryA;
+        }
+
+        if (!plan.InventoryB.Equals(inventoryB))
+        {
+            using var write = world.Write<InventoryState>(session.HandleB);
+            write.Value = plan.InventoryB;
+        }
+
+        context.Events?.Emit(plan.Event);
+    }
+
+    /// <summary>Cancels the sessions a death, a despawn, or a zone handoff invalidated.</summary>
+    private void CancelInvalidSessions(in SystemContext context, Tick tick)
+    {
+        _ = tick;
+
+        Span<TradeSessionView> sessions = stackalloc TradeSessionView[TradeRegistry.SessionCapacity];
+        var count = _registry.CollectSessions(sessions);
+
+        for (var index = 0; index < count; index++)
+        {
+            var session = sessions[index];
+
+            if (session.State is TradeState.Committed or TradeState.Cancelled)
+            {
+                continue;
+            }
+
+            if (IsInvalid(context.World, session.HandleA))
+            {
+                _registry.CancelFor(session.ParticipantA, TradeCancelReason.Disconnect);
+                continue;
+            }
+
+            if (IsInvalid(context.World, session.HandleB))
+            {
+                _registry.CancelFor(session.ParticipantB, TradeCancelReason.Disconnect);
+            }
+        }
+    }
+
+    /// <summary>Determines whether a participant can no longer complete a trade.</summary>
+    private static bool IsInvalid(World world, EntityHandle handle)
+    {
+        if (!world.Entities.IsAlive(handle))
+        {
+            return true;
+        }
+
+        if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
+        {
+            return true;
+        }
+
+        return world.Has<TradeVitals>(handle) && world.Read<TradeVitals>(handle).IsDead;
+    }
+
+    /// <summary>Resolves a command handle into the durable identity of an eligible player.</summary>
+    private static bool TryResolvePlayer(
+        in SystemContext context,
+        EntityHandle handle,
+        out EntityKey key,
+        out CommandRejectionReason reason)
+    {
+        key = EntityKey.Empty;
+        reason = CommandRejectionReason.UnknownTarget;
+
+        var world = context.World;
+        if (!world.Entities.IsAlive(handle))
+        {
+            return false;
+        }
+
+        if (!world.Has<PlayerProfile>(handle) || !world.Has<Position>(handle) || !world.Has<InventoryState>(handle))
+        {
+            reason = CommandRejectionReason.InvalidState;
+            return false;
+        }
+
+        if (world.Has<TradeVitals>(handle) && world.Read<TradeVitals>(handle).IsDead)
+        {
+            reason = CommandRejectionReason.InvalidState;
+            return false;
+        }
+
+        if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
+        {
+            reason = CommandRejectionReason.InvalidState;
+            return false;
+        }
+
+        key = world.Entities.Key(handle);
+        reason = CommandRejectionReason.InvalidState;
+        return !key.IsEmpty;
+    }
+
+    /// <summary>Maps a domain failure onto the stable rejection reason a client sees.</summary>
+    private static CommandRejectionReason Map(TradeFailure failure) =>
+        failure switch
+        {
+            TradeFailure.InvalidTarget => CommandRejectionReason.UnknownTarget,
+            TradeFailure.SlotOutOfRange or TradeFailure.InvalidAmount => CommandRejectionReason.OutOfRange,
+            TradeFailure.SlotAlreadyOffered => CommandRejectionReason.ReservationConflict,
+            TradeFailure.InventoryFull => CommandRejectionReason.InventoryFull,
+            TradeFailure.OfferChanged or TradeFailure.EmptySlot => CommandRejectionReason.InvalidState,
+            _ => CommandRejectionReason.InvalidState,
+        };
+
+    /// <summary>Emits the structured rejection fact of a command.</summary>
+    private static void Reject(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason,
+        Tick tick) =>
+        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, tick));
+}
