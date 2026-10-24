@@ -103,7 +103,7 @@
 | W9-F | `BLOCKED` | W9-E, W2-H | Publish UI. |
 | W9-G | `BLOCKED` | W9-F | Editor verification. |
 | W10-A | `MERGED` | W1-A | `5ba2372d`; project DAG, forbidden deps, solution membership. |
-| W10-B | `READY` | W4-L | Cross-OS determinism corpus (harness). |
+| W10-B | `IN_PROGRESS` | W4-L | `feat/w10-b-determinism-ci`; corpus + cross-OS CI. |
 | W10-C | `BLOCKED` | W5-G, W7-J | Fault injection. |
 | W10-D | `BLOCKED` | W4-L, W7-F | Benchmarks. |
 | W10-E | `BLOCKED` | W7-J, W8-I, W9-G | Parity matrix. |
