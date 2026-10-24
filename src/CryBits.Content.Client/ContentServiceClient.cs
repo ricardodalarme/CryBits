@@ -193,29 +193,29 @@ public sealed class ContentServiceClient : IDisposable
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        using var call = _assets.Upload(CallOptions(ct));
-        await call.RequestStream.WriteAsync(
-            new UploadAssetRequest
-            {
-                Header = new UploadAssetHeader { Hash = hash.ToHex(), Length = content.CanSeek ? content.Length : 0 },
-            }).ConfigureAwait(false);
-
-        var buffer = new byte[UploadChunkSize];
-        while (true)
-        {
-            var read = await content.ReadAsync(buffer, ct).ConfigureAwait(false);
-            if (read == 0)
-            {
-                break;
-            }
-
-            await call.RequestStream.WriteAsync(
-                new UploadAssetRequest { Chunk = ByteString.CopyFrom(buffer, 0, read) }).ConfigureAwait(false);
-        }
-
-        await call.RequestStream.CompleteAsync().ConfigureAwait(false);
         try
         {
+            using var call = _assets.Upload(CallOptions(ct));
+            await call.RequestStream.WriteAsync(
+                new UploadAssetRequest
+                {
+                    Header = new UploadAssetHeader { Hash = hash.ToHex(), Length = content.CanSeek ? content.Length : 0 },
+                }).ConfigureAwait(false);
+
+            var buffer = new byte[UploadChunkSize];
+            while (true)
+            {
+                var read = await content.ReadAsync(buffer, ct).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                await call.RequestStream.WriteAsync(
+                    new UploadAssetRequest { Chunk = ByteString.CopyFrom(buffer, 0, read) }).ConfigureAwait(false);
+            }
+
+            await call.RequestStream.CompleteAsync().ConfigureAwait(false);
             return await call.ResponseAsync.ConfigureAwait(false);
         }
         catch (RpcException exception)
