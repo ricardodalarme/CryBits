@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.Rendering.Tests</RootNamespace>
+    <AssemblyName>CryBits.Rendering.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../../src/CryBits.Presentation/CryBits.Presentation.csproj" />
+    <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
+    <ProjectReference Include="../../src/CryBits.Rendering.MonoGame/CryBits.Rendering.MonoGame.csproj" />
+    <ProjectReference Include="../../src/CryBits.Rendering.Skia/CryBits.Rendering.Skia.csproj" />
+  </ItemGroup>
+</Project>

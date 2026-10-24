@@ -41,6 +41,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Client">
+    <PackageVersion Include="MonoGame.Framework.DesktopGL" Version="3.8.6" />
     <PackageVersion Include="Iguina" Version="1.1.8" />
     <PackageVersion Include="Iguina.Drivers.Sfml" Version="1.0.0" />
     <PackageVersion Include="SFML.Audio" Version="3.0.0" />
