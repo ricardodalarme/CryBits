@@ -1,0 +1,329 @@
+using System.Buffers;
+using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Net.Abstractions;
+using CryBits.Protocol.Commands;
+using CryBits.Protocol.Errors;
+using CryBits.Protocol.Framing;
+using CryBits.Protocol.Messages;
+using CryBits.Server.Replication;
+using CryBits.Server.Sessions;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Contracts.Components;
+using ChatMessageFact = CryBits.Simulation.Contracts.Events.ChatMessageEvent;
+using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
+using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;
+using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
+using WirePartyChangeKind = CryBits.Protocol.Messages.WirePartyChangeKind;
+
+#pragma warning disable xUnit1051 // Every send in these tests is synchronous and in-memory; there is no cancellation to observe.
+
+namespace CryBits.Server.Tests.Replication;
+
+/// <summary>
+/// Covers the server half of ADR-056: typed W3-B events become generated payloads framed by
+/// <see cref="ISessionFrames"/>, which owns the only per-channel sequence counter.
+/// </summary>
+public sealed class GameplayEventEmissionTests
+{
+    [Fact]
+    public async Task ChatIsFramedOnControlWithItsGeneratedId()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+
+        var fact = new ChatMessageFact(
+            harness.LocalPlayer,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+            FixedString256.From("hello"),
+            new Tick(12));
+
+        Assert.True(await emitter.EmitAsync(fact));
+
+        RecordingFrames.Frame frame = Assert.Single(frames.Sent);
+        Assert.Equal(MessageIds.ChatMessage, frame.MessageId);
+        Assert.Equal(MessageChannel.Control, frame.Channel);
+
+        Assert.True(MessageRegistry.TryRead(MessageIds.ChatMessage, frame.Payload, out object? decoded));
+        var chat = Assert.IsType<ChatMessage>(decoded);
+        Assert.Equal(harness.AliasOf(harness.LocalPlayer).Value, chat.Sender);
+        Assert.Equal(WireChatChannel.Local, chat.Channel);
+        Assert.Equal("hello", chat.Message);
+        Assert.Equal(12ul, chat.Tick);
+    }
+
+    [Fact]
+    public async Task EveryFactMapsOntoItsDeclaredGeneratedId()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        EntityHandle groundItem = ReplicationTestKit.NewGroundItem(harness.Zone, 12, 10);
+        harness.Sync();
+
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        Tick tick = new(5);
+
+        Assert.True(await emitter.EmitAsync(new DamageDealtEvent(harness.LocalPlayer, npc, 7, true, tick)));
+        Assert.True(await emitter.EmitAsync(new EntityDiedEvent(npc, harness.LocalPlayer, tick)));
+        Assert.True(await emitter.EmitAsync(new EntityRespawnedEvent(npc, new CryBits.Core.Math.TilePosition(2, 3), tick)));
+        Assert.True(await emitter.EmitAsync(new ExperienceAwardedEvent(harness.LocalPlayer, 40, tick)));
+        Assert.True(await emitter.EmitAsync(new LevelUpEvent(harness.LocalPlayer, 4, tick)));
+        Assert.True(await emitter.EmitAsync(new CommandRejectedEvent(
+            harness.LocalPlayer,
+            9,
+            CommandRejectionReason.OutOfRange,
+            tick)));
+        Assert.True(await emitter.EmitAsync(new ItemUsedEvent(harness.LocalPlayer, 1, tick)));
+        Assert.True(await emitter.EmitAsync(new ItemEquippedEvent(harness.LocalPlayer, EquipmentSlot.Helmet, tick)));
+        Assert.True(await emitter.EmitAsync(new ItemUnequippedEvent(harness.LocalPlayer, EquipmentSlot.Helmet, tick)));
+        Assert.True(await emitter.EmitAsync(new ItemDroppedEvent(harness.LocalPlayer, groundItem, tick)));
+        Assert.True(await emitter.EmitAsync(new ItemPickedUpEvent(harness.LocalPlayer, groundItem, tick)));
+        Assert.True(await emitter.EmitAsync(new ShopPurchaseEvent(harness.LocalPlayer, ReplicationTestKit.ItemId, 1, 10, tick)));
+        Assert.True(await emitter.EmitAsync(new ShopSaleEvent(harness.LocalPlayer, ReplicationTestKit.ItemId, 1, 5, tick)));
+        Assert.True(await emitter.EmitAsync(new PartyChangedEvent(harness.LocalPlayer, PartyChangeKind.Joined, tick)));
+        Assert.True(await emitter.EmitAsync(new TradeCommittedEvent(harness.LocalPlayer, npc, tick)));
+
+        ushort[] expected =
+        [
+            MessageIds.DamageDealt,
+            MessageIds.EntityDied,
+            MessageIds.EntityRespawned,
+            MessageIds.ExperienceAwarded,
+            MessageIds.LevelUp,
+            MessageIds.CommandRejected,
+            MessageIds.ItemUsed,
+            MessageIds.ItemEquipped,
+            MessageIds.ItemUnequipped,
+            MessageIds.ItemDropped,
+            MessageIds.ItemPickedUp,
+            MessageIds.ShopPurchase,
+            MessageIds.ShopSale,
+            MessageIds.PartyChanged,
+            MessageIds.TradeCommitted,
+        ];
+
+        Assert.Equal(expected, frames.Sent.Select(frame => frame.MessageId).ToArray());
+        Assert.All(frames.Sent, frame => Assert.Equal(MessageChannel.Control, frame.Channel));
+        Assert.Equal(expected.Length, emitter.EmittedEventCount);
+        Assert.Equal(0, emitter.SkippedEventCount);
+    }
+
+    [Fact]
+    public async Task ThePayloadsCarryAliasesAndWireEnums()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        Tick tick = new(5);
+
+        Assert.True(await emitter.EmitAsync(new DamageDealtEvent(harness.LocalPlayer, npc, 7, true, tick)));
+        Assert.True(MessageRegistry.TryRead(MessageIds.DamageDealt, frames.Sent[0].Payload, out object? damagePayload));
+        var damage = Assert.IsType<DamageDealt>(damagePayload);
+        Assert.Equal(harness.AliasOf(harness.LocalPlayer).Value, damage.Attacker);
+        Assert.Equal(harness.AliasOf(npc).Value, damage.Victim);
+        Assert.Equal(7, damage.Amount);
+        Assert.True(damage.Critical);
+
+        Assert.True(await emitter.EmitAsync(new EntityDiedEvent(npc, null, tick)));
+        Assert.True(MessageRegistry.TryRead(MessageIds.EntityDied, frames.Sent[1].Payload, out object? diedPayload));
+        var died = Assert.IsType<EntityDied>(diedPayload);
+        Assert.Null(died.Killer);
+
+        Assert.True(await emitter.EmitAsync(new CommandRejectedEvent(
+            harness.LocalPlayer,
+            3,
+            CommandRejectionReason.RateLimited,
+            tick)));
+        Assert.True(MessageRegistry.TryRead(MessageIds.CommandRejected, frames.Sent[2].Payload, out object? rejectedPayload));
+        var rejected = Assert.IsType<CommandRejected>(rejectedPayload);
+        Assert.Equal(WireCommandRejectionReason.RateLimited, rejected.Reason);
+        Assert.Equal(3u, rejected.Sequence);
+
+        Assert.True(await emitter.EmitAsync(new PartyChangedEvent(harness.LocalPlayer, PartyChangeKind.Disbanded, tick)));
+        Assert.True(MessageRegistry.TryRead(MessageIds.PartyChanged, frames.Sent[3].Payload, out object? partyPayload));
+        Assert.Equal(WirePartyChangeKind.Disbanded, Assert.IsType<PartyChanged>(partyPayload).Kind);
+
+        Assert.True(await emitter.EmitAsync(new ItemEquippedEvent(harness.LocalPlayer, EquipmentSlot.Shield, tick)));
+        Assert.True(MessageRegistry.TryRead(MessageIds.ItemEquipped, frames.Sent[4].Payload, out object? equipPayload));
+        Assert.Equal(WireEquipmentSlot.Shield, Assert.IsType<ItemEquipped>(equipPayload).Slot);
+    }
+
+    [Fact]
+    public async Task AnEventAboutAnInvisibleEntityIsSkipped()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+
+        bool emitted = await emitter.EmitAsync(new LevelUpEvent(new EntityHandle(999, 1), 2, new Tick(3)));
+
+        Assert.False(emitted);
+        Assert.Equal(1, emitter.SkippedEventCount);
+        Assert.Empty(frames.Sent);
+    }
+
+    [Fact]
+    public async Task FramesKeepEmissionOrder()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        Tick tick = new(8);
+
+        Assert.True(await emitter.EmitAsync(new DamageDealtEvent(harness.LocalPlayer, npc, 3, false, tick)));
+        Assert.True(await emitter.EmitAsync(new EntityDiedEvent(npc, harness.LocalPlayer, tick)));
+        Assert.True(await emitter.EmitAsync(new ExperienceAwardedEvent(harness.LocalPlayer, 10, tick)));
+
+        Assert.Equal(
+            new[] { MessageIds.DamageDealt, MessageIds.EntityDied, MessageIds.ExperienceAwarded },
+            frames.Sent.Select(frame => frame.MessageId).ToArray());
+    }
+
+    [Fact]
+    public async Task SessionFramesIsTheOnlySequenceAuthority()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var transport = new RecordingTransport();
+        var frames = new SessionFrames(transport);
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+
+        Assert.True(await emitter.EmitAsync(new LevelUpEvent(harness.LocalPlayer, 2, new Tick(1))));
+        await frames.SendProtocolErrorAsync(ProtocolErrorCode.BadFrame, "test");
+
+        Assert.Equal(2, transport.Sent.Count);
+        Assert.All(transport.Sent, sent => Assert.Equal(ChannelKind.Control, sent.Channel));
+
+        uint first = ReadSequence(transport.Sent[0].Payload);
+        uint second = ReadSequence(transport.Sent[1].Payload);
+        Assert.True(second > first);
+        Assert.Equal(0u, first);
+        Assert.Equal(1u, second);
+    }
+
+    [Fact]
+    public async Task TheKeyframeResponseRidesTheBulkChannelWithIdTen()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var sender = new SnapshotSender(frames, new RecordingTransport());
+
+        byte[] request = EncodeKeyframeRequest(0);
+        KeyframeResponseResult response = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        Assert.True(response.Success);
+
+        await sender.SendKeyframeResponseAsync(response);
+
+        RecordingFrames.Frame frame = Assert.Single(frames.Sent);
+        Assert.Equal(MessageIds.KeyframeResponse, frame.MessageId);
+        Assert.Equal(MessageChannel.Bulk, frame.Channel);
+    }
+
+    [Fact]
+    public async Task AFailedKeyframeResponseBecomesAProtocolError()
+    {
+        var harness = new ReplicationHarness();
+        var frames = new RecordingFrames();
+        var sender = new SnapshotSender(frames, new RecordingTransport());
+
+        await sender.SendKeyframeResponseAsync(KeyframeResponseResult.Fail(
+            KeyframeResponseErrorCode.ZoneMismatch,
+            "wrong zone"));
+
+        Assert.Empty(frames.Sent);
+        Assert.Single(frames.ProtocolErrors);
+        Assert.Equal(ProtocolErrorCode.InvalidState, frames.ProtocolErrors[0].Code);
+    }
+
+    [Fact]
+    public async Task ASnapshotIsSentAsOneUnframedSnapshotPayload()
+    {
+        var harness = new ReplicationHarness();
+        var transport = new RecordingTransport();
+        var sender = new SnapshotSender(new RecordingFrames(), transport);
+
+        SnapshotBuildResult result = harness.Tick();
+        Assert.True(await sender.SendAsync(result));
+
+        var sent = Assert.Single(transport.Sent);
+        Assert.Equal(ChannelKind.Snapshots, sent.Channel);
+        Assert.Equal(DeliveryMode.ReliableOrdered, sent.Delivery);
+        Assert.Equal(result.Payload.ToArray(), sent.Payload);
+    }
+
+    [Fact]
+    public async Task ASkippedSnapshotSendsNothing()
+    {
+        var harness = new ReplicationHarness();
+        var transport = new RecordingTransport();
+        var sender = new SnapshotSender(new RecordingFrames(), transport);
+
+        SnapshotBuildResult skipped = default;
+        Assert.False(await sender.SendAsync(skipped));
+        Assert.Empty(transport.Sent);
+    }
+
+    private static uint ReadSequence(byte[] framed)
+    {
+        FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(framed));
+        Assert.True(frame.Success);
+        return frame.Header.Sequence;
+    }
+
+    private static byte[] EncodeKeyframeRequest(uint lastSequence)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        Assert.True(MessageRegistry.TryWrite(
+            MessageIds.KeyframeRequest,
+            new CryBits.Protocol.Messages.KeyframeRequest(ReplicationTestKit.ZoneId.Value, lastSequence),
+            buffer));
+        return buffer.WrittenSpan.ToArray();
+    }
+
+    /// <summary>Records framed calls without owning a sequence counter.</summary>
+    private sealed class RecordingFrames : ISessionFrames
+    {
+        public List<Frame> Sent { get; } = [];
+
+        public List<(ProtocolErrorCode Code, string Detail)> ProtocolErrors { get; } = [];
+
+        public ValueTask SendProtocolErrorAsync(
+            ProtocolErrorCode code,
+            string detail,
+            CancellationToken cancellationToken = default)
+        {
+            ProtocolErrors.Add((code, detail));
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask SendAuthResultRefusalAsync(ushort errorCode, CancellationToken cancellationToken = default) =>
+            ValueTask.CompletedTask;
+
+        public ValueTask SendAsync(
+            ushort messageId,
+            MessageChannel channel,
+            ReadOnlyMemory<byte> payload,
+            CancellationToken cancellationToken = default)
+        {
+            Sent.Add(new Frame(messageId, channel, payload.ToArray()));
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask CloseAsync(SessionCloseReason reason, CancellationToken cancellationToken = default) =>
+            ValueTask.CompletedTask;
+
+        internal readonly record struct Frame(ushort MessageId, MessageChannel Channel, byte[] Payload);
+    }
+}

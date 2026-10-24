@@ -1,0 +1,399 @@
+using CryBits.Core.Ids;
+using CryBits.Protocol.Commands;
+using CryBits.Protocol.Messages;
+using CryBits.Server.Interest;
+using CryBits.Server.Sessions;
+using CryBits.Simulation.Contracts.Events;
+using PartyChange = CryBits.Simulation.Contracts.Events.PartyChangeKind;
+using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
+using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;
+using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
+using WirePartyChangeKind = CryBits.Protocol.Messages.WirePartyChangeKind;
+
+namespace CryBits.Server.Replication;
+
+/// <summary>
+/// Maps typed W3-B simulation events onto generated gameplay event payloads and frames them for one
+/// observer.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="GameplayEventSender"/> is payload-only and <see cref="SessionFrames"/> owns the single
+/// per-channel sequence counter. This type is the missing server half of ADR-056: it resolves the
+/// session-scoped aliases an event payload carries, calls the generated encoder, and frames the bytes
+/// through <see cref="ISessionFrames.SendAsync(ushort, MessageChannel, ReadOnlyMemory{byte}, CancellationToken)"/>.
+/// It owns no counter and never writes a frame header itself, so control, command, and replication
+/// traffic cannot drift onto independent sequence lanes.
+/// </para>
+/// <para>
+/// An event names entities by alias, never by handle or durable key. An event whose subject is not
+/// visible to this observer is skipped rather than encoded with a foreign alias: a client must never be
+/// told about an entity it cannot resolve. The skip is counted in
+/// <see cref="SkippedEventCount"/> so the replication metrics can see it.
+/// </para>
+/// <para>
+/// Emission is per observer. A broadcast (a local chat line, a party change) is the caller's fan-out over
+/// the observers that should receive it; this type never reaches into a session manager.
+/// </para>
+/// </remarks>
+public sealed class GameplayEventEmitter
+{
+    private readonly ISessionFrames _frames;
+    private readonly ObserverInterest _observer;
+    private readonly GameplayEventSender _sender;
+
+    /// <summary>Creates the emitter for one observer.</summary>
+    /// <param name="frames">The session seam that frames the payload and owns the sequences.</param>
+    /// <param name="observer">The observer whose alias table resolves the payload aliases.</param>
+    /// <param name="sender">The generated payload encoder; the shared instance when omitted.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public GameplayEventEmitter(
+        ISessionFrames frames,
+        ObserverInterest observer,
+        GameplayEventSender? sender = null)
+    {
+        _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+        _observer = observer ?? throw new ArgumentNullException(nameof(observer));
+        _sender = sender ?? GameplayEventSender.Instance;
+    }
+
+    /// <summary>The number of events skipped because the observer cannot resolve their subject.</summary>
+    public int SkippedEventCount { get; private set; }
+
+    /// <summary>The number of events framed.</summary>
+    public int EmittedEventCount { get; private set; }
+
+    /// <summary>Emits one accepted chat line.</summary>
+    /// <param name="fact">The chat fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ChatMessageEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Sender, out WireEntityId sender))
+        {
+            return Skipped();
+        }
+
+        var payload = new ChatMessage(
+            sender.Value,
+            (WireChatChannel)(int)fact.Channel,
+            fact.Message.ToString(),
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.ChatMessage, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one damage fact.</summary>
+    /// <param name="fact">The damage fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in DamageDealtEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Attacker, out WireEntityId attacker)
+            || !TryResolve(fact.Victim, out WireEntityId victim))
+        {
+            return Skipped();
+        }
+
+        var payload = new DamageDealt(
+            attacker.Value,
+            victim.Value,
+            fact.Amount,
+            fact.Critical,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.DamageDealt, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one death fact.</summary>
+    /// <param name="fact">The death fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in EntityDiedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        uint? killer = null;
+        if (fact.Killer is { } handle && TryResolve(handle, out WireEntityId killerAlias))
+        {
+            killer = killerAlias.Value;
+        }
+
+        var payload = new EntityDied(entity.Value, killer, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.EntityDied, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one respawn fact.</summary>
+    /// <param name="fact">The respawn fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in EntityRespawnedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new EntityRespawned(
+            entity.Value,
+            fact.Position.X,
+            fact.Position.Y,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.EntityRespawned, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one experience award.</summary>
+    /// <param name="fact">The experience fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ExperienceAwardedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ExperienceAwarded(entity.Value, fact.Amount, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.ExperienceAwarded, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one level-up fact.</summary>
+    /// <param name="fact">The level fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in LevelUpEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new LevelUp(entity.Value, fact.NewLevel, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.LevelUp, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one command rejection.</summary>
+    /// <param name="fact">The rejection fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in CommandRejectedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Actor, out WireEntityId actor))
+        {
+            return Skipped();
+        }
+
+        var payload = new CommandRejected(
+            actor.Value,
+            fact.Sequence,
+            (WireCommandRejectionReason)(int)fact.Reason,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.CommandRejected, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one item-use fact.</summary>
+    /// <param name="fact">The item-use fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ItemUsedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ItemUsed(entity.Value, fact.Slot, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.ItemUsed, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one equip fact.</summary>
+    /// <param name="fact">The equip fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ItemEquippedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ItemEquipped(
+            entity.Value,
+            (WireEquipmentSlot)(int)fact.Slot,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.ItemEquipped, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one unequip fact.</summary>
+    /// <param name="fact">The unequip fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ItemUnequippedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ItemUnequipped(
+            entity.Value,
+            (WireEquipmentSlot)(int)fact.Slot,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.ItemUnequipped, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one drop fact.</summary>
+    /// <param name="fact">The drop fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ItemDroppedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity)
+            || !TryResolve(fact.GroundItem, out WireEntityId groundItem))
+        {
+            return Skipped();
+        }
+
+        var payload = new ItemDropped(entity.Value, groundItem.Value, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.ItemDropped, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one pickup fact.</summary>
+    /// <param name="fact">The pickup fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ItemPickedUpEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity)
+            || !TryResolve(fact.GroundItem, out WireEntityId groundItem))
+        {
+            return Skipped();
+        }
+
+        var payload = new ItemPickedUp(entity.Value, groundItem.Value, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.ItemPickedUp, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one shop purchase.</summary>
+    /// <param name="fact">The purchase fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ShopPurchaseEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ShopPurchase(
+            entity.Value,
+            fact.Item.Value,
+            fact.Amount,
+            fact.TotalPrice,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.ShopPurchase, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one shop sale.</summary>
+    /// <param name="fact">The sale fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ShopSaleEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ShopSale(
+            entity.Value,
+            fact.Item.Value,
+            fact.Amount,
+            fact.TotalPrice,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.ShopSale, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one party membership change.</summary>
+    /// <param name="fact">The party fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in PartyChangedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new PartyChanged(
+            entity.Value,
+            (WirePartyChangeKind)(int)fact.Kind,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.PartyChanged, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one trade commitment.</summary>
+    /// <param name="fact">The trade fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in TradeCommittedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.A, out WireEntityId first) || !TryResolve(fact.B, out WireEntityId second))
+        {
+            return Skipped();
+        }
+
+        var payload = new TradeCommitted(first.Value, second.Value, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.TradeCommitted, payload, cancellationToken);
+    }
+
+    private async ValueTask<bool> EmitAsync(
+        GameplayEventKind kind,
+        object payload,
+        CancellationToken cancellationToken)
+    {
+        ushort messageId = GameplayEventIds.MessageId(kind);
+        if (!_sender.TryEncode(kind, payload, out ReadOnlyMemory<byte> bytes, out _))
+        {
+            SkippedEventCount++;
+            return false;
+        }
+
+        await _frames.SendAsync(
+                messageId,
+                GameplayChannels.ForEvent(messageId),
+                bytes,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        EmittedEventCount++;
+        return true;
+    }
+
+    private bool TryResolve(EntityHandle handle, out WireEntityId alias)
+    {
+        if (_observer.Aliases.TryGetAlias(handle, out alias))
+        {
+            return true;
+        }
+
+        alias = WireEntityId.None;
+        return false;
+    }
+
+    private ValueTask<bool> Skipped()
+    {
+        SkippedEventCount++;
+        return ValueTask.FromResult(false);
+    }
+}
