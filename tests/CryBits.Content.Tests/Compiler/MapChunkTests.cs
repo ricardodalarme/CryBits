@@ -57,6 +57,34 @@ public sealed class MapChunkTests
         Assert.Equal(MapChunkCodec.Encode(decoded), payload);
     }
 
+    /// <summary>Combined flag bits are valid content and round-trip unchanged.</summary>
+    [Fact]
+    public void MapChunkCodec_round_trips_combined_tile_flags()
+    {
+        var ground = Layer(
+            assetIndex: static _ => (ushort)1,
+            flags: static localIndex => localIndex == 0
+                ? TileFlags.FlipX | TileFlags.FlipY
+                : localIndex == 1
+                    ? TileFlags.Animated | TileFlags.Rotate90 | TileFlags.Autotile
+                    : TileFlags.None);
+
+        var payload = MapChunkCodec.Encode(
+            new ChunkCoord(0, 0),
+            1,
+            ground,
+            TileLayer.Empty,
+            CollisionMask.Empty,
+            attributes: null);
+
+        var decoded = MapChunkCodec.Decode(payload);
+
+        Assert.Equal(TileFlags.FlipX | TileFlags.FlipY, decoded.Ground.Flags[0]);
+        Assert.Equal(
+            TileFlags.Animated | TileFlags.Rotate90 | TileFlags.Autotile,
+            decoded.Ground.Flags[1]);
+    }
+
     /// <summary>Encoding the same parts twice produces identical bytes.</summary>
     [Fact]
     public void MapChunkCodec_is_deterministic()

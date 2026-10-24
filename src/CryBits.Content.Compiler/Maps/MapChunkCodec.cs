@@ -348,10 +348,11 @@ public static class MapChunkCodec
         offset += TileLayer.Length;
 
         var flags = new TileFlags[TileLayer.Length];
+        const byte DefinedFlags = (byte)(TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated);
         for (var i = 0; i < TileLayer.Length; i++)
         {
             var raw = payload[offset + i];
-            if (!Enum.IsDefined(typeof(TileFlags), raw))
+            if ((raw & ~DefinedFlags) != 0)
             {
                 throw new InvalidDataException(
                     FormattableString.Invariant($"A chunk layer tile flag value {raw} is not defined."));
