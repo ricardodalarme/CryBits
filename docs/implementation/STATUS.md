@@ -89,10 +89,10 @@
 | W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
 | W8-B | `MERGED` | W8-A, W5-C | Delivered in the W8-A lane (runtime, cache, session). |
 | W8-C | `MERGED` | W8-B, W3-C | Delivered in the W8-A lane (prediction/reconciliation). |
-| W8-D | `REVIEW` | W8-A | 109 rendering tests; draw lists + MonoGame/Skia; Oracle in flight. |
-| W8-E | `BLOCKED` | W8-D | MonoGame backend. |
-| W8-F | `READY` | W8-B | Audio/input. |
-| W8-G | `BLOCKED` | W8-C, W8-D | Avalonia UI. |
+| W8-D | `MERGED` | W8-A | `f0aefcd8`; draw lists, camera, scene builder, MonoGame/Skia backends. |
+| W8-E | `MERGED` | W8-D | Delivered in the W8-D lane (MonoGame + Skia backends). |
+| W8-F | `IN_PROGRESS` | W8-B | `feat/w8-f-audio-input`; audio pools + input routing. |
+| W8-G | `READY` | W8-C, W8-D | Avalonia shell/HUD; queued behind shared build files. |
 | W8-H | `BLOCKED` | W8-G, W7-A | Client/offline hosts. |
 | W8-I | `BLOCKED` | W8-H | Headless UI tests. |
 | W9-A | `BLOCKED` | W2-G | Editor shell. |
