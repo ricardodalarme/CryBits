@@ -1,0 +1,73 @@
+using CryBits.Content.Definitions;
+
+namespace CryBits.Content.Workspace.Documents;
+
+/// <summary>
+/// The kind of content definition a <see cref="DocumentPath"/> addresses.
+/// </summary>
+/// <remarks>
+/// Definition identities are phantom-typed by their definition type, but a document path is an
+/// untyped key. This enumeration is the runtime discriminator that keeps a class identity from
+/// aliasing an item identity with the same UUID.
+/// </remarks>
+public enum DefinitionKind : byte
+{
+    /// <summary>No definition kind. The value of <c>default</c> and never a valid definition path.</summary>
+    None = 0,
+
+    /// <summary>A <see cref="ClassDefinition"/>.</summary>
+    Class = 1,
+
+    /// <summary>An <see cref="ItemDefinition"/>.</summary>
+    Item = 2,
+
+    /// <summary>An <see cref="NpcDefinition"/>.</summary>
+    Npc = 3,
+
+    /// <summary>A <see cref="ShopDefinition"/>.</summary>
+    Shop = 4,
+
+    /// <summary>A <see cref="TilesetDefinition"/>.</summary>
+    Tileset = 5,
+}
+
+/// <summary>
+/// Maps definition types to their <see cref="DefinitionKind"/> discriminator.
+/// </summary>
+internal static class DefinitionKinds
+{
+    /// <summary>Resolves the kind of a phantom-typed definition.</summary>
+    /// <typeparam name="T">The definition type.</typeparam>
+    /// <returns>The matching discriminator.</returns>
+    /// <exception cref="InvalidOperationException">The type is not a known content definition.</exception>
+    internal static DefinitionKind Of<T>()
+        where T : Definition<T> =>
+        typeof(T) switch
+        {
+            var type when type == typeof(ClassDefinition) => DefinitionKind.Class,
+            var type when type == typeof(ItemDefinition) => DefinitionKind.Item,
+            var type when type == typeof(NpcDefinition) => DefinitionKind.Npc,
+            var type when type == typeof(ShopDefinition) => DefinitionKind.Shop,
+            var type when type == typeof(TilesetDefinition) => DefinitionKind.Tileset,
+            _ => throw new InvalidOperationException(
+                FormattableString.Invariant($"Unknown definition type '{typeof(T).FullName}'.")),
+        };
+
+    /// <summary>Resolves the definition type of a discriminator.</summary>
+    /// <param name="kind">The discriminator.</param>
+    /// <returns>The matching definition type.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The discriminator is not a definition kind.</exception>
+    internal static Type TypeOf(DefinitionKind kind) =>
+        kind switch
+        {
+            DefinitionKind.Class => typeof(ClassDefinition),
+            DefinitionKind.Item => typeof(ItemDefinition),
+            DefinitionKind.Npc => typeof(NpcDefinition),
+            DefinitionKind.Shop => typeof(ShopDefinition),
+            DefinitionKind.Tileset => typeof(TilesetDefinition),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind),
+                kind,
+                "The value is not a content definition kind."),
+        };
+}
