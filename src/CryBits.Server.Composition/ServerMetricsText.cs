@@ -44,6 +44,9 @@ public static class ServerMetricsText
             "# HELP crybits_server_persistence_failures Persistence failures recorded by the server.",
             "# TYPE crybits_server_persistence_failures counter",
             "crybits_server_persistence_failures " + status.PersistenceFailures.ToString(invariant),
+            "# HELP crybits_server_sessions_faulted Sessions whose process loop faulted.",
+            "# TYPE crybits_server_sessions_faulted gauge",
+            "crybits_server_sessions_faulted " + status.FaultedSessions.ToString(invariant),
             string.Empty);
     }
 }

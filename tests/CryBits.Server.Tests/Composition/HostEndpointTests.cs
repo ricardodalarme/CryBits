@@ -99,17 +99,63 @@ public sealed class HostEndpointTests
         }
     }
 
-    private static async Task<ServerRuntime> BuildStartedRuntimeAsync()
+    [Fact]
+    public async Task Health_and_metrics_surface_faulted_sessions()
     {
-        var runtime = BuildStoppedRuntime();
+        var runtime = await BuildStartedRuntimeAsync(faultedSessions: 1);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddRouting();
+        builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
+        builder.Services.AddSingleton(runtime);
+
+        await using var app = builder.Build();
+        ServerEndpoints.Map(app);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            var address = app.Services
+                .GetRequiredService<IServer>()
+                .Features
+                .Get<IServerAddressesFeature>()!
+                .Addresses
+                .Single();
+            using var client = new HttpClient { BaseAddress = new Uri(address) };
+
+            using var healthResponse = await client.GetAsync(
+                new Uri("/health", UriKind.Relative),
+                TestContext.Current.CancellationToken);
+            var healthBody = await healthResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, healthResponse.StatusCode);
+            Assert.Contains("Degraded", healthBody, StringComparison.Ordinal);
+
+            using var metricsResponse = await client.GetAsync(
+                new Uri("/metrics", UriKind.Relative),
+                TestContext.Current.CancellationToken);
+            var metricsBody = await metricsResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+            Assert.Contains("crybits_server_sessions_faulted 1", metricsBody, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+            await runtime.DisposeAsync();
+        }
+    }
+
+    private static async Task<ServerRuntime> BuildStartedRuntimeAsync(int faultedSessions = 0)
+    {
+        var runtime = BuildStoppedRuntime(faultedSessions);
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         return runtime;
     }
 
-    private static ServerRuntime BuildStoppedRuntime() =>
+    private static ServerRuntime BuildStoppedRuntime(int faultedSessions = 0) =>
         new(
             new FakeTransportFactory(),
-            new FakeSessionManager(),
+            new FakeSessionManager { FaultedSessions = faultedSessions },
             new RecordingWorldRuntime(),
             new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),

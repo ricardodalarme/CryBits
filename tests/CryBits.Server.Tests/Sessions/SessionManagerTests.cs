@@ -194,6 +194,51 @@ public sealed class SessionManagerTests
     }
 
     [Fact]
+    public async Task Stop_accepting_does_not_wait_for_a_blocked_timeout_drain()
+    {
+        var clock = new FakeServerClock();
+        var drain = new BlockingDrainSteps();
+        var factory = new TestSessionActorFactory(clock, drain, authenticatingTimeout: 1_000);
+        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var listener = new ScriptedTransportListener();
+        var channel = new FakeSessionChannel();
+
+        try
+        {
+            _ = manager.RunAsync(listener, TestContext.Current.CancellationToken);
+            listener.Enqueue(channel);
+            await Wait.UntilAsync(() => manager.Count == 1, "the session to be accepted");
+            await Wait.UntilAsync(
+                () => factory.Created[0].State == SessionState.Authenticating,
+                "the session to reach Authenticating");
+
+            clock.Advance(2_000);
+            await drain.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            // The old behavior awaited the supervisor here, which is parked inside the timeout drain.
+            await manager.StopAcceptingAsync().AsTask().WaitAsync(
+                TimeSpan.FromSeconds(2),
+                TestContext.Current.CancellationToken);
+
+            await manager.StopIngressAsync(
+                    TimeSpan.FromMilliseconds(100),
+                    TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+
+            await Wait.UntilAsync(() => manager.Count == 0, "the timeout drain to finish");
+            Assert.True(drain.StepCancelled);
+            Assert.Equal(SessionState.Closed, factory.Created[0].State);
+        }
+        finally
+        {
+            await manager.StopAcceptingAsync().AsTask().WaitAsync(
+                TimeSpan.FromSeconds(2),
+                TestContext.Current.CancellationToken);
+            await manager.StopIngressAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task Shutdown_deadline_cancels_an_existing_drain()
     {
         var clock = new FakeServerClock();

@@ -24,6 +24,7 @@ namespace CryBits.Server.Sessions;
 public sealed class SessionManager : ISessionManager
 {
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan SupervisorShutdownGrace = TimeSpan.FromSeconds(5);
 
     private readonly ISessionActorFactory _factory;
     private readonly int _maxSessions;
@@ -38,6 +39,7 @@ public sealed class SessionManager : ISessionManager
     private CancellationTokenSource? _ingressLifetime;
     private Task? _acceptLoop;
     private Task? _supervisorLoop;
+    private Task? _supervisorObservation;
     private int _acceptFaulted;
     private int _faultedSessions;
 
@@ -105,6 +107,7 @@ public sealed class SessionManager : ISessionManager
         _ingressLifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _acceptLoop = AcceptLoopAsync(listener, _acceptLifetime.Token, _ingressLifetime.Token);
         _supervisorLoop = SupervisorLoopAsync(_acceptLifetime.Token);
+        _supervisorObservation = null;
         return _acceptLoop;
     }
 
@@ -114,12 +117,14 @@ public sealed class SessionManager : ISessionManager
         _acceptLifetime?.Cancel();
 
         await ObserveAsync(_acceptLoop, "accept").ConfigureAwait(false);
-        await ObserveAsync(_supervisorLoop, "supervisor").ConfigureAwait(false);
-
         _acceptLoop = null;
+
+        // Never await the supervisor here. It may be inside a timeout drain, and the ingress deadline
+        // does not exist until StopIngressAsync starts; awaiting it would block shutdown. Observation
+        // continues in the background and is bounded when ingress stops.
+        var supervisor = _supervisorLoop;
         _supervisorLoop = null;
-        _acceptLifetime?.Dispose();
-        _acceptLifetime = null;
+        _supervisorObservation ??= ObserveSupervisorAsync(supervisor);
     }
 
     /// <inheritdoc />
@@ -130,6 +135,7 @@ public sealed class SessionManager : ISessionManager
         var sessions = Sessions;
         if (sessions.Count == 0)
         {
+            await AwaitSupervisorAsync(timeout).ConfigureAwait(false);
             _ingressLifetime?.Dispose();
             _ingressLifetime = null;
             return;
@@ -156,6 +162,7 @@ public sealed class SessionManager : ISessionManager
         }
         finally
         {
+            await AwaitSupervisorAsync(timeout).ConfigureAwait(false);
             _ingressLifetime?.Dispose();
             _ingressLifetime = null;
         }
@@ -201,6 +208,41 @@ public sealed class SessionManager : ISessionManager
                     }
                 })
             .ConfigureAwait(false);
+    }
+
+    private async Task ObserveSupervisorAsync(Task? supervisor)
+    {
+        try
+        {
+            await ObserveAsync(supervisor, "supervisor").ConfigureAwait(false);
+        }
+        finally
+        {
+            _acceptLifetime?.Dispose();
+            _acceptLifetime = null;
+        }
+    }
+
+    private async Task AwaitSupervisorAsync(TimeSpan grace)
+    {
+        var observation = _supervisorObservation;
+        _supervisorObservation = null;
+        if (observation is null)
+        {
+            return;
+        }
+
+        var bound = grace < SupervisorShutdownGrace ? grace : SupervisorShutdownGrace;
+        try
+        {
+            await observation.WaitAsync(bound, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning(
+                "The session timeout supervisor did not stop within {Grace}; it remains observed in the background.",
+                bound);
+        }
     }
 
     private async Task AcceptLoopAsync(

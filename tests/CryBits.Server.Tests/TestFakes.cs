@@ -166,7 +166,7 @@ internal sealed class FakeSessionManager : ISessionManager
 
     public bool HasFaulted { get; set; }
 
-    public int FaultedSessions => 0;
+    public int FaultedSessions { get; set; }
 
     public bool TryGet(SessionId id, out SessionActor actor)
     {

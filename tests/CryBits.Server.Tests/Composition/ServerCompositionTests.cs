@@ -275,6 +275,7 @@ public sealed class ServerHostTests
             FailedCharacters: 0,
             ProtocolErrors: 0,
             PersistenceFailures: 0,
+            FaultedSessions: 0,
             Accepting: false);
 
         var verdict = ServerHealthPolicy.Evaluate(status);
@@ -294,6 +295,7 @@ public sealed class ServerHostTests
             FailedCharacters: 1,
             ProtocolErrors: 2,
             PersistenceFailures: 5,
+            FaultedSessions: 1,
             Accepting: true);
 
         var text = ServerMetricsText.Render(status);
@@ -301,6 +303,27 @@ public sealed class ServerHostTests
         Assert.Contains("crybits_server_sessions_active 3", text, StringComparison.Ordinal);
         Assert.Contains("crybits_server_protocol_errors 2", text, StringComparison.Ordinal);
         Assert.Contains("crybits_server_persistence_failures 5", text, StringComparison.Ordinal);
+        Assert.Contains("crybits_server_sessions_faulted 1", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Health_policy_degrades_when_sessions_faulted()
+    {
+        var status = new ServerRuntimeStatus(
+            IsRunning: true,
+            IsStopping: false,
+            ActiveSessions: 1,
+            ContentReady: true,
+            SavedCharacters: 0,
+            FailedCharacters: 0,
+            ProtocolErrors: 0,
+            PersistenceFailures: 0,
+            FaultedSessions: 1,
+            Accepting: true);
+
+        var verdict = ServerHealthPolicy.Evaluate(status);
+
+        Assert.Equal(ServerHealth.Degraded, verdict.Status);
     }
 
     private static ServerOptions ValidOptions() => new()

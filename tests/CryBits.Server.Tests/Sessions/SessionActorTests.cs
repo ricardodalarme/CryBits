@@ -461,6 +461,22 @@ public sealed class SessionActorTests
     }
 
     [Fact]
+    public async Task Process_all_reports_no_progress_while_the_owner_is_parked()
+    {
+        var actor = TestActorFactory.Create();
+
+        var blocked = actor.ProcessNextAsync(TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        var processed = await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, processed);
+
+        await actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+        await blocked.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task Blocking_read_does_not_deadlock_process_all_and_drain()
     {
         var actor = TestActorFactory.Create();

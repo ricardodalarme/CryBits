@@ -94,6 +94,7 @@ public sealed class ServerHealthCheck : IHealthCheck
             ["failedCharacters"] = status.FailedCharacters,
             ["protocolErrors"] = status.ProtocolErrors,
             ["persistenceFailures"] = status.PersistenceFailures,
+            ["faultedSessions"] = status.FaultedSessions,
             ["accepting"] = status.Accepting,
         };
 

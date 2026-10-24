@@ -24,6 +24,7 @@ namespace CryBits.Server.Composition;
 /// <param name="FailedCharacters">The number of character snapshots that failed to write.</param>
 /// <param name="ProtocolErrors">The number of protocol errors emitted since startup.</param>
 /// <param name="PersistenceFailures">The number of persistence failures recorded since startup.</param>
+/// <param name="FaultedSessions">The number of sessions whose process loop faulted since startup.</param>
 /// <param name="Accepting">Whether the accept loop is still admitting sessions.</param>
 public sealed record ServerRuntimeStatus(
     bool IsRunning,
@@ -34,6 +35,7 @@ public sealed record ServerRuntimeStatus(
     int FailedCharacters,
     long ProtocolErrors,
     long PersistenceFailures,
+    int FaultedSessions,
     bool Accepting);
 
 /// <summary>
@@ -131,6 +133,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _persistence.FailedCount,
         _metrics.ProtocolErrorCount,
         _metrics.PersistenceFailureCount,
+        _sessions.FaultedSessions,
         _started && !_stopping && !_sessions.HasFaulted);
 
     /// <summary>Starts the content agent, persistence worker, transport, and accept loop.</summary>

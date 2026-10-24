@@ -39,8 +39,16 @@ public interface ISessionCommandSink
 /// The command-ingress read seam W7-D consumes.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Reads are ordered per session. A filtered read leaves commands for other sessions queued in their
 /// original order; it never drops them.
+/// </para>
+/// <para>
+/// Exactly one ingress reader is supported. Two concurrent <c>ReadAsync</c> calls are a programming
+/// error: the queue enforces this and throws <see cref="InvalidOperationException"/> rather than
+/// silently losing a wake-up. Cancellation is owned by the caller; completion is owned by the ingress
+/// lifecycle through <see cref="ISessionCommandIngress.Complete"/>.
+/// </para>
 /// </remarks>
 public interface ISessionCommandSource
 {
@@ -76,7 +84,15 @@ public interface ISessionCommandSource
 /// <summary>
 /// The complete command-ingress seam: producers enqueue, W7-D consumes.
 /// </summary>
-public interface ISessionCommandIngress : ISessionCommandSink, ISessionCommandSource;
+public interface ISessionCommandIngress : ISessionCommandSink, ISessionCommandSource
+{
+    /// <summary>Stops accepting commands and releases a blocked reader.</summary>
+    /// <remarks>
+    /// Idempotent. Queued commands remain drainable; once empty, <c>ReadAsync</c> returns
+    /// <see langword="null"/>. The ingress lifecycle owner calls this during shutdown; producers do not.
+    /// </remarks>
+    void Complete();
+}
 
 /// <summary>
 /// The bounded, in-process command queue shared by every session actor.
@@ -101,6 +117,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
     private readonly SemaphoreSlim _available = new(0);
 
     private bool _completed;
+    private int _readerActive;
 
     /// <summary>Creates the queue.</summary>
     /// <param name="capacity">The maximum number of queued commands; must be greater than zero.</param>
@@ -160,7 +177,7 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
         CancellationToken cancellationToken = default) =>
         await ReadCoreAsync(sessionId, cancellationToken).ConfigureAwait(false);
 
-    /// <summary>Rejects further commands and releases waiting readers.</summary>
+    /// <inheritdoc />
     public void Complete()
     {
         lock (_sync)
@@ -180,29 +197,42 @@ public sealed class SessionCommandQueue : ISessionCommandIngress
         SessionId? sessionId,
         CancellationToken cancellationToken)
     {
-        while (true)
+        if (Interlocked.Exchange(ref _readerActive, 1) != 0)
         {
-            if (sessionId is { } session)
-            {
-                if (TryDequeue(session, out var filtered))
-                {
-                    return filtered;
-                }
-            }
-            else if (TryDequeue(out var command))
-            {
-                return command;
-            }
+            throw new InvalidOperationException(
+                "SessionCommandQueue supports exactly one ingress reader; a second concurrent ReadAsync was rejected.");
+        }
 
-            lock (_sync)
+        try
+        {
+            while (true)
             {
-                if (_completed)
+                if (sessionId is { } session)
                 {
-                    return TryDequeue(sessionId, out var remaining) ? remaining : null;
+                    if (TryDequeue(session, out var filtered))
+                    {
+                        return filtered;
+                    }
                 }
-            }
+                else if (TryDequeue(out var command))
+                {
+                    return command;
+                }
 
-            await _available.WaitAsync(cancellationToken).ConfigureAwait(false);
+                lock (_sync)
+                {
+                    if (_completed)
+                    {
+                        return TryDequeue(sessionId, out var remaining) ? remaining : null;
+                    }
+                }
+
+                await _available.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _readerActive, 0);
         }
     }
 

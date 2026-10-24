@@ -77,6 +77,34 @@ public sealed class SessionCommandQueueTests
     }
 
     [Fact]
+    public async Task A_second_concurrent_reader_is_rejected()
+    {
+        var queue = new SessionCommandQueue(2);
+        var first = queue.ReadAsync(TestContext.Current.CancellationToken).AsTask();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await queue.ReadAsync(TestContext.Current.CancellationToken));
+
+        queue.Complete();
+        Assert.Null(await first);
+    }
+
+    [Fact]
+    public async Task Complete_releases_a_blocked_reader_and_reopens_no_new_work()
+    {
+        var queue = new SessionCommandQueue(2);
+        var session = new SessionId(Guid.CreateVersion7());
+        var read = queue.ReadAsync(session, TestContext.Current.CancellationToken).AsTask();
+        Assert.False(read.IsCompleted);
+
+        queue.Complete();
+
+        Assert.Null(await read.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+        Assert.False(queue.TryEnqueue(Command(session, 0)));
+        Assert.Null(await queue.ReadAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Completed_queue_drains_everything_then_returns_null()
     {
         var queue = new SessionCommandQueue(2);

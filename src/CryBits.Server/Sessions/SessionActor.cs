@@ -288,6 +288,12 @@ public sealed class SessionActor : IAsyncDisposable
     /// <summary>Processes every message already queued.</summary>
     /// <param name="cancellationToken">Cancels the processing.</param>
     /// <returns>The number of messages processed.</returns>
+    /// <remarks>
+    /// This is the tick-side drain. It never waits for the inbox: if a concurrent
+    /// <see cref="ProcessNextAsync"/> currently owns the read gate, it processes nothing and returns
+    /// zero promptly instead of blocking the tick or a drain. The owner loop keeps making progress, so a
+    /// caller may treat a zero result as "the owner already has the inbox".
+    /// </remarks>
     public async ValueTask<int> ProcessAllAsync(CancellationToken cancellationToken = default)
     {
         var processed = 0;
