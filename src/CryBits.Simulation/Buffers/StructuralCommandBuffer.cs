@@ -81,6 +81,7 @@ public sealed class StructuralCommandBuffer
             [ComponentId.Equipment] = new ComponentRemover<EquipmentState>(),
             [ComponentId.Hotbar] = new ComponentRemover<HotbarState>(),
             [ComponentId.ShopSession] = new ComponentRemover<ShopSession>(),
+            [ComponentId.GroundItem] = new ComponentRemover<GroundItem>(),
         };
     }
 

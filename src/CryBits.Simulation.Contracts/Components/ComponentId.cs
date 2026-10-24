@@ -63,4 +63,7 @@ public static class ComponentId
 
     /// <summary>Identifies <c>ShopSession</c>: the shop an entity currently has open.</summary>
     public const ushort ShopSession = 16;
+
+    /// <summary>Identifies <c>GroundItem</c>: a stack of items lying on the ground.</summary>
+    public const ushort GroundItem = 17;
 }

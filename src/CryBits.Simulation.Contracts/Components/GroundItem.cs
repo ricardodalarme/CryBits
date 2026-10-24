@@ -1,0 +1,40 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+
+namespace CryBits.Simulation.Contracts.Components;
+
+/// <summary>
+/// A stack of items lying on the ground as its own entity.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The component is unmanaged: the item identity is a typed <see cref="ContentId{T}"/>, the stack size an
+/// <see cref="int"/>, and the expiry an authoritative tick number. A ground-item entity therefore carries
+/// exactly one stack and never shares a mutable item list with the inventory that dropped it.
+/// </para>
+/// <para>
+/// <see cref="DespawnTick"/> is the authoritative tick at which the stack expires and is removed from the
+/// zone. Zero means the stack never expires; a positive value is inclusive, so the ground-item system
+/// despawns the entity on that tick.
+/// </para>
+/// <para>
+/// The component is replicated but not persistent: a client renders the stack from the spawn record, and a
+/// server restart does not restore a transient ground item.
+/// </para>
+/// </remarks>
+/// <param name="Item">The item definition held by the stack.</param>
+/// <param name="Amount">The number of items in the stack; always positive.</param>
+/// <param name="DespawnTick">The tick the stack expires on, or zero when it never expires.</param>
+public readonly record struct GroundItem(
+    ContentId<ItemDefinition> Item,
+    int Amount,
+    long DespawnTick)
+{
+    /// <summary>Gets a value indicating whether this stack has expired at a tick.</summary>
+    /// <param name="tick">The tick to test against.</param>
+    /// <returns>
+    /// <see langword="true"/> when <see cref="DespawnTick"/> is positive and not later than
+    /// <paramref name="tick"/>.
+    /// </returns>
+    public bool IsExpiredAt(long tick) => DespawnTick > 0 && DespawnTick <= tick;
+}

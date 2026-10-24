@@ -87,8 +87,11 @@ public static class SnapshotComponentId
     /// <summary>Open shop session.</summary>
     public const ushort ShopSession = 16;
 
+    /// <summary>Items lying on the ground, visible to clients in the zone.</summary>
+    public const ushort GroundItem = 17;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = ShopSession;
+    public const ushort Highest = GroundItem;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

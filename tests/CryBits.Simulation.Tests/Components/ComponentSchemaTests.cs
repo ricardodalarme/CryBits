@@ -28,6 +28,7 @@ public sealed class ComponentSchemaTests
         AssertUnmanaged<EquipmentState>();
         AssertUnmanaged<HotbarState>();
         AssertUnmanaged<ShopSession>();
+        AssertUnmanaged<GroundItem>();
         AssertUnmanaged<ItemStack>();
         AssertUnmanaged<HotbarSlot>();
         AssertUnmanaged<MovementMode>();
@@ -71,6 +72,7 @@ public sealed class ComponentSchemaTests
             ComponentId.Hotbar,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
         AssertSchema<ShopSession>(ComponentId.ShopSession, ComponentFlags.Replicated);
+        AssertSchema<GroundItem>(ComponentId.GroundItem, ComponentFlags.Replicated);
     }
 
     /// <summary>The catalog registers every component exactly once, in ascending identity order.</summary>
@@ -79,7 +81,7 @@ public sealed class ComponentSchemaTests
     {
         var schemas = ComponentSchemaCatalog.All;
 
-        Assert.Equal(16, schemas.Length);
+        Assert.Equal(17, schemas.Length);
 
         for (var index = 0; index < schemas.Length; index++)
         {
@@ -121,6 +123,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.Equipment, nameof(EquipmentState), 120),
             (ComponentId.Hotbar, nameof(HotbarState), 200),
             (ComponentId.ShopSession, nameof(ShopSession), 20),
+            (ComponentId.GroundItem, nameof(GroundItem), 32),
         ];
 
         var schemas = ComponentSchemaCatalog.All;
@@ -158,7 +161,7 @@ public sealed class ComponentSchemaTests
     /// <summary>An unknown identity is rejected by both lookup paths.</summary>
     [Theory]
     [InlineData(0)]
-    [InlineData(17)]
+    [InlineData(18)]
     [InlineData(ushort.MaxValue)]
     public void Unknown_identity_is_rejected(ushort id)
     {
@@ -232,6 +235,7 @@ public sealed class ComponentSchemaTests
     {
         Assert.Equal(ComponentFlags.Replicated, ComponentSchemaCatalog.Get(ComponentId.Movement).Flags);
         Assert.Equal(ComponentFlags.Replicated, ComponentSchemaCatalog.Get(ComponentId.ShopSession).Flags);
+        Assert.Equal(ComponentFlags.Replicated, ComponentSchemaCatalog.Get(ComponentId.GroundItem).Flags);
     }
 
     private static void AssertSchema<T>(ushort id, ComponentFlags flags)
