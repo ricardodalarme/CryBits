@@ -1,5 +1,7 @@
 using CryBits.Content.Rules;
+using CryBits.Core.Determinism;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
@@ -233,6 +235,59 @@ public sealed class CombatSystemTests
         Assert.Equal(1, rejected.Length);
         Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
         Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+    }
+
+    /// <summary>Two attackers in one tick consume consecutive Combat-stream draws.</summary>
+    [Fact]
+    public void Multiple_attackers_share_one_tick_generator()
+    {
+        var zone = Zone(new CombatRules(10, 1, 500, 1500, 23, 1));
+        var first = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var second = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(1, 2));
+        var target = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1));
+
+        var expected = zone.Random.For(new Tick(5), RandomStream.Combat);
+        var firstCritical = expected.NextBool(500, 1000);
+        var secondCritical = expected.NextBool(500, 1000);
+
+        zone.AddCommand(new AttackCommand(first, 1, target));
+        zone.AddCommand(new AttackCommand(second, 2, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var damage = zone.Events<DamageDealtEvent>();
+        Assert.Equal(2, damage.Length);
+        Assert.Equal(firstCritical, damage[0].Critical);
+        Assert.Equal(secondCritical, damage[1].Critical);
+        Assert.NotEqual(firstCritical, secondCritical);
+    }
+
+    /// <summary>An NPC's authored endurance mitigates damage through its definition.</summary>
+    [Fact]
+    public void Npc_definition_endurance_mitigates_damage()
+    {
+        var zone = Zone(new CombatRules(10, 1000, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(12, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(8, zone.Events<DamageDealtEvent>()[0].Amount);
+    }
+
+    /// <summary>An NPC attacker's authored strength adds to its raw damage.</summary>
+    [Fact]
+    public void Npc_definition_strength_adds_damage()
+    {
+        var zone = Zone(new CombatRules(10, 0, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(11, zone.Events<DamageDealtEvent>()[0].Amount);
     }
 
     /// <summary>Builds a zone with combat rules and regeneration disabled.</summary>

@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -6,6 +7,7 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Movement.Collision;
 using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
@@ -22,17 +24,28 @@ namespace CryBits.Simulation.Systems.Death;
 /// <remarks>
 /// <para>
 /// The system runs in PostSimulation after damage and level-up facts are settled. A character whose hit
-/// points reach zero is marked dead by state, never by a host tag: movement and pathing stop, combat and
+/// points reach zero is marked dead by state, never by a host tag: movement and pathing stop, the
+/// sub-tile position snaps to the occupied tile centre so a corpse never rests between tiles, combat and
 /// aggro are cleared, and an <see cref="EntityDiedEvent"/> names the killing blow of the tick when one
 /// exists. The entity stays in place while dead. NPC resurrection is W4-I, which owns spawn points and
-/// placement overrides; this system records the respawn tick that package consumes.
+/// placement overrides; this system records the respawn tick that package consumes in
+/// <see cref="NpcState.RespawnTick"/>. W4-I must reset that field when it respawns the NPC, because it is
+/// the death sentinel this system checks; the alive sweep below also clears a leftover ledger if W4-I
+/// forgets.
 /// </para>
 /// <para>
 /// Players respawn here. Until a dedicated player respawn component exists, the shared
 /// <see cref="SpawnComponent"/> is the death ledger: death writes the class's start tile and the
 /// respawn tick, and respawn removes it again through the structural command buffer. This keeps the
 /// pending respawn in authoritative component state instead of a hidden field on the system, so a
-/// replay of the tick produces the same transition.
+/// replay of the tick produces the same transition. W4-I must ignore <see cref="PlayerProfile"/>
+/// entities when it enumerates <see cref="SpawnComponent"/>.
+/// </para>
+/// <para>
+/// A respawn never commits onto an occupied or statically blocked tile. The preferred class start is
+/// validated against the pinned map content and the zone spatial index excluding the respawning entity;
+/// if it is unavailable, the nearest free cardinal neighbour is used in a fixed order, and if none is
+/// free the ledger is deferred to the next tick without restoring vitals or moving the corpse.
 /// </para>
 /// <para>
 /// The system draws no randomness, reads no wall clock, and writes only through scoped writes or the
@@ -58,6 +71,7 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(PathFollow),
         typeof(ZoneTransfer),
         typeof(SpawnComponent),
+        typeof(NpcState),
     ],
     After = [typeof(Progression.LevelingSystem)],
     Cadence = 1)]
@@ -73,6 +87,10 @@ public sealed class DeathSystem : ISystem
     /// </remarks>
     public const int PlayerRespawnDelayTicks = 1;
 
+    private MapCatalogCollision? _collision;
+    private ContentSnapshot? _collisionContent;
+    private ZoneSpatialIndex? _collisionSpatial;
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -85,12 +103,15 @@ public sealed class DeathSystem : ISystem
         foreach (var handle in world.Query<VitalsComponent, Position>())
         {
             var vitals = world.Read<VitalsComponent>(handle);
+            var isNpc = world.Has<NpcState>(handle);
+
             if (!vitals.IsDead)
             {
+                ClearStaleLedger(world, handle, isNpc);
                 continue;
             }
 
-            if (world.Has<NpcState>(handle))
+            if (isNpc)
             {
                 HandleNpc(context, world, handle, damage);
                 continue;
@@ -103,6 +124,32 @@ public sealed class DeathSystem : ISystem
         }
     }
 
+    /// <summary>
+    /// Clears a respawn ledger left behind by an external revive, so the next death is not instant.
+    /// </summary>
+    private static void ClearStaleLedger(World world, EntityHandle handle, bool isNpc)
+    {
+        if (world.Has<SpawnComponent>(handle))
+        {
+            var spawn = world.Read<SpawnComponent>(handle);
+            if (spawn.RespawnAtTick != 0)
+            {
+                using var write = world.Write<SpawnComponent>(handle);
+                write.Value = spawn with { RespawnAtTick = 0 };
+            }
+        }
+
+        if (isNpc)
+        {
+            var npc = world.Read<NpcState>(handle);
+            if (npc.RespawnTick != 0)
+            {
+                using var write = world.Write<NpcState>(handle);
+                write.Value = npc with { RespawnTick = 0 };
+            }
+        }
+    }
+
     /// <summary>Records an NPC death once and schedules the respawn tick W4-I consumes.</summary>
     private static void HandleNpc(
         in SystemContext context,
@@ -110,17 +157,19 @@ public sealed class DeathSystem : ISystem
         EntityHandle handle,
         ReadOnlySpan<DamageDealtEvent> damage)
     {
-        var spawn = world.Has<SpawnComponent>(handle)
-            ? world.Read<SpawnComponent>(handle)
-            : default;
         var npc = world.Read<NpcState>(handle);
 
-        var hasSpawn = world.Has<SpawnComponent>(handle);
-        if ((hasSpawn && spawn.RespawnAtTick != 0) || npc.RespawnTick != 0)
+        // NpcState.RespawnTick is the NPC death sentinel. W4-I resets it when it respawns the NPC and
+        // does not clear Spawn.RespawnAtTick, so that field must never gate the death transition.
+        if (npc.RespawnTick != 0)
         {
             return;
         }
 
+        var spawn = world.Has<SpawnComponent>(handle)
+            ? world.Read<SpawnComponent>(handle)
+            : default;
+        var hasSpawn = world.Has<SpawnComponent>(handle);
         var tick = context.Tick.Tick.Value;
         var respawnAt = RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
 
@@ -139,7 +188,7 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>Records a player death and respawns the player at the class start on the respawn tick.</summary>
-    private static void HandlePlayer(
+    private void HandlePlayer(
         in SystemContext context,
         World world,
         EntityHandle handle,
@@ -166,7 +215,7 @@ public sealed class DeathSystem : ISystem
         SchedulePlayerRespawn(context, world, handle, respawnAt);
     }
 
-    /// <summary>Clears the transient combat state and emits the death fact.</summary>
+    /// <summary>Clears the transient combat state, snaps the corpse to its tile, and emits the death fact.</summary>
     private static void ResolveDeath(
         in SystemContext context,
         World world,
@@ -174,6 +223,14 @@ public sealed class DeathSystem : ISystem
         ReadOnlySpan<DamageDealtEvent> damage)
     {
         var position = world.Read<Position>(handle);
+        var center = MovementKernel.TileCenter(position.Tile);
+
+        if (position.World != center)
+        {
+            position = position with { World = center };
+            using var write = world.Write<Position>(handle);
+            write.Value = position;
+        }
 
         if (world.Has<CombatComponent>(handle))
         {
@@ -199,7 +256,7 @@ public sealed class DeathSystem : ISystem
             using var write = world.Write<MovementComponent>(handle);
             write.Value = movement with
             {
-                Target = MovementKernel.TileCenter(position.Tile),
+                Target = center,
                 Destination = position.Tile,
                 Direction = position.Facing,
                 Moving = false,
@@ -257,8 +314,8 @@ public sealed class DeathSystem : ISystem
                 new SpawnComponent(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt)));
     }
 
-    /// <summary>Restores a player at the class start and clears the death ledger.</summary>
-    private static void RespawnPlayer(
+    /// <summary>Restores a player at a free class-start tile and clears the death ledger.</summary>
+    private void RespawnPlayer(
         in SystemContext context,
         World world,
         EntityHandle handle,
@@ -277,6 +334,12 @@ public sealed class DeathSystem : ISystem
             map = definition.StartMap;
             tile = definition.StartPosition;
             facing = definition.StartDirection;
+        }
+
+        if (!TryFindRespawnTile(context, world, handle, map, tile, out tile))
+        {
+            DeferRespawn(world, handle, spawn);
+            return;
         }
 
         var vitals = world.Read<VitalsComponent>(handle);
@@ -316,7 +379,96 @@ public sealed class DeathSystem : ISystem
         structural?.RemoveComponent(new RemoveComponentCommand(handle, ComponentId.Spawn));
 
         var events = context.Events;
-        events?.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+        if (events is null)
+        {
+            return;
+        }
+
+        if (position.Map != map)
+        {
+            events.Emit(new EntityWarpedEvent(handle, position.Map, map, tile, context.Tick.Tick));
+        }
+
+        events.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+    }
+
+    /// <summary>Finds a free respawn tile: the preferred one, then the fixed cardinal neighbours.</summary>
+    private bool TryFindRespawnTile(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        MapId map,
+        TilePosition preferred,
+        out TilePosition tile)
+    {
+        var collision = GetCollision(context);
+
+        if (!collision.IsBlocked(map, preferred, handle))
+        {
+            tile = preferred;
+            return true;
+        }
+
+        for (var index = 0; index < 4; index++)
+        {
+            var delta = CardinalAt(index).Delta();
+            var x = (long)preferred.X + delta.X;
+            var y = (long)preferred.Y + delta.Y;
+
+            if (x is < int.MinValue or > int.MaxValue || y is < int.MinValue or > int.MaxValue)
+            {
+                continue;
+            }
+
+            var candidate = new TilePosition((int)x, (int)y);
+            if (!collision.IsBlocked(map, candidate, handle))
+            {
+                tile = candidate;
+                return true;
+            }
+        }
+
+        tile = preferred;
+        return false;
+    }
+
+    /// <summary>Gets the cardinal direction at a fixed index: up, right, down, left.</summary>
+    private static Direction CardinalAt(int index) => index switch
+    {
+        0 => Direction.Up,
+        1 => Direction.Right,
+        2 => Direction.Down,
+        _ => Direction.Left,
+    };
+
+    /// <summary>Keeps the death ledger and retries the respawn on the next tick.</summary>
+    private static void DeferRespawn(World world, EntityHandle handle, in SpawnComponent spawn)
+    {
+        if (!world.Has<SpawnComponent>(handle))
+        {
+            return;
+        }
+
+        var next = spawn.RespawnAtTick == long.MaxValue ? long.MaxValue : spawn.RespawnAtTick + 1;
+        using var write = world.Write<SpawnComponent>(handle);
+        write.Value = spawn with { RespawnAtTick = next };
+    }
+
+    /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when the inputs change.</summary>
+    private MapCatalogCollision GetCollision(in SystemContext context)
+    {
+        if (_collision is null
+            || !ReferenceEquals(_collisionContent, context.Content)
+            || !ReferenceEquals(_collisionSpatial, context.Spatial))
+        {
+            _collisionContent = context.Content;
+            _collisionSpatial = context.Spatial;
+            _collision = new MapCatalogCollision(
+                context.Content.Maps,
+                new SpatialTileOccupancy(context.Spatial));
+        }
+
+        return _collision;
     }
 
     /// <summary>Finds the last live attacker credited with the killing blow.</summary>

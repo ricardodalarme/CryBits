@@ -64,6 +64,10 @@ public sealed class CombatSystem : ISystem
         var rules = context.Content.Rules.Combat;
         var pending = commands.Get<AttackCommand>();
 
+        // One generator per tick: every accepted attack consumes the next draw of the tick's
+        // Combat stream in command order. Deriving it inside the loop would replay the first draw.
+        var random = context.Random.For(context.Tick.Tick, RandomStream.Combat);
+
         for (var i = 0; i < pending.Length; i++)
         {
             var command = pending[i];
@@ -74,7 +78,7 @@ public sealed class CombatSystem : ISystem
                 continue;
             }
 
-            Resolve(context, world, command, rules);
+            Resolve(context, world, command, rules, ref random);
         }
     }
 
@@ -159,25 +163,21 @@ public sealed class CombatSystem : ISystem
         in SystemContext context,
         World world,
         in AttackCommand command,
-        in CryBits.Content.Rules.CombatRules rules)
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
     {
-        var attackerProgression = world.Has<ProgressionComponent>(command.Actor)
-            ? world.Read<ProgressionComponent>(command.Actor)
-            : default;
-        var targetProgression = world.Has<ProgressionComponent>(command.Target)
-            ? world.Read<ProgressionComponent>(command.Target)
-            : default;
+        var strength = StrengthOf(context, world, command.Actor);
+        var endurance = EnduranceOf(context, world, command.Target);
 
         var raw = (long)rules.BaseDamage
-            + ((long)attackerProgression.Strength * StrengthScalePerMille / PerMille);
-        var mitigation = (long)targetProgression.Endurance * rules.DefenseScale / PerMille;
+            + ((long)strength * StrengthScalePerMille / PerMille);
+        var mitigation = (long)endurance * rules.DefenseScale / PerMille;
         var mitigated = raw - mitigation;
         if (mitigated < 1)
         {
             mitigated = 1;
         }
 
-        var random = context.Random.For(context.Tick.Tick, RandomStream.Combat);
         var critical = random.NextBool(rules.CriticalChancePerMille, PerMille);
         var damage = critical
             ? mitigated * rules.CriticalMultiplierPerMille / PerMille
@@ -229,6 +229,46 @@ public sealed class CombatSystem : ISystem
                     critical,
                     context.Tick.Tick));
         }
+    }
+
+    /// <summary>Resolves an entity's strength from its progression or its NPC definition.</summary>
+    private static int StrengthOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
+    {
+        if (world.Has<ProgressionComponent>(handle))
+        {
+            return world.Read<ProgressionComponent>(handle).Strength;
+        }
+
+        if (world.Has<NpcState>(handle))
+        {
+            var npc = world.Read<NpcState>(handle);
+            if (context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            {
+                return definition.Stats.Strength;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>Resolves an entity's endurance from its progression or its NPC definition.</summary>
+    private static int EnduranceOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
+    {
+        if (world.Has<ProgressionComponent>(handle))
+        {
+            return world.Read<ProgressionComponent>(handle).Endurance;
+        }
+
+        if (world.Has<NpcState>(handle))
+        {
+            var npc = world.Read<NpcState>(handle);
+            if (context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            {
+                return definition.Stats.Endurance;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>

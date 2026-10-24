@@ -11,6 +11,7 @@ using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Movement;
 
@@ -40,7 +41,7 @@ namespace CryBits.Simulation.Systems.Movement;
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow)],
+    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent)],
     Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow)],
     Cadence = 1)]
 public sealed class MovementSystem : ISystem
@@ -179,6 +180,12 @@ public sealed class MovementSystem : ISystem
                 continue;
             }
 
+            if (IsDead(world, command.Actor))
+            {
+                EmitRejection(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                continue;
+            }
+
             var position = world.Read<Position>(command.Actor);
             var movement = world.Read<MovementComponent>(command.Actor);
 
@@ -226,6 +233,10 @@ public sealed class MovementSystem : ISystem
             WritePath(world, handle, path.Advance());
         }
     }
+
+    /// <summary>Determines whether an entity carries vitals and has no hit points left.</summary>
+    private static bool IsDead(World world, EntityHandle handle) =>
+        world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).Hp <= 0;
 
     /// <summary>Claims a destination and asks the kernel to start one tile step.</summary>
     private bool TryStartStep(

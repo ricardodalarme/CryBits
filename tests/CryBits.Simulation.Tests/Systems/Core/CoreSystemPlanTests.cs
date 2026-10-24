@@ -1,5 +1,6 @@
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
@@ -10,6 +11,7 @@ using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Vitals;
+using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -42,6 +44,62 @@ public sealed class CoreSystemPlanTests
         Assert.Equal(SystemPhase.Simulation, zone.Graph.Systems[regen].Phase);
         Assert.Equal(SystemPhase.PostSimulation, zone.Graph.Systems[leveling].Phase);
         Assert.Equal(SystemPhase.PostSimulation, zone.Graph.Systems[death].Phase);
+        Assert.Empty(zone.Graph.ReadWriteHazards);
+    }
+
+    /// <summary>A Simulation-phase producer drives leveling through the real event handoff.</summary>
+    [Fact]
+    public void Producer_award_levels_the_player_end_to_end()
+    {
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            vitals: new VitalsRules(0, 0, 0),
+            progression: new ProgressionRules(100, 1000, 10, 3, 100));
+
+        var producer = new TestExperienceProducer();
+        var zone = CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(rules),
+            additional: [producer]);
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        producer.Schedule(2, player, 200);
+
+        zone.RunTick(0);
+        zone.RunTick(1);
+        zone.RunTick(2);
+
+        Assert.Equal(2, zone.World.Read<ProgressionComponent>(player).Level);
+        Assert.Equal(3, zone.World.Read<ProgressionComponent>(player).StatPoints);
+    }
+
+    /// <summary>The state hash covers the NPC respawn sentinel and a pending zone transfer.</summary>
+    [Fact]
+    public void State_hash_covers_npc_and_transfer_state()
+    {
+        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent());
+        var npc = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(2, 1));
+        var beforeNpc = StateHasher.Hash(zone.World);
+
+        using (var write = zone.World.Write<NpcState>(npc))
+        {
+            var state = write.Value;
+            write.Value = state with { RespawnTick = 5 };
+        }
+
+        Assert.NotEqual(beforeNpc, StateHasher.Hash(zone.World));
+
+        var transferred = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent());
+        var player = CoreSystemTestKit.AddPlayer(transferred, 1, new TilePosition(1, 1));
+        var beforeTransfer = StateHasher.Hash(transferred.World);
+
+        transferred.World.Add(
+            player,
+            new ZoneTransfer(
+                new ZoneId(Guid.Parse("99999999-8888-4777-8666-555555555555")),
+                CoreSystemTestKit.WarpMap,
+                new TilePosition(5, 5),
+                TransferState.Requested));
+
+        Assert.NotEqual(beforeTransfer, StateHasher.Hash(transferred.World));
     }
 
     /// <summary>Two fresh runs of the same sixty-tick scenario produce an identical state hash.</summary>
@@ -64,9 +122,13 @@ public sealed class CoreSystemPlanTests
             vitals: new VitalsRules(5, 1, 1),
             progression: new ProgressionRules(100, 150, 20, 3, 100));
 
-        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
+        var producer = new TestExperienceProducer();
+        var zone = CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(rules),
+            additional: [producer]);
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var npc = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
+        producer.Schedule(6, player, 500);
 
         for (var tick = 0L; tick < 60; tick++)
         {
@@ -79,15 +141,12 @@ public sealed class CoreSystemPlanTests
                 zone.AddCommand(new AttackCommand(player, (uint)tick + 1, npc));
             }
 
-            if (tick == 6)
-            {
-                zone.StageEvent(
-                    new ExperienceAwardedEvent(player, 500, new CryBits.Core.Time.Tick(tick)));
-            }
-
             zone.RunTick(tick);
         }
 
+        var progression = zone.World.Read<ProgressionComponent>(player);
+        Assert.True(progression.Level > 1);
+        Assert.True(progression.StatPoints > 0);
         zone.Spatial.Validate(zone.World);
         return StateHasher.Hash(zone.World);
     }

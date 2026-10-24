@@ -153,6 +153,33 @@ public sealed class LevelingSystemTests
         Assert.Equal(0, zone.Events<LevelUpEvent>().Length);
     }
 
+    /// <summary>The system's threshold recurrence matches the content curve at the maximum level.</summary>
+    [Fact]
+    public void Threshold_recurrence_matches_the_content_curve()
+    {
+        var ruleSets = new[]
+        {
+            new ProgressionRules(100, 150, 99, 3, 100),
+            new ProgressionRules(7, 250, 20, 2, 50),
+            new ProgressionRules(1000, 50, 10, 1, 0),
+            new ProgressionRules(50, 1000, 8, 3, 100),
+            new ProgressionRules(30, 0, 3, 3, 100),
+        };
+
+        foreach (var rules in ruleSets)
+        {
+            var exact = Zone(rules);
+            var exactPlayer = CoreSystemTestKit.AddPlayer(exact, 1, new TilePosition(1, 1));
+            Award(exact, exactPlayer, rules.ExperienceToReachMaxLevel, 5);
+            Assert.Equal(rules.MaxLevel, exact.World.Read<ProgressionComponent>(exactPlayer).Level);
+
+            var shortByOne = Zone(rules);
+            var shortPlayer = CoreSystemTestKit.AddPlayer(shortByOne, 1, new TilePosition(1, 1));
+            Award(shortByOne, shortPlayer, rules.ExperienceToReachMaxLevel - 1, 5);
+            Assert.True(shortByOne.World.Read<ProgressionComponent>(shortPlayer).Level < rules.MaxLevel);
+        }
+    }
+
     /// <summary>Stages one experience fact and runs the post-simulation phase that consumes it.</summary>
     private static void Award(CoreZone zone, CryBits.Core.Ids.EntityHandle entity, long amount, long tick)
     {

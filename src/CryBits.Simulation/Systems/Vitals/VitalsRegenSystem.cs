@@ -30,7 +30,7 @@ namespace CryBits.Simulation.Systems.Vitals;
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(VitalsComponent)],
-    After = [typeof(Combat.CombatSystem)],
+    After = [typeof(Movement.MovementSystem), typeof(Combat.CombatSystem)],
     Cadence = 1)]
 public sealed class VitalsRegenSystem : ISystem
 {

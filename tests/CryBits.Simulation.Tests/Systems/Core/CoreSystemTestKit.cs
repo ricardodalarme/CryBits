@@ -72,12 +72,16 @@ internal static class CoreSystemTestKit
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
     /// <param name="attributes">The authored tile attributes, or <see langword="null"/>.</param>
     /// <param name="classStart">The class spawn tile, or <see langword="null"/> for <see cref="ClassStart"/>.</param>
+    /// <param name="classStartMap">The class spawn map, or <see langword="null"/> for <see cref="Map"/>.</param>
+    /// <param name="includeWarpMap">Whether the catalog also publishes <see cref="WarpMap"/>.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         GameRules? rules = null,
         Func<TilePosition, bool>? blocked = null,
         Func<TilePosition, TileAttribute?>? attributes = null,
-        TilePosition? classStart = null)
+        TilePosition? classStart = null,
+        MapId? classStartMap = null,
+        bool includeWarpMap = false)
     {
         var start = classStart ?? ClassStart;
         var classes = new DefinitionCatalog<ClassDefinition>(
@@ -90,7 +94,7 @@ internal static class CoreSystemTestKit
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
                 BaseVitals = new ContentVitals(100, 50, 100, 50),
-                StartMap = Map,
+                StartMap = classStartMap ?? Map,
                 StartPosition = start,
                 StartDirection = Direction.Down,
             },
@@ -122,7 +126,7 @@ internal static class CoreSystemTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, attributes),
+            NewMapCatalog(blocked, attributes, includeWarpMap),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
             LocalizationSet.Empty);
@@ -131,10 +135,28 @@ internal static class CoreSystemTestKit
     /// <summary>Creates a single-chunk map catalog over an eight-by-eight map.</summary>
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
     /// <param name="attributes">The authored tile attributes, or <see langword="null"/>.</param>
+    /// <param name="includeWarpMap">Whether the catalog also publishes <see cref="WarpMap"/> with no overrides.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
-        Func<TilePosition, TileAttribute?>? attributes = null)
+        Func<TilePosition, TileAttribute?>? attributes = null,
+        bool includeWarpMap = false)
+    {
+        var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes) };
+        if (includeWarpMap)
+        {
+            maps.Add(CreateMap(WarpMap, "core-system-warp-chunk", blocked: null, attributes: null));
+        }
+
+        return new MapCatalog(maps);
+    }
+
+    /// <summary>Creates one published map with a single fully populated chunk.</summary>
+    private static MapContent CreateMap(
+        MapId id,
+        string hashSeed,
+        Func<TilePosition, bool>? blocked,
+        Func<TilePosition, TileAttribute?>? attributes)
     {
         var bounds = new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -162,7 +184,7 @@ internal static class CoreSystemTestKit
         var chunk = new MapChunk(
             coordinate,
             revision: 1,
-            ContentHash.FromUtf8("core-system-chunk"),
+            ContentHash.FromUtf8(hashSeed),
             TileLayer.Empty,
             TileLayer.Empty,
             collision,
@@ -170,7 +192,7 @@ internal static class CoreSystemTestKit
 
         var definition = new MapDefinition
         {
-            Id = Map,
+            Id = id,
             Zone = Zone,
             Name = new LocalizationKey("map.core.name"),
             Bounds = bounds,
@@ -180,7 +202,7 @@ internal static class CoreSystemTestKit
             Revision = 1,
         };
 
-        return new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coordinate, chunk))]);
+        return new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coordinate, chunk));
     }
 
     /// <summary>Creates a game rule set, replacing only the rules a test cares about.</summary>
@@ -230,8 +252,12 @@ internal static class CoreSystemTestKit
     /// <summary>Creates a zone fixture around a content snapshot.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="withSystems">Whether to build the standard five-system graph.</param>
+    /// <param name="additional">Extra systems appended to the standard graph, such as a test producer.</param>
     /// <returns>The zone fixture.</returns>
-    internal static CoreZone NewZone(ContentSnapshot content, bool withSystems = true) => new(content, withSystems);
+    internal static CoreZone NewZone(
+        ContentSnapshot content,
+        bool withSystems = true,
+        ISystem[]? additional = null) => new(content, withSystems, additional);
 
     /// <summary>Adds a player entity to the world and indexes it.</summary>
     /// <param name="zone">The zone fixture that owns the world and index.</param>
@@ -332,7 +358,8 @@ internal sealed class CoreZone
     /// <summary>Creates the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="withSystems">Whether to build the standard graph.</param>
-    internal CoreZone(ContentSnapshot content, bool withSystems)
+    /// <param name="additional">Extra systems appended to the standard graph.</param>
+    internal CoreZone(ContentSnapshot content, bool withSystems, ISystem[]? additional = null)
     {
         Content = content;
         World = CoreSystemTestKit.NewWorld();
@@ -341,9 +368,21 @@ internal sealed class CoreZone
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Boundary.Commands.Clear();
-        Graph = withSystems
-            ? SystemGraph.Build(World.Components, CoreSystemTestKit.Descriptors(), Boundary)
-            : SystemGraph.Build(World.Components, [], Boundary);
+        var descriptors = new List<SystemDescriptor>();
+        if (withSystems)
+        {
+            descriptors.AddRange(CoreSystemTestKit.Descriptors());
+        }
+
+        if (additional is not null)
+        {
+            for (var i = 0; i < additional.Length; i++)
+            {
+                descriptors.Add(SystemDescriptor.FromInstance(additional[i]));
+            }
+        }
+
+        Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
     }
 
     /// <summary>The primary map identity of the fixture content.</summary>

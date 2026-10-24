@@ -105,6 +105,26 @@ internal static class StateHasher
                 Byte(bytes, path.Index);
             }
 
+            if (world.Has<NpcState>(handle))
+            {
+                var npc = world.Read<NpcState>(handle);
+                Guid(bytes, npc.Definition.Value);
+                UInt32(bytes, npc.Target.Index);
+                UInt32(bytes, npc.Target.Generation);
+                Int32(bytes, npc.SpawnIndex);
+                Int64(bytes, npc.RespawnTick);
+            }
+
+            if (world.Has<ZoneTransfer>(handle))
+            {
+                var transfer = world.Read<ZoneTransfer>(handle);
+                Guid(bytes, transfer.TargetZone.Value);
+                Guid(bytes, transfer.TargetMap.Value);
+                Int32(bytes, transfer.TargetPosition.X);
+                Int32(bytes, transfer.TargetPosition.Y);
+                Int32(bytes, (int)transfer.State);
+            }
+
             if (world.Has<SpawnComponent>(handle))
             {
                 var spawn = world.Read<SpawnComponent>(handle);

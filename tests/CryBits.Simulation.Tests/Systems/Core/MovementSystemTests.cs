@@ -6,6 +6,7 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Movement;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
@@ -121,7 +122,10 @@ public sealed class MovementSystemTests
 
         zone.AddCommand(new MoveCommand(player, 1, Direction.Right, MovementMode.Walk));
         zone.RunPhase(SystemPhase.Simulation, 0);
+        Assert.Equal(1, ZoneMovement(zone).DestinationClaimCount);
+
         zone.RunPhase(SystemPhase.Simulation, 1);
+        Assert.Equal(0, ZoneMovement(zone).DestinationClaimCount);
 
         var position = zone.World.Read<Position>(player);
         Assert.Equal(CoreSystemTestKit.Map, position.Map);
@@ -237,6 +241,71 @@ public sealed class MovementSystemTests
         Assert.Equal(second, moved[1].Entity);
     }
 
+    /// <summary>A dead actor cannot accept a move command.</summary>
+    [Fact]
+    public void Dead_actor_cannot_move()
+    {
+        var zone = Zone(walkSpeed: 1024);
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1), hp: 0);
+
+        zone.AddCommand(new MoveCommand(player, 1, Direction.Right, MovementMode.Walk));
+        zone.RunPhase(SystemPhase.Simulation, 0);
+
+        Assert.False(zone.World.Read<MovementComponent>(player).Moving);
+        var rejected = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejected.Length);
+        Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
+    }
+
+    /// <summary>Death releases the destination claim so another mover can take the tile.</summary>
+    [Fact]
+    public void Death_releases_the_destination_claim()
+    {
+        var zone = Zone(walkSpeed: 1024);
+        var first = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var second = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(1, 3));
+
+        zone.AddCommand(new MoveCommand(first, 1, Direction.Down, MovementMode.Walk));
+        zone.RunPhase(SystemPhase.Simulation, 0);
+        Assert.Equal(1, ZoneMovement(zone).DestinationClaimCount);
+
+        using (var write = zone.World.Write<Vitals>(first))
+        {
+            var vitals = write.Value;
+            write.Value = vitals with { Hp = 0 };
+        }
+
+        zone.RunPhase(SystemPhase.PostSimulation, 0);
+        Assert.False(zone.World.Read<MovementComponent>(first).Moving);
+
+        zone.AddCommand(new MoveCommand(second, 2, Direction.Up, MovementMode.Walk));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.True(zone.World.Read<MovementComponent>(second).Moving);
+    }
+
+    /// <summary>Destroying a mover releases its destination claim.</summary>
+    [Fact]
+    public void Destroy_releases_the_destination_claim()
+    {
+        var zone = Zone(walkSpeed: 1024);
+        var first = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var second = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(1, 3));
+
+        zone.AddCommand(new MoveCommand(first, 1, Direction.Down, MovementMode.Walk));
+        zone.RunPhase(SystemPhase.Simulation, 0);
+        Assert.Equal(1, ZoneMovement(zone).DestinationClaimCount);
+
+        zone.World.Destroy(first);
+        zone.Spatial.Remove(first);
+
+        zone.AddCommand(new MoveCommand(second, 2, Direction.Up, MovementMode.Walk));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.True(zone.World.Read<MovementComponent>(second).Moving);
+        Assert.Equal(1, ZoneMovement(zone).DestinationClaimCount);
+    }
+
     /// <summary>A mover whose destination is taken mid-step pauses at its origin instead of stacking.</summary>
     [Fact]
     public void Arrival_conflict_pauses_the_mover_at_its_origin()
@@ -273,6 +342,20 @@ public sealed class MovementSystemTests
 
         Assert.Equal(player, zone.Spatial.FindBlockingEntity(zone.Map, new TilePosition(2, 1)));
         zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>Gets the movement system instance of a zone fixture.</summary>
+    private static MovementSystem ZoneMovement(CoreZone zone)
+    {
+        for (var i = 0; i < zone.Graph.Systems.Count; i++)
+        {
+            if (zone.Graph.Systems[i].Instance is MovementSystem movement)
+            {
+                return movement;
+            }
+        }
+
+        throw new InvalidOperationException("The zone graph does not contain a MovementSystem.");
     }
 
     /// <summary>Builds a zone whose movement rules run a tile in one tick.</summary>
