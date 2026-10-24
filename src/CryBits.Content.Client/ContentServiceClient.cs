@@ -1,6 +1,6 @@
 using System.Net;
-using System.Text.Json;
-using CryBits.Content.Client.Serialization;
+using CryBits.Content.Format.Serialization;
+using CryBits.Content.Workspace.Serialization;
 using CryBits.Content.Service.Contracts;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Hashing;
@@ -68,8 +68,8 @@ public sealed class ContentServiceClient : IDisposable
             new GrpcChannelOptions
             {
                 HttpClient = http,
-                MaxReceiveMessageSize = 64 * 1024 * 1024,
-                MaxSendMessageSize = 64 * 1024 * 1024,
+                MaxReceiveMessageSize = checked((int)ContentBundleFormat.MaxBundleLength),
+                MaxSendMessageSize = checked((int)ContentBundleFormat.MaxBundleLength),
             });
 
         _workspaces = new Workspaces.WorkspacesClient(_channel);
@@ -126,18 +126,11 @@ public sealed class ContentServiceClient : IDisposable
 
         foreach (var edit in edits)
         {
-            using var envelope = JsonDocument.Parse(WorkspaceEditCodec.Serialize(edit));
-            var root = envelope.RootElement;
-            var kind = root.TryGetProperty("kind", out var lowerKind)
-                ? lowerKind
-                : root.GetProperty("Kind");
-            var payload = root.TryGetProperty("payload", out var lowerPayload)
-                ? lowerPayload
-                : root.GetProperty("Payload");
+            var (kind, payloadJson) = WorkspaceEditCodec.SerializeMessage(edit);
             request.Edits.Add(new WorkspaceEditMessage
             {
-                Kind = kind.GetString() ?? string.Empty,
-                PayloadJson = payload.GetRawText(),
+                Kind = kind,
+                PayloadJson = payloadJson,
             });
         }
 
@@ -146,8 +139,10 @@ public sealed class ContentServiceClient : IDisposable
             request.AssetHashes.Add(hash.ToHex());
         }
 
-        var reply = await UnaryAsync(options => _workspaces.SaveDraftAsync(request, options), ct)
-            .ConfigureAwait(false);
+        var reply = await UnaryAsync(
+            options => _workspaces.SaveDraftAsync(request, options),
+            ct,
+            retry: false).ConfigureAwait(false);
         return reply.Workspace;
     }
 
@@ -260,15 +255,21 @@ public sealed class ContentServiceClient : IDisposable
     /// <summary>Lists revisions newest first.</summary>
     /// <param name="offset">The page offset.</param>
     /// <param name="limit">The page size.</param>
+    /// <param name="status">The optional status filter.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The page.</returns>
     public Task<ListRevisionsReply> ListRevisionsAsync(
         int offset = 0,
         int limit = 50,
+        RevisionStatus? status = null,
         CancellationToken ct = default) =>
         UnaryAsync(
             options => _revisions.ListAsync(
-                new ListRevisionsRequest { Page = new PageRequest { Offset = offset, Limit = limit } },
+                new ListRevisionsRequest
+                {
+                    Page = new PageRequest { Offset = offset, Limit = limit },
+                    Status = status ?? RevisionStatus.Unspecified,
+                },
                 options),
             ct);
 
@@ -301,17 +302,20 @@ public sealed class ContentServiceClient : IDisposable
                     Revision = revision.IsEmpty ? string.Empty : revision.Value.ToString("D"),
                 },
                 options),
-            ct).ConfigureAwait(false);
+            ct,
+            retry: false).ConfigureAwait(false);
         return reply.Revision;
     }
 
     /// <summary>Publishes a prebuilt bundle after service-side verification and validation.</summary>
     /// <param name="revision">The revision the bundle declares.</param>
+    /// <param name="parentRevision">The validated revision the bundle was compiled from, or empty.</param>
     /// <param name="bundle">The bundle bytes.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The validated revision.</returns>
     public async Task<RevisionMessage> PublishBundleAsync(
         ContentRevision revision,
+        ContentRevision parentRevision,
         ReadOnlyMemory<byte> bundle,
         CancellationToken ct = default)
     {
@@ -320,10 +324,12 @@ public sealed class ContentServiceClient : IDisposable
                 new PublishBundleRequest
                 {
                     Revision = revision.Value.ToString("D"),
+                    ParentRevision = parentRevision.IsEmpty ? string.Empty : parentRevision.Value.ToString("D"),
                     Bundle = ByteString.CopyFrom(bundle.Span),
                 },
                 options),
-            ct).ConfigureAwait(false);
+            ct,
+            retry: false).ConfigureAwait(false);
         return reply.Revision;
     }
 
@@ -336,7 +342,8 @@ public sealed class ContentServiceClient : IDisposable
             options => _revisions.PromoteAsync(
                 new PromoteRevisionRequest { Revision = revision.Value.ToString("D") },
                 options),
-            ct);
+            ct,
+            retry: false);
 
     /// <summary>Rolls back to a previous revision.</summary>
     /// <param name="revision">The revision to make live.</param>
@@ -347,7 +354,8 @@ public sealed class ContentServiceClient : IDisposable
             options => _revisions.RollbackAsync(
                 new RollbackRevisionRequest { Revision = revision.Value.ToString("D") },
                 options),
-            ct);
+            ct,
+            retry: false);
 
     /// <summary>Streams revision lifecycle events.</summary>
     /// <param name="afterRevision">The last revision the caller saw, or empty.</param>
@@ -363,16 +371,25 @@ public sealed class ContentServiceClient : IDisposable
                 AfterRevision = afterRevision.IsEmpty ? string.Empty : afterRevision.Value.ToString("D"),
             },
             CallOptions(ct, deadline: null));
-        try
+        await using var enumerator = call.ResponseStream.ReadAllAsync(ct).GetAsyncEnumerator(ct);
+        while (true)
         {
-            await foreach (var change in call.ResponseStream.ReadAllAsync(ct).ConfigureAwait(false))
+            RevisionChangeMessage change;
+            try
             {
-                yield return change;
+                if (!await enumerator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    yield break;
+                }
+
+                change = enumerator.Current;
             }
-        }
-        finally
-        {
-            // The call is disposed at the end of the enumeration.
+            catch (RpcException exception)
+            {
+                throw ContentClientException.From(exception);
+            }
+
+            yield return change;
         }
     }
 
@@ -416,7 +433,10 @@ public sealed class ContentServiceClient : IDisposable
         _channel.Dispose();
     }
 
-    private async Task<T> UnaryAsync<T>(Func<CallOptions, AsyncUnaryCall<T>> call, CancellationToken ct)
+    private async Task<T> UnaryAsync<T>(
+        Func<CallOptions, AsyncUnaryCall<T>> call,
+        CancellationToken ct,
+        bool retry = true)
     {
         var attempt = 0;
         while (true)
@@ -425,7 +445,7 @@ public sealed class ContentServiceClient : IDisposable
             {
                 return await call(CallOptions(ct)).ResponseAsync.ConfigureAwait(false);
             }
-            catch (RpcException exception) when (IsTransient(exception.StatusCode) && attempt < _options.MaxRetries)
+            catch (RpcException exception) when (retry && IsTransient(exception.StatusCode) && attempt < _options.MaxRetries)
             {
                 attempt++;
                 var delay = TimeSpan.FromMilliseconds(

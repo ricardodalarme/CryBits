@@ -89,8 +89,8 @@ public interface IContentAssetStore
 /// </summary>
 /// <remarks>
 /// Retention always keeps the live revision, its parents, and the newest <c>N</c> revisions. Assets are
-/// only pruned when the caller supplies the referenced set; a caller that cannot enumerate references
-/// must pass <see langword="null"/>, which keeps every asset and is always safe.
+/// only pruned when the caller explicitly opts in and supplies a complete reference set computed from
+/// every retained revision and open workspace. The default is to keep every asset.
 /// </remarks>
 public interface IContentStoreMaintenance
 {
@@ -99,7 +99,12 @@ public interface IContentStoreMaintenance
     /// <param name="parents">The parent chain that must survive.</param>
     /// <param name="recentCount">The number of newest revisions to keep in addition to the live chain.</param>
     /// <param name="referencedAssets">
-    /// The asset hashes referenced by retained content, or <see langword="null"/> to keep every asset.
+    /// The complete asset hashes referenced by retained revisions and open workspaces. Ignored unless
+    /// <paramref name="pruneAssets"/> is <see langword="true"/>.
+    /// </param>
+    /// <param name="pruneAssets">
+    /// Enables asset pruning. It is opt-in because only the caller can compute the complete retained
+    /// reference set from every kept revision and open workspace; the default keeps all assets.
     /// </param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The removal counts.</returns>
@@ -108,6 +113,7 @@ public interface IContentStoreMaintenance
         IEnumerable<ContentRevision> parents,
         int recentCount,
         IEnumerable<ContentHash>? referencedAssets,
+        bool pruneAssets,
         CancellationToken ct);
 }
 

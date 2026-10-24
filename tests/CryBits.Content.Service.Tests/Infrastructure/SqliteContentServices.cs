@@ -59,6 +59,8 @@ internal sealed class SqliteContentServices : IAsyncDisposable
         services.AddSingleton<IContentBundleStore>(store);
         services.AddSingleton<IContentAssetStore>(store);
         services.AddSingleton<IContentStoreMaintenance>(store);
+        services.AddLogging();
+        services.AddSingleton<ContentMetrics>();
         services.AddSingleton<RevisionWatchHub>();
         services.AddSingleton<ContentWorkspaceService>();
         services.AddSingleton<ContentPublishService>();
@@ -73,8 +75,17 @@ internal sealed class SqliteContentServices : IAsyncDisposable
 
     public async Task SeedAsync(ContentRevision revision, string actor = "seed")
     {
-        var bundle = ContentFixture.CreateBundle();
-        var published = await Publish.PublishBundleAsync(revision, bundle, actor, CancellationToken.None)
+        await SeedAsync(revision, ContentFixture.CreateBundle(), actor).ConfigureAwait(false);
+    }
+
+    public async Task SeedAsync(ContentRevision revision, byte[] bundle, string actor)
+    {
+        var published = await Publish.PublishBundleAsync(
+                revision,
+                ContentRevision.Empty,
+                bundle,
+                actor,
+                CancellationToken.None)
             .ConfigureAwait(false);
         Assert.True(published.IsSuccess, published.IsFailure ? published.Error.Message : null);
 

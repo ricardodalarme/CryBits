@@ -325,6 +325,7 @@ public sealed class FileSystemContentStore : IContentBundleStore, IContentAssetS
         IEnumerable<ContentRevision> parents,
         int recentCount,
         IEnumerable<ContentHash>? referencedAssets,
+        bool pruneAssets,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(parents);
@@ -336,11 +337,21 @@ public sealed class FileSystemContentStore : IContentBundleStore, IContentAssetS
                     ContentStoreErrors.InvalidArgumentError("The recent revision count cannot be negative.")));
         }
 
+        if (pruneAssets && referencedAssets is null)
+        {
+            return Task.FromResult(
+                Result<ContentStoreGarbageCollection>.Fail(
+                    ContentStoreErrors.InvalidArgumentError(
+                        "Asset pruning requires a complete retained reference set.")));
+        }
+
         ct.ThrowIfCancellationRequested();
 
         try
         {
-            return Task.FromResult(Result<ContentStoreGarbageCollection>.Ok(CollectCore(live, parents, recentCount, referencedAssets, ct)));
+            return Task.FromResult(
+                Result<ContentStoreGarbageCollection>.Ok(
+                    CollectCore(live, parents, recentCount, referencedAssets, pruneAssets, ct)));
         }
         catch (Exception exception) when (IsStorageFailure(exception))
         {
@@ -354,6 +365,7 @@ public sealed class FileSystemContentStore : IContentBundleStore, IContentAssetS
         IEnumerable<ContentRevision> parents,
         int recentCount,
         IEnumerable<ContentHash>? referencedAssets,
+        bool pruneAssets,
         CancellationToken ct)
     {
         var keep = new HashSet<ContentRevision>();
@@ -405,7 +417,7 @@ public sealed class FileSystemContentStore : IContentBundleStore, IContentAssetS
         }
 
         var assetsRemoved = 0;
-        if (referencedAssets is not null)
+        if (pruneAssets && referencedAssets is not null)
         {
             var referenced = new HashSet<ContentHash>();
             foreach (var hash in referencedAssets)

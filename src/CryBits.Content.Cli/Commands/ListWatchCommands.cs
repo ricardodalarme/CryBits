@@ -135,6 +135,14 @@ public sealed class WatchCommand : AsyncCommand<WatchSettings>
                     : $"watch failed: {exception.ErrorCode}: {exception.Message}");
             return 1;
         }
+        catch (Grpc.Core.RpcException exception)
+        {
+            _console.WriteLine(
+                settings.Json
+                    ? CliOutput.Json(new { error = "unavailable", message = exception.Status.Detail })
+                    : $"watch failed: {exception.Status.Detail}");
+            return 1;
+        }
         finally
         {
             Console.CancelKeyPress -= cancel;

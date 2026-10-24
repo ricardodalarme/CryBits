@@ -33,8 +33,7 @@ public static class ContentServiceRegistration
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IContentTokenDirectory>(new ConfiguredContentTokenDirectory(options));
         services.AddSingleton(sp => new ContentAuthInterceptor(
-            sp.GetRequiredService<IContentTokenDirectory>(),
-            options.AllowAnonymous));
+            sp.GetRequiredService<IContentTokenDirectory>()));
 
         services.AddDbContextFactory<ContentServiceDbContext>(
             database => database.UseNpgsql(connectionString));
@@ -45,12 +44,17 @@ public static class ContentServiceRegistration
         services.AddSingleton<IContentAssetStore>(sp => sp.GetRequiredService<FileSystemContentStore>());
         services.AddSingleton<IContentStoreMaintenance>(sp => sp.GetRequiredService<FileSystemContentStore>());
 
+        services.AddSingleton<ContentMetrics>();
         services.AddSingleton<RevisionWatchHub>();
         services.AddSingleton<ContentWorkspaceService>();
         services.AddSingleton<ContentPublishService>();
 
-        services.AddGrpc(grpc => grpc.Interceptors.Add<ContentAuthInterceptor>());
-        services.AddHealthChecks();
+        services.AddGrpc(grpc =>
+        {
+            ContentGrpcLimits.Apply(grpc);
+            grpc.Interceptors.Add<ContentAuthInterceptor>();
+        });
+        services.AddHealthChecks().AddCheck<ContentHealthCheck>("content");
         return services;
     }
 

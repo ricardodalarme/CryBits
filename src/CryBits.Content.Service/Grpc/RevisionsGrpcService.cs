@@ -1,11 +1,11 @@
 using CryBits.Content.Service.Content;
 using CryBits.Content.Service.Contracts;
 using CryBits.Content.Service.Hosting;
-using CryBits.Content.Service.Persistence;
 using CryBits.Content.Store;
 using CryBits.Core.Ids;
 using Google.Protobuf;
 using Grpc.Core;
+using RevisionState = CryBits.Content.Service.Persistence.RevisionStatus;
 
 namespace CryBits.Content.Service.Grpc;
 
@@ -55,6 +55,7 @@ public sealed class RevisionsGrpcService : Revisions.RevisionsBase
         var result = await _publish.ListAsync(
             request.Page?.Offset ?? 0,
             request.Page?.Limit ?? 50,
+            MapStatus(request.Status),
             context.CancellationToken).ConfigureAwait(false);
         if (result.IsFailure)
         {
@@ -118,8 +119,15 @@ public sealed class RevisionsGrpcService : Revisions.RevisionsBase
     {
         var principal = ContentCaller.Require(context, static caller => caller.CanPublish, "Publishing requires the content publisher role.");
         var revision = ParseRevision(request.Revision);
+        var parent = ContentRevision.Empty;
+        if (!string.IsNullOrWhiteSpace(request.ParentRevision))
+        {
+            parent = ParseRevision(request.ParentRevision);
+        }
+
         var result = await _publish.PublishBundleAsync(
             revision,
+            parent,
             request.Bundle.Memory,
             principal.Actor,
             context.CancellationToken).ConfigureAwait(false);
@@ -144,23 +152,35 @@ public sealed class RevisionsGrpcService : Revisions.RevisionsBase
     {
         ContentCaller.Require(context, static caller => caller.CanEdit, "Watching revisions requires the content editor role.");
 
-        var current = await _publish.GetLiveAsync(context.CancellationToken).ConfigureAwait(false);
-        if (current.IsSuccess)
+        var after = ContentRevision.Empty;
+        if (!string.IsNullOrWhiteSpace(request.AfterRevision) &&
+            !ContentGrpcMapper.TryParseRevision(request.AfterRevision, out after, out var error))
         {
-            await responseStream.WriteAsync(
-                new RevisionChangeMessage
-                {
-                    Change = "promoted",
-                    Revision = current.Value.Revision.Value.ToString("D"),
-                    PreviousLive = request.AfterRevision,
-                    At = _time.GetUtcNow().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                },
-                context.CancellationToken).ConfigureAwait(false);
+            throw ContentGrpcErrors.Create(ContentServiceErrorCodes.InvalidArgument, error);
         }
 
-        var (id, reader) = _watch.Subscribe();
+        // Subscribe before reading the pointer so a promotion racing this snapshot is queued.
+        // A non-empty after_revision replays the bounded live-event history instead.
+        var (id, reader) = _watch.Subscribe(after);
         try
         {
+            if (after.IsEmpty)
+            {
+                var current = await _publish.GetLiveAsync(context.CancellationToken).ConfigureAwait(false);
+                if (current.IsSuccess)
+                {
+                    await responseStream.WriteAsync(
+                        new RevisionChangeMessage
+                        {
+                            Change = "promoted",
+                            Revision = current.Value.Revision.Value.ToString("D"),
+                            PreviousLive = string.Empty,
+                            At = _time.GetUtcNow().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                        },
+                        context.CancellationToken).ConfigureAwait(false);
+                }
+            }
+
             await foreach (var change in reader.ReadAllAsync(context.CancellationToken).ConfigureAwait(false))
             {
                 await responseStream.WriteAsync(
@@ -225,6 +245,16 @@ public sealed class RevisionsGrpcService : Revisions.RevisionsBase
             ? ContentGrpcMapper.ToProto(result.Value)
             : throw ContentGrpcErrors.From(result.Error);
     }
+
+    private static RevisionState? MapStatus(RevisionStatus status) =>
+        status switch
+        {
+            RevisionStatus.Validated => RevisionState.Validated,
+            RevisionStatus.Live => RevisionState.Live,
+            RevisionStatus.Archived => RevisionState.Archived,
+            RevisionStatus.Failed => RevisionState.Failed,
+            _ => null,
+        };
 
     private static ContentRevision ParseRevision(string value)
     {

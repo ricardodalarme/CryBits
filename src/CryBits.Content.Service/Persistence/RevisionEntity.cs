@@ -47,7 +47,13 @@ public sealed class RevisionEntity
     /// <summary>The SHA-256 hash of the serialized validation report.</summary>
     public string ValidationReportHash { get; set; } = string.Empty;
 
-    /// <summary>The serialized validation report as JSON.</summary>
+    /// <summary>
+    /// The serialized validation report as canonical JSON text.
+    /// </summary>
+    /// <remarks>
+    /// The column is <c>text</c>, not <c>jsonb</c>: its exact bytes are hashed, and PostgreSQL's
+    /// <c>jsonb</c> normalizes whitespace and key order, which would break the report hash.
+    /// </remarks>
     public string ReportJson { get; set; } = "{}";
 
     /// <summary>When the revision row was created.</summary>

@@ -256,12 +256,28 @@ public sealed class ContentServiceIntegrationTests
         Assert.True(sawPromotion);
     }
 
+    [Fact]
+    public async Task Postgres_preserves_the_exact_validation_report_hash()
+    {
+        await using var host = await ContentServiceTestHost.CreateAsync();
+        await SeedAsync(host);
+
+        await using var context = await host.GetRequiredService<IDbContextFactory<ContentServiceDbContext>>()
+            .CreateDbContextAsync(TestContext.Current.CancellationToken);
+        var row = await context.Revisions.SingleAsync(
+            revision => revision.Revision == ContentFixture.SeedRevision.Value,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ContentHash.Parse(row.ValidationReportHash), ContentHash.FromUtf8(row.ReportJson));
+    }
+
     private static async Task SeedAsync(ContentServiceTestHost host)
     {
         var publish = host.GetRequiredService<ContentPublishService>();
         var bundle = ContentFixture.CreateBundle();
         var result = await publish.PublishBundleAsync(
             ContentFixture.SeedRevision,
+            ContentRevision.Empty,
             bundle,
             "seed",
             TestContext.Current.CancellationToken);

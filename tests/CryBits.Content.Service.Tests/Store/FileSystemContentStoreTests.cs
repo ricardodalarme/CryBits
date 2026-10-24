@@ -146,6 +146,7 @@ public sealed class FileSystemContentStoreTests : IDisposable
             [parent],
             recentCount: 1,
             [keptAsset],
+            pruneAssets: true,
             TestContext.Current.CancellationToken);
 
         Assert.True(gc.IsSuccess);
@@ -172,11 +173,37 @@ public sealed class FileSystemContentStoreTests : IDisposable
             [],
             0,
             referencedAssets: null,
+            pruneAssets: false,
             TestContext.Current.CancellationToken);
 
         Assert.True(gc.IsSuccess);
         Assert.Equal(0, gc.Value.AssetsRemoved);
         Assert.True(await _store.ExistsAsync(asset, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Garbage_collection_never_prunes_assets_by_default_even_outside_the_reference_set()
+    {
+        var live = Revision();
+        Assert.True((await _store.PutAsync(live, Bundle(live, "live"), TestContext.Current.CancellationToken)).IsSuccess);
+
+        var keptByRevision = ContentHash.FromUtf8("kept");
+        var unrelated = ContentHash.FromUtf8("other");
+        Assert.True((await _store.PutAsync(keptByRevision, "kept"u8.ToArray(), TestContext.Current.CancellationToken)).IsSuccess);
+        Assert.True((await _store.PutAsync(unrelated, "other"u8.ToArray(), TestContext.Current.CancellationToken)).IsSuccess);
+
+        var gc = await _store.CollectGarbageAsync(
+            live,
+            [],
+            recentCount: 0,
+            referencedAssets: [unrelated],
+            pruneAssets: false,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(gc.IsSuccess);
+        Assert.Equal(0, gc.Value.AssetsRemoved);
+        Assert.True(await _store.ExistsAsync(keptByRevision, TestContext.Current.CancellationToken));
+        Assert.True(await _store.ExistsAsync(unrelated, TestContext.Current.CancellationToken));
     }
 
     [Fact]

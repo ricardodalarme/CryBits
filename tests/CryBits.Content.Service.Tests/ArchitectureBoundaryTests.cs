@@ -31,7 +31,8 @@ public sealed class ArchitectureBoundaryTests
         var references = ReferencedNames(typeof(ContentServiceClient).Assembly);
 
         Assert.DoesNotContain("CryBits.Content.Service", references);
-        Assert.DoesNotContain("CryBits.Content.Service.Contracts", references.Where(name => name == "CryBits.Content.Service"));
+        Assert.Contains("CryBits.Content.Service.Contracts", references);
+        Assert.DoesNotContain("CryBits.Content.Store", references);
         Assert.DoesNotContain("CryBits.Protocol", references);
         Assert.DoesNotContain("CryBits.Simulation", references);
         Assert.DoesNotContain("CryBits.Simulation.Contracts", references);

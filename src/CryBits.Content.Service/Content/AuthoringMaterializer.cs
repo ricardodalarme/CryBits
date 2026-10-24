@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Compiler.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -80,10 +81,10 @@ public sealed class MaterializedAuthoringWorkspace : IDisposable
 /// </para>
 /// <para>
 /// Derived atlas page assets are filtered out of the manifest: they are compiler output, not authored
-/// inputs, and re-adding them would change atlas layout. Fonts are re-rasterized at the fixed sizes
-/// <c>16</c> and <c>24</c>, and OGG audio is declared with a fixed conservative metadata block because
-/// the runtime asset descriptor intentionally does not carry source encoding metadata. This keeps a
-/// republish valid and deterministic; it is recorded as a W2-H deviation.
+/// inputs, and re-adding them would change atlas layout. Font sizes are taken from the compiled font
+/// section when available. Audio payloads prefer the compiler's canonical output, and an OGG source is
+/// rejected because <see cref="AssetDescriptor"/> does not carry the encoded metadata the compiler
+/// requires; fabricating it would silently publish a wrong duration.
 /// </para>
 /// </remarks>
 public static class AuthoringMaterializer
@@ -104,6 +105,7 @@ public static class AuthoringMaterializer
     /// <param name="snapshot">The validated draft snapshot.</param>
     /// <param name="uiDocuments">The draft UI documents.</param>
     /// <param name="assets">The source asset store the snapshot descriptors resolve against.</param>
+    /// <param name="compiledAssets">The compiler's asset section for the base revision, when available.</param>
     /// <param name="pageAssetCount">The upper bound of derived page identities to skip.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The disposable root, or a stable failure.</returns>
@@ -111,11 +113,13 @@ public static class AuthoringMaterializer
         ContentSnapshot snapshot,
         ImmutableArray<UiDocument> uiDocuments,
         IContentAssetStore assets,
+        AssetSection compiledAssets,
         int pageAssetCount,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(assets);
+        ArgumentNullException.ThrowIfNull(compiledAssets);
         ArgumentOutOfRangeException.ThrowIfNegative(pageAssetCount);
 
         var root = Path.Combine(
@@ -137,7 +141,7 @@ public static class AuthoringMaterializer
             WriteLocalization(workspace.AuthoringRoot, snapshot.Localization);
             WriteUiDocuments(workspace.AuthoringRoot, uiDocuments);
 
-            var manifest = await WriteAssetsAsync(workspace, snapshot.Assets, assets, pageAssetCount, ct)
+            var manifest = await WriteAssetsAsync(workspace, snapshot.Assets, assets, compiledAssets, pageAssetCount, ct)
                 .ConfigureAwait(false);
             if (manifest.IsFailure)
             {
@@ -608,6 +612,7 @@ public static class AuthoringMaterializer
         MaterializedAuthoringWorkspace workspace,
         AssetCatalog catalog,
         IContentAssetStore assets,
+        AssetSection compiledAssets,
         int pageAssetCount,
         CancellationToken ct)
     {
@@ -626,21 +631,48 @@ public static class AuthoringMaterializer
                 continue;
             }
 
-            var bytes = await assets.GetAsync(descriptor.ContentHash, ct).ConfigureAwait(false);
-            if (bytes.IsFailure)
+            var compiled = compiledAssets.TryGet(descriptor.Id, out var compiledAsset)
+                ? compiledAsset
+                : null;
+
+            byte[] bytes;
+            if (descriptor.Kind is AssetKind.Sound or AssetKind.Music &&
+                compiled is { Blob.IsDefaultOrEmpty: false })
+            {
+                // The compiled audio payload is the canonical output; using it keeps a republish
+                // independent of a source file that may have been normalized away.
+                bytes = compiled.Blob.ToArray();
+            }
+            else
+            {
+                var stored = await assets.GetAsync(descriptor.ContentHash, ct).ConfigureAwait(false);
+                if (stored.IsFailure)
+                {
+                    return Result.Fail(
+                        new Error(
+                            ContentServiceErrorCodes.NotFound,
+                            FormattableString.Invariant(
+                                $"The source asset '{descriptor.ContentHash.ToHex()}' is not stored; upload it before publishing.")));
+                }
+
+                bytes = stored.Value.ToArray();
+            }
+
+            var extension = ExtensionFor(descriptor.Kind, bytes);
+            if (descriptor.Kind is AssetKind.Sound or AssetKind.Music &&
+                extension == ".ogg")
             {
                 return Result.Fail(
                     new Error(
-                        ContentServiceErrorCodes.NotFound,
+                        ContentServiceErrorCodes.ValidationFailed,
                         FormattableString.Invariant(
-                            $"The source asset '{descriptor.ContentHash.ToHex()}' is not stored; upload it before publishing.")));
+                            $"The OGG asset '{descriptor.Id.Value:D}' cannot be republished: the runtime asset descriptor does not carry the encoded audio metadata the compiler requires.")));
             }
 
-            var extension = ExtensionFor(descriptor.Kind, bytes.Value.Span);
             var fileName = descriptor.ContentHash.ToHex() + extension;
             await File.WriteAllBytesAsync(
                 Path.Combine(workspace.AssetRoot, fileName),
-                bytes.Value.ToArray(),
+                bytes,
                 ct).ConfigureAwait(false);
 
             var entry = new Dictionary<string, object?>
@@ -668,20 +700,20 @@ public static class AuthoringMaterializer
 
             if (descriptor.Kind == AssetKind.Font)
             {
+                var sizes = compiledAssets.Fonts
+                    .Where(font => font.Font == descriptor.Id)
+                    .SelectMany(font => font.Sizes.Select(size => size.Size))
+                    .Distinct()
+                    .Order()
+                    .ToArray();
+                if (sizes.Length == 0)
+                {
+                    sizes = [16, 24];
+                }
+
                 entry["font"] = new Dictionary<string, object?>
                 {
-                    ["sizes"] = new[] { 16, 24 },
-                };
-            }
-
-            if (descriptor.Kind is AssetKind.Sound or AssetKind.Music &&
-                extension == ".ogg")
-            {
-                entry["audio"] = new Dictionary<string, object?>
-                {
-                    ["sampleRate"] = 44100,
-                    ["channels"] = 2,
-                    ["durationMs"] = 1000,
+                    ["sizes"] = sizes,
                 };
             }
 
@@ -712,7 +744,7 @@ public static class AuthoringMaterializer
     private static AssetId PageAssetId(int index)
     {
         var material = Encoding.UTF8.GetBytes(
-            string.Create(CultureInfo.InvariantCulture, $"crybits.atlas.page/crybits.atlas.page/{index}"));
+            string.Create(CultureInfo.InvariantCulture, $"crybits.atlas.pagecrybits.atlas.page/{index}"));
         Span<byte> digest = stackalloc byte[32];
         SHA256.HashData(material, digest);
         digest[6] = (byte)((digest[6] & 0x0F) | 0x50);

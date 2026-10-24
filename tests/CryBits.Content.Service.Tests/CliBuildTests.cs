@@ -1,6 +1,12 @@
+using CryBits.Content.Cli.Commands;
 using CryBits.Content.Cli.Services;
+using CryBits.Content.Client;
+using CryBits.Content.Service.Contracts;
 using CryBits.Content.Service.Tests.Infrastructure;
+using CryBits.Content.Workspace.Editing;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using Spectre.Console;
 
 namespace CryBits.Content.Service.Tests;
 
@@ -54,6 +60,55 @@ public sealed class CliBuildTests
         var build = service.Build(missing, missing, Path.Combine(missing, "out.cbz"), ContentRevision.Empty);
         Assert.False(build.Success);
         Assert.Equal(1, build.ExitCode);
+    }
+
+    [Fact]
+    public async Task Publish_command_uploads_source_assets_and_publishes()
+    {
+        await using var host = await ContentServiceTestHost.CreateSqliteAsync();
+        var root = ContentFixture.CreateRichAuthoringRoot();
+        try
+        {
+            var writer = new StringWriter();
+            var console = AnsiConsole.Create(
+                new AnsiConsoleSettings
+                {
+                    Out = new AnsiConsoleOutput(writer),
+                    ColorSystem = ColorSystemSupport.NoColors,
+                });
+            var command = new PublishCommand(new ContentBuildService(), new ContentClientFactory(), console);
+            var settings = new PublishSettings
+            {
+                Path = Path.Combine(root, "content"),
+                Assets = Path.Combine(root, "assets"),
+                Server = host.Address,
+                Token = ContentServiceTestHost.EditorToken,
+                Json = true,
+            };
+
+            var code = await command.ExecuteAsync(
+                null!,
+                settings,
+                TestContext.Current.CancellationToken);
+            Assert.Equal(0, code);
+            Assert.Contains("revision", writer.ToString(), StringComparison.Ordinal);
+
+            using var client = host.CreateClient(ContentServiceTestHost.PublisherToken);
+            var revisions = await client.ListRevisionsAsync(
+                0,
+                10,
+                RevisionStatus.Validated,
+                TestContext.Current.CancellationToken);
+            Assert.Equal(1, revisions.Total);
+            Assert.True(
+                await client.HasAssetAsync(
+                    ContentHash.From(ContentFixture.TextureBytes),
+                    TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]

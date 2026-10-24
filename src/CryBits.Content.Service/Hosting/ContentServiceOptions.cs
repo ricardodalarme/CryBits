@@ -20,16 +20,6 @@ public sealed class ContentServiceOptions
     /// <summary>The maximum accepted source-asset upload in bytes.</summary>
     public int MaxAssetBytes { get; set; } = 64 * 1024 * 1024;
 
-    /// <summary>The number of recent revisions retention keeps in addition to the live chain.</summary>
-    public int RetentionRecentCount { get; set; } = 10;
-
-    /// <summary>Configures whether the service accepts unauthenticated tooling calls.</summary>
-    /// <remarks>
-    /// This exists only for local single-user tooling. It must remain <see langword="false"/> for a
-    /// shared or production deployment.
-    /// </remarks>
-    public bool AllowAnonymous { get; set; }
-
     /// <summary>The configured bearer tokens and their roles.</summary>
     public Dictionary<string, ContentTokenOptions> Tokens { get; set; } = new(StringComparer.Ordinal);
 }

@@ -3,6 +3,7 @@ using CryBits.Content.Service.Content;
 using CryBits.Content.Service.Contracts;
 using CryBits.Content.Service.Hosting;
 using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Workspace.Serialization;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using Grpc.Core;
@@ -73,7 +74,7 @@ public sealed class WorkspacesGrpcService : Workspaces.WorkspacesBase
             var edit = WorkspaceEditCodec.Deserialize(message.Kind, message.PayloadJson);
             if (edit.IsFailure)
             {
-                throw ContentGrpcErrors.From(edit.Error);
+                throw ContentGrpcErrors.Create(ContentServiceErrorCodes.InvalidArgument, edit.Error.Message);
             }
 
             edits.Add(edit.Value);

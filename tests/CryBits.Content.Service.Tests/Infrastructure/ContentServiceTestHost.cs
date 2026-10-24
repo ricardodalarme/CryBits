@@ -50,7 +50,6 @@ internal sealed class ContentServiceTestHost : IAsyncDisposable
         {
             StoreRoot = storeRoot,
             MaxAssetBytes = 8 * 1024 * 1024,
-            RetentionRecentCount = 10,
             Tokens = new Dictionary<string, ContentTokenOptions>(StringComparer.Ordinal)
             {
                 [EditorToken] = new() { Actor = "editor", Roles = [ContentRoles.Editor] },
@@ -60,6 +59,8 @@ internal sealed class ContentServiceTestHost : IAsyncDisposable
         };
 
         var builder = WebApplication.CreateBuilder();
+        // The service appsettings declares the production endpoint; a test host owns its port.
+        builder.Configuration.Sources.Clear();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(kestrel =>
             kestrel.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http2));
@@ -82,7 +83,7 @@ internal sealed class ContentServiceTestHost : IAsyncDisposable
     }
 
     /// <summary>Creates a gRPC host over SQLite for transport coverage without Docker.</summary>
-    public static async Task<ContentServiceTestHost> CreateSqliteAsync()
+    public static async Task<ContentServiceTestHost> CreateSqliteAsync(int maxAssetBytes = 8 * 1024 * 1024)
     {
         var databasePath = Path.Combine(Path.GetTempPath(), "crybits-content-grpc-" + Path.GetRandomFileName() + ".db");
         var storeRoot = Path.Combine(Path.GetTempPath(), "crybits-content-grpc-store-" + Path.GetRandomFileName());
@@ -90,7 +91,7 @@ internal sealed class ContentServiceTestHost : IAsyncDisposable
         var options = new ContentServiceOptions
         {
             StoreRoot = storeRoot,
-            MaxAssetBytes = 8 * 1024 * 1024,
+            MaxAssetBytes = maxAssetBytes,
             Tokens = new Dictionary<string, ContentTokenOptions>(StringComparer.Ordinal)
             {
                 [EditorToken] = new() { Actor = "editor", Roles = [ContentRoles.Editor] },
@@ -100,16 +101,18 @@ internal sealed class ContentServiceTestHost : IAsyncDisposable
         };
 
         var builder = WebApplication.CreateBuilder();
+        // The service appsettings declares the production endpoint; a test host owns its port.
+        builder.Configuration.Sources.Clear();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(kestrel =>
             kestrel.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http2));
 
+        builder.Services.AddLogging();
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IContentTokenDirectory>(new ConfiguredContentTokenDirectory(options));
         builder.Services.AddSingleton(sp => new ContentAuthInterceptor(
-            sp.GetRequiredService<IContentTokenDirectory>(),
-            options.AllowAnonymous));
+            sp.GetRequiredService<IContentTokenDirectory>()));
         builder.Services.AddDbContextFactory<ContentServiceDbContext>(
             database => database.UseSqlite($"Data Source={databasePath}"));
         var store = new CryBits.Content.Store.FileSystemContentStore(
@@ -117,10 +120,15 @@ internal sealed class ContentServiceTestHost : IAsyncDisposable
         builder.Services.AddSingleton<CryBits.Content.Store.IContentBundleStore>(store);
         builder.Services.AddSingleton<CryBits.Content.Store.IContentAssetStore>(store);
         builder.Services.AddSingleton<CryBits.Content.Store.IContentStoreMaintenance>(store);
+        builder.Services.AddSingleton<ContentMetrics>();
         builder.Services.AddSingleton<RevisionWatchHub>();
         builder.Services.AddSingleton<ContentWorkspaceService>();
         builder.Services.AddSingleton<ContentPublishService>();
-        builder.Services.AddGrpc(grpc => grpc.Interceptors.Add<ContentAuthInterceptor>());
+        builder.Services.AddGrpc(grpc =>
+        {
+            ContentGrpcLimits.Apply(grpc);
+            grpc.Interceptors.Add<ContentAuthInterceptor>();
+        });
         builder.Services.AddHealthChecks();
 
         var app = builder.Build();

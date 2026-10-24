@@ -6,11 +6,13 @@ using CryBits.Content.Store;
 using CryBits.Content.Workspace;
 using CryBits.Content.Workspace.Diffs;
 using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Workspace.Serialization;
 using CryBits.Content.Workspace.Validation;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using Microsoft.EntityFrameworkCore;
+using RevisionState = CryBits.Content.Service.Persistence.RevisionStatus;
 
 namespace CryBits.Content.Service.Content;
 
@@ -19,12 +21,14 @@ namespace CryBits.Content.Service.Content;
 /// <param name="BaseRevision">The revision the draft opened against.</param>
 /// <param name="DraftRevision">The revision the draft reports.</param>
 /// <param name="AssetHashes">The assets the draft references.</param>
+/// <param name="BaseUiDocuments">The UI documents carried by the immutable base bundle.</param>
 /// <param name="Workspace">The live in-memory workspace.</param>
 public sealed record WorkspaceState(
     Guid Id,
     ContentRevision BaseRevision,
     ContentRevision DraftRevision,
     ImmutableArray<ContentHash> AssetHashes,
+    ImmutableArray<CryBits.Content.Workspace.Documents.UiDocument> BaseUiDocuments,
     ContentWorkspace Workspace);
 
 /// <summary>
@@ -116,7 +120,13 @@ public sealed class ContentWorkspaceService
         await context.SaveChangesAsync(ct).ConfigureAwait(false);
 
         return Result<WorkspaceState>.Ok(
-            new WorkspaceState(entity.Id, resolved.Value, draftRevision, [], workspace));
+            new WorkspaceState(
+                entity.Id,
+                resolved.Value,
+                draftRevision,
+                [],
+                decoded.Value.UiDocuments,
+                workspace));
     }
 
     /// <summary>Loads and replays one workspace.</summary>
@@ -172,7 +182,8 @@ public sealed class ContentWorkspaceService
         var existing = WorkspaceEditCodec.Deserialize(entity.EditsJson);
         if (existing.IsFailure)
         {
-            return Result<WorkspaceState>.Fail(existing.Error);
+            return Result<WorkspaceState>.Fail(
+                new Error(ContentServiceErrorCodes.Conflict, existing.Error.Message));
         }
 
         var all = existing.Value.AddRange(edits);
@@ -227,6 +238,7 @@ public sealed class ContentWorkspaceService
                 new ContentRevision(entity.BaseRevision),
                 new ContentRevision(entity.DraftRevision),
                 orderedHashes,
+                reconstructed.Value.BaseUiDocuments,
                 reconstructed.Value.Workspace));
     }
 
@@ -242,7 +254,8 @@ public sealed class ContentWorkspaceService
     {
         var edits = WorkspaceEditCodec.Deserialize(entity.EditsJson);
         return edits.IsFailure
-            ? Result<WorkspaceState>.Fail(edits.Error)
+            ? Result<WorkspaceState>.Fail(
+                new Error(ContentServiceErrorCodes.Conflict, edits.Error.Message))
             : await ReconstructWithAsync(context, entity, edits.Value, ct).ConfigureAwait(false);
     }
 
@@ -258,15 +271,23 @@ public sealed class ContentWorkspaceService
     {
         if (!requested.IsEmpty)
         {
-            var exists = await context.Revisions.AsNoTracking()
-                .AnyAsync(revision => revision.Revision == requested.Value, ct)
+            var row = await context.Revisions.AsNoTracking()
+                .SingleOrDefaultAsync(revision => revision.Revision == requested.Value, ct)
                 .ConfigureAwait(false);
-            return exists
+            if (row is null || row.Status == RevisionState.Failed || string.IsNullOrEmpty(row.BundleHash))
+            {
+                return Result<ContentRevision>.Fail(
+                    new Error(
+                        ContentServiceErrorCodes.NotFound,
+                        FormattableString.Invariant($"The base revision '{requested.Value:D}' is not an openable revision.")));
+            }
+
+            return await _bundles.ExistsAsync(requested, ct).ConfigureAwait(false)
                 ? Result<ContentRevision>.Ok(requested)
                 : Result<ContentRevision>.Fail(
                     new Error(
-                        ContentServiceErrorCodes.NotFound,
-                        FormattableString.Invariant($"The base revision '{requested.Value:D}' does not exist.")));
+                        ContentServiceErrorCodes.Unavailable,
+                        FormattableString.Invariant($"The bundle for revision '{requested.Value:D}' is missing.")));
         }
 
         var live = await context.LivePointers.AsNoTracking()
@@ -274,16 +295,36 @@ public sealed class ContentWorkspaceService
             .ConfigureAwait(false);
         if (live?.Revision is { } liveRevision)
         {
-            return Result<ContentRevision>.Ok(new ContentRevision(liveRevision));
+            var candidate = new ContentRevision(liveRevision);
+            var row = await context.Revisions.AsNoTracking()
+                .SingleOrDefaultAsync(revision => revision.Revision == liveRevision, ct)
+                .ConfigureAwait(false);
+            if (row is not null &&
+                row.Status != RevisionState.Failed &&
+                !string.IsNullOrEmpty(row.BundleHash) &&
+                await _bundles.ExistsAsync(candidate, ct).ConfigureAwait(false))
+            {
+                return Result<ContentRevision>.Ok(candidate);
+            }
         }
 
         var latest = await context.Revisions.AsNoTracking()
-            .OrderByDescending(revision => revision.CreatedAt)
+            .Where(revision => revision.Status != RevisionState.Failed && revision.BundleHash != string.Empty)
+            .OrderByDescending(revision => revision.CreatedAtUnixMilliseconds)
             .Select(revision => revision.Revision)
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
-        return Result<ContentRevision>.Ok(latest == Guid.Empty ? ContentRevision.Empty : new ContentRevision(latest));
+        if (latest == Guid.Empty)
+        {
+            return Result<ContentRevision>.Ok(ContentRevision.Empty);
+        }
+
+        var latestRevision = new ContentRevision(latest);
+        return await _bundles.ExistsAsync(latestRevision, ct).ConfigureAwait(false)
+            ? Result<ContentRevision>.Ok(latestRevision)
+            : Result<ContentRevision>.Fail(
+                new Error(ContentServiceErrorCodes.Unavailable, "The latest revision has no stored bundle."));
     }
 
     private async Task<Result<WorkspaceState>> ReconstructWithAsync(
@@ -294,7 +335,11 @@ public sealed class ContentWorkspaceService
     {
         var baseRevision = new ContentRevision(entity.BaseRevision);
         var decoded = baseRevision.IsEmpty
-            ? Result<DecodedContentBundle>.Ok(new DecodedContentBundle(CryBits.Content.Catalogs.ContentSnapshot.Empty, []))
+            ? Result<DecodedContentBundle>.Ok(
+                new DecodedContentBundle(
+                    CryBits.Content.Catalogs.ContentSnapshot.Empty,
+                    [],
+                    CryBits.Content.Compiler.Assets.AssetSection.Empty))
             : await LoadBundleAsync(baseRevision, ct).ConfigureAwait(false);
         if (decoded.IsFailure)
         {
@@ -316,6 +361,7 @@ public sealed class ContentWorkspaceService
                     baseRevision,
                     new ContentRevision(entity.DraftRevision),
                     ParseHashes(entity.AssetHashesJson),
+                    decoded.Value.UiDocuments,
                     workspace));
         }
         catch (ArgumentException exception)

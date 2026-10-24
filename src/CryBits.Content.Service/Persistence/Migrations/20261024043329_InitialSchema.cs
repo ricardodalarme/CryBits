@@ -49,7 +49,8 @@ namespace CryBits.Content.Service.Persistence.Migrations
                     Id = table.Column<int>(type: "integer", nullable: false),
                     Revision = table.Column<Guid>(type: "uuid", nullable: true),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    UpdatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false)
+                    UpdatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                    Version = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -78,7 +79,7 @@ namespace CryBits.Content.Service.Persistence.Migrations
                     BundleHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     SchemaHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     ValidationReportHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    ReportJson = table.Column<string>(type: "jsonb", nullable: false),
+                    ReportJson = table.Column<string>(type: "text", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedAtUnixMilliseconds = table.Column<long>(type: "bigint", nullable: false),
                     CreatedBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),

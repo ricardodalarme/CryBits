@@ -92,6 +92,10 @@ namespace CryBits.Content.Service.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.ToTable("live_pointer", (string)null);
@@ -143,7 +147,7 @@ namespace CryBits.Content.Service.Persistence.Migrations
 
                     b.Property<string>("ReportJson")
                         .IsRequired()
-                        .HasColumnType("jsonb");
+                        .HasColumnType("text");
 
                     b.Property<string>("SchemaHash")
                         .IsRequired()

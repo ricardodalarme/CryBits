@@ -73,7 +73,7 @@ public sealed class ContentServiceDbContext : DbContext
             entity.Property(revision => revision.BundleHash).HasMaxLength(64).IsRequired();
             entity.Property(revision => revision.SchemaHash).HasMaxLength(64).IsRequired();
             entity.Property(revision => revision.ValidationReportHash).HasMaxLength(64).IsRequired();
-            entity.Property(revision => revision.ReportJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(revision => revision.ReportJson).HasColumnType("text").IsRequired();
             entity.Property(revision => revision.CreatedAt).IsRequired();
             entity.Property(revision => revision.CreatedAtUnixMilliseconds).IsRequired();
             entity.HasIndex(revision => revision.CreatedAtUnixMilliseconds);
@@ -95,6 +95,7 @@ public sealed class ContentServiceDbContext : DbContext
             entity.Property(pointer => pointer.Revision);
             entity.Property(pointer => pointer.UpdatedAt).IsRequired();
             entity.Property(pointer => pointer.UpdatedBy).HasMaxLength(256).IsRequired();
+            entity.Property(pointer => pointer.Version).IsConcurrencyToken().IsRequired();
         });
 
         modelBuilder.Entity<AuditEntity>(entity =>

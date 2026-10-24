@@ -3,14 +3,13 @@ using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Content.Service.Contracts;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 
-namespace CryBits.Content.Client.Serialization;
+namespace CryBits.Content.Workspace.Serialization;
 
 /// <summary>
 /// Serializes and replays the edit log of a persisted workspace draft.
@@ -23,7 +22,7 @@ namespace CryBits.Content.Client.Serialization;
 /// </para>
 /// <para>
 /// A payload that a newer client wrote and this build cannot read fails with
-/// <see cref="ContentServiceErrorCodes.Conflict"/> rather than being silently skipped.
+/// <see cref="WorkspaceEditErrors.InvalidEditLog"/> rather than being silently skipped.
 /// </para>
 /// </remarks>
 public static class WorkspaceEditCodec
@@ -54,7 +53,7 @@ public static class WorkspaceEditCodec
         if (string.IsNullOrWhiteSpace(kind))
         {
             return Result<WorkspaceEdit>.Fail(
-                new Error(ContentServiceErrorCodes.InvalidArgument, "An edit message requires a kind."));
+                new Error(WorkspaceEditErrors.InvalidEditPayload, "An edit message requires a kind."));
         }
 
         try
@@ -65,7 +64,7 @@ public static class WorkspaceEditCodec
         catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
             return Result<WorkspaceEdit>.Fail(
-                new Error(ContentServiceErrorCodes.InvalidArgument, "The edit payload is invalid: " + exception.Message));
+                new Error(WorkspaceEditErrors.InvalidEditPayload, "The edit payload is invalid: " + exception.Message));
         }
     }
 
@@ -74,6 +73,15 @@ public static class WorkspaceEditCodec
     /// <returns>The canonical JSON object.</returns>
     public static string Serialize(WorkspaceEdit edit) =>
         JsonSerializer.Serialize(ToEnvelope(edit), ContentJson.Options);
+
+    /// <summary>Serializes one edit into the kind and payload a transport message carries.</summary>
+    /// <param name="edit">The edit.</param>
+    /// <returns>The stable kind and the raw payload JSON.</returns>
+    public static (string Kind, string PayloadJson) SerializeMessage(WorkspaceEdit edit)
+    {
+        var envelope = ToEnvelope(edit);
+        return (envelope.Kind, envelope.Payload.GetRawText());
+    }
 
     /// <summary>Reads and validates an edit log.</summary>
     /// <param name="json">The JSON array.</param>
@@ -99,7 +107,7 @@ public static class WorkspaceEditCodec
         catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
             return Result<ImmutableArray<WorkspaceEdit>>.Fail(
-                new Error(ContentServiceErrorCodes.Conflict, "The persisted edit log cannot be replayed: " + exception.Message));
+                new Error(WorkspaceEditErrors.InvalidEditLog, "The persisted edit log cannot be replayed: " + exception.Message));
         }
     }
 
@@ -314,7 +322,9 @@ public static class WorkspaceEditCodec
     private static EditEnvelope Envelope<T>(string kind, T payload) =>
         new(kind, JsonSerializer.SerializeToElement(payload, ContentJson.Options));
 
-    private sealed record EditEnvelope(string Kind, JsonElement Payload);
+    private sealed record EditEnvelope(
+        [property: System.Text.Json.Serialization.JsonPropertyName("kind")] string Kind,
+        [property: System.Text.Json.Serialization.JsonPropertyName("payload")] JsonElement Payload);
 
     private sealed record LocalizationPayload(string Locale, string Key, string? Value);
 

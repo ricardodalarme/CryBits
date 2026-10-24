@@ -3,9 +3,11 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler;
 using CryBits.Content.Maps;
 using CryBits.Content.Service.Content;
+using CryBits.Content.Workspace.Serialization;
 using CryBits.Content.Service.Tests.Infrastructure;
 using CryBits.Content.Store;
 using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Service.Contracts;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -31,7 +33,7 @@ public sealed class ContentMaterializationTests
             "Test class",
             decoded.Snapshot.Localization.Get(
                 new CryBits.Content.Localization.LocalizationKey("class.test.name")));
-        Assert.Empty(decoded.UiDocuments);
+        Assert.Single(decoded.UiDocuments);
 
         var root = Path.Combine(Path.GetTempPath(), "crybits-republish-" + Path.GetRandomFileName());
         Directory.CreateDirectory(root);
@@ -41,6 +43,7 @@ public sealed class ContentMaterializationTests
                 decoded.Snapshot,
                 decoded.UiDocuments,
                 new EmptyAssetStore(),
+                decoded.Assets,
                 pageAssetCount: decoded.Snapshot.Assets.Count,
                 CancellationToken.None);
             Assert.True(materialized.IsSuccess, materialized.IsFailure ? materialized.Error.Message : null);
@@ -151,6 +154,143 @@ public sealed class ContentMaterializationTests
         Assert.True(addChunk.Chunk.TryGetAttribute(5, out var attribute));
         Assert.Equal("trap", attribute.Trigger);
     }
+
+    [Fact]
+    public async Task Base_ui_document_survives_a_publish_that_does_not_edit_it()
+    {
+        var bytes = ContentFixture.CreateBundle(includeUi: true);
+        var decoded = BundleSnapshotReader.Read(bytes, ContentFixture.SeedRevision);
+        Assert.Single(decoded.UiDocuments);
+
+        var merged = UiDocumentMerge.Merge(
+            decoded.UiDocuments,
+            [],
+            []);
+
+        Assert.Single(merged);
+        var republished = await RepublishAsync(decoded, merged, new EmptyAssetStore());
+        var roundTrip = BundleSnapshotReader.Read(republished, ContentFixture.SeedRevision);
+        Assert.Single(roundTrip.UiDocuments);
+        Assert.Equal(decoded.UiDocuments[0].Id, roundTrip.UiDocuments[0].Id);
+    }
+
+    [Fact]
+    public async Task Removed_ui_document_is_absent_from_the_republished_bundle()
+    {
+        var bytes = ContentFixture.CreateBundle(includeUi: true);
+        var decoded = BundleSnapshotReader.Read(bytes, ContentFixture.SeedRevision);
+
+        var merged = UiDocumentMerge.Merge(
+            decoded.UiDocuments,
+            [],
+            [DocumentPath.UiDocument(decoded.UiDocuments[0].Id)]);
+        Assert.Empty(merged);
+
+        var republished = await RepublishAsync(decoded, merged, new EmptyAssetStore());
+        var roundTrip = BundleSnapshotReader.Read(republished, ContentFixture.SeedRevision);
+        Assert.Empty(roundTrip.UiDocuments);
+    }
+
+    [Fact]
+    public async Task Rich_snapshot_with_texture_font_and_audio_republishes_identically()
+    {
+        var bytes = ContentFixture.CreateRichBundle();
+        var decoded = BundleSnapshotReader.Read(bytes, ContentFixture.SeedRevision);
+        Assert.Single(decoded.UiDocuments);
+        Assert.NotEmpty(decoded.Snapshot.Definitions.Classes.Items);
+        Assert.NotEmpty(decoded.Snapshot.Definitions.Items.Items);
+        Assert.Single(decoded.Snapshot.Maps.Items);
+        Assert.NotEmpty(decoded.Snapshot.Maps.Items[0].Chunks);
+
+        var root = Path.Combine(Path.GetTempPath(), "crybits-asset-store-" + Path.GetRandomFileName());
+        try
+        {
+            var store = new FileSystemContentStore(new FileSystemContentStoreOptions { RootPath = root });
+            await PutSourceAsync(store, ContentFixture.TextureBytes);
+            await PutSourceAsync(store, MinimalFontBuilder.Create());
+
+            var merged = UiDocumentMerge.Merge(decoded.UiDocuments, [], []);
+            var republished = await RepublishAsync(decoded, merged, store);
+
+            Assert.Equal(ContentHash.From(bytes), ContentHash.From(republished));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Ogg_asset_is_rejected_instead_of_fabricating_audio_metadata()
+    {
+        var bytes = ContentFixture.CreateRichBundle(includeOgg: true);
+        var decoded = BundleSnapshotReader.Read(bytes, ContentFixture.SeedRevision);
+
+        var root = Path.Combine(Path.GetTempPath(), "crybits-asset-store-" + Path.GetRandomFileName());
+        try
+        {
+            var store = new FileSystemContentStore(new FileSystemContentStoreOptions { RootPath = root });
+            await PutSourceAsync(store, ContentFixture.TextureBytes);
+            await PutSourceAsync(store, MinimalFontBuilder.Create());
+
+            var materialized = await AuthoringMaterializer.MaterializeAsync(
+                decoded.Snapshot,
+                decoded.UiDocuments,
+                store,
+                decoded.Assets,
+                decoded.Snapshot.Assets.Count,
+                TestContext.Current.CancellationToken);
+
+            Assert.True(materialized.IsFailure);
+            Assert.Equal(ContentServiceErrorCodes.ValidationFailed, materialized.Error.Code);
+            Assert.Contains("OGG", materialized.Error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    private static async Task<byte[]> RepublishAsync(
+        DecodedContentBundle decoded,
+        ImmutableArray<UiDocument> uiDocuments,
+        IContentAssetStore assets)
+    {
+        var materialized = await AuthoringMaterializer.MaterializeAsync(
+            decoded.Snapshot,
+            uiDocuments,
+            assets,
+            decoded.Assets,
+            decoded.Snapshot.Assets.Count,
+            TestContext.Current.CancellationToken);
+        Assert.True(materialized.IsSuccess, materialized.IsFailure ? materialized.Error.Message : null);
+
+        using var workspace = materialized.Value;
+        var output = Path.Combine(workspace.Root, "republished.cbz");
+        var compile = ContentCompiler.Compile(
+            new ContentCompileRequest(
+                workspace.AuthoringRoot,
+                workspace.AssetRoot,
+                ContentFixture.SeedRevision,
+                ContentSchemaVersion.Current,
+                Strict: true,
+                OutputPath: output));
+        Assert.True(compile.Success, Describe(compile));
+        return await File.ReadAllBytesAsync(output);
+    }
+
+    private static async Task PutSourceAsync(FileSystemContentStore store, byte[] bytes) =>
+        Assert.True(
+            (await store.PutAsync(
+                ContentHash.From(bytes),
+                bytes,
+                TestContext.Current.CancellationToken)).IsSuccess);
 
     private static ushort[] Layer()
     {

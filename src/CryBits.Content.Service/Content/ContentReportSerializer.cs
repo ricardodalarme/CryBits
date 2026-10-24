@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Service.Contracts;
+using CryBits.Content.Workspace.Serialization;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Results;

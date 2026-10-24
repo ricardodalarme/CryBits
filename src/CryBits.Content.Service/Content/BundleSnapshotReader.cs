@@ -22,9 +22,11 @@ namespace CryBits.Content.Service.Content;
 /// </summary>
 /// <param name="Snapshot">The decoded content snapshot.</param>
 /// <param name="UiDocuments">The UI documents in identity order.</param>
+/// <param name="Assets">The compiler's compiled asset section, used to resolve audio payloads on republish.</param>
 public sealed record DecodedContentBundle(
     ContentSnapshot Snapshot,
-    ImmutableArray<UiDocument> UiDocuments);
+    ImmutableArray<UiDocument> UiDocuments,
+    AssetSection Assets);
 
 /// <summary>
 /// Rebuilds a <see cref="ContentSnapshot"/> from a stored bundle.
@@ -65,6 +67,7 @@ public static class BundleSnapshotReader
         var rules = GameRules.Default;
         var localization = LocalizationSet.Empty;
         var uiDocuments = ImmutableArray<UiDocument>.Empty;
+        var compiledAssets = AssetSection.Empty;
 
         foreach (var section in bundle.Sections)
         {
@@ -86,7 +89,8 @@ public static class BundleSnapshotReader
                     uiDocuments = ReadUiDocuments(section.Payload.Span);
                     break;
                 case ContentSectionId.Assets:
-                    assets = ReadAssets(section.Payload.Span);
+                    compiledAssets = AssetSectionCodec.Read(section.Payload.Span);
+                    assets = new AssetCatalog(compiledAssets.Assets.Select(static asset => asset.Descriptor).ToImmutableArray());
                     break;
             }
         }
@@ -100,7 +104,7 @@ public static class BundleSnapshotReader
             rules,
             localization);
 
-        return new DecodedContentBundle(snapshot, uiDocuments);
+        return new DecodedContentBundle(snapshot, uiDocuments, compiledAssets);
     }
 
     /// <summary>Decodes a bundle from raw bytes and verifies schema and revision.</summary>
@@ -140,20 +144,30 @@ public static class BundleSnapshotReader
             var id = reader.ReadGuid();
             var name = reader.ReadString();
             var description = reader.ReadOptionalString();
+            var sprite = reader.ReadGuid();
+            var female = reader.ReadOptionalGuid();
+            var gender = reader.ReadUInt16();
+            var stats = reader.ReadStats();
+            var vitals = reader.ReadVitals();
+            var starting = reader.ReadStartingItems();
+            var startMap = reader.ReadGuid();
+            var posX = reader.ReadInt32();
+            var posY = reader.ReadInt32();
+            var dir = reader.ReadByte();
             classes.Add(new ClassDefinition
             {
                 Id = new ContentId<ClassDefinition>(id),
                 Name = new LocalizationKey(name),
                 Description = OptionalKey(description),
-                Sprite = new AssetId(reader.ReadGuid()),
-                FemaleSprite = reader.ReadOptionalGuid() is { } female ? new AssetId(female) : null,
-                AllowedGenders = (Gender)reader.ReadUInt16(),
-                BaseStats = reader.ReadStats(),
-                BaseVitals = reader.ReadVitals(),
-                StartingItems = reader.ReadStartingItems(),
-                StartMap = new MapId(reader.ReadGuid()),
-                StartPosition = new TilePosition(reader.ReadInt32(), reader.ReadInt32()),
-                StartDirection = (Direction)reader.ReadByte(),
+                Sprite = new AssetId(sprite),
+                FemaleSprite = female is { } femaleValue ? new AssetId(femaleValue) : null,
+                AllowedGenders = (Gender)gender,
+                BaseStats = stats,
+                BaseVitals = vitals,
+                StartingItems = starting,
+                StartMap = new MapId(startMap),
+                StartPosition = new TilePosition(posX, posY),
+                StartDirection = (Direction)dir,
             });
         }
 
@@ -404,18 +418,6 @@ public static class BundleSnapshotReader
         return documents.MoveToImmutable();
     }
 
-    private static AssetCatalog ReadAssets(ReadOnlySpan<byte> payload)
-    {
-        var section = AssetSectionCodec.Read(payload);
-        var assets = new AssetDescriptor[section.Assets.Length];
-        for (var i = 0; i < assets.Length; i++)
-        {
-            assets[i] = section.Assets[i].Descriptor;
-        }
-
-        return new AssetCatalog(assets);
-    }
-
     private static LocalizationKey? OptionalKey(string? value) =>
         value is null ? null : new LocalizationKey(value);
 
@@ -447,6 +449,8 @@ public static class BundleSnapshotReader
 
             _ = ReadUInt16();
         }
+
+        internal int Offset => _offset;
 
         internal void EnsureComplete()
         {
@@ -486,7 +490,14 @@ public static class BundleSnapshotReader
 
         internal Guid ReadGuid() => new(Slice(16), bigEndian: true);
 
-        internal Guid? ReadOptionalGuid() => ReadBool() ? ReadGuid() : null;
+        internal Guid? ReadOptionalGuid()
+        {
+            // The writer always emits the 16-byte value after the presence flag, so a null optional
+            // guid still occupies its full slot.
+            var present = ReadBool();
+            var value = ReadGuid();
+            return present ? value : null;
+        }
 
         internal string ReadString()
         {
@@ -608,7 +619,7 @@ public static class BundleSnapshotReader
         {
             if (count < 0 || (long)_offset + count > _payload.Length)
             {
-                throw new InvalidDataException("A section payload ends before a declared field.");
+                throw new InvalidDataException($"A section payload ends before a declared field at offset {_offset}.");
             }
 
             var value = _payload.Slice(_offset, count);

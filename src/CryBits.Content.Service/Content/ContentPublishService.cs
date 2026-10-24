@@ -3,6 +3,7 @@ using System.Data;
 using System.Text.Json;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler;
+using CryBits.Content.Compiler.Assets;
 using CryBits.Content.Service.Contracts;
 using CryBits.Content.Service.Persistence;
 using CryBits.Content.Store;
@@ -13,6 +14,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using RevisionState = CryBits.Content.Service.Persistence.RevisionStatus;
 
 namespace CryBits.Content.Service.Content;
@@ -61,6 +63,8 @@ public sealed class ContentPublishService
     private readonly IContentAssetStore _assets;
     private readonly ContentWorkspaceService _workspaces;
     private readonly RevisionWatchHub _watch;
+    private readonly ContentMetrics _metrics;
+    private readonly ILogger<ContentPublishService> _logger;
     private readonly TimeProvider _time;
 
     /// <summary>Creates the publish service.</summary>
@@ -69,6 +73,8 @@ public sealed class ContentPublishService
     /// <param name="assets">The source asset store.</param>
     /// <param name="workspaces">The workspace service.</param>
     /// <param name="watch">The revision watcher hub.</param>
+    /// <param name="metrics">The process metrics.</param>
+    /// <param name="logger">The operation logger.</param>
     /// <param name="time">The clock.</param>
     public ContentPublishService(
         IDbContextFactory<ContentServiceDbContext> contexts,
@@ -76,6 +82,8 @@ public sealed class ContentPublishService
         IContentAssetStore assets,
         ContentWorkspaceService workspaces,
         RevisionWatchHub watch,
+        ContentMetrics metrics,
+        ILogger<ContentPublishService> logger,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(contexts);
@@ -83,6 +91,8 @@ public sealed class ContentPublishService
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(workspaces);
         ArgumentNullException.ThrowIfNull(watch);
+        ArgumentNullException.ThrowIfNull(metrics);
+        ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(time);
 
         _contexts = contexts;
@@ -90,6 +100,8 @@ public sealed class ContentPublishService
         _assets = assets;
         _workspaces = workspaces;
         _watch = watch;
+        _metrics = metrics;
+        _logger = logger;
         _time = time;
     }
 
@@ -123,13 +135,20 @@ public sealed class ContentPublishService
         {
             var report = ContentReportSerializer.Serialize(validation.Diagnostics, hasErrors: true);
             await RecordFailureAsync(state.Value.BaseRevision, revision, report, actor, ct).ConfigureAwait(false);
+            _metrics.RecordPublishFailure();
+            _logger.LogWarning(
+                "Content publish rejected revision {Revision} by {Actor} with {ErrorCount} validation errors.",
+                revision.Value,
+                actor,
+                validation.ErrorCount);
             return Result<PublishedRevision>.Fail(
                 new Error(
                     ContentServiceErrorCodes.ValidationFailed,
                     FormattableString.Invariant($"The draft has {validation.ErrorCount} validation error(s); revision '{revision.Value:D}' was not published.")));
         }
 
-        if (await _bundles.ExistsAsync(revision, ct).ConfigureAwait(false))
+        var identity = await FindRevisionAsync(revision, ct).ConfigureAwait(false);
+        if (identity is not null && identity.Status != RevisionState.Failed)
         {
             return Result<PublishedRevision>.Fail(
                 new Error(
@@ -138,10 +157,15 @@ public sealed class ContentPublishService
         }
 
         var snapshot = state.Value.Workspace.BuildDraftSnapshot();
+        var uiDocuments = UiDocumentMerge.Merge(
+            state.Value.BaseUiDocuments,
+            state.Value.Workspace.DraftUiDocuments.ToImmutableArray(),
+            state.Value.Workspace.DirtyDocuments);
         var materialized = await AuthoringMaterializer.MaterializeAsync(
             snapshot,
-            state.Value.Workspace.DraftUiDocuments.ToImmutableArray(),
+            uiDocuments,
             _assets,
+            AssetSection.Empty,
             snapshot.Assets.Count,
             ct).ConfigureAwait(false);
         if (materialized.IsFailure)
@@ -164,6 +188,11 @@ public sealed class ContentPublishService
         {
             var report = ContentReportSerializer.Serialize(compile.Diagnostics, hasErrors: true);
             await RecordFailureAsync(state.Value.BaseRevision, revision, report, actor, ct).ConfigureAwait(false);
+            _metrics.RecordPublishFailure();
+            _logger.LogWarning(
+                "Content compile rejected revision {Revision} by {Actor}.",
+                revision.Value,
+                actor);
             return Result<PublishedRevision>.Fail(
                 new Error(
                     ContentServiceErrorCodes.ValidationFailed,
@@ -184,12 +213,14 @@ public sealed class ContentPublishService
 
     /// <summary>Verifies, validates, and stores a bundle compiled by the CLI.</summary>
     /// <param name="revision">The revision the bundle declares.</param>
+    /// <param name="parentRevision">The validated revision the bundle was compiled from, or empty.</param>
     /// <param name="bundle">The bundle bytes.</param>
     /// <param name="actor">The publishing actor.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The validated revision, or a stable failure.</returns>
     public async Task<Result<PublishedRevision>> PublishBundleAsync(
         ContentRevision revision,
+        ContentRevision parentRevision,
         ReadOnlyMemory<byte> bundle,
         string actor,
         CancellationToken ct)
@@ -198,6 +229,18 @@ public sealed class ContentPublishService
         {
             return Result<PublishedRevision>.Fail(
                 new Error(ContentServiceErrorCodes.InvalidArgument, "A revision cannot be empty."));
+        }
+
+        if (!parentRevision.IsEmpty)
+        {
+            var parent = await FindRevisionAsync(parentRevision, ct).ConfigureAwait(false);
+            if (parent is null || parent.Status == RevisionState.Failed || string.IsNullOrEmpty(parent.BundleHash))
+            {
+                return Result<PublishedRevision>.Fail(
+                    new Error(
+                        ContentServiceErrorCodes.NotFound,
+                        FormattableString.Invariant($"The parent revision '{parentRevision.Value:D}' is not a valid lineage.")));
+            }
         }
 
         DecodedContentBundle decoded;
@@ -223,7 +266,7 @@ public sealed class ContentPublishService
         var reportDocument = ContentReportSerializer.Serialize(report.Diagnostics, hasErrors: false);
         return await StoreRevisionAsync(
             revision,
-            ContentRevision.Empty,
+            parentRevision,
             bundle.ToArray(),
             reportDocument,
             actor,
@@ -247,19 +290,27 @@ public sealed class ContentPublishService
     /// <summary>Lists revisions newest first.</summary>
     /// <param name="offset">The number of rows to skip.</param>
     /// <param name="limit">The page size.</param>
+    /// <param name="status">The optional status filter.</param>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The page and the total count.</returns>
     public async Task<Result<(ImmutableArray<PublishedRevision> Revisions, int Total)>> ListAsync(
         int offset,
         int limit,
+        RevisionState? status,
         CancellationToken ct)
     {
         offset = Math.Max(0, offset);
         limit = Math.Clamp(limit <= 0 ? 50 : limit, 1, 200);
 
         await using var context = await _contexts.CreateDbContextAsync(ct).ConfigureAwait(false);
-        var total = await context.Revisions.AsNoTracking().CountAsync(ct).ConfigureAwait(false);
-        var rows = await context.Revisions.AsNoTracking()
+        var query = context.Revisions.AsNoTracking();
+        if (status is { } filter)
+        {
+            query = query.Where(revision => revision.Status == filter);
+        }
+
+        var total = await query.CountAsync(ct).ConfigureAwait(false);
+        var rows = await query
             .OrderByDescending(revision => revision.CreatedAtUnixMilliseconds)
             .Skip(offset)
             .Take(limit)
@@ -325,27 +376,79 @@ public sealed class ContentPublishService
         var stored = await _bundles.PutAsync(revision, bundle, ct).ConfigureAwait(false);
         if (stored.IsFailure)
         {
+            return Result<PublishedRevision>.Fail(MapStoreFailure(stored.Error));
+        }
+
+        DecodedContentBundle decoded;
+        try
+        {
+            decoded = BundleSnapshotReader.Read(bundle, revision);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
+        {
             return Result<PublishedRevision>.Fail(
-                new Error(ContentServiceErrorCodes.Unavailable, stored.Error.Message));
+                new Error(ContentServiceErrorCodes.ValidationFailed, "The bundle cannot be decoded: " + exception.Message));
+        }
+
+        // Persist the compiler's canonical audio payloads under their descriptor hashes. A later
+        // republish can then resolve them even when the original source file was normalized away.
+        foreach (var asset in decoded.Assets.Assets)
+        {
+            if (asset.Blob.IsDefaultOrEmpty)
+            {
+                continue;
+            }
+
+            var storedAsset = await _assets.PutAsync(asset.Descriptor.ContentHash, asset.Blob.AsMemory(), ct).ConfigureAwait(false);
+            if (storedAsset.IsFailure)
+            {
+                return Result<PublishedRevision>.Fail(MapStoreFailure(storedAsset.Error));
+            }
         }
 
         var schemaHash = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
+        var now = _time.GetUtcNow();
         await using var context = await _contexts.CreateDbContextAsync(ct).ConfigureAwait(false);
-        var entity = new RevisionEntity
-        {
-            Revision = revision.Value,
-            ParentRevision = parent.IsEmpty ? null : parent.Value,
-            Status = RevisionState.Validated,
-            BundleHash = stored.Value.ToHex(),
-            SchemaHash = schemaHash.ToHex(),
-            ValidationReportHash = report.Hash.ToHex(),
-            ReportJson = report.Json,
-            CreatedAt = _time.GetUtcNow(),
-            CreatedBy = actor,
-        };
-        entity.CreatedAtUnixMilliseconds = entity.CreatedAt.ToUnixTimeMilliseconds();
+        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            .ConfigureAwait(false);
 
-        context.Revisions.Add(entity);
+        var existing = await context.Revisions
+            .SingleOrDefaultAsync(row => row.Revision == revision.Value, ct)
+            .ConfigureAwait(false);
+        RevisionEntity entity;
+        if (existing is null)
+        {
+            entity = new RevisionEntity { Revision = revision.Value };
+            context.Revisions.Add(entity);
+        }
+        else if (existing.Status == RevisionState.Failed)
+        {
+            entity = existing;
+            var oldReferences = await context.RevisionAssets
+                .Where(reference => reference.Revision == revision.Value)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+            context.RevisionAssets.RemoveRange(oldReferences);
+        }
+        else
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            return Result<PublishedRevision>.Fail(
+                new Error(
+                    ContentServiceErrorCodes.Conflict,
+                    FormattableString.Invariant($"The revision '{revision.Value:D}' already exists.")));
+        }
+
+        entity.ParentRevision = parent.IsEmpty ? null : parent.Value;
+        entity.Status = RevisionState.Validated;
+        entity.BundleHash = stored.Value.ToHex();
+        entity.SchemaHash = schemaHash.ToHex();
+        entity.ValidationReportHash = report.Hash.ToHex();
+        entity.ReportJson = report.Json;
+        entity.CreatedAt = now;
+        entity.CreatedAtUnixMilliseconds = now.ToUnixTimeMilliseconds();
+        entity.CreatedBy = actor;
+        entity.LiveAt = null;
 
         var references = new HashSet<string>(StringComparer.Ordinal);
         foreach (var hash in referencedAssets)
@@ -356,7 +459,6 @@ public sealed class ContentPublishService
             }
         }
 
-        var decoded = BundleSnapshotReader.Read(bundle, revision);
         foreach (var asset in decoded.Snapshot.Assets.Items)
         {
             if (await _assets.ExistsAsync(asset.ContentHash, ct).ConfigureAwait(false))
@@ -375,7 +477,7 @@ public sealed class ContentPublishService
             Revision = revision.Value,
             Action = "publish",
             Actor = actor,
-            At = _time.GetUtcNow(),
+            At = now,
             DetailJson = JsonSerializer.Serialize(new
             {
                 bundleHash = stored.Value.ToHex(),
@@ -383,9 +485,39 @@ public sealed class ContentPublishService
             }),
         });
 
-        await context.SaveChangesAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await context.SaveChangesAsync(ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            _metrics.RecordPublishFailure();
+            return Result<PublishedRevision>.Fail(
+                new Error(
+                    ContentServiceErrorCodes.Conflict,
+                    "The revision was stored concurrently; reload and retry."));
+        }
+        catch (Exception exception) when (IsSerializationFailure(exception))
+        {
+            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            _metrics.RecordPromoteConflict();
+            return Result<PublishedRevision>.Fail(
+                new Error(
+                    ContentServiceErrorCodes.Conflict,
+                    "The content database serialized a concurrent change; reload and retry."));
+        }
+
         var published = ToPublished(entity);
-        _watch.Publish(new RevisionChange("published", revision, ContentRevision.Empty, entity.CreatedAt));
+        _metrics.RecordPublished();
+        _logger.LogInformation(
+            "Content revision {Revision} published by {Actor} (parent {Parent}, bundle {BundleHash}).",
+            revision.Value,
+            actor,
+            parent.IsEmpty ? "none" : parent.Value,
+            stored.Value.ToHex());
+        _watch.Publish(new RevisionChange("published", revision, ContentRevision.Empty, now));
         return Result<PublishedRevision>.Ok(published);
     }
 
@@ -406,93 +538,126 @@ public sealed class ContentPublishService
             .BeginTransactionAsync(IsolationLevel.Serializable, ct)
             .ConfigureAwait(false);
 
-        var target = await context.Revisions
-            .SingleOrDefaultAsync(candidate => candidate.Revision == revision.Value, ct)
-            .ConfigureAwait(false);
-        if (target is null)
-        {
-            return Result<PublishedRevision>.Fail(MissingRevision(revision));
-        }
-
-        if (target.Status is not (RevisionState.Validated or RevisionState.Archived or RevisionState.Live))
-        {
-            return Result<PublishedRevision>.Fail(
-                new Error(
-                    ContentServiceErrorCodes.Conflict,
-                    FormattableString.Invariant($"Revision '{revision.Value:D}' is {target.Status} and cannot be promoted.")));
-        }
-
-        var pointer = await context.LivePointers
-            .SingleOrDefaultAsync(candidate => candidate.Id == LivePointerEntity.SingletonId, ct)
-            .ConfigureAwait(false);
-        var previous = pointer?.Revision is { } previousValue ? new ContentRevision(previousValue) : ContentRevision.Empty;
-
-        if (previous == revision)
-        {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
-            return Result<PublishedRevision>.Fail(
-                new Error(
-                    ContentServiceErrorCodes.Conflict,
-                    FormattableString.Invariant($"Revision '{revision.Value:D}' is already live.")));
-        }
-
-        if (previous.Value != Guid.Empty)
-        {
-            var previousRow = await context.Revisions
-                .SingleOrDefaultAsync(candidate => candidate.Revision == previous.Value, ct)
-                .ConfigureAwait(false);
-            if (previousRow is not null && previousRow.Status == RevisionState.Live)
-            {
-                previousRow.Status = RevisionState.Archived;
-                // Persist the archive before the target becomes live so the filtered unique index
-                // never observes two live rows, even transiently inside the transaction.
-                await context.SaveChangesAsync(ct).ConfigureAwait(false);
-            }
-        }
-
-        target.Status = RevisionState.Live;
-        target.LiveAt = _time.GetUtcNow();
-
-        if (pointer is null)
-        {
-            pointer = new LivePointerEntity { Id = LivePointerEntity.SingletonId };
-            context.LivePointers.Add(pointer);
-        }
-
-        pointer.Revision = revision.Value;
-        pointer.UpdatedAt = _time.GetUtcNow();
-        pointer.UpdatedBy = actor;
-
-        var action = rollback ? "rollback" : "promote";
-        context.Audit.Add(new AuditEntity
-        {
-            Revision = revision.Value,
-            Action = action,
-            Actor = actor,
-            At = _time.GetUtcNow(),
-            DetailJson = JsonSerializer.Serialize(new
-            {
-                previousLive = previous.IsEmpty ? null : previous.Value.ToString("D"),
-            }),
-        });
-
         try
         {
+            var target = await context.Revisions
+                .SingleOrDefaultAsync(candidate => candidate.Revision == revision.Value, ct)
+                .ConfigureAwait(false);
+            if (target is null)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return Result<PublishedRevision>.Fail(MissingRevision(revision));
+            }
+
+            if (target.Status is not (RevisionState.Validated or RevisionState.Archived or RevisionState.Live))
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return Result<PublishedRevision>.Fail(
+                    new Error(
+                        ContentServiceErrorCodes.Conflict,
+                        FormattableString.Invariant($"Revision '{revision.Value:D}' is {target.Status} and cannot be promoted.")));
+            }
+
+            var pointer = await context.LivePointers
+                .SingleOrDefaultAsync(candidate => candidate.Id == LivePointerEntity.SingletonId, ct)
+                .ConfigureAwait(false);
+            var previous = pointer?.Revision is { } previousValue
+                ? new ContentRevision(previousValue)
+                : ContentRevision.Empty;
+
+            if (previous == revision)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return Result<PublishedRevision>.Fail(
+                    new Error(
+                        ContentServiceErrorCodes.Conflict,
+                        FormattableString.Invariant($"Revision '{revision.Value:D}' is already live.")));
+            }
+
+            if (previous.Value != Guid.Empty)
+            {
+                var previousRow = await context.Revisions
+                    .SingleOrDefaultAsync(candidate => candidate.Revision == previous.Value, ct)
+                    .ConfigureAwait(false);
+                if (previousRow is not null && previousRow.Status == RevisionState.Live)
+                {
+                    previousRow.Status = RevisionState.Archived;
+                    // Persist the archive before the target becomes live so the filtered unique index
+                    // never observes two live rows, even transiently inside the transaction.
+                    await context.SaveChangesAsync(ct).ConfigureAwait(false);
+                }
+            }
+
+            target.Status = RevisionState.Live;
+            target.LiveAt = _time.GetUtcNow();
+
+            if (pointer is null)
+            {
+                pointer = new LivePointerEntity { Id = LivePointerEntity.SingletonId };
+                context.LivePointers.Add(pointer);
+            }
+
+            pointer.Revision = revision.Value;
+            pointer.UpdatedAt = _time.GetUtcNow();
+            pointer.UpdatedBy = actor;
+            pointer.Version++;
+
+            var action = rollback ? "rollback" : "promote";
+            context.Audit.Add(new AuditEntity
+            {
+                Revision = revision.Value,
+                Action = action,
+                Actor = actor,
+                At = _time.GetUtcNow(),
+                DetailJson = JsonSerializer.Serialize(new
+                {
+                    previousLive = previous.IsEmpty ? null : previous.Value.ToString("D"),
+                }),
+            });
+
             await context.SaveChangesAsync(ct).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            _metrics.RecordPromoted(rollback);
+            _logger.LogInformation(
+                "Content revision {Revision} {Action} by {Actor} (previous live {Previous}).",
+                revision.Value,
+                rollback ? "rolled back" : "promoted",
+                actor,
+                previous.IsEmpty ? "none" : previous.Value);
+            _watch.Publish(new RevisionChange(
+                rollback ? "rolled_back" : "promoted",
+                revision,
+                previous,
+                _time.GetUtcNow()));
+            return Result<PublishedRevision>.Ok(ToPublished(target));
         }
-        catch (DbUpdateException)
+        catch (Exception exception) when (exception is DbUpdateException or DbUpdateConcurrencyException || IsSerializationFailure(exception))
         {
-            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+            await RollbackQuietlyAsync(transaction).ConfigureAwait(false);
+            _metrics.RecordPromoteConflict();
+            _logger.LogWarning(
+                "Content revision {Revision} promotion by {Actor} conflicted with a concurrent live change.",
+                revision.Value,
+                actor);
             return Result<PublishedRevision>.Fail(
                 new Error(
                     ContentServiceErrorCodes.Conflict,
                     "The live revision changed concurrently; reload and retry."));
         }
+    }
 
-        var change = new RevisionChange(rollback ? "rolled_back" : "promoted", revision, previous, _time.GetUtcNow());
-        _watch.Publish(change);
-        return Result<PublishedRevision>.Ok(ToPublished(target));
+    private static async Task RollbackQuietlyAsync(
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction)
+    {
+        try
+        {
+            await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or DbUpdateException)
+        {
+            _ = exception;
+        }
     }
 
     private async Task RecordFailureAsync(
@@ -532,6 +697,49 @@ public sealed class ContentPublishService
         {
             // A concurrent attempt already recorded this revision identity; the original failure stands.
         }
+    }
+
+    private async Task<RevisionEntity?> FindRevisionAsync(ContentRevision revision, CancellationToken ct)
+    {
+        await using var context = await _contexts.CreateDbContextAsync(ct).ConfigureAwait(false);
+        return await context.Revisions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Revision == revision.Value, ct)
+            .ConfigureAwait(false);
+    }
+
+    private static Error MapStoreFailure(Error error) =>
+        error.Code switch
+        {
+            ContentStoreErrors.InvalidBundle or ContentStoreErrors.SchemaMismatch =>
+                new Error(ContentServiceErrorCodes.ValidationFailed, error.Message),
+            ContentStoreErrors.Conflict =>
+                new Error(ContentServiceErrorCodes.Conflict, error.Message),
+            ContentStoreErrors.NotFound =>
+                new Error(ContentServiceErrorCodes.NotFound, error.Message),
+            _ =>
+                new Error(ContentServiceErrorCodes.Unavailable, error.Message),
+        };
+
+    private static bool IsSerializationFailure(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current.GetType().FullName == "Npgsql.PostgresException")
+            {
+                var state = current.GetType().GetProperty("SqlState")?.GetValue(current) as string;
+                if (state is "40001" or "40P01")
+                {
+                    return true;
+                }
+            }
+
+            if (current.GetType().Name == "SqliteException")
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static PublishedRevision ToPublished(RevisionEntity entity)

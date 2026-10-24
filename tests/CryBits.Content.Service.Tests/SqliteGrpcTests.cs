@@ -1,7 +1,11 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Client;
 using CryBits.Content.Service.Content;
 using CryBits.Content.Service.Contracts;
 using CryBits.Content.Service.Persistence;
+using CryBits.Content.Format.Bundles;
+using CryBits.Content.Format.Serialization;
+using System.Security.Cryptography;
 using CryBits.Content.Service.Tests.Infrastructure;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Hashing;
@@ -63,7 +67,7 @@ public sealed class SqliteGrpcTests
         var rolledBack = await publisher.RollbackAsync(ContentFixture.SeedRevision, TestContext.Current.CancellationToken);
         Assert.Equal(RevisionStatus.Live, rolledBack.Status);
 
-        var list = await publisher.ListRevisionsAsync(0, 10, TestContext.Current.CancellationToken);
+        var list = await publisher.ListRevisionsAsync(0, 10, null, TestContext.Current.CancellationToken);
         Assert.True(list.Total >= 2);
         Assert.Contains(list.Revisions, revision => revision.Revision == ContentFixture.CandidateRevision.Value.ToString("D"));
     }
@@ -175,12 +179,112 @@ public sealed class SqliteGrpcTests
         Assert.Equal(StatusCode.NotFound, missing.StatusCode);
     }
 
+    [Fact]
+    public async Task Publish_bundle_over_grpc_accepts_more_than_four_mebibytes()
+    {
+        await using var host = await ContentServiceTestHost.CreateSqliteAsync();
+        var revision = ContentRevision.New();
+
+        // Random bytes do not compress, so the wire message really exceeds the gRPC 4 MiB default.
+        var payload = RandomNumberGenerator.GetBytes(5 * 1024 * 1024);
+        var bundle = ContentBundleWriter.Write(
+            new ContentBundle(
+                revision,
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
+                [new ContentSection(ContentSectionId.Metadata, 1, payload, false)]));
+
+        using var publisher = host.CreateClient(ContentServiceTestHost.PublisherToken);
+        var published = await publisher.PublishBundleAsync(
+            revision,
+            ContentRevision.Empty,
+            bundle,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(RevisionStatus.Validated, published.Status);
+    }
+
+    [Fact]
+    public async Task Bundle_publish_records_parent_lineage()
+    {
+        await using var host = await ContentServiceTestHost.CreateSqliteAsync();
+        await SeedAsync(host);
+
+        var revision = ContentRevision.New();
+        var bundle = ContentBundleWriter.Write(
+            new ContentBundle(
+                revision,
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
+                []));
+
+        using var publisher = host.CreateClient(ContentServiceTestHost.PublisherToken);
+        var published = await publisher.PublishBundleAsync(
+            revision,
+            ContentFixture.SeedRevision,
+            bundle,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(ContentFixture.SeedRevision.Value.ToString("D"), published.ParentRevision);
+    }
+
+    [Fact]
+    public async Task Oversized_asset_upload_is_rejected()
+    {
+        await using var host = await ContentServiceTestHost.CreateSqliteAsync(maxAssetBytes: 16);
+        var bytes = new byte[17];
+        var hash = ContentHash.From(bytes);
+
+        using var editor = host.CreateClient();
+        using var source = new MemoryStream(bytes);
+        var exception = await Assert.ThrowsAsync<ContentClientException>(() =>
+            editor.UploadAssetAsync(hash, source, TestContext.Current.CancellationToken));
+        Assert.Equal(ContentServiceErrorCodes.InvalidArgument, exception.ErrorCode);
+    }
+
+    [Fact]
+    public async Task List_status_filter_and_watch_after_revision_over_grpc()
+    {
+        await using var host = await ContentServiceTestHost.CreateSqliteAsync();
+        await SeedAsync(host);
+
+        using var editor = host.CreateClient();
+        using var publisher = host.CreateClient(ContentServiceTestHost.PublisherToken);
+        var workspace = await editor.OpenWorkspaceAsync(ContentRevision.Empty, TestContext.Current.CancellationToken);
+        await editor.SaveDraftAsync(
+            Guid.Parse(workspace.WorkspaceId),
+            new ContentRevision(Guid.Parse(workspace.BaseRevision)),
+            [new SetRuleEdit(ContentFixture.ChangedRules)],
+            [],
+            TestContext.Current.CancellationToken);
+        await editor.PublishAsync(
+            Guid.Parse(workspace.WorkspaceId),
+            ContentFixture.CandidateRevision,
+            TestContext.Current.CancellationToken);
+
+        var validated = await publisher.ListRevisionsAsync(
+            0,
+            10,
+            RevisionStatus.Validated,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(1, validated.Total);
+        Assert.Equal(ContentFixture.CandidateRevision.Value.ToString("D"), validated.Revisions[0].Revision);
+
+        await publisher.PromoteAsync(ContentFixture.CandidateRevision, TestContext.Current.CancellationToken);
+
+        using var source = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var events = publisher
+            .WatchRevisionsAsync(ContentFixture.SeedRevision, source.Token)
+            .GetAsyncEnumerator(source.Token);
+
+        Assert.True(await events.MoveNextAsync());
+        Assert.Equal("promoted", events.Current.Change);
+        Assert.Equal(ContentFixture.CandidateRevision.Value.ToString("D"), events.Current.Revision);
+    }
+
     private static async Task SeedAsync(ContentServiceTestHost host)
     {
         var publish = host.GetRequiredService<ContentPublishService>();
         var bundle = ContentFixture.CreateBundle();
         var result = await publish.PublishBundleAsync(
             ContentFixture.SeedRevision,
+            ContentRevision.Empty,
             bundle,
             "seed",
             TestContext.Current.CancellationToken);

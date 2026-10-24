@@ -53,6 +53,8 @@ message PublishBundleRequest {
   // A bundle compiled by the CLI. The service verifies and validates it before storing.
   string revision = 1;
   bytes bundle = 2;
+  // The validated revision the bundle was compiled from, or empty when the caller has no lineage.
+  string parent_revision = 3;
 }
 
 message PublishRevisionReply {

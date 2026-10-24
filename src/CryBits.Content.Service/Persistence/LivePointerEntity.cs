@@ -24,4 +24,7 @@ public sealed class LivePointerEntity
 
     /// <summary>The actor that moved the pointer.</summary>
     public string UpdatedBy { get; set; } = string.Empty;
+
+    /// <summary>The optimistic-concurrency version of the pointer row.</summary>
+    public int Version { get; set; }
 }

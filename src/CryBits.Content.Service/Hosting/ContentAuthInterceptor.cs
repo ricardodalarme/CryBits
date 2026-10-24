@@ -24,16 +24,13 @@ public sealed class ContentAuthInterceptor : Interceptor
     public const string PrincipalKey = "crybits.content.principal";
 
     private readonly IContentTokenDirectory _directory;
-    private readonly bool _allowAnonymous;
 
     /// <summary>Creates the interceptor.</summary>
     /// <param name="directory">The token directory.</param>
-    /// <param name="allowAnonymous">Whether anonymous calls are accepted for local tooling.</param>
-    public ContentAuthInterceptor(IContentTokenDirectory directory, bool allowAnonymous)
+    public ContentAuthInterceptor(IContentTokenDirectory directory)
     {
         ArgumentNullException.ThrowIfNull(directory);
         _directory = directory;
-        _allowAnonymous = allowAnonymous;
     }
 
     /// <inheritdoc />
@@ -89,12 +86,6 @@ public sealed class ContentAuthInterceptor : Interceptor
                 context.UserState[PrincipalKey] = principal;
                 return;
             }
-        }
-
-        if (_allowAnonymous)
-        {
-            context.UserState[PrincipalKey] = ContentPrincipal.Anonymous;
-            return;
         }
 
         throw ContentGrpcErrors.Create(

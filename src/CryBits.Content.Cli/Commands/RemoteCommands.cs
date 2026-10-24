@@ -48,8 +48,22 @@ public sealed class PublishCommand : AsyncCommand<PublishSettings>
             }
 
             using var client = _clients.Create(settings.Server, settings.Token);
+
+            // Upload the authored source assets first. A bundle publish is verified and stored as-is,
+            // but a later workspace publish needs the source bytes for textures and fonts.
+            foreach (var relative in ContentAssetManifest.ReadPaths(settings.Path))
+            {
+                var path = ContentAssetManifest.Resolve(assetRoot, relative);
+                var content = await File.ReadAllBytesAsync(path).ConfigureAwait(false);
+                var hash = CryBits.Core.Hashing.ContentHash.From(content);
+                using var stream = new MemoryStream(content, writable: false);
+                await client.UploadAssetAsync(hash, stream).ConfigureAwait(false);
+            }
+
             var bytes = await File.ReadAllBytesAsync(output).ConfigureAwait(false);
-            var revision = await client.PublishBundleAsync(outcome.Revision, bytes).ConfigureAwait(false);
+            var revision = await client
+                .PublishBundleAsync(outcome.Revision, CryBits.Core.Ids.ContentRevision.Empty, bytes)
+                .ConfigureAwait(false);
             _console.WriteLine(
                 settings.Json
                     ? CliOutput.Json(new { revision = revision.Revision, status = revision.Status.ToString() })
@@ -62,6 +76,14 @@ public sealed class PublishCommand : AsyncCommand<PublishSettings>
                 settings.Json
                     ? CliOutput.Json(new { error = exception.ErrorCode, message = exception.Message })
                     : $"publish failed: {exception.ErrorCode}: {exception.Message}");
+            return 1;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            _console.WriteLine(
+                settings.Json
+                    ? CliOutput.Json(new { error = "source_asset", message = exception.Message })
+                    : $"publish failed: {exception.Message}");
             return 1;
         }
         finally

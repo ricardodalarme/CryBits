@@ -26,10 +26,6 @@ public sealed record ContentPrincipal(string Actor, IReadOnlySet<string> Roles)
 
     /// <summary>Returns whether the principal may promote or roll back a revision.</summary>
     public bool CanPromote => HasRole(ContentRoles.Publisher) || HasRole(ContentRoles.Admin);
-
-    /// <summary>A principal with no roles, used only when auth is explicitly disabled.</summary>
-    public static ContentPrincipal Anonymous { get; } =
-        new("anonymous", new HashSet<string>(StringComparer.Ordinal));
 }
 
 /// <summary>
