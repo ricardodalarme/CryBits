@@ -169,3 +169,19 @@ Each body references `Refs: W4-G`.
   producer. W4-G must use the mirror once the compiler lands.
 - `MovementSnapshot` omits `Destination`/`SpeedUnitsPerTick`; the client derives
   them from position/direction/mode/rules.
+
+## W4-F buffer integration notes
+
+- `BuffersPhaseBoundary.BeginTick()` clears rejection facts only. Call it
+  exactly once at tick start; calling it after a phase recorded facts discards
+  that tick's rejections. It does not start events/phases/commands.
+- `Reset()` clears commands and both event generations for the abort path.
+- Structural `Spawn`/`AddComponent<Position>` is not indexed automatically:
+  reconcile `ZoneSpatialIndex` after the boundary apply (add on spawn/position
+  add, remove on destroy/position remove) or `Validate` throws.
+- In-batch duplicate spawn keys are rejected as `DuplicateKey`; cross-tick
+  uniqueness is the spawner's obligation.
+- Component removal by id resolves through `ComponentSchemaCatalog`; a new
+  component needs a remover entry (guarded by a catalog test).
+- Rejections accumulate for the whole tick; read `Structural.Rejections`
+  before the next tick's `BeginTick`.

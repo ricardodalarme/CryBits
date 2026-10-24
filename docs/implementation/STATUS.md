@@ -56,8 +56,8 @@
 | W4-C | `MERGED` | W4-B | Covered by the W4-A lane (`3c9ac485`); queries + change sets. |
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
 | W4-E | `MERGED` | W4-D | `2356595b`; system graph/scheduler + journal abort/watermark. |
-| W4-F | `REVIEW` | W4-E | Oracle FAIL: rejection facts erased per apply; remediation in flight. |
-| W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
+| W4-F | `MERGED` | W4-E | `bbd1b956`; typed buffers, structural commands, scheduler boundary. |
+| W4-G | `IN_PROGRESS` | W4-F | `feat/w4-g-core-systems`; core gameplay systems. |
 | W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
 | W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
 | W4-J | `BLOCKED` | W4-H, W4-I | Party/trade/presence/handoff. |
