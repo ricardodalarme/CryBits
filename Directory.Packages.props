@@ -65,6 +65,15 @@
     <PackageVersion Include="bodong.Avalonia.PropertyGrid" Version="12.1.1.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Rendering backends" Condition="'$(MSBuildProjectName)' != 'CryBits.Legacy.Editors'">
+    <!--
+      Central pin for the backend that consumes Avalonia's SkiaSharp lease. The legacy editors project
+      resolves Avalonia.Skia transitively through Avalonia.Desktop; excluding it here keeps its lock
+      file from being reclassified by central transitive pinning.
+    -->
+    <PackageVersion Include="Avalonia.Skia" Version="12.1.4" />
+  </ItemGroup>
+
   <ItemGroup Label="Tooling">
     <PackageVersion Include="CommandLineParser" Version="2.9.1" />
   </ItemGroup>

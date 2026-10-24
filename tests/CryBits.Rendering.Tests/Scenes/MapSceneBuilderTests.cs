@@ -1,5 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
+using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
@@ -73,6 +74,47 @@ public sealed class MapSceneBuilderTests
         Assert.Equal(SceneFixture.RevisionB, builder.Revision);
         Assert.Equal(1, builder.CachedChunkCount);
         Assert.Equal(2, builder.Misses);
+    }
+
+    [Fact]
+    public void GetChunk_RebuildsWhenTheSameRevisionPayloadHashChanges()
+    {
+        var builder = new MapSceneBuilder(SceneFixture.Assets);
+        var coord = new ChunkCoord(0, 0);
+        MapContent map = SceneFixture.Map(SceneFixture.MapId, coord);
+        MapChunkDrawList first = builder.GetChunk(map, SceneFixture.RevisionA, coord);
+
+        var editedHash = ContentHash.FromUtf8("crybits.rendering.fixture.chunk.edited");
+        MapContent edited = new MapContent(
+            map.Definition,
+            map.Chunks.SetItem(
+                coord,
+                SceneFixture.Chunk(coord, editedHash, SceneFixture.Layer((0, 1, 32, 0, TileFlags.None)), SceneFixture.Layer())));
+
+        MapChunkDrawList second = builder.GetChunk(edited, SceneFixture.RevisionA, coord);
+
+        Assert.NotSame(first, second);
+        Assert.Equal(2, builder.Misses);
+        Assert.Equal(0, builder.Hits);
+        Assert.Equal(new RectF(32, 0, 32, 32), Assert.IsType<DrawSprite>(Assert.Single(second.Ground.Items)).Source);
+    }
+
+    [Fact]
+    public void GetChunk_HitsForAnEqualPayloadHashInANewContentInstance()
+    {
+        var builder = new MapSceneBuilder(SceneFixture.Assets);
+        var coord = new ChunkCoord(0, 0);
+        MapContent map = SceneFixture.Map(SceneFixture.MapId, coord);
+        MapChunkDrawList first = builder.GetChunk(map, SceneFixture.RevisionA, coord);
+
+        MapContent sameContent = new MapContent(
+            map.Definition,
+            map.Chunks.SetItem(coord, SceneFixture.Chunk(coord)));
+
+        MapChunkDrawList second = builder.GetChunk(sameContent, SceneFixture.RevisionA, coord);
+
+        Assert.Same(first, second);
+        Assert.Equal(1, builder.Hits);
     }
 
     [Fact]

@@ -41,7 +41,7 @@ public sealed class DrawListBuilderTests
     }
 
     [Fact]
-    public void Build_EmitsStructuralCommandsFirstInInsertionOrder()
+    public void Build_KeepsStructuralCommandsInInsertionOrder()
     {
         var builder = new DrawListBuilder();
         var camera = new CryBits.Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
@@ -52,9 +52,53 @@ public sealed class DrawListBuilderTests
 
         DrawList list = builder.Build();
 
-        Assert.IsType<SetScissor>(list.Items[0]);
-        Assert.IsType<SetCamera>(list.Items[1]);
-        Assert.IsType<DrawSprite>(list.Items[2]);
+        Assert.IsType<DrawSprite>(list.Items[0]);
+        Assert.IsType<SetScissor>(list.Items[1]);
+        Assert.IsType<SetCamera>(list.Items[2]);
+    }
+
+    [Fact]
+    public void Build_SortsOnlyWithinContiguousDrawRuns()
+    {
+        var builder = new DrawListBuilder();
+        var clip = new SetScissor(new RectI(0, 0, 10, 10));
+        builder.Add(Sprite(AssetA, layer: 4, ySort: 1));
+        builder.Add(Sprite(AssetB, layer: 3, ySort: 1));
+        builder.Add(clip);
+        builder.Add(Sprite(AssetA, layer: 2, ySort: 1));
+        builder.Add(Sprite(AssetB, layer: 1, ySort: 1));
+
+        DrawList list = builder.Build();
+
+        Assert.Equal(
+            new[] { 3, 4, -1, 1, 2 },
+            list.Items.Select(command => command is DrawSprite sprite ? sprite.Layer : -1));
+        Assert.IsType<SetScissor>(list.Items[2]);
+    }
+
+    [Fact]
+    public void Build_MidFrameScissorStaysBetweenTheDrawRuns()
+    {
+        var builder = new DrawListBuilder();
+        var camera = new CryBits.Rendering.Camera.CameraView(0, 0, 1, 32, 320, 200);
+        var clip = new SetScissor(new RectI(1, 2, 3, 4));
+        builder.Add(new SetCamera(camera));
+        builder.Add(Sprite(AssetA, layer: 2, ySort: 2));
+        builder.Add(clip);
+        builder.Add(Sprite(AssetB, layer: 1, ySort: 1));
+        builder.Add(new SetScissor(null));
+        builder.Add(Sprite(AssetA, layer: 0, ySort: 0));
+
+        DrawList list = builder.Build();
+
+        Assert.Collection(
+            list.Items,
+            command => Assert.IsType<SetCamera>(command),
+            command => Assert.Equal(2, Assert.IsType<DrawSprite>(command).Layer),
+            command => Assert.Same(clip, command),
+            command => Assert.Equal(1, Assert.IsType<DrawSprite>(command).Layer),
+            command => Assert.Null(Assert.IsType<SetScissor>(command).Rect),
+            command => Assert.Equal(0, Assert.IsType<DrawSprite>(command).Layer));
     }
 
     [Fact]

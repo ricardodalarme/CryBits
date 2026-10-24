@@ -1,6 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Skia;
 using CryBits.Rendering.Text;
 
@@ -129,6 +130,48 @@ public sealed class SkiaMapRendererTests
     }
 
     [Fact]
+    public void Draw_RejectsNonZeroBoundsOrigin()
+    {
+        var renderer = new SkiaMapRenderer(new FakeSkiaImageCache(), FontAtlasCatalog.Empty);
+        var canvas = new RecordingSkiaCanvas();
+
+        Assert.Throws<ArgumentException>(() => renderer.Draw(
+            List(new SetCamera(new CameraView(0, 0, 1, 1, 320, 200))),
+            new CameraView(0, 0, 1, 1, 320, 200),
+            canvas,
+            new RectI(16, 16, 320, 200)));
+    }
+
+    [Fact]
+    public void Draw_RejectsMismatchedViewportAndBounds()
+    {
+        var renderer = new SkiaMapRenderer(new FakeSkiaImageCache(), FontAtlasCatalog.Empty);
+        var canvas = new RecordingSkiaCanvas();
+
+        Assert.Throws<ArgumentException>(() => renderer.Draw(
+            List(new SetCamera(new CameraView(0, 0, 1, 1, 320, 200))),
+            new CameraView(0, 0, 1, 1, 320, 200),
+            canvas,
+            new RectI(0, 0, 640, 400)));
+    }
+
+    [Fact]
+    public void Draw_SceneFrameActivatesTheFrameRevision()
+    {
+        var images = new FakeSkiaImageCache();
+        var renderer = new SkiaMapRenderer(images, FontAtlasCatalog.Empty);
+        var frame = new SceneFrame(
+            List(new SetCamera(Camera)),
+            Camera,
+            new ContentRevision(new Guid("00000000-0000-0000-0000-000000000118")),
+            0);
+
+        renderer.Draw(frame, new RecordingSkiaCanvas(), Bounds);
+
+        Assert.Equal(frame.Revision, images.Revision);
+    }
+
+    [Fact]
     public void Draw_ScissorSavesClipsAndRestores()
     {
         var images = new FakeSkiaImageCache();
@@ -160,6 +203,59 @@ public sealed class SkiaMapRendererTests
             operation => Assert.IsType<RecordedRestore>(operation),
             operation => Assert.IsType<RecordedRect>(operation),
             operation => Assert.IsType<RecordedRestore>(operation));
+    }
+
+    [Fact]
+    public void Draw_BuilderMidFrameScissorSavesClipsAndRestores()
+    {
+        var images = new FakeSkiaImageCache();
+        images.Add(SpriteId, 32, 32);
+        var canvas = new RecordingSkiaCanvas();
+        var renderer = new SkiaMapRenderer(images, FontAtlasCatalog.Empty);
+        var clip = new RectI(4, 5, 60, 70);
+        var builder = new DrawListBuilder();
+        builder.Add(new SetCamera(new CameraView(0, 0, 1, 1, 320, 200)));
+        builder.Add(new DrawQuad(new RectF(0, 0, 10, 10), Rgba.White, 0, 0));
+        builder.Add(new SetScissor(clip));
+        builder.Add(new DrawQuad(new RectF(0, 0, 10, 10), Rgba.White, 0, 0));
+        builder.Add(new SetScissor(null));
+        builder.Add(new DrawQuad(new RectF(0, 0, 10, 10), Rgba.White, 0, 0));
+
+        renderer.Draw(builder.Build(), new CameraView(0, 0, 1, 1, 320, 200), canvas, Bounds);
+
+        Assert.Collection(
+            canvas.Operations,
+            operation => Assert.IsType<RecordedSave>(operation),
+            operation => Assert.Equal(Bounds, Assert.IsType<RecordedClip>(operation).Rect),
+            operation => Assert.IsType<RecordedRect>(operation),
+            operation => Assert.IsType<RecordedSave>(operation),
+            operation => Assert.Equal(clip, Assert.IsType<RecordedClip>(operation).Rect),
+            operation => Assert.IsType<RecordedRect>(operation),
+            operation => Assert.IsType<RecordedRestore>(operation),
+            operation => Assert.IsType<RecordedRect>(operation),
+            operation => Assert.IsType<RecordedRestore>(operation));
+    }
+
+    [Fact]
+    public void Draw_SceneFrameOverlayCameraReprojectsOnlyTheOverlay()
+    {
+        var images = new FakeSkiaImageCache();
+        var canvas = new RecordingSkiaCanvas();
+        var renderer = new SkiaMapRenderer(images, FontAtlasCatalog.Empty);
+        var builder = new DrawListBuilder();
+        builder.Add(new SetCamera(Camera));
+        builder.Add(new DrawQuad(new RectF(1024, 2048, 1024, 1024), Rgba.White, 0, 0));
+        builder.Add(new SetCamera(new CameraView(0, 0, 1, 1, 320, 200)));
+        builder.Add(new SetScissor(new RectI(1, 2, 3, 4)));
+        builder.Add(new DrawQuad(new RectF(10, 20, 30, 40), Rgba.White, SceneLayers.Overlays, 0));
+        var frame = new SceneFrame(builder.Build(), Camera, new ContentRevision(new Guid("00000000-0000-0000-0000-000000000117")), 0);
+
+        renderer.Draw(frame, canvas, Bounds);
+
+        RecordedRect[] quads = canvas.Operations.OfType<RecordedRect>().ToArray();
+        Assert.Equal(2, quads.Length);
+        Assert.Equal(new RectF(0, 0, 32, 32), quads[0].Destination);
+        Assert.Equal(new RectF(10, 20, 30, 40), quads[1].Destination);
     }
 
     [Fact]

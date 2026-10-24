@@ -22,6 +22,11 @@ namespace CryBits.Rendering.Skia;
 /// The operation is immutable after construction. A new frame is a new operation; Avalonia compares
 /// operations by reference because the draw list and camera are value snapshots.
 /// </para>
+/// <para>
+/// The Avalonia <see cref="Bounds"/> rectangle is global scene coordinates, but the Skia canvas handed
+/// to the renderer is local to the operation. The operation therefore always renders into a
+/// <c>(0, 0, width, height)</c> viewport and requires the camera viewport to have the same size.
+/// </para>
 /// </remarks>
 public sealed class SkiaMapDrawOperation : ICustomDrawOperation
 {
@@ -29,6 +34,7 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
     private readonly DrawList _drawList;
     private readonly CameraView _camera;
     private readonly RectI _bounds;
+    private readonly RectI _localBounds;
 
     /// <summary>Creates a draw operation for one frame.</summary>
     /// <param name="renderer">The renderer that owns the image cache and fonts.</param>
@@ -38,15 +44,32 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
     /// <exception cref="ArgumentNullException">
     /// <paramref name="renderer"/> or <paramref name="drawList"/> is <see langword="null"/>.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The bounds are empty or the camera viewport does not match the operation size.
+    /// </exception>
     public SkiaMapDrawOperation(SkiaMapRenderer renderer, DrawList drawList, CameraView camera, RectI bounds)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(drawList);
 
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            throw new ArgumentException("A Skia draw operation needs a positive size.", nameof(bounds));
+        }
+
+        if (camera.ViewportWidth != bounds.Width || camera.ViewportHeight != bounds.Height)
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"The operation is {bounds.Width}x{bounds.Height}, but the camera viewport is {camera.ViewportWidth}x{camera.ViewportHeight}; they must match."),
+                nameof(bounds));
+        }
+
         _renderer = renderer;
         _drawList = drawList;
         _camera = camera;
         _bounds = bounds;
+        _localBounds = new RectI(0, 0, bounds.Width, bounds.Height);
     }
 
     /// <summary>Activates a content revision for the next rendered frame.</summary>
@@ -73,7 +96,7 @@ public sealed class SkiaMapDrawOperation : ICustomDrawOperation
         }
 
         using ISkiaSharpApiLease lease = feature.Lease();
-        _renderer.Draw(_drawList, _camera, new SkiaCanvas(lease.SkCanvas), _bounds);
+        _renderer.Draw(_drawList, _camera, new SkiaCanvas(lease.SkCanvas), _localBounds);
     }
 
     /// <inheritdoc />

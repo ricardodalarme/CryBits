@@ -1,3 +1,4 @@
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -7,11 +8,18 @@ namespace CryBits.Rendering.Map;
 /// The cache identity of one rendered map chunk.
 /// </summary>
 /// <remarks>
-/// A chunk draw list depends on the map, the content revision it was built from, and the chunk
-/// coordinate. Including the revision means a new publish can never reuse a list built from older
-/// pixels, even before the old entries are pruned.
+/// <para>
+/// A chunk draw list depends on the map, the content revision it was built from, the chunk
+/// coordinate, and the chunk payload hash. Including the revision means a new publish can never reuse
+/// a list built from older pixels, even before the old entries are pruned.
+/// </para>
+/// <para>
+/// The hash is the identity of the pixels themselves, so an editor that edits a chunk without bumping
+/// the published revision still misses the cache instead of redrawing the previous tile list.
+/// </para>
 /// </remarks>
 /// <param name="Map">The map the chunk belongs to.</param>
 /// <param name="Revision">The content revision the chunk was built from.</param>
 /// <param name="Coord">The chunk coordinate.</param>
-public readonly record struct MapChunkKey(MapId Map, ContentRevision Revision, ChunkCoord Coord);
+/// <param name="Hash">The content hash of the chunk payload.</param>
+public readonly record struct MapChunkKey(MapId Map, ContentRevision Revision, ChunkCoord Coord, ContentHash Hash);

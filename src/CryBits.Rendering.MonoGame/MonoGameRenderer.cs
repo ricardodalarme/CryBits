@@ -23,9 +23,17 @@ namespace CryBits.Rendering.MonoGame;
 /// camera first, so a steady frame begins exactly once.
 /// </para>
 /// <para>
-/// Every frame starts by unbinding any render target. A host that composes world and UI passes through
-/// render targets must call <see cref="Draw(DrawList, CameraView)"/> per pass and bind its own target
-/// around it; the renderer only guarantees that it does not inherit the previous pass's target.
+/// The renderer never touches a render target on its own. The composition contract is: call
+/// <see cref="BeginFrame"/> once at the start of a frame (which unbinds any target left behind), then
+/// bind a host render target if the pass needs one, then call <see cref="Draw(DrawList, CameraView)"/>
+/// for each pass. A target bound between <see cref="BeginFrame"/> and a draw is preserved, so a host
+/// can compose world and UI passes into its own targets and resolve them itself.
+/// </para>
+/// <para>
+/// <see cref="Draw(SceneFrame)"/> activates the frame's content revision when the cache is on a
+/// different one. That keeps a host that builds a new frame from a newer catalog from drawing its
+/// asset identities against the previous revision's uploads; the cache disposes the old uploads and
+/// reprovisions lazily.
 /// </para>
 /// </remarks>
 public sealed class MonoGameRenderer
@@ -67,12 +75,32 @@ public sealed class MonoGameRenderer
     /// <param name="revision">The revision the following frames draw.</param>
     public void Activate(ContentRevision revision) => _textures.Activate(revision);
 
+    /// <summary>Begins a frame by unbinding any render target left by a host pass.</summary>
+    /// <remarks>
+    /// Call once per frame before binding a host target and before the first draw. Calling it twice is
+    /// harmless but redundant; it never touches the content revision or the batch.
+    /// </remarks>
+    public void BeginFrame()
+    {
+        End();
+        _graphics.ResetRenderTarget();
+    }
+
     /// <summary>Draws one composed scene frame.</summary>
     /// <param name="frame">The frame to draw.</param>
     /// <exception cref="ArgumentNullException"><paramref name="frame"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// A frame built from a different revision than the active cache activates that revision first.
+    /// The cache disposes the previous uploads; the draw then re-uploads on demand.
+    /// </remarks>
     public void Draw(SceneFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
+
+        if (_textures.Revision != frame.Revision)
+        {
+            _textures.Activate(frame.Revision);
+        }
 
         Draw(frame.DrawList, frame.Camera);
     }
@@ -81,11 +109,16 @@ public sealed class MonoGameRenderer
     /// <param name="drawList">The commands to execute.</param>
     /// <param name="camera">The world-to-screen transform.</param>
     /// <exception cref="ArgumentNullException"><paramref name="drawList"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// The draw does not reset the render target: call <see cref="BeginFrame"/> at the start of the
+    /// frame and bind the target the pass should reach. A batch left open by a previous call is closed
+    /// before this one begins, so a failure cannot leak an open batch into the next pass.
+    /// </remarks>
     public void Draw(DrawList drawList, CameraView camera)
     {
         ArgumentNullException.ThrowIfNull(drawList);
 
-        _graphics.ResetRenderTarget();
+        End();
         _camera = camera;
         _scissor = null;
         Begin();

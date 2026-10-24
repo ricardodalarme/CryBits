@@ -22,6 +22,17 @@ namespace CryBits.Rendering.Skia;
 /// zoom and pan redraw cached tile commands instead of rebuilding geometry. Nothing here rasterizes on
 /// the CPU or copies a surface back to managed memory.
 /// </para>
+/// <para>
+/// <c>bounds</c> is the local viewport rectangle: it must start at <c>(0, 0)</c> and its size must
+/// equal the camera viewport. The Avalonia draw operation passes local bounds because the Skia lease
+/// canvas is already transformed into the operation's coordinate space; a caller that owns a larger
+/// canvas translates it before calling rather than passing a non-zero origin here.
+/// </para>
+/// <para>
+/// <see cref="Draw(SceneFrame, ISkiaCanvas, RectI)"/> activates the frame's content revision when the
+/// image cache is on a different one, so a frame from a newer catalog cannot resolve its asset
+/// identities against the previous revision's images.
+/// </para>
 /// </remarks>
 public sealed class SkiaMapRenderer
 {
@@ -57,6 +68,13 @@ public sealed class SkiaMapRenderer
     public void Draw(SceneFrame frame, ISkiaCanvas canvas, RectI bounds)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(canvas);
+        ValidateBounds(frame.Camera, bounds);
+
+        if (_images.Revision != frame.Revision)
+        {
+            _images.Activate(frame.Revision);
+        }
 
         Draw(frame.DrawList, frame.Camera, canvas, bounds);
     }
@@ -65,14 +83,18 @@ public sealed class SkiaMapRenderer
     /// <param name="drawList">The commands to draw.</param>
     /// <param name="camera">The world-to-screen transform.</param>
     /// <param name="canvas">The destination canvas.</param>
-    /// <param name="bounds">The viewport rectangle in canvas pixels.</param>
+    /// <param name="bounds">The local viewport rectangle, starting at <c>(0, 0)</c>, in canvas pixels.</param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="drawList"/> or <paramref name="canvas"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="bounds"/> does not start at the origin or does not match the camera viewport.
     /// </exception>
     public void Draw(DrawList drawList, CameraView camera, ISkiaCanvas canvas, RectI bounds)
     {
         ArgumentNullException.ThrowIfNull(drawList);
         ArgumentNullException.ThrowIfNull(canvas);
+        ValidateBounds(camera, bounds);
 
         canvas.Save();
         var scissorApplied = false;
@@ -86,6 +108,7 @@ public sealed class SkiaMapRenderer
                 switch (command)
                 {
                     case SetCamera setCamera:
+                        ValidateViewport(setCamera.Camera, bounds);
                         camera = setCamera.Camera;
                         break;
                     case SetScissor setScissor:
@@ -129,6 +152,37 @@ public sealed class SkiaMapRenderer
             }
 
             canvas.Restore();
+        }
+    }
+
+    /// <summary>Validates the local viewport rectangle against the camera.</summary>
+    /// <param name="camera">The camera the frame was built for.</param>
+    /// <param name="bounds">The local viewport rectangle.</param>
+    /// <exception cref="ArgumentException">The bounds are not local or do not match the viewport.</exception>
+    private static void ValidateBounds(CameraView camera, RectI bounds)
+    {
+        if (bounds.X != 0 || bounds.Y != 0)
+        {
+            throw new ArgumentException(
+                "Skia bounds must be the local viewport starting at (0, 0); translate the canvas instead of passing a non-zero origin.",
+                nameof(bounds));
+        }
+
+        ValidateViewport(camera, bounds);
+    }
+
+    /// <summary>Validates that a camera projects into the fixed canvas viewport.</summary>
+    /// <param name="camera">The camera in force.</param>
+    /// <param name="bounds">The local viewport rectangle.</param>
+    /// <exception cref="ArgumentException">The camera viewport does not match the bounds.</exception>
+    private static void ValidateViewport(CameraView camera, RectI bounds)
+    {
+        if (bounds.Width != camera.ViewportWidth || bounds.Height != camera.ViewportHeight)
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"The Skia viewport is {bounds.Width}x{bounds.Height}, but the camera viewport is {camera.ViewportWidth}x{camera.ViewportHeight}; they must match."),
+                nameof(bounds));
         }
     }
 

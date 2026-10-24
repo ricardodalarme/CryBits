@@ -14,9 +14,9 @@ namespace CryBits.Rendering.Map;
 /// <remarks>
 /// <para>
 /// A chunk is a 32x32 block of tiles and never animates as a whole, so its draw list is built once per
-/// <c>(map, revision, chunk)</c> and reused for every frame. The builder is the only place that turns
-/// authored tile data into sprites: ground and fringe layers, tile source rectangles, flips, and
-/// world-unit destinations.
+/// <c>(map, revision, chunk, chunk hash)</c> and reused for every frame. The builder is the only place
+/// that turns authored tile data into sprites: ground and fringe layers, tile source rectangles, flips,
+/// and world-unit destinations.
 /// </para>
 /// <para>
 /// The cache is safe to share between a render thread and an editor thread. A hit returns the very
@@ -26,7 +26,9 @@ namespace CryBits.Rendering.Map;
 /// <para>
 /// Invalidation is explicit: <see cref="Invalidate"/> drops one chunk or one map after an edit, and
 /// <see cref="Activate"/> drops everything from a previous content revision. Activating also happens
-/// lazily when a caller asks for a chunk built from a different revision.
+/// lazily when a caller asks for a chunk built from a different revision. Invalidation is a memory
+/// optimization, not a correctness requirement: the payload hash is part of the cache key, so an edit
+/// that changes the chunk bytes misses the cache even when it keeps the same revision and coordinate.
 /// </para>
 /// <para>
 /// A tile whose palette entry is <see cref="AssetId.Empty"/>, or whose asset is absent from the
@@ -123,7 +125,8 @@ public sealed class MapSceneBuilder
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        var key = new MapChunkKey(map.Definition.Id, revision, coord);
+        MapChunk chunk = map.GetChunk(coord);
+        var key = new MapChunkKey(map.Definition.Id, revision, coord, chunk.Hash);
         lock (_gate)
         {
             if (_revision != revision)
@@ -139,7 +142,8 @@ public sealed class MapSceneBuilder
             }
 
             _misses++;
-            MapChunkDrawList built = Build(map, key);
+            MapChunkDrawList built = Build(map, key, chunk);
+            PruneSuperseded(key);
             _cache[key] = built;
             return built;
         }
@@ -199,10 +203,10 @@ public sealed class MapSceneBuilder
     /// <summary>Builds the draw lists of one chunk outside the cache.</summary>
     /// <param name="map">The published map.</param>
     /// <param name="key">The cache identity of the chunk.</param>
+    /// <param name="chunk">The chunk payload the key was computed from.</param>
     /// <returns>The immutable chunk draw lists.</returns>
-    private MapChunkDrawList Build(MapContent map, MapChunkKey key)
+    private MapChunkDrawList Build(MapContent map, MapChunkKey key, MapChunk chunk)
     {
-        MapChunk chunk = map.GetChunk(key.Coord);
         DrawList ground = BuildLayer(map, key, chunk.Ground, SceneLayers.Ground);
         DrawList fringe = BuildLayer(map, key, chunk.Fringe, SceneLayers.Fringe);
         return new MapChunkDrawList(key, ground, fringe);
@@ -275,6 +279,22 @@ public sealed class MapSceneBuilder
         }
 
         return flip;
+    }
+
+    /// <summary>Drops older hashes of the same chunk so an edited chunk keeps one cache entry.</summary>
+    /// <param name="key">The key about to be inserted.</param>
+    private void PruneSuperseded(MapChunkKey key)
+    {
+        foreach (MapChunkKey existing in _cache.Keys.ToArray())
+        {
+            if (existing.Map == key.Map
+                && existing.Revision == key.Revision
+                && existing.Coord == key.Coord
+                && existing.Hash != key.Hash)
+            {
+                _cache.Remove(existing);
+            }
+        }
     }
 
     /// <summary>Prunes entries that belong to a revision other than the active one.</summary>

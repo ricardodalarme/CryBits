@@ -8,14 +8,12 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
-    <PackageReference Include="Avalonia.Skia" VersionOverride="12.1.4" />
+    <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
-    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
-    <ProjectReference Include="../CryBits.Presentation/CryBits.Presentation.csproj" />
     <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
   </ItemGroup>
 </Project>

@@ -161,6 +161,127 @@ public sealed class SceneBuilderTests
     }
 
     [Fact]
+    public void Build_AppendsOverlayStructuralCommandsAfterTheWorldDraws()
+    {
+        var overlays = new DrawListBuilder();
+        var screen = new CameraView(0, 0, 1, 1, 800, 608);
+        var clip = new RectI(0, 0, 10, 10);
+        overlays.Add(new SetCamera(screen));
+        overlays.Add(new SetScissor(clip));
+        overlays.Add(new DrawQuad(new RectF(400, 400, 10, 10), Rgba.White, SceneLayers.Overlays, 0));
+
+        SceneFrame frame = Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
+            Revision = SceneFixture.RevisionA,
+            Camera = Camera,
+            Overlays = overlays.Build(),
+        });
+
+        DrawCommand[] items = [.. frame.DrawList.Items];
+        Assert.IsType<SetCamera>(items[0]);
+        Assert.Equal(Camera, ((SetCamera)items[0]).Camera);
+        Assert.Equal(2, items.OfType<SetCamera>().Count());
+        Assert.IsType<SetCamera>(items[^3]);
+        Assert.Equal(screen, ((SetCamera)items[^3]).Camera);
+        Assert.Equal(clip, Assert.IsType<SetScissor>(items[^2]).Rect);
+        Assert.Equal(SceneLayers.Overlays, Assert.IsType<DrawQuad>(items[^1]).Layer);
+    }
+
+    [Fact]
+    public void Build_RejectsAnUninitializedCamera()
+    {
+        var sceneBuilder = new SceneBuilder(new MapSceneBuilder(SceneFixture.Assets), SceneFixture.Assets);
+
+        Assert.Throws<ArgumentException>(() => sceneBuilder.Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
+            Revision = SceneFixture.RevisionA,
+            Camera = default,
+        }));
+    }
+
+    [Fact]
+    public void Build_OffsetsEntitySpritesByTheAssetPivot()
+    {
+        var sprite = new AssetId(new Guid("00000000-0000-0000-0000-0000000000e1"));
+        var catalog = new AssetCatalog(
+        [
+            SceneFixture.Descriptor(SceneFixture.Tileset, 64, 32),
+            SceneFixture.Descriptor(SceneFixture.Fringe, 64, 32),
+            SceneFixture.Descriptor(sprite, 32, 32, pivotX: 4, pivotY: 8),
+        ]);
+        ReplicaWorld replica = SceneFixture.Replica(
+            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 2, 2, sprite));
+
+        SceneFrame frame = new SceneBuilder(new MapSceneBuilder(catalog), catalog).Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
+            Revision = SceneFixture.RevisionA,
+            Camera = Camera,
+            Replica = replica,
+        });
+
+        DrawSprite character = frame.DrawList.Items
+            .OfType<DrawSprite>()
+            .Single(draw => draw.Asset == sprite);
+
+        Assert.Equal(new RectF(2048 - 128, 2048 - 256, 1024, 1024), character.Destination);
+    }
+
+    [Fact]
+    public void Build_MergesEqualYSortAcrossChunksInManifestOrder()
+    {
+        var wideCamera = new CameraView(0, 0, 1, 32, 1600, 608);
+        SceneFrame frame = Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0), new ChunkCoord(1, 0)),
+            Revision = SceneFixture.RevisionA,
+            Camera = wideCamera,
+        });
+
+        DrawSprite[] ground = frame.DrawList.Items
+            .OfType<DrawSprite>()
+            .Where(sprite => sprite.Layer == SceneLayers.Ground)
+            .ToArray();
+
+        Assert.Equal(2, ground.Length);
+        Assert.Equal(0, ground[0].Destination.X);
+        Assert.Equal(32 * 1024, ground[1].Destination.X);
+        Assert.Equal(0, ground[0].YSort);
+        Assert.Equal(0, ground[1].YSort);
+    }
+
+    [Fact]
+    public void Build_CullsEntitiesAtTheViewportEdges()
+    {
+        ReplicaWorld replica = SceneFixture.Replica(
+            SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 0, 0, SceneFixture.Character));
+        var edgeCamera = new CameraView(0, 0, 1, 1, 100, 100);
+
+        SceneFrame inside = Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
+            Revision = SceneFixture.RevisionA,
+            Camera = edgeCamera,
+            Replica = replica,
+            Placement = _ => new WorldPosition(68, 0),
+        });
+
+        SceneFrame outside = Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0)),
+            Revision = SceneFixture.RevisionA,
+            Camera = edgeCamera,
+            Replica = replica,
+            Placement = _ => new WorldPosition(100, 0),
+        });
+
+        Assert.Single(inside.DrawList.Items.OfType<DrawSprite>(), sprite => sprite.Layer == SceneLayers.Characters);
+        Assert.DoesNotContain(outside.DrawList.Items.OfType<DrawSprite>(), sprite => sprite.Layer == SceneLayers.Characters);
+    }
+
+    [Fact]
     public void Build_ReusesTheCachedChunkAcrossFrames()
     {
         var maps = new MapSceneBuilder(SceneFixture.Assets);

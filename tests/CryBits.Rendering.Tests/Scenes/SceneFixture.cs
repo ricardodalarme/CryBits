@@ -84,7 +84,21 @@ internal static class SceneFixture
 
     /// <summary>Creates a chunk with explicit layers.</summary>
     public static MapChunk Chunk(ChunkCoord coord, TileLayer ground, TileLayer fringe) =>
-        new(coord, revision: 1, ChunkHash, ground, fringe, CollisionMask.Empty);
+        Chunk(coord, ChunkHash, ground, fringe);
+
+    /// <summary>Creates a chunk whose payload hash is edited but whose layers are the fixture default.</summary>
+    public static MapChunk Chunk(ChunkCoord coord, ContentHash hash) =>
+        new(
+            coord,
+            revision: 1,
+            hash,
+            Layer((0, 1, 0, 0, TileFlags.FlipX)),
+            Layer((33, 2, 32, 0, TileFlags.None)),
+            CollisionMask.Empty);
+
+    /// <summary>Creates a chunk with an explicit payload hash and layers.</summary>
+    public static MapChunk Chunk(ChunkCoord coord, ContentHash hash, TileLayer ground, TileLayer fringe) =>
+        new(coord, revision: 1, hash, ground, fringe, CollisionMask.Empty);
 
     /// <summary>Builds a full 32x32 tile layer with the given authored tiles.</summary>
     public static TileLayer Layer(params (int Index, ushort Asset, byte SourceX, byte SourceY, TileFlags Flags)[] tiles)

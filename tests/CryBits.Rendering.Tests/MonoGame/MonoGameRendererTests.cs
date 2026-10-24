@@ -1,8 +1,13 @@
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Map;
 using CryBits.Rendering.MonoGame;
+using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
+using CryBits.Rendering.Tests.Scenes;
 using Microsoft.Xna.Framework;
 
 namespace CryBits.Rendering.Tests.MonoGame;
@@ -23,6 +28,7 @@ public sealed class MonoGameRendererTests
         var graphics = new RecordingGraphicsState();
         var renderer = new MonoGameRenderer(batch, textures, graphics, FontAtlasCatalog.Empty);
 
+        renderer.BeginFrame();
         renderer.Draw(List(
             new SetCamera(Camera),
             new DrawSprite(
@@ -41,6 +47,45 @@ public sealed class MonoGameRendererTests
         Assert.Equal(SpriteFlip.Horizontal | SpriteFlip.Vertical, draw.Flip);
         Assert.Equal(1, graphics.RenderTargetResets);
         Assert.False(batch.IsOpen);
+    }
+
+    [Fact]
+    public void BeginFrame_ResetsTheRenderTarget()
+    {
+        var graphics = new RecordingGraphicsState();
+        var renderer = new MonoGameRenderer(new RecordingSpriteBatch(), new FakeTextureCache(), graphics, FontAtlasCatalog.Empty);
+
+        renderer.BeginFrame();
+        renderer.BeginFrame();
+
+        Assert.Equal(2, graphics.RenderTargetResets);
+    }
+
+    [Fact]
+    public void Draw_DoesNotResetAHostRenderTarget()
+    {
+        var graphics = new RecordingGraphicsState();
+        var renderer = new MonoGameRenderer(new RecordingSpriteBatch(), new FakeTextureCache(), graphics, FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(new SetCamera(Camera)), Camera);
+
+        Assert.Equal(0, graphics.RenderTargetResets);
+    }
+
+    [Fact]
+    public void Draw_SceneFrameActivatesTheFrameRevision()
+    {
+        var textures = new FakeTextureCache();
+        var renderer = new MonoGameRenderer(new RecordingSpriteBatch(), textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+        var frame = new SceneFrame(
+            List(new SetCamera(Camera)),
+            Camera,
+            new ContentRevision(new Guid("00000000-0000-0000-0000-0000000000e8")),
+            0);
+
+        renderer.Draw(frame);
+
+        Assert.Equal(frame.Revision, textures.Revision);
     }
 
     [Fact]
@@ -183,6 +228,66 @@ public sealed class MonoGameRendererTests
         Assert.Equal(clip, batch.Begins[1].Scissor);
         Assert.Null(batch.Begins[2].Scissor);
         Assert.Equal(2, batch.Draws.Count);
+    }
+
+    [Fact]
+    public void Draw_BuilderMidFrameScissorRestartsWithTheClip()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 32, 32);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+        var clip = new RectI(1, 2, 30, 40);
+
+        var builder = new DrawListBuilder();
+        builder.Add(new SetCamera(Camera));
+        builder.Add(Sprite());
+        builder.Add(new SetScissor(clip));
+        builder.Add(Sprite());
+        builder.Add(new SetScissor(null));
+        builder.Add(Sprite());
+
+        renderer.Draw(builder.Build(), Camera);
+
+        Assert.Equal(3, batch.Begins.Count);
+        Assert.Null(batch.Begins[0].Scissor);
+        Assert.Equal(clip, batch.Begins[1].Scissor);
+        Assert.Null(batch.Begins[2].Scissor);
+        Assert.Equal(3, batch.Draws.Count);
+    }
+
+    [Fact]
+    public void Draw_SceneFrameOverlayStructuralCommandsRestartAfterTheWorldPass()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SceneFixture.Tileset, 64, 32);
+        textures.Add(SceneFixture.Fringe, 64, 32);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+        MapContent map = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        var clip = new RectI(10, 20, 30, 40);
+
+        var overlays = new DrawListBuilder();
+        overlays.Add(new SetCamera(new CameraView(0, 0, 1, 1, 320, 200)));
+        overlays.Add(new SetScissor(clip));
+        overlays.Add(new DrawQuad(new RectF(1, 2, 3, 4), Rgba.White, SceneLayers.Overlays, 0));
+
+        SceneFrame frame = new SceneBuilder(new MapSceneBuilder(SceneFixture.Assets), SceneFixture.Assets)
+            .Build(new SceneBuildRequest
+            {
+                Map = map,
+                Revision = SceneFixture.RevisionA,
+                Camera = Camera,
+                Overlays = overlays.Build(),
+            });
+
+        renderer.Draw(frame);
+
+        Assert.Equal(3, batch.Begins.Count);
+        Assert.Equal(-32f, batch.Begins[0].Transform.M41, 5);
+        Assert.Equal(0f, batch.Begins[1].Transform.M41, 5);
+        Assert.Equal(clip, batch.Begins[2].Scissor);
+        Assert.Equal(3, batch.Draws.Count);
     }
 
     [Fact]

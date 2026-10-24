@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Presentation.Camera;
 using CryBits.Presentation.Views;
+using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
 
@@ -17,6 +18,11 @@ namespace CryBits.Rendering.Scenes;
 /// The frame order is fixed: the map ground layer, ground entities, characters, the map fringe layer,
 /// then caller-supplied overlays. Each map layer is made of cached per-chunk lists, so a frame only
 /// walks the chunks the camera can see and never rebuilds tile sprites.
+/// </para>
+/// <para>
+/// Overlays are appended verbatim, structural commands included. A screen-space overlay can therefore
+/// switch to an identity camera or add a clip after the world pass and affect only the commands that
+/// follow it; it never changes the transform of the map or entity draws that were already emitted.
 /// </para>
 /// <para>
 /// Entities are sorted by layer, then by world Y, then by durable <see cref="EntityKey"/>. The key
@@ -52,10 +58,15 @@ public sealed class SceneBuilder
     /// <summary>Builds one frame.</summary>
     /// <param name="request">The frame inputs.</param>
     /// <returns>The composed, immutable frame.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="request"/> or its map is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">The request carries an uninitialized camera.</exception>
     public SceneFrame Build(SceneBuildRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Map);
+        ValidateCamera(request.Camera);
 
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(request.Camera));
@@ -81,6 +92,22 @@ public sealed class SceneBuilder
         }
 
         return new SceneFrame(builder.Build(), request.Camera, request.Revision, chunks.Count);
+    }
+
+    /// <summary>Rejects a default or zero-sized camera before it reaches a backend.</summary>
+    /// <param name="camera">The camera to validate.</param>
+    /// <exception cref="ArgumentException">The camera has a non-positive zoom or viewport.</exception>
+    private static void ValidateCamera(CameraView camera)
+    {
+        if (camera.ZoomNumerator <= 0
+            || camera.ZoomDenominator <= 0
+            || camera.ViewportWidth <= 0
+            || camera.ViewportHeight <= 0)
+        {
+            throw new ArgumentException(
+                "The scene camera must have a positive zoom and viewport; the default CameraView is not renderable.",
+                nameof(camera));
+        }
     }
 
     /// <summary>Collects the visible chunk lists in manifest order.</summary>

@@ -42,6 +42,12 @@ public sealed record SceneBuildRequest
     public Func<ReplicaEntity, WorldPosition>? Placement { get; init; }
 
     /// <summary>Extra commands appended above the fringe layer, or <see langword="null"/> for none.</summary>
+    /// <remarks>
+    /// The list is appended verbatim, so a structural command in it keeps its position. A screen-space
+    /// overlay can append <see cref="SetCamera"/> with an identity camera and/or
+    /// <see cref="SetScissor"/> and only the following overlay draws are affected; the world camera and
+    /// clip stay in force for everything already emitted.
+    /// </remarks>
     public DrawList? Overlays { get; init; }
 
     /// <summary>Whether chunks outside the camera are skipped. Defaults to <see langword="true"/>.</summary>

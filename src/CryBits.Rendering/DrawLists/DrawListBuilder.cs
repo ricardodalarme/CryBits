@@ -7,24 +7,25 @@ namespace CryBits.Rendering.DrawLists;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Draw commands are sorted by layer, then by Y sort value, then by the order they were added. The
-/// final tiebreaker makes the result a stable sort: two characters on the same layer and the same Y
-/// keep the order the scene builder added them in, which is itself sorted by durable identity.
+/// Structural commands (<see cref="SetCamera"/> and <see cref="SetScissor"/>) keep the exact position
+/// they were added at. They split the list into contiguous draw runs, and only the commands inside one
+/// run are sorted: by layer, then by Y sort value, then by the order they were added. The final
+/// tiebreaker makes the sort stable, so two characters on the same layer and the same Y keep the order
+/// the scene builder added them in, which is itself sorted by durable identity.
 /// </para>
 /// <para>
-/// Structural commands (<see cref="SetCamera"/> and <see cref="SetScissor"/>) are not part of the
-/// layer sort. They are emitted first, in insertion order, because they configure the transform and
-/// clip for the draws that follow. A scene with a mid-frame clip must therefore build separate lists
-/// rather than reordering a single one.
+/// Preserving structural positions is what makes a mid-frame camera or clip expressible. A caller can
+/// append an overlay that switches to a screen-space camera or clips a region without changing the
+/// transform of the commands that were already added, and a draw added after the structural command is
+/// the only thing the new state applies to.
 /// </para>
 /// </remarks>
 public sealed class DrawListBuilder
 {
-    private readonly List<DrawCommand> _structural = [];
-    private readonly List<DrawCommand> _draws = [];
+    private readonly List<DrawCommand> _commands = [];
 
     /// <summary>The number of commands added so far.</summary>
-    public int Count => _structural.Count + _draws.Count;
+    public int Count => _commands.Count;
 
     /// <summary>Adds one command.</summary>
     /// <param name="command">The command to add.</param>
@@ -33,14 +34,7 @@ public sealed class DrawListBuilder
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (command is SetCamera or SetScissor)
-        {
-            _structural.Add(command);
-        }
-        else
-        {
-            _draws.Add(command);
-        }
+        _commands.Add(command);
     }
 
     /// <summary>Adds every command of another list.</summary>
@@ -58,49 +52,83 @@ public sealed class DrawListBuilder
     }
 
     /// <summary>Removes every added command without producing a list.</summary>
-    public void Clear()
-    {
-        _structural.Clear();
-        _draws.Clear();
-    }
+    public void Clear() => _commands.Clear();
 
     /// <summary>Produces the ordered, immutable list.</summary>
     /// <returns>The draw list. The builder can be reused afterwards.</returns>
+    /// <remarks>
+    /// Each contiguous run of draw commands is stable-sorted on its own. A structural command stays
+    /// where it was inserted, so the returned list executes in the same frame order the caller
+    /// expressed.
+    /// </remarks>
     public DrawList Build()
     {
-        var ordered = new DrawCommand[_draws.Count];
-        var sequence = new int[_draws.Count];
-        for (var index = 0; index < _draws.Count; index++)
+        var destination = ImmutableArray.CreateBuilder<DrawCommand>(_commands.Count);
+        var run = new List<DrawCommand>();
+
+        foreach (DrawCommand command in _commands)
         {
-            ordered[index] = _draws[index];
+            if (command is SetCamera or SetScissor)
+            {
+                Flush(run, destination);
+                destination.Add(command);
+            }
+            else
+            {
+                run.Add(command);
+            }
+        }
+
+        Flush(run, destination);
+        return new DrawList(destination.MoveToImmutable());
+    }
+
+    /// <summary>Stable-sorts one run of draw commands and appends it.</summary>
+    /// <param name="run">The buffered run; it is cleared.</param>
+    /// <param name="destination">The list under construction.</param>
+    private static void Flush(List<DrawCommand> run, ImmutableArray<DrawCommand>.Builder destination)
+    {
+        if (run.Count == 0)
+        {
+            return;
+        }
+
+        if (run.Count == 1)
+        {
+            destination.Add(run[0]);
+            run.Clear();
+            return;
+        }
+
+        var sequence = new int[run.Count];
+        for (var index = 0; index < sequence.Length; index++)
+        {
             sequence[index] = index;
         }
 
         Array.Sort(sequence, (left, right) =>
         {
-            int comparison = LayerOf(ordered[left]).CompareTo(LayerOf(ordered[right]));
+            int comparison = LayerOf(run[left]).CompareTo(LayerOf(run[right]));
             if (comparison != 0)
             {
                 return comparison;
             }
 
-            comparison = YSortOf(ordered[left]).CompareTo(YSortOf(ordered[right]));
+            comparison = YSortOf(run[left]).CompareTo(YSortOf(run[right]));
             return comparison != 0 ? comparison : left.CompareTo(right);
         });
 
-        var commands = ImmutableArray.CreateBuilder<DrawCommand>(_structural.Count + ordered.Length);
-        commands.AddRange(_structural);
         foreach (var index in sequence)
         {
-            commands.Add(ordered[index]);
+            destination.Add(run[index]);
         }
 
-        return new DrawList(commands.MoveToImmutable());
+        run.Clear();
     }
 
     /// <summary>Gets the render layer of a draw command.</summary>
     /// <param name="command">The command.</param>
-    /// <returns>The layer, or zero for a command that does not draw.</returns>
+    /// <returns>The layer.</returns>
     private static int LayerOf(DrawCommand command) => command switch
     {
         DrawSprite sprite => sprite.Layer,
@@ -112,7 +140,7 @@ public sealed class DrawListBuilder
 
     /// <summary>Gets the Y sort value of a draw command.</summary>
     /// <param name="command">The command.</param>
-    /// <returns>The Y sort value, or zero for a command that does not draw.</returns>
+    /// <returns>The Y sort value.</returns>
     private static int YSortOf(DrawCommand command) => command switch
     {
         DrawSprite sprite => sprite.YSort,
