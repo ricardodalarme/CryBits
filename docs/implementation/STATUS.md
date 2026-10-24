@@ -71,7 +71,7 @@
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `MERGED` | W5-E, W5-C | `0b62611f`; QUIC transport with coalesced reliable snapshots. |
 | W5-G | `READY` | W5-F | Protocol/transport integration tests. |
-| W5-H | `READY` | W5-C, W3-B | Gameplay command/event wire schema (ADR-054). |
+| W5-H | `IN_PROGRESS` | W5-C, W3-B | `feat/w5-h-gameplay-schema`; gameplay command/event wire. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
 | W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
