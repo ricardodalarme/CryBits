@@ -9,18 +9,26 @@ namespace CryBits.Server.Interest;
 /// <para>
 /// An alias is a compact <see cref="WireEntityId"/> the client uses instead of the durable
 /// <see cref="EntityKey"/>. The table binds both identities so replication can translate in either
-/// direction, and it owns the free-list that makes assignment deterministic.
+/// direction.
 /// </para>
 /// <para>
-/// Assignment is deterministic: the lowest free wire id is chosen, and a batch assigns in ascending
-/// entity index order. A released alias returns to the free list, so capacity is bounded, but a
-/// still-bound alias is never handed to a second entity: a duplicate binding is a server invariant
-/// failure, and a client referencing an unknown alias is a protocol error.
+/// Aliases are <b>never reused within the table's lifetime</b>. Assignment draws from a single
+/// monotonic counter in ascending entity index order; releasing a binding retires its alias forever,
+/// and the next entity receives the next fresh value. Reuse is prohibited because a W5-D delta
+/// cannot represent a spawn and a despawn of the same alias in one snapshot
+/// (<c>SnapshotErrorCode.ConflictingAlias</c>), and a client that missed the despawn would resolve
+/// updates to the wrong entity.
+/// </para>
+/// <para>
+/// Consequently <see cref="Capacity"/> is a lifetime alias budget, not a live-binding limit: once
+/// the counter reaches it, no further entity can be aliased until the session ends (or a future
+/// keyframe path resets the whole session). Callers meter exhaustion through
+/// <see cref="ObserverInterest.UnaliasedEntities"/>.
 /// </para>
 /// <para>
 /// A handle is bound once. Rebinding the same handle to a different key, or the same key to a
-/// different live handle, is rejected instead of silently overwriting the binding, because both
-/// cases mean an entity was recycled without releasing its alias.
+/// different handle, is rejected instead of silently overwriting the binding, because both cases mean
+/// an entity was recycled without releasing its alias.
 /// </para>
 /// <para>
 /// The table is not thread-safe. It is owned by the tick thread that owns the observer.
@@ -31,12 +39,11 @@ public sealed class ObserverAliasTable
     private readonly Dictionary<uint, Binding> _byAlias;
     private readonly Dictionary<EntityHandle, WireEntityId> _byHandle;
     private readonly Dictionary<EntityKey, WireEntityId> _byKey;
-    private readonly SortedSet<uint> _free = [];
     private readonly List<WireEntityId> _live = [];
     private int _next;
 
     /// <summary>Creates an empty alias table.</summary>
-    /// <param name="capacity">The maximum number of simultaneously bound aliases.</param>
+    /// <param name="capacity">The lifetime number of aliases the table may issue.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is not positive.</exception>
     public ObserverAliasTable(int capacity)
     {
@@ -48,29 +55,35 @@ public sealed class ObserverAliasTable
         _byKey = new Dictionary<EntityKey, WireEntityId>(capacity);
     }
 
-    /// <summary>The maximum number of simultaneously bound aliases.</summary>
+    /// <summary>The lifetime number of aliases this table may issue.</summary>
     public int Capacity { get; }
 
     /// <summary>The number of aliases currently bound.</summary>
     public int Count => _byAlias.Count;
 
-    /// <summary>The number of aliases still available.</summary>
-    public int Free => Capacity - _byAlias.Count;
+    /// <summary>The number of aliases issued so far, live or retired.</summary>
+    public int Issued => _next;
+
+    /// <summary>The number of aliases that can still be issued.</summary>
+    /// <remarks>
+    /// A released alias is retired, never returned to this count: capacity is spent for the lifetime
+    /// of the table.
+    /// </remarks>
+    public int Remaining => Capacity - _next;
 
     /// <summary>The live aliases, ascending by numeric value.</summary>
     public IReadOnlyCollection<WireEntityId> LiveAliases => _live;
 
-    /// <summary>Binds an entity, choosing the lowest free alias.</summary>
+    /// <summary>Binds an entity, choosing the next fresh alias.</summary>
     /// <param name="handle">The process-local handle of the entity.</param>
     /// <param name="key">The durable identity of the entity.</param>
-    /// <param name="alias">The alias bound to the entity, or <see cref="WireEntityId.None"/> when full.</param>
-    /// <returns><see langword="true"/> when the entity is bound; <see langword="false"/> when the table is full.</returns>
+    /// <param name="alias">The alias bound to the entity, or <see cref="WireEntityId.None"/> when the budget is spent.</param>
+    /// <returns><see langword="true"/> when the entity is bound; <see langword="false"/> when no fresh alias remains.</returns>
     /// <exception cref="ArgumentException">
     /// <paramref name="handle"/> is <see cref="EntityHandle.None"/> or <paramref name="key"/> is empty.
     /// </exception>
     /// <exception cref="AliasCollisionException">
-    /// The handle is already bound to a different key, or the key is already bound to another live
-    /// handle.
+    /// The handle is already bound to a different key, or the key is already bound to another handle.
     /// </exception>
     public bool TryAssign(EntityHandle handle, EntityKey key, out WireEntityId alias)
     {
@@ -99,26 +112,17 @@ public sealed class ObserverAliasTable
         if (_byKey.TryGetValue(key, out var bound))
         {
             throw new AliasCollisionException(
-                $"The entity key is already bound to the live alias {bound}; an alias is never reused while live.");
+                $"The entity key is already bound to the live alias {bound}; a key is never rebound.");
         }
 
-        uint value;
-        if (_free.Count > 0)
-        {
-            value = _free.Min;
-            _free.Remove(value);
-        }
-        else if (_next < Capacity)
-        {
-            value = (uint)_next;
-            _next++;
-        }
-        else
+        if (_next >= Capacity)
         {
             alias = WireEntityId.None;
             return false;
         }
 
+        var value = (uint)_next;
+        _next++;
         alias = new WireEntityId(value);
         _byAlias.Add(value, new Binding(handle, key));
         _byHandle.Add(handle, alias);
@@ -127,11 +131,11 @@ public sealed class ObserverAliasTable
         return true;
     }
 
-    /// <summary>Binds an entity, choosing the lowest free alias.</summary>
+    /// <summary>Binds an entity, choosing the next fresh alias.</summary>
     /// <param name="handle">The process-local handle of the entity.</param>
     /// <param name="key">The durable identity of the entity.</param>
     /// <returns>The alias bound to the entity.</returns>
-    /// <exception cref="AliasCapacityExceededException">Every alias is bound to a live entity.</exception>
+    /// <exception cref="AliasCapacityExceededException">Every alias in the lifetime budget was issued.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="handle"/> is <see cref="EntityHandle.None"/> or <paramref name="key"/> is empty.
     /// </exception>
@@ -192,7 +196,7 @@ public sealed class ObserverAliasTable
             ? binding.Handle
             : throw new UnknownAliasException(alias);
 
-    /// <summary>Releases the alias bound to a handle.</summary>
+    /// <summary>Releases the alias bound to a handle and retires the alias for the session.</summary>
     /// <param name="handle">The entity handle.</param>
     /// <returns><see langword="true"/> when an alias was released.</returns>
     public bool Release(EntityHandle handle)
@@ -206,7 +210,7 @@ public sealed class ObserverAliasTable
         return true;
     }
 
-    /// <summary>Releases an alias.</summary>
+    /// <summary>Releases an alias and retires it for the session.</summary>
     /// <param name="alias">The session-scoped alias.</param>
     /// <returns><see langword="true"/> when an alias was released.</returns>
     public bool Release(WireEntityId alias)
@@ -221,15 +225,17 @@ public sealed class ObserverAliasTable
         return true;
     }
 
-    /// <summary>Drops every binding and returns the whole alias range to the free list.</summary>
+    /// <summary>Drops every binding without recycling any issued alias.</summary>
+    /// <remarks>
+    /// This is the end-of-session teardown. The alias counter is not rewound, so a table that is
+    /// cleared and reused in the same session cannot hand out an alias the client has already seen.
+    /// </remarks>
     public void Clear()
     {
         _byAlias.Clear();
         _byHandle.Clear();
         _byKey.Clear();
-        _free.Clear();
         _live.Clear();
-        _next = 0;
     }
 
     /// <summary>Gets the durable key bound to a handle.</summary>
@@ -248,13 +254,12 @@ public sealed class ObserverAliasTable
         return false;
     }
 
-    /// <summary>Removes one binding and returns its alias to the free list.</summary>
+    /// <summary>Removes one binding without recycling its alias.</summary>
     private void ReleaseCore(uint value)
     {
         var binding = _byAlias[value];
         _byAlias.Remove(value);
         _byKey.Remove(binding.Key);
-        _free.Add(value);
         _live.Remove(new WireEntityId(value));
     }
 

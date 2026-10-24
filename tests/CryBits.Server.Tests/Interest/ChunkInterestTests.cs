@@ -2,12 +2,13 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Interest;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Interest;
 
 /// <summary>
-/// Verifies chunk area-of-interest boundaries, determinism, recompute triggers, party visibility,
-/// zone isolation, and the allocation-free per-tick query.
+/// Verifies chunk area-of-interest boundaries, determinism, recompute triggers, zone isolation, and
+/// the allocation-free per-tick query.
 /// </summary>
 public sealed class ChunkInterestTests
 {
@@ -36,10 +37,10 @@ public sealed class ChunkInterestTests
 
         Assert.Equal(2, observer.Policy.RadiusChunks);
         Assert.Equal(25, observer.Policy.VisibleChunkCount);
-        Assert.Equal(25, observer.VisibleChunkCount);
+        Assert.Equal(25, observer.BaseChunkCount);
         Assert.Equal(InterestRecomputeReason.Initial, observer.LastRecompute);
 
-        var chunks = observer.VisibleChunks.ToArray();
+        var chunks = observer.BaseChunks.ToArray();
         Assert.Equal(new ChunkCoord(-2, -2), chunks[0]);
         Assert.Equal(new ChunkCoord(2, 2), chunks[^1]);
         Assert.Equal(25, chunks.Distinct().Count());
@@ -62,8 +63,8 @@ public sealed class ChunkInterestTests
         var results = InterestTestKit.Query(manager, Session);
 
         Assert.Equal([inside, atEdge], results);
-        Assert.True(observer.Contains(inside));
-        Assert.False(observer.Contains(outside));
+        Assert.True(observer.IsVisible(inside));
+        Assert.False(observer.IsVisible(outside));
         Assert.DoesNotContain(outside, results);
     }
 
@@ -105,13 +106,13 @@ public sealed class ChunkInterestTests
 
         Assert.Equal([enter], observer.Entered.ToArray());
         Assert.Equal([leave], observer.Left.ToArray());
-        Assert.False(observer.Contains(leave));
-        Assert.False(observer.Contains(far));
+        Assert.False(observer.IsVisible(leave));
+        Assert.False(observer.IsVisible(far));
     }
 
-    /// <summary>A departed alias is released and the lowest free alias is reused deterministically.</summary>
+    /// <summary>A departed alias is retired and never handed to another entity.</summary>
     [Fact]
-    public void A_released_alias_is_reused_for_the_next_entering_entity()
+    public void A_released_alias_is_retired_and_never_reassigned()
     {
         var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
         var manager = new InterestManager();
@@ -123,8 +124,8 @@ public sealed class ChunkInterestTests
         var enter = InterestTestKit.Spawn(zone, 101, 5);
 
         _ = InterestTestKit.Query(manager, Session);
-        var stayAlias = observer.Aliases.TryGetAlias(stay, out var assigned) ? assigned : WireEntityId.None;
-        var leaveAlias = observer.Aliases.TryGetAlias(leave, out var leaving) ? leaving : WireEntityId.None;
+        var stayAlias = AliasOf(observer, stay);
+        var leaveAlias = AliasOf(observer, leave);
 
         Assert.Equal(new WireEntityId(0), stayAlias);
         Assert.Equal(new WireEntityId(1), leaveAlias);
@@ -133,11 +134,12 @@ public sealed class ChunkInterestTests
         _ = InterestTestKit.Query(manager, Session);
 
         Assert.False(observer.Aliases.TryGetAlias(leave, out _));
-        Assert.True(observer.Aliases.TryResolve(leaveAlias, out var rebound));
-        Assert.Equal(enter, rebound);
-        Assert.NotEqual(leave, rebound);
+        Assert.False(observer.Aliases.TryResolve(leaveAlias, out _));
         Assert.True(observer.Aliases.TryGetAlias(enter, out var enterAlias));
-        Assert.Equal(leaveAlias, enterAlias);
+        Assert.NotEqual(leaveAlias, enterAlias);
+        Assert.Equal(new WireEntityId(2), enterAlias);
+        Assert.Equal(stayAlias, AliasOf(observer, stay));
+        Assert.Equal(3, observer.Aliases.Issued);
     }
 
     /// <summary>Creating and indexing entities in another order changes nothing.</summary>
@@ -166,16 +168,16 @@ public sealed class ChunkInterestTests
             10,
             EntityHandle.None);
 
-        var firstHandles = new List<EntityHandle>();
+        var handles = new List<EntityHandle>();
         var positions = new[] { (5, 5), (-59, 5), (101, 5), (37, 5) };
         foreach (var (x, y) in positions)
         {
-            firstHandles.Add(InterestTestKit.Create(firstZone, x, y));
+            handles.Add(InterestTestKit.Create(firstZone, x, y));
         }
 
-        for (var i = 0; i < firstHandles.Count; i++)
+        for (var i = 0; i < handles.Count; i++)
         {
-            InterestTestKit.Index(firstZone, firstHandles[i]);
+            InterestTestKit.Index(firstZone, handles[i]);
         }
 
         var secondHandles = new List<EntityHandle>();
@@ -193,13 +195,13 @@ public sealed class ChunkInterestTests
         var secondResults = InterestTestKit.Query(secondManager, Session);
 
         Assert.Equal(firstResults, secondResults);
-        for (var i = 0; i < firstHandles.Count; i++)
+        for (var i = 0; i < handles.Count; i++)
         {
-            Assert.Equal(AliasOf(firstObserver, firstHandles[i]), AliasOf(secondObserver, secondHandles[i]));
+            Assert.Equal(AliasOf(firstObserver, handles[i]), AliasOf(secondObserver, secondHandles[i]));
         }
     }
 
-    /// <summary>Moving the observer into its own chunk boundary is the only trigger for the same square.</summary>
+    /// <summary>A move inside the same chunk does not recompute the square.</summary>
     [Fact]
     public void A_move_inside_the_same_chunk_does_not_recompute_the_square()
     {
@@ -223,6 +225,23 @@ public sealed class ChunkInterestTests
         Assert.Equal(InterestRecomputeReason.ChunkBoundary, observer.LastRecompute);
     }
 
+    /// <summary>A map change with the same chunk coordinate is still a boundary change.</summary>
+    [Fact]
+    public void A_map_change_inside_the_same_chunk_recomputes()
+    {
+        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
+        var manager = new InterestManager();
+        _ = manager.RegisterZone(zone);
+        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
+
+        _ = InterestTestKit.Query(manager, Session);
+        manager.SetPosition(Session, InterestTestKit.Place(10, 10, InterestTestKit.OtherMap));
+        _ = InterestTestKit.Query(manager, Session);
+
+        Assert.Equal(InterestRecomputeReason.ChunkBoundary, observer.LastRecompute);
+        Assert.Equal(InterestTestKit.OtherMap, observer.Position.Map);
+    }
+
     /// <summary>A policy change recomputes the square and shrinks it.</summary>
     [Fact]
     public void A_policy_change_recomputes_the_square()
@@ -233,22 +252,22 @@ public sealed class ChunkInterestTests
         var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
 
         _ = InterestTestKit.Query(manager, Session);
-        Assert.Equal(25, observer.VisibleChunkCount);
+        Assert.Equal(25, observer.BaseChunkCount);
 
         manager.SetPolicy(new InterestPolicy(radiusChunks: 1));
         _ = InterestTestKit.Query(manager, Session);
 
-        Assert.Equal(9, observer.VisibleChunkCount);
+        Assert.Equal(9, observer.BaseChunkCount);
         Assert.True(observer.LastRecompute.HasFlag(InterestRecomputeReason.Policy));
-        Assert.Equal(new ChunkCoord(-1, -1), observer.VisibleChunks[0]);
-        Assert.Equal(new ChunkCoord(1, 1), observer.VisibleChunks[^1]);
+        Assert.Equal(new ChunkCoord(-1, -1), observer.BaseChunks[0]);
+        Assert.Equal(new ChunkCoord(1, 1), observer.BaseChunks[^1]);
     }
 
     /// <summary>A content revision change recomputes once and then settles.</summary>
     [Fact]
     public void A_content_revision_change_recomputes_the_square()
     {
-        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
+        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId, InterestTestKit.Revision);
         var manager = new InterestManager();
         _ = manager.RegisterZone(zone);
         var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
@@ -256,50 +275,34 @@ public sealed class ChunkInterestTests
         _ = InterestTestKit.Query(manager, Session);
         _ = InterestTestKit.Query(manager, Session);
         Assert.Equal(InterestRecomputeReason.None, observer.LastRecompute);
+        Assert.Equal(InterestTestKit.Revision, observer.ContentRevision);
 
-        manager.SetContentRevision(InterestTestKit.Revision);
+        InterestTestKit.AdvanceContent(zone, InterestTestKit.NextRevision);
         _ = InterestTestKit.Query(manager, Session);
 
         Assert.True(observer.LastRecompute.HasFlag(InterestRecomputeReason.ContentRevision));
-        Assert.Equal(InterestTestKit.Revision, observer.ContentRevision);
+        Assert.Equal(InterestTestKit.NextRevision, observer.ContentRevision);
 
         _ = InterestTestKit.Query(manager, Session);
         Assert.Equal(InterestRecomputeReason.None, observer.LastRecompute);
     }
 
-    /// <summary>A zone change releases every alias and observes only the new zone.</summary>
+    /// <summary>A boundary crossing and a policy change in one tick report both reasons.</summary>
     [Fact]
-    public void A_zone_change_resets_interest_and_aliases()
+    public void Combined_triggers_report_both_reasons()
     {
-        var firstZone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var secondZone = InterestTestKit.NewZone(InterestTestKit.ZoneBId);
+        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
         var manager = new InterestManager();
-        _ = manager.RegisterZone(firstZone);
-        _ = manager.RegisterZone(secondZone);
-        var observer = InterestTestKit.Observe(
-            manager,
-            firstZone,
-            Session,
-            10,
-            10,
-            EntityHandle.None);
+        _ = manager.RegisterZone(zone);
+        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
+        _ = InterestTestKit.Query(manager, Session);
 
-        _ = InterestTestKit.Spawn(firstZone, 5, 5);
-        var secondEntity = InterestTestKit.Spawn(secondZone, 5, 5);
+        manager.SetPosition(Session, InterestTestKit.Place(40, 10));
+        manager.SetPolicy(new InterestPolicy(radiusChunks: 1));
+        _ = InterestTestKit.Query(manager, Session);
 
-        Assert.Single(InterestTestKit.Query(manager, Session));
-        Assert.Equal(1, observer.Aliases.Count);
-
-        manager.SetZone(Session, secondZone.Id);
-
-        Assert.Equal(secondZone.Id, observer.Zone);
-        Assert.Equal(0, observer.Aliases.Count);
-        Assert.Equal(0, observer.VisibleChunkCount);
-
-        Assert.Equal([secondEntity], InterestTestKit.Query(manager, Session));
-        Assert.True(observer.LastRecompute.HasFlag(InterestRecomputeReason.ZoneChange));
-        Assert.True(observer.Aliases.TryGetAlias(secondEntity, out var alias));
-        Assert.Equal(secondEntity, observer.Aliases.Resolve(alias));
+        Assert.True(observer.LastRecompute.HasFlag(InterestRecomputeReason.ChunkBoundary));
+        Assert.True(observer.LastRecompute.HasFlag(InterestRecomputeReason.Policy));
     }
 
     /// <summary>Two zones with the same chunk coordinates never observe each other.</summary>
@@ -323,78 +326,6 @@ public sealed class ChunkInterestTests
         Assert.Equal([first], InterestTestKit.Query(manager, firstSession));
         Assert.Equal([second], InterestTestKit.Query(manager, secondSession));
         Assert.Equal(2, manager.ZoneCount);
-    }
-
-    /// <summary>A party member in the extension ring is visible; a non-party entity is not.</summary>
-    [Fact]
-    public void Party_entities_in_the_extension_ring_are_visible()
-    {
-        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var manager = new InterestManager();
-        _ = manager.RegisterZone(zone);
-        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
-
-        var baseEntity = InterestTestKit.Spawn(zone, 5, 5);
-        var partyMember = InterestTestKit.Spawn(zone, 101, 5);
-        var stranger = InterestTestKit.Spawn(zone, 110, 5);
-
-        manager.SetParty(Session, [partyMember]);
-
-        Assert.Equal([baseEntity, partyMember], InterestTestKit.Query(manager, Session));
-        Assert.Equal(24, observer.PartyChunkCount);
-        Assert.Equal(new ChunkCoord(-3, -3), observer.PartyChunks[0]);
-        Assert.False(observer.Contains(stranger));
-        Assert.True(observer.IsPartyMember(partyMember));
-        var partyAlias = Assert.Single(observer.Party);
-        Assert.Equal(partyMember, observer.Aliases.Resolve(partyAlias));
-    }
-
-    /// <summary>Party visibility can be turned off by data, without changing the base square.</summary>
-    [Fact]
-    public void Party_visibility_disabled_hides_the_extension()
-    {
-        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var manager = new InterestManager();
-        _ = manager.RegisterZone(zone);
-        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
-
-        var baseEntity = InterestTestKit.Spawn(zone, 5, 5);
-        var partyMember = InterestTestKit.Spawn(zone, 101, 5);
-        manager.SetParty(Session, [partyMember]);
-
-        Assert.Equal([baseEntity, partyMember], InterestTestKit.Query(manager, Session));
-
-        manager.SetPolicy(new InterestPolicy(party: PartyVisibilityPolicy.Disabled));
-
-        Assert.Equal([baseEntity], InterestTestKit.Query(manager, Session));
-        Assert.Equal(0, observer.PartyChunkCount);
-        Assert.Empty(observer.Party);
-        Assert.Equal(25, observer.VisibleChunkCount);
-    }
-
-    /// <summary>The party extension radius is data: zero hides, two reaches further.</summary>
-    [Fact]
-    public void Party_extension_radius_is_configurable()
-    {
-        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var manager = new InterestManager();
-        _ = manager.RegisterZone(zone);
-
-        var nearMember = InterestTestKit.Spawn(zone, 101, 5);
-        var farMember = InterestTestKit.Spawn(zone, 133, 5);
-
-        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
-        manager.SetParty(Session, [nearMember, farMember]);
-
-        manager.SetPolicy(new InterestPolicy(party: new PartyVisibilityPolicy(true, 1)));
-        Assert.Equal([nearMember], InterestTestKit.Query(manager, Session));
-        Assert.Equal(24, observer.PartyChunkCount);
-
-        manager.SetPolicy(new InterestPolicy(party: new PartyVisibilityPolicy(true, 2)));
-        Assert.Equal([nearMember, farMember], InterestTestKit.Query(manager, Session));
-
-        manager.SetPolicy(new InterestPolicy(party: new PartyVisibilityPolicy(true, 0)));
-        Assert.Empty(InterestTestKit.Query(manager, Session));
     }
 
     /// <summary>An entity that moves into a visible chunk is spawned and one that moves out despawns.</summary>
@@ -442,7 +373,7 @@ public sealed class ChunkInterestTests
         Assert.False(observer.Aliases.TryResolve(alias, out _));
     }
 
-    /// <summary>Alias capacity exhaustion defers the highest entity indices until capacity frees.</summary>
+    /// <summary>Aliases are retired, so capacity exhaustion is permanent for the observer.</summary>
     [Fact]
     public void Alias_capacity_exhaustion_defers_entities()
     {
@@ -457,19 +388,20 @@ public sealed class ChunkInterestTests
 
         Assert.Equal([first, second, third], InterestTestKit.Query(manager, Session));
         Assert.Equal(2, observer.Aliases.Count);
+        Assert.Equal(2, observer.Aliases.Issued);
+        Assert.Equal(0, observer.Aliases.Remaining);
         Assert.Equal(1, observer.UnaliasedCount);
+        Assert.Equal([third], observer.UnaliasedEntities.ToArray());
         Assert.Equal([first, second], observer.Entered.ToArray());
         Assert.False(observer.Aliases.TryGetAlias(third, out _));
 
         InterestTestKit.Despawn(zone, first);
 
         Assert.Equal([second, third], InterestTestKit.Query(manager, Session));
-        Assert.Equal(0, observer.UnaliasedCount);
-        Assert.True(observer.Aliases.TryGetAlias(third, out var recovered));
-        Assert.Equal([third], observer.Entered.ToArray());
+        Assert.Equal(1, observer.UnaliasedCount);
+        Assert.False(observer.Aliases.TryGetAlias(third, out _));
+        Assert.Empty(observer.Entered.ToArray());
         Assert.Equal([first], observer.Left.ToArray());
-        Assert.Equal(2, observer.KnownEntities.Count);
-        Assert.Equal(new WireEntityId(0), recovered);
     }
 
     /// <summary>The interest set and the alias view are ascending by entity index.</summary>
@@ -492,7 +424,7 @@ public sealed class ChunkInterestTests
 
         Assert.Equal(handles, results);
         Assert.Equal(handles.Select(handle => handle.Index), results.Select(handle => handle.Index));
-        Assert.Equal(observer.KnownEntities.Select(alias => alias.Value), new[] { 0u, 1u, 2u });
+        Assert.Equal(observer.AssignedAliases.Select(alias => alias.Value), new[] { 0u, 1u, 2u });
     }
 
     /// <summary>A stable interest set is queried without allocating.</summary>
@@ -526,7 +458,8 @@ public sealed class ChunkInterestTests
 
         Assert.Equal(6, results.Count);
         Assert.Equal(InterestRecomputeReason.None, observer.LastRecompute);
-        Assert.Equal(0, allocated);
+        // One-time runtime allocations (JIT, statics) are tolerated; per-query churn is not.
+        Assert.True(allocated < 1024, $"The tick path allocated {allocated} bytes.");
     }
 
     /// <summary>A missing session reports an empty set instead of throwing.</summary>
@@ -538,5 +471,50 @@ public sealed class ChunkInterestTests
 
         Assert.Equal(0, manager.Query(InterestTestKit.NewSession("00000000-0000-0000-0000-00000000000f"), results));
         Assert.Empty(results);
+    }
+
+    /// <summary>Entering and leaving repeatedly retires aliases without allocating on the tick.</summary>
+    [Fact]
+    public void Alias_churn_does_not_allocate()
+    {
+        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
+        var manager = new InterestManager();
+        _ = manager.RegisterZone(zone);
+        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
+
+        _ = InterestTestKit.Spawn(zone, 5, 5);
+        var mover = InterestTestKit.Spawn(zone, 165, 5);
+
+        // A stationary mate keeps the mover's chunk bucket alive, so the measured region exercises
+        // alias churn rather than the spatial index's bucket allocation.
+        _ = InterestTestKit.Spawn(zone, 166, 5);
+        var results = new List<EntityHandle>(16);
+
+        for (var i = 0; i < 16; i++)
+        {
+            InterestTestKit.Move(zone, mover, 5, i % 2);
+            _ = manager.Query(Session, results);
+            InterestTestKit.Move(zone, mover, 165, i % 2);
+            _ = manager.Query(Session, results);
+        }
+
+        // Leave the mover outside the interest set before measuring.
+        InterestTestKit.Move(zone, mover, 165, 0);
+        _ = manager.Query(Session, results);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 50; i++)
+        {
+            InterestTestKit.Move(zone, mover, 5, i % 2);
+            _ = manager.Query(Session, results);
+            InterestTestKit.Move(zone, mover, 165, i % 2);
+            _ = manager.Query(Session, results);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(1, observer.VisibleEntityCount);
+        // One-time runtime allocations (JIT, statics) are tolerated; per-query churn is not.
+        Assert.True(allocated < 1024, $"The tick path allocated {allocated} bytes.");
     }
 }

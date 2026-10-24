@@ -50,10 +50,14 @@ public interface ISessionDrainSteps
     /// </remarks>
     ValueTask EnqueueCharacterSnapshotAsync(SessionDrainContext context, CancellationToken cancellationToken = default);
 
-    /// <summary>Releases the session aliases, chunks, and world reservations.</summary>
+    /// <summary>Releases the session facts, including the visitor's zone and acknowledgements.</summary>
     /// <param name="context">The drain facts.</param>
     /// <param name="cancellationToken">Cancels the step.</param>
     /// <returns>A task that completes when reservations are released.</returns>
+    /// <remarks>
+    /// The tick-side chunks and aliases are owned by the interest manager, not this state; the
+    /// composition that drains the session also unregisters the observer, which retires them.
+    /// </remarks>
     ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default);
 
     /// <summary>Removes the character from its party.</summary>

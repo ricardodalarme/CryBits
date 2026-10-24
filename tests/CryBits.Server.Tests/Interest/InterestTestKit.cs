@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Contracts.Components;
@@ -32,11 +33,21 @@ internal static class InterestTestKit
         new(Guid.Parse("44444444-4444-4444-4444-444444444444"));
 
     /// <summary>Creates a zone with the authoritative Position component registered.</summary>
-    internal static ZoneState NewZone(Guid zoneId)
+    internal static ZoneState NewZone(Guid zoneId, ContentRevision? revision = null)
     {
-        var zone = new ZoneState(new ZoneId(zoneId), ContentSnapshot.Empty);
+        var content = revision is { } value
+            ? ContentSnapshot.Empty.WithRevision(value)
+            : ContentSnapshot.Empty;
+        var zone = new ZoneState(new ZoneId(zoneId), content);
         zone.World.Components.Register<Position>(ComponentId.Position);
         return zone;
+    }
+
+    /// <summary>Advances the zone's pinned content revision.</summary>
+    internal static void AdvanceContent(ZoneState zone, ContentRevision revision)
+    {
+        zone.BeginTick(new Tick(zone.Tick.Value + 1), ContentSnapshot.Empty.WithRevision(revision));
+        zone.AbortTick();
     }
 
     /// <summary>Builds an authoritative placement on a tile.</summary>
@@ -85,11 +96,14 @@ internal static class InterestTestKit
         writer.Value = newPosition;
     }
 
+    /// <summary>Returns the durable key of an entity.</summary>
+    internal static EntityKey KeyOf(ZoneState zone, EntityHandle handle) => zone.World.Entities.Key(handle);
+
     /// <summary>Creates a session identity.</summary>
     internal static SessionId NewSession(string value = "00000000-0000-0000-0000-000000000001") =>
         new(Guid.Parse(value));
 
-    /// <summary>Registers a zone and an observer at a tile.</summary>
+    /// <summary>Registers an observer at a tile.</summary>
     internal static ObserverInterest Observe(
         InterestManager manager,
         ZoneState zone,
@@ -97,7 +111,7 @@ internal static class InterestTestKit
         int x,
         int y,
         EntityHandle localPlayer,
-        int? aliasCapacity = null) =>
+        int aliasCapacity = InterestManager.DefaultAliasCapacity) =>
         manager.RegisterObserver(session, zone.Id, localPlayer, Place(x, y), aliasCapacity);
 
     /// <summary>Returns the handles reported by a query.</summary>

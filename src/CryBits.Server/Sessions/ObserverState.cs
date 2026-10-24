@@ -1,17 +1,26 @@
-using System.Collections.Immutable;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Protocol.Snapshots;
 
 namespace CryBits.Server.Sessions;
 
 /// <summary>
-/// What one session observes of the world and what it has acknowledged.
+/// The session actor's own facts: the zone it observes and what the client acknowledged.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The observer state belongs to the session actor. It is never shared with the simulation, and no
-/// transport callback writes it: the actor updates it while processing its own inbox at a tick boundary.
+/// transport callback writes it: the actor updates it while processing its own inbox at a tick
+/// boundary.
+/// </para>
+/// <para>
+/// This type deliberately does <b>not</b> own the visible chunk set or the wire aliases. Those are
+/// tick-thread state owned by <c>ObserverInterest</c>, because only the tick knows the spatial index
+/// and the content revision it is simulating. The two meet at exactly one handoff per tick,
+/// <c>InterestManager.SyncFrom</c>, which copies the zone and the acknowledgement watermarks one way,
+/// from this type into the tick state.
+/// </para>
+/// <para>
+/// A zone change clears the acknowledgement watermarks: the new zone shares no aliases or baselines
+/// with the old one, so the next snapshot must be a keyframe.
 /// </para>
 /// <para>
 /// Round-trip and jitter are application-level estimates derived from acknowledgement sequences, not
@@ -21,18 +30,11 @@ namespace CryBits.Server.Sessions;
 /// </remarks>
 public sealed class ObserverState
 {
-    private readonly HashSet<ChunkCoord> _visibleChunks = [];
     private uint _lastAckedSnapshot;
     private uint _lastAckedInput;
 
     /// <summary>The zone the session is in, or <see cref="ZoneId.Empty"/> before entry.</summary>
     public ZoneId Zone { get; private set; } = ZoneId.Empty;
-
-    /// <summary>The chunks currently visible to the session.</summary>
-    public IReadOnlyCollection<ChunkCoord> VisibleChunks => _visibleChunks;
-
-    /// <summary>The alias table of the session's replica.</summary>
-    public SnapshotAliasTable Aliases { get; } = new();
 
     /// <summary>The last snapshot sequence the client acknowledged, or zero when none.</summary>
     public uint LastAckedSnapshot => _lastAckedSnapshot;
@@ -55,6 +57,11 @@ public sealed class ObserverState
     /// <summary>Sets the zone the session observes.</summary>
     /// <param name="zone">The zone identity; must not be empty.</param>
     /// <exception cref="ArgumentException"><paramref name="zone"/> is empty.</exception>
+    /// <remarks>
+    /// Entering a different zone clears the acknowledgement watermarks. The aliases and chunks of the
+    /// previous zone are owned by the tick state and are released by the zone-change handoff, so the
+    /// client must receive a keyframe before the next delta.
+    /// </remarks>
     public void EnterZone(ZoneId zone)
     {
         if (zone.IsEmpty)
@@ -62,18 +69,13 @@ public sealed class ObserverState
             throw new ArgumentException("A zone identity must not be empty.", nameof(zone));
         }
 
-        Zone = zone;
-    }
+        if (Zone != zone)
+        {
+            _lastAckedSnapshot = 0;
+            _lastAckedInput = 0;
+        }
 
-    /// <summary>Replaces the visible chunk set.</summary>
-    /// <param name="chunks">The chunks to observe.</param>
-    /// <returns>The number of chunks now visible.</returns>
-    public int SetVisibleChunks(IEnumerable<ChunkCoord> chunks)
-    {
-        ArgumentNullException.ThrowIfNull(chunks);
-        _visibleChunks.Clear();
-        _visibleChunks.UnionWith(chunks);
-        return _visibleChunks.Count;
+        Zone = zone;
     }
 
     /// <summary>Records an acknowledged snapshot sequence.</summary>
@@ -131,11 +133,13 @@ public sealed class ObserverState
         }
     }
 
-    /// <summary>Releases every alias and chunk reservation for the session.</summary>
+    /// <summary>Releases every session fact for the session.</summary>
+    /// <remarks>
+    /// The tick-side chunks and aliases are not reachable from here; the composition that drains the
+    /// session also unregisters the <c>ObserverInterest</c>, which releases them.
+    /// </remarks>
     public void Release()
     {
-        Aliases.Clear();
-        _visibleChunks.Clear();
         _lastAckedSnapshot = 0;
         _lastAckedInput = 0;
         RoundTripMilliseconds = 0;
@@ -143,8 +147,4 @@ public sealed class ObserverState
         BytesPerSecond = 0;
         Zone = ZoneId.Empty;
     }
-
-    /// <summary>Returns an immutable copy of the visible chunks for diagnostics.</summary>
-    /// <returns>The visible chunks.</returns>
-    public ImmutableArray<ChunkCoord> SnapshotVisibleChunks() => [.. _visibleChunks];
 }

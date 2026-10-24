@@ -7,31 +7,12 @@ using CryBits.Server.Interest;
 namespace CryBits.Server.Tests.Interest;
 
 /// <summary>
-/// Verifies observer acknowledgements, bandwidth budget, alias visibility, and distance reporting.
+/// Verifies the bandwidth budget, visible local player and party aliases, distance reporting, and the
+/// unknown-alias protocol error.
 /// </summary>
 public sealed class ObserverInterestTests
 {
     private static readonly SessionId Session = InterestTestKit.NewSession();
-
-    /// <summary>Acknowledgements only advance the baseline.</summary>
-    [Fact]
-    public void Acknowledgements_only_advance()
-    {
-        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var manager = new InterestManager();
-        _ = manager.RegisterZone(zone);
-        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
-
-        Assert.True(observer.AcknowledgeSnapshot(5));
-        Assert.False(observer.AcknowledgeSnapshot(4));
-        Assert.False(observer.AcknowledgeSnapshot(5));
-        Assert.Equal(5u, observer.LastAckedSnapshot);
-        Assert.True(observer.HasAckedSnapshot);
-
-        Assert.True(observer.AcknowledgeInput(3));
-        Assert.False(observer.AcknowledgeInput(2));
-        Assert.Equal(3u, observer.LastAckedInput);
-    }
 
     /// <summary>The budget is the policy budget, reduced for a slow client.</summary>
     [Fact]
@@ -52,12 +33,6 @@ public sealed class ObserverInterestTests
 
         Assert.True(observer.IsSlowClient);
         Assert.Equal(200, observer.EffectiveBudgetBytes);
-
-        observer.RecordBandwidth(4096);
-        Assert.Equal(4096, observer.BytesPerSecond);
-
-        observer.RecordBandwidth(-1);
-        Assert.Equal(4096, observer.BytesPerSecond);
     }
 
     /// <summary>The local player and party members expose aliases once they are visible.</summary>
@@ -71,7 +46,7 @@ public sealed class ObserverInterestTests
         var localPlayer = InterestTestKit.Spawn(zone, 5, 5);
         var partyMember = InterestTestKit.Spawn(zone, 101, 5);
         var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, localPlayer);
-        manager.SetParty(Session, [partyMember]);
+        manager.SetParty(Session, [InterestTestKit.KeyOf(zone, partyMember)]);
 
         _ = InterestTestKit.Query(manager, Session);
 
@@ -79,8 +54,8 @@ public sealed class ObserverInterestTests
         Assert.Equal(localAlias, observer.LocalPlayer);
         Assert.True(observer.Aliases.TryGetAlias(partyMember, out var partyAlias));
         Assert.Equal([partyAlias], observer.Party);
-        Assert.Contains(partyAlias, observer.KnownEntities);
-        Assert.Equal(2, observer.KnownEntities.Count);
+        Assert.Contains(partyAlias, observer.AssignedAliases);
+        Assert.Equal(2, observer.AssignedAliases.Count);
     }
 
     /// <summary>An invisible local player reports the explicit none alias.</summary>
@@ -131,24 +106,5 @@ public sealed class ObserverInterestTests
 
         var exception = Assert.Throws<UnknownAliasException>(() => observer.Aliases.Resolve(new WireEntityId(1)));
         Assert.Equal(SnapshotErrorCode.UnknownAlias, exception.ErrorCode);
-    }
-
-    /// <summary>Unregistering an observer releases every alias it held.</summary>
-    [Fact]
-    public void Unregistering_releases_aliases()
-    {
-        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        var manager = new InterestManager();
-        _ = manager.RegisterZone(zone);
-        var observer = InterestTestKit.Observe(manager, zone, Session, 10, 10, EntityHandle.None);
-        _ = InterestTestKit.Spawn(zone, 5, 5);
-        _ = InterestTestKit.Query(manager, Session);
-
-        Assert.Equal(1, observer.Aliases.Count);
-        Assert.True(manager.UnregisterObserver(Session));
-
-        Assert.Equal(0, observer.Aliases.Count);
-        Assert.Equal(0, manager.ObserverCount);
-        Assert.False(manager.UnregisterObserver(Session));
     }
 }

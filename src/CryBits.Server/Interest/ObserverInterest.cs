@@ -3,29 +3,41 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Snapshots;
+using CryBits.Server.Sessions;
 using CryBits.Simulation.Contracts.Components;
 
 namespace CryBits.Server.Interest;
 
 /// <summary>
-/// Everything one observer sees and everything it has acknowledged.
+/// Everything one observer sees, the aliases it holds, and the diff the next snapshot must carry.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The observer is the per-session half of interest management. It owns the zone it observes, its
-/// cached chunk square, the party extension ring, its alias table, the acknowledgements a baseline
-/// needs, and the bandwidth budget. The entity set is recomputed by <see cref="InterestManager"/>
-/// on the tick thread only.
+/// This type is the <b>single owner</b> of the tick thread's interest state: the zone being observed,
+/// the visible chunk geometry, the visible entity set, and the wire aliases. The session actor's
+/// <c>ObserverState</c> owns only session facts (zone, acknowledgement watermarks, round-trip and
+/// bandwidth). The two meet at exactly one point per tick,
+/// <see cref="InterestManager.SyncFrom(SessionId, ObserverState, in Position)"/>, which is a
+/// one-way handoff: the actor's zone and watermarks are copied into this instance, never the reverse.
+/// No API here lets a caller set an acknowledgement independently of that handoff.
 /// </para>
 /// <para>
-/// <see cref="Entered"/> and <see cref="Left"/> are the spawn and despawn sets the next snapshot
-/// must carry. They are spans over buffers reused by the next query, so the replication step must
-/// consume them before querying again.
+/// The visible set is the base chunk square <see cref="BaseChunks"/> <b>union</b> the party members
+/// that resolve inside <see cref="PartyChunks"/> (the extension ring). Every entity in that union is
+/// reported by <see cref="InterestManager.Query"/>; <see cref="IsVisible"/> is the authoritative
+/// membership test. Party membership is keyed by <see cref="EntityKey"/> and resolved inside the
+/// observer's current zone, so a member of another zone can never widen visibility or lend its handle
+/// to a local entity.
 /// </para>
 /// <para>
-/// The instance is not thread-safe. It is mutated only by the tick thread that owns the observer;
-/// the session actor reports acknowledgements and slow-client state through
-/// <see cref="InterestManager"/> or directly on the tick hand-off.
+/// <see cref="Entered"/> and <see cref="Left"/> are a <b>one-shot diff</b> of the last query: the next
+/// query clears them. They describe transitions, not pending work. Pending work is
+/// <see cref="PendingSpawns"/>: an entity stays there until the replication step reports that it
+/// encoded the spawn with <see cref="MarkSpawned"/>, so a deferred spawn is never re-reported as
+/// entered. W7-F owns the pending spawn and despawn queues built on top of this.
+/// </para>
+/// <para>
+/// The instance is not thread-safe. It is mutated only by the tick thread that owns the observer.
 /// </para>
 /// </remarks>
 public sealed class ObserverInterest : ISnapshotObserver
@@ -35,17 +47,19 @@ public sealed class ObserverInterest : ISnapshotObserver
     private readonly List<EntityHandle> _entered = [];
     private readonly List<EntityHandle> _left = [];
     private readonly List<EntityHandle> _unaliased = [];
-    private readonly List<EntityHandle> _party = [];
+    private readonly List<EntityHandle> _pendingSpawns = [];
+    private readonly List<EntityKey> _partyKeys = [];
+    private readonly List<EntityHandle> _partyHandles = [];
     private readonly List<WireEntityId> _partyAliases = [];
-    private ChunkCoord[] _visibleChunks;
+    private ChunkCoord[] _baseChunks;
     private ChunkCoord[] _partyChunks;
-    private int _visibleChunkCount;
+    private int _baseChunkCount;
     private int _partyChunkCount;
     private InterestRecomputeReason _pending = InterestRecomputeReason.Initial;
     private ZoneInterest? _zone;
     private ContentRevision _contentRevision;
-    private uint _lastAckedSnapshot;
-    private uint _lastAckedInput;
+    private uint _ackedSnapshot;
+    private uint _ackedInput;
 
     /// <summary>Creates the interest state of one observer.</summary>
     /// <param name="session">The session the observer belongs to.</param>
@@ -53,7 +67,7 @@ public sealed class ObserverInterest : ISnapshotObserver
     /// <param name="localPlayer">The observer's own entity handle.</param>
     /// <param name="position">The observer's authoritative placement.</param>
     /// <param name="policy">The visibility policy.</param>
-    /// <param name="aliasCapacity">The maximum number of live aliases.</param>
+    /// <param name="aliasCapacity">The lifetime alias budget.</param>
     internal ObserverInterest(
         SessionId session,
         ZoneInterest zone,
@@ -71,15 +85,16 @@ public sealed class ObserverInterest : ISnapshotObserver
         CenterChunk = ChunkCoord.FromTile(position.Tile);
         Zone = zone.Zone;
         _zone = zone;
+        _contentRevision = zone.ContentRevision;
         Aliases = new ObserverAliasTable(aliasCapacity);
-        _visibleChunks = new ChunkCoord[policy.VisibleChunkCount];
+        _baseChunks = new ChunkCoord[policy.VisibleChunkCount];
         _partyChunks = new ChunkCoord[policy.PartyRingCount];
     }
 
     /// <summary>The session the observer belongs to.</summary>
     public SessionId Session { get; }
 
-    /// <summary>The zone the observer currently observes, or <see cref="ZoneId.Empty"/> when none.</summary>
+    /// <summary>The zone the observer currently observes, or <see cref="ZoneId.Empty"/> when detached.</summary>
     public ZoneId Zone { get; private set; }
 
     /// <summary>The observer's authoritative placement.</summary>
@@ -100,13 +115,18 @@ public sealed class ObserverInterest : ISnapshotObserver
     /// <summary>The observer's own entity handle.</summary>
     public EntityHandle LocalPlayerHandle { get; private set; }
 
-    /// <summary>The base chunk square, ascending on Y then X.</summary>
-    public ReadOnlySpan<ChunkCoord> VisibleChunks => _visibleChunks.AsSpan(0, _visibleChunkCount);
+    /// <summary>The base chunk square around the observer, ascending on Y then X.</summary>
+    public ReadOnlySpan<ChunkCoord> BaseChunks => _baseChunks.AsSpan(0, _baseChunkCount);
 
     /// <summary>The number of chunks in the base square.</summary>
-    public int VisibleChunkCount => _visibleChunkCount;
+    public int BaseChunkCount => _baseChunkCount;
 
     /// <summary>The party extension ring, ascending on Y then X; empty when party visibility is off.</summary>
+    /// <remarks>
+    /// The ring is the geometry party members may occupy beyond <see cref="BaseChunks"/>. It is not
+    /// scanned: each party member is resolved by key and its own chunk is tested against the ring, so
+    /// the entity set is always the base square union the members actually inside the ring.
+    /// </remarks>
     public ReadOnlySpan<ChunkCoord> PartyChunks => _partyChunks.AsSpan(0, _partyChunkCount);
 
     /// <summary>The number of chunks in the party extension ring.</summary>
@@ -115,26 +135,58 @@ public sealed class ObserverInterest : ISnapshotObserver
     /// <summary>The number of entities in the current interest set.</summary>
     public int VisibleEntityCount => _current.Count;
 
-    /// <summary>Entities that entered the interest set in the last query, ascending by entity index.</summary>
+    /// <summary>
+    /// Entities that entered the interest set in the last query, ascending by entity index.
+    /// </summary>
+    /// <remarks>
+    /// One-shot: the next query clears the diff. This is a transition report, not a pending queue; use
+    /// <see cref="PendingSpawns"/> for spawns the replication step still has to encode.
+    /// </remarks>
     public ReadOnlySpan<EntityHandle> Entered => CollectionsMarshal.AsSpan(_entered);
 
     /// <summary>Entities that left the interest set in the last query, ascending by entity index.</summary>
+    /// <remarks>One-shot: the next query clears the diff. W7-F owns the pending despawn queue.</remarks>
     public ReadOnlySpan<EntityHandle> Left => CollectionsMarshal.AsSpan(_left);
 
-    /// <summary>Visible entities that have no alias because the table is full.</summary>
+    /// <summary>Visible entities whose spawn has not been reported yet, ascending by entity index.</summary>
+    /// <remarks>
+    /// An entity enters this list when it becomes visible with an alias and leaves it when
+    /// <see cref="MarkSpawned"/> confirms the spawn was encoded, or when the entity leaves interest.
+    /// A deferred spawn therefore stays pending instead of being reported as entered again.
+    /// </remarks>
+    public ReadOnlySpan<EntityHandle> PendingSpawns => CollectionsMarshal.AsSpan(_pendingSpawns);
+
+    /// <summary>Visible entities with no alias because the lifetime alias budget is spent.</summary>
+    /// <remarks>
+    /// Aliases are never reused, so an entity here can never be aliased later in the session. The
+    /// replication step must meter this set; it is not encoded.
+    /// </remarks>
+    public ReadOnlySpan<EntityHandle> UnaliasedEntities => CollectionsMarshal.AsSpan(_unaliased);
+
+    /// <summary>The number of visible entities with no alias.</summary>
     public int UnaliasedCount => _unaliased.Count;
 
     /// <summary>The reason the chunk set was recomputed by the last query, or <see cref="InterestRecomputeReason.None"/>.</summary>
     public InterestRecomputeReason LastRecompute { get; private set; } = InterestRecomputeReason.Initial;
 
-    /// <summary>The last snapshot sequence the client acknowledged, or zero when none.</summary>
-    public uint LastAckedSnapshot => _lastAckedSnapshot;
+    /// <summary>The last snapshot sequence the session acknowledged, or zero when none.</summary>
+    /// <remarks>This is a mirror. The session actor's observer state is the authority.</remarks>
+    public uint LastAckedSnapshot => _ackedSnapshot;
 
-    /// <summary>The last input sequence the client acknowledged, or zero when none.</summary>
-    public uint LastAckedInput => _lastAckedInput;
+    /// <summary>The last input sequence the session acknowledged, or zero when none.</summary>
+    /// <remarks>This is a mirror. The session actor's observer state is the authority.</remarks>
+    public uint LastAckedInput => _ackedInput;
 
-    /// <summary>Returns whether the client acknowledged a snapshot.</summary>
-    public bool HasAckedSnapshot => _lastAckedSnapshot != 0;
+    /// <summary>Returns whether the session acknowledged a snapshot.</summary>
+    public bool HasAckedSnapshot => _ackedSnapshot != 0;
+
+    /// <summary>Whether the next snapshot must be a keyframe.</summary>
+    /// <remarks>
+    /// Set by a zone change (or detach), because the new zone shares no aliases with the old one.
+    /// The replication step clears it with <see cref="ClearKeyframeRequirement"/> once it sends the
+    /// keyframe.
+    /// </remarks>
+    public bool RequiresKeyframe { get; private set; }
 
     /// <summary>The snapshot bandwidth budget of this observer.</summary>
     public SnapshotBandwidthPolicy Budget => Policy.Budget;
@@ -146,76 +198,75 @@ public sealed class ObserverInterest : ISnapshotObserver
     /// <summary>Whether the observer is on the reduced snapshot budget.</summary>
     public bool IsSlowClient { get; private set; }
 
-    /// <summary>The last measured inbound bandwidth in bytes per second, or zero when unknown.</summary>
-    public long BytesPerSecond { get; private set; }
-
     /// <summary>The alias of the observer's own player, or <see cref="WireEntityId.None"/> when not visible.</summary>
     public WireEntityId LocalPlayer =>
         Aliases.TryGetAlias(LocalPlayerHandle, out var alias) ? alias : WireEntityId.None;
 
-    /// <summary>The aliases of the party members that are currently visible, ascending.</summary>
+    /// <summary>The aliases of the visible party members, ascending.</summary>
     public IReadOnlyCollection<WireEntityId> Party => _partyAliases;
 
-    /// <summary>The aliases the observer currently knows about, ascending.</summary>
-    public IReadOnlyCollection<WireEntityId> KnownEntities => Aliases.LiveAliases;
+    /// <summary>The aliases assigned to visible entities, ascending.</summary>
+    /// <remarks>
+    /// "Assigned" is not "known by the client": an alias is assigned here when the entity becomes
+    /// visible, and the client only learns it from the spawn record the replication step encodes.
+    /// </remarks>
+    public IReadOnlyCollection<WireEntityId> AssignedAliases => Aliases.LiveAliases;
 
-    /// <summary>Records an acknowledged snapshot sequence.</summary>
-    /// <param name="sequence">The acknowledged sequence.</param>
-    /// <returns><see langword="true"/> when the acknowledgement advanced the baseline.</returns>
-    public bool AcknowledgeSnapshot(uint sequence)
-    {
-        if (sequence == 0 || sequence <= _lastAckedSnapshot)
-        {
-            return false;
-        }
-
-        _lastAckedSnapshot = sequence;
-        return true;
-    }
-
-    /// <summary>Records an acknowledged input sequence.</summary>
-    /// <param name="sequence">The acknowledged sequence.</param>
-    /// <returns><see langword="true"/> when the acknowledgement advanced the baseline.</returns>
-    public bool AcknowledgeInput(uint sequence)
-    {
-        if (sequence == 0 || sequence <= _lastAckedInput)
-        {
-            return false;
-        }
-
-        _lastAckedInput = sequence;
-        return true;
-    }
+    /// <summary>The aliases the bandwidth planner reads. Equal to <see cref="AssignedAliases"/>.</summary>
+    IReadOnlyCollection<WireEntityId> ISnapshotObserver.KnownEntities => Aliases.LiveAliases;
 
     /// <summary>Records whether the observer is on the reduced snapshot budget.</summary>
     /// <param name="slowClient">Whether the client is slow.</param>
     public void SetSlowClient(bool slowClient) => IsSlowClient = slowClient;
 
-    /// <summary>Records the measured inbound bandwidth.</summary>
-    /// <param name="bytesPerSecond">The sample; negative values are ignored.</param>
-    public void RecordBandwidth(long bytesPerSecond)
+    /// <summary>Reports that the replication step encoded the spawn of an entity.</summary>
+    /// <param name="handle">The entity handle that was spawned on the client.</param>
+    /// <returns><see langword="true"/> when the spawn was pending.</returns>
+    public bool MarkSpawned(EntityHandle handle)
     {
-        if (bytesPerSecond >= 0)
+        var index = _pendingSpawns.BinarySearch(handle);
+        if (index < 0)
         {
-            BytesPerSecond = bytesPerSecond;
+            return false;
         }
+
+        _pendingSpawns.RemoveAt(index);
+        return true;
     }
+
+    /// <summary>Clears the one-shot entered and left diff.</summary>
+    /// <remarks>
+    /// The diff is also cleared by the next query. Call this when the replication step encodes both
+    /// sets before the tick advances so the intent is explicit.
+    /// </remarks>
+    public void ClearDiff()
+    {
+        _entered.Clear();
+        _left.Clear();
+    }
+
+    /// <summary>Clears the keyframe requirement after the keyframe was sent.</summary>
+    public void ClearKeyframeRequirement() => RequiresKeyframe = false;
 
     /// <summary>Returns whether an entity is in the current interest set.</summary>
     /// <param name="handle">The entity handle.</param>
     /// <returns><see langword="true"/> when the entity is visible.</returns>
-    public bool Contains(EntityHandle handle) => _current.BinarySearch(handle) >= 0;
+    /// <remarks>
+    /// The visible set is the base chunk square union the party members inside the extension ring.
+    /// This is the authoritative membership test; chunk coordinates alone are not.
+    /// </remarks>
+    public bool IsVisible(EntityHandle handle) => _current.BinarySearch(handle) >= 0;
 
     /// <summary>Returns whether a handle belongs to the observer's party.</summary>
     /// <param name="handle">The entity handle.</param>
-    /// <returns><see langword="true"/> when the handle was reported as a party member.</returns>
-    public bool IsPartyMember(EntityHandle handle) => _party.BinarySearch(handle) >= 0;
+    /// <returns><see langword="true"/> when the handle was resolved from a party key in this zone.</returns>
+    public bool IsPartyMember(EntityHandle handle) => _partyHandles.BinarySearch(handle) >= 0;
 
     /// <summary>Returns the chunk distance between the observer and an alias's entity.</summary>
     /// <param name="id">The session-scoped alias.</param>
     /// <returns>
     /// The Chebyshev chunk distance, zero for the observer's own chunk, or <see cref="int.MaxValue"/>
-    /// when the alias or its position is unknown.
+    /// when the alias is unknown, the entity is dead or positionless, or it is on another map.
     /// </returns>
     public int DistanceChunks(WireEntityId id)
     {
@@ -224,20 +275,23 @@ public sealed class ObserverInterest : ISnapshotObserver
             return int.MaxValue;
         }
 
-        return _zone.TryGetChunk(handle, out var chunk)
-            ? InterestChunks.Distance(CenterChunk, chunk)
-            : int.MaxValue;
+        if (!_zone.TryGetPosition(handle, out var position) || position.Map != Position.Map)
+        {
+            return int.MaxValue;
+        }
+
+        return InterestChunks.Distance(CenterChunk, ChunkCoord.FromTile(position.Tile));
     }
 
     /// <summary>Replaces the observer's placement.</summary>
     /// <param name="position">The new authoritative placement.</param>
     internal void SetPosition(in Position position)
     {
-        var previous = ChunkCoord.FromTile(Position.Tile);
+        var previousChunk = ChunkCoord.FromTile(Position.Tile);
         var changedMap = Position.Map != position.Map;
         Position = position;
 
-        if (changedMap || ChunkCoord.FromTile(position.Tile) != previous)
+        if (changedMap || ChunkCoord.FromTile(position.Tile) != previousChunk)
         {
             _pending |= InterestRecomputeReason.ChunkBoundary;
         }
@@ -247,8 +301,9 @@ public sealed class ObserverInterest : ISnapshotObserver
     /// <param name="handle">The new handle.</param>
     internal void SetLocalPlayer(EntityHandle handle) => LocalPlayerHandle = handle;
 
-    /// <summary>Replaces the visibility policy.</summary>
+    /// <summary>Replaces the visibility policy without a partial update on failure.</summary>
     /// <param name="policy">The new policy.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="policy"/> is <see langword="null"/>.</exception>
     internal void SetPolicy(InterestPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
@@ -258,30 +313,31 @@ public sealed class ObserverInterest : ISnapshotObserver
             return;
         }
 
+        // Size the buffers before mutating anything, so a failed allocation leaves the observer on its
+        // previous, consistent policy.
+        var baseChunks = _baseChunks.Length < policy.VisibleChunkCount
+            ? new ChunkCoord[policy.VisibleChunkCount]
+            : _baseChunks;
+        var partyChunks = _partyChunks.Length < policy.PartyRingCount
+            ? new ChunkCoord[policy.PartyRingCount]
+            : _partyChunks;
+
+        _baseChunks = baseChunks;
+        _partyChunks = partyChunks;
         Policy = policy;
-        if (_visibleChunks.Length < policy.VisibleChunkCount)
-        {
-            _visibleChunks = new ChunkCoord[policy.VisibleChunkCount];
-        }
-
-        if (_partyChunks.Length < policy.PartyRingCount)
-        {
-            _partyChunks = new ChunkCoord[policy.PartyRingCount];
-        }
-
         _pending |= InterestRecomputeReason.Policy;
     }
 
-    /// <summary>Replaces the party membership.</summary>
-    /// <param name="party">The party member handles; duplicates are ignored.</param>
-    internal void SetParty(ReadOnlySpan<EntityHandle> party)
+    /// <summary>Replaces the party membership keys.</summary>
+    /// <param name="partyKeys">The party member entity keys; duplicates are ignored.</param>
+    internal void SetParty(ReadOnlySpan<EntityKey> partyKeys)
     {
-        var normalized = party.ToArray();
+        var normalized = partyKeys.ToArray();
         Array.Sort(normalized);
         var unique = 0;
         for (var i = 0; i < normalized.Length; i++)
         {
-            if (normalized[i].IsNone)
+            if (normalized[i].IsEmpty)
             {
                 continue;
             }
@@ -292,12 +348,12 @@ public sealed class ObserverInterest : ISnapshotObserver
             }
         }
 
-        if (unique == _party.Count)
+        if (unique == _partyKeys.Count)
         {
             var same = true;
             for (var i = 0; i < unique; i++)
             {
-                if (_party[i] != normalized[i])
+                if (_partyKeys[i] != normalized[i])
                 {
                     same = false;
                     break;
@@ -310,64 +366,119 @@ public sealed class ObserverInterest : ISnapshotObserver
             }
         }
 
-        _party.Clear();
+        _partyKeys.Clear();
         for (var i = 0; i < unique; i++)
         {
-            _party.Add(normalized[i]);
+            _partyKeys.Add(normalized[i]);
         }
 
         _pending |= InterestRecomputeReason.Party;
     }
 
-    /// <summary>Replaces the content revision the interest was computed against.</summary>
-    /// <param name="revision">The revision pinned for the tick.</param>
-    internal void SetContentRevision(ContentRevision revision)
+    /// <summary>Mirrors the session actor's acknowledgement watermarks.</summary>
+    /// <param name="snapshot">The acknowledged snapshot sequence.</param>
+    /// <param name="input">The acknowledged input sequence.</param>
+    internal void SyncBaseline(uint snapshot, uint input)
     {
-        if (_contentRevision == revision)
+        if (snapshot > _ackedSnapshot)
         {
-            return;
+            _ackedSnapshot = snapshot;
         }
 
-        _contentRevision = revision;
-        _pending |= InterestRecomputeReason.ContentRevision;
+        if (input > _ackedInput)
+        {
+            _ackedInput = input;
+        }
     }
 
-    /// <summary>Releases every alias and chunk before the observer joins another zone.</summary>
+    /// <summary>Releases the observer for a zone change and marks the next snapshot as a keyframe.</summary>
     /// <param name="zone">The zone engine the observer moves to.</param>
+    /// <param name="position">The placement in the new zone.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
-    internal void Reset(ZoneInterest zone)
+    /// <remarks>
+    /// The placement is taken here, not read from the previous zone, so a caller cannot accidentally
+    /// query the new zone from a stale position. Aliases are cleared without recycling their values,
+    /// the baseline is reset, and the slow-client flag is dropped: none of them can cross a zone.
+    /// Party keys stay because party membership is world-scoped, but their handles are re-resolved in
+    /// the new zone by the next query.
+    /// </remarks>
+    internal void Reset(ZoneInterest zone, in Position position)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
         _zone = zone;
         Zone = zone.Zone;
+        Position = position;
+        CenterChunk = ChunkCoord.FromTile(position.Tile);
+        _contentRevision = zone.ContentRevision;
+
         Aliases.Clear();
         _current.Clear();
         _next.Clear();
         _entered.Clear();
         _left.Clear();
         _unaliased.Clear();
-        _party.Clear();
+        _pendingSpawns.Clear();
+        _partyHandles.Clear();
         _partyAliases.Clear();
-        _visibleChunkCount = 0;
+        _baseChunkCount = 0;
         _partyChunkCount = 0;
-        _pending |= InterestRecomputeReason.ZoneChange;
+        _ackedSnapshot = 0;
+        _ackedInput = 0;
+        IsSlowClient = false;
+        RequiresKeyframe = true;
+        _pending = InterestRecomputeReason.ZoneChange
+            | (_partyKeys.Count > 0 ? InterestRecomputeReason.Party : InterestRecomputeReason.None);
     }
 
-    /// <summary>Recomputes the chunk set when a trigger fired, and records why.</summary>
+    /// <summary>Releases every fact of the observer when the session ends.</summary>
+    internal void Detach()
+    {
+        _zone = null;
+        Zone = ZoneId.Empty;
+        Aliases.Clear();
+        _current.Clear();
+        _next.Clear();
+        _entered.Clear();
+        _left.Clear();
+        _unaliased.Clear();
+        _pendingSpawns.Clear();
+        _partyKeys.Clear();
+        _partyHandles.Clear();
+        _partyAliases.Clear();
+        _baseChunkCount = 0;
+        _partyChunkCount = 0;
+        _ackedSnapshot = 0;
+        _ackedInput = 0;
+        IsSlowClient = false;
+        RequiresKeyframe = true;
+        _pending = InterestRecomputeReason.None;
+    }
+
+    /// <summary>Recomputes the chunk geometry when a trigger fired, and records why.</summary>
     /// <param name="zone">The engine of the observer's current zone.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
     internal void RecomputeChunks(ZoneInterest zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
         _zone = zone;
-        if (_pending == InterestRecomputeReason.None)
+        var revision = zone.ContentRevision;
+        var revisionChanged = revision != _contentRevision;
+
+        if (!revisionChanged && _pending == InterestRecomputeReason.None)
         {
             LastRecompute = InterestRecomputeReason.None;
             return;
         }
 
-        _visibleChunkCount = zone.ComputeVisibleChunks(Position, Policy.RadiusChunks, _visibleChunks);
+        if (revisionChanged)
+        {
+            _contentRevision = revision;
+            _pending |= InterestRecomputeReason.ContentRevision;
+        }
+
+        _baseChunkCount = zone.ComputeVisibleChunks(Position, Policy.RadiusChunks, _baseChunks);
         _partyChunkCount = Policy.PartyExtensionChunks == 0
             ? 0
             : zone.ComputePartyChunks(
@@ -380,31 +491,74 @@ public sealed class ObserverInterest : ISnapshotObserver
         _pending = InterestRecomputeReason.None;
     }
 
+    /// <summary>Resolves the party keys to handles of the current zone inside the extension ring.</summary>
+    /// <param name="zone">The engine of the observer's current zone.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// The ring is not scanned. Each key is resolved inside this zone, its map must match the
+    /// observer's, and its own chunk must be within the extended radius. A key that belongs to another
+    /// zone resolves to nothing, so a foreign member can neither widen the interest set nor lend its
+    /// handle to a local entity.
+    /// </remarks>
+    internal void ResolveParty(ZoneInterest zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        _partyHandles.Clear();
+        if (_partyKeys.Count == 0)
+        {
+            return;
+        }
+
+        var extendedRadius = Policy.ExtendedRadiusChunks;
+        for (var i = 0; i < _partyKeys.Count; i++)
+        {
+            if (!zone.TryResolveHandle(_partyKeys[i], out var handle)
+                || !zone.TryGetPosition(handle, out var position)
+                || position.Map != Position.Map)
+            {
+                continue;
+            }
+
+            if (InterestChunks.Distance(CenterChunk, ChunkCoord.FromTile(position.Tile)) > extendedRadius)
+            {
+                continue;
+            }
+
+            _partyHandles.Add(handle);
+        }
+
+        _partyHandles.Sort();
+    }
+
     /// <summary>The buffer the manager fills with the next interest set, ascending.</summary>
     internal List<EntityHandle> NextEntities => _next;
 
     /// <summary>The current interest set, ascending.</summary>
     internal List<EntityHandle> CurrentEntities => _current;
 
+    /// <summary>The resolved party handles of the current query, ascending.</summary>
+    internal List<EntityHandle> PartyHandles => _partyHandles;
+
     /// <summary>
     /// Diffs the freshly queried set against the previous one, releases departed aliases, assigns
-    /// deterministic aliases to new entities, and swaps the sets.
+    /// fresh aliases to new entities, and swaps the sets.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Both sets are sorted ascending by entity index, so the diff needs no hashing. Departed
-    /// aliases are released before new ones are assigned, which lets a departing alias be reused in
-    /// the same tick without ever handing out a still-live alias.
+    /// Both sets are sorted ascending by entity index, so the diff needs no hashing. Departed aliases
+    /// are released and retired; new entities always receive the next fresh alias, never a retired
+    /// one.
     /// </para>
     /// <para>
-    /// An entity that stays visible but was unaliased because the table was full becomes
-    /// <see cref="Entered"/> when capacity frees up: from the client's perspective it is a new
-    /// spawn.
+    /// An entity that stays visible but is unaliased because the budget is spent is reported through
+    /// <see cref="UnaliasedEntities"/> and never as entered, because no spawn can be encoded for it.
     /// </para>
     /// </remarks>
     internal void CommitView()
     {
         _next.Sort();
+        CompactDuplicates(_next);
 
         _entered.Clear();
         _left.Clear();
@@ -420,7 +574,9 @@ public sealed class ObserverInterest : ISnapshotObserver
 
         for (var i = 0; i < _left.Count; i++)
         {
-            Aliases.Release(_left[i]);
+            var handle = _left[i];
+            _ = Aliases.Release(handle);
+            RemoveSorted(_pendingSpawns, handle);
         }
 
         for (var i = 0; i < _next.Count; i++)
@@ -438,15 +594,16 @@ public sealed class ObserverInterest : ISnapshotObserver
 
             _ = Aliases.TryAssign(handle, key, out _);
         }
+
         for (var i = 0; i < _next.Count; i++)
         {
             var handle = _next[i];
             var aliased = Aliases.TryGetAlias(handle, out _);
             var wasVisible = ContainsSorted(_current, handle);
-            var wasUnaliased = ContainsSorted(_unaliased, handle);
-            if (aliased && (!wasVisible || wasUnaliased))
+            if (aliased && !wasVisible)
             {
                 _entered.Add(handle);
+                InsertSorted(_pendingSpawns, handle);
             }
         }
 
@@ -468,9 +625,9 @@ public sealed class ObserverInterest : ISnapshotObserver
     private void RefreshPartyAliases()
     {
         _partyAliases.Clear();
-        for (var i = 0; i < _party.Count; i++)
+        for (var i = 0; i < _partyHandles.Count; i++)
         {
-            if (Aliases.TryGetAlias(_party[i], out var alias))
+            if (Aliases.TryGetAlias(_partyHandles[i], out var alias))
             {
                 _partyAliases.Add(alias);
             }
@@ -479,7 +636,50 @@ public sealed class ObserverInterest : ISnapshotObserver
         _partyAliases.Sort();
     }
 
+    /// <summary>Removes adjacent duplicates from a sorted handle list.</summary>
+    private static void CompactDuplicates(List<EntityHandle> handles)
+    {
+        if (handles.Count < 2)
+        {
+            return;
+        }
+
+        var write = 1;
+        for (var read = 1; read < handles.Count; read++)
+        {
+            if (handles[read] != handles[write - 1])
+            {
+                handles[write++] = handles[read];
+            }
+        }
+
+        if (write < handles.Count)
+        {
+            handles.RemoveRange(write, handles.Count - write);
+        }
+    }
+
     /// <summary>Returns whether a sorted list contains a handle.</summary>
     private static bool ContainsSorted(List<EntityHandle> handles, EntityHandle handle) =>
         handles.BinarySearch(handle) >= 0;
+
+    /// <summary>Inserts a handle into a sorted list when it is absent.</summary>
+    private static void InsertSorted(List<EntityHandle> handles, EntityHandle handle)
+    {
+        var index = handles.BinarySearch(handle);
+        if (index < 0)
+        {
+            handles.Insert(~index, handle);
+        }
+    }
+
+    /// <summary>Removes a handle from a sorted list when it is present.</summary>
+    private static void RemoveSorted(List<EntityHandle> handles, EntityHandle handle)
+    {
+        var index = handles.BinarySearch(handle);
+        if (index >= 0)
+        {
+            handles.RemoveAt(index);
+        }
+    }
 }

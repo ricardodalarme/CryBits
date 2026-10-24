@@ -5,16 +5,16 @@ using CryBits.Server.Interest;
 namespace CryBits.Server.Tests.Interest;
 
 /// <summary>
-/// Verifies deterministic alias assignment, release, live-collision rejection, capacity exhaustion,
-/// and the unknown-alias protocol error.
+/// Verifies monotonic alias issuance, retirement without reuse, live-collision rejection, the
+/// lifetime capacity budget, and the unknown-alias protocol error.
 /// </summary>
 public sealed class ObserverAliasTableTests
 {
     private static EntityKey Key(byte value) => new(new Guid((uint)(0x1000 + value), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
-    /// <summary>An empty table assigns the lowest free ids in ascending entity order.</summary>
+    /// <summary>An empty table issues ascending ids from zero.</summary>
     [Fact]
-    public void Assignment_uses_the_lowest_free_alias()
+    public void Assignment_issues_fresh_ascending_aliases()
     {
         var table = new ObserverAliasTable(4);
 
@@ -26,7 +26,8 @@ public sealed class ObserverAliasTableTests
         Assert.Equal(new WireEntityId(1), second);
         Assert.Equal(new WireEntityId(2), third);
         Assert.Equal(3, table.Count);
-        Assert.Equal(1, table.Free);
+        Assert.Equal(3, table.Issued);
+        Assert.Equal(1, table.Remaining);
         Assert.Equal([first, second, third], table.LiveAliases);
     }
 
@@ -43,12 +44,13 @@ public sealed class ObserverAliasTableTests
 
         Assert.Equal(first, second);
         Assert.Equal(1, table.Count);
-        Assert.Equal(3, table.Free);
+        Assert.Equal(1, table.Issued);
+        Assert.Equal(3, table.Remaining);
     }
 
-    /// <summary>A released alias returns to the free list and is the next one handed out.</summary>
+    /// <summary>A released alias is retired forever; the next entity receives a fresh value.</summary>
     [Fact]
-    public void A_released_alias_is_reused_before_a_fresh_one()
+    public void A_released_alias_is_never_reassigned()
     {
         var table = new ObserverAliasTable(4);
         var first = table.Assign(new EntityHandle(0, 1), Key(0));
@@ -56,13 +58,18 @@ public sealed class ObserverAliasTableTests
         _ = table.Assign(new EntityHandle(2, 1), Key(2));
 
         Assert.True(table.Release(new EntityHandle(1, 1)));
+        Assert.False(table.TryResolve(second, out _));
+        Assert.Equal(2, table.Count);
+        Assert.Equal(3, table.Issued);
+        Assert.Equal(1, table.Remaining);
 
         var replacement = table.Assign(new EntityHandle(5, 1), Key(5));
-        var fresh = table.Assign(new EntityHandle(6, 1), Key(6));
 
-        Assert.Equal(second, replacement);
-        Assert.Equal(new WireEntityId(3), fresh);
+        Assert.NotEqual(second, replacement);
         Assert.NotEqual(first, replacement);
+        Assert.Equal(new WireEntityId(3), replacement);
+        Assert.Equal(4, table.Issued);
+        Assert.Equal(0, table.Remaining);
     }
 
     /// <summary>A bound alias is never handed to a second live entity.</summary>
@@ -105,15 +112,15 @@ public sealed class ObserverAliasTableTests
         Assert.Equal(1, table.Count);
     }
 
-    /// <summary>A full table reports exhaustion instead of reusing a live alias.</summary>
+    /// <summary>The lifetime budget is not replenished by releasing bindings.</summary>
     [Fact]
-    public void Capacity_exhaustion_is_reported()
+    public void Capacity_exhaustion_is_permanent()
     {
         var table = new ObserverAliasTable(2);
         _ = table.Assign(new EntityHandle(0, 1), Key(0));
         _ = table.Assign(new EntityHandle(1, 1), Key(1));
 
-        Assert.Equal(0, table.Free);
+        Assert.Equal(0, table.Remaining);
         Assert.False(table.TryAssign(new EntityHandle(2, 1), Key(2), out _));
 
         var exception = Assert.Throws<AliasCapacityExceededException>(
@@ -121,8 +128,8 @@ public sealed class ObserverAliasTableTests
         Assert.Equal(2, exception.Capacity);
 
         Assert.True(table.Release(new EntityHandle(1, 1)));
-        Assert.True(table.TryAssign(new EntityHandle(2, 1), Key(2), out var alias));
-        Assert.Equal(new WireEntityId(1), alias);
+        Assert.Equal(0, table.Remaining);
+        Assert.False(table.TryAssign(new EntityHandle(2, 1), Key(2), out _));
     }
 
     /// <summary>An unknown alias is a protocol error carrying the structured code.</summary>
@@ -150,9 +157,9 @@ public sealed class ObserverAliasTableTests
         Assert.False(table.Release(new WireEntityId(1)));
     }
 
-    /// <summary>Clear drops every binding and restarts assignment from the lowest alias.</summary>
+    /// <summary>Clear drops every binding without recycling an issued alias.</summary>
     [Fact]
-    public void Clear_drops_every_binding()
+    public void Clear_drops_every_binding_without_recycling()
     {
         var table = new ObserverAliasTable(4);
         _ = table.Assign(new EntityHandle(0, 1), Key(0));
@@ -162,7 +169,8 @@ public sealed class ObserverAliasTableTests
 
         Assert.Equal(0, table.Count);
         Assert.Empty(table.LiveAliases);
-        Assert.Equal(new WireEntityId(0), table.Assign(new EntityHandle(9, 2), Key(9)));
+        Assert.Equal(2, table.Issued);
+        Assert.Equal(new WireEntityId(2), table.Assign(new EntityHandle(9, 2), Key(9)));
     }
 
     /// <summary>A binding exposes both identities.</summary>

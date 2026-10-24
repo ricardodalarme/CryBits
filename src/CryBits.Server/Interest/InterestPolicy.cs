@@ -7,10 +7,10 @@ namespace CryBits.Server.Interest;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A party member is visible outside the observer's own chunk radius while its chunk is at most
-/// <see cref="ExtensionChunks"/> chunks beyond that radius. The rule is data: the manager never
-/// hardcodes a party radius, and <see cref="Disabled"/> turns the extension off without changing
-/// the base area of interest.
+/// A party member is visible outside the observer's own chunk square while its chunk is at most
+/// <see cref="ExtensionChunks"/> chunks beyond that square. The rule is data: the manager never
+/// hardcodes a party radius, and <see cref="Disabled"/> turns the extension off without changing the
+/// base square.
 /// </para>
 /// <para>
 /// The extension is normalized to zero when <see cref="Enabled"/> is <see langword="false"/>, so a
@@ -19,16 +19,21 @@ namespace CryBits.Server.Interest;
 /// </remarks>
 public sealed record PartyVisibilityPolicy
 {
+    /// <summary>The largest party extension, in chunks.</summary>
+    public const int MaxExtensionChunks = 64;
+
     /// <summary>Creates a party visibility rule.</summary>
-    /// <param name="enabled">Whether party members may be visible beyond the base chunk radius.</param>
+    /// <param name="enabled">Whether party members may be visible beyond the base chunk square.</param>
     /// <param name="extensionChunks">
-    /// Extra chunks beyond the base radius, measured as a Chebyshev distance. Negative values are
-    /// rejected.
+    /// Extra chunks beyond the base radius, measured as a Chebyshev distance. Negative values and
+    /// values above <see cref="MaxExtensionChunks"/> are rejected.
     /// </param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="extensionChunks"/> is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="extensionChunks"/> is out of range.</exception>
     public PartyVisibilityPolicy(bool enabled, int extensionChunks = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(extensionChunks);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(extensionChunks, MaxExtensionChunks);
+
         Enabled = enabled;
         ExtensionChunks = enabled ? extensionChunks : 0;
     }
@@ -36,10 +41,10 @@ public sealed record PartyVisibilityPolicy
     /// <summary>A policy that never widens interest for party members.</summary>
     public static PartyVisibilityPolicy Disabled { get; } = new(false);
 
-    /// <summary>The default policy: party members visible one chunk beyond the base radius.</summary>
+    /// <summary>The default policy: party members visible one chunk beyond the base square.</summary>
     public static PartyVisibilityPolicy Default { get; } = new(true, 1);
 
-    /// <summary>Whether party members may be visible beyond the base chunk radius.</summary>
+    /// <summary>Whether party members may be visible beyond the base chunk square.</summary>
     public bool Enabled { get; }
 
     /// <summary>The extra chunks beyond the base radius; zero when the policy is disabled.</summary>
@@ -51,9 +56,18 @@ public sealed record PartyVisibilityPolicy
 /// </summary>
 /// <remarks>
 /// <para>
-/// The default area of interest is two chunks in every direction, a five by five chunk square. The
-/// policy is immutable value data: two policies with the same values compare equal, so a changed
+/// The default area of interest is two chunks in every direction: a five by five chunk square. The
+/// default party rule is enabled with a one-chunk extension, so the default visible set is the base
+/// square plus party members in the ring from two to three chunks away.
+/// </para>
+/// <para>
+/// The policy is immutable value data: two policies with the same values compare equal, so a changed
 /// policy is detected without a revision counter. Chunk math only uses integer coordinates.
+/// </para>
+/// <para>
+/// The alias capacity is deliberately not part of the policy. It is fixed when an observer is
+/// registered and never resized, because resizing would silently change which aliases a client is
+/// expected to hold; a policy change must not do that.
 /// </para>
 /// <para>
 /// The bandwidth budget is the snapshot budget a healthy or slow observer may spend. It is a soft
@@ -65,8 +79,8 @@ public sealed record InterestPolicy
     /// <summary>The default chunk radius: two chunks, a five by five area.</summary>
     public const int DefaultRadiusChunks = 2;
 
-    /// <summary>The default number of aliases an observer may hold.</summary>
-    public const int DefaultAliasCapacity = 4096;
+    /// <summary>The largest chunk radius a policy may declare.</summary>
+    public const int MaxRadiusChunks = 64;
 
     /// <summary>The default snapshot budget of a healthy observer, in bytes.</summary>
     public const int DefaultMaxSnapshotBytes = 24 * 1024;
@@ -74,7 +88,7 @@ public sealed record InterestPolicy
     /// <summary>The default snapshot budget of a slow observer, in bytes.</summary>
     public const int DefaultSlowClientBytes = 8 * 1024;
 
-    /// <summary>The default policy: radius two, party extension one, default budget.</summary>
+    /// <summary>The default policy: radius two, default party rule, default budget.</summary>
     public static InterestPolicy Default { get; } = new();
 
     /// <summary>Creates an interest policy.</summary>
@@ -82,30 +96,48 @@ public sealed record InterestPolicy
     /// The Chebyshev radius of the area of interest, in chunks. Two yields a five by five square.
     /// </param>
     /// <param name="party">The party visibility rule; defaults to <see cref="PartyVisibilityPolicy.Default"/>.</param>
-    /// <param name="aliasCapacity">The number of aliases an observer registered with this policy may hold.</param>
     /// <param name="budget">
     /// The snapshot budget; defaults to <see cref="DefaultMaxSnapshotBytes"/> and
     /// <see cref="DefaultSlowClientBytes"/>.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="radiusChunks"/> is negative, <paramref name="aliasCapacity"/> is not positive,
-    /// or the chunk square overflows <see cref="int"/>.
+    /// <paramref name="radiusChunks"/> is negative or above <see cref="MaxRadiusChunks"/>, or a budget
+    /// value is negative.
     /// </exception>
     public InterestPolicy(
         int radiusChunks = DefaultRadiusChunks,
         PartyVisibilityPolicy? party = null,
-        int aliasCapacity = DefaultAliasCapacity,
         SnapshotBandwidthPolicy? budget = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(radiusChunks);
-        ArgumentOutOfRangeException.ThrowIfLessThan(aliasCapacity, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(radiusChunks, MaxRadiusChunks);
+
+        var snapshotBudget = budget
+            ?? new SnapshotBandwidthPolicy(DefaultMaxSnapshotBytes, DefaultSlowClientBytes);
+
+        if (snapshotBudget.MaxSnapshotBytes < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(budget),
+                snapshotBudget.MaxSnapshotBytes,
+                "The snapshot budget cannot be negative.");
+        }
+
+        if (snapshotBudget.SlowClientBytes < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(budget),
+                snapshotBudget.SlowClientBytes,
+                "The slow-client budget cannot be negative.");
+        }
 
         Party = party ?? PartyVisibilityPolicy.Default;
-        Budget = budget ?? new SnapshotBandwidthPolicy(DefaultMaxSnapshotBytes, DefaultSlowClientBytes);
         RadiusChunks = radiusChunks;
-        AliasCapacity = aliasCapacity;
+        Budget = snapshotBudget;
 
-        _ = checked(((radiusChunks * 2) + 1) * ((radiusChunks * 2) + 1));
+        // Fail here, not on the first query, when the declared square cannot be represented.
+        _ = VisibleChunkCount;
+        _ = ExtendedChunkCount;
     }
 
     /// <summary>The Chebyshev radius of the area of interest, in chunks.</summary>
@@ -113,9 +145,6 @@ public sealed record InterestPolicy
 
     /// <summary>The party visibility rule applied beyond <see cref="RadiusChunks"/>.</summary>
     public PartyVisibilityPolicy Party { get; }
-
-    /// <summary>The alias capacity an observer registered with this policy receives.</summary>
-    public int AliasCapacity { get; }
 
     /// <summary>The snapshot bandwidth budget carried for the replication layer.</summary>
     public SnapshotBandwidthPolicy Budget { get; }
