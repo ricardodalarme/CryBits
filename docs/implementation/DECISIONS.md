@@ -578,3 +578,38 @@ binds to this stream; it must not read protocol or simulation types.
   same-direction command while moving; the client queue currently rejects it
   locally. W8-C must align admission and add a duplicate-command test before
   W8-G/W8-H.
+
+## ADR-045 — Equipment modifiers feed every derived stat through one path
+
+**Status:** accepted · 2026-10-23
+
+Equipment attribute modifiers affect derived max vitals **and** effective
+combat strength/endurance. `DerivedVitals.TryRecompute` and the combat
+`StrengthOf`/`EnduranceOf` helpers must use the same derivation
+(class base + allocated stats + equipment). A level-up must read
+`EquipmentState` and call the equipment-aware overload; the class-only overload
+is removed so the omission cannot recur.
+
+## ADR-046 — Shop currency is a single catalog rule until the content field lands
+
+**Status:** accepted · 2026-10-23
+
+`ShopDefinition` has no `CurrencyId`. Until it does, exactly one
+`ItemKind.Currency` definition in the catalog is the medium of exchange; zero or
+several makes every buy/sell reject with `InvalidState`. This rule must be
+validated by the content compiler (W2-D follow-up); it cannot be left as an XML
+remark only.
+
+`ShopRules` is reserved and identity-valued: `ShopItem` already carries authored
+buy/sell prices, so applying the per-mille multipliers would double-scale them.
+Non-default `ShopRules` values are a content validation error until a package
+deliberately changes the pricing model.
+
+## ADR-047 — Timed potion effects are unsupported until the effect domain lands
+
+**Status:** accepted · 2026-10-23
+
+No persistent-effect component exists. `PotionEffect.DurationTicks > 0` would
+collapse to an instant application, which is a silent balance change. Content
+must author `DurationTicks = 0`; W2-D adds a validation error for non-zero
+durations, and the effect domain (W4-I/later) owns the replacement.
