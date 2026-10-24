@@ -19,6 +19,8 @@ using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Combat;
+using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
@@ -315,6 +317,8 @@ internal static class CoreSystemTestKit
     [
         SystemDescriptor.FromInstance(new MovementSystem()),
         SystemDescriptor.FromInstance(new CombatSystem()),
+        SystemDescriptor.FromInstance(new VitalsRegenSystem()),
+        SystemDescriptor.FromInstance(new LevelingSystem()),
     ];
 }
 
