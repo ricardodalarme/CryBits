@@ -527,3 +527,18 @@ ingress, LRU budget with the active revision pinned, staged atomic activation.
 The revision-change flow (manifest diff, fetch changed assets by hash, file
 store, flush on shutdown, offline store) is owned by W8-H with W2-I, not W8-A.
 W8-H must wire `ContentRevisionChanged` and pin both revisions during a switch.
+
+## ADR-040a — Intra-tick movement order is advance-then-start
+
+**Status:** accepted · 2026-10-23
+
+Within `Simulation`, `MovementSystem` first advances every in-flight step once,
+then applies the commands accepted for that tick. A command accepted in tick T
+therefore begins integrating in tick T+1 (tile traversal takes
+`ceil(tileUnits / speed) + 1` ticks for a fresh step).
+
+Client prediction and replay must mirror this order exactly — advance the
+in-flight step, then start at most one new command — or client and server
+positions diverge by one tick permanently. W8-A's `AdvanceTick` and
+`PredictionQueue.Reconcile` are bound by this ADR; W4-G's implementation is the
+reference.
