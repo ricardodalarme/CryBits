@@ -42,8 +42,8 @@
 | W2-C | `MERGED` | W2-A, W2-B | `b0859eba`; immutable content snapshot. |
 | W2-D | `MERGED` | W2-C | `b3db3fab`; validation rules after palette/animation/manifest hardening. |
 | W2-E | `MERGED` | W2-C | `065ab7f4`; deterministic content bundle. |
-| W2-F | `REVIEW` | W2-E, W2-D | 2655 tests; diagnostics/path/byte-identity remediation complete; focused re-review in flight. |
-| W2-G | `BLOCKED` | W2-F | Workspace. |
+| W2-F | `MERGED` | W2-E, W2-D | `cc5a0204`; compiler, assets, deterministic bundle, flag-safe chunks. |
+| W2-G | `IN_PROGRESS` | W2-F | `feat/w2-g-content-workspace`; workspace/diff/merge. |
 | W2-H | `BLOCKED` | W2-G | Store/service. |
 | W2-I | `BLOCKED` | W2-H | Client/CLI. |
 | W3-A | `MERGED` | W1-B, W2-A | `4235597a`; 16 component contracts + schema catalog. |
@@ -56,7 +56,7 @@
 | W4-C | `MERGED` | W4-B | Covered by the W4-A lane (`3c9ac485`); queries + change sets. |
 | W4-D | `MERGED` | W4-C | `44b4fd62`; zones/spatial/journal. |
 | W4-E | `MERGED` | W4-D | `2356595b`; system graph/scheduler + journal abort/watermark. |
-| W4-F | `REVIEW` | W4-E | 2623 tests; typed buffers + boundary; Oracle in flight. |
+| W4-F | `REVIEW` | W4-E | Oracle FAIL: rejection facts erased per apply; remediation in flight. |
 | W4-G | `BLOCKED` | W4-F | Movement/combat/vitals/progression. |
 | W4-H | `BLOCKED` | W4-G | Inventory/equipment/hotbar/shops. |
 | W4-I | `BLOCKED` | W4-G | AI/spawning/chat. |
@@ -69,13 +69,13 @@
 | W5-C2 | `MERGED` | W5-C | `828715aa`; terminal rejection, option validation, channel policy. |
 | W5-D | `MERGED` | W5-C, W3-B | `5eaf2d6f`; snapshot/delta/fragmentation/keyframe codecs. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
-| W5-F | `REVIEW` | W5-E, W5-C | Oracle FAIL on the snapshot channel; reliable-stream coalescing rework in flight (ADR-039). |
+| W5-F | `MERGED` | W5-E, W5-C | `0b62611f`; QUIC transport with coalesced reliable snapshots. |
 | W5-G | `BLOCKED` | W5-F | Protocol tests. |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
 | W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
 | W6-D | `MERGED` | W6-C | Covered by W6-B SQLite/Postgres tests; Docker gate before W7-H. |
-| W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host; W6-C merged, W2-H/W5-F pending. |
+| W7-A | `BLOCKED` | W2-H, W5-F, W6-C | Composition/host; W5-F/W6-C merged, W2-H pending. |
 | W7-B | `BLOCKED` | W7-A | Session actors. |
 | W7-C | `BLOCKED` | W7-B, W6-C | Auth/characters. |
 | W7-D | `BLOCKED` | W7-C | Tick/ingress. |

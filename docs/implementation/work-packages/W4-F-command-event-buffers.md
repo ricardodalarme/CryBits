@@ -179,3 +179,21 @@ API beyond what the seam requires.
 - The scheduler's boundary seam takes `SystemPhase` on entry and
   `(SystemPhase, in SystemContext)` on completion; `OnPhaseEntering` has no
   context, so the adapter must capture the world reference at construction.
+
+## Follow-ups from the W4-F review
+
+- Structural rejection facts must survive the whole tick: accumulate until an
+  explicit `Clear()`/boundary tick end. Per-`Apply` clearing loses the ingress
+  batch before the host can observe it.
+- `BuffersPhaseBoundary.Reset()` must define and pin what happens to `Commands`
+  (clear them, or document the host-owned retention).
+- Structural spawns that add `Position` must be reconciled with
+  `ZoneSpatialIndex` by the host or W4-G; `Validate` otherwise fails. Document
+  the obligation on `Apply`/the boundary.
+- Duplicate spawn keys are not detected by the world. Either reject in-batch
+  duplicates in the buffer or make ingress dedupe an explicit W4-G obligation.
+- Component removal resolves ids through `ComponentSchemaCatalog`; a new
+  component must be added to the remover table. Guard it with a catalog-driven
+  test so drift fails fast instead of surfacing as `UnsupportedComponent`.
+- The boundary must also verify the context's buffers belong to it, not just
+  the world.

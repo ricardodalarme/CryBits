@@ -34,8 +34,8 @@ public sealed class QuicTransportOptions
     public string? CertificatePassword { get; init; }
     public string? CertificateThumbprint { get; init; }
     public string Alpn { get; init; } = "crybits/1";
-    public bool EnableDatagrams { get; init; } = true;
-    public int MaxBidirectionalStreams { get; init; } = 8;
+    public bool EnableDatagrams { get; init; } = false; // true is rejected
+    public int MaxBidirectionalStreams { get; init; } = 8; // >= 3 required
     public int MaxUnidirectionalStreams { get; init; } = 8;
     public int IdleTimeoutSeconds { get; init; } = 30;
     public int HandshakeTimeoutSeconds { get; init; } = 10;
@@ -81,9 +81,9 @@ public sealed class QuicTransportOptions
   listener.
 - Map QUIC errors to `TransportErrorCode`/`TransportCloseReason`: timeout,
   connection reset, protocol error, backpressure, closed.
-- Metrics: bytes/message counts sent/received and stream counts. There is no
-  public MsQuic statistics API; RTT/jitter are not synthesized and remain 0.
-  Application-level ping/ack owns RTT (ADR-039).
+- Metrics: bytes and message counts sent/received. There is no public MsQuic
+  statistics API; RTT/jitter are not synthesized and remain 0, and no stream
+  count is exposed. Application-level ping/ack owns RTT (ADR-039).
 - Graceful shutdown stops accepting, drains sessions for a bounded time, then
   closes.
 
