@@ -70,7 +70,8 @@
 | W5-D | `MERGED` | W5-C, W3-B | `5eaf2d6f`; snapshot/delta/fragmentation/keyframe codecs. |
 | W5-E | `MERGED` | W1-B | `a1721843`; transport contracts and deterministic loopback. |
 | W5-F | `MERGED` | W5-E, W5-C | `0b62611f`; QUIC transport with coalesced reliable snapshots. |
-| W5-G | `BLOCKED` | W5-F | Protocol tests. |
+| W5-G | `READY` | W5-F | Protocol/transport integration tests. |
+| W5-H | `READY` | W5-C, W3-B | Gameplay command/event wire schema (ADR-054). |
 | W6-A | `MERGED` | W1-B, W2-A | `bb6b50b1`; durable models/repositories/outbox contracts. |
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
 | W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
@@ -78,7 +79,7 @@
 | W7-A | `MERGED` | W2-H, W5-F, W6-C | `35c55c11`; options, composition, sessions, auth, characters, host. |
 | W7-B | `MERGED` | W7-A | Delivered in the W7-A lane (session actors + command/frame seams). |
 | W7-C | `MERGED` | W7-B, W6-C | Delivered in the W7-A lane (Argon2id auth + characters). |
-| W7-D | `IN_PROGRESS` | W7-C | `feat/w7-d-tick-ingress`; fixed tick, ingress, persistence integration. |
+| W7-D | `REVIEW` | W7-C | 3687 tests; tick/ingress/persistence; Oracle in flight. |
 | W7-E | `BLOCKED` | W7-D, W4-D | Interest. |
 | W7-F | `BLOCKED` | W7-E, W5-D | Replication/keyframes; W5-D ready. |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
