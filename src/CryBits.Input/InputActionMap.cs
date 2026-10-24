@@ -1,0 +1,345 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text;
+
+namespace CryBits.Input;
+
+/// <summary>
+/// An immutable action map: which controls trigger which actions, and the analog deadzone.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Bindings are data, not code. A map is built by parsing the text a content or configuration file
+/// contains, or by composing it with <see cref="WithBinding"/>; there is no mutable global keyboard
+/// table and no rebinding side channel. A reload produces a new map and
+/// <see cref="InputState.SetMap"/> swaps it without losing the held state.
+/// </para>
+/// <para>
+/// The text format is line based. Blank lines and lines starting with <c>#</c> are ignored. A line is
+/// either <c>action = control, control, ...</c> or the special <c>deadzone = 0..1</c>. Names are
+/// case-insensitive; the action is an <see cref="InputAction"/> name, and a control is an
+/// <see cref="InputControl"/> name or one of the short aliases <c>Up</c>, <c>Down</c>, <c>Left</c>,
+/// <c>Right</c>, <c>Esc</c>, <c>Return</c>, <c>Ctrl</c>, <c>Mouse1</c>, <c>Mouse2</c>,
+/// <c>Mouse3</c>. An empty right side unbinds the action. When an action appears twice, the later line
+/// replaces the earlier one, so a layer can override a default without restating the whole file.
+/// </para>
+/// </remarks>
+public sealed class InputActionMap
+{
+    /// <summary>The default analog deadzone, 0.2.</summary>
+    public const float DefaultDeadzone = 0.2f;
+
+    private static readonly InputBinding[] NoBindings = [];
+
+    private readonly Dictionary<InputAction, InputBinding[]> _bindings;
+    private readonly InputAction[] _boundActions;
+
+    /// <summary>Creates an empty map.</summary>
+    /// <param name="deadzone">The analog deadzone in 0..1.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="deadzone"/> is outside 0..1.</exception>
+    public InputActionMap(float deadzone = DefaultDeadzone)
+        : this(new Dictionary<InputAction, InputBinding[]>(), deadzone)
+    {
+    }
+
+    private InputActionMap(Dictionary<InputAction, InputBinding[]> bindings, float deadzone)
+    {
+        if (!float.IsFinite(deadzone) || deadzone < 0f || deadzone > 1f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(deadzone), deadzone, "The deadzone must be in 0..1.");
+        }
+
+        _bindings = bindings;
+        Deadzone = deadzone;
+
+        var actions = new List<InputAction>(bindings.Count);
+        foreach (InputAction action in bindings.Keys)
+        {
+            actions.Add(action);
+        }
+
+        actions.Sort(static (left, right) => ((byte)left).CompareTo((byte)right));
+        _boundActions = [.. actions];
+        BoundActions = new ReadOnlyCollection<InputAction>(_boundActions);
+    }
+
+    /// <summary>A map with no bindings and the default deadzone.</summary>
+    public static InputActionMap Empty { get; } = new();
+
+    /// <summary>The default game bindings: WASD plus arrows and the standard gamepad.</summary>
+    public static InputActionMap Default { get; } = Parse(DefaultBindings);
+
+    /// <summary>The analog deadzone applied to stick directions and triggers, in 0..1.</summary>
+    public float Deadzone { get; }
+
+    /// <summary>The actions that have at least one binding, in enum order.</summary>
+    public IReadOnlyList<InputAction> BoundActions { get; }
+
+    /// <summary>The text of the default game bindings.</summary>
+    public static string DefaultBindings =>
+        """
+        # CryBits default bindings. Edit or replace this file to rebind.
+        deadzone = 0.2
+
+        MoveUp = W, Up, GamepadDpadUp, GamepadLeftStickUp
+        MoveDown = S, Down, GamepadDpadDown, GamepadLeftStickDown
+        MoveLeft = A, Left, GamepadDpadLeft, GamepadLeftStickLeft
+        MoveRight = D, Right, GamepadDpadRight, GamepadLeftStickRight
+        Run = Shift, GamepadShoulderRight
+        Attack = MouseLeft, GamepadX
+        Interact = Space, GamepadA
+        TargetNext = Tab, GamepadShoulderLeft
+        Inventory = I, GamepadY
+        Chat = Enter
+        Menu = Escape, GamepadStart
+        ToggleDebug = F3
+        Hotbar1 = Digit1
+        Hotbar2 = Digit2
+        Hotbar3 = Digit3
+        Hotbar4 = Digit4
+        Hotbar5 = Digit5
+        Hotbar6 = Digit6
+        Hotbar7 = Digit7
+        Hotbar8 = Digit8
+        Hotbar9 = Digit9
+        """;
+
+    /// <summary>Gets the controls bound to one action.</summary>
+    /// <param name="action">The action to query.</param>
+    /// <returns>The bindings in declaration order, or an empty span when the action is unbound.</returns>
+    public ReadOnlySpan<InputBinding> this[InputAction action] =>
+        _bindings.TryGetValue(action, out InputBinding[]? bindings) ? bindings : NoBindings;
+
+    /// <summary>Returns whether an action has at least one binding.</summary>
+    /// <param name="action">The action to query.</param>
+    public bool IsBound(InputAction action) => _bindings.ContainsKey(action);
+
+    /// <summary>Returns whether an action is active in a sample.</summary>
+    /// <param name="action">The action to resolve.</param>
+    /// <param name="sample">The sample to resolve it against.</param>
+    /// <returns><see langword="true"/> when any bound control is active.</returns>
+    public bool IsActive(InputAction action, in InputSample sample)
+    {
+        foreach (InputBinding binding in this[action])
+        {
+            if (sample.IsActive(binding.Control, Deadzone))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns a new map with one more binding for an action.</summary>
+    /// <param name="action">The action to bind; must not be <see cref="InputAction.None"/>.</param>
+    /// <param name="control">The control to add; must not be <see cref="InputControl.None"/>.</param>
+    /// <returns>A new map; this instance is unchanged.</returns>
+    /// <exception cref="ArgumentException">The action or control is <c>None</c>, or the binding exists.</exception>
+    public InputActionMap WithBinding(InputAction action, InputControl control)
+    {
+        if (action == InputAction.None)
+        {
+            throw new ArgumentException("A binding needs a real action.", nameof(action));
+        }
+
+        if (control == InputControl.None)
+        {
+            throw new ArgumentException("A binding needs a real control.", nameof(control));
+        }
+
+        var bindings = CopyBindings();
+        InputBinding[] existing = bindings.TryGetValue(action, out InputBinding[]? list) ? list : NoBindings;
+
+        var binding = new InputBinding(control);
+        if (Array.IndexOf(existing, binding) >= 0)
+        {
+            throw new ArgumentException("The action already binds this control.", nameof(control));
+        }
+
+        var next = new InputBinding[existing.Length + 1];
+        existing.CopyTo(next, 0);
+        next[^1] = binding;
+        bindings[action] = next;
+
+        return new InputActionMap(bindings, Deadzone);
+    }
+
+    /// <summary>Returns a new map without the bindings of one action.</summary>
+    /// <param name="action">The action to unbind.</param>
+    /// <returns>A new map; this instance is unchanged.</returns>
+    public InputActionMap WithoutBindings(InputAction action)
+    {
+        var bindings = CopyBindings();
+        bindings.Remove(action);
+        return new InputActionMap(bindings, Deadzone);
+    }
+
+    /// <summary>Returns a new map with a different analog deadzone.</summary>
+    /// <param name="deadzone">The deadzone in 0..1.</param>
+    /// <returns>A new map; this instance is unchanged.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="deadzone"/> is outside 0..1.</exception>
+    public InputActionMap WithDeadzone(float deadzone) => new(CopyBindings(), deadzone);
+
+    /// <summary>Formats the map as binding-file text.</summary>
+    /// <returns>Text that <see cref="Parse"/> reads back into an equal map.</returns>
+    public string ToText()
+    {
+        var text = new StringBuilder();
+        text.Append("deadzone = ")
+            .AppendLine(Deadzone.ToString("0.###", CultureInfo.InvariantCulture));
+
+        foreach (InputAction action in _boundActions)
+        {
+            text.Append(action.ToString()).Append(" = ");
+
+            InputBinding[] bindings = _bindings[action];
+            for (var i = 0; i < bindings.Length; i++)
+            {
+                if (i > 0)
+                {
+                    text.Append(", ");
+                }
+
+                text.Append(bindings[i].Control.ToBindingName());
+            }
+
+            text.AppendLine();
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>Parses binding-file text.</summary>
+    /// <param name="text">The text to parse.</param>
+    /// <returns>The parsed map.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException">A line is malformed or names an unknown action or control.</exception>
+    public static InputActionMap Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        if (!TryParse(text, out InputActionMap? map, out string? error))
+        {
+            throw new FormatException(error);
+        }
+
+        return map;
+    }
+
+    /// <summary>Attempts to parse binding-file text.</summary>
+    /// <param name="text">The text to parse.</param>
+    /// <param name="map">The parsed map, or <see langword="null"/> on failure.</param>
+    /// <param name="error">A line-numbered explanation on failure, otherwise <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the text parsed.</returns>
+    public static bool TryParse(
+        string? text,
+        [NotNullWhen(true)] out InputActionMap? map,
+        [NotNullWhen(false)] out string? error)
+    {
+        map = null;
+        error = null;
+
+        if (text is null)
+        {
+            error = "The binding text is null.";
+            return false;
+        }
+
+        var bindings = new Dictionary<InputAction, InputBinding[]>();
+        var deadzone = DefaultDeadzone;
+        var lines = text.Split('\n');
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].Trim();
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            int separator = line.IndexOf('=', StringComparison.Ordinal);
+            if (separator <= 0)
+            {
+                error = LineError(i, "expected 'action = control, ...'.");
+                return false;
+            }
+
+            string name = line[..separator].Trim();
+            string value = line[(separator + 1)..].Trim();
+
+            if (name.Equals("deadzone", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+                    || !float.IsFinite(parsed)
+                    || parsed < 0f
+                    || parsed > 1f)
+                {
+                    error = LineError(i, "the deadzone must be a number in 0..1.");
+                    return false;
+                }
+
+                deadzone = parsed;
+                continue;
+            }
+
+            if (name.Length == 0
+                || char.IsAsciiDigit(name[0])
+                || name[0] is '-' or '+'
+                || !Enum.TryParse(name, ignoreCase: true, out InputAction action)
+                || action == InputAction.None
+                || !Enum.IsDefined(action))
+            {
+                error = LineError(i, $"'{name}' is not a known action.");
+                return false;
+            }
+
+            var controls = new List<InputBinding>();
+            if (value.Length > 0)
+            {
+                foreach (string part in value.Split(','))
+                {
+                    string controlText = part.Trim();
+                    if (!InputControlExtensions.TryParse(controlText, out InputControl control))
+                    {
+                        error = LineError(i, $"'{controlText}' is not a known control.");
+                        return false;
+                    }
+
+                    var binding = new InputBinding(control);
+                    if (!controls.Contains(binding))
+                    {
+                        controls.Add(binding);
+                    }
+                }
+            }
+
+            if (controls.Count == 0)
+            {
+                bindings.Remove(action);
+            }
+            else
+            {
+                bindings[action] = [.. controls];
+            }
+        }
+
+        map = new InputActionMap(bindings, deadzone);
+        return true;
+    }
+
+    private static string LineError(int index, string message) =>
+        string.Create(CultureInfo.InvariantCulture, $"Line {index + 1}: {message}");
+
+    private Dictionary<InputAction, InputBinding[]> CopyBindings()
+    {
+        var copy = new Dictionary<InputAction, InputBinding[]>(_bindings.Count);
+        foreach (KeyValuePair<InputAction, InputBinding[]> pair in _bindings)
+        {
+            copy.Add(pair.Key, [.. pair.Value]);
+        }
+
+        return copy;
+    }
+}

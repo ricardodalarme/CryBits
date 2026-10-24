@@ -1,0 +1,123 @@
+using System.Collections.Immutable;
+
+namespace CryBits.Input;
+
+/// <summary>
+/// A gameplay intent the player can express, independent of the device that expressed it.
+/// </summary>
+/// <remarks>
+/// The numeric values are part of the binding-file contract and must never be renumbered. A binding
+/// file names these values, so a saved configuration keeps working across releases.
+/// </remarks>
+public enum InputAction : byte
+{
+    /// <summary>No action. A binding file never names this value.</summary>
+    None = 0,
+
+    /// <summary>Hold to move up.</summary>
+    MoveUp = 1,
+
+    /// <summary>Hold to move down.</summary>
+    MoveDown = 2,
+
+    /// <summary>Hold to move left.</summary>
+    MoveLeft = 3,
+
+    /// <summary>Hold to move right.</summary>
+    MoveRight = 4,
+
+    /// <summary>Hold to move at the run pace.</summary>
+    Run = 5,
+
+    /// <summary>Press to attack the current target.</summary>
+    Attack = 6,
+
+    /// <summary>Press to interact with the tile in front of the character.</summary>
+    Interact = 7,
+
+    /// <summary>Press to cycle the current target.</summary>
+    TargetNext = 8,
+
+    /// <summary>Press to open the inventory.</summary>
+    Inventory = 9,
+
+    /// <summary>Press to open the chat input.</summary>
+    Chat = 10,
+
+    /// <summary>Press to open the game menu.</summary>
+    Menu = 11,
+
+    /// <summary>Press to toggle the debug overlay.</summary>
+    ToggleDebug = 12,
+
+    /// <summary>Press the first hotbar binding.</summary>
+    Hotbar1 = 13,
+
+    /// <summary>Press the second hotbar binding.</summary>
+    Hotbar2 = 14,
+
+    /// <summary>Press the third hotbar binding.</summary>
+    Hotbar3 = 15,
+
+    /// <summary>Press the fourth hotbar binding.</summary>
+    Hotbar4 = 16,
+
+    /// <summary>Press the fifth hotbar binding.</summary>
+    Hotbar5 = 17,
+
+    /// <summary>Press the sixth hotbar binding.</summary>
+    Hotbar6 = 18,
+
+    /// <summary>Press the seventh hotbar binding.</summary>
+    Hotbar7 = 19,
+
+    /// <summary>Press the eighth hotbar binding.</summary>
+    Hotbar8 = 20,
+
+    /// <summary>Press the ninth hotbar binding.</summary>
+    Hotbar9 = 21,
+}
+
+/// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
+public static class InputActions
+{
+    /// <summary>Every defined action except <see cref="InputAction.None"/>, in enum order.</summary>
+    public static ImmutableArray<InputAction> All { get; } =
+    [
+        InputAction.MoveUp,
+        InputAction.MoveDown,
+        InputAction.MoveLeft,
+        InputAction.MoveRight,
+        InputAction.Run,
+        InputAction.Attack,
+        InputAction.Interact,
+        InputAction.TargetNext,
+        InputAction.Inventory,
+        InputAction.Chat,
+        InputAction.Menu,
+        InputAction.ToggleDebug,
+        InputAction.Hotbar1,
+        InputAction.Hotbar2,
+        InputAction.Hotbar3,
+        InputAction.Hotbar4,
+        InputAction.Hotbar5,
+        InputAction.Hotbar6,
+        InputAction.Hotbar7,
+        InputAction.Hotbar8,
+        InputAction.Hotbar9,
+    ];
+
+    /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>
+    public static ImmutableArray<InputAction> Hotbar { get; } =
+    [
+        InputAction.Hotbar1,
+        InputAction.Hotbar2,
+        InputAction.Hotbar3,
+        InputAction.Hotbar4,
+        InputAction.Hotbar5,
+        InputAction.Hotbar6,
+        InputAction.Hotbar7,
+        InputAction.Hotbar8,
+        InputAction.Hotbar9,
+    ];
+}

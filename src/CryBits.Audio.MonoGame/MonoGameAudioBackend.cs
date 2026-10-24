@@ -23,8 +23,8 @@ namespace CryBits.Audio.MonoGame;
 /// thrown, so a race with a content switch cannot break the frame.
 /// </para>
 /// <para>
-/// There is no SFML, no Iguina, and no per-frame allocation on the steady path: a channel reuses its
-/// instance while it plays the same sound.
+/// There is no legacy audio stack here, and no per-frame allocation on the steady path: a channel reuses
+/// its instance while it plays the same sound.
 /// </para>
 /// </remarks>
 public sealed class MonoGameAudioBackend : IAudioBackend

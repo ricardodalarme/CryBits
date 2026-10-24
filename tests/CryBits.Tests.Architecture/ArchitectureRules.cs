@@ -245,6 +245,80 @@ public sealed class ArchitectureRules
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    [Fact]
+    public void AudioCoreAndInput_DoNotReferenceABackendStack()
+    {
+        var root = FindRepositoryRoot();
+        string[] projects =
+        [
+            Path.Combine(root, "src", "CryBits.Audio", "CryBits.Audio.csproj"),
+            Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj"),
+        ];
+
+        string[] forbiddenPackages = ["MonoGame", "SFML", "Iguina", "Avalonia"];
+        string[] forbiddenTokens = ["using Microsoft.Xna", "using SFML", "using Iguina", "using Avalonia"];
+        var failures = new List<string>();
+
+        foreach (var project in projects)
+        {
+            string name = Path.GetFileNameWithoutExtension(project);
+
+            foreach (var package in PackageReferences(project))
+            {
+                if (forbiddenPackages.Any(forbidden => package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
+                {
+                    failures.Add($"{name}: must not reference the backend package {package}.");
+                }
+            }
+
+            foreach (var file in SourceFiles(project))
+            {
+                var text = File.ReadAllText(file);
+                foreach (var token in forbiddenTokens)
+                {
+                    if (text.Contains(token, StringComparison.Ordinal))
+                    {
+                        failures.Add($"{Path.GetRelativePath(root, file)}: forbidden backend token '{token}'.");
+                    }
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void Input_DoesNotReferenceClientRuntimeOrSimulation()
+    {
+        var root = FindRepositoryRoot();
+        string project = Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj");
+        var failures = new List<string>();
+
+        foreach (var reference in ProjectReferences(project))
+        {
+            if (reference.StartsWith("CryBits.Client", StringComparison.Ordinal)
+                || reference.StartsWith("CryBits.Simulation", StringComparison.Ordinal))
+            {
+                failures.Add($"CryBits.Input: must not reference {reference}; input is neutral by ADR-041.");
+            }
+        }
+
+        string[] forbiddenTokens = ["using CryBits.Client", "using CryBits.Simulation"];
+        foreach (var file in SourceFiles(project))
+        {
+            var text = File.ReadAllText(file);
+            foreach (var token in forbiddenTokens)
+            {
+                if (text.Contains(token, StringComparison.Ordinal))
+                {
+                    failures.Add($"{Path.GetRelativePath(root, file)}: forbidden layer token '{token}'.");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
     private static string[] TargetProjects(string root) =>
         Directory.EnumerateFiles(Path.Combine(root, "src"), "CryBits.*.csproj", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}legacy{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -262,6 +336,16 @@ public sealed class ArchitectureRules
             .Select(element => element.Attribute("Include")?.Value)
             .Where(value => value is not null)
             .ToArray()!;
+
+    private static IEnumerable<string> SourceFiles(string project)
+    {
+        string directory = Path.GetDirectoryName(project)!;
+
+        return Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+            .Where(file =>
+                !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+                !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    }
 
     private static string FindRepositoryRoot()
     {

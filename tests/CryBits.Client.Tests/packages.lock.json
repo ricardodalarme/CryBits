@@ -170,6 +170,7 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
+          "CryBits.Input": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Presentation": "[1.0.0, )",
           "CryBits.Protocol": "[1.0.0, )",
