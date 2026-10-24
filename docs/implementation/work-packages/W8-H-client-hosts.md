@@ -55,3 +55,13 @@ dotnet build CryBits.slnx -c Debug --nologo
 3. `feat(offline): add offline host with loopback server`
 
 Each body references `Refs: W8-H`.
+
+## Entry conditions from W7/W8 reviews
+
+- `IGameViewportHost` presents through `DrawingContext`; the "native child window" claim needs a top-level handle/origin member or must be narrowed before a native host is built.
+- Add the hotbar projection cache invalidation test (a changed `InventoryView` reference must rebuild the snapshot).
+- HUD still renders default-font text and themed image placeholders: map the content font atlas and UI atlas into `HudControl`, and register content-driven HUD documents instead of the built-in classic document.
+- Construct `AudioEngine` on the game/host thread and marshal activation applies and disposal there; a Generic Host `StopAsync` continuation on a pool thread will throw.
+- Content revision switching is a host flow (ADR-042): manifest diff, fetch changed assets by hash, file store, flush on shutdown, offline store. `ContentCache` alone does not switch revisions.
+- Pair `ReplicaSynchronizer.SetZone()` with `ClientRuntime.Reset()` so the event-stream gap is observable; drive `GameViewModel.Pump` from the host ticker and lift the toast lifetime into options.
+- The offline host composes `Server.Composition` from W7-H; the online host must not reference server/simulation/persistence.
