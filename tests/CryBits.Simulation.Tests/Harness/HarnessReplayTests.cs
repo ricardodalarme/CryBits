@@ -41,7 +41,7 @@ public sealed class HarnessReplayTests
         Assert.Equal(record.Fingerprint, replayed.Fingerprint);
 
         var text = record.ToCanonicalText();
-        Assert.Contains("harness-replay/1", text, StringComparison.Ordinal);
+        Assert.Contains("harness-replay/2", text, StringComparison.Ordinal);
         Assert.Contains(record.Fingerprint.ToHex(), text, StringComparison.Ordinal);
         Assert.Contains("world-seed:", text, StringComparison.Ordinal);
     }

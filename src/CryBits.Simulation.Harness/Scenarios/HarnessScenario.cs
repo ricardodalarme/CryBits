@@ -12,9 +12,9 @@ namespace CryBits.Simulation.Harness.Scenarios;
 /// <remarks>
 /// <para>
 /// A scenario is the unit a replay record captures. It pins the fixture content snapshot, the zone, the start
-/// tick, the tick rate, the world seed, the tick count, and the ordered actions the run applies. Building the
-/// world from the scenario is the only supported entry point, so the record and the run cannot disagree about
-/// configuration.
+/// tick, the tick rate, the world seed, the tick count, the ground-item lifetime, the party and trade identity
+/// seeds, and the ordered actions the run applies. Building the world from the scenario is the only supported
+/// entry point, so the record and the run cannot disagree about configuration.
 /// </para>
 /// <para>
 /// The scenario runs the real <c>CryBits.Simulation</c> systems and the real movement kernel; nothing is
@@ -35,6 +35,8 @@ public sealed class HarnessScenario
     /// <param name="startTick">The first simulated tick.</param>
     /// <param name="tickCount">The number of ticks a full run simulates.</param>
     /// <param name="groundItemDespawnTicks">The ground-stack lifetime, or zero for no expiry.</param>
+    /// <param name="partyIdSeed">The first party identity value of the run.</param>
+    /// <param name="tradeIdSeed">The first trade identity value of the run.</param>
     /// <param name="actions">The scheduled actions, sorted by tick.</param>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> or <paramref name="actions"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An action precedes the start tick.</exception>
@@ -47,6 +49,8 @@ public sealed class HarnessScenario
         Tick startTick,
         int tickCount,
         int groundItemDespawnTicks,
+        ulong partyIdSeed,
+        ulong tradeIdSeed,
         ImmutableArray<ScenarioAction> actions)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -64,6 +68,8 @@ public sealed class HarnessScenario
         StartTick = startTick;
         TickCount = tickCount;
         GroundItemDespawnTicks = groundItemDespawnTicks;
+        PartyIdSeed = partyIdSeed;
+        TradeIdSeed = tradeIdSeed;
         Actions = actions;
 
         var log = ImmutableArray.CreateBuilder<string>(actions.Length);
@@ -109,6 +115,14 @@ public sealed class HarnessScenario
     /// <summary>Gets the ground-stack lifetime in ticks, or zero when stacks never expire.</summary>
     public int GroundItemDespawnTicks { get; }
 
+    /// <summary>Gets the first party identity value of the run.</summary>
+    /// <remarks>A party record changes the state hash through its identity, so a replay must reproduce the seed.</remarks>
+    public ulong PartyIdSeed { get; }
+
+    /// <summary>Gets the first trade identity value of the run.</summary>
+    /// <remarks>A trade record changes the state hash through its identity, so a replay must reproduce the seed.</remarks>
+    public ulong TradeIdSeed { get; }
+
     /// <summary>Gets the scheduled actions, sorted by tick and then by declaration order.</summary>
     public ImmutableArray<ScenarioAction> Actions { get; }
 
@@ -126,6 +140,8 @@ public sealed class HarnessScenario
         Rate = Rate,
         StartTick = StartTick,
         GroundItemDespawnTicks = GroundItemDespawnTicks,
+        PartyIdSeed = PartyIdSeed,
+        TradeIdSeed = TradeIdSeed,
     };
 
     /// <summary>Creates a harness world scheduled with this scenario's actions.</summary>
@@ -135,8 +151,8 @@ public sealed class HarnessScenario
     /// </param>
     /// <returns>The scheduled world.</returns>
     /// <exception cref="ArgumentException">
-    /// <paramref name="options"/> changes the content instance, zone, seed, rate, or start tick of the
-    /// scenario.
+    /// <paramref name="options"/> changes the content instance, zone, seed, rate, start tick, ground-item
+    /// lifetime, or identity seed of the scenario.
     /// </exception>
     public HarnessWorld CreateWorld(HarnessOptions? options = null)
     {
@@ -188,6 +204,33 @@ public sealed class HarnessScenario
         {
             throw new ArgumentException(
                 string.Create(CultureInfo.InvariantCulture, $"The harness options start at tick {options.StartTick.Value} but the scenario starts at {StartTick.Value}."),
+                nameof(options));
+        }
+
+        if (options.GroundItemDespawnTicks != GroundItemDespawnTicks)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The harness options expire ground stacks after {options.GroundItemDespawnTicks} tick(s) but the scenario uses {GroundItemDespawnTicks}."),
+                nameof(options));
+        }
+
+        if (options.PartyIdSeed != PartyIdSeed)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The harness options seed party identities at {options.PartyIdSeed} but the scenario uses {PartyIdSeed}."),
+                nameof(options));
+        }
+
+        if (options.TradeIdSeed != TradeIdSeed)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The harness options seed trade identities at {options.TradeIdSeed} but the scenario uses {TradeIdSeed}."),
                 nameof(options));
         }
     }

@@ -11,7 +11,10 @@ namespace CryBits.Simulation.Harness.Replay;
 /// <param name="DivergedAtTick">The tick the replay diverged at, or <c>-1</c> when it matched.</param>
 /// <param name="ExpectedHash">The recorded hash at the divergence, or zero.</param>
 /// <param name="ActualHash">The reproduced hash at the divergence, or zero.</param>
-/// <param name="Reason">A description of a configuration or log mismatch, or <see langword="null"/>.</param>
+/// <param name="Reason">
+/// A description of a configuration, action-log, or per-tick divergence, or <see langword="null"/> when the
+/// replay matched.
+/// </param>
 public readonly record struct HarnessReplayResult(
     bool Matched,
     long DivergedAtTick,
@@ -27,7 +30,8 @@ public readonly record struct HarnessReplayResult(
 /// Capture runs the scenario and turns the result into a <see cref="HarnessReplayRecord"/>. Play re-runs the
 /// same scenario and compares the recorded configuration, command log, and per-tick hashes. A configuration or
 /// log mismatch fails before any tick is simulated, so a changed scenario is reported as a scenario change
-/// rather than as a mysterious divergence at tick zero.
+/// rather than as a mysterious divergence at tick zero. A hash mismatch names the diverging tick and both
+/// hashes, which is what a cross-OS corpus failure must report.
 /// </para>
 /// <para>
 /// A replay is a verification operation: it never mutates the record and never shares a world with the run
@@ -53,6 +57,9 @@ public static class HarnessReplay
             scenario.Rate,
             scenario.StartTick,
             scenario.TickCount,
+            scenario.GroundItemDespawnTicks,
+            scenario.PartyIdSeed,
+            scenario.TradeIdSeed,
             HarnessSchemaHashes.Capture(scenario.Content),
             scenario.CommandLog,
             result.TickHashes);
@@ -95,14 +102,16 @@ public static class HarnessReplay
 
             if (actual != expected[index])
             {
+                var tick = record.StartTick.Value + index;
+
                 return new HarnessReplayResult(
                     false,
-                    record.StartTick.Value + index,
+                    tick,
                     expected[index],
                     actual,
                     string.Create(
                         CultureInfo.InvariantCulture,
-                        $"The replay diverged at tick {record.StartTick.Value + index}."));
+                        $"The replay diverged at tick {tick}: the record expects state hash 0x{expected[index]:x16} but the replay produced 0x{actual:x16}."));
             }
         }
 
@@ -135,6 +144,27 @@ public static class HarnessReplay
         if (scenario.StartTick != record.StartTick || scenario.TickCount != record.TickCount)
         {
             return "The scenario tick window differs from the record.";
+        }
+
+        if (scenario.GroundItemDespawnTicks != record.GroundItemDespawnTicks)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"The scenario expires ground stacks after {scenario.GroundItemDespawnTicks} tick(s) but the record uses {record.GroundItemDespawnTicks}.");
+        }
+
+        if (scenario.PartyIdSeed != record.PartyIdSeed)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"The scenario seeds party identities at {scenario.PartyIdSeed} but the record uses {record.PartyIdSeed}.");
+        }
+
+        if (scenario.TradeIdSeed != record.TradeIdSeed)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"The scenario seeds trade identities at {scenario.TradeIdSeed} but the record uses {record.TradeIdSeed}.");
         }
 
         if (scenario.TickCount != record.TickHashes.Length)

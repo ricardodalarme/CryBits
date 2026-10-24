@@ -4,6 +4,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Systems.GroundItems;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -39,6 +41,8 @@ public sealed class HarnessScenarioBuilder
     private Tick _startTick = Tick.Zero;
     private int _tickCount = 60;
     private int _groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks;
+    private ulong _partyIdSeed = PartyRegistry.DefaultIdSeed;
+    private ulong _tradeIdSeed = TradeRegistry.DefaultIdSeed;
     private uint _nextSequence = 1;
 
     /// <summary>Initializes a builder for a content snapshot, seed, zone, and default map.</summary>
@@ -106,6 +110,26 @@ public sealed class HarnessScenarioBuilder
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
         _groundItemDespawnTicks = ticks;
+        return this;
+    }
+
+    /// <summary>Sets the first party identity value of the run.</summary>
+    /// <param name="seed">The identity seed. Zero means <see cref="PartyRegistry.DefaultIdSeed"/>.</param>
+    /// <returns>This builder.</returns>
+    /// <remarks>The seed changes the party identity a run allocates, which the state hash covers.</remarks>
+    public HarnessScenarioBuilder WithPartyIdSeed(ulong seed)
+    {
+        _partyIdSeed = seed;
+        return this;
+    }
+
+    /// <summary>Sets the first trade identity value of the run.</summary>
+    /// <param name="seed">The identity seed. Zero means <see cref="TradeRegistry.DefaultIdSeed"/>.</param>
+    /// <returns>This builder.</returns>
+    /// <remarks>The seed changes the trade identity a run allocates, which the state hash covers.</remarks>
+    public HarnessScenarioBuilder WithTradeIdSeed(ulong seed)
+    {
+        _tradeIdSeed = seed;
         return this;
     }
 
@@ -263,6 +287,8 @@ public sealed class HarnessScenarioBuilder
             _startTick,
             _tickCount,
             _groundItemDespawnTicks,
+            _partyIdSeed,
+            _tradeIdSeed,
             ImmutableArray.CreateRange(_actions));
     }
 

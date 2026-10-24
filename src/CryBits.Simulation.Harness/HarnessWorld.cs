@@ -156,7 +156,8 @@ public sealed class HarnessWorld
     /// <param name="scenario">The scenario to schedule.</param>
     /// <exception cref="ArgumentNullException"><paramref name="scenario"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// The scenario content instance, zone, seed, rate, or start tick disagrees with this world.
+    /// The scenario content instance, zone, seed, rate, start tick, ground-item lifetime, or identity seed
+    /// disagrees with this world.
     /// </exception>
     /// <remarks>The scenario's actions are copied; the scenario itself is not retained.</remarks>
     public void Schedule(HarnessScenario scenario)
@@ -201,6 +202,33 @@ public sealed class HarnessWorld
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"The scheduled scenario starts at tick {scenario.StartTick.Value} but the world starts at {Options.StartTick.Value}."),
+                nameof(scenario));
+        }
+
+        if (scenario.GroundItemDespawnTicks != Options.GroundItemDespawnTicks)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The scheduled scenario expires ground stacks after {scenario.GroundItemDespawnTicks} tick(s) but the world uses {Options.GroundItemDespawnTicks}."),
+                nameof(scenario));
+        }
+
+        if (scenario.PartyIdSeed != Options.PartyIdSeed)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The scheduled scenario seeds party identities at {scenario.PartyIdSeed} but the world uses {Options.PartyIdSeed}."),
+                nameof(scenario));
+        }
+
+        if (scenario.TradeIdSeed != Options.TradeIdSeed)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The scheduled scenario seeds trade identities at {scenario.TradeIdSeed} but the world uses {Options.TradeIdSeed}."),
                 nameof(scenario));
         }
 
