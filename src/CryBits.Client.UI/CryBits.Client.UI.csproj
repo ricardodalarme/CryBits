@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Client.UI</RootNamespace>
+    <AssemblyName>CryBits.Client.UI</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
+    <ProjectReference Include="../CryBits.Presentation/CryBits.Presentation.csproj" />
+    <ProjectReference Include="../CryBits.UI/CryBits.UI.csproj" />
+  </ItemGroup>
+</Project>
