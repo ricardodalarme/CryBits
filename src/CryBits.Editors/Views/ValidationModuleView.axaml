@@ -1,0 +1,51 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.ValidationModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:CryBits.Editors.ViewModels"
+    x:DataType="vm:ValidationModuleViewModel">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+        <StackPanel Spacing="4">
+            <TextBlock Text="Validation" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="16">
+            <StackPanel Spacing="1">
+                <TextBlock Text="Summary" FontSize="11" Opacity="0.6" />
+                <TextBlock Text="{Binding Shell.ValidationSummary}" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Spacing="1">
+                <TextBlock Text="Errors" FontSize="11" Opacity="0.6" />
+                <TextBlock Text="{Binding Shell.ErrorCount}" Foreground="#E06C75" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Spacing="1">
+                <TextBlock Text="Warnings" FontSize="11" Opacity="0.6" />
+                <TextBlock Text="{Binding Shell.WarningCount}" Foreground="#E6B450" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Content="Run validation" Command="{Binding Shell.ValidateCommand}" VerticalAlignment="Bottom" />
+        </StackPanel>
+        <ListBox
+            Grid.Row="2"
+            ItemsSource="{Binding Shell.Diagnostics}"
+            SelectedItem="{Binding Shell.SelectedDiagnostic, Mode=TwoWay}"
+            Background="Transparent"
+            BorderThickness="0">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:DiagnosticItemViewModel">
+                    <StackPanel Spacing="3" Margin="0,6">
+                        <TextBlock Text="{Binding Severity}" FontSize="11" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Code}" FontSize="11" Opacity="0.55" FontFamily="monospace" />
+                        <TextBlock Text="{Binding Location}" FontSize="11" Opacity="0.7" FontFamily="monospace" />
+                        <Button
+                            Content="Go to source"
+                            Command="{Binding NavigateCommand}"
+                            IsVisible="{Binding CanNavigate}"
+                            FontSize="11"
+                            HorizontalAlignment="Left" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>
