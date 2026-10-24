@@ -1,38 +1,65 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Compiler;
+using CryBits.Content.Validation;
 using CryBits.Content.Workspace.Diffs;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Workspace.Publishing;
+using CryBits.Content.Workspace.Validation;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
 namespace CryBits.Content.Workspace;
 
 /// <summary>
-/// An editable draft of a content snapshot, with reversible edits and document diffs.
+/// An editable draft of a content snapshot, with reversible edits, validation, diffs, and candidate
+/// compilation.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A workspace opens against one immutable base snapshot and never mutates it. Edits are stored as a
-/// change overlay keyed by <see cref="DocumentPath"/>; a draft is materialized on demand by applying
-/// the overlay to the base catalogs. Untouched documents keep the exact base instances, so opening a
-/// workspace is cheap and a draft never copies the whole content set.
+/// change overlay keyed by <see cref="DocumentPath"/>; the draft snapshot is materialized on demand by
+/// applying the overlay to the base catalogs. Untouched documents keep the exact base instances, so
+/// opening a workspace is cheap and a draft never copies the whole content set.
+/// </para>
+/// <para>
+/// The workspace is pure: it performs no file, network, database, or server work and holds no
+/// compiler configuration. Publishing is expressed as the <see cref="ICandidateCompiler"/> port, which
+/// the editor or content host implements with W2-F; the workspace validates the draft, calls the port,
+/// and returns its result without promoting anything.
 /// </para>
 /// <para>
 /// Applying an edit either succeeds or rejects the edit with an <see cref="ArgumentException"/> before
 /// touching any state. Undo and redo are bounded by the command stack, and reverting all changes
 /// returns the workspace to its base revision with no documents dirty.
 /// </para>
+/// <para>
+/// UI documents are workspace documents but not snapshot documents, because the W2-C snapshot model
+/// does not carry a UI document catalog. They participate in dirty tracking, undo/redo, diffs, and
+/// conflict merging through the workspace and are exposed by <see cref="DraftUiDocuments"/> until a
+/// publishing host integrates them.
+/// </para>
 /// </remarks>
 public sealed class ContentWorkspace : IWorkspaceEditContext
 {
     private readonly ContentSnapshot _base;
+    private readonly ICandidateCompiler? _compiler;
     private readonly Dictionary<DocumentPath, object?> _overlay = [];
     private readonly List<AppliedEdit> _undo = [];
     private readonly List<AppliedEdit> _redo = [];
     private DocumentSet? _baseDocuments;
     private ReadOnlyCollection<DocumentPath>? _dirty;
+    private ContentRevision _draftRevision;
 
-    private ContentWorkspace(ContentSnapshot baseSnapshot) => _base = baseSnapshot;
+    private ContentWorkspace(ContentSnapshot baseSnapshot, ICandidateCompiler? compiler)
+    {
+        _base = baseSnapshot;
+        _compiler = compiler;
+        _draftRevision = baseSnapshot.Revision;
+    }
 
     /// <summary>The published revision the workspace opened against.</summary>
     public ContentRevision BaseRevision => _base.Revision;
@@ -42,6 +69,15 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
 
     /// <summary>The content model version of the base snapshot.</summary>
     public ContentSchemaVersion SchemaVersion => _base.SchemaVersion;
+
+    /// <summary>The revision the draft snapshot reports.</summary>
+    /// <remarks>
+    /// The value starts as <see cref="BaseRevision"/> and changes only when the host calls
+    /// <see cref="AssignDraftRevision"/>. <see cref="BuildCandidate"/> uses the candidate revision it
+    /// is given without changing this value, so a failed candidate build leaves the draft identity
+    /// untouched.
+    /// </remarks>
+    public ContentRevision DraftRevision => _draftRevision;
 
     /// <summary>Returns <see langword="true"/> when at least one document is dirty.</summary>
     public bool HasChanges => _overlay.Count > 0;
@@ -85,7 +121,40 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
     public static ContentWorkspace Open(ContentSnapshot baseSnapshot)
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
-        return new ContentWorkspace(baseSnapshot);
+        return new ContentWorkspace(baseSnapshot, null);
+    }
+
+    /// <summary>Opens a workspace against a base snapshot with a candidate compiler.</summary>
+    /// <param name="baseSnapshot">The immutable snapshot to edit against.</param>
+    /// <param name="candidateCompiler">The host port used by <see cref="BuildCandidate"/>.</param>
+    /// <returns>An empty workspace with no changes.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public static ContentWorkspace Open(
+        ContentSnapshot baseSnapshot,
+        ICandidateCompiler candidateCompiler)
+    {
+        ArgumentNullException.ThrowIfNull(baseSnapshot);
+        ArgumentNullException.ThrowIfNull(candidateCompiler);
+
+        return new ContentWorkspace(baseSnapshot, candidateCompiler);
+    }
+
+    /// <summary>Assigns the revision that <see cref="BuildDraftSnapshot"/> will report.</summary>
+    /// <param name="revision">The draft revision. It must not be empty.</param>
+    /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
+    /// <remarks>
+    /// A workspace opened against <see cref="ContentSnapshot.Empty"/> has no base revision, yet a
+    /// snapshot that holds content must carry a non-empty revision. Assign one before materializing
+    /// the first draft.
+    /// </remarks>
+    public void AssignDraftRevision(ContentRevision revision)
+    {
+        if (revision.IsEmpty)
+        {
+            throw new ArgumentException("A draft revision must be non-empty.", nameof(revision));
+        }
+
+        _draftRevision = revision;
     }
 
     /// <summary>Applies one edit and records it in the undo stack.</summary>
@@ -173,17 +242,96 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
     }
 
     /// <summary>Removes every change and clears the undo and redo stacks.</summary>
+    /// <remarks>The draft revision returns to <see cref="BaseRevision"/>.</remarks>
     public void RevertAll()
     {
         _overlay.Clear();
         _undo.Clear();
         _redo.Clear();
+        _draftRevision = _base.Revision;
         _dirty = null;
+    }
+
+    /// <summary>Materializes the current draft as an immutable snapshot.</summary>
+    /// <returns>
+    /// The base snapshot itself when nothing changed; otherwise a new snapshot whose catalogs are
+    /// rebuilt only where a document changed.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The base snapshot has no revision, the draft holds content, and
+    /// <see cref="AssignDraftRevision"/> was not called.
+    /// </exception>
+    public ContentSnapshot BuildDraftSnapshot() => Materialize(_draftRevision);
+
+    /// <summary>Validates the materialized draft.</summary>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The validation report, ordered errors first.</returns>
+    /// <exception cref="OperationCanceledException">The token is cancelled.</exception>
+    /// <remarks>
+    /// Validation never mutates the draft and never throws for invalid content; every problem becomes
+    /// a diagnostic. Cancellation is observed before and after the validator pass.
+    /// </remarks>
+    public ValidationReport Validate(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        var report = ContentValidator.Validate(BuildDraftSnapshot());
+        ct.ThrowIfCancellationRequested();
+        return report;
     }
 
     /// <summary>Returns the document diff of the draft against the base snapshot.</summary>
     /// <returns>The stable diff. A draft with no changes returns an empty diff.</returns>
     public WorkspaceDiff Diff() => WorkspaceDiffBuilder.Build(BaseDocuments, _overlay);
+
+    /// <summary>Validates the draft and compiles a candidate bundle through the host port.</summary>
+    /// <param name="revision">The candidate revision the caller assigns. It must not be empty.</param>
+    /// <returns>
+    /// The port's compile result, or a blocked result carrying the validation diagnostics when the
+    /// draft has errors. Nothing is promoted.
+    /// </returns>
+    /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The workspace was opened without an <see cref="ICandidateCompiler"/>.
+    /// </exception>
+    public ContentCompileResult BuildCandidate(ContentRevision revision)
+    {
+        if (revision.IsEmpty)
+        {
+            throw new ArgumentException("A candidate revision must be non-empty.", nameof(revision));
+        }
+
+        if (_compiler is null)
+        {
+            throw new InvalidOperationException(
+                "The workspace has no candidate compiler. Open it with an ICandidateCompiler to build a candidate.");
+        }
+
+        var draft = Materialize(revision);
+        var report = ContentValidator.Validate(draft);
+        if (report.HasErrors)
+        {
+            return new ContentCompileResult(
+                false,
+                revision,
+                ContentHash.Empty,
+                ContentSchemaIdentity.Compute(SchemaVersion),
+                ImmutableArray.CreateRange(report.Diagnostics),
+                null);
+        }
+
+        return _compiler.Compile(draft, revision);
+    }
+
+    /// <summary>Resolves a validation diagnostic source to the document an editor should open.</summary>
+    /// <param name="diagnostic">The diagnostic to resolve.</param>
+    /// <param name="path">The resolved document path when the source is addressable.</param>
+    /// <returns><see langword="true"/> when the diagnostic names an editable document.</returns>
+    public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path) =>
+        WorkspaceDiagnosticTargets.TryResolve(
+            diagnostic.Source,
+            _base.Localization.FallbackLocale,
+            out path);
 
     bool IWorkspaceEditContext.TryGetDocument(DocumentPath path, out object? value) =>
         Read(path, out value);
@@ -198,6 +346,22 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
         }
 
         return BaseDocuments.TryGetValue(path, out value);
+    }
+
+    private ContentSnapshot Materialize(ContentRevision revision)
+    {
+        if (_overlay.Count == 0)
+        {
+            return revision == _base.Revision ? _base : _base.WithRevision(revision);
+        }
+
+        if (revision.IsEmpty)
+        {
+            throw new InvalidOperationException(
+                "A workspace with changes cannot materialize against the empty revision. Assign a draft revision first.");
+        }
+
+        return ContentMaterializer.Materialize(_base, _overlay, revision);
     }
 
     private void SetValue(DocumentPath path, object? value)
