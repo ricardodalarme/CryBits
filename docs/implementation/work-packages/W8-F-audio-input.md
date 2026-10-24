@@ -61,9 +61,10 @@ public interface IInputSource
 ```
 
 - Bindings are data (keyboard, mouse, gamepad), loaded from content/config.
-- `InputRouter` merges sources and **respects Avalonia UI focus**: when a text
-  box or modal has focus, gameplay actions are suppressed and text input is
-  routed to Avalonia only.
+- `CryBits.Input` exposes neutral action state only (`InputSample`). The
+  focus-aware merging router lives in `CryBits.Client.Runtime.Input` (ADR-041)
+  and produces `InputFrame`; `CryBits.Input` must not reference client runtime
+  types.
 - MonoGame backend samples `Keyboard.GetState`/`Mouse.GetState`/`GamePad` once
   per frame; edges are computed against the previous sample, not per call.
 - No SFML; no `Iguina` input.
