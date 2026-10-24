@@ -1,3 +1,6 @@
+> **Superseded by** `W4-I-ai-spawning-chat.md` and `W4-JKL-domains-harness.md`.
+> Kept as background; do not implement this file as one lane.
+
 # W4-I/J/K/L — AI, Spawning, Chat, Party, Trade, Character Snapshots, Harness
 
 **Branch:** `feat/w4-i-simulation-domains` · **Worktree:** `.slim/worktrees/w4-i-simulation-domains`
