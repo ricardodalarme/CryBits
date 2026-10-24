@@ -169,7 +169,7 @@ public sealed class KeyframeRecoveryTests
     }
 
     [Fact]
-    public void ARepeatKeyframeRequestInsideTheIntervalIsCoalesced()
+    public void ARepeatKeyframeRequestInsideTheIntervalReplaysTheCachedPayload()
     {
         var harness = new ReplicationHarness();
         harness.Sync();
@@ -178,9 +178,27 @@ public sealed class KeyframeRecoveryTests
         KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         KeyframeResponseResult second = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
 
+        // A benign retry is answered, not rejected: the exact bytes of the first response come back, so
+        // the client receives a complete keyframe and the server performs no encoding.
         Assert.True(first.Success);
-        Assert.False(second.Success);
-        Assert.Equal(KeyframeResponseErrorCode.RateLimited, second.ErrorCode);
+        Assert.True(second.Success);
+        Assert.True(second.Replayed);
+        Assert.True(second.AlreadySentThisTick);
+        Assert.Equal(first.SnapshotSequence, second.SnapshotSequence);
+        Assert.Equal(first.Payload.ToArray(), second.Payload.ToArray());
+
+        // A retry on a later tick inside the window still replays, but is a new frame for the client.
+        harness.Advance();
+        KeyframeResponseResult third = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        Assert.True(third.Success);
+        Assert.True(third.Replayed);
+        Assert.False(third.AlreadySentThisTick);
+        Assert.Equal(first.Payload.ToArray(), third.Payload.ToArray());
+
+        // Only the first request encoded and recorded a keyframe.
+        Assert.True(harness.Builder.TryGetLedger(harness.Session, out var ledger));
+        Assert.Equal(1, ledger.Backlog);
+        Assert.Equal(2u, ledger.NextSequence);
     }
 
     [Fact]

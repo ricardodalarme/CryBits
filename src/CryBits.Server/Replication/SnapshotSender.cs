@@ -71,6 +71,18 @@ public sealed class SnapshotSender
     /// <param name="result">The keyframe outcome.</param>
     /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
     /// <returns>A task that completes when the frame is queued.</returns>
+    /// <remarks>
+    /// <para>
+    /// A paced request never reaches the error branch: the builder answers it with the cached payload, so
+    /// a benign client retry cannot become a protocol error. <c>ProtocolError</c> is reserved for a
+    /// genuinely malformed request, a zone the session does not observe, or a server-side failure it must
+    /// surface.
+    /// </para>
+    /// <para>
+    /// A duplicate answer on the same tick is not queued twice: the reliable ordered channel already holds
+    /// the identical keyframe, so the client will receive it without a second frame.
+    /// </para>
+    /// </remarks>
     public ValueTask SendKeyframeResponseAsync(
         in KeyframeResponseResult result,
         CancellationToken cancellationToken = default)
@@ -79,13 +91,17 @@ public sealed class SnapshotSender
         {
             ProtocolErrorCode code = result.ErrorCode switch
             {
+                KeyframeResponseErrorCode.MalformedRequest => ProtocolErrorCode.BadFrame,
                 KeyframeResponseErrorCode.ZoneMismatch => ProtocolErrorCode.InvalidState,
-                KeyframeResponseErrorCode.RateLimited => ProtocolErrorCode.RateLimited,
-                KeyframeResponseErrorCode.OversizeKeyframe => ProtocolErrorCode.BadFrame,
-                _ => ProtocolErrorCode.BadFrame,
+                _ => ProtocolErrorCode.Internal,
             };
 
             return _frames.SendProtocolErrorAsync(code, result.Detail, cancellationToken);
+        }
+
+        if (result.AlreadySentThisTick)
+        {
+            return ValueTask.CompletedTask;
         }
 
         return _frames.SendAsync(

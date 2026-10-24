@@ -164,12 +164,19 @@ public sealed class SnapshotBuilder
     /// structured failure. A request is always answered with one or the other; it is never ignored.
     /// </returns>
     /// <remarks>
-    /// Repeat requests are coalesced: a client that sends another request inside
-    /// <see cref="SnapshotClientFlowPolicy.KeyframeMinIntervalTicks"/> is refused as
-    /// <see cref="KeyframeResponseErrorCode.RateLimited"/> instead of forcing another full-zone encode.
-    /// The per-observer ledger advances only when the response was produced and fit the limit, so a
-    /// failed keyframe leaves the next build on the keyframe path instead of silently switching to a delta
-    /// the client cannot apply.
+    /// <para>
+    /// Repeat requests are coalesced without ever failing the client. A request that arrives inside
+    /// <see cref="SnapshotClientFlowPolicy.KeyframeMinIntervalTicks"/> of the last response is answered by
+    /// replaying the exact keyframe payload that response carried, so a benign retry costs no encoding and
+    /// never becomes a session-fatal protocol error. A request with no replayable payload (the first one,
+    /// or the first after a zone change or alias reset) always builds a fresh keyframe, even inside the
+    /// interval.
+    /// </para>
+    /// <para>
+    /// The per-observer ledger and the pacing window advance only when a fresh payload was encoded and fit
+    /// the response limit, so a failed keyframe neither starts the window nor leaves the next build on a
+    /// delta the client cannot apply.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="observer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The observer does not observe this builder's zone.</exception>
@@ -205,13 +212,29 @@ public sealed class SnapshotBuilder
         }
 
         ObserverReplicationLedger ledger = GetLedger(observer.Session);
-        if (!ledger.TryBeginKeyframeResponse(_zone.Tick.Value, _flowPolicy.KeyframeMinIntervalTicks))
+
+        // A zone change or an alias reset invalidates every binding the cached payload carries.
+        if (observer.RequiresKeyframe)
         {
-            return KeyframeResponseResult.Fail(
-                KeyframeResponseErrorCode.RateLimited,
-                "A keyframe response was built for this observer within the last "
-                    + _flowPolicy.KeyframeMinIntervalTicks.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " tick(s); the request is coalesced instead of answered again.");
+            ledger.InvalidateKeyframeCache();
+        }
+
+        if (ledger.TryReplayKeyframe(
+                _zone.Id,
+                _zone.Tick.Value,
+                _flowPolicy.KeyframeMinIntervalTicks,
+                out CachedKeyframe cached,
+                out bool alreadySentThisTick))
+        {
+            return new KeyframeResponseResult(
+                true,
+                cached.Sequence,
+                cached.Payload,
+                KeyframeResponseErrorCode.None,
+                default,
+                string.Empty,
+                Replayed: true,
+                AlreadySentThisTick: alreadySentThisTick);
         }
 
         _hint = ComputeHint(observer);
@@ -253,6 +276,10 @@ public sealed class SnapshotBuilder
         }
 
         Commit(observer, ledger, in draft);
+
+        // The pacing window starts only now: the payload exists, fits, and is about to be handed to the
+        // sender. A failed build above never reaches this point.
+        ledger.RecordKeyframeResponse(_zone.Id, _zone.Tick.Value, draft.Sequence, payload);
 
         return new KeyframeResponseResult(
             true,

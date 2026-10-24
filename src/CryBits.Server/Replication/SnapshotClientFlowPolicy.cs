@@ -40,9 +40,10 @@ public sealed record SnapshotClientFlowPolicy
     /// limit.
     /// </summary>
     /// <remarks>
-    /// A keyframe is a full zone snapshot, so answering every repeat request would let a client turn a
-    /// 20-byte control message into unbounded encode and bandwidth work. A refused request is answered
-    /// with <see cref="KeyframeResponseErrorCode.RateLimited"/> rather than ignored.
+    /// A keyframe is a full zone snapshot, so rebuilding one for every repeat request would let a client
+    /// turn a 20-byte control message into unbounded encode and bandwidth work. Inside the interval the
+    /// last encoded payload is replayed instead, so the request is still answered with a complete
+    /// keyframe and never with an error.
     /// </remarks>
     public int KeyframeMinIntervalTicks { get; init; } = 2;
 

@@ -81,9 +81,6 @@ public enum KeyframeResponseErrorCode : byte
 
     /// <summary>The observer's zone state cannot be encoded without breaking the wire contract.</summary>
     Invariant = 4,
-
-    /// <summary>A keyframe response was built for this observer within the coalescing interval.</summary>
-    RateLimited = 5,
 }
 
 /// <summary>
@@ -97,13 +94,23 @@ public enum KeyframeResponseErrorCode : byte
 /// <param name="ErrorCode">The structured failure classification.</param>
 /// <param name="Error">The snapshot failure that caused an invariant error, when any.</param>
 /// <param name="Detail">A deterministic, non-sensitive failure detail.</param>
+/// <param name="Replayed">
+/// Whether the payload is the cached keyframe of an earlier response instead of a fresh encode. It is
+/// still a complete, valid keyframe for the client; it simply costs no encoding.
+/// </param>
+/// <param name="AlreadySentThisTick">
+/// Whether an identical keyframe payload was already handed to the sender on this tick. The reliable
+/// ordered channel will deliver that frame, so a duplicate request needs no second send.
+/// </param>
 public readonly record struct KeyframeResponseResult(
     bool Success,
     uint SnapshotSequence,
     ReadOnlyMemory<byte> Payload,
     KeyframeResponseErrorCode ErrorCode,
     SnapshotError Error,
-    string Detail)
+    string Detail,
+    bool Replayed = false,
+    bool AlreadySentThisTick = false)
 {
     /// <summary>Builds a failure result.</summary>
     /// <param name="code">Failure classification.</param>

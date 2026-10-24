@@ -24,6 +24,19 @@ internal sealed record SentSnapshot(
     WireEntityId[] Despawns);
 
 /// <summary>
+/// The last keyframe payload one observer was answered with.
+/// </summary>
+/// <param name="Zone">The zone the payload describes.</param>
+/// <param name="Tick">The tick the payload was produced on.</param>
+/// <param name="Sequence">The snapshot sequence the payload carries.</param>
+/// <param name="Payload">The exact generated <c>KeyframeResponse</c> payload bytes.</param>
+internal readonly record struct CachedKeyframe(
+    ZoneId Zone,
+    long Tick,
+    uint Sequence,
+    ReadOnlyMemory<byte> Payload);
+
+/// <summary>
 /// The replication bookkeeping of one observer: its snapshot sequence, its acknowledged baseline, the
 /// aliases the client provably knows, their freshness, and the flow facts.
 /// </summary>
@@ -84,6 +97,8 @@ public sealed class ObserverReplicationLedger
     private bool _resyncRequired;
     private uint _keyframeOutstanding;
     private long _lastKeyframeResponseTick = -1;
+    private long _lastKeyframeHandledTick = -1;
+    private CachedKeyframe? _keyframeCache;
 
     /// <summary>The aliases the client provably knows, mapped to the entity handle they name.</summary>
     /// <remarks>
@@ -269,30 +284,82 @@ public sealed class ObserverReplicationLedger
         }
     }
 
-    /// <summary>Reserves the right to answer one keyframe request.</summary>
+    /// <summary>Gets the last keyframe payload this observer was answered with.</summary>
+    /// <param name="zone">The zone the builder replicates.</param>
     /// <param name="tick">The tick the request arrived on.</param>
     /// <param name="minimumIntervalTicks">
-    /// The number of ticks that must pass between two keyframe responses; zero disables the limit.
+    /// The number of ticks inside which a cached payload is replayed instead of rebuilding; zero always
+    /// rebuilds.
     /// </param>
-    /// <returns>
-    /// <see langword="true"/> when the request should be answered; <see langword="false"/> when a fresh
-    /// response was built too recently and the request is refused as rate limited.
-    /// </returns>
+    /// <param name="cached">The cached payload to replay, when the method returns <see langword="true"/>.</param>
+    /// <param name="alreadySentThisTick">
+    /// Whether a keyframe payload was already handed out on <paramref name="tick"/>, so this answer is a
+    /// duplicate of a frame that is already queued on the reliable channel.
+    /// </param>
+    /// <returns><see langword="true"/> when the cached payload answers the request.</returns>
     /// <remarks>
-    /// A keyframe is a full zone snapshot, so answering every repeat request would let a client turn a
-    /// small control message into unbounded encode and bandwidth work. Coalescing the responses is safe:
-    /// the refused client still holds a keyframe built at most
-    /// <paramref name="minimumIntervalTicks"/> ticks ago.
+    /// <para>
+    /// A keyframe is a full zone snapshot, so rebuilding one for every repeat request would let a 20-byte
+    /// control message drive unbounded encode and bandwidth work. Inside the interval the last encoded
+    /// payload is replayed instead: the client gets a complete, already valid keyframe and the server does
+    /// no encoding. A request after the interval, or a request with no cache (first request, zone change,
+    /// alias reset), rebuilds.
+    /// </para>
+    /// <para>
+    /// The cache is zone-tagged and holds exactly one payload. A request for another zone, or an
+    /// invalidated cache, falls through to a fresh build.
+    /// </para>
     /// </remarks>
-    internal bool TryBeginKeyframeResponse(long tick, int minimumIntervalTicks)
+    internal bool TryReplayKeyframe(
+        ZoneId zone,
+        long tick,
+        int minimumIntervalTicks,
+        out CachedKeyframe cached,
+        out bool alreadySentThisTick)
     {
-        if (_lastKeyframeResponseTick >= 0 && tick - _lastKeyframeResponseTick < minimumIntervalTicks)
+        cached = default;
+        alreadySentThisTick = false;
+
+        if (_keyframeCache is not { } entry
+            || entry.Zone != zone
+            || minimumIntervalTicks <= 0
+            || tick - _lastKeyframeResponseTick >= minimumIntervalTicks)
         {
             return false;
         }
 
-        _lastKeyframeResponseTick = tick;
+        cached = entry;
+        alreadySentThisTick = _lastKeyframeHandledTick == tick;
+        _lastKeyframeHandledTick = tick;
         return true;
+    }
+
+    /// <summary>Remembers the keyframe payload a committed response carried and starts the pacing window.</summary>
+    /// <param name="zone">The zone the payload describes.</param>
+    /// <param name="tick">The tick the payload was produced on.</param>
+    /// <param name="sequence">The snapshot sequence the payload carries.</param>
+    /// <param name="payload">The exact generated <c>KeyframeResponse</c> payload bytes.</param>
+    /// <remarks>
+    /// Called only after the payload was encoded and fit the response limit, so a failed build never
+    /// starts the window and never replaces a usable cache with nothing.
+    /// </remarks>
+    internal void RecordKeyframeResponse(ZoneId zone, long tick, uint sequence, ReadOnlyMemory<byte> payload)
+    {
+        _keyframeCache = new CachedKeyframe(zone, tick, sequence, payload);
+        _lastKeyframeResponseTick = tick;
+        _lastKeyframeHandledTick = tick;
+    }
+
+    /// <summary>Drops the cached keyframe payload, forcing the next request to rebuild.</summary>
+    /// <remarks>
+    /// A zone change and an alias reset invalidate every alias the cached keyframe binds, so replaying it
+    /// would hand the client a snapshot for a world it no longer observes.
+    /// </remarks>
+    internal void InvalidateKeyframeCache()
+    {
+        _keyframeCache = null;
+        _lastKeyframeResponseTick = -1;
+        _lastKeyframeHandledTick = -1;
     }
 
     /// <summary>Counts one invariant failure for an alias and quarantines it at the threshold.</summary>
@@ -337,6 +404,8 @@ public sealed class ObserverReplicationLedger
         _invariantFailures.Clear();
         _quarantined.Clear();
         _lastKeyframeResponseTick = -1;
+        _lastKeyframeHandledTick = -1;
+        _keyframeCache = null;
     }
 
     /// <summary>Applies one acknowledged snapshot to the known alias set and its freshness.</summary>
