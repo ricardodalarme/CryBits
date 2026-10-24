@@ -75,10 +75,10 @@
 | W6-B | `MERGED` | W6-A | `617e27fe`; EF Core model/providers/migrations/workers. |
 | W6-C | `MERGED` | W6-B | Covered by W6-B repositories/outbox/workers. |
 | W6-D | `MERGED` | W6-C | Covered by W6-B SQLite/Postgres tests; Docker gate before W7-H. |
-| W7-A | `IN_PROGRESS` | W2-H, W5-F, W6-C | `feat/w7-a-server-foundation`; composition/sessions/auth/host. |
-| W7-B | `BLOCKED` | W7-A | Session actors. |
-| W7-C | `BLOCKED` | W7-B, W6-C | Auth/characters. |
-| W7-D | `BLOCKED` | W7-C | Tick/ingress. |
+| W7-A | `MERGED` | W2-H, W5-F, W6-C | `35c55c11`; options, composition, sessions, auth, characters, host. |
+| W7-B | `MERGED` | W7-A | Delivered in the W7-A lane (session actors + command/frame seams). |
+| W7-C | `MERGED` | W7-B, W6-C | Delivered in the W7-A lane (Argon2id auth + characters). |
+| W7-D | `IN_PROGRESS` | W7-C | `feat/w7-d-tick-ingress`; fixed tick, ingress, persistence integration. |
 | W7-E | `BLOCKED` | W7-D, W4-D | Interest. |
 | W7-F | `BLOCKED` | W7-E, W5-D | Replication/keyframes; W5-D ready. |
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
