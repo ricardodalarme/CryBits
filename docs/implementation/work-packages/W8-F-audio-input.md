@@ -93,3 +93,12 @@ dotnet build CryBits.slnx -c Debug --nologo
 3. `feat(input): add action maps and focus-aware routing`
 
 Each body references `Refs: W8-F`.
+
+## W8-A handoff
+
+- The focus-aware router and `InputFrame` live in `Client.Runtime.Input`
+  (ADR-041); this project exposes neutral samples/action maps.
+- Audio/UI event consumers bind to `ClientRuntime`'s `ClientEventStream`
+  (ADR-044).
+- MonoGame 3.8.6 is the pinned runtime (ADR-043); sequence the package/solution
+  change after the lane that currently owns the shared build files merges.

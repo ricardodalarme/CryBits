@@ -542,3 +542,39 @@ in-flight step, then start at most one new command — or client and server
 positions diverge by one tick permanently. W8-A's `AdvanceTick` and
 `PredictionQueue.Reconcile` are bound by this ADR; W4-G's implementation is the
 reference.
+
+## ADR-043 — MonoGame 3.8.6 is the target rendering/audio runtime
+
+**Status:** accepted · 2026-10-23
+
+The target game runtime uses `MonoGame.Framework.DesktopGL` 3.8.6 and
+`MonoGame.Content.Builder.Task` 3.8.6. The legacy tree has no MonoGame
+dependency (the pre-rewrite editors still use SFML), so central transitive
+pinning cannot disturb it. SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3 stay for
+the editors and content compiler (ADR-037).
+
+W8-D (rendering) and W8-F (audio/input) own the package additions. Do not add
+MonoGame to the solution while another lane owns `Directory.Packages.props` or
+`CryBits.slnx`; sequence the shared-file change after that lane merges.
+
+## ADR-044 — Client event-stream contract is the UI boundary
+
+**Status:** accepted · 2026-10-23
+
+`CryBits.Client.Runtime.ClientRuntime` exposes an immutable, bounded
+`ClientEventStream` (`ClientEvent` with mirrored enums, independent cursors,
+monotonic sequence + retained floor, overflow counting). `CryBits.Client.UI`
+binds to this stream; it must not read protocol or simulation types.
+
+- `ClientEventKind.ReplicaReset` is published before the new spawns when a
+  keyframe replaces a non-empty replica. The UI rebuilds its entity map from
+  `ReplicaWorld` on reset.
+- Zone changes must pair `ReplicaSynchronizer.SetZone()` with
+  `ClientRuntime.Reset()` so the stream gap is observable.
+- Snapshot-sourced facts (spawn/move/died/despawn) and command rejections are
+  published in apply order; decoded server facts (damage/chat/shop/party/trade/
+  level-up) enter through `Publish`.
+- Held-direction duplicate move commands: the server buffers/acknowledges a
+  same-direction command while moving; the client queue currently rejects it
+  locally. W8-C must align admission and add a duplicate-command test before
+  W8-G/W8-H.

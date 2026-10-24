@@ -122,3 +122,12 @@ dotnet build CryBits.slnx -c Debug --nologo
 4. `feat(rendering): add skia editor backend`
 
 Each body references `Refs: W8-D`, `W8-E`, or `W8-G`.
+
+## W8-A handoff
+
+- Rendering consumes `ReplicaWorld`/`ReplicaEntity` view state and interpolation
+  clocks; it never reads protocol or simulation types.
+- Bind UI overlays to `ClientRuntime`'s `ClientEventStream` (ADR-044), not to
+  the replica directly.
+- MonoGame 3.8.6 is the pinned runtime (ADR-043); sequence the package/solution
+  change after the lane that currently owns the shared build files merges.
