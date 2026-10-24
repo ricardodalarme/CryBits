@@ -1,0 +1,235 @@
+using CryBits.Core.Ids;
+using CryBits.Rendering.Camera;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.MonoGame;
+using CryBits.Rendering.Text;
+using Microsoft.Xna.Framework;
+
+namespace CryBits.Rendering.Tests.MonoGame;
+
+/// <summary>Draw command to sprite batch mapping, exercised through the headless batch seam.</summary>
+public sealed class MonoGameRendererTests
+{
+    private static readonly AssetId SpriteId = new(new Guid("00000000-0000-0000-0000-0000000000e1"));
+    private static readonly AssetId FontId = new(new Guid("00000000-0000-0000-0000-0000000000e2"));
+    private static readonly CameraView Camera = new(1024, 2048, 1, 32, 320, 200);
+
+    [Fact]
+    public void Draw_SpriteMapsDestinationSourceTintAndFlip()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 32, 32);
+        var batch = new RecordingSpriteBatch();
+        var graphics = new RecordingGraphicsState();
+        var renderer = new MonoGameRenderer(batch, textures, graphics, FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(
+            new SetCamera(Camera),
+            new DrawSprite(
+                SpriteId,
+                new RectF(1024, 2048, 1024, 1024),
+                new RectF(0, 0, 32, 32),
+                5,
+                7,
+                Rgba.FromRgb(10, 20, 30),
+                SpriteFlip.Horizontal | SpriteFlip.Vertical)), Camera);
+
+        RecordedDraw draw = Assert.Single(batch.Draws);
+        Assert.Equal(new RectF(1024, 2048, 1024, 1024), draw.Destination);
+        Assert.Equal(new RectF(0, 0, 32, 32), draw.Source);
+        Assert.Equal(Rgba.FromRgb(10, 20, 30), draw.Tint);
+        Assert.Equal(SpriteFlip.Horizontal | SpriteFlip.Vertical, draw.Flip);
+        Assert.Equal(1, graphics.RenderTargetResets);
+        Assert.False(batch.IsOpen);
+    }
+
+    [Fact]
+    public void Draw_AppliesTheCameraAsABatchTransform()
+    {
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, new FakeTextureCache(), new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(new SetCamera(Camera)), Camera);
+
+        SpriteBatchSettings settings = Assert.Single(batch.Begins);
+        Assert.Equal(1f / 32f, settings.Transform.M11, 5);
+        Assert.Equal(1f / 32f, settings.Transform.M22, 5);
+        Assert.Equal(-32f, settings.Transform.M41, 5);
+        Assert.Equal(-64f, settings.Transform.M42, 5);
+        Assert.Null(settings.Scissor);
+    }
+
+    [Fact]
+    public void Draw_QuadUsesTheWhiteIdentityTexture()
+    {
+        var textures = new FakeTextureCache();
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(new SetCamera(Camera), new DrawQuad(new RectF(0, 0, 10, 10), Rgba.FromRgb(1, 2, 3), 1, 2)), Camera);
+
+        RecordedDraw draw = Assert.Single(batch.Draws);
+        Assert.Same(textures.White, draw.Texture);
+        Assert.Null(draw.Source);
+        Assert.Equal(Rgba.FromRgb(1, 2, 3), draw.Tint);
+    }
+
+    [Fact]
+    public void Draw_TextExpandsIntoGlyphSprites()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 8, 8);
+        var atlas = new FontAtlas(
+            FontId,
+            16,
+            12,
+            4,
+            [
+                new FontGlyph('A', SpriteId, new RectF(0, 0, 8, 8), 0, 0, 10),
+                new FontGlyph('B', SpriteId, new RectF(8, 0, 8, 8), 0, 0, 10),
+            ]);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(
+            batch,
+            textures,
+            new RecordingGraphicsState(),
+            new FontAtlasCatalog([atlas]));
+
+        renderer.Draw(List(new SetCamera(Camera), new DrawText(FontId, "AB", PointF.Zero, Rgba.White, 1, 2, TextAlign.Left)), Camera);
+
+        Assert.Equal(2, batch.Draws.Count);
+        Assert.Equal(new RectF(0, 0, 8, 8), batch.Draws[0].Destination);
+        Assert.Equal(new RectF(10, 0, 8, 8), batch.Draws[1].Destination);
+    }
+
+    [Fact]
+    public void Draw_TextWithoutAnAtlasDrawsNothing()
+    {
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, new FakeTextureCache(), new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(new SetCamera(Camera), new DrawText(FontId, "AB", PointF.Zero, Rgba.White, 1, 2, TextAlign.Left)), Camera);
+
+        Assert.Empty(batch.Draws);
+    }
+
+    [Fact]
+    public void Draw_NineSliceExpandsUsingTheUploadedSize()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 32, 16);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(
+            List(new SetCamera(Camera), new DrawNineSlice(SpriteId, new RectF(0, 0, 100, 80), new Thickness(8, 4, 8, 4), Rgba.White, 2, 3)),
+            Camera);
+
+        Assert.Equal(9, batch.Draws.Count);
+        Assert.Equal(new RectF(0, 0, 8, 4), batch.Draws[0].Destination);
+    }
+
+    [Fact]
+    public void Draw_MissingTextureIsSkipped()
+    {
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, new FakeTextureCache(), new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(
+            List(new SetCamera(Camera), new DrawSprite(SpriteId, new RectF(0, 0, 10, 10), null, 0, 0, Rgba.White, SpriteFlip.None)),
+            Camera);
+
+        Assert.Empty(batch.Draws);
+    }
+
+    [Fact]
+    public void Draw_EmptyDestinationIsSkipped()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 32, 32);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(
+            List(new SetCamera(Camera), new DrawSprite(SpriteId, RectF.Empty, null, 0, 0, Rgba.White, SpriteFlip.None)),
+            Camera);
+
+        Assert.Empty(batch.Draws);
+    }
+
+    [Fact]
+    public void Draw_ScissorRestartsTheBatchWithTheClip()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 32, 32);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+        var clip = new RectI(4, 5, 60, 70);
+
+        renderer.Draw(
+            List(
+                new SetCamera(Camera),
+                new SetScissor(clip),
+                Sprite(),
+                new SetScissor(null),
+                Sprite()),
+            Camera);
+
+        Assert.Equal(3, batch.Begins.Count);
+        Assert.Equal(3, batch.Ends);
+        Assert.Null(batch.Begins[0].Scissor);
+        Assert.Equal(clip, batch.Begins[1].Scissor);
+        Assert.Null(batch.Begins[2].Scissor);
+        Assert.Equal(2, batch.Draws.Count);
+    }
+
+    [Fact]
+    public void Draw_CameraChangeRestartsWithTheNewTransform()
+    {
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, new FakeTextureCache(), new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+        var moved = new CameraView(0, 0, 1, 32, 320, 200);
+
+        renderer.Draw(List(new SetCamera(Camera), new SetCamera(moved)), Camera);
+
+        Assert.Equal(2, batch.Begins.Count);
+        Assert.Equal(-32f, batch.Begins[0].Transform.M41, 5);
+        Assert.Equal(0f, batch.Begins[1].Transform.M41, 5);
+    }
+
+    [Fact]
+    public void Activate_ForwardsTheRevisionToTheCache()
+    {
+        var textures = new FakeTextureCache();
+        var renderer = new MonoGameRenderer(new RecordingSpriteBatch(), textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+        var revision = new ContentRevision(new Guid("00000000-0000-0000-0000-0000000000e9"));
+
+        renderer.Activate(revision);
+
+        Assert.Equal(revision, textures.Revision);
+    }
+
+    [Fact]
+    public void TransformOf_ScalesThenTranslatesTheOrigin()
+    {
+        Matrix transform = MonoGameRenderer.TransformOf(new CameraView(320, 640, 3, 2, 100, 100));
+
+        Assert.Equal(1.5f, transform.M11, 5);
+        Assert.Equal(-480f, transform.M41, 5);
+        Assert.Equal(-960f, transform.M42, 5);
+    }
+
+    private static DrawSprite Sprite() =>
+        new(SpriteId, new RectF(0, 0, 1024, 1024), null, 0, 0, Rgba.White, SpriteFlip.None);
+
+    private static DrawList List(params DrawCommand[] commands)
+    {
+        var builder = new DrawListBuilder();
+        foreach (DrawCommand command in commands)
+        {
+            builder.Add(command);
+        }
+
+        return builder.Build();
+    }
+}
