@@ -76,7 +76,8 @@ internal static class SnapshotFactory
             EntityKind.GroundItem,
             Set(
                 (1, Position(tileX, tileY, tileX * WorldUnits.PerTile, tileY * WorldUnits.PerTile, Direction.None)),
-                (4, Appearance(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 0, 0, 0))));
+                (4, Appearance(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 0, 0, 0)),
+                (17, [0x00])));
     }
 
     /// <summary>Builds a spawn from a caller-supplied component set.</summary>

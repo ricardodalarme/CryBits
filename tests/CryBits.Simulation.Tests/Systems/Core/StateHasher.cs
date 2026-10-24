@@ -133,6 +133,7 @@ internal static class StateHasher
                 Int32(bytes, spawn.SpawnTile.Y);
                 Int32(bytes, spawn.RespawnSeconds);
                 Int64(bytes, spawn.RespawnAtTick);
+                Guid(bytes, spawn.SpawnMap.Value);
             }
 
             if (world.Components.TryGet<InventoryState>(out _) && world.Has<InventoryState>(handle))

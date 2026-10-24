@@ -328,6 +328,19 @@ internal sealed class GroundZone
         Boundary.Events.EndPhase();
     }
 
+    /// <summary>Stages several events in one readable generation.</summary>
+    internal void StageEvents<T>(params T[] events)
+        where T : struct
+    {
+        Boundary.Events.BeginPhase();
+        for (var index = 0; index < events.Length; index++)
+        {
+            Boundary.Events.Emit(in events[index]);
+        }
+
+        Boundary.Events.EndPhase();
+    }
+
     /// <summary>Runs the global-domain phase at a tick.</summary>
     internal void RunPhase(SystemPhase phase, long tick)
     {

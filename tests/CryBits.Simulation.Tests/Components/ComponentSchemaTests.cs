@@ -117,7 +117,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.Aggro, nameof(Aggro), 24),
             (ComponentId.Combat, nameof(Combat), 24),
             (ComponentId.Progression, nameof(Progression), 40),
-            (ComponentId.Spawn, nameof(Spawn), 40),
+            (ComponentId.Spawn, nameof(Spawn), 56),
             (ComponentId.ZoneTransfer, nameof(ZoneTransfer), 44),
             (ComponentId.Inventory, nameof(InventoryState), 600),
             (ComponentId.Equipment, nameof(EquipmentState), 120),

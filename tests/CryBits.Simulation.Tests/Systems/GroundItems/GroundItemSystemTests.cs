@@ -9,6 +9,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using System.Collections.Immutable;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;
 
@@ -182,6 +183,7 @@ public sealed class GroundItemSystemTests
         ]);
         var zone = new GroundZone(content);
         var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+        Kill(zone, npc);
 
         zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
@@ -201,6 +203,7 @@ public sealed class GroundItemSystemTests
         var content = GroundItemTestKit.NewContent([new LootEntry(GroundItemTestKit.Rock, 1000, 1, 3)]);
         var zone = new GroundZone(content);
         var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+        Kill(zone, npc);
 
         zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
@@ -223,6 +226,132 @@ public sealed class GroundItemSystemTests
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Empty(Grounds(zone));
+    }
+
+    /// <summary>Two pickups of the same handle by one actor credit exactly one stack.</summary>
+    [Fact]
+    public void Same_actor_double_pickup_credits_once()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(1, Tile);
+        var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 2);
+
+        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.AddCommand(new PickupItemCommand(player, 2, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(2, Total(zone, GroundItemTestKit.Rock));
+        Assert.Equal(2, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        Assert.False(zone.World.Entities.IsAlive(ground));
+        Assert.Single(zone.Events<ItemPickedUpEvent>().ToArray());
+        AssertRejected(zone, CommandRejectionReason.UnknownTarget);
+    }
+
+    /// <summary>Two actors naming the same handle credit exactly one of them.</summary>
+    [Fact]
+    public void Two_actor_double_pickup_credits_once()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var first = zone.AddPlayer(1, Tile);
+        var second = zone.AddPlayer(2, new TilePosition(2, 3));
+        var ground = zone.AddGroundItem(3, Tile, GroundItemTestKit.Rock, 2);
+
+        zone.AddCommand(new PickupItemCommand(first, 1, ground));
+        zone.AddCommand(new PickupItemCommand(second, 2, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(2, Total(zone, GroundItemTestKit.Rock));
+        Assert.Equal(
+            1,
+            (Held(zone, first, GroundItemTestKit.Rock) > 0 ? 1 : 0)
+            + (Held(zone, second, GroundItemTestKit.Rock) > 0 ? 1 : 0));
+        Assert.Single(zone.Events<ItemPickedUpEvent>().ToArray());
+        Assert.False(zone.World.Entities.IsAlive(ground));
+        AssertRejected(zone, CommandRejectionReason.UnknownTarget);
+    }
+
+    /// <summary>Two stacks created in one tick receive distinct deterministic keys.</summary>
+    [Fact]
+    public void Same_tick_ground_spawns_get_distinct_keys()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            Tile,
+            GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1), (GroundItemTestKit.Elixir, 1)));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.AddCommand(new DropItemCommand(player, 2, 1, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var grounds = Grounds(zone);
+        Assert.Equal(2, grounds.Length);
+        Assert.NotEqual(zone.World.Entities.Key(grounds[0]), zone.World.Entities.Key(grounds[1]));
+    }
+
+    /// <summary>A zero despawn tick never expires, even after a very long run.</summary>
+    [Fact]
+    public void Zero_despawn_tick_never_expires()
+    {
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), despawnTicks: 0);
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var ground = SingleGround(zone);
+        Assert.Equal(0, zone.World.Read<GroundItem>(ground).DespawnTick);
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 1_000_000);
+        Assert.True(zone.World.Entities.IsAlive(ground));
+    }
+
+    /// <summary>A duplicate death fact is looted once.</summary>
+    [Fact]
+    public void Duplicate_death_fact_loots_once()
+    {
+        var content = GroundItemTestKit.NewContent([new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1)]);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+        Kill(zone, npc);
+
+        var death = new EntityDiedEvent(npc, null, new Tick(1));
+        zone.StageEvents(death, death);
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Single(Grounds(zone));
+        Assert.Equal(1, Total(zone, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>A death fact for an entity that is no longer dead is stale and spawns no loot.</summary>
+    [Fact]
+    public void Stale_death_fact_spawns_no_loot()
+    {
+        var content = GroundItemTestKit.NewContent([new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1)]);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+
+        zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Empty(Grounds(zone));
+    }
+
+    /// <summary>Loot rolls the pinned amount and stamps the exact expiry tick.</summary>
+    [Fact]
+    public void Loot_amount_and_despawn_tick_are_exact()
+    {
+        var content = GroundItemTestKit.NewContent([new LootEntry(GroundItemTestKit.Rock, 1000, 2, 4)]);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+        Kill(zone, npc);
+
+        zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(7)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 7);
+
+        var stack = zone.World.Read<GroundItem>(SingleGround(zone));
+        Assert.Equal(3, stack.Amount);
+        Assert.Equal(7 + GroundItemSystem.DefaultDespawnTicks, stack.DespawnTick);
     }
 
     /// <summary>An expired stack is destroyed and unindexed on its despawn tick.</summary>
@@ -298,6 +427,23 @@ public sealed class GroundItemSystemTests
         return total;
     }
 
+    /// <summary>Counts the items one actor carries.</summary>
+    private static int Held(GroundZone zone, EntityHandle actor, ContentId<ItemDefinition> item)
+    {
+        var slots = zone.World.Read<InventoryState>(actor).Slots;
+        var total = 0;
+
+        for (var index = 0; index < slots.Length; index++)
+        {
+            if (!slots[index].IsEmpty && slots[index].Item.Equals(item))
+            {
+                total += slots[index].Amount;
+            }
+        }
+
+        return total;
+    }
+
     /// <summary>Enumerates the live ground stacks in ascending handle order.</summary>
     private static EntityHandle[] Grounds(GroundZone zone)
     {
@@ -313,6 +459,13 @@ public sealed class GroundItemSystemTests
 
     /// <summary>Asserts exactly one ground stack and returns its handle.</summary>
     private static EntityHandle SingleGround(GroundZone zone) => Assert.Single(Grounds(zone));
+
+    /// <summary>Marks a fixture NPC dead without running the death system.</summary>
+    private static void Kill(GroundZone zone, EntityHandle npc)
+    {
+        using var write = zone.World.Write<VitalsComponent>(npc);
+        write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+    }
 
     /// <summary>Asserts the single rejection reason of the phase.</summary>
     private static void AssertRejected(GroundZone zone, CommandRejectionReason reason)

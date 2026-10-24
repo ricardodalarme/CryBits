@@ -46,6 +46,12 @@ internal static class AiTestKit
     /// <summary>The primary map identity.</summary>
     internal static readonly MapId Map = CoreSystemTestKit.Map;
 
+    /// <summary>A second published map used for cross-map and two-zone fixtures.</summary>
+    internal static readonly MapId SecondMap = CoreSystemTestKit.WarpMap;
+
+    /// <summary>The zone identity of <see cref="SecondMap"/> when a two-zone catalog is requested.</summary>
+    internal static readonly ZoneId OtherZone = new(Guid.Parse("bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"));
+
     /// <summary>The class identity used by player fixtures.</summary>
     internal static readonly ContentId<ClassDefinition> HeroClass = CoreSystemTestKit.ClassId;
 
@@ -71,10 +77,14 @@ internal static class AiTestKit
     /// <summary>Creates a content snapshot with one eight-by-eight map and the four behaviours.</summary>
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
     /// <param name="placements">The authored NPC placements, or <see langword="null"/> for none.</param>
+    /// <param name="includeSecondMap">Whether the catalog also publishes <see cref="SecondMap"/>.</param>
+    /// <param name="secondPlacements">The authored placements of the second map, or <see langword="null"/>.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         Func<TilePosition, bool>? blocked = null,
-        ImmutableArray<NpcPlacement>? placements = null)
+        ImmutableArray<NpcPlacement>? placements = null,
+        bool includeSecondMap = false,
+        ImmutableArray<NpcPlacement>? secondPlacements = null)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -117,7 +127,7 @@ internal static class AiTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, placements),
+            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements),
             AssetCatalog.Empty,
             rules,
             LocalizationSet.Empty);
@@ -141,10 +151,32 @@ internal static class AiTestKit
     /// <summary>Creates a single-chunk map catalog over an eight-by-eight map.</summary>
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
     /// <param name="placements">The authored NPC placements, or <see langword="null"/> for none.</param>
+    /// <param name="includeSecondMap">Whether the catalog also publishes <see cref="SecondMap"/>.</param>
+    /// <param name="secondPlacements">The authored placements of the second map, or <see langword="null"/>.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
-        ImmutableArray<NpcPlacement>? placements = null)
+        ImmutableArray<NpcPlacement>? placements = null,
+        bool includeSecondMap = false,
+        ImmutableArray<NpcPlacement>? secondPlacements = null)
+    {
+        var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements) };
+
+        if (includeSecondMap)
+        {
+            maps.Add(CreateMap(SecondMap, OtherZone, "ai-kit-chunk-2", blocked: null, secondPlacements));
+        }
+
+        return new MapCatalog(maps);
+    }
+
+    /// <summary>Creates one published eight-by-eight map with a single chunk.</summary>
+    private static MapContent CreateMap(
+        MapId id,
+        ZoneId zone,
+        string hashSeed,
+        Func<TilePosition, bool>? blocked,
+        ImmutableArray<NpcPlacement>? placements)
     {
         var bounds = new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -165,7 +197,7 @@ internal static class AiTestKit
         var chunk = new MapChunk(
             coordinate,
             revision: 1,
-            ContentHash.FromUtf8("ai-kit-chunk"),
+            ContentHash.FromUtf8(hashSeed),
             TileLayer.Empty,
             TileLayer.Empty,
             collision,
@@ -173,8 +205,8 @@ internal static class AiTestKit
 
         var definition = new MapDefinition
         {
-            Id = Map,
-            Zone = Zone,
+            Id = id,
+            Zone = zone,
             Name = new LocalizationKey("map.ai.name"),
             Bounds = bounds,
             Environment = MapEnvironment.Default,
@@ -184,8 +216,7 @@ internal static class AiTestKit
             Revision = 1,
         };
 
-        return new MapCatalog(
-            [new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coordinate, chunk))]);
+        return new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coordinate, chunk));
     }
 
     /// <summary>Creates a world with every component the AI graph declares registered.</summary>
@@ -259,10 +290,11 @@ internal static class AiTestKit
         int key,
         TilePosition tile,
         ContentId<NpcDefinition> definition,
-        int hp = 20)
+        int hp = 20,
+        MapId? map = null)
     {
         var handle = world.Create(Key(key));
-        var position = new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(map ?? Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
 
         world.Add(handle, position);
         world.Add(handle, IdleMovement(tile, 64));
@@ -271,7 +303,7 @@ internal static class AiTestKit
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new Combat(EntityHandle.None, 0, 1));
         world.Add(handle, PathFollow.Empty);
-        world.Add(handle, new SpawnComponent(definition, tile, 2, 0));
+        world.Add(handle, new SpawnComponent(definition, tile, 2, 0, map ?? Map));
         spatial.Add(handle, position, collidable: true);
         return handle;
     }

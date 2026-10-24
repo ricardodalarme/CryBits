@@ -25,8 +25,9 @@ namespace CryBits.Simulation.Systems.Ai;
 /// it.
 /// </para>
 /// <para>
-/// The component write happens only when the selected target or the recorded tick changes, so a stable
-/// target does not bump the revision every tick. The threat value is the fixed
+/// The component write happens only when the selected target or the fixed threat value changes, so a
+/// stable target does not bump the component revision every tick. <see cref="Aggro.LastUpdatedTick"/>
+/// records the tick the current target was acquired. The threat value is the fixed
 /// <see cref="BaseThreat"/>; W4-J can layer party threat on top without changing this contract.
 /// </para>
 /// </remarks>
@@ -117,7 +118,7 @@ public sealed class AggroSystem : ISystem
                 continue;
             }
 
-            if (aggro.Target != best || aggro.LastUpdatedTick != tick || aggro.Threat != BaseThreat)
+            if (aggro.Target != best || aggro.Threat != BaseThreat)
             {
                 using var write = world.Write<Aggro>(handle);
                 write.Value = new Aggro(best, BaseThreat, tick);

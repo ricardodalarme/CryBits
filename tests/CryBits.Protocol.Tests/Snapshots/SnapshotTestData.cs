@@ -51,7 +51,8 @@ internal static class SnapshotTestData
         ushort[] ids = kind switch
         {
             EntityKind.Player => [1, 2, 3, 4, 5],
-            EntityKind.Npc => [1, 2, 3, 4, 6],
+            EntityKind.Npc => [1, 2, 3, 6],
+            EntityKind.GroundItem => [1, 17],
             _ => [1, 4],
         };
 

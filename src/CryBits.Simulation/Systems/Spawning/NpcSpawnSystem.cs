@@ -22,9 +22,12 @@ namespace CryBits.Simulation.Systems.Spawning;
 /// <remarks>
 /// <para>
 /// The system runs in <see cref="SystemPhase.GlobalDomain"/> and walks the immutable map catalog in
-/// ascending map identity and placement order. A placement whose NPC already exists in the zone is
-/// skipped; a placement whose tile is statically blocked or dynamically occupied is deferred to the next
-/// tick, so a spawn never stacks two collidable entities on one tile.
+/// ascending map identity and placement order. Maps authored for another zone are skipped: one zone's
+/// graph must never materialize another zone's NPCs. A placement whose NPC already exists in the zone is
+/// skipped; existence is keyed by the spawn map and the map-local placement index, not by the NPC's
+/// current position, so a warped NPC does not get a duplicate. A placement whose tile is statically
+/// blocked or dynamically occupied is deferred to the next tick, so a spawn never stacks two collidable
+/// entities on one tile.
 /// </para>
 /// <para>
 /// An initial spawn is a structural operation, but the entity needs eight components before any other
@@ -41,10 +44,26 @@ namespace CryBits.Simulation.Systems.Spawning;
 /// than the definition's. <see cref="NpcRespawnSystem"/> re-resolves the override defensively when it
 /// restores the NPC.
 /// </para>
+/// <para>
+/// The system is ordered after the ground-item system because both stage <see cref="Position"/> writes in
+/// this phase; that explicit edge is what keeps the plan free of an ambiguous writer rather than a
+/// declaration-order accident.
+/// </para>
 /// </remarks>
 [System(
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(NpcState), typeof(Position)],
+    Reads = [typeof(NpcState), typeof(Position), typeof(SpawnComponent)],
+    Writes = [
+        typeof(Position),
+        typeof(MovementComponent),
+        typeof(VitalsComponent),
+        typeof(NpcState),
+        typeof(Aggro),
+        typeof(CombatComponent),
+        typeof(PathFollow),
+        typeof(SpawnComponent),
+    ],
+    After = [typeof(CryBits.Simulation.Systems.GroundItems.GroundItemSystem)],
     Cadence = 1)]
 public sealed class NpcSpawnSystem : ISystem
 {
@@ -64,6 +83,11 @@ public sealed class NpcSpawnSystem : ISystem
         for (var mapOrdinal = 0; mapOrdinal < maps.Length; mapOrdinal++)
         {
             var map = maps[mapOrdinal];
+            if (map.Definition.Zone != context.Random.Zone)
+            {
+                continue;
+            }
+
             var placements = map.Definition.Npcs;
 
             for (var placementIndex = 0; placementIndex < placements.Length; placementIndex++)
@@ -90,6 +114,10 @@ public sealed class NpcSpawnSystem : ISystem
     }
 
     /// <summary>Determines whether the placement already has a live NPC in the zone.</summary>
+    /// <remarks>
+    /// The check uses the spawn binding, not the current position: a warped NPC keeps
+    /// <see cref="SpawnComponent.SpawnMap"/> and its map-local index, so it still owns the slot.
+    /// </remarks>
     private static bool Exists(
         World world,
         MapId map,
@@ -99,9 +127,19 @@ public sealed class NpcSpawnSystem : ISystem
         foreach (var handle in world.Query<NpcState, Position>())
         {
             var npc = world.Read<NpcState>(handle);
-            if (npc.SpawnIndex == placementIndex
-                && npc.Definition.Equals(definition)
-                && world.Read<Position>(handle).Map == map)
+            if (npc.SpawnIndex != placementIndex || !npc.Definition.Equals(definition))
+            {
+                continue;
+            }
+
+            if (!world.Has<SpawnComponent>(handle))
+            {
+                continue;
+            }
+
+            var spawn = world.Read<SpawnComponent>(handle);
+            var spawnMap = spawn.SpawnMap.IsEmpty ? world.Read<Position>(handle).Map : spawn.SpawnMap;
+            if (spawnMap == map)
             {
                 return true;
             }
@@ -156,7 +194,8 @@ public sealed class NpcSpawnSystem : ISystem
                 definition.Id,
                 tile,
                 ResolveRespawnSeconds(context, map, placementIndex, definition),
-                0));
+                0,
+                map));
 
         context.Spatial.Add(handle, position, collidable: true);
     }

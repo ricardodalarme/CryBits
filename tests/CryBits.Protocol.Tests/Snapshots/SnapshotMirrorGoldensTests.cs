@@ -90,6 +90,46 @@ public sealed class SnapshotMirrorGoldensTests
     }
 
     [Fact]
+    public void DefaultSpawnPolicy_GroundItem_RequiresPositionAndTheGroundItemBody()
+    {
+        ulong expected = SnapshotComponentId.Mask(SnapshotComponentId.Position)
+            | SnapshotComponentId.Mask(SnapshotComponentId.GroundItem);
+
+        Assert.Equal(expected, SnapshotSpawnPolicy.Default.RequiredMask(EntityKind.GroundItem));
+        Assert.Equal(0UL, SnapshotSpawnPolicy.Default.RequiredMask(EntityKind.GroundItem)
+            & SnapshotComponentId.Mask(SnapshotComponentId.Appearance));
+    }
+
+    [Fact]
+    public void DefaultSpawnPolicy_Npc_UsesSimulationCoreAndProjectsAppearance()
+    {
+        ulong expected = SnapshotComponentId.Mask(SnapshotComponentId.Position)
+            | SnapshotComponentId.Mask(SnapshotComponentId.Movement)
+            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
+            | SnapshotComponentId.Mask(SnapshotComponentId.NpcState);
+
+        Assert.Equal(expected, SnapshotSpawnPolicy.Default.RequiredMask(EntityKind.Npc));
+        Assert.Equal(0UL, SnapshotSpawnPolicy.Default.RequiredMask(EntityKind.Npc)
+            & SnapshotComponentId.Mask(SnapshotComponentId.Appearance));
+    }
+
+    [Fact]
+    public void NpcSpawn_WithoutAppearance_IsAcceptedByTheDefaultPolicy()
+    {
+        byte[] components = ComponentSet(
+            (SnapshotComponentId.Position, [1]),
+            (SnapshotComponentId.Movement, [2]),
+            (SnapshotComponentId.Vitals, [3]),
+            (SnapshotComponentId.NpcState, [4]));
+
+        SnapshotReadResult result = Decode(
+            Encode(Header(), [new EntitySpawnSnapshot(new WireEntityId(1), KeyOne, EntityKind.Npc, components)]));
+
+        Assert.True(result.Success, result.Error?.ToString());
+        Assert.Equal(components, Assert.Single(result.Spawns).Components.ToArray());
+    }
+
+    [Fact]
     public void ServerOnlyComponents_StayEncodableWhenAServerChoosesToReplicateThem()
     {
         byte[] components = ComponentSet(

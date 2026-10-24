@@ -12,7 +12,6 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Spawning;
-using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.GroundItems;
@@ -33,8 +32,11 @@ namespace CryBits.Simulation.Systems.GroundItems;
 /// A drop debits the addressed stack and creates the ground entity before the single inventory write is
 /// observed, so the items are never in both places or in neither. A pickup validates the target, the
 /// one-tile range, the item definition, and the stack room before it touches either side; a rejected
-/// pickup therefore leaves the ground stack and the inventory exactly as they were. The ground entity is
-/// destroyed through the structural command buffer, and it is unindexed at staging so
+/// pickup therefore leaves the ground stack and the inventory exactly as they were. A ground handle that
+/// another pickup or the expiry sweep already staged this tick is rejected as
+/// <see cref="CommandRejectionReason.UnknownTarget"/>, so two commands naming the same stack credit exactly
+/// one inventory write and produce exactly one despawn. The ground entity is destroyed through the
+/// structural command buffer, and it is unindexed at staging so
 /// <see cref="Ecs.Spatial.ZoneSpatialIndex.Validate"/> never sees a dead entry.
 /// </para>
 /// <para>
@@ -55,14 +57,14 @@ namespace CryBits.Simulation.Systems.GroundItems;
     Phase = SystemPhase.GlobalDomain,
     Reads = [
         typeof(Position),
+        typeof(GroundItem),
         typeof(VitalsComponent),
         typeof(NpcState),
-        typeof(SpawnComponent),
         typeof(InventoryState),
         typeof(ShopSession),
         typeof(PlayerProfile),
     ],
-    Writes = [typeof(InventoryState)],
+    Writes = [typeof(InventoryState), typeof(GroundItem), typeof(Position)],
     Cadence = 1)]
 public sealed class GroundItemSystem : ISystem
 {
@@ -238,6 +240,12 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
+        if (IsStaged(command.GroundItem))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownTarget);
+            return;
+        }
+
         var ground = world.Read<GroundItem>(command.GroundItem);
         if (!context.Content.Definitions.Items.TryGet(ground.Item, out _) || ground.Amount <= 0)
         {
@@ -293,7 +301,10 @@ public sealed class GroundItemSystem : ISystem
             var death = deaths[index];
             if (!world.Entities.IsAlive(death.Entity)
                 || !world.Has<NpcState>(death.Entity)
-                || !world.Has<Position>(death.Entity))
+                || !world.Has<Position>(death.Entity)
+                || !world.Has<VitalsComponent>(death.Entity)
+                || !world.Read<VitalsComponent>(death.Entity).IsDead
+                || IsDuplicateDeath(deaths, index, death.Entity))
             {
                 continue;
             }
@@ -330,6 +341,34 @@ public sealed class GroundItemSystem : ISystem
                 Spawn(context, world, entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
             }
         }
+    }
+
+    /// <summary>Determines whether an earlier death fact in the same span names the same victim.</summary>
+    private static bool IsDuplicateDeath(ReadOnlySpan<EntityDiedEvent> deaths, int current, EntityHandle victim)
+    {
+        for (var index = 0; index < current; index++)
+        {
+            if (deaths[index].Entity == victim)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Determines whether the handle is already scheduled for destruction this tick.</summary>
+    private bool IsStaged(EntityHandle handle)
+    {
+        for (var index = 0; index < _removing.Count; index++)
+        {
+            if (_removing[index] == handle)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Stages the destruction of every stack whose despawn tick has arrived.</summary>

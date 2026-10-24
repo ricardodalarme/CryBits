@@ -51,6 +51,7 @@ public sealed class NpcSpawningTests
         Assert.Equal(PlacementTile, zone.World.Read<Position>(handle).Tile);
         Assert.Equal(0, zone.World.Read<NpcState>(handle).SpawnIndex);
         Assert.Equal(7, zone.World.Read<SpawnComponent>(handle).RespawnSeconds);
+        Assert.Equal(AiTestKit.Map, zone.World.Read<SpawnComponent>(handle).SpawnMap);
         Assert.NotNull(zone.Spatial.FindBlockingEntity(AiTestKit.Map, PlacementTile));
         zone.Spatial.Validate(zone.World);
     }
@@ -101,6 +102,107 @@ public sealed class NpcSpawningTests
 
         zone.RunTick(1);
         Assert.Single(zone.Npcs());
+    }
+
+    /// <summary>A placement authored for another zone is never materialized by this zone.</summary>
+    [Fact]
+    public void Placement_in_another_zone_is_skipped()
+    {
+        var content = AiTestKit.NewContent(
+            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
+            includeSecondMap: true,
+            secondPlacements: [new NpcPlacement(AiTestKit.WanderNpc, new TilePosition(5, 5))]);
+        var zone = new SpawnZone(content);
+
+        zone.RunTick(0);
+
+        var npc = Assert.Single(zone.Npcs());
+        Assert.Equal(AiTestKit.Map, zone.World.Read<Position>(npc).Map);
+        Assert.Equal(AiTestKit.AggressiveNpc, zone.World.Read<NpcState>(npc).Definition);
+    }
+
+    /// <summary>A blocked preferred tile falls back to the first free cardinal neighbour.</summary>
+    [Fact]
+    public void Respawn_falls_back_to_a_free_neighbour()
+    {
+        var spawn = new TilePosition(2, 2);
+        var zone = new SpawnZone(Content(blocked: tile => tile == spawn));
+        var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(2, 4), AiTestKit.AggressiveNpc, hp: 0);
+
+        using (var write = zone.World.Write<SpawnComponent>(npc))
+        {
+            write.Value = zone.World.Read<SpawnComponent>(npc) with { SpawnTile = spawn };
+        }
+
+        using (var write = zone.World.Write<NpcState>(npc))
+        {
+            write.Value = zone.World.Read<NpcState>(npc) with { RespawnTick = 5 };
+        }
+
+        zone.RunPhase(SystemPhase.PostSimulation, 5);
+
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(new TilePosition(2, 1), zone.World.Read<Position>(npc).Tile);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>A death on another map returns the NPC to its authored spawn map.</summary>
+    [Fact]
+    public void Cross_map_respawn_returns_to_the_spawn_map()
+    {
+        var zone = new SpawnZone(AiTestKit.NewContent(includeSecondMap: true));
+        var npc = AiTestKit.AddNpc(
+            zone.World,
+            zone.Spatial,
+            1,
+            new TilePosition(2, 2),
+            AiTestKit.AggressiveNpc,
+            hp: 0,
+            map: AiTestKit.SecondMap);
+
+        using (var write = zone.World.Write<SpawnComponent>(npc))
+        {
+            write.Value = new SpawnComponent(AiTestKit.AggressiveNpc, new TilePosition(3, 3), 2, 0, AiTestKit.Map);
+        }
+
+        using (var write = zone.World.Write<NpcState>(npc))
+        {
+            write.Value = zone.World.Read<NpcState>(npc) with { RespawnTick = 5 };
+        }
+
+        zone.RunPhase(SystemPhase.PostSimulation, 5);
+
+        var position = zone.World.Read<Position>(npc);
+        Assert.Equal(AiTestKit.Map, position.Map);
+        Assert.Equal(new TilePosition(3, 3), position.Tile);
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>A warped NPC still owns its placement slot and is not spawned twice.</summary>
+    [Fact]
+    public void Warped_npc_does_not_duplicate_its_placement()
+    {
+        var content = AiTestKit.NewContent(
+            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
+            includeSecondMap: true);
+        var zone = new SpawnZone(content);
+
+        zone.RunTick(0);
+        var npc = Assert.Single(zone.Npcs());
+        var oldPosition = zone.World.Read<Position>(npc);
+        var newPosition = oldPosition with { Map = AiTestKit.SecondMap, World = CryBits.Simulation.Movement.Steps.MovementKernel.TileCenter(PlacementTile) };
+
+        using (var write = zone.World.Write<Position>(npc))
+        {
+            write.Value = newPosition;
+        }
+
+        zone.Spatial.Move(npc, oldPosition, newPosition, collidable: true);
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Single(zone.Npcs());
+        Assert.Equal(AiTestKit.SecondMap, zone.World.Read<Position>(zone.Npcs()[0]).Map);
     }
 
     /// <summary>A due respawn restores vitals, placement, and transient state, then emits the fact.</summary>
@@ -251,7 +353,10 @@ internal sealed class SpawnZone
 {
     /// <summary>Creates the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
-    internal SpawnZone(CryBits.Content.Catalogs.ContentSnapshot content)
+    /// <param name="groundDespawnTicks">The ground-stack lifetime used by the fixture.</param>
+    internal SpawnZone(
+        CryBits.Content.Catalogs.ContentSnapshot content,
+        int groundDespawnTicks = GroundItemSystem.DefaultDespawnTicks)
     {
         Content = content;
         World = AiTestKit.NewWorld();
@@ -274,7 +379,7 @@ internal sealed class SpawnZone
             new DeathSystem(),
             new NpcRespawnSystem(),
             new NpcSpawnSystem(),
-            new GroundItemSystem(),
+            new GroundItemSystem(despawnTicks: groundDespawnTicks),
             new ChatSystem(),
         ];
 
@@ -313,6 +418,18 @@ internal sealed class SpawnZone
     {
         var handles = new List<EntityHandle>();
         foreach (var handle in World.Query<NpcState>())
+        {
+            handles.Add(handle);
+        }
+
+        return [.. handles];
+    }
+
+    /// <summary>Gets every live ground stack handle in ascending handle order.</summary>
+    internal EntityHandle[] Grounds()
+    {
+        var handles = new List<EntityHandle>();
+        foreach (var handle in World.Query<GroundItem>())
         {
             handles.Add(handle);
         }

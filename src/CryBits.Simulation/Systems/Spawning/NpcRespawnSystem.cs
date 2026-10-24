@@ -35,12 +35,14 @@ namespace CryBits.Simulation.Systems.Spawning;
 /// <see cref="NpcState"/> is never touched here.
 /// </para>
 /// <para>
-/// A respawn never commits onto an occupied or statically blocked tile. The preferred spawn tile is
-/// validated against the pinned map content and the zone spatial index excluding the respawning entity;
-/// if it is unavailable, the fixed cardinal neighbours are tried in order, and if none is free the
-/// respawn is deferred to the next tick without restoring vitals or moving the corpse. The placement
-/// respawn override (ADR-026) is re-resolved here so a second death keeps the placement's delay even when
-/// the spawn record was authored elsewhere.
+/// A respawn never commits onto an occupied or statically blocked tile. The preferred map and tile come
+/// from the spawn binding (<see cref="SpawnComponent.SpawnMap"/> and
+/// <see cref="SpawnComponent.SpawnTile"/>), not from the corpse, so a cross-map death returns the NPC to
+/// its authored spawn map. The tile is validated against the pinned map content and the zone spatial index
+/// excluding the respawning entity; if it is unavailable, the fixed cardinal neighbours are tried in
+/// order, and if none is free the respawn is deferred to the next tick without restoring vitals or moving
+/// the corpse. The placement respawn override (ADR-026) is re-resolved here so a second death keeps the
+/// placement's delay even when the spawn record was authored elsewhere.
 /// </para>
 /// <para>
 /// The system draws no randomness, reads no wall clock, and reconciles <see cref="ZoneSpatialIndex"/>
@@ -99,14 +101,17 @@ public sealed class NpcRespawnSystem : ISystem
                 : default;
 
             var preferred = world.Has<SpawnComponent>(handle) ? spawn.SpawnTile : position.Tile;
+            var spawnMap = world.Has<SpawnComponent>(handle) && !spawn.SpawnMap.IsEmpty
+                ? spawn.SpawnMap
+                : position.Map;
 
-            if (!TryFindRespawnTile(context, world, handle, position.Map, preferred, out var tile))
+            if (!TryFindRespawnTile(context, world, handle, spawnMap, preferred, out var tile))
             {
                 Defer(world, handle, npc, context.Tick.Tick.Value);
                 continue;
             }
 
-            Respawn(context, world, handle, npc, spawn, position, tile);
+            Respawn(context, world, handle, npc, spawn, position, spawnMap, tile);
         }
     }
 
@@ -118,6 +123,7 @@ public sealed class NpcRespawnSystem : ISystem
         in NpcState npc,
         in SpawnComponent spawn,
         in Position position,
+        MapId spawnMap,
         TilePosition tile)
     {
         var vitals = world.Read<VitalsComponent>(handle);
@@ -128,7 +134,7 @@ public sealed class NpcRespawnSystem : ISystem
             write.Value = restoredVitals;
         }
 
-        var restored = new Position(position.Map, tile, MovementKernel.TileCenter(tile), position.Facing);
+        var restored = new Position(spawnMap, tile, MovementKernel.TileCenter(tile), position.Facing);
         using (var write = world.Write<Position>(handle))
         {
             write.Value = restored;
@@ -175,9 +181,9 @@ public sealed class NpcRespawnSystem : ISystem
 
         if (world.Has<SpawnComponent>(handle))
         {
-            var resolved = ResolveRespawnSeconds(context, npc, spawn, position.Map);
+            var resolved = ResolveRespawnSeconds(context, npc, spawn, spawnMap);
             using var write = world.Write<SpawnComponent>(handle);
-            write.Value = spawn with { RespawnSeconds = resolved };
+            write.Value = spawn with { RespawnSeconds = resolved, SpawnMap = spawnMap };
         }
 
         using (var write = world.Write<NpcState>(handle))

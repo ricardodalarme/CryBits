@@ -64,7 +64,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Spawn>(
             ComponentId.Spawn,
-            40,
+            56,
             ComponentFlags.ServerOnly),
         Register<ZoneTransfer>(
             ComponentId.ZoneTransfer,

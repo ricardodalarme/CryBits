@@ -7,7 +7,7 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using System.Diagnostics;
+using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
 namespace CryBits.Simulation.Systems.Ai;
 
@@ -17,10 +17,13 @@ namespace CryBits.Simulation.Systems.Ai;
 /// <remarks>
 /// <para>
 /// The brain plans a route once; the world can change before the route finishes (another entity steps onto
-/// the next tile, content changes, or the plan was truncated at <see cref="PathFollow.Capacity"/>). This
-/// system runs in <see cref="SystemPhase.PreSimulation"/> and clears a path whose next step has become
-/// statically blocked or dynamically occupied, recording a trace diagnostic. Movement then sees an empty
-/// path and the brain replans in the same tick.
+/// the next tile, content changes, or the plan was truncated at <see cref="PathFollow.Capacity"/>). The
+/// check is anchored on the tile the entity will occupy: while a step is in flight the queued step starts
+/// from <see cref="CryBits.Simulation.Contracts.Components.Movement.Destination"/>, not from the origin
+/// tile, so a turn beside a wall is caught before it commits. This system runs in
+/// <see cref="SystemPhase.PreSimulation"/> and clears a path whose next step has become statically blocked
+/// or dynamically occupied, recording a trace diagnostic. Movement then sees an empty path and the brain
+/// replans in the same tick.
 /// </para>
 /// <para>
 /// The system writes only <see cref="PathFollow"/> and never extends a path: planning is the brain's
@@ -33,7 +36,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// </remarks>
 [System(
     Phase = SystemPhase.PreSimulation,
-    Reads = [typeof(Position), typeof(PathFollow)],
+    Reads = [typeof(Position), typeof(PathFollow), typeof(MovementComponent)],
     Writes = [typeof(PathFollow)],
     Cadence = 1)]
 public sealed class NpcPathSystem : ISystem
@@ -48,7 +51,7 @@ public sealed class NpcPathSystem : ISystem
         var world = context.World;
         var collision = GetCollision(context);
 
-        foreach (var handle in world.Query<Position, PathFollow>())
+        foreach (var handle in world.Query<Position, PathFollow, MovementComponent>())
         {
             var path = world.Read<PathFollow>(handle);
             if (path.IsComplete)
@@ -57,14 +60,14 @@ public sealed class NpcPathSystem : ISystem
             }
 
             var position = world.Read<Position>(handle);
+            var movement = world.Read<MovementComponent>(handle);
+            var origin = movement.Moving ? movement.Destination : position.Tile;
             var direction = path.GetStep(path.Index);
-            var destination = Step(position.Tile, direction);
+            var destination = Step(origin, direction);
 
             if (collision.IsBlocked(position.Map, destination, handle))
             {
-                Trace.TraceWarning(
-                    FormattableString.Invariant(
-                        $"NPC {handle} has a blocked path step {direction} from {position.Map} {position.Tile}; the path is cleared."));
+                NpcDiagnostics.BlockedStep(handle, position.Map, origin, direction);
 
                 using var write = world.Write<PathFollow>(handle);
                 write.Value = PathFollow.Empty;

@@ -29,15 +29,30 @@ namespace CryBits.Simulation.Systems.Chat;
 /// control character.
 /// </para>
 /// <para>
-/// Private messages require a non-empty target name that resolves to a live player in the zone. Party and
-/// trade messages are gated by <see cref="IChatRoutingQuery"/> when one is injected; without it they are
-/// accepted and the event is the seam W4-J consumes. Local and global messages need no audience lookup:
-/// delivery is the session/replication layer's job and the event names the channel.
+/// Private messages require a non-empty target name that resolves to a live player in the zone; the
+/// emitted <see cref="ChatMessageEvent"/> carries that player's durable key, so delivery does not have to
+/// re-resolve the client-supplied name. Party and trade messages are gated by
+/// <see cref="IChatRoutingQuery"/> when one is injected; without it they are accepted and the event is the
+/// seam W4-J consumes. Local and global messages need no audience lookup: delivery is the
+/// session/replication layer's job and the event names the channel.
 /// </para>
 /// <para>
-/// The per-tick rate limit keeps no state across ticks: it counts the earlier commands of the same sender
-/// in the tick's buffer, so a replay of the same commands produces the same rejections. The system draws
-/// no randomness and reads no wall clock.
+/// The per-tick rate limit keeps no state across ticks: it counts only the messages this system already
+/// accepted for the same sender in the current tick, so a rejected attempt (a system-channel attempt, a
+/// bad target, or unmanageable text) never consumes quota. This is a defensive simulation-side guard, not
+/// the session rate limit: the hard per-session limit is enforced by W7-D ingress before a command reaches
+/// this buffer. The accepted-sender scratch list is cleared at the start of every tick and is bounded by
+/// the tick's chat commands; it is never authoritative state. The system draws no randomness and reads no
+/// wall clock.
+/// </para>
+/// <para>
+/// Chat reads <see cref="Position"/> and <see cref="Vitals"/> only for validation, and its ordering edges
+/// name exactly the systems that write one of those two in this phase: movement writes
+/// <see cref="Position"/>; combat, vitals regeneration, inventory, and equipment write
+/// <see cref="Vitals"/>. Every edge removes a read-after-write hazard the graph would otherwise report, so
+/// none is decorative: a player killed by combat, healed or drained through a container, or moved in this
+/// tick is observed at its settled state before a queued chat is accepted. The system writes no component,
+/// so chat never creates a write hazard of its own.
 /// </para>
 /// <para>
 /// The sanitizer is the only allocating path in this system: the inline contract value is decoded once and
@@ -64,6 +79,7 @@ public sealed class ChatSystem : ISystem
 
     private readonly IChatModerationQuery? _moderation;
     private readonly IChatRoutingQuery? _routing;
+    private readonly List<EntityHandle> _acceptedSenders = [];
 
     /// <summary>Initializes the chat system.</summary>
     /// <param name="moderation">The mute and ban seam, or <see langword="null"/> when none is attached.</param>
@@ -85,6 +101,7 @@ public sealed class ChatSystem : ISystem
 
         var pending = commands.Get<ChatCommand>();
         var world = context.World;
+        _acceptedSenders.Clear();
 
         for (var index = 0; index < pending.Length; index++)
         {
@@ -109,7 +126,7 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            if (CountEarlier(pending, index, command.Actor) >= MaxMessagesPerTick)
+            if (CountAccepted(command.Actor) >= MaxMessagesPerTick)
             {
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.RateLimited);
                 continue;
@@ -121,25 +138,30 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            if (!TryValidateAudience(world, sender, command, out reason))
+            if (!TryValidateAudience(world, sender, command, out var resolvedTarget, out reason))
             {
                 Reject(context, command.Actor, command.Sequence, reason);
                 continue;
             }
 
+            var target = command.Channel == ChatChannel.Private
+                ? world.Entities.Key(resolvedTarget)
+                : EntityKey.Empty;
+
             context.Events?.Emit(
-                new ChatMessageEvent(command.Actor, command.Channel, message, context.Tick.Tick));
+                new ChatMessageEvent(command.Actor, command.Channel, message, context.Tick.Tick, target));
+            _acceptedSenders.Add(command.Actor);
         }
     }
 
-    /// <summary>Counts the earlier commands of the same sender inside one tick.</summary>
-    private static int CountEarlier(ReadOnlySpan<ChatCommand> pending, int current, EntityHandle actor)
+    /// <summary>Counts the accepted messages of the same sender in this tick.</summary>
+    private int CountAccepted(EntityHandle actor)
     {
         var count = 0;
 
-        for (var index = 0; index < current; index++)
+        for (var index = 0; index < _acceptedSenders.Count; index++)
         {
-            if (pending[index].Actor == actor)
+            if (_acceptedSenders[index] == actor)
             {
                 count++;
             }
@@ -173,19 +195,31 @@ public sealed class ChatSystem : ISystem
         return true;
     }
 
-    /// <summary>Validates the channel-specific audience rules.</summary>
+    /// <summary>Validates the channel-specific audience rules and resolves a private recipient.</summary>
+    /// <param name="world">The zone world.</param>
+    /// <param name="sender">The durable identity of the sender.</param>
+    /// <param name="command">The request being validated.</param>
+    /// <param name="recipient">
+    /// The zone-local handle of the private recipient, or <see cref="EntityHandle.None"/> for every other
+    /// channel.
+    /// </param>
+    /// <param name="reason">The rejection reason when the audience is invalid.</param>
+    /// <returns><see langword="true"/> when the channel-specific audience is acceptable.</returns>
     private bool TryValidateAudience(
         World world,
         EntityKey sender,
         in ChatCommand command,
+        out EntityHandle recipient,
         out CommandRejectionReason reason)
     {
+        recipient = EntityHandle.None;
         reason = CommandRejectionReason.InvalidState;
 
         switch (command.Channel)
         {
             case ChatChannel.Private:
-                if (command.TargetName.IsEmpty || !TryResolvePlayer(world, command.TargetName))
+                if (command.TargetName.IsEmpty
+                    || !TryResolvePlayer(world, command.TargetName, out recipient))
                 {
                     reason = CommandRejectionReason.UnknownTarget;
                     return false;
@@ -208,17 +242,19 @@ public sealed class ChatSystem : ISystem
         }
     }
 
-    /// <summary>Finds a live player whose durable name matches the command target.</summary>
-    private static bool TryResolvePlayer(World world, FixedString64 name)
+    /// <summary>Finds the live player whose durable name matches the command target.</summary>
+    private static bool TryResolvePlayer(World world, FixedString64 name, out EntityHandle handle)
     {
-        foreach (var handle in world.Query<PlayerProfile>())
+        foreach (var candidate in world.Query<PlayerProfile>())
         {
-            if (world.Read<PlayerProfile>(handle).Name.Equals(name))
+            if (world.Read<PlayerProfile>(candidate).Name.Equals(name))
             {
+                handle = candidate;
                 return true;
             }
         }
 
+        handle = EntityHandle.None;
         return false;
     }
 

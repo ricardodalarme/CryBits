@@ -9,7 +9,6 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using System.Diagnostics;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
@@ -129,7 +128,7 @@ public sealed class NpcBrainSystem : ISystem
                     break;
 
                 case NpcBehavior.Wander:
-                    PlanWander(world, handle, collision, position, steps, ref random);
+                    PlanWander(world, handle, collision, position, definition.Id, steps, ref random);
                     break;
 
                 default:
@@ -217,7 +216,7 @@ public sealed class NpcBrainSystem : ISystem
                 return;
             }
 
-            TraceFailure(handle, definition.Id, reason);
+            NpcDiagnostics.PlanFailed(handle, definition.Id, reason);
         }
 
         ClearPath(world, handle);
@@ -312,6 +311,7 @@ public sealed class NpcBrainSystem : ISystem
         EntityHandle handle,
         MapCatalogCollision collision,
         in Position position,
+        ContentId<NpcDefinition> definition,
         Span<Direction> steps,
         ref DeterministicRandom random)
     {
@@ -332,7 +332,7 @@ public sealed class NpcBrainSystem : ISystem
             out var length,
             out var reason))
         {
-            TraceFailure(handle, default, reason);
+            NpcDiagnostics.PlanFailed(handle, definition, reason);
             ClearPath(world, handle);
             return;
         }
@@ -377,16 +377,6 @@ public sealed class NpcBrainSystem : ISystem
         using var write = world.Write<PathFollow>(handle);
         write.Value = PathFollow.Empty;
     }
-
-    /// <summary>Records why the brain could not plan a route.</summary>
-    /// <remarks>
-    /// The trace is a diagnostic, not authoritative state: it never influences a decision and a replay
-    /// reproduces the same route without it.
-    /// </remarks>
-    private static void TraceFailure(EntityHandle handle, ContentId<NpcDefinition> definition, object reason) =>
-        Trace.TraceWarning(
-            FormattableString.Invariant(
-                $"NPC {handle} ({definition.Value}) could not plan a path: {reason}."));
 
     /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when inputs change.</summary>
     private MapCatalogCollision GetCollision(in SystemContext context)

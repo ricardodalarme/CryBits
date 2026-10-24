@@ -4,6 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Movement.Collision;
 using CryBits.Simulation.Movement.Paths;
+using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Ai;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
@@ -45,6 +46,25 @@ public sealed class AggroSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(earlier, zone.World.Read<Aggro>(npc).Target);
+    }
+
+    /// <summary>A stable target does not rewrite the aggro component on later ticks.</summary>
+    [Fact]
+    public void Aggro_revision_is_stable_while_the_target_is_stable()
+    {
+        var zone = new AiZone(AiTestKit.NewContent());
+        var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(4, 4), AiTestKit.AggressiveNpc);
+        AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 5));
+
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        var aggro = zone.World.Read<Aggro>(npc);
+        var revision = zone.World.Components.Get<Aggro>().Revision(npc);
+
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        Assert.Equal(aggro, zone.World.Read<Aggro>(npc));
+        Assert.Equal(revision, zone.World.Components.Get<Aggro>().Revision(npc));
     }
 
     /// <summary>A target beyond the aggro range is dropped.</summary>
@@ -207,6 +227,34 @@ public sealed class NpcBrainSystemTests
         Assert.True(success);
         Assert.Equal(PathFollow.Capacity, length);
         Assert.Equal(PathFailureReason.None, reason);
+    }
+
+    /// <summary>A turn queued behind an in-flight step is validated from the step destination.</summary>
+    [Fact]
+    public void Path_system_checks_the_in_flight_destination()
+    {
+        var zone = new AiZone(AiTestKit.NewContent(blocked: tile => tile == new TilePosition(3, 3)));
+        var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(2, 2), AiTestKit.IdleNpc);
+
+        using (var write = zone.World.Write<MovementComponent>(npc))
+        {
+            write.Value = new MovementComponent(
+                MovementKernel.TileCenter(new TilePosition(3, 2)),
+                new TilePosition(3, 2),
+                Direction.Right,
+                MovementMode.Walk,
+                64,
+                Moving: true);
+        }
+
+        using (var write = zone.World.Write<PathFollow>(npc))
+        {
+            write.Value = PathFollow.Empty.WithPath([Direction.Down]);
+        }
+
+        zone.RunPhase(SystemPhase.PreSimulation, 1);
+
+        Assert.True(zone.World.Read<PathFollow>(npc).IsComplete);
     }
 
     /// <summary>A blocked next step is cleared before movement sees the path.</summary>

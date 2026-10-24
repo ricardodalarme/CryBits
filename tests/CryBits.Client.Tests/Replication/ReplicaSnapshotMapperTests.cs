@@ -46,6 +46,7 @@ public sealed class ReplicaSnapshotMapperTests
                     SnapshotFactory.Set(
                         (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 1, 0, 0, 0)),
+                        (SnapshotComponentId.GroundItem, [0x00]),
                         (99, [0xDE, 0xAD, 0xBE, 0xEF]))),
             ]);
 
@@ -77,7 +78,8 @@ public sealed class ReplicaSnapshotMapperTests
                     CryBits.Protocol.Snapshots.EntityKind.GroundItem,
                     SnapshotFactory.Set(
                         (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
-                        (SnapshotComponentId.Appearance, [0x00, 0x01, 0x02]))),
+                        (SnapshotComponentId.Appearance, [0x00, 0x01, 0x02]),
+                        (SnapshotComponentId.GroundItem, [0x00]))),
             ]);
 
         SnapshotReadResult read = SnapshotFactory.Decode(payload);
@@ -126,6 +128,7 @@ public sealed class ReplicaSnapshotMapperTests
                     SnapshotFactory.Set(
                         (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)),
+                        (SnapshotComponentId.GroundItem, [0x00]),
                         (SnapshotComponentId.Inventory, inventoryBody))),
             ]);
 

@@ -39,42 +39,108 @@ public sealed class FixedSeedScenarioTests
         Assert.Equal(first, second);
     }
 
+    /// <summary>The pinned hash of the short-clock sixty-tick scenario.</summary>
+    [Fact]
+    public void Sixty_tick_scenario_hash_is_pinned()
+    {
+        Assert.Equal(
+            ContentHash.Parse("2e2373c4b72c1de431b9680d66d67ad6746d4560f7285176bd89fd48cfa965f8"),
+            RunScenario());
+    }
+
+    /// <summary>The pinned window really contains the death, its loot, the expiries, and the respawn.</summary>
+    [Fact]
+    public void Scenario_window_exercises_expiry_and_respawn()
+    {
+        var zone = BuildScenario(out var npc, out var authoredStack);
+
+        RunTicks(zone, npc, from: 0, to: 10);
+
+        Assert.NotEmpty(zone.Grounds());
+        Assert.True(zone.World.Read<VitalsComponent>(npc).IsDead, "the NPC must be dead before it respawns.");
+        Assert.True(zone.World.Read<NpcState>(npc).RespawnTick > 0, "the corpse must be pending a respawn.");
+        Assert.True(zone.World.Entities.IsAlive(authoredStack), "the authored stack expires later in the window.");
+
+        RunTicks(zone, npc, from: 10, to: 60);
+
+        Assert.False(zone.World.Entities.IsAlive(authoredStack), "the authored stack must expire at its despawn tick.");
+        Assert.Empty(zone.Grounds());
+        Assert.Equal(0, zone.World.Read<NpcState>(npc).RespawnTick);
+        Assert.False(zone.World.Read<VitalsComponent>(npc).IsDead);
+        Assert.Equal(10, zone.World.Read<VitalsComponent>(npc).Hp);
+    }
+
     /// <summary>The W4-I plan is accepted with no ambiguous writers or ordering hazards.</summary>
     [Fact]
     public void Domain_graph_is_accepted_without_hazards()
     {
         var zone = new SpawnZone(GroundItemTestKit.NewContent());
 
-        Assert.Contains(zone.Graph.Systems, descriptor => descriptor.SystemType == typeof(ChatSystem));
-        Assert.Contains(zone.Graph.Systems, descriptor => descriptor.SystemType == typeof(GroundItemSystem));
+        var chat = Assert.Single(zone.Graph.Systems, descriptor => descriptor.SystemType == typeof(ChatSystem));
+        var ground = Assert.Single(zone.Graph.Systems, descriptor => descriptor.SystemType == typeof(GroundItemSystem));
+        var spawn = Assert.Single(zone.Graph.Systems, descriptor => descriptor.SystemType == typeof(NpcSpawnSystem));
         Assert.Contains(zone.Graph.Systems, descriptor => descriptor.SystemType == typeof(NpcRespawnSystem));
+
+        Assert.Contains(typeof(GroundItem), ground.Reads);
+        Assert.Contains(typeof(Position), ground.Reads);
+        Assert.Contains(typeof(InventoryState), ground.Writes);
+        Assert.Contains(typeof(GroundItem), ground.Writes);
+        Assert.Contains(typeof(Position), ground.Writes);
+
+        Assert.Contains(typeof(NpcState), spawn.Reads);
+        Assert.Contains(typeof(Position), spawn.Reads);
+        Assert.Contains(typeof(SpawnComponent), spawn.Reads);
+        Assert.Contains(typeof(Position), spawn.Writes);
+        Assert.Contains(typeof(MovementComponent), spawn.Writes);
+        Assert.Contains(typeof(VitalsComponent), spawn.Writes);
+        Assert.Contains(typeof(NpcState), spawn.Writes);
+        Assert.Contains(typeof(Aggro), spawn.Writes);
+        Assert.Contains(typeof(CombatComponent), spawn.Writes);
+        Assert.Contains(typeof(PathFollow), spawn.Writes);
+        Assert.Contains(typeof(SpawnComponent), spawn.Writes);
+
+        Assert.Empty(chat.Writes);
         Assert.Empty(zone.Graph.ReadWriteHazards);
     }
 
-    /// <summary>Runs the scenario once and returns the authoritative state hash.</summary>
-    private static ContentHash RunScenario()
+    /// <summary>Builds the pinned scenario without running it.</summary>
+    /// <param name="npc">The NPC that dies inside the window.</param>
+    /// <param name="authoredStack">The ground stack placed at tick zero with a finite expiry.</param>
+    /// <returns>The ready fixture.</returns>
+    private static SpawnZone BuildScenario(out EntityHandle npc, out EntityHandle authoredStack)
     {
         var content = GroundItemTestKit.NewContent(
             [new LootEntry(GroundItemTestKit.Rock, 1000, 1, 3)],
             behavior: NpcBehavior.Wander,
             movementSpeed: 64);
-        var zone = new SpawnZone(content);
+        var zone = new SpawnZone(content, groundDespawnTicks: 10);
 
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 1, new TilePosition(1, 1));
         zone.World.Add(
             player,
             new ZoneTransfer(TargetZone, AiTestKit.Map, new TilePosition(3, 3), TransferState.Requested));
 
-        var npc = AiTestKit.AddNpc(
+        npc = AiTestKit.AddNpc(
             zone.World,
             zone.Spatial,
             2,
             new TilePosition(4, 4),
             GroundItemTestKit.Looter);
 
-        zone.AddGroundItem(3, new TilePosition(2, 2), GroundItemTestKit.Rock, 2, despawnTick: 1000);
+        using (var write = zone.World.Write<SpawnComponent>(npc))
+        {
+            write.Value = zone.World.Read<SpawnComponent>(npc) with { RespawnSeconds = 1 };
+        }
 
-        for (var tick = 0; tick < 60; tick++)
+        authoredStack = zone.AddGroundItem(3, new TilePosition(2, 2), GroundItemTestKit.Rock, 2, despawnTick: 20);
+
+        return zone;
+    }
+
+    /// <summary>Runs a tick range, killing the NPC at the pinned death tick.</summary>
+    private static void RunTicks(SpawnZone zone, EntityHandle npc, int from, int to)
+    {
+        for (var tick = from; tick < to; tick++)
         {
             if (tick == 5)
             {
@@ -84,6 +150,14 @@ public sealed class FixedSeedScenarioTests
 
             zone.RunTick(tick);
         }
+    }
+
+    /// <summary>Runs the scenario once and returns the authoritative state hash.</summary>
+    private static ContentHash RunScenario()
+    {
+        var zone = BuildScenario(out var npc, out _);
+
+        RunTicks(zone, npc, from: 0, to: 60);
 
         return DomainStateHasher.Hash(zone.World);
     }
@@ -180,6 +254,7 @@ internal static class DomainStateHasher
                 Int32(bytes, spawn.SpawnTile.Y);
                 Int32(bytes, spawn.RespawnSeconds);
                 Int64(bytes, spawn.RespawnAtTick);
+                Guid(bytes, spawn.SpawnMap.Value);
             }
 
             if (world.Has<ZoneTransfer>(handle))

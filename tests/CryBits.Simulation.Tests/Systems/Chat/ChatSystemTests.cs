@@ -96,13 +96,15 @@ public sealed class ChatSystemTests
     {
         var zone = new ChatZone(null, null);
         var player = zone.AddPlayer(1, "Hero");
-        zone.AddPlayer(2, "Mage");
+        var mage = zone.AddPlayer(2, "Mage");
 
         zone.Send(player, 1, ChatChannel.Private, "hi", "Mage");
         zone.Send(player, 2, ChatChannel.Private, "hi", "Nobody");
         zone.Run();
 
-        Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.True(message.HasTarget);
+        Assert.Equal(zone.World.Entities.Key(mage), message.Target);
         AssertRejected(zone, CommandRejectionReason.UnknownTarget);
     }
 
@@ -136,6 +138,43 @@ public sealed class ChatSystemTests
         zone.Run();
 
         Assert.Equal(2, zone.Events<ChatMessageEvent>().Length);
+    }
+
+    /// <summary>Rejected attempts do not consume the per-tick accepted-message quota.</summary>
+    [Fact]
+    public void Rate_limit_counts_only_accepted_messages()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+
+        zone.Send(player, 1, ChatChannel.System, "rejected");
+        zone.Send(player, 2, ChatChannel.System, "rejected");
+        zone.Send(player, 3, ChatChannel.System, "rejected");
+        zone.Send(player, 4, ChatChannel.Global, "one");
+        zone.Send(player, 5, ChatChannel.Global, "two");
+        zone.Send(player, 6, ChatChannel.Global, "three");
+        zone.Run();
+
+        Assert.Equal(3, zone.Events<ChatMessageEvent>().Length);
+        Assert.Equal(3, zone.Events<CommandRejectedEvent>().Length);
+        Assert.All(
+            zone.Events<CommandRejectedEvent>().ToArray(),
+            rejection => Assert.Equal(CommandRejectionReason.Unauthorized, rejection.Reason));
+    }
+
+    /// <summary>A non-private message carries no target.</summary>
+    [Fact]
+    public void Non_private_message_has_no_target()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+
+        zone.Send(player, 1, ChatChannel.Global, "hi", "Mage");
+        zone.Run();
+
+        var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.False(message.HasTarget);
+        Assert.True(message.Target.IsEmpty);
     }
 
     /// <summary>A silenced sender is rejected before any routing or message work.</summary>

@@ -13,6 +13,17 @@ namespace CryBits.Protocol.Snapshots;
 /// a policy from content rules by overriding <see cref="RequiredMask"/>; the
 /// protocol package only enforces the mask and never reads simulation types.
 /// </para>
+/// <para>
+/// The projection obligation is explicit. An NPC spawn carries the simulation-owned
+/// core components (<c>Position</c>, <c>Movement</c>, <c>Vitals</c>, <c>NpcState</c>)
+/// but not <c>Appearance</c>: the W7-D/W7-F projection synthesizes the renderable
+/// avatar from <c>NpcDefinition.Sprite</c> before encoding the spawn, so requiring
+/// <c>Appearance</c> here would reject every authoritative NPC spawn. A ground-item
+/// spawn carries <c>Position</c> and <c>GroundItem</c>; the projection derives the
+/// icon and label from the referenced <c>ItemDefinition</c>. Player and effect spawns
+/// still require <c>Appearance</c>, because neither resolves a definition the client
+/// could render from.
+/// </para>
 /// </remarks>
 public record SnapshotSpawnPolicy
 {
@@ -36,11 +47,10 @@ public record SnapshotSpawnPolicy
                 SnapshotComponentId.Mask(SnapshotComponentId.Position)
                 | SnapshotComponentId.Mask(SnapshotComponentId.Movement)
                 | SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Appearance)
                 | SnapshotComponentId.Mask(SnapshotComponentId.NpcState),
             EntityKind.GroundItem =>
                 SnapshotComponentId.Mask(SnapshotComponentId.Position)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Appearance),
+                | SnapshotComponentId.Mask(SnapshotComponentId.GroundItem),
             EntityKind.Effect =>
                 SnapshotComponentId.Mask(SnapshotComponentId.Position)
                 | SnapshotComponentId.Mask(SnapshotComponentId.Appearance),

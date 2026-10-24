@@ -19,6 +19,11 @@ namespace CryBits.Simulation.Systems.Chat;
 /// emitted <see cref="CryBits.Simulation.Contracts.Events.ChatMessageEvent"/> is the routing fact the
 /// server delivers once W4-J exists. The chat system never invents a party or trade aggregate.
 /// </para>
+/// <para>
+/// An implementation is a tick-local cache over the current party and trade registries: it must answer
+/// from memory, must not perform I/O, database access, or network calls, and must not mutate the world.
+/// The chat system calls it on the tick thread for every party or trade message.
+/// </para>
 /// </remarks>
 public interface IChatRoutingQuery
 {

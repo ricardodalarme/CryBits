@@ -16,6 +16,11 @@ namespace CryBits.Simulation.Systems.Chat;
 /// the valid configuration for a test or a host without persistence, and it never silently treats a
 /// silenced player as allowed once a real implementation is injected.
 /// </para>
+/// <para>
+/// An implementation is a tick-local cache: it must answer from memory, must not perform I/O, database
+/// access, or network calls, and must not mutate the world. The chat system calls it on the tick thread
+/// before any message is accepted, so blocking or allocating in it stalls the simulation.
+/// </para>
 /// </remarks>
 public interface IChatModerationQuery
 {
