@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Input</RootNamespace>
+    <AssemblyName>CryBits.Input</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+  </ItemGroup>
+</Project>

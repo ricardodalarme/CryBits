@@ -157,6 +157,13 @@
           "xunit.v3.runner.common": "[4.0.2]"
         }
       },
+      "crybits.audio": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.client.runtime": {
         "type": "Project",
         "dependencies": {
@@ -186,6 +193,12 @@
       },
       "crybits.core": {
         "type": "Project"
+      },
+      "crybits.input": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
       },
       "crybits.net": {
         "type": "Project",
