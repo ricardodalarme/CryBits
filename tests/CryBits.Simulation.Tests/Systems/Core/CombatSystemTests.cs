@@ -1,0 +1,247 @@
+using CryBits.Content.Rules;
+using CryBits.Core.Math;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Scheduling;
+using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
+using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Tests.Systems.Core;
+
+/// <summary>
+/// Fixed-seed scenarios for deterministic combat: damage, critical hits, mitigation, clamping,
+/// cooldown, validation, and the boundary between damage and death.
+/// </summary>
+public sealed class CombatSystemTests
+{
+    /// <summary>A plain hit applies the integer rule damage after mitigation.</summary>
+    [Fact]
+    public void Attack_applies_integer_damage()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var vitals = zone.World.Read<VitalsComponent>(target);
+        Assert.Equal(10, vitals.Hp);
+
+        var damage = zone.Events<DamageDealtEvent>();
+        Assert.Equal(1, damage.Length);
+        Assert.Equal(attacker, damage[0].Attacker);
+        Assert.Equal(target, damage[0].Victim);
+        Assert.Equal(10, damage[0].Amount);
+        Assert.False(damage[0].Critical);
+
+        var combat = zone.World.Read<CombatComponent>(attacker);
+        Assert.Equal(target, combat.Target);
+        Assert.Equal(5, combat.LastAttackTick);
+        Assert.Equal(23, combat.CooldownTicks);
+    }
+
+    /// <summary>A certain critical roll applies the critical multiplier exactly.</summary>
+    [Fact]
+    public void Critical_hit_multiplies_damage()
+    {
+        var zone = Zone(new CombatRules(10, 1, 1000, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(5, zone.World.Read<VitalsComponent>(target).Hp);
+        var damage = zone.Events<DamageDealtEvent>();
+        Assert.Equal(1, damage.Length);
+        Assert.Equal(15, damage[0].Amount);
+        Assert.True(damage[0].Critical);
+    }
+
+    /// <summary>A zero critical chance never produces a critical hit.</summary>
+    [Fact]
+    public void Zero_critical_chance_is_never_critical()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var damage = zone.Events<DamageDealtEvent>();
+        Assert.Equal(1, damage.Length);
+        Assert.False(damage[0].Critical);
+    }
+
+    /// <summary>Mitigation can never reduce an attack below one point.</summary>
+    [Fact]
+    public void Damage_never_drops_below_one()
+    {
+        var zone = Zone(new CombatRules(0, 1000, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.World.Add(target, new ProgressionComponent(0, 1, 0, 0, 5, 0, 0, 0));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(19, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(1, zone.Events<DamageDealtEvent>()[0].Amount);
+    }
+
+    /// <summary>Damage clamps the victim at zero hit points instead of going negative.</summary>
+    [Fact]
+    public void Damage_clamps_at_zero_hit_points()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 5);
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(0, zone.World.Read<VitalsComponent>(target).Hp);
+    }
+
+    /// <summary>A second attack inside the cooldown window is rejected and leaves the cooldown intact.</summary>
+    [Fact]
+    public void Cooldown_rejects_the_second_attack()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+        var afterFirst = zone.World.Read<CombatComponent>(attacker);
+
+        zone.AddCommand(new AttackCommand(attacker, 2, target));
+        zone.RunPhase(SystemPhase.Simulation, 6);
+
+        Assert.Equal(10, zone.World.Read<VitalsComponent>(target).Hp);
+        var rejected = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejected.Length);
+        Assert.Equal(CommandRejectionReason.OnCooldown, rejected[0].Reason);
+        Assert.Equal(afterFirst, zone.World.Read<CombatComponent>(attacker));
+    }
+
+    /// <summary>A dead target is rejected without a damage fact.</summary>
+    [Fact]
+    public void Dead_target_is_rejected()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 0);
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var rejected = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejected.Length);
+        Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
+        Assert.Equal(0, zone.Events<DamageDealtEvent>().Length);
+    }
+
+    /// <summary>A target outside the rule range is rejected.</summary>
+    [Fact]
+    public void Out_of_range_target_is_rejected()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var rejected = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejected.Length);
+        Assert.Equal(CommandRejectionReason.OutOfRangeTarget, rejected[0].Reason);
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+    }
+
+    /// <summary>An actor cannot attack itself.</summary>
+    [Fact]
+    public void Self_target_is_rejected()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, attacker));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var rejected = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejected.Length);
+        Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
+        Assert.Equal(100, zone.World.Read<VitalsComponent>(attacker).Hp);
+    }
+
+    /// <summary>Lethal damage only reduces hit points; no death fact is emitted in Simulation.</summary>
+    [Fact]
+    public void Lethal_damage_does_not_resolve_death()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 5);
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(0, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.True(zone.World.Entities.IsAlive(target));
+        Assert.Equal(0, zone.Events<EntityDiedEvent>().Length);
+    }
+
+    /// <summary>A rejected attack does not consume or reset the attacker's cooldown state.</summary>
+    [Fact]
+    public void Rejected_attack_does_not_reset_cooldown()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var combat = zone.World.Read<CombatComponent>(attacker);
+        Assert.Equal(0, combat.LastAttackTick);
+        Assert.Equal(23, combat.CooldownTicks);
+        Assert.False(combat.HasTarget);
+
+        zone.AddCommand(new AttackCommand(attacker, 2, target));
+        zone.RunPhase(SystemPhase.Simulation, 30);
+
+        Assert.Equal(combat, zone.World.Read<CombatComponent>(attacker));
+    }
+
+    /// <summary>A dead actor cannot attack.</summary>
+    [Fact]
+    public void Dead_actor_is_rejected()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1), hp: 0);
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var rejected = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejected.Length);
+        Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+    }
+
+    /// <summary>Builds a zone with combat rules and regeneration disabled.</summary>
+    private static CoreZone Zone(CombatRules combat)
+    {
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            combat: combat,
+            vitals: new VitalsRules(0, 0, 0));
+        return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules));
+    }
+}
