@@ -1,0 +1,117 @@
+using CryBits.Core.Results;
+using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.EntityFrameworkCore.Workers;
+using CryBits.Server.Characters;
+using CryBits.Server.Persistence;
+using CryBits.Server.Options;
+
+namespace CryBits.Server.Composition;
+
+/// <summary>
+/// Adapts the EF Core character worker to the server's persistence seam.
+/// </summary>
+/// <remarks>
+/// The worker owns debouncing, one in-flight save per character, and shutdown priority. The adapter only
+/// forwards lifecycle calls, so the server runtime never depends on an EF Core type.
+/// </remarks>
+public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
+{
+    private readonly CharacterPersistenceWorker _worker;
+
+    /// <summary>Creates the adapter.</summary>
+    /// <param name="options">The server options.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    public EfCharacterPersistenceWorker(ServerOptions options, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var gateway = EfCharacterPersistenceGateway.For(
+            options.Persistence.Provider == ServerPersistenceProvider.Sqlite
+                ? PersistenceProvider.Sqlite
+                : PersistenceProvider.Postgres,
+            options.ResolveConnectionString());
+
+        var workerOptions = new CharacterPersistenceWorkerOptions
+        {
+            Capacity = options.Persistence.SnapshotQueueCapacity,
+            MaxConcurrentSaves = options.Persistence.MaxConcurrentSaves,
+            Debounce = TimeSpan.FromSeconds(options.Persistence.SnapshotDebounceSeconds),
+            FlushTimeout = TimeSpan.FromSeconds(options.Persistence.FlushTimeoutSeconds),
+        };
+
+        _worker = new CharacterPersistenceWorker(gateway, workerOptions, timeProvider);
+    }
+
+    /// <inheritdoc />
+    public int SavedCount => _worker.SavedCount;
+
+    /// <inheritdoc />
+    public int FailedCount => _worker.FailedCount;
+
+    /// <inheritdoc />
+    public Task RunAsync(CancellationToken cancellationToken) => _worker.RunAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority) =>
+        _worker.TryEnqueue(
+            record,
+            disconnectPriority ? CharacterSnapshotPriority.Disconnect : CharacterSnapshotPriority.Dirty);
+
+    /// <inheritdoc />
+    public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        var result = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
+        return result.IsComplete;
+    }
+}
+
+/// <summary>
+/// Enqueues a drained character snapshot on the persistence worker.
+/// </summary>
+/// <remarks>
+/// A disconnect snapshot is queued at disconnect priority so it is written before routine dirty ticks.
+/// The drain does not await the database; the worker's shutdown flush waits for the queue.
+/// </remarks>
+public sealed class CharacterSessionPersistence : ICharacterSessionPersistence
+{
+    private readonly ICharacterPersistenceWorker _worker;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Creates the sink.</summary>
+    /// <param name="worker">The persistence worker.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="worker"/> is <see langword="null"/>.</exception>
+    public CharacterSessionPersistence(ICharacterPersistenceWorker worker, TimeProvider? timeProvider = null)
+    {
+        _worker = worker ?? throw new ArgumentNullException(nameof(worker));
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    /// <inheritdoc />
+    public ValueTask<Result> FlushAsync(
+        CharacterSnapshot snapshot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var now = _timeProvider.GetUtcNow();
+        var record = snapshot.Record.WithState(
+            snapshot.State,
+            snapshot.Record.ContentRevision,
+            now,
+            now);
+
+        // The worker owns the queue; a rejected snapshot is reported instead of dropped silently.
+        if (!_worker.TryEnqueue(record, disconnectPriority: true))
+        {
+            return ValueTask.FromResult(
+                Result.Fail(
+                    CryBits.Persistence.PersistenceErrors.UnavailableError(
+                        "The character persistence queue is not accepting snapshots.")));
+        }
+
+        return ValueTask.FromResult(Result.Ok());
+    }
+}

@@ -1,0 +1,36 @@
+using System.Collections.Concurrent;
+using CryBits.Core.Ids;
+
+namespace CryBits.Server.Snapshots;
+
+/// <summary>
+/// Tracks the zones that have produced a snapshot baseline and drains pending replication work.
+/// </summary>
+/// <remarks>
+/// The W7-F replication service replaces the drain body with a real pending-work counter. Until then the
+/// service tracks baselines exactly and reports a completed drain, which keeps the lifecycle and the
+/// entry gate testable without inventing snapshot bytes.
+/// </remarks>
+public sealed class SnapshotService : ISnapshotService
+{
+    private readonly ConcurrentDictionary<ZoneId, byte> _baselines = new();
+
+    /// <inheritdoc />
+    public bool HasBaseline(ZoneId zone) => !zone.IsEmpty && _baselines.ContainsKey(zone);
+
+    /// <inheritdoc />
+    public void MarkBaseline(ZoneId zone)
+    {
+        if (!zone.IsEmpty)
+        {
+            _baselines[zone] = 0;
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask DrainAsync(CancellationToken cancellationToken = default) =>
+        ValueTask.CompletedTask;
+
+    /// <inheritdoc />
+    public void Release(ZoneId zone) => _baselines.TryRemove(zone, out _);
+}
