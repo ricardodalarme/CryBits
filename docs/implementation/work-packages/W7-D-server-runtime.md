@@ -134,3 +134,13 @@ dotnet build CryBits.slnx -c Debug --nologo
 6. `test(server): add loopback multi-client integration`
 
 Each body references the relevant W7 subpackage.
+
+## Session command sink (ADR-051)
+
+- `ServerIngress` consumes `ISessionCommandSink` (session, channel, sequence,
+  payload). It does not edit `Sessions/**` or `Server.Composition/**`; a
+  lifecycle change is a W7-B amendment.
+- Transport callbacks only enqueue; drain/persistence never run in a callback.
+- The `Active` deadline is refreshed by valid activity; timeouts are polled by
+  the session supervisor, not by ingress.
+- Protocol errors/auth refusals are framed `ProtocolError` messages.

@@ -675,3 +675,33 @@ system produces for NPCs or ground items. The masks are:
 obligation: W7-D/W7-F synthesize it from `NpcDefinition.Sprite` /
 `ItemDefinition.Icon` (or omit it) when encoding a spawn; the simulation
 archetype does not carry it. Components are add-only; the mask never shrinks.
+
+## ADR-051 — Session actors own lifecycle; ingress consumes a command sink
+
+**Status:** accepted · 2026-10-24
+
+A transport callback may only enqueue an immutable session message. It must never
+await drain, persistence, party, or world work. The session actor owns lifecycle
+and exposes an `ISessionCommandSink` (bounded, session-scoped) carrying
+`(session, channel, sequence, payload)` for the ingress layer.
+
+- W7-A/B own accept/drain/timeout/framed rejection and the sink seam.
+- W7-D's `Ingress/**` consumes the sink; it does not reach into `Sessions/**`
+  or `Server.Composition/**`. If W7-D needs a lifecycle change, it is a W7-B
+  amendment, not a drive-by edit.
+- Drain and message processing share one owner/gate; no message is processed
+  once `Draining` starts, and drain steps/close/disconnect each run exactly
+  once.
+- Protocol errors and auth refusals are sent as W5-C frames, never raw payload
+  bytes.
+- The `Active` idle deadline refreshes on valid activity.
+
+## ADR-052 — W7-G content access goes through the content client
+
+**Status:** accepted · 2026-10-24
+
+`Server` may reference `Content`/`Content.Store`, but the live content agent
+(W7-G) needs `Content.Client`/`Content.Service.Contracts`. Add those edges to
+`Server.Composition` (or host the adapter in a composition-layer project) and
+record the edge before W7-G starts. `Server` must never reference
+`Content.Service`.
