@@ -84,14 +84,20 @@ public interface ICommandMessageDecoder
 }
 
 /// <summary>
-/// The decoder a host uses before a gameplay command schema is generated.
+/// The decoder a host uses when it has deliberately not bound the generated gameplay decoder.
 /// </summary>
 /// <remarks>
-/// The current protocol schema declares the handshake, authentication, and readiness messages only: it
-/// carries no gameplay command messages yet, so there is nothing to decode and this type reports every
-/// frame as <see cref="CommandDecodeStatus.UnknownMessage"/>. It exists so the ingress pipeline is
-/// complete, counted, and testable without inventing a wire layout that the schema does not declare. The
-/// composition root replaces it with the generated decoder when the command messages land.
+/// <para>
+/// The gameplay schema now declares the command messages, so the composition root binds
+/// <c>GameplayCommandMessageDecoder</c> (ADR-056) and this type is <b>not</b> registered. It remains as the
+/// explicit "this host accepts no command" binding a test or a diagnostic host can select; it reports every
+/// frame as <see cref="CommandDecodeStatus.UnknownMessage"/> instead of pretending to decode it.
+/// </para>
+/// <para>
+/// Never compose it next to the real decoder with <c>TryAddEnumerable</c>: the last registration wins and a
+/// silently unbound placeholder would reject every command while the host reports the channel as bound
+/// (ADR-055).
+/// </para>
 /// </remarks>
 public sealed class UnboundCommandMessageDecoder : ICommandMessageDecoder
 {

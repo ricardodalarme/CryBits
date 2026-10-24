@@ -27,7 +27,15 @@ public readonly record struct IngressResult(
     int Rejected,
     int DecodeFailures,
     int Backlog,
-    int ClosedSessions);
+    int ClosedSessions)
+{
+    /// <summary>The keyframe requests routed to the replication host.</summary>
+    /// <remarks>
+    /// A keyframe request is answered after the zones commit their tick, so it is counted separately from
+    /// an accepted command: it changed nothing in the world and produced no typed command.
+    /// </remarks>
+    public int KeyframeRequests { get; init; }
+}
 
 /// <summary>
 /// The ingress step of the ordered tick.
@@ -77,6 +85,7 @@ public sealed class ServerIngress : ICommandIngressStep
     private readonly IZoneTickSource _zones;
     private readonly ICommandMessageDecoder _decoder;
     private readonly ICommandRejectionSink _rejections;
+    private readonly IKeyframeRequestSink _keyframes;
     private readonly ServerIngressOptions _options;
     private readonly int _hertz;
     private readonly IngressMetrics? _metrics;
@@ -97,6 +106,11 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <param name="options">The bounds, or <see langword="null"/> for the defaults.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="keyframes">
+    /// The keyframe-request sink, or <see langword="null"/> for
+    /// <see cref="DiscardingKeyframeRequestSink"/>. A keyframe request is not a gameplay command, so it is
+    /// routed here instead of being rejected as an unknown message.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The options are out of range.</exception>
     public ServerIngress(
@@ -108,13 +122,15 @@ public sealed class ServerIngress : ICommandIngressStep
         TickRate rate,
         ServerIngressOptions? options = null,
         IngressMetrics? metrics = null,
-        ILogger<ServerIngress>? logger = null)
+        ILogger<ServerIngress>? logger = null,
+        IKeyframeRequestSink? keyframes = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
         _decoder = decoder ?? throw new ArgumentNullException(nameof(decoder));
         _rejections = rejections ?? throw new ArgumentNullException(nameof(rejections));
+        _keyframes = keyframes ?? DiscardingKeyframeRequestSink.Instance;
 
         if (rate.Hertz < TickRate.MinHertz)
         {
@@ -155,6 +171,7 @@ public sealed class ServerIngress : ICommandIngressStep
         var accepted = 0;
         var rejected = 0;
         var decodeFailures = 0;
+        var keyframeRequests = 0;
         var closed = 0;
 
         for (var index = 0; index < count; index++)
@@ -188,6 +205,10 @@ public sealed class ServerIngress : ICommandIngressStep
                     case CommandOutcome.DecodeFailed:
                         rejected++;
                         decodeFailures++;
+                        break;
+
+                    case CommandOutcome.KeyframeRequested:
+                        keyframeRequests++;
                         break;
 
                     case CommandOutcome.SessionInvalid:
@@ -224,7 +245,10 @@ public sealed class ServerIngress : ICommandIngressStep
         var backlog = _source.Count;
         _metrics?.RecordBacklog(backlog);
 
-        return new IngressResult(tick, accepted, rejected, decodeFailures, backlog, closed);
+        return new IngressResult(tick, accepted, rejected, decodeFailures, backlog, closed)
+        {
+            KeyframeRequests = keyframeRequests,
+        };
     }
 
     /// <summary>Processes one queued command.</summary>
@@ -258,6 +282,14 @@ public sealed class ServerIngress : ICommandIngressStep
         }
 
         var header = frame.Header;
+
+        // A keyframe request is a control fact about the client's replica, not a gameplay command. It is
+        // routed to replication before the command-channel checks, because the schema declares it on the
+        // control channel and the command decoder would reject it as an unknown message.
+        if (header.MessageId == MessageIds.KeyframeRequest)
+        {
+            return RouteKeyframeRequest(command, header, frame.Payload, actor, state, tick);
+        }
 
         if (command.Channel != ChannelKind.Commands || header.Channel != MessageChannel.Commands)
         {
@@ -374,6 +406,59 @@ public sealed class ServerIngress : ICommandIngressStep
                     tick,
                     decoded: false);
         }
+    }
+
+    /// <summary>Routes one keyframe request to the replication host.</summary>
+    /// <param name="command">The queued session command the frame arrived in.</param>
+    /// <param name="header">The decoded frame header.</param>
+    /// <param name="payload">The frame payload, without the header.</param>
+    /// <param name="actor">The session that sent the request.</param>
+    /// <param name="state">The session's ingress bookkeeping.</param>
+    /// <param name="tick">The tick being drained.</param>
+    /// <returns>What the request produced.</returns>
+    /// <remarks>
+    /// A keyframe request shares the session's control sequence lane and its command budget, because it is
+    /// client-driven work like a command but far more expensive. It is only a request: the host answers it
+    /// after the zones commit the tick, and a request that names a zone the session already left is
+    /// dropped there instead of becoming a protocol error.
+    /// </remarks>
+    private CommandOutcome RouteKeyframeRequest(
+        in SessionCommand command,
+        FrameHeader header,
+        ReadOnlySequence<byte> payload,
+        SessionActor actor,
+        SessionIngressState state,
+        Tick tick)
+    {
+        if (command.Channel != ChannelKind.Control || header.Channel != MessageChannel.Control)
+        {
+            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.Unauthorized, tick);
+        }
+
+        if (!state.TryConsumeToken())
+        {
+            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.RateLimited, tick);
+        }
+
+        if (header.Sequence == 0 || !state.TryAdvanceSequence((int)header.Channel, header.Sequence))
+        {
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.InvalidSequence,
+                tick);
+        }
+
+        if (actor.State != SessionState.Active || actor.Character is null || actor.Observer.Zone.IsEmpty)
+        {
+            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.InvalidState, tick);
+        }
+
+        // The sink keeps the payload until the zone commits its tick, so the copy must not alias the
+        // transport buffer.
+        _keyframes.Request(actor.Id, payload.ToArray());
+        return CommandOutcome.KeyframeRequested;
     }
 
     /// <summary>Emits one rejection fact and records it.</summary>
@@ -588,5 +673,8 @@ public sealed class ServerIngress : ICommandIngressStep
 
         /// <summary>The session was closed because it could not command.</summary>
         SessionInvalid = 3,
+
+        /// <summary>A keyframe request was routed to the replication host.</summary>
+        KeyframeRequested = 4,
     }
 }
