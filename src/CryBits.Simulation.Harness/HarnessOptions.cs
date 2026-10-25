@@ -32,6 +32,9 @@ namespace CryBits.Simulation.Harness;
 /// </remarks>
 public sealed record HarnessOptions
 {
+    private readonly ulong _partyIdSeed = PartyRegistry.DefaultIdSeed;
+    private readonly ulong _tradeIdSeed = TradeRegistry.DefaultIdSeed;
+
     /// <summary>Gets the fixture content snapshot the world simulates against.</summary>
     /// <remarks>The snapshot must carry a non-empty <see cref="ContentSnapshot.Revision"/>.</remarks>
     public required ContentSnapshot Content { get; init; }
@@ -64,10 +67,24 @@ public sealed record HarnessOptions
     public CharacterSnapshotOptions SnapshotOptions { get; init; } = CharacterSnapshotOptions.Default;
 
     /// <summary>Gets the first party identity value, which a replay must reproduce.</summary>
-    public ulong PartyIdSeed { get; init; } = PartyRegistry.DefaultIdSeed;
+    /// <remarks>
+    /// Zero is normalized to <see cref="PartyRegistry.DefaultIdSeed"/> when the option is set, because that is
+    /// the value the registry would use anyway. The two spellings therefore describe one run, and a record can
+    /// never claim a seed the simulation did not use.
+    /// </remarks>
+    public ulong PartyIdSeed
+    {
+        get => _partyIdSeed;
+        init => _partyIdSeed = value == 0 ? PartyRegistry.DefaultIdSeed : value;
+    }
 
     /// <summary>Gets the first trade identity value, which a replay must reproduce.</summary>
-    public ulong TradeIdSeed { get; init; } = TradeRegistry.DefaultIdSeed;
+    /// <remarks>Zero is normalized to <see cref="TradeRegistry.DefaultIdSeed"/> for the same reason as the party seed.</remarks>
+    public ulong TradeIdSeed
+    {
+        get => _tradeIdSeed;
+        init => _tradeIdSeed = value == 0 ? TradeRegistry.DefaultIdSeed : value;
+    }
 
     /// <summary>
     /// Gets a value indicating whether a per-tick invariant violation throws

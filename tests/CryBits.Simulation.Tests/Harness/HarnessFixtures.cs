@@ -58,6 +58,19 @@ internal static class HarnessFixtures
     internal static readonly ContentId<ItemDefinition> Rock =
         new(Guid.Parse("6f708192-a3b4-45c6-97f8-091011121314"));
 
+    /// <summary>The consumable that awards experience.</summary>
+    internal static readonly ContentId<ItemDefinition> Potion =
+        new(Guid.Parse("92a3b4c5-d6e7-48f9-8a0b-121314151617"));
+
+    /// <summary>The experience the fixture potion awards, chosen to cross two level thresholds.</summary>
+    internal const long PotionExperience = 150;
+
+    /// <summary>
+    /// The ground-stack lifetime of the fixture, in ticks. It is short enough for a looted stack to expire
+    /// inside the three-hundred-tick window, so the corpus exercises the expiry sweep.
+    /// </summary>
+    internal const int DefaultGroundItemDespawnTicks = 60;
+
     /// <summary>The idle NPC the player attacks.</summary>
     internal static readonly ContentId<NpcDefinition> Dummy =
         new(Guid.Parse("708192a3-b4c5-46d7-8809-101112131415"));
@@ -135,6 +148,17 @@ internal static class HarnessFixtures
                 MaxStack = 5,
                 Price = 5,
             },
+            new ItemDefinition
+            {
+                Id = Potion,
+                Name = new LocalizationKey("item.harness.potion.name"),
+                Icon = Asset,
+                Kind = ItemKind.Consumable,
+                Stackable = true,
+                MaxStack = 10,
+                Price = 25,
+                PotionExperience = PotionExperience,
+            },
         ]);
 
         var npcs = new DefinitionCatalog<NpcDefinition>(
@@ -192,6 +216,7 @@ internal static class HarnessFixtures
     /// <param name="groundItemDespawnTicks">The ground-stack lifetime, or zero for no expiry.</param>
     /// <param name="partyIdSeed">The first party identity value of the run.</param>
     /// <param name="tradeIdSeed">The first trade identity value of the run.</param>
+    /// <param name="aliceName">The character name of the first player.</param>
     /// <returns>The built scenario.</returns>
     internal static HarnessScenario Scenario(
         ContentSnapshot? content = null,
@@ -199,9 +224,10 @@ internal static class HarnessFixtures
         int ticks = 300,
         bool withParty = true,
         int bobGold = 5,
-        int groundItemDespawnTicks = 0,
+        int groundItemDespawnTicks = DefaultGroundItemDespawnTicks,
         ulong partyIdSeed = PartyRegistry.DefaultIdSeed,
-        ulong tradeIdSeed = TradeRegistry.DefaultIdSeed)
+        ulong tradeIdSeed = TradeRegistry.DefaultIdSeed,
+        string aliceName = "Alice")
     {
         var snapshot = content ?? Content();
 
@@ -214,9 +240,9 @@ internal static class HarnessFixtures
             .Player(
                 Alice,
                 new TilePosition(1, 1),
-                "Alice",
+                aliceName,
                 HeroClass,
-                inventory: Inventory((Sword, 1), (Rock, 2), (Gold, 10)))
+                inventory: Inventory((Sword, 1), (Rock, 2), (Gold, 10), (Potion, 1)))
             .Player(
                 Bob,
                 new TilePosition(1, 2),
@@ -229,6 +255,10 @@ internal static class HarnessFixtures
         builder.At(3).Attack(Alice, DummyKey);
         builder.At(20).Drop(Alice, 1, 1);
         builder.At(26).Pickup(Alice, Rock);
+
+        // The consumable is the fixture's only real experience producer: the inventory system emits the award
+        // and the leveling system applies it in the post-simulation phase of the same tick.
+        builder.At(60).UseItem(Alice, 3);
 
         if (withParty)
         {

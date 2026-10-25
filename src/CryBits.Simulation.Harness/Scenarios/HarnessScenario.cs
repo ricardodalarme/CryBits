@@ -1,6 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using System.Collections.Immutable;
 using System.Globalization;
 
@@ -68,8 +70,8 @@ public sealed class HarnessScenario
         StartTick = startTick;
         TickCount = tickCount;
         GroundItemDespawnTicks = groundItemDespawnTicks;
-        PartyIdSeed = partyIdSeed;
-        TradeIdSeed = tradeIdSeed;
+        PartyIdSeed = partyIdSeed == 0 ? PartyRegistry.DefaultIdSeed : partyIdSeed;
+        TradeIdSeed = tradeIdSeed == 0 ? TradeRegistry.DefaultIdSeed : tradeIdSeed;
         Actions = actions;
 
         var log = ImmutableArray.CreateBuilder<string>(actions.Length);
@@ -116,11 +118,18 @@ public sealed class HarnessScenario
     public int GroundItemDespawnTicks { get; }
 
     /// <summary>Gets the first party identity value of the run.</summary>
-    /// <remarks>A party record changes the state hash through its identity, so a replay must reproduce the seed.</remarks>
+    /// <remarks>
+    /// A party record changes the state hash through its identity, so a replay must reproduce the seed. Zero is
+    /// normalized to <see cref="PartyRegistry.DefaultIdSeed"/> here and in the options, so the recorded seed is
+    /// always the seed the registries actually use.
+    /// </remarks>
     public ulong PartyIdSeed { get; }
 
     /// <summary>Gets the first trade identity value of the run.</summary>
-    /// <remarks>A trade record changes the state hash through its identity, so a replay must reproduce the seed.</remarks>
+    /// <remarks>
+    /// A trade record changes the state hash through its identity, so a replay must reproduce the seed. Zero is
+    /// normalized to <see cref="TradeRegistry.DefaultIdSeed"/> here and in the options.
+    /// </remarks>
     public ulong TradeIdSeed { get; }
 
     /// <summary>Gets the scheduled actions, sorted by tick and then by declaration order.</summary>

@@ -93,6 +93,13 @@ public sealed class ScenarioTick
     public ScenarioTick Pickup(EntityKey actor, ContentId<ItemDefinition> item) =>
         Add(new PickupAction(_tick, _builder.NextSequence(), actor, item));
 
+    /// <summary>Schedules the use of a consumable or equippable item from an inventory slot.</summary>
+    /// <param name="actor">The durable identity of the using character.</param>
+    /// <param name="inventorySlot">The zero-based inventory slot to use.</param>
+    /// <returns>This tick builder.</returns>
+    public ScenarioTick UseItem(EntityKey actor, int inventorySlot) =>
+        Add(new UseItemAction(_tick, _builder.NextSequence(), actor, inventorySlot));
+
     /// <summary>Schedules a party invite.</summary>
     /// <param name="actor">The durable identity of the inviting player.</param>
     /// <param name="target">The durable identity of the invited player.</param>

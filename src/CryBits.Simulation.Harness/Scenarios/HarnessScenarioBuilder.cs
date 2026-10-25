@@ -116,20 +116,26 @@ public sealed class HarnessScenarioBuilder
     /// <summary>Sets the first party identity value of the run.</summary>
     /// <param name="seed">The identity seed. Zero means <see cref="PartyRegistry.DefaultIdSeed"/>.</param>
     /// <returns>This builder.</returns>
-    /// <remarks>The seed changes the party identity a run allocates, which the state hash covers.</remarks>
+    /// <remarks>
+    /// The seed changes the party identity a run allocates, which the state hash covers. Zero is normalized to
+    /// the default, so a scenario spelled with zero and one produces the same record and the same hashes.
+    /// </remarks>
     public HarnessScenarioBuilder WithPartyIdSeed(ulong seed)
     {
-        _partyIdSeed = seed;
+        _partyIdSeed = seed == 0 ? PartyRegistry.DefaultIdSeed : seed;
         return this;
     }
 
     /// <summary>Sets the first trade identity value of the run.</summary>
     /// <param name="seed">The identity seed. Zero means <see cref="TradeRegistry.DefaultIdSeed"/>.</param>
     /// <returns>This builder.</returns>
-    /// <remarks>The seed changes the trade identity a run allocates, which the state hash covers.</remarks>
+    /// <remarks>
+    /// The seed changes the trade identity a run allocates, which the state hash covers. Zero is normalized to
+    /// the default, so a scenario spelled with zero and one produces the same record and the same hashes.
+    /// </remarks>
     public HarnessScenarioBuilder WithTradeIdSeed(ulong seed)
     {
-        _tradeIdSeed = seed;
+        _tradeIdSeed = seed == 0 ? TradeRegistry.DefaultIdSeed : seed;
         return this;
     }
 

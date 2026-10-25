@@ -22,10 +22,26 @@ internal sealed class SpawnPlayerAction : ScenarioAction
     /// <inheritdoc />
     public override string Describe() => string.Create(
         CultureInfo.InvariantCulture,
-        $"spawn-player key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} name={_spawn.Name} class={_spawn.Class.Value}");
+        $"spawn-player key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} name={_spawn.Name} class={_spawn.Class.Value} hp={_spawn.Hp} mp={_spawn.Mp} maxHp={_spawn.MaxHp} maxMp={_spawn.MaxMp} level={_spawn.Level} experience={_spawn.Experience} inventory={Occupied(_spawn.Inventory.Slots)} equipment={Occupied(_spawn.Equipment.Slots)} hotbar={_spawn.Hotbar.UsedSlotCount}");
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.SpawnPlayer(_spawn);
+
+    /// <summary>Counts the occupied slots of a stack collection.</summary>
+    private static int Occupied(ReadOnlySpan<ItemStack> slots)
+    {
+        var count = 0;
+
+        for (var index = 0; index < slots.Length; index++)
+        {
+            if (!slots[index].IsEmpty)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
 }
 
 /// <summary>Creates the non-player character entity described by an <see cref="NpcSpawn"/>.</summary>
@@ -40,7 +56,7 @@ internal sealed class SpawnNpcAction : ScenarioAction
     /// <inheritdoc />
     public override string Describe() => string.Create(
         CultureInfo.InvariantCulture,
-        $"spawn-npc key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} definition={_spawn.Definition.Value} hp={_spawn.Hp}");
+        $"spawn-npc key={_spawn.Key.Value} map={_spawn.Map.Value} tile={_spawn.Tile.X},{_spawn.Tile.Y} definition={_spawn.Definition.Value} hp={_spawn.Hp} maxHp={_spawn.MaxHp} respawn={_spawn.RespawnSeconds}");
 
     /// <inheritdoc />
     internal override void Apply(HarnessWorld world) => world.SpawnNpc(_spawn);
@@ -302,6 +318,34 @@ internal sealed class PickupAction : ScenarioCommandAction
 
         world.Enqueue(new PickupItemCommand(actor, _sequence, best));
     }
+}
+
+/// <summary>Enqueues a <see cref="UseItemCommand"/> for a scenario key.</summary>
+/// <remarks>
+/// A consumable use is the fixture's only real experience producer: the inventory system emits the award in
+/// the simulation phase and the leveling system consumes it in the post-simulation phase of the same tick, so
+/// a scheduled use exercises the phase-staged event path instead of a synthetic fact.
+/// </remarks>
+internal sealed class UseItemAction : ScenarioCommandAction
+{
+    private readonly EntityKey _actor;
+    private readonly uint _sequence;
+    private readonly int _inventorySlot;
+
+    /// <summary>Initializes the action.</summary>
+    internal UseItemAction(Tick tick, uint sequence, EntityKey actor, int inventorySlot)
+        : base(tick, string.Create(
+            CultureInfo.InvariantCulture,
+            $"use-item seq={sequence} actor={actor.Value} slot={inventorySlot}"))
+    {
+        _sequence = sequence;
+        _actor = actor;
+        _inventorySlot = inventorySlot;
+    }
+
+    /// <inheritdoc />
+    protected override void Append(HarnessWorld world) =>
+        world.Enqueue(new UseItemCommand(world.FindHandle(_actor), _sequence, _inventorySlot));
 }
 
 /// <summary>Enqueues a <see cref="PartyInviteCommand"/> for scenario keys.</summary>

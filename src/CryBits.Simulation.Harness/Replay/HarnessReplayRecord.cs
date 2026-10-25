@@ -1,6 +1,8 @@
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Harness.Hashing;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -72,14 +74,14 @@ public sealed class HarnessReplayRecord
     /// <param name="startTick">The first simulated tick.</param>
     /// <param name="tickCount">The number of simulated ticks.</param>
     /// <param name="groundItemDespawnTicks">The ground-stack lifetime in ticks, or zero for no expiry.</param>
-    /// <param name="partyIdSeed">The first party identity value of the run.</param>
-    /// <param name="tradeIdSeed">The first trade identity value of the run.</param>
+    /// <param name="partyIdSeed">The first party identity value of the run; zero means <see cref="PartyRegistry.DefaultIdSeed"/>.</param>
+    /// <param name="tradeIdSeed">The first trade identity value of the run; zero means <see cref="TradeRegistry.DefaultIdSeed"/>.</param>
     /// <param name="schemaHashes">The content and component schema identities.</param>
     /// <param name="commandLog">The canonical scenario action log.</param>
     /// <param name="tickHashes">The expected state hash of every tick, in simulated order.</param>
     /// <exception cref="ArgumentException">
-    /// An array is the default value, a command log entry is <see langword="null"/> or contains a line break,
-    /// or the tick count disagrees with the hash count.
+    /// An array is the default value, a command log entry is <see langword="null"/>, empty, or contains a line
+    /// break, or the tick count disagrees with the hash count.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="groundItemDespawnTicks"/> is negative.</exception>
     public HarnessReplayRecord(
@@ -128,6 +130,15 @@ public sealed class HarnessReplayRecord
                     nameof(commandLog));
             }
 
+            if (entry.Length == 0)
+            {
+                throw new ArgumentException(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"The command log entry {index} is empty, which the canonical line format cannot represent."),
+                    nameof(commandLog));
+            }
+
             if (entry.AsSpan().IndexOfAny('\r', '\n') >= 0)
             {
                 throw new ArgumentException(
@@ -145,8 +156,8 @@ public sealed class HarnessReplayRecord
         StartTick = startTick;
         TickCount = tickCount;
         GroundItemDespawnTicks = groundItemDespawnTicks;
-        PartyIdSeed = partyIdSeed;
-        TradeIdSeed = tradeIdSeed;
+        PartyIdSeed = partyIdSeed == 0 ? PartyRegistry.DefaultIdSeed : partyIdSeed;
+        TradeIdSeed = tradeIdSeed == 0 ? TradeRegistry.DefaultIdSeed : tradeIdSeed;
         SchemaHashes = schemaHashes;
         CommandLog = commandLog;
         TickHashes = tickHashes;
@@ -176,9 +187,18 @@ public sealed class HarnessReplayRecord
     public int GroundItemDespawnTicks { get; }
 
     /// <summary>Gets the first party identity value of the run.</summary>
+    /// <remarks>
+    /// The registries treat zero as <see cref="PartyRegistry.DefaultIdSeed"/>, so the record stores the effective
+    /// seed: a record can never spell a seed the simulation did not use, and the two spellings of one run have one
+    /// canonical text.
+    /// </remarks>
     public ulong PartyIdSeed { get; }
 
     /// <summary>Gets the first trade identity value of the run.</summary>
+    /// <remarks>
+    /// The registries treat zero as <see cref="TradeRegistry.DefaultIdSeed"/>, so the record stores the effective
+    /// seed, for the same reason as the party seed.
+    /// </remarks>
     public ulong TradeIdSeed { get; }
 
     /// <summary>Gets the content and component schema identities of the run.</summary>
