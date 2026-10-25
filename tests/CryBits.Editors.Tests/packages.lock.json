@@ -361,8 +361,8 @@
           "Avalonia.Themes.Fluent": "[12.1.4, )",
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Client": "[1.0.0, )",
-          "CryBits.Content.Compiler": "[1.0.0, )",
           "CryBits.Content.Format": "[1.0.0, )",
+          "CryBits.Content.Service.Contracts": "[1.0.0, )",
           "CryBits.Content.Workspace": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.0-rc.2.26504.105, )"

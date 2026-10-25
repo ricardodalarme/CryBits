@@ -78,6 +78,62 @@ public sealed class ShellViewModelTests
     }
 
     [Fact]
+    public async Task SupersededValidation_DoesNotReachTheDiagnosticsPanel()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var invalidSession = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        invalidSession.Apply(
+            new CryBits.Content.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
+                new CryBits.Content.Definitions.ItemDefinition
+                {
+                    Id = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
+                        Guid.Parse("22222222-0000-0000-0000-0000000000fe")),
+                    Name = new CryBits.Content.Localization.LocalizationKey("item.invalid.name"),
+                    Icon = new CryBits.Core.Ids.AssetId(Guid.Parse("66666666-0000-0000-0000-0000000000fe")),
+                    Kind = CryBits.Content.Definitions.ItemKind.Consumable,
+                    Stackable = true,
+                    MaxStack = 1,
+                    Price = 1,
+                }));
+        var invalid = await invalidSession.ValidateAsync(TestContext.Current.CancellationToken);
+        Assert.NotEmpty(invalid.Diagnostics);
+
+        using var validInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var valid = await validInner.ValidateAsync(TestContext.Current.CancellationToken);
+        Assert.Empty(valid.Diagnostics);
+
+        using var session = new SequencedValidationSession(validInner, invalid, valid);
+        var options = new EditorShellOptions
+        {
+            ServiceAddress = "http://localhost:5180",
+            AuditIdentity = "test-editor",
+            ValidationDebounce = TimeSpan.Zero,
+        };
+        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options);
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        shell.ApplyEdit(EditorTestData.LocalizationEdit());
+        await session.FirstSlowValidationStarted.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken);
+
+        await shell.ValidateAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(shell.Diagnostics);
+        Assert.Equal(0, shell.ErrorCount);
+    }
+
+    [Fact]
+    public async Task ApplyThenManualValidate_Completes()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var shell = CreateShell(gateway, out _);
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        shell.ApplyEdit(EditorTestData.LocalizationEdit());
+
+        await shell.ValidateAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task NavigateDiagnostic_SelectsTheOwningModuleAndDocument()
     {
         var gateway = new FakeContentServiceGateway();
@@ -114,6 +170,33 @@ public sealed class ShellViewModelTests
     }
 
     [Fact]
+    public async Task ServiceValidationBlocked_RefreshesDiagnosticsAndStoresNoRevision()
+    {
+        var gateway = new FakeContentServiceGateway
+        {
+            FailPublishValidation = true,
+            ServiceDiagnostics =
+            [
+                new CryBits.Core.Diagnostics.Diagnostic(
+                    "content.test.blocked",
+                    CryBits.Core.Diagnostics.DiagnosticSeverity.Error,
+                    "The service rejected the draft.",
+                    "map/test"),
+            ],
+        };
+        using var shell = CreateShell(gateway, out var _, out var _);
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        shell.ApplyEdit(EditorTestData.LocalizationEdit());
+
+        await shell.PublishAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, shell.ErrorCount);
+        Assert.Single(shell.Diagnostics);
+        Assert.Contains("Publish blocked", shell.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(gateway.Published);
+    }
+
+    [Fact]
     public async Task PublishFailure_ShowsABlockingDialogAndKeepsLiveUntouched()
     {
         var gateway = new FakeContentServiceGateway { FailPublish = true };
@@ -141,6 +224,9 @@ public sealed class ShellViewModelTests
         Assert.NotEqual("—", shell.ValidationReportIdentity);
         Assert.Equal(EditorTestData.BaseRevision, gateway.LiveRevision);
         Assert.NotEmpty(shell.Revisions);
+        Assert.False(shell.IsDirty);
+        Assert.Equal(gateway.Published[0].Revision.Value.ToString("D"), shell.BaseRevisionText);
+        Assert.Equal(gateway.Published[0].Revision.Value.ToString("D"), shell.DraftRevisionText);
 
         shell.SelectedRevision = shell.Revisions[0];
         await shell.PromoteAsync(TestContext.Current.CancellationToken);

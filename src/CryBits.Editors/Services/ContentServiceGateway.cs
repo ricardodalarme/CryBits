@@ -3,59 +3,76 @@ using CryBits.Content.Client;
 using CryBits.Content.Format.Reading;
 using CryBits.Content.Service.Contracts;
 using CryBits.Content.Workspace.Editing;
+using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 
 namespace CryBits.Editors.Services;
 
 /// <summary>
-/// The gRPC-backed content service gateway.
+/// The content-service gateway.
 /// </summary>
 /// <remarks>
-/// The class owns one <see cref="ContentServiceClient"/> and converts every service failure into a
-/// small editor exception. It never leaks a service-contract type to a view model.
+/// <para>
+/// The gateway owns the editor's publish policy: it resolves the live base, decodes the published
+/// bundle, fetches the service validation report before publishing, and translates the stable tooling
+/// error codes into the small editor exceptions. The transport owns the gRPC contract details.
+/// </para>
+/// <para>
+/// It never promotes as part of a publish and never mutates a live catalog.
+/// </para>
 /// </remarks>
 public sealed class ContentServiceGateway : IContentServiceGateway
 {
-    private readonly ContentServiceClient _client;
+    private readonly IContentServiceTransport _transport;
     private bool _disposed;
 
     /// <summary>Creates the gateway over a content tooling endpoint.</summary>
     /// <param name="options">The client options.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     public ContentServiceGateway(ContentClientOptions options)
+        : this(new GrpcContentServiceTransport(options))
     {
-        ArgumentNullException.ThrowIfNull(options);
-        _client = new ContentServiceClient(options);
+    }
+
+    /// <summary>Creates the gateway over an explicit transport.</summary>
+    /// <param name="transport">The transport.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="transport"/> is <see langword="null"/>.</exception>
+    public ContentServiceGateway(IContentServiceTransport transport)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        _transport = transport;
     }
 
     /// <inheritdoc />
     public async Task<ContentSnapshot> OpenBaseAsync(ContentRevision revision, CancellationToken ct = default)
     {
+        ThrowIfDisposed();
+
         try
         {
             if (revision.IsEmpty)
             {
-                var live = await _client.ListRevisionsAsync(limit: 1, status: RevisionStatus.Live, ct: ct)
-                    .ConfigureAwait(false);
-                var record = live.Revisions.FirstOrDefault();
+                var live = await _transport.ListRevisionsAsync(1, liveOnly: true, ct).ConfigureAwait(false);
+                var record = live.FirstOrDefault();
                 if (record is null)
                 {
                     return ContentSnapshot.Empty;
                 }
 
-                if (!Guid.TryParse(record.Revision, out var liveId) || liveId == Guid.Empty)
+                if (record.Revision.IsEmpty)
                 {
                     throw new EditorContentServiceException(
                         ContentServiceErrorCodes.InvalidArgument,
                         "The content service returned an invalid live revision identity.");
                 }
 
-                revision = new ContentRevision(liveId);
+                revision = record.Revision;
             }
 
             using var buffer = new MemoryStream();
-            await _client.DownloadBundleAsync(revision, buffer, ct).ConfigureAwait(false);
+            await _transport.DownloadBundleAsync(revision, buffer, ct).ConfigureAwait(false);
             var read = ContentBundleSnapshotReader.Read(
                 buffer.ToArray(),
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
@@ -67,14 +84,14 @@ public sealed class ContentServiceGateway : IContentServiceGateway
                     ContentServiceErrorCodes.NotFound,
                     read.Error?.Message ?? "The published bundle could not be decoded.");
         }
-        catch (ContentClientException exception)
+        catch (EditorTransportException exception)
         {
             throw Translate(exception);
         }
     }
 
     /// <inheritdoc />
-    public async Task<EditorRevisionRecord> PublishDraftAsync(
+    public async Task<EditorPublishReceipt> PublishDraftAsync(
         ContentRevision baseRevision,
         ContentRevision candidateRevision,
         IReadOnlyList<WorkspaceEdit> edits,
@@ -83,6 +100,7 @@ public sealed class ContentServiceGateway : IContentServiceGateway
     {
         ArgumentNullException.ThrowIfNull(edits);
         ArgumentNullException.ThrowIfNull(assetHashes);
+        ThrowIfDisposed();
 
         if (baseRevision.IsEmpty)
         {
@@ -91,21 +109,38 @@ public sealed class ContentServiceGateway : IContentServiceGateway
                 "Publishing a workspace requires a live base revision. Bootstrap the first revision with the content CLI.");
         }
 
+        var workspaceId = Guid.Empty;
         try
         {
-            var opened = await _client.OpenWorkspaceAsync(baseRevision, ct).ConfigureAwait(false);
-            if (!Guid.TryParse(opened.WorkspaceId, out var workspaceId) || workspaceId == Guid.Empty)
+            workspaceId = await _transport.OpenWorkspaceAsync(baseRevision, ct).ConfigureAwait(false);
+            await _transport
+                .SaveDraftAsync(workspaceId, baseRevision, edits, assetHashes, ct)
+                .ConfigureAwait(false);
+
+            var diagnostics = await _transport.ValidateDraftAsync(workspaceId, ct).ConfigureAwait(false);
+            if (diagnostics.Any(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
             {
-                throw new EditorContentServiceException(
-                    ContentServiceErrorCodes.InvalidArgument,
-                    "The content service returned an invalid workspace identity.");
+                throw new EditorContentValidationException(
+                    "The service validation found blocking errors.",
+                    diagnostics);
             }
 
-            await _client.SaveDraftAsync(workspaceId, baseRevision, edits, assetHashes, ct).ConfigureAwait(false);
-            var published = await _client.PublishAsync(workspaceId, candidateRevision, ct).ConfigureAwait(false);
-            return ToRecord(published);
+            var revision = await _transport
+                .PublishAsync(workspaceId, candidateRevision, ct)
+                .ConfigureAwait(false);
+            return new EditorPublishReceipt(revision, diagnostics);
         }
-        catch (ContentClientException exception)
+        catch (EditorContentValidationException)
+        {
+            throw;
+        }
+        catch (EditorTransportException exception) when (
+            exception.ErrorCode == ContentServiceErrorCodes.ValidationFailed)
+        {
+            var diagnostics = await TryReadDiagnosticsAsync(workspaceId, ct).ConfigureAwait(false);
+            throw new EditorContentValidationException(exception.Message, diagnostics);
+        }
+        catch (EditorTransportException exception)
         {
             throw Translate(exception);
         }
@@ -114,11 +149,12 @@ public sealed class ContentServiceGateway : IContentServiceGateway
     /// <inheritdoc />
     public async Task<EditorRevisionRecord> PromoteAsync(ContentRevision revision, CancellationToken ct = default)
     {
+        ThrowIfDisposed();
         try
         {
-            return ToRecord(await _client.PromoteAsync(revision, ct).ConfigureAwait(false));
+            return await _transport.PromoteAsync(revision, ct).ConfigureAwait(false);
         }
-        catch (ContentClientException exception)
+        catch (EditorTransportException exception)
         {
             throw Translate(exception);
         }
@@ -127,11 +163,12 @@ public sealed class ContentServiceGateway : IContentServiceGateway
     /// <inheritdoc />
     public async Task<EditorRevisionRecord> RollbackAsync(ContentRevision revision, CancellationToken ct = default)
     {
+        ThrowIfDisposed();
         try
         {
-            return ToRecord(await _client.RollbackAsync(revision, ct).ConfigureAwait(false));
+            return await _transport.RollbackAsync(revision, ct).ConfigureAwait(false);
         }
-        catch (ContentClientException exception)
+        catch (EditorTransportException exception)
         {
             throw Translate(exception);
         }
@@ -142,18 +179,12 @@ public sealed class ContentServiceGateway : IContentServiceGateway
         int limit,
         CancellationToken ct = default)
     {
+        ThrowIfDisposed();
         try
         {
-            var reply = await _client.ListRevisionsAsync(limit: limit, ct: ct).ConfigureAwait(false);
-            var records = new List<EditorRevisionRecord>(reply.Revisions.Count);
-            foreach (var revision in reply.Revisions)
-            {
-                records.Add(ToRecord(revision));
-            }
-
-            return records;
+            return await _transport.ListRevisionsAsync(limit, liveOnly: false, ct).ConfigureAwait(false);
         }
-        catch (ContentClientException exception)
+        catch (EditorTransportException exception)
         {
             throw Translate(exception);
         }
@@ -168,24 +199,32 @@ public sealed class ContentServiceGateway : IContentServiceGateway
         }
 
         _disposed = true;
-        _client.Dispose();
+        _transport.Dispose();
     }
 
-    private static EditorRevisionRecord ToRecord(RevisionMessage message) =>
-        new(
-            ParseRevision(message.Revision),
-            ParseRevision(message.ParentRevision),
-            message.Status.ToString(),
-            message.ValidationReportHash,
-            message.CreatedBy,
-            message.CreatedAt,
-            message.Live || message.Status == RevisionStatus.Live);
+    private async Task<ImmutableArray<Diagnostic>> TryReadDiagnosticsAsync(
+        Guid workspaceId,
+        CancellationToken ct)
+    {
+        if (workspaceId == Guid.Empty)
+        {
+            return [];
+        }
 
-    private static ContentRevision ParseRevision(string value) =>
-        Guid.TryParse(value, out var id) ? new ContentRevision(id) : ContentRevision.Empty;
+        try
+        {
+            return await _transport.ValidateDraftAsync(workspaceId, ct).ConfigureAwait(false);
+        }
+        catch (EditorTransportException)
+        {
+            return [];
+        }
+    }
 
-    private static Exception Translate(ContentClientException exception) =>
+    private static Exception Translate(EditorTransportException exception) =>
         exception.ErrorCode == ContentServiceErrorCodes.Conflict
             ? new EditorContentConflictException(exception.Message, exception)
             : new EditorContentServiceException(exception.ErrorCode, exception.Message, exception);
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 }

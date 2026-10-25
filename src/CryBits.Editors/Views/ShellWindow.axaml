@@ -21,7 +21,7 @@
                             <TextBlock Text="{Binding BaseRevisionText}" FontFamily="monospace" />
                         </StackPanel>
                         <StackPanel Spacing="1">
-                            <TextBlock Text="Draft revision" FontSize="11" Opacity="0.6" />
+                            <TextBlock Text="Draft base" FontSize="11" Opacity="0.6" />
                             <TextBlock Text="{Binding DraftRevisionText}" FontFamily="monospace" />
                         </StackPanel>
                         <StackPanel Spacing="1">

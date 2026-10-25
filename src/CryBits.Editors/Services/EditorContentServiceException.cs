@@ -1,3 +1,6 @@
+using CryBits.Core.Diagnostics;
+using System.Collections.Immutable;
+
 namespace CryBits.Editors.Services;
 
 /// <summary>
@@ -24,6 +27,28 @@ public sealed class EditorContentServiceException : Exception
 
     /// <summary>The stable content error code, such as <c>unavailable</c> or <c>validation_failed</c>.</summary>
     public string ErrorCode { get; }
+}
+
+/// <summary>
+/// The content service reported validation errors for the published draft.
+/// </summary>
+/// <remarks>
+/// The service is authoritative at publish time. The editor never replaces this report with a stale
+/// local summary; the diagnostics are surfaced in the panel and block the revision.
+/// </remarks>
+public sealed class EditorContentValidationException : Exception
+{
+    /// <summary>Creates the exception.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    /// <param name="diagnostics">The service-reported diagnostics.</param>
+    public EditorContentValidationException(string message, ImmutableArray<Diagnostic> diagnostics)
+        : base(message)
+    {
+        Diagnostics = diagnostics.IsDefault ? [] : diagnostics;
+    }
+
+    /// <summary>The service validation diagnostics.</summary>
+    public ImmutableArray<Diagnostic> Diagnostics { get; }
 }
 
 /// <summary>

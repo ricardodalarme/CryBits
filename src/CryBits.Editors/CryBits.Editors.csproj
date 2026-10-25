@@ -2,6 +2,7 @@
   <Import Project="../../eng/Engine.Build.props" />
 
   <PropertyGroup>
+    <OutputType>Exe</OutputType>
     <RootNamespace>CryBits.Editors</RootNamespace>
     <AssemblyName>CryBits.Editors</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -21,6 +22,6 @@
     <ProjectReference Include="../CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <ProjectReference Include="../CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
     <ProjectReference Include="../CryBits.Content.Client/CryBits.Content.Client.csproj" />
-    <ProjectReference Include="../CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
+    <ProjectReference Include="../CryBits.Content.Service.Contracts/CryBits.Content.Service.Contracts.csproj" />
   </ItemGroup>
 </Project>

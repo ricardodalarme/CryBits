@@ -19,7 +19,6 @@
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <ProjectReference Include="../../src/CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
-    <ProjectReference Include="../../src/CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
     <ProjectReference Include="../../src/CryBits.Editors/CryBits.Editors.csproj" />
   </ItemGroup>
 </Project>

@@ -24,7 +24,7 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var window = BuildWindow(title, message);
         window.Closed += (_, _) => completion.TrySetResult();
-        Show(window);
+        await ShowAsync(window).ConfigureAwait(true);
         await completion.Task.WaitAsync(ct).ConfigureAwait(true);
     }
 
@@ -75,7 +75,7 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
         }
 
         window.Closed += (_, _) => completion.TrySetResult(false);
-        Show(window);
+        await ShowAsync(window).ConfigureAwait(true);
         return await completion.Task.WaitAsync(ct).ConfigureAwait(true);
     }
 
@@ -110,15 +110,15 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
         };
     }
 
-    private static void Show(Window window)
+    private static Task ShowAsync(Window window)
     {
         if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
             desktop.MainWindow is { } owner)
         {
-            _ = window.ShowDialog(owner);
-            return;
+            return window.ShowDialog(owner);
         }
 
         window.Show();
+        return Task.CompletedTask;
     }
 }

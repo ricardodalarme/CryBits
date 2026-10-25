@@ -54,6 +54,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private string _validationReportIdentity = "—";
     private int _errorCount;
     private int _warningCount;
+    private int _validationInFlight;
     private bool _isDirty;
     private bool _isValidating;
     private bool _isBusy;
@@ -385,9 +386,13 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         }
     }
 
-    /// <summary>Stages one typed edit and starts a background validation.</summary>
+    /// <summary>Stages one typed edit and starts a debounced background validation.</summary>
     /// <param name="edit">The edit to apply.</param>
-    public void ApplyEdit(WorkspaceEdit edit)
+    /// <param name="coalesceWithPrevious">
+    /// When <see langword="true"/> and the edit continues a tile or collision stroke, the stroke stays
+    /// one undo entry and one publish command.
+    /// </param>
+    public void ApplyEdit(WorkspaceEdit edit, bool coalesceWithPrevious = false)
     {
         ArgumentNullException.ThrowIfNull(edit);
         if (_session is null)
@@ -398,16 +403,16 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         try
         {
-            _session.Apply(edit);
+            _session.Apply(edit, coalesceWithPrevious);
             StatusMessage = "Edit staged.";
         }
         catch (ArgumentException exception)
         {
             StatusMessage = exception.Message;
+            return;
         }
 
-        RefreshFromSession();
-        _ = ValidateSafeAsync();
+        _ = ValidateAfterEditAsync();
     }
 
     /// <summary>Reverts the most recent edit.</summary>
@@ -420,8 +425,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         _session.Undo();
         StatusMessage = "Undo applied.";
-        RefreshFromSession();
-        _ = ValidateSafeAsync();
+        _ = ValidateAfterEditAsync();
     }
 
     /// <summary>Reapplies the most recently undone edit.</summary>
@@ -434,8 +438,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         _session.Redo();
         StatusMessage = "Redo applied.";
-        RefreshFromSession();
-        _ = ValidateSafeAsync();
+        _ = ValidateAfterEditAsync();
     }
 
     /// <summary>Removes every staged change.</summary>
@@ -448,14 +451,15 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         _session.RevertAll();
         StatusMessage = "All changes reverted.";
-        RefreshFromSession();
-        _ = ValidateSafeAsync();
+        _ = ValidateAfterEditAsync();
     }
 
     /// <summary>Runs validation on the current draft.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>A task that completes when the newest result is published.</returns>
-    public async Task ValidateAsync(CancellationToken ct = default)
+    public Task ValidateAsync(CancellationToken ct = default) => ValidateCoreAsync(TimeSpan.Zero, ct);
+
+    private async Task ValidateCoreAsync(TimeSpan debounce, CancellationToken ct)
     {
         var session = _session;
         if (session is null)
@@ -464,19 +468,29 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        _validationInFlight++;
         IsValidating = true;
         ValidationSummary = "Validating…";
         try
         {
-            await _validation.ValidateAsync(
+            var result = await _validation.ValidateAsync(
                     token => session.ValidateAsync(token),
-                    result => ApplyValidationResult(session, result),
-                    ct)
+                    ct,
+                    debounce)
                 .ConfigureAwait(true);
+            if (result is not null)
+            {
+                ApplyValidationResult(session, result);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer edit or the caller cancelled this pass; the newest pass owns the summary.
         }
         finally
         {
-            IsValidating = false;
+            _validationInFlight--;
+            IsValidating = _validationInFlight > 0;
         }
     }
 
@@ -512,7 +526,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                         .ConfigureAwait(true);
                     break;
                 case EditorPublishOutcome.ValidationBlocked:
-                    ShowDiagnostics(result.Diagnostics);
+                    ApplyDiagnostics(result.Diagnostics);
                     StatusMessage = result.Message;
                     break;
                 case EditorPublishOutcome.Failed:
@@ -533,6 +547,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                     ValidationReportIdentity = string.IsNullOrEmpty(result.Revision?.ValidationReportHash)
                         ? "—"
                         : result.Revision.ValidationReportHash;
+                    ApplyDiagnostics(result.Diagnostics);
                     StatusMessage = result.Message;
                     await RefreshRevisionsAsync(ct).ConfigureAwait(true);
                     break;
@@ -738,9 +753,11 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         BaseRevisionText = session.BaseRevision.IsEmpty
             ? "live (none)"
             : session.BaseRevision.Value.ToString("D", CultureInfo.InvariantCulture);
-        DraftRevisionText = session.DraftRevision.IsEmpty
-            ? "none"
-            : session.DraftRevision.Value.ToString("D", CultureInfo.InvariantCulture);
+        DraftRevisionText = session.BaseRevision.IsEmpty
+            ? "new revision (local)"
+            : session.DraftRevision.IsEmpty
+                ? "none"
+                : session.DraftRevision.Value.ToString("D", CultureInfo.InvariantCulture);
         IsDirty = session.HasChanges;
         DirtySummary = session.HasChanges
             ? FormattableString.Invariant($"{session.DirtyDocuments.Count} dirty document(s)")
@@ -770,13 +787,19 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        ShowDiagnostics(result.Diagnostics);
-        ErrorCount = result.ErrorCount;
-        WarningCount = result.WarningCount;
-        ValidationSummary = result.HasErrors
-            ? FormattableString.Invariant($"{result.ErrorCount} error(s) · {result.WarningCount} warning(s)")
-            : result.WarningCount > 0
-                ? FormattableString.Invariant($"Valid · {result.WarningCount} warning(s)")
+        ApplyDiagnostics(result.Diagnostics);
+    }
+
+    private void ApplyDiagnostics(IEnumerable<Diagnostic> diagnostics)
+    {
+        var items = diagnostics as IReadOnlyList<Diagnostic> ?? diagnostics.ToArray();
+        ShowDiagnostics(items);
+        ErrorCount = items.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        WarningCount = items.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
+        ValidationSummary = ErrorCount > 0
+            ? FormattableString.Invariant($"{ErrorCount} error(s) · {WarningCount} warning(s)")
+            : WarningCount > 0
+                ? FormattableString.Invariant($"Valid · {WarningCount} warning(s)")
                 : "Valid";
     }
 
@@ -836,15 +859,11 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private static string? ShortHash(ContentHash? hash) =>
         hash is { } value ? value.ToHex()[..8] : null;
 
-    private async Task ValidateSafeAsync()
+    private async Task ValidateAfterEditAsync()
     {
         try
         {
-            await ValidateAsync().ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer edit superseded this pass.
+            await ValidateCoreAsync(_options.ValidationDebounce, CancellationToken.None).ConfigureAwait(true);
         }
         catch (Exception exception)
         {

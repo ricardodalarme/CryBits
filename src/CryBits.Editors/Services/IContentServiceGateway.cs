@@ -63,10 +63,11 @@ public interface IContentServiceGateway : IDisposable
     /// <param name="edits">The current effective edits, in application order.</param>
     /// <param name="assetHashes">The assets the draft references.</param>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The validated revision. It is not live until it is explicitly promoted.</returns>
+    /// <returns>The validated revision and service validation report. It is not live until it is explicitly promoted.</returns>
     /// <exception cref="EditorContentConflictException">The draft base is stale.</exception>
+    /// <exception cref="EditorContentValidationException">The service validation found blocking errors.</exception>
     /// <exception cref="EditorContentServiceException">The service rejected or failed the publish.</exception>
-    Task<EditorRevisionRecord> PublishDraftAsync(
+    Task<EditorPublishReceipt> PublishDraftAsync(
         ContentRevision baseRevision,
         ContentRevision candidateRevision,
         IReadOnlyList<WorkspaceEdit> edits,

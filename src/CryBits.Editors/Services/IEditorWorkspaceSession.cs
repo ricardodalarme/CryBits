@@ -32,7 +32,7 @@ public enum EditorPublishOutcome
 /// </summary>
 /// <param name="Outcome">The outcome category.</param>
 /// <param name="Revision">The stored revision when the publish succeeded.</param>
-/// <param name="Diagnostics">The blocking diagnostics when validation blocked the publish.</param>
+/// <param name="Diagnostics">The local and service diagnostics associated with the attempt.</param>
 /// <param name="Message">A human-readable summary.</param>
 public sealed record EditorPublishResult(
     EditorPublishOutcome Outcome,
@@ -43,6 +43,15 @@ public sealed record EditorPublishResult(
     /// <summary>Returns <see langword="true"/> when a validated revision was stored.</summary>
     public bool Succeeded => Outcome == EditorPublishOutcome.Published;
 }
+
+/// <summary>
+/// A published revision together with the service validation report that was current at publish time.
+/// </summary>
+/// <param name="Revision">The stored validated revision.</param>
+/// <param name="Diagnostics">The diagnostics reported by the content service.</param>
+public sealed record EditorPublishReceipt(
+    EditorRevisionRecord Revision,
+    ImmutableArray<Diagnostic> Diagnostics);
 
 /// <summary>The outcome of one promote or rollback call.</summary>
 /// <param name="Success">Whether the service accepted the operation.</param>
@@ -92,13 +101,17 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <summary>The audit identity attributed to this editing session.</summary>
     string AuditIdentity { get; }
 
-    /// <summary>Raised after a change, undo, redo, revert, or publish.</summary>
+    /// <summary>Raised after a staged change, undo, redo, or revert.</summary>
     event EventHandler? StateChanged;
 
     /// <summary>Applies one typed edit. A rejected edit leaves the workspace unchanged.</summary>
     /// <param name="edit">The edit to apply.</param>
+    /// <param name="coalesceWithPrevious">
+    /// When <see langword="true"/> and the edit continues a tile/collision stroke, it becomes one undo
+    /// entry and one publish command with the previous stroke.
+    /// </param>
     /// <exception cref="ArgumentException">The edit is not applicable to the current draft.</exception>
-    void Apply(WorkspaceEdit edit);
+    void Apply(WorkspaceEdit edit, bool coalesceWithPrevious = false);
 
     /// <summary>Reverts the most recent edit.</summary>
     void Undo();
@@ -127,7 +140,10 @@ public interface IEditorWorkspaceSession : IDisposable
 
     /// <summary>Validates and publishes the current draft through the content service.</summary>
     /// <param name="ct">The cancellation token.</param>
-    /// <returns>The publish result. The revision is stored as validated, never promoted.</returns>
+    /// <returns>
+    /// The publish result. The revision is stored as validated, never promoted. On success the session
+    /// reopens at the published revision and clears its command log.
+    /// </returns>
     Task<EditorPublishResult> PublishAsync(CancellationToken ct = default);
 
     /// <summary>Promotes a validated revision to live through the content service.</summary>

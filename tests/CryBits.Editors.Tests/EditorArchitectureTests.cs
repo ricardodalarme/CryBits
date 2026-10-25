@@ -1,3 +1,4 @@
+using CryBits.Editors.Services;
 using System.Xml.Linq;
 using Xunit;
 
@@ -26,7 +27,7 @@ public sealed class EditorArchitectureTests
             "CryBits.Content.Format",
             "CryBits.Content.Workspace",
             "CryBits.Content.Client",
-            "CryBits.Content.Compiler",
+            "CryBits.Content.Service.Contracts",
         ];
 
         Assert.All(references, reference => Assert.Contains(reference, allowed));
@@ -48,6 +49,49 @@ public sealed class EditorArchitectureTests
             package => Assert.DoesNotContain(
                 forbidden,
                 prefix => package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void EditorsAssembly_DeclaresTheContractEdgeAndNoForbiddenAssembly()
+    {
+        var assembly = typeof(ContentServiceGateway).Assembly;
+        var references = assembly.GetReferencedAssemblies()
+            .Select(static name => name.Name)
+            .Where(static name => name is not null)
+            .Select(static name => name!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        string[] declared = XDocument.Load(Path.Combine(
+                FindRepositoryRoot(),
+                "src",
+                "CryBits.Editors",
+                "CryBits.Editors.csproj"))
+            .Descendants("ProjectReference")
+            .Select(element => Path.GetFileNameWithoutExtension(element.Attribute("Include")!.Value))
+            .ToArray();
+
+        var cryBitsReferences = references
+            .Where(static name => name.StartsWith("CryBits.", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.All(cryBitsReferences, name => Assert.Contains(name, declared));
+        Assert.Contains("CryBits.Content.Service.Contracts", references);
+        Assert.DoesNotContain("CryBits.Content.Compiler", references);
+
+        string[] forbidden =
+        [
+            "CryBits.Server",
+            "CryBits.Protocol",
+            "CryBits.Net",
+            "CryBits.Simulation",
+            "CryBits.Simulation.Contracts",
+            "CryBits.Simulation.Harness",
+            "CryBits.Persistence",
+            "CryBits.Client.Runtime",
+        ];
+
+        Assert.All(forbidden, name => Assert.DoesNotContain(name, references));
     }
 
     [Fact]

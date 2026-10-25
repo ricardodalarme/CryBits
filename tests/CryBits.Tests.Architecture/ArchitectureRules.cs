@@ -48,7 +48,7 @@ public sealed class ArchitectureRules
             ["CryBits.Client.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Protocol", "CryBits.Net", "CryBits.Client.Runtime", "CryBits.Client.UI", "CryBits.UI", "CryBits.Presentation", "CryBits.Rendering", "CryBits.Rendering.MonoGame", "CryBits.Audio", "CryBits.Audio.MonoGame", "CryBits.Input"],
             ["CryBits.Client.Host"] = ["CryBits.Client.Composition"],
             ["CryBits.Offline.Host"] = ["CryBits.Client.Composition", "CryBits.Server.Composition"],
-            ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Content.Client", "CryBits.Content.Compiler"],
+            ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Content.Client", "CryBits.Content.Service.Contracts"],
         };
 
     private static readonly string[] ForbiddenPackages =

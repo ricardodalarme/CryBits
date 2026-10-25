@@ -1,8 +1,19 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Rules;
+using CryBits.Content.Workspace.Diffs;
+using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Workspace.Validation;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Editors.Services;
+using System.Collections.Immutable;
 
 namespace CryBits.Editors.Tests;
 
@@ -20,8 +31,91 @@ internal static class EditorTestData
     /// <summary>The localization key staged by the default edit.</summary>
     public static readonly LocalizationKey Key = new("item.test.name");
 
+    /// <summary>The identity of the fixture map.</summary>
+    public static readonly MapId MapId = new(Guid.Parse("77777777-0000-0000-0000-00000000000a"));
+
+    /// <summary>The identity of the fixture map zone.</summary>
+    public static readonly ZoneId ZoneId = new(Guid.Parse("88888888-0000-0000-0000-00000000000c"));
+
+    /// <summary>The identity of the fixture tileset texture.</summary>
+    public static readonly AssetId TextureId = new(Guid.Parse("66666666-0000-0000-0000-000000000008"));
+
+    /// <summary>A localization key for the fixture map name.</summary>
+    public static readonly LocalizationKey MapNameKey = new("map.test.name");
+
     /// <summary>An empty but revision-bearing base snapshot.</summary>
     public static ContentSnapshot EmptyBase() => ContentSnapshot.Empty.WithRevision(BaseRevision);
+
+    /// <summary>A revision-bearing snapshot with one paintable map.</summary>
+    public static ContentSnapshot MapBase()
+    {
+        var definition = new MapDefinition
+        {
+            Id = MapId,
+            Zone = ZoneId,
+            Name = MapNameKey,
+            Bounds = new TileRect(0, 0, 64, 64),
+            Environment = MapEnvironment.Default,
+            AssetPalette = [TextureId],
+            Revision = 1,
+        };
+        var localization = new LocalizationSet(
+            ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+                "en",
+                new LocalizationCatalog(
+                    "en",
+                    ImmutableDictionary<LocalizationKey, string>.Empty.Add(MapNameKey, "Test Map"))),
+            "en");
+        var assets = new AssetCatalog(
+        [
+            new AssetDescriptor(
+                TextureId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("tileset"),
+                256,
+                256,
+                0,
+                0,
+                0),
+        ]);
+
+        return new ContentSnapshot(
+            BaseRevision,
+            ContentSchemaVersion.Current,
+            DefinitionSet.Empty,
+            new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]),
+            assets,
+            GameRules.Default,
+            localization);
+    }
+
+    /// <summary>Creates a ground tile edit on the fixture map.</summary>
+    /// <param name="localIndex">The chunk-local tile index.</param>
+    /// <returns>The typed edit.</returns>
+    public static WorkspaceEdit TileEdit(int localIndex) =>
+        new SetTileEdit(
+            MapId,
+            new ChunkCoord(0, 0),
+            MapTileLayer.Ground,
+            localIndex,
+            new MapTile(0, (byte)(localIndex + 1), 0, TileFlags.None));
+
+    /// <summary>A base snapshot that already contains the default localization entry.</summary>
+    public static ContentSnapshot LocalizationBase() =>
+        new(
+            BaseRevision,
+            ContentSchemaVersion.Current,
+            DefinitionSet.Empty,
+            MapCatalog.Empty,
+            AssetCatalog.Empty,
+            GameRules.Default,
+            new LocalizationSet(
+                ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+                    "en",
+                    new LocalizationCatalog(
+                        "en",
+                        ImmutableDictionary<LocalizationKey, string>.Empty.Add(Key, "Sword"))),
+                "en"));
 
     /// <summary>A localization edit that is valid against an empty base.</summary>
     public static WorkspaceEdit LocalizationEdit() =>
@@ -64,6 +158,15 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
     /// <summary>Throws a compile failure from the next publish.</summary>
     public bool FailPublish { get; set; }
 
+    /// <summary>Throws a service validation failure from the next publish.</summary>
+    public bool FailPublishValidation { get; set; }
+
+    /// <summary>The service diagnostics returned with a publish or validation failure.</summary>
+    public ImmutableArray<Diagnostic> ServiceDiagnostics { get; set; } = [];
+
+    /// <summary>An optional gate the next publish waits on before completing.</summary>
+    public TaskCompletionSource? PublishGate { get; set; }
+
     /// <summary>Throws from the next promote.</summary>
     public bool FailPromote { get; set; }
 
@@ -81,7 +184,7 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
             : Task.FromResult(BaseSnapshot);
 
     /// <inheritdoc />
-    public Task<EditorRevisionRecord> PublishDraftAsync(
+    public async Task<EditorPublishReceipt> PublishDraftAsync(
         ContentRevision baseRevision,
         ContentRevision candidateRevision,
         IReadOnlyList<WorkspaceEdit> edits,
@@ -91,16 +194,26 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
         LastEdits = edits;
         LastAssetHashes = assetHashes;
 
+        if (PublishGate is not null)
+        {
+            await PublishGate.Task.WaitAsync(ct).ConfigureAwait(false);
+        }
+
         if (ConflictOnPublish)
         {
-            return Task.FromException<EditorRevisionRecord>(
-                new EditorContentConflictException("The workspace base is stale."));
+            throw new EditorContentConflictException("The workspace base is stale.");
+        }
+
+        if (FailPublishValidation)
+        {
+            throw new EditorContentValidationException(
+                "The service validation found blocking errors.",
+                ServiceDiagnostics);
         }
 
         if (FailPublish)
         {
-            return Task.FromException<EditorRevisionRecord>(
-                new EditorContentServiceException("validation_failed", "The candidate failed to compile."));
+            throw new EditorContentServiceException("validation_failed", "The candidate failed to compile.");
         }
 
         _publishedSequence++;
@@ -116,7 +229,7 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
             "2026-01-01T00:00:00Z",
             false);
         Published.Add(record);
-        return Task.FromResult(record);
+        return new EditorPublishReceipt(record, ServiceDiagnostics);
     }
 
     /// <inheritdoc />
@@ -240,4 +353,262 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
         Confirmations.Add((title, message));
         return Task.FromResult(ConfirmResult);
     }
+}
+
+/// <summary>A recording low-level transport for gateway policy tests.</summary>
+internal sealed class FakeContentServiceTransport : IContentServiceTransport
+{
+    /// <summary>The records returned when the caller asks for the live revision.</summary>
+    public List<EditorRevisionRecord> LiveRecords { get; } = [];
+
+    /// <summary>The records returned by a general list operation.</summary>
+    public List<EditorRevisionRecord> Records { get; } = [];
+
+    /// <summary>The bytes written by <see cref="DownloadBundleAsync"/>.</summary>
+    public byte[] BundleBytes { get; set; } = [];
+
+    /// <summary>The diagnostics returned by <see cref="ValidateDraftAsync"/>.</summary>
+    public ImmutableArray<Diagnostic> Diagnostics { get; set; } = [];
+
+    /// <summary>Queued validation reports; each call dequeues one before falling back to <see cref="Diagnostics"/>.</summary>
+    public Queue<ImmutableArray<Diagnostic>> ValidationReports { get; } = new();
+
+    /// <summary>The workspace identity returned by <see cref="OpenWorkspaceAsync"/>.</summary>
+    public Guid WorkspaceId { get; set; } = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
+
+    /// <summary>The record returned by <see cref="PublishAsync"/>.</summary>
+    public EditorRevisionRecord? PublishRecord { get; set; }
+
+    /// <summary>Whether <see cref="PublishAsync"/> throws a conflict.</summary>
+    public bool ConflictOnPublish { get; set; }
+
+    /// <summary>Whether <see cref="PublishAsync"/> throws a validation failure.</summary>
+    public bool ValidationFailedOnPublish { get; set; }
+
+    /// <summary>An optional gate the next publish waits on.</summary>
+    public TaskCompletionSource? PublishGate { get; set; }
+
+    /// <summary>The number of publish calls.</summary>
+    public int PublishCalls { get; private set; }
+
+    /// <summary>The last base revision opened.</summary>
+    public ContentRevision LastOpenBase { get; private set; }
+
+    /// <summary>The last edits saved.</summary>
+    public IReadOnlyList<WorkspaceEdit> LastEdits { get; private set; } = [];
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
+        int limit,
+        bool liveOnly,
+        CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<EditorRevisionRecord>>(
+            (liveOnly ? LiveRecords : Records).Take(limit).ToArray());
+
+    /// <inheritdoc />
+    public Task DownloadBundleAsync(
+        ContentRevision revision,
+        Stream destination,
+        CancellationToken ct = default) =>
+        destination.WriteAsync(BundleBytes, ct).AsTask();
+
+    /// <inheritdoc />
+    public Task<Guid> OpenWorkspaceAsync(ContentRevision baseRevision, CancellationToken ct = default)
+    {
+        LastOpenBase = baseRevision;
+        return Task.FromResult(WorkspaceId);
+    }
+
+    /// <inheritdoc />
+    public Task SaveDraftAsync(
+        Guid workspaceId,
+        ContentRevision baseRevision,
+        IReadOnlyList<WorkspaceEdit> edits,
+        IReadOnlyList<CryBits.Core.Hashing.ContentHash> assetHashes,
+        CancellationToken ct = default)
+    {
+        LastEdits = edits;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<ImmutableArray<Diagnostic>> ValidateDraftAsync(
+        Guid workspaceId,
+        CancellationToken ct = default) =>
+        Task.FromResult(ValidationReports.Count > 0 ? ValidationReports.Dequeue() : Diagnostics);
+
+    /// <inheritdoc />
+    public async Task<EditorRevisionRecord> PublishAsync(
+        Guid workspaceId,
+        ContentRevision candidateRevision,
+        CancellationToken ct = default)
+    {
+        PublishCalls++;
+        if (PublishGate is not null)
+        {
+            await PublishGate.Task.WaitAsync(ct).ConfigureAwait(false);
+        }
+
+        if (ConflictOnPublish)
+        {
+            throw new EditorTransportException("conflict", "The workspace base is stale.");
+        }
+
+        if (ValidationFailedOnPublish)
+        {
+            throw new EditorTransportException("validation_failed", "The service rejected the draft.");
+        }
+
+        return PublishRecord ?? new EditorRevisionRecord(
+            candidateRevision.IsEmpty ? EditorTestData.OtherRevision : candidateRevision,
+            EditorTestData.BaseRevision,
+            "Validated",
+            "report-test",
+            "test-editor",
+            "2026-01-01T00:00:00Z",
+            false);
+    }
+
+    /// <inheritdoc />
+    public Task<EditorRevisionRecord> PromoteAsync(ContentRevision revision, CancellationToken ct = default) =>
+        Task.FromResult(new EditorRevisionRecord(revision, ContentRevision.Empty, "Live", "report-test", "test-editor", "2026-01-01T00:00:00Z", true));
+
+    /// <inheritdoc />
+    public Task<EditorRevisionRecord> RollbackAsync(ContentRevision revision, CancellationToken ct = default) =>
+        Task.FromResult(new EditorRevisionRecord(revision, ContentRevision.Empty, "Live", "report-test", "test-editor", "2026-01-01T00:00:00Z", true));
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+    }
+}
+
+/// <summary>A session factory that returns one prepared session.</summary>
+internal sealed class FixedEditorSessionFactory : IEditorWorkspaceSessionFactory
+{
+    private readonly IEditorWorkspaceSession _session;
+
+    /// <summary>Creates the factory.</summary>
+    /// <param name="session">The session to return.</param>
+    public FixedEditorSessionFactory(IEditorWorkspaceSession session) => _session = session;
+
+    /// <inheritdoc />
+    public Task<IEditorWorkspaceSession> OpenAsync(
+        ContentRevision baseRevision,
+        CancellationToken ct = default) =>
+        Task.FromResult(_session);
+}
+
+/// <summary>A session whose validation calls are sequenced for supersede tests.</summary>
+internal sealed class SequencedValidationSession : IEditorWorkspaceSession
+{
+    private readonly EditorWorkspaceSession _inner;
+    private readonly WorkspaceValidationResult _invalid;
+    private readonly WorkspaceValidationResult _valid;
+    private int _calls;
+
+    /// <summary>Creates the session.</summary>
+    /// <param name="inner">The real session that owns edits and diagnostics.</param>
+    /// <param name="invalid">The result of the slow, superseded pass.</param>
+    /// <param name="valid">The result of the newest pass.</param>
+    public SequencedValidationSession(
+        EditorWorkspaceSession inner,
+        WorkspaceValidationResult invalid,
+        WorkspaceValidationResult valid)
+    {
+        _inner = inner;
+        _invalid = invalid;
+        _valid = valid;
+    }
+
+    /// <summary>Completes when the slow, superseded validation has started.</summary>
+    public TaskCompletionSource FirstSlowValidationStarted { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <inheritdoc />
+    public ContentRevision BaseRevision => _inner.BaseRevision;
+
+    /// <inheritdoc />
+    public ContentRevision DraftRevision => _inner.DraftRevision;
+
+    /// <inheritdoc />
+    public bool HasChanges => _inner.HasChanges;
+
+    /// <inheritdoc />
+    public bool CanUndo => _inner.CanUndo;
+
+    /// <inheritdoc />
+    public bool CanRedo => _inner.CanRedo;
+
+    /// <inheritdoc />
+    public IReadOnlyList<DocumentPath> DirtyDocuments => _inner.DirtyDocuments;
+
+    /// <inheritdoc />
+    public string AuditIdentity => _inner.AuditIdentity;
+
+    /// <inheritdoc />
+    public event EventHandler? StateChanged
+    {
+        add => _inner.StateChanged += value;
+        remove => _inner.StateChanged -= value;
+    }
+
+    /// <inheritdoc />
+    public void Apply(WorkspaceEdit edit, bool coalesceWithPrevious = false) =>
+        _inner.Apply(edit, coalesceWithPrevious);
+
+    /// <inheritdoc />
+    public void Undo() => _inner.Undo();
+
+    /// <inheritdoc />
+    public void Redo() => _inner.Redo();
+
+    /// <inheritdoc />
+    public void RevertAll() => _inner.RevertAll();
+
+    /// <inheritdoc />
+    public WorkspaceDiff Diff() => _inner.Diff();
+
+    /// <inheritdoc />
+    public async Task<WorkspaceValidationResult> ValidateAsync(CancellationToken ct = default)
+    {
+        var call = Interlocked.Increment(ref _calls);
+        if (call == 2)
+        {
+            FirstSlowValidationStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
+            return _invalid;
+        }
+
+        return call == 1 ? _valid : _valid;
+    }
+
+    /// <inheritdoc />
+    public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path) =>
+        _inner.TryResolveDiagnostic(diagnostic, out path);
+
+    /// <inheritdoc />
+    public Task<EditorPublishResult> PublishAsync(CancellationToken ct = default) =>
+        _inner.PublishAsync(ct);
+
+    /// <inheritdoc />
+    public Task<EditorRevisionActionResult> PromoteAsync(
+        ContentRevision revision,
+        CancellationToken ct = default) =>
+        _inner.PromoteAsync(revision, ct);
+
+    /// <inheritdoc />
+    public Task<EditorRevisionActionResult> RollbackAsync(
+        ContentRevision revision,
+        CancellationToken ct = default) =>
+        _inner.RollbackAsync(revision, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
+        int limit,
+        CancellationToken ct = default) =>
+        _inner.ListRevisionsAsync(limit, ct);
+
+    /// <inheritdoc />
+    public void Dispose() => _inner.Dispose();
 }
