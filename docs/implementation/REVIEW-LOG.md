@@ -63,3 +63,6 @@ is [`STATUS.md`](STATUS.md).
 | W8-F | 5 | 4152 | `@oracle` | FAIL → PASS | Channel eviction token, `Song` disposal, owner-thread device work, strict parsing, focus-flip merged at `b257b991`. Follow-ups: owner-thread assertions and off-thread prepare are unasserted. |
 | W7-G | 6 | 4318 | `@oracle` | PASS WITH WARNINGS → PASS | Explicit edges, `_applied` lock, digest handling, startup budget, schema assertion, derived masks, observer removal merged at `6cf867d1`; watcher-start test race fixed at `59b9ea77`. ADR-058 accepts the transitive compiler/native assets. |
 | W8-G | 6 | 4399 | `@oracle` | FAIL → re-review | Theme keys, viewport seam, ticker, HUD relayout, test isolation hardened. |
+| W9-A | 6 | 4520 | `@oracle` | PASS WITH WARNINGS → re-review | Validation off the UI gate, contracts edge, no-op/coalesce/rebase log, service diagnostics, desktop entry point hardened at `8b2ef503`. |
+| W10-B | 5 | 4493 | `@oracle` | PASS WITH WARNINGS → re-review | Seed normalization, empty-log rejection, payload logging, potion/expiry corpus, parser/config tests at `bd68385e`; fingerprint `2e32c261…`. |
+| W7-H | 4 | 4474 | `@oracle` | review in flight | Runtime composition, session lifecycle, keyframe routing, flow control, character projection. |

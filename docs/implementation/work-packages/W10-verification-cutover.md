@@ -10,12 +10,13 @@ scope.
 
 ## W10-B — Determinism CI
 
-Create `tests/CryBits.Tests.Determinism`:
+Use the existing `tests/CryBits.Simulation.Tests` harness suite (deviation: no separate determinism project; the corpus lives under `Harness/Corpus` and is selected with `--filter "FullyQualifiedName~Harness"`):
 
 - Fixed content revision, world seed, tick rate, and command log.
 - Run the same scenario on Linux, Windows, and macOS.
 - Compare per-tick `StateHasher` values byte-for-byte.
-- Cover movement, combat, loot, AI, spawning, party XP, trade, and zone handoff.
+- Cover movement, combat, loot, AI, spawning, leveling (potion producer), trade, and ground-item expiry.
+- Party XP sharing and zone handoff are not exercised (no producer/warp exists yet); W10-C owns them.
 - A mismatch is a release blocker; never regenerate the expected hash to pass.
 - CI job runs the corpus on all three OSes.
 
@@ -93,7 +94,7 @@ Create `tests/CryBits.Tests.Determinism`:
 ```bash
 dotnet build CryBits.slnx -c Debug --nologo
 dotnet test CryBits.slnx -c Debug --no-build --nologo
-dotnet test tests/CryBits.Tests.Determinism -c Release
+dotnet test tests/CryBits.Simulation.Tests -c Release --filter "FullyQualifiedName~Harness"
 dotnet run --project tests/CryBits.Benchmarks -c Release
 dotnet publish src/CryBits.Server.Host -c Release -r linux-x64
 # repeat for client/offline/editors and verify closure contents

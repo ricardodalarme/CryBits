@@ -30,7 +30,7 @@ compose.
 | 5 Client | `Client.Runtime` | foundation + `Simulation.Contracts`, `Simulation.Movement`, `Presentation`, `Audio`, `Input` |
 | 5 Client | `Rendering`, `Rendering.MonoGame`, `Rendering.Skia`, `Audio`, `Audio.MonoGame`, `Input`, `UI` | presentation/foundation |
 | 5 Client | `Client.UI`, `Client.Composition`, `Client.Host`, `Offline.Host` | client-layer below them |
-| 6 Editors | `Editors` | foundation, content tooling, `UI`, `Rendering.Skia`, `Simulation.Harness` |
+| 6 Editors | `Editors` | foundation, content tooling (`Content.*`, incl. `Content.Service.Contracts`), `UI`, `Rendering.Skia`, `Simulation.Harness` |
 | 7 Verification | `Testing`, `Tests.*`, `Benchmarks` | everything they test |
 
 ## Forbidden edges
