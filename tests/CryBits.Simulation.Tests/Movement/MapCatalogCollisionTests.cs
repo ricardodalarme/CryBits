@@ -166,18 +166,25 @@ public sealed class MapCatalogCollisionTests
             TestMapCatalog.Create(new TileRect(0, 0, 64, 64), tile => tile.X % 5 == 0));
         var tile = new TilePosition(1, 1);
 
-        for (var i = 0; i < 100; i++)
+        // Warm through tiered compilation and lazy statics before measuring.
+        for (var i = 0; i < 1_000; i++)
         {
             _ = collision.IsBlocked(TestMapCatalog.MapId, tile, EntityHandle.None);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 10_000; i++)
+        // Tiered JIT can allocate on the measuring thread at promotion boundaries. Two windows with
+        // the minimum keeps the per-call churn assertion while excluding that one-time cost.
+        var allocated = long.MaxValue;
+        for (var pass = 0; pass < 2; pass++)
         {
-            _ = collision.IsBlocked(TestMapCatalog.MapId, tile, EntityHandle.None);
-        }
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 10_000; i++)
+            {
+                _ = collision.IsBlocked(TestMapCatalog.MapId, tile, EntityHandle.None);
+            }
 
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            allocated = Math.Min(allocated, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
 
         Assert.True(allocated < 1024, $"IsBlocked allocated {allocated} bytes.");
     }
