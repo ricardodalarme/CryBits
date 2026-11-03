@@ -365,7 +365,34 @@
           "CryBits.Content.Service.Contracts": "[1.0.0, )",
           "CryBits.Content.Workspace": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
+          "CryBits.Rendering": "[1.0.0, )",
+          "CryBits.Rendering.Skia": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.0-rc.2.26504.105, )"
+        }
+      },
+      "crybits.presentation": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.rendering": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Presentation": "[1.0.0, )"
+        }
+      },
+      "crybits.rendering.skia": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.1.4, )",
+          "Avalonia.Skia": "[12.1.4, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Rendering": "[1.0.0, )",
+          "SkiaSharp": "[3.119.4, )"
         }
       },
       "Avalonia": {

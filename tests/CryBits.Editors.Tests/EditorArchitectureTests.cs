@@ -28,6 +28,8 @@ public sealed class EditorArchitectureTests
             "CryBits.Content.Workspace",
             "CryBits.Content.Client",
             "CryBits.Content.Service.Contracts",
+            "CryBits.Rendering",
+            "CryBits.Rendering.Skia",
         ];
 
         Assert.All(references, reference => Assert.Contains(reference, allowed));

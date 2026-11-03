@@ -23,5 +23,7 @@
     <ProjectReference Include="../CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
     <ProjectReference Include="../CryBits.Content.Client/CryBits.Content.Client.csproj" />
     <ProjectReference Include="../CryBits.Content.Service.Contracts/CryBits.Content.Service.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
+    <ProjectReference Include="../CryBits.Rendering.Skia/CryBits.Rendering.Skia.csproj" />
   </ItemGroup>
 </Project>

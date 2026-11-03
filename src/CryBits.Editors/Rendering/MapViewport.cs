@@ -1,0 +1,323 @@
+using CryBits.Content.Maps;
+using CryBits.Core.Math;
+using CryBits.Rendering.Camera;
+using CryBits.Rendering.DrawLists;
+
+namespace CryBits.Editors.Rendering;
+
+/// <summary>The viewport pixel that contains a world position.</summary>
+/// <param name="X">The horizontal pixel.</param>
+/// <param name="Y">The vertical pixel.</param>
+public readonly record struct CanvasPixel(int X, int Y);
+
+/// <summary>
+/// The zoom and pan intent of the map canvas, expressed as an integer <see cref="CameraView"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The viewport is editor state, not renderer state: the canvas asks it for a camera view and the
+/// Skia backend consumes that immutable value. Pan and zoom never rasterize, never read pixels back,
+/// and never mutate a draw list.
+/// </para>
+/// <para>
+/// Zoom is a rational number of screen pixels per world unit, anchored at the pointer position. A zoom
+/// step keeps the world tile under the anchor on the same screen pixel, which is the behaviour a paint
+/// tool needs: magnifying a tile never moves the tile out from under the cursor.
+/// </para>
+/// <para>
+/// The world origin is always snapped to the camera pixel grid, so a tile edge lands on a whole screen
+/// pixel at every zoom step. Hit-testing uses the same integer conversion, so a click and a draw agree
+/// about which tile is under the pointer at a tile boundary.
+/// </para>
+/// </remarks>
+public sealed class MapViewport
+{
+    /// <summary>The authored tile cell size in pixels.</summary>
+    public const int TilePixels = 32;
+
+    /// <summary>How many world units one authored art pixel covers.</summary>
+    public const int WorldUnitsPerPixel = WorldUnits.PerTile / TilePixels;
+
+    private static readonly int[] ZoomSteps = [1, 2, 3, 4, 6, 8, 12];
+
+    private CameraView _camera;
+    private TileRect _bounds;
+    private int _zoomIndex;
+
+    /// <summary>Creates a viewport over a map's tile bounds.</summary>
+    /// <param name="viewportWidth">The viewport width in screen pixels; it is clamped to at least one.</param>
+    /// <param name="viewportHeight">The viewport height in screen pixels; it is clamped to at least one.</param>
+    /// <param name="bounds">The map bounds used to clamp panning. An empty rectangle disables clamping.</param>
+    public MapViewport(int viewportWidth, int viewportHeight, TileRect bounds)
+    {
+        _camera = CreateCamera(0, 0, 0, Math.Max(1, viewportWidth), Math.Max(1, viewportHeight));
+        _bounds = bounds;
+        Clamp();
+    }
+
+    /// <summary>The number of zoom steps, from one art pixel per screen pixel to twelve.</summary>
+    public static int ZoomStepCount => ZoomSteps.Length;
+
+    /// <summary>The camera view the canvas renders with.</summary>
+    public CameraView Camera => _camera;
+
+    /// <summary>The current zoom step index.</summary>
+    public int ZoomIndex => _zoomIndex;
+
+    /// <summary>The number of screen pixels one authored art pixel covers at the current step.</summary>
+    public int Zoom => ZoomSteps[_zoomIndex];
+
+    /// <summary>The viewport width in screen pixels.</summary>
+    public int ViewportWidth => _camera.ViewportWidth;
+
+    /// <summary>The viewport height in screen pixels.</summary>
+    public int ViewportHeight => _camera.ViewportHeight;
+
+    /// <summary>The map bounds panning is clamped to.</summary>
+    public TileRect Bounds => _bounds;
+
+    /// <summary>The tile under a viewport pixel.</summary>
+    /// <param name="screenX">The horizontal viewport pixel.</param>
+    /// <param name="screenY">The vertical viewport pixel.</param>
+    /// <returns>The tile whose top-left world corner contains the pixel.</returns>
+    /// <remarks>
+    /// The conversion floors towards negative infinity, so a pixel to the left of the origin maps to
+    /// tile <c>-1</c> instead of wrapping to <c>0</c>.
+    /// </remarks>
+    public TilePosition ScreenToTile(int screenX, int screenY)
+    {
+        int worldX = ScreenToWorldX(screenX);
+        int worldY = ScreenToWorldY(screenY);
+        return new TilePosition(
+            checked((int)FloorDiv(worldX, WorldUnits.PerTile)),
+            checked((int)FloorDiv(worldY, WorldUnits.PerTile)));
+    }
+
+    /// <summary>The screen pixel that contains a tile's top-left corner.</summary>
+    /// <param name="tile">The tile to project.</param>
+    /// <returns>The viewport pixel; it may lie outside the viewport.</returns>
+    /// <exception cref="OverflowException">The tile origin is outside the 32-bit world range.</exception>
+    public CanvasPixel TileToScreenPixel(TilePosition tile) =>
+        WorldToPixel(
+            checked((int)((long)tile.X * WorldUnits.PerTile)),
+            checked((int)((long)tile.Y * WorldUnits.PerTile)));
+
+    /// <summary>Maps a tile's top-left corner to fractional screen pixels.</summary>
+    /// <param name="tile">The tile to project.</param>
+    /// <returns>The screen position in pixels.</returns>
+    public PointF TileToScreen(TilePosition tile)
+    {
+        long worldX = (long)tile.X * WorldUnits.PerTile;
+        long worldY = (long)tile.Y * WorldUnits.PerTile;
+        return _camera.WorldToScreen(checked((int)worldX), checked((int)worldY));
+    }
+
+    /// <summary>Returns whether a tile lies inside the map bounds.</summary>
+    /// <param name="tile">The tile to test.</param>
+    /// <returns><see langword="true"/> when the tile is inside the authored bounds.</returns>
+    public bool Contains(TilePosition tile) => _bounds.Contains(tile);
+
+    /// <summary>Replaces the map bounds the viewport clamps to.</summary>
+    /// <param name="bounds">The new bounds. An empty rectangle disables clamping.</param>
+    public void SetBounds(TileRect bounds)
+    {
+        _bounds = bounds;
+        Clamp();
+    }
+
+    /// <summary>Resizes the viewport while keeping the world origin.</summary>
+    /// <param name="width">The new width in screen pixels.</param>
+    /// <param name="height">The new height in screen pixels.</param>
+    public void Resize(int width, int height)
+    {
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
+        if (width == _camera.ViewportWidth && height == _camera.ViewportHeight)
+        {
+            return;
+        }
+
+        _camera = _camera.WithViewport(width, height);
+        SnapAndClamp();
+    }
+
+    /// <summary>Centres the viewport on a tile.</summary>
+    /// <param name="tile">The tile to centre.</param>
+    public void CenterOn(TilePosition tile)
+    {
+        long centreX = ((long)tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
+        long centreY = ((long)tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2);
+        long viewportWidthUnits = (long)_camera.ViewportWidth * _camera.ZoomDenominator / _camera.ZoomNumerator;
+        long viewportHeightUnits = (long)_camera.ViewportHeight * _camera.ZoomDenominator / _camera.ZoomNumerator;
+
+        _camera = _camera.WithOrigin(new WorldPosition(
+            checked((int)(centreX - (viewportWidthUnits / 2))),
+            checked((int)(centreY - (viewportHeightUnits / 2)))));
+        SnapAndClamp();
+    }
+
+    /// <summary>Changes the zoom step while keeping the anchored world position fixed.</summary>
+    /// <param name="zoomIndex">The requested zoom step; it is clamped to the available steps.</param>
+    /// <param name="anchorX">The anchor viewport pixel.</param>
+    /// <param name="anchorY">The anchor viewport pixel.</param>
+    /// <returns><see langword="true"/> when the zoom changed.</returns>
+    public bool SetZoom(int zoomIndex, int anchorX, int anchorY)
+    {
+        zoomIndex = Math.Clamp(zoomIndex, 0, ZoomSteps.Length - 1);
+        if (zoomIndex == _zoomIndex)
+        {
+            return false;
+        }
+
+        // The world position under the anchor must not move. The new origin follows from solving
+        // screen = (world - origin) * zoom / 32 for origin.
+        int anchorWorldX = ScreenToWorldX(anchorX);
+        int anchorWorldY = ScreenToWorldY(anchorY);
+        long numerator = ZoomSteps[zoomIndex];
+        long originX = (long)anchorWorldX - FloorDiv((long)anchorX * TilePixels, numerator);
+        long originY = (long)anchorWorldY - FloorDiv((long)anchorY * TilePixels, numerator);
+
+        _zoomIndex = zoomIndex;
+        _camera = new CameraView(
+            checked((int)originX),
+            checked((int)originY),
+            ZoomSteps[_zoomIndex],
+            TilePixels,
+            _camera.ViewportWidth,
+            _camera.ViewportHeight);
+        SnapAndClamp();
+        return true;
+    }
+
+    /// <summary>Zooms in or out one step around a viewport pixel.</summary>
+    /// <param name="direction">A positive value zooms in; a negative value zooms out.</param>
+    /// <param name="anchorX">The anchor viewport pixel.</param>
+    /// <param name="anchorY">The anchor viewport pixel.</param>
+    /// <returns><see langword="true"/> when the zoom changed.</returns>
+    public bool ZoomBy(int direction, int anchorX, int anchorY) =>
+        direction == 0 ? false : SetZoom(_zoomIndex + Math.Sign(direction), anchorX, anchorY);
+
+    /// <summary>Pans the viewport by a whole number of screen pixels.</summary>
+    /// <param name="deltaX">The horizontal drag distance in screen pixels.</param>
+    /// <param name="deltaY">The vertical drag distance in screen pixels.</param>
+    /// <remarks>
+    /// A positive delta moves the content right and down, which moves the world origin left and up.
+    /// The origin stays on the pixel grid, so a drag never samples a tile half a pixel off.
+    /// </remarks>
+    public void PanByScreen(int deltaX, int deltaY)
+    {
+        if (deltaX == 0 && deltaY == 0)
+        {
+            return;
+        }
+
+        long worldDeltaX = FloorDiv((long)deltaX * _camera.ZoomDenominator, _camera.ZoomNumerator);
+        long worldDeltaY = FloorDiv((long)deltaY * _camera.ZoomDenominator, _camera.ZoomNumerator);
+
+        _camera = _camera.WithOrigin(new WorldPosition(
+            checked((int)(_camera.OriginX - worldDeltaX)),
+            checked((int)(_camera.OriginY - worldDeltaY))));
+        SnapAndClamp();
+    }
+
+    /// <summary>Constrains the viewport to the map bounds without changing the zoom.</summary>
+    public void Clamp()
+    {
+        if (_bounds.IsEmpty)
+        {
+            return;
+        }
+
+        int step = PixelStep();
+        long viewportWidthUnits = CeilDiv(
+            (long)_camera.ViewportWidth * _camera.ZoomDenominator,
+            _camera.ZoomNumerator);
+        long viewportHeightUnits = CeilDiv(
+            (long)_camera.ViewportHeight * _camera.ZoomDenominator,
+            _camera.ZoomNumerator);
+
+        long minX = FloorDiv((long)_bounds.X * WorldUnits.PerTile, step) * step;
+        long minY = FloorDiv((long)_bounds.Y * WorldUnits.PerTile, step) * step;
+        long maxX = (FloorDiv(((long)_bounds.X + _bounds.Width) * WorldUnits.PerTile, step) * step) - viewportWidthUnits;
+        long maxY = (FloorDiv(((long)_bounds.Y + _bounds.Height) * WorldUnits.PerTile, step) * step) - viewportHeightUnits;
+
+        _camera = _camera.WithOrigin(new WorldPosition(
+            checked((int)ClampAxis(_camera.OriginX, minX, maxX)),
+            checked((int)ClampAxis(_camera.OriginY, minY, maxY))));
+    }
+
+    /// <summary>Maps a screen pixel to the world X of its top-left corner.</summary>
+    private int ScreenToWorldX(int screenX) =>
+        checked(_camera.OriginX + (int)FloorDiv(
+            (long)screenX * _camera.ZoomDenominator,
+            _camera.ZoomNumerator));
+
+    /// <summary>Maps a screen pixel to the world Y of its top-left corner.</summary>
+    private int ScreenToWorldY(int screenY) =>
+        checked(_camera.OriginY + (int)FloorDiv(
+            (long)screenY * _camera.ZoomDenominator,
+            _camera.ZoomNumerator));
+
+    /// <summary>Maps integer world coordinates to the screen pixel that contains them.</summary>
+    private CanvasPixel WorldToPixel(int worldX, int worldY) =>
+        new(
+            checked((int)FloorDiv((long)(worldX - _camera.OriginX) * _camera.ZoomNumerator, _camera.ZoomDenominator)),
+            checked((int)FloorDiv((long)(worldY - _camera.OriginY) * _camera.ZoomNumerator, _camera.ZoomDenominator)));
+
+    private static long ClampAxis(int value, long min, long max) =>
+        max < min ? min : Math.Clamp(value, min, max);
+
+    private static long CeilDiv(long value, long divisor)
+    {
+        long quotient = value / divisor;
+        if (value % divisor > 0)
+        {
+            quotient++;
+        }
+
+        return quotient;
+    }
+
+    /// <summary>Snaps the origin to the camera pixel grid and then clamps it to the map bounds.</summary>
+    private void SnapAndClamp()
+    {
+        int step = PixelStep();
+        _camera = _camera.WithOrigin(new WorldPosition(
+            checked((int)(FloorDiv(_camera.OriginX, step) * step)),
+            checked((int)(FloorDiv(_camera.OriginY, step) * step))));
+        Clamp();
+    }
+
+    /// <summary>The largest world-unit step that still maps to a whole screen pixel.</summary>
+    private int PixelStep() =>
+        TilePixels / (int)Gcd(_camera.ZoomNumerator, _camera.ZoomDenominator);
+
+    private static CameraView CreateCamera(
+        int originX,
+        int originY,
+        int zoomIndex,
+        int viewportWidth,
+        int viewportHeight) =>
+        new(originX, originY, ZoomSteps[zoomIndex], TilePixels, viewportWidth, viewportHeight);
+
+    private static long FloorDiv(long value, long divisor)
+    {
+        long quotient = value / divisor;
+        if (value % divisor < 0)
+        {
+            quotient--;
+        }
+
+        return quotient;
+    }
+
+    private static long Gcd(long left, long right)
+    {
+        while (right != 0)
+        {
+            (left, right) = (right, left % right);
+        }
+
+        return left;
+    }
+}
