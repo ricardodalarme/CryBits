@@ -136,3 +136,12 @@ dotnet build CryBits.slnx -c Debug --nologo
 4. `feat(editors): add validation publish and rollback`
 
 Each body references `Refs: W9-A`, `W9-B`, `W9-C`, `W9-D`, `W9-E`, or `W9-F`.
+
+## Follow-up: map bounds and environment edits (W2-G gap)
+
+W9-B's inspector can show map bounds/zone/environment read-only, but applying
+changes needs `SetMapBoundsEdit`/`SetMapEnvironmentEdit`, which do not exist in
+`CryBits.Content.Workspace`. `WorkspaceEdit.ApplyTo` is `internal abstract`, so
+an editor-side edit type is impossible. A W2-G amendment (or a small content
+workspace follow-up) must add both edits before the map module can write them;
+until then the inspector is read-only for those fields.
