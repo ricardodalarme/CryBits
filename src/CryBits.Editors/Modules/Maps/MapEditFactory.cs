@@ -25,11 +25,13 @@ namespace CryBits.Editors.Modules.Maps;
 /// </remarks>
 public static class MapEditFactory
 {
-    /// <summary>The default tile a layer stores when a cell is cleared.</summary>
+    /// <summary>The index-0 default cell: palette slot 0, source 0,0, and no flags.</summary>
     /// <remarks>
     /// The content model has no per-cell "absent" value: a complete layer addresses every cell and the
-    /// palette entry decides whether a cell draws. Erasing therefore stores the default tile, and the
-    /// map palette must reserve an <see cref="AssetId.Empty"/> slot for that tile to be invisible.
+    /// palette entry decides whether a cell draws. This value is the canonical fully-default cell, not
+    /// the erasure result: <see cref="Erase"/> resolves the first <see cref="AssetId.Empty"/> slot and
+    /// may therefore target a different palette index. A map must reserve an empty palette slot for an
+    /// erased cell to be invisible.
     /// </remarks>
     public static readonly MapTile EmptyTile = new(0, 0, 0, TileFlags.None);
 

@@ -966,18 +966,17 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             return false;
         }
 
-        TileAttribute? value = new TileAttribute
+        // Merge into the authored attribute: Spawn, Warp, and the NPC mirror are authored data, so a
+        // blocked/light/trigger edit must not erase them.
+        TileAttribute current = MapEditFactory.ReadAttribute(_map, tile) ?? TileAttribute.Empty;
+        TileAttribute merged = current with
         {
             Blocked = AttributeBlocked,
             Light = AttributeLight,
             Trigger = AttributeTrigger,
         };
 
-        if (value.IsEmpty)
-        {
-            value = null;
-        }
-
+        TileAttribute? value = merged.IsEmpty ? null : merged;
         return Apply(MapEditFactory.SetAttribute(_map.Definition.Id, tile, value), coalesce: false);
     }
 

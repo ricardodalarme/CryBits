@@ -1,8 +1,10 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Content.Validation;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -548,7 +550,7 @@ public sealed class MapToolTests
         Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
         Assert.NotEqual(before, module.Revision);
         Assert.Equal(result.Revision!.Revision, module.Revision);
-        Assert.True(invalidations > 0);
+        Assert.Equal(1, invalidations);
         Assert.Equal(0, module.CachedChunkCount);
     }
 
@@ -596,6 +598,177 @@ public sealed class MapToolTests
         return new MapContent(
             definition,
             ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk));
+    }
+
+    [Fact]
+    public void Erase_UsesAnEmptyPaletteSlotAtAnyIndex()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(
+            MapTestData.EraseBaseWithEmptyAtOne(),
+            gateway,
+            "test-editor");
+        using var module = Module(session);
+        module.SelectedPaletteIndex = 2;
+        var tile = new TilePosition(2, 2);
+
+        Assert.Equal(1, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
+        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+
+        Assert.True(module.Erase(tile, continueStroke: false));
+
+        MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        Assert.Equal(1, erased.AssetIndex);
+        Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
+    }
+
+    [Fact]
+    public async Task AttributeInspector_PreservesTheSpawnMirror()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(11, 3);
+
+        Assert.True(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+        module.SelectTile(tile);
+        module.AttributeBlocked = true;
+
+        Assert.True(module.ApplyAttribute());
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        SpawnPoint authored = Assert.Single(Map(session).Definition.Spawns);
+        Assert.Equal(authored, attribute.Spawn!.Value);
+        await AssertNoInvalidAttributeAsync(session);
+    }
+
+    [Fact]
+    public async Task AttributeTool_PreservesTheSpawnMirror()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(11, 4);
+
+        Assert.True(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+        module.AttributeBlocked = true;
+        module.ActiveTool = MapToolKind.Attribute;
+
+        Assert.True(module.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        SpawnPoint authored = Assert.Single(Map(session).Definition.Spawns);
+        Assert.Equal(authored, attribute.Spawn!.Value);
+        await AssertNoInvalidAttributeAsync(session);
+    }
+
+    [Fact]
+    public async Task AttributeInspector_PreservesTheWarpMirror()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(12, 3);
+        var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
+
+        Assert.True(module.AddWarp(tile, target));
+        module.SelectTile(tile);
+        module.AttributeBlocked = true;
+
+        Assert.True(module.ApplyAttribute());
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        Assert.Equal(target, attribute.Warp!.Value);
+        await AssertNoInvalidAttributeAsync(session);
+    }
+
+    [Fact]
+    public async Task AttributeTool_PreservesTheWarpMirror()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(12, 4);
+        var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
+
+        Assert.True(module.AddWarp(tile, target));
+        module.AttributeBlocked = true;
+        module.ActiveTool = MapToolKind.Attribute;
+
+        Assert.True(module.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        Assert.Equal(target, attribute.Warp!.Value);
+        await AssertNoInvalidAttributeAsync(session);
+    }
+
+    [Fact]
+    public async Task AttributeInspector_PreservesTheNpcMirror()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(13, 3);
+
+        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
+        module.SelectTile(tile);
+        module.AttributeBlocked = true;
+
+        Assert.True(module.ApplyAttribute());
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        Assert.Equal(SpawnKind.Npc, attribute.Spawn!.Value.Kind);
+        await AssertNoInvalidAttributeAsync(session);
+    }
+
+    [Fact]
+    public async Task AttributeTool_PreservesTheNpcMirror()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(13, 4);
+
+        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
+        module.AttributeBlocked = true;
+        module.ActiveTool = MapToolKind.Attribute;
+
+        Assert.True(module.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        Assert.Equal(SpawnKind.Npc, attribute.Spawn!.Value.Kind);
+        await AssertNoInvalidAttributeAsync(session);
+    }
+
+    [Fact]
+    public void AttributeEditor_ClearsBackToNoAttributeOnAPlainTile()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(14, 3);
+
+        module.SelectTile(tile);
+        module.AttributeBlocked = true;
+        module.AttributeLight = 2;
+        module.AttributeTrigger = "trap";
+        Assert.True(module.ApplyAttribute());
+        Assert.True(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(tile), out _));
+
+        module.AttributeBlocked = false;
+        module.AttributeLight = 0;
+        module.AttributeTrigger = string.Empty;
+        Assert.True(module.ApplyAttribute());
+
+        Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(tile), out _));
+    }
+
+    private static async Task AssertNoInvalidAttributeAsync(EditorWorkspaceSession session)
+    {
+        WorkspaceValidationResult result = await session.ValidateAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(
+            result.Diagnostics,
+            diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute);
     }
 
     private static EditorWorkspaceSession Session(out FakeContentServiceGateway gateway)

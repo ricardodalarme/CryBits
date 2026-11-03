@@ -76,6 +76,22 @@ internal static class MapTestData
                 ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
     }
 
+    /// <summary>A snapshot whose palette reserves the empty slot at index one.</summary>
+    public static ContentSnapshot EraseBaseWithEmptyAtOne()
+    {
+        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 2, source: 7);
+        MapDefinition definition = Definition(
+            [EditorTestData.TextureId, AssetId.Empty, SecondTextureId]) with
+        {
+            Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
+        };
+
+        return Snapshot(
+            new MapContent(
+                definition,
+                ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+    }
+
     /// <summary>A snapshot over two maps; the second has a duplicate palette entry.</summary>
     public static ContentSnapshot TwoMapBase() => Snapshot(new MapCatalog([MapWithChunks(), SecondMap()]));
 
