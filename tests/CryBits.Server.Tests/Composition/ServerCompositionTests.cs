@@ -64,6 +64,25 @@ public sealed class ServerCompositionTests
     }
 
     [Fact]
+    public async Task Composing_twice_registers_one_tick_health_entry()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var configuration = BuildConfiguration();
+        services.AddCryBitsServer(configuration);
+        services.AddCryBitsServer(configuration);
+
+        await using var provider = services.BuildServiceProvider();
+
+        var host = provider.GetRequiredService<ServerTickHost>();
+
+        // The runtime sums every ITickHealth it is handed, so a duplicate registration would report each
+        // faulted tick twice. The Try* registration keeps composition idempotent.
+        Assert.Same(host, Assert.Single(provider.GetServices<ITickHealth>()));
+        Assert.Equal(host.FaultedTickCount, provider.GetRequiredService<ServerRuntime>().Status.TickFaults);
+    }
+
+    [Fact]
     public async Task Two_containers_hold_independent_options()
     {
         await using var first = BuildProvider(maxSessions: 11);
@@ -75,7 +94,14 @@ public sealed class ServerCompositionTests
 
     internal static ServiceProvider BuildProvider(int maxSessions = 100)
     {
-        var configuration = new ConfigurationBuilder()
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddCryBitsServer(BuildConfiguration(maxSessions));
+        return services.BuildServiceProvider();
+    }
+
+    internal static IConfiguration BuildConfiguration(int maxSessions = 100) =>
+        new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
@@ -85,12 +111,6 @@ public sealed class ServerCompositionTests
                     [$"{ServerOptions.SectionName}:Quic:ListenPort"] = "0",
                 })
             .Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddCryBitsServer(configuration);
-        return services.BuildServiceProvider();
-    }
 }
 
 /// <summary>Verifies the documented shutdown order.</summary>

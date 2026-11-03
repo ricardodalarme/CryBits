@@ -122,6 +122,50 @@ public sealed class SnapshotFlowControlTests
     }
 
     [Fact]
+    public async Task A_coalesced_attempt_counts_toward_the_recovery_window()
+    {
+        using var harness = new RuntimeHarness(
+            radiusChunks: 2,
+            flowPolicy: new SnapshotClientFlowPolicy
+            {
+                SlowClientBacklogSnapshots = 1,
+                SlowClientIntervalTicks = 2,
+                MinimumRadiusChunks = 1,
+                SlowClientRecoveryBuilds = 2,
+            });
+
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync();
+
+        // Two unacknowledged snapshots put the backlog over the threshold and reduce the radius.
+        harness.Tick();
+        harness.Tick();
+
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(observer.IsSlowClient);
+        Assert.Equal(1, observer.Policy.RadiusChunks);
+
+        TryAcknowledgeNewest(session);
+
+        var coalescedBefore = harness.Metrics.SnapshotsCoalescedCount;
+
+        // The window is two attempts, and with a two-tick cadence at least one of them coalesces: the hint of
+        // a skipped build still reports the backlog measured on that tick, so it fills the window too. If only
+        // encoded snapshots counted, the radius would still be reduced here.
+        for (var index = 0; index < 2; index++)
+        {
+            harness.Tick();
+            TryAcknowledgeNewest(session);
+        }
+
+        Assert.True(
+            harness.Metrics.SnapshotsCoalescedCount > coalescedBefore,
+            "the window did not exercise a coalesced attempt, so this test proves nothing about skips.");
+        Assert.False(observer.IsSlowClient);
+        Assert.Equal(2, observer.Policy.RadiusChunks);
+    }
+
+    [Fact]
     public async Task The_reconnect_advisory_is_logged_once_per_observer()
     {
         var loggerFactory = new RecordingLoggerFactory();
@@ -197,6 +241,15 @@ public sealed class SnapshotFlowControlTests
         SnapshotReadResult last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
 
         Assert.True(session.Actor.Observer.AcknowledgeSnapshot(last.Header.SnapshotSequence));
+    }
+
+    private static void TryAcknowledgeNewest(JoinedSession session)
+    {
+        SnapshotReadResult last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
+
+        // A coalesced build produces no snapshot, so the newest payload may already be acknowledged; that is
+        // not a failure, it is the point of the coalescing.
+        _ = session.Actor.Observer.AcknowledgeSnapshot(last.Header.SnapshotSequence);
     }
 
     private static SnapshotReadResult DecodeLast(JoinedSession session) =>

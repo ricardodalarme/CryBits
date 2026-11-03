@@ -209,9 +209,10 @@ public static class ServerCompositionExtensions
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 
-        // The health reader resolves the loop through the same instance the runtime owns. A plain
-        // registration is used because the implementation type and the service type are the same shape.
-        services.AddSingleton<ITickHealth>(provider => provider.GetRequiredService<ServerTickHost>());
+        // The health reader resolves the loop through the same instance the runtime owns. The registration is
+        // a Try* one so composing the server twice does not append a second entry: the runtime sums the
+        // collection, and a duplicate would report every faulted tick twice.
+        services.TryAddSingleton<ITickHealth>(provider => provider.GetRequiredService<ServerTickHost>());
 
         services.TryAddSingleton<ServerRuntime>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerRuntime>());

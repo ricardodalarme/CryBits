@@ -94,6 +94,14 @@ public sealed record TickPersistenceOptions
 /// rather than mutating a queue the flush already drained, and the
 /// flush uses its own scratch buffer so it can never overwrite the tick's due batch.
 /// </para>
+/// <para>
+/// <b>Threading</b> (ADR-055 shutdown order, W7-H review W-1): the tick thread owns projection, but a
+/// session drain runs on its own thread and both reads and consumes the projection and played-time tables.
+/// Every access to those tables, and to the binding table they hang off, takes one gate; the gate is never
+/// held across a worker handover, an await, or a queue operation, so a slow store cannot block the tick and
+/// the drain can never observe a half-updated table. The queue itself is independently synchronized, so a
+/// drain enqueue may interleave with a tick pump.
+/// </para>
 /// </remarks>
 public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep
 {
@@ -102,6 +110,18 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     private readonly TimeProvider _timeProvider;
     private readonly PersistenceMetrics? _metrics;
     private readonly ILogger<TickCharacterPersistence> _logger;
+
+    /// <summary>
+    /// Guards the binding, played-time, and projection tables.
+    /// </summary>
+    /// <remarks>
+    /// The tick thread writes all three, but the session drain reads and consumes them on its own thread, so
+    /// leaving them unguarded is a data race on a plain <see cref="Dictionary{TKey,TValue}"/> — a torn resize
+    /// throws inside the drain or the tick. One gate covers every access. It is never held across a worker
+    /// handover, an await, or a queue operation, so a slow store can never block the tick behind a drain.
+    /// </remarks>
+    private readonly Lock _stateGate = new();
+
     private readonly Dictionary<EntityKey, CharacterRecord> _bindings = [];
     private readonly Dictionary<Guid, EntityKey> _keysByCharacter = [];
 
@@ -175,7 +195,17 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     public CharacterSaveQueue Queue => _queue;
 
     /// <summary>The number of characters whose identity is bound to a durable record.</summary>
-    public int BoundCharacterCount => _bindings.Count;
+    /// <remarks>Read under the state gate: a drain may unbind a character on another thread.</remarks>
+    public int BoundCharacterCount
+    {
+        get
+        {
+            lock (_stateGate)
+            {
+                return _bindings.Count;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public bool IsDegraded => Volatile.Read(ref _degraded) != 0;
@@ -207,19 +237,22 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         ArgumentNullException.ThrowIfNull(record);
 
-        if (_keysByCharacter.TryGetValue(record.Id, out var previousKey) && previousKey != key)
+        lock (_stateGate)
         {
-            _bindings.Remove(previousKey);
-            _playedSince.Remove(previousKey);
+            if (_keysByCharacter.TryGetValue(record.Id, out var previousKey) && previousKey != key)
+            {
+                _bindings.Remove(previousKey);
+                _playedSince.Remove(previousKey);
+            }
+
+            // A rebind starts a new binding of the same character: any projection the previous binding
+            // produced is stale for the new entity, and the character has at most one binding at a time.
+            DiscardProjectionLocked(record.Id);
+
+            _bindings[key] = record;
+            _keysByCharacter[record.Id] = key;
+            _playedSince[key] = _tick.Value;
         }
-
-        // A rebind starts a new binding of the same character: any projection the previous binding produced
-        // is stale for the new entity, and the character has at most one binding at a time.
-        DiscardProjection(record.Id);
-
-        _bindings[key] = record;
-        _keysByCharacter[record.Id] = key;
-        _playedSince[key] = _tick.Value;
     }
 
     /// <summary>Releases the binding of a character that left the world.</summary>
@@ -231,19 +264,22 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// </remarks>
     public bool UnbindCharacter(EntityKey key)
     {
-        _playedSince.Remove(key);
-
-        if (!_bindings.Remove(key, out var record))
+        lock (_stateGate)
         {
-            return false;
-        }
+            _playedSince.Remove(key);
 
-        if (_keysByCharacter.TryGetValue(record.Id, out var boundKey) && boundKey == key)
-        {
-            _keysByCharacter.Remove(record.Id);
-        }
+            if (!_bindings.Remove(key, out var record))
+            {
+                return false;
+            }
 
-        return true;
+            if (_keysByCharacter.TryGetValue(record.Id, out var boundKey) && boundKey == key)
+            {
+                _keysByCharacter.Remove(record.Id);
+            }
+
+            return true;
+        }
     }
 
     /// <summary>Releases the binding of a character by its durable identity.</summary>
@@ -251,14 +287,17 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <returns><see langword="true"/> when a binding was released.</returns>
     public bool UnbindCharacter(Guid characterId)
     {
-        if (!_keysByCharacter.Remove(characterId, out var key))
+        lock (_stateGate)
         {
-            return false;
-        }
+            if (!_keysByCharacter.Remove(characterId, out var key))
+            {
+                return false;
+            }
 
-        _playedSince.Remove(key);
-        _bindings.Remove(key);
-        return true;
+            _playedSince.Remove(key);
+            _bindings.Remove(key);
+            return true;
+        }
     }
 
     /// <summary>Queues a session's character from the drain path, with its played time applied.</summary>
@@ -291,31 +330,43 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        var record = _projected.TryGetValue(snapshot.Key, out var projected)
-            ? projected
-            : snapshot.Record;
+        CharacterRecord record;
 
-        if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
+        lock (_stateGate)
         {
-            var elapsed = _tick.Value - savedAt;
-            if (elapsed > 0)
+            record = _projected.TryGetValue(snapshot.Key, out var projected)
+                ? projected
+                : snapshot.Record;
+
+            if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
             {
-                record = WithPlayedTicks(record, record.State.PlayedTicks + elapsed);
+                var elapsed = _tick.Value - savedAt;
+                if (elapsed > 0)
+                {
+                    record = WithPlayedTicks(record, record.State.PlayedTicks + elapsed);
+                }
             }
         }
 
+        // The queue is entered outside the gate: it is independently synchronized, and a refused enqueue must
+        // not hold the tick thread behind a draining session.
         if (!RequestSave(record, priority))
         {
+            // The projection is retained, not consumed: the queue refused the save, and a retry still has to
+            // write the freshest simulated state instead of the session's selection-time record.
             return false;
         }
 
-        // The drain save consumed the projection: a second save must not resurrect state that was already
-        // written, and the entry must not outlive the character's world lifetime once it is persisted.
-        _projected.Remove(snapshot.Key);
-
-        if (_bindings.ContainsKey(snapshot.Key))
+        lock (_stateGate)
         {
-            _playedSince[snapshot.Key] = _tick.Value;
+            // The drain save consumed the projection: a second save must not resurrect state that was already
+            // written, and the entry must not outlive the character's world lifetime once it is persisted.
+            _projected.Remove(snapshot.Key);
+
+            if (_bindings.ContainsKey(snapshot.Key))
+            {
+                _playedSince[snapshot.Key] = _tick.Value;
+            }
         }
 
         return true;
@@ -329,13 +380,18 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return;
         }
 
-        if (Volatile.Read(ref _tickStarted) != 0 && tick.Value < _tick.Value)
+        lock (_stateGate)
         {
-            throw new InvalidOperationException(
-                $"The persistence boundary is at tick {_tick.Value} and cannot begin tick {tick.Value}; authoritative ticks never move backwards.");
+            if (Volatile.Read(ref _tickStarted) != 0 && tick.Value < _tick.Value)
+            {
+                throw new InvalidOperationException(
+                    $"The persistence boundary is at tick {_tick.Value} and cannot begin tick {tick.Value}; authoritative ticks never move backwards.");
+            }
+
+            // Written under the gate because a drain reads it to resolve played time on its own thread.
+            _tick = tick;
         }
 
-        _tick = tick;
         Volatile.Write(ref _tickStarted, 1);
     }
 
@@ -357,7 +413,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
-        if (_queue.TryEnqueue(record, priority, _tick))
+        if (_queue.TryEnqueue(record, priority, CurrentTick()))
         {
             return true;
         }
@@ -379,7 +435,31 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
-        if (!_bindings.TryGetValue(snapshot.Key, out var baseline))
+        CharacterRecord? baseline;
+        long playedTicks = 0;
+
+        lock (_stateGate)
+        {
+            baseline = _bindings.TryGetValue(snapshot.Key, out var bound) ? bound : null;
+
+            if (baseline is not null)
+            {
+                // Played time advances by the authoritative ticks the character was bound for, never by a wall
+                // clock: a replay of the same tick range must produce the same total.
+                playedTicks = baseline.State.PlayedTicks;
+
+                if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
+                {
+                    var elapsed = snapshot.Tick.Value - savedAt;
+                    if (elapsed > 0)
+                    {
+                        playedTicks += elapsed;
+                    }
+                }
+            }
+        }
+
+        if (baseline is null)
         {
             // The character was not bound before the persistence phase ran. Refusing is the only safe
             // answer: a record projected without its identity and version would overwrite a newer row.
@@ -392,19 +472,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         var updatedAt = _timeProvider.GetUtcNow();
 
-        // Played time advances by the authoritative ticks the character was bound for, never by a wall
-        // clock: a replay of the same tick range must produce the same total.
-        var playedTicks = baseline.State.PlayedTicks;
-
-        if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
-        {
-            var elapsed = snapshot.Tick.Value - savedAt;
-            if (elapsed > 0)
-            {
-                playedTicks += elapsed;
-            }
-        }
-
+        // The projection is pure and runs outside the gate, so the tick never holds it over record copying.
         if (!CharacterSnapshotProjector.TryProject(
                 baseline,
                 in snapshot,
@@ -421,9 +489,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
-        // The projection is the freshest durable state the boundary knows, whether or not the queue below
-        // accepts it. A drain that arrives later must write this record, not the session's selection state.
-        _projected[snapshot.Key] = record;
+        lock (_stateGate)
+        {
+            // The projection is the freshest durable state the boundary knows, whether or not the queue below
+            // accepts it. A drain that arrives later must write this record, not the session's selection state.
+            _projected[snapshot.Key] = record;
+        }
 
         var queued = _queue.TryEnqueue(record, CharacterSavePriority.Dirty, _tick);
 
@@ -436,7 +507,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
-        _playedSince[snapshot.Key] = snapshot.Tick.Value;
+        lock (_stateGate)
+        {
+            _playedSince[snapshot.Key] = snapshot.Tick.Value;
+        }
+
         return true;
     }
 
@@ -449,7 +524,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
 
         BeginTick(tick);
-        _tick = tick;
 
         var collected = _queue.CollectDue(tick, _due);
         var enqueued = 0;
@@ -516,10 +590,16 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <summary>Discards every retained projection of one character.</summary>
     /// <param name="characterId">The durable character identity.</param>
     /// <remarks>
+    /// <para>
     /// A rebind is the only place a stale projection can become reachable again, and a character has at most
     /// one binding at a time, so scanning the retained entries is both correct and rare.
+    /// </para>
+    /// <para>
+    /// The caller must hold <see cref="_stateGate"/>; the scan enumerates the projection table a draining
+    /// session may otherwise mutate.
+    /// </para>
     /// </remarks>
-    private void DiscardProjection(Guid characterId)
+    private void DiscardProjectionLocked(Guid characterId)
     {
         if (_projected.Count == 0)
         {
@@ -542,6 +622,20 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
 
         _projectedScratch.Clear();
+    }
+
+    /// <summary>Reads the authoritative tick the boundary is at, on any thread.</summary>
+    /// <returns>A consistent snapshot of the tick the tick thread last began.</returns>
+    /// <remarks>
+    /// <see cref="Tick"/> is a value type, so a cross-thread read outside the state gate could observe a torn
+    /// value; the drain path resolves played time and debounce origins through here instead.
+    /// </remarks>
+    private Tick CurrentTick()
+    {
+        lock (_stateGate)
+        {
+            return _tick;
+        }
     }
 
     /// <summary>Updates the played-time total of a durable record.</summary>

@@ -36,7 +36,8 @@ public sealed record SnapshotClientFlowPolicy
     public int MinimumRadiusChunks { get; init; } = 1;
 
     /// <summary>
-    /// The number of consecutive clean builds after which a slow client's interest radius is restored.
+    /// The number of consecutive replication attempts whose measured backlog stayed below
+    /// <see cref="SlowClientBacklogSnapshots"/> before a slow client's interest radius is restored.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -46,8 +47,13 @@ public sealed record SnapshotClientFlowPolicy
     /// not oscillate between radii every tick.
     /// </para>
     /// <para>
-    /// The value counts builds, not ticks: a slow client is only built every
-    /// <see cref="SlowClientIntervalTicks"/> ticks, and a skipped build is not evidence that it recovered.
+    /// <b>Attempts, not sent snapshots.</b> The value counts replication attempts — one per tick an observer
+    /// is replicated — and a coalesced attempt counts too: a skipped build still carries a hint whose backlog
+    /// was read from the observer's unacknowledged ledger on that tick, which is exactly the evidence that the
+    /// client caught up. The window is therefore a tick window, roughly
+    /// <c>SlowClientRecoveryBuilds × SlowClientIntervalTicks</c> ticks at the slow-client cadence (thirty
+    /// attempts is about one second at thirty hertz, or two seconds when a slow client is built every other
+    /// tick). An attempt whose backlog is at or above the threshold resets the count to zero.
     /// </para>
     /// </remarks>
     public int SlowClientRecoveryBuilds { get; init; } = 30;

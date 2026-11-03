@@ -81,13 +81,14 @@ internal sealed class ServerObserverReplication
     public bool ReconnectReported { get; set; }
 
     /// <summary>
-    /// The number of consecutive builds whose measured backlog stayed below the slow-client threshold while a
-    /// radius reduction was outstanding.
+    /// The number of consecutive replication attempts whose measured backlog stayed below the slow-client
+    /// threshold while a radius reduction was outstanding.
     /// </summary>
     /// <remarks>
     /// Recovery is deliberately not immediate: a client that just caught up must stay on the reduced radius
-    /// for a few clean builds before it gets the full interest set back, or a marginal link would oscillate
-    /// every tick. A build with a high backlog resets the count to zero.
+    /// for a few clean attempts before it gets the full interest set back, or a marginal link would oscillate
+    /// every tick. A build with a high backlog resets the count to zero. A coalesced attempt counts: its hint
+    /// still reports the backlog read from the ledger on that tick, even though no payload was encoded.
     /// </remarks>
     public int CleanBuilds { get; set; }
 

@@ -737,10 +737,15 @@ public sealed class ServerTickHost :
     /// <remarks>
     /// <para>
     /// A slow client is marked slow and takes the reduced radius immediately. Recovery is slower on purpose:
-    /// after <see cref="SnapshotClientFlowPolicy.SlowClientRecoveryBuilds"/> consecutive builds whose
+    /// after <see cref="SnapshotClientFlowPolicy.SlowClientRecoveryBuilds"/> consecutive attempts whose
     /// <b>measured backlog is below the threshold</b>, the observer's own registered radius comes back, so a
     /// link that recovers does not keep a permanently reduced area of interest and a marginal link does not
     /// oscillate.
+    /// </para>
+    /// <para>
+    /// A coalesced build counts as an attempt. The builder computes the hint before it decides to skip, so the
+    /// hint of a skipped result still reports the backlog measured on that tick; skipping only means no
+    /// payload was encoded, not that no evidence arrived.
     /// </para>
     /// <para>
     /// The measured backlog, not <see cref="SnapshotFlowHint.SuggestedSlowClient"/>, is what ends the latch.
@@ -816,7 +821,7 @@ public sealed class ServerTickHost :
         SetRadius(entry.Session, observer, entry.BaseRadiusChunks);
 
         _logger.LogInformation(
-            "Session {SessionId} recovered from the slow-client budget after {CleanBuilds} clean build(s); its interest radius is restored to {RadiusChunks} chunk(s).",
+            "Session {SessionId} recovered from the slow-client budget after {CleanBuilds} clean replication attempt(s); its interest radius is restored to {RadiusChunks} chunk(s).",
             entry.Session,
             _flowPolicy.SlowClientRecoveryBuilds,
             entry.BaseRadiusChunks);

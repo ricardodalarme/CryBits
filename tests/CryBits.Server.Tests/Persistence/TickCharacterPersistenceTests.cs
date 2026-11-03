@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Persistence.Models;
@@ -327,6 +328,186 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void ARefusedDrainSaveRetainsTheProjectionForARetry()
+    {
+        var worker = new FakeWorker();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { Capacity = 1, DebounceSeconds = 1 });
+
+        var blocking = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, blocking);
+        persistence.BeginTick(new Tick(10));
+
+        // A pending disconnect save fills the single slot, so nothing else can be admitted yet.
+        Assert.True(persistence.RequestSave(blocking, CharacterSavePriority.Disconnect));
+
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(secondKey, second);
+
+        // The projection is committed even though the queue refuses it, and the queue is still full.
+        var simulated = PersistenceTestKit.Snapshot(key: secondKey, hp: 42);
+        Assert.False(persistence.TryEnqueue(in simulated));
+        Assert.Equal(1, persistence.Queue.Count);
+
+        var session = SessionSnapshot(second, secondKey);
+
+        // The drain is refused too. The projection must survive the refusal, not be consumed by it.
+        Assert.False(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+
+        Assert.Equal(1, persistence.Pump(new Tick(10)).Enqueued);
+        Assert.Equal(0, persistence.Queue.Count);
+
+        // The retry now succeeds and writes the simulated state, not the selection-time record.
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
+
+        Assert.Equal(2, worker.Enqueued.Count);
+        Assert.Equal(42, worker.Enqueued[1].Record.State.Vitals.Hp);
+        Assert.Equal(second.State.Vitals.Hp, worker.Enqueued[0].Record.State.Vitals.Hp);
+    }
+
+    [Fact]
+    public void ASuccessfulDrainSaveConsumesTheProjection()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.BeginTick(new Tick(10));
+
+        var simulated = PersistenceTestKit.Snapshot(hp: 17);
+        Assert.True(persistence.TryEnqueue(in simulated));
+
+        var session = SessionSnapshot(record, PersistenceTestKit.Key);
+
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(10)).Enqueued);
+
+        var first = Assert.Single(worker.Enqueued);
+        Assert.Equal(17, first.Record.State.Vitals.Hp);
+        Assert.NotEqual(record.State.Vitals.Hp, first.Record.State.Vitals.Hp);
+
+        // Consumed: a later drain has no projection to prefer, so it falls back to the snapshot it was given
+        // instead of resurrecting the state the first save already wrote.
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
+
+        Assert.Equal(2, worker.Enqueued.Count);
+        Assert.Equal(record.State.Vitals.Hp, worker.Enqueued[1].Record.State.Vitals.Hp);
+    }
+
+    [Fact]
+    public async Task TheSessionDrainAdapterQueuesThroughTheBoundaryAndReportsARefusal()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.BeginTick(new Tick(10));
+        var adapter = new TickCharacterSessionPersistence(persistence);
+        var session = SessionSnapshot(record, PersistenceTestKit.Key);
+
+        var queued = await adapter.EnqueueAsync(session, TestContext.Current.CancellationToken);
+
+        Assert.True(queued.IsSuccess);
+        Assert.Equal(1, persistence.Pump(new Tick(10)).Enqueued);
+
+        var written = Assert.Single(worker.Enqueued);
+        Assert.True(written.DisconnectPriority);
+        Assert.Equal(record.State.Vitals.Hp, written.Record.State.Vitals.Hp);
+
+        // Once the boundary is sealed the adapter must surface the refusal: reporting success for a save that
+        // never happened is how a disconnect silently loses a character.
+        Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+
+        var refused = await adapter.EnqueueAsync(session, TestContext.Current.CancellationToken);
+
+        Assert.True(refused.IsFailure);
+        Assert.Equal(CryBits.Persistence.PersistenceErrors.Unavailable, refused.Error.Code);
+        Assert.Single(worker.Enqueued);
+    }
+
+    [Fact]
+    public void ConcurrentProjectionsAndDrainsKeepTheBoundaryConsistent()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.BeginTick(new Tick(10));
+        var session = SessionSnapshot(record, PersistenceTestKit.Key);
+
+        Exception? projectionFailure = null;
+        Exception? drainFailure = null;
+
+        // The tick thread commits a projection every iteration while the session-drain thread reads, consumes,
+        // unbinds, and rebinds. Unguarded dictionaries fail this with a torn resize on either thread.
+        var projection = new Thread(() =>
+        {
+            try
+            {
+                for (var step = 0; step < 2_000; step++)
+                {
+                    // The kit's vitals cap HP at 100, so the sweep stays inside the projection's bounds.
+                    var snapshot = PersistenceTestKit.Snapshot(hp: (step % 100) + 1);
+                    _ = persistence.TryEnqueue(in snapshot);
+                }
+            }
+            catch (Exception error)
+            {
+                projectionFailure = error;
+            }
+        })
+        {
+            Name = "simulation-tick",
+        };
+
+        var drain = new Thread(() =>
+        {
+            try
+            {
+                for (var attempt = 0; attempt < 2_000; attempt++)
+                {
+                    _ = persistence.RequestSave(session, CharacterSavePriority.Disconnect);
+                    _ = persistence.BoundCharacterCount;
+                    _ = persistence.UnbindCharacter(PersistenceTestKit.Key);
+                    persistence.BindCharacter(PersistenceTestKit.Key, record);
+                }
+            }
+            catch (Exception error)
+            {
+                drainFailure = error;
+            }
+        })
+        {
+            Name = "session-drain",
+        };
+
+        projection.Start();
+        drain.Start();
+
+        Assert.True(projection.Join(TimeSpan.FromSeconds(60)), "the projection thread did not finish.");
+        Assert.True(drain.Join(TimeSpan.FromSeconds(60)), "the drain thread did not finish.");
+        Assert.Null(projectionFailure);
+        Assert.Null(drainFailure);
+
+        // Whatever interleaved before it, the newest simulated state is what the final drain writes.
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        var newest = PersistenceTestKit.Snapshot(hp: 99);
+
+        Assert.True(persistence.TryEnqueue(in newest));
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        var queued = Assert.Single(worker.Enqueued);
+        Assert.Equal(99, queued.Record.State.Vitals.Hp);
+    }
+
+    [Fact]
     public async Task NoDatabaseCallRunsOnTheTickThread()
     {
         var record = PersistenceTestKit.Record();
@@ -362,6 +543,13 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(1, worker.SavedCount);
         Assert.False(repository.ObservedTickThread);
         Assert.False(persistence.IsDegraded);
+    }
+
+    private static CryBits.Server.Characters.CharacterSnapshot SessionSnapshot(CharacterRecord record, EntityKey key)
+    {
+        var spawn = CharacterStateMapper.ToSpawn(record, key, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        return CharacterStateMapper.ToSnapshot(spawn.Value);
     }
 
     private static TickCharacterPersistence NewPersistence(
