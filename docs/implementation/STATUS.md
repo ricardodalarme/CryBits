@@ -95,7 +95,7 @@
 | W8-G | `MERGED` | W8-C, W8-D | `0abef853`; typed HUD, Avalonia screens, focus routing, viewport seam. |
 | W8-H | `BLOCKED` | W8-G, W7-A | Client/offline hosts. |
 | W8-I | `BLOCKED` | W8-H | Headless UI tests. |
-| W9-A | `REVIEW` | W2-G, W2-H, W8-G | 4520 tests; editor shell/workspace/validation/publish; focused re-review in flight. |
+| W9-A | `REVIEW` | W2-G, W2-H, W8-G | Coalesced-stroke log loss found; grouped-stroke remediation in flight. |
 | W9-B | `BLOCKED` | W9-A, W2-B | Map editor/Skia. |
 | W9-C | `BLOCKED` | W9-A, W2-A | Definition/tileset editors. |
 | W9-D | `BLOCKED` | W9-A, W8-G | HUD/theme editors. |
@@ -103,7 +103,7 @@
 | W9-F | `BLOCKED` | W9-E, W2-H | Publish UI. |
 | W9-G | `BLOCKED` | W9-F | Editor verification. |
 | W10-A | `MERGED` | W1-A | `5ba2372d`; project DAG, forbidden deps, solution membership. |
-| W10-B | `REVIEW` | W4-L | 4493 tests; canonical corpus `2e32c261…`; focused re-review in flight. |
+| W10-B | `MERGED` | W4-L | `8259b447`; canonical corpus `2e32c261…` + three-OS determinism CI. |
 | W10-C | `BLOCKED` | W5-G, W7-J | Fault injection. |
 | W10-D | `BLOCKED` | W4-L, W7-F | Benchmarks. |
 | W10-E | `BLOCKED` | W7-J, W8-I, W9-G | Parity matrix. |
