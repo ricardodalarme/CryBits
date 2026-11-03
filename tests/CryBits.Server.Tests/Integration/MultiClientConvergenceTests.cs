@@ -1,0 +1,227 @@
+using System.Buffers;
+using CryBits.Core.Ids;
+using CryBits.Protocol.Commands;
+using CryBits.Protocol.Messages;
+using CryBits.Protocol.Snapshots;
+using CryBits.Server.Composition;
+using CryBits.Server.Interest;
+using CryBits.Server.Replication;
+using CryBits.Server.Sessions;
+using CryBits.Server.Ticking;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Snapshots;
+using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Server.Tests.Integration;
+
+/// <summary>
+/// Covers two clients in one production zone: a command is accepted and applied, the snapshots the server
+/// builds converge through acknowledgements, the tick's facts reach both observers, and a disconnect releases
+/// every tick-side fact.
+/// </summary>
+/// <remarks>
+/// The zone is the production layout's zone, so the systems, the component registry, the interest manager, the
+/// snapshot builder, and the event emitter are the real ones. Only the transport, the session manager, and the
+/// persistence worker are fakes.
+/// </remarks>
+public sealed class MultiClientConvergenceTests
+{
+    private static readonly EntityKey FirstKey = new(Guid.Parse("b2000000-0000-4000-8000-000000000001"));
+    private static readonly EntityKey SecondKey = new(Guid.Parse("b2000000-0000-4000-8000-000000000002"));
+
+    /// <summary>Two clients converge: accepted commands become deltas, facts, and an advanced baseline.</summary>
+    [Fact]
+    public async Task Two_clients_converge_through_commands_snapshots_and_events()
+    {
+        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        using var harness = new RuntimeHarness(layout: layout);
+
+        // The first tick creates the production zone; a client can only enter after that.
+        harness.Tick();
+
+        EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
+        EntityHandle second = harness.SpawnPlayer(11, 10, SecondKey);
+
+        // The production combat system needs the attacker's combat state; the victim only needs vitals.
+        _ = harness.LiveZone.World.Add(
+            first,
+            new Combat(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
+
+        JoinedSession firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        JoinedSession secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+
+        int firstBefore = harness.LiveZone.World.Read<Vitals>(second).Hp;
+
+        // Tick one registers both observers and sends the first snapshot of each.
+        TickResult registration = harness.Tick();
+
+        Assert.Equal(1, registration.ZonesTicked);
+        Assert.Equal(2, harness.Host.ObserverCount);
+        Assert.Single(firstSession.Snapshots);
+        Assert.Single(secondSession.Snapshots);
+
+        SnapshotReadResult keyframe = Decode(firstSession);
+        Assert.True((keyframe.Header.Flags & SnapshotFlags.Keyframe) != 0);
+        Assert.Equal(0u, keyframe.Header.BaselineSequence);
+
+        uint acknowledged = keyframe.Header.SnapshotSequence;
+
+        // The client acknowledges the snapshot the server sent.
+        firstSession.Actor.Observer.AcknowledgeSnapshot(acknowledged);
+
+        // One attack command: accepted by ingress, applied by the production combat system.
+        uint sequence = 1;
+        WireEntityId victimAlias = AliasOf(harness, firstSession, second);
+
+        Assert.True(
+            harness.QueueCommand(
+                firstSession,
+                RuntimeHarness.FrameCommand(
+                    MessageIds.Attack,
+                    new Attack(OwnAlias(harness, firstSession, first).Value, sequence, victimAlias.Value),
+                    sequence),
+                sequence));
+
+        TickResult attack = harness.Tick();
+
+        Assert.Equal(1, attack.CommandsAccepted);
+        Assert.Equal(0, attack.ZonesFaulted);
+        Assert.False(attack.FanOutFaulted);
+        Assert.Equal(1, attack.EventsConsumed);
+        Assert.True(harness.LiveZone.World.Read<Vitals>(second).Hp < firstBefore);
+
+        // The delta the attacker receives is built on the acknowledged baseline and carries the new vitals.
+        SnapshotReadResult delta = Decode(firstSession);
+        Assert.Equal(acknowledged, delta.Header.BaselineSequence);
+        Assert.Equal(acknowledged + 1, delta.Header.SnapshotSequence);
+        Assert.True((delta.Header.Flags & SnapshotFlags.Keyframe) == 0);
+
+        EntityUpdateSnapshot update = Assert.Single(
+            delta.Updates,
+            candidate => candidate.Id == victimAlias);
+        Assert.NotEqual(
+            0ul,
+            update.ComponentMask & SnapshotComponentId.Mask(SnapshotComponentId.Vitals));
+
+        // Both observers can resolve the subjects, so both receive the same damage fact.
+        Assert.Single(DamageEvents(firstSession));
+        Assert.Single(DamageEvents(secondSession));
+        Assert.Equal(2, harness.Metrics.EventsEmittedCount);
+
+        // A second acknowledgement advances the baseline again: the client keeps converging on deltas.
+        firstSession.Actor.Observer.AcknowledgeSnapshot(delta.Header.SnapshotSequence);
+        harness.Tick();
+
+        SnapshotReadResult converged = Decode(firstSession);
+        Assert.True(converged.Header.BaselineSequence >= delta.Header.SnapshotSequence);
+    }
+
+    /// <summary>A disconnect releases the observer, the builder ledger, and the character binding.</summary>
+    [Fact]
+    public async Task A_disconnect_releases_every_tick_side_fact()
+    {
+        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        using var harness = new RuntimeHarness(layout: layout);
+        harness.Tick();
+
+        _ = harness.SpawnPlayer(10, 10, FirstKey);
+        _ = harness.SpawnPlayer(11, 10, SecondKey);
+
+        JoinedSession firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        JoinedSession secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+
+        harness.Tick();
+
+        Assert.Equal(2, harness.Host.ObserverCount);
+        Assert.Equal(2, harness.Interest.ObserverCount);
+        Assert.Equal(2, harness.Persistence.BoundCharacterCount);
+        Assert.True(
+            harness.Host.TryGetBuilder(TestData.Zone, out SnapshotBuilder builder));
+        Assert.True(builder.TryGetLedger(firstSession.Id, out _));
+
+        int snapshotsBefore = firstSession.Snapshots.Count;
+
+        // The session closes and leaves the manager: the next tick retires every tick-side fact of it.
+        await firstSession.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+        harness.Sessions.Live.Remove(firstSession.Actor);
+
+        harness.Tick();
+
+        Assert.Equal(1, harness.Host.ObserverCount);
+        Assert.Equal(1, harness.Interest.ObserverCount);
+        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.False(builder.TryGetLedger(firstSession.Id, out _));
+        Assert.False(harness.Host.TryGetEmitter(firstSession.Id, out _));
+        Assert.Equal(snapshotsBefore, firstSession.Snapshots.Count);
+
+        // The remaining client still replicates.
+        Assert.True(secondSession.Snapshots.Count > 1);
+    }
+
+    /// <summary>The durable record of the first client.</summary>
+    private static CryBits.Persistence.Models.CharacterRecord FirstRecord() =>
+        TestData.Character("Alice", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000001"));
+
+    /// <summary>The durable record of the second client.</summary>
+    private static CryBits.Persistence.Models.CharacterRecord SecondRecord() =>
+        TestData.Character("Bob", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000002"));
+
+    /// <summary>Decodes the newest snapshot a session received.</summary>
+    private static SnapshotReadResult Decode(JoinedSession session)
+    {
+        Assert.NotEmpty(session.Snapshots);
+
+        SnapshotReadResult decoded = SnapshotCodec.Read(
+            new ReadOnlySequence<byte>(session.Snapshots[^1]));
+        Assert.True(decoded.Success);
+
+        return decoded;
+    }
+
+    /// <summary>Returns the observer alias of an entity.</summary>
+    private static WireEntityId AliasOf(RuntimeHarness harness, JoinedSession session, EntityHandle handle)
+    {
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(observer.Aliases.TryGetAlias(handle, out WireEntityId alias));
+
+        return alias;
+    }
+
+    /// <summary>Returns the session's own alias of its character.</summary>
+    private static WireEntityId OwnAlias(RuntimeHarness harness, JoinedSession session, EntityHandle handle) =>
+        AliasOf(harness, session, handle);
+
+    /// <summary>Decodes every damage event frame the session received.</summary>
+    private static List<DamageDealt> DamageEvents(JoinedSession session)
+    {
+        ushort messageId = GameplayEventIds.MessageId(GameplayEventKind.DamageDealt);
+        var events = new List<DamageDealt>();
+
+        foreach (byte[] frame in session.ControlFrames)
+        {
+            var read = CryBits.Protocol.Framing.FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+            if (!read.Success || read.Header.MessageId != messageId)
+            {
+                continue;
+            }
+
+            byte[] body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
+
+            Assert.True(
+                MessageRegistry.TryRead(messageId, body, out object? message, out var error),
+                error.Detail);
+
+            events.Add(Assert.IsType<DamageDealt>(message));
+        }
+
+        return events;
+    }
+
+    /// <summary>Accepts every character snapshot the persistence phase extracts.</summary>
+    private sealed class AcceptingSnapshotSink : ICharacterSnapshotSink
+    {
+        /// <inheritdoc />
+        public bool TryEnqueue(in CharacterSnapshot snapshot) => true;
+    }
+}

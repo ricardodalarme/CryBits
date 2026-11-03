@@ -31,6 +31,10 @@ namespace CryBits.Server.Ticking;
 /// (<see cref="IReplicationTickStep"/>), as that zone finishes, before the global domain and the
 /// persistence pump.
 /// </description></item>
+/// <item><description>
+/// Fan the committed zone's whole-tick facts out to its observers (<see cref="IEventFanOutStep"/>), after
+/// the replication pass refreshed the alias tables and before the global domain and the persistence pump.
+/// </description></item>
 /// <item><description>Run the cross-zone global domain once.</description></item>
 /// <item><description>
 /// Pump the character persistence boundary: the snapshots the persistence phase already extracted are
