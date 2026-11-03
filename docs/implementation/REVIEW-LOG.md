@@ -65,4 +65,5 @@ is [`STATUS.md`](STATUS.md).
 | W8-G | 6 | 4399 | `@oracle` | FAIL → re-review | Theme keys, viewport seam, ticker, HUD relayout, test isolation hardened. |
 | W9-A | 7 | 4564 | `@oracle` | FAIL → PASS | Grouped-stroke log (every edit retained), publish serialization, cached diffs, validation generation guard merged at `96e3c216`. |
 | W10-B | 6 | 4493 | `@oracle` | PASS WITH WARNINGS → PASS | Seed normalization, payload logging, potion/expiry corpus, parser/config tests merged at `8259b447`; fingerprint `2e32c261…`. ADR-059 records the corpus home and coverage limits. |
-| W7-H | 4 | 4474 | `@oracle` | FAIL | Drain saved selection-time state and the content metric double-counted; projection + warning remediation in flight. |
+| W7-H | 6 | 4606 | `@oracle` | FAIL → PASS | Drain projection cache (thread-safe), single metric, slow-client recovery, single-use lifecycle, framed rejections merged at `a66b1fa5`. W7-J entry conditions recorded. |
+| W9-B | 4 | 4583 | `@oracle` | FAIL | Spawn tool overwrote an NPC mirror (unpublishable draft); erase/pan/subscription/palette/undo warnings; remediation in flight. |
