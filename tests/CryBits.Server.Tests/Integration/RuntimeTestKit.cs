@@ -150,6 +150,7 @@ internal sealed class TestServerZoneLayout : IServerZoneLayout
 /// </remarks>
 internal sealed class RuntimeHarness : IDisposable
 {
+    private readonly bool _usesSubmittedLayout;
     private long _tick;
 
     public RuntimeHarness(
@@ -162,7 +163,8 @@ internal sealed class RuntimeHarness : IDisposable
         bool withSecondZone = false,
         int? aliasCapacity = null,
         ILoggerFactory? loggerFactory = null,
-        TickMetrics? tickMetrics = null)
+        TickMetrics? tickMetrics = null,
+        IServerZoneLayout? layout = null)
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
@@ -171,6 +173,7 @@ internal sealed class RuntimeHarness : IDisposable
         SecondZone = withSecondZone
             ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
             : null;
+        _usesSubmittedLayout = layout is not null;
         Readiness = new ContentReadinessState();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
@@ -204,13 +207,13 @@ internal sealed class RuntimeHarness : IDisposable
                 ServerZoneDefinition.Create(SecondZoneId, worldSeed, descriptors, _ => SecondZone));
         }
 
-        var layout = new TestServerZoneLayout([.. definitions]);
+        var composed = layout ?? new TestServerZoneLayout([.. definitions]);
 
         Host = new ServerTickHost(
             Sessions,
             World,
             Readiness,
-            layout,
+            composed,
             Interest,
             Queue,
             Decoder,
@@ -232,6 +235,33 @@ internal sealed class RuntimeHarness : IDisposable
 
     /// <summary>The zone state the layout supplies.</summary>
     public ZoneState Zone { get; }
+
+    /// <summary>
+    /// The zone the host actually ticks: the harness's own zone, or the first zone the submitted layout built.
+    /// </summary>
+    /// <remarks>
+    /// A production layout builds its zone from its own factory, so a test that submits one has to spawn into
+    /// the zone the host adopted. The first tick creates it; calling this before a tick is a test bug and
+    /// fails loudly instead of silently using the unused harness zone.
+    /// </remarks>
+    public ZoneState LiveZone
+    {
+        get
+        {
+            if (!_usesSubmittedLayout)
+            {
+                return Zone;
+            }
+
+            if (Host.ZoneCount == 0)
+            {
+                throw new InvalidOperationException(
+                    "The submitted layout has not built a zone yet; run one tick before spawning into LiveZone.");
+            }
+
+            return Host.Zones[0].Zone;
+        }
+    }
 
     /// <summary>The optional second zone the layout supplies.</summary>
     public ZoneId SecondZoneId { get; }
@@ -287,7 +317,7 @@ internal sealed class RuntimeHarness : IDisposable
     /// <param name="key">The durable key; the session player key when omitted.</param>
     /// <returns>The zone-local handle.</returns>
     public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null) =>
-        ReplicationTestKit.NewPlayer(Zone, x, y, "Hero", key ?? IngressTestKit.PlayerKey);
+        ReplicationTestKit.NewPlayer(LiveZone, x, y, "Hero", key ?? IngressTestKit.PlayerKey);
 
     /// <summary>Creates an active session and registers it with the manager fake.</summary>
     /// <param name="record">The character record; the shared test character when omitted.</param>

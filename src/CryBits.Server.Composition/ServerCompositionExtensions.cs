@@ -12,6 +12,8 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -182,7 +184,25 @@ public static class ServerCompositionExtensions
         // every command while reporting that the channel is bound.
         services.TryAddSingleton<InterestManager>(static _ => new InterestManager());
         services.TryAddSingleton<ICommandMessageDecoder, GameplayCommandMessageDecoder>();
-        services.TryAddSingleton<IServerZoneLayout>(EmptyServerZoneLayout.Instance);
+
+        // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox and party
+        // repository wiring is the persistence worker's job, and the tick must never block on storage. They
+        // are registered as singletons so a drain step can be attached without re-composing the layout.
+        services.TryAddSingleton(static _ => new BoundedTradeJournal());
+        services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<BoundedTradeJournal>());
+        services.TryAddSingleton(static _ => new BoundedPartyStore());
+        services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
+
+        // The production gameplay layout: the full component registry, the merged W4 system graph, and one
+        // factory per configured zone. It replaces the empty layout, which stays available for a host or a
+        // test that deliberately simulates nothing.
+        services.TryAddSingleton<IServerZoneLayout>(provider =>
+            ProductionServerZoneLayout.Create(
+                provider.GetRequiredService<IOptions<ServerOptions>>().Value,
+                provider.GetRequiredService<ICharacterSnapshotSink>(),
+                provider.GetRequiredService<IPartyStore>(),
+                provider.GetRequiredService<ITradeJournal>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()));
         services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty

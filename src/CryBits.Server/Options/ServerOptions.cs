@@ -49,6 +49,31 @@ public sealed record ServerOptions
     /// <summary>The content service gRPC endpoint. Empty disables the content agent seam.</summary>
     public string ContentServiceEndpoint { get; init; } = "";
 
+    /// <summary>
+    /// The zone identities the server simulates, as GUID strings.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A zone is a server shard, not a content map, so its identity is deployment configuration: a character's
+    /// saved state names the zone it was last in, and the server can only admit it to a zone it actually
+    /// simulates. An empty list serves a single default zone, so a fresh deployment admits a player instead of
+    /// reporting zero zones.
+    /// </para>
+    /// <para>
+    /// Each identity is validated at startup; a duplicate or a non-GUID fails composition rather than being
+    /// silently dropped from the layout.
+    /// </para>
+    /// </remarks>
+    public string[] ZoneIds { get; init; } = [];
+
+    /// <summary>The constant world seed every zone derives its deterministic random streams from.</summary>
+    /// <remarks>
+    /// The seed must stay constant for the life of a world: changing it changes every derived draw, so it is
+    /// configuration and not a tick-time value. The zone identity is folded in as well, so zones of one host
+    /// never share a stream.
+    /// </remarks>
+    public ulong ZoneWorldSeed { get; init; } = 1;
+
     /// <summary>The database connection string. Test hosts supply SQLite; production supplies PostgreSQL.</summary>
     public string ConnectionString { get; init; } = "";
 

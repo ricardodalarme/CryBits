@@ -60,10 +60,43 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         ValidatePersistence(failures, options.Persistence);
         ValidateTimeouts(failures, options.SessionTimeouts);
         ValidatePasswordHashing(failures, options.PasswordHashing);
+        ValidateZones(failures, options.ZoneIds);
 
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
+    }
+
+    /// <summary>Validates the configured zone identities.</summary>
+    /// <param name="failures">The failure list to append to.</param>
+    /// <param name="zones">The configured identities, or <see langword="null"/> when unset.</param>
+    /// <remarks>
+    /// An empty list is valid: the composed layout then serves its default zone. A non-empty list has to be a
+    /// set of distinct non-empty GUIDs, because each entry becomes a simulated zone and its identity is what a
+    /// character's saved zone is matched against.
+    /// </remarks>
+    private static void ValidateZones(List<string> failures, string[]? zones)
+    {
+        if (zones is null || zones.Length == 0)
+        {
+            return;
+        }
+
+        var seen = new HashSet<Guid>(zones.Length);
+
+        for (var index = 0; index < zones.Length; index++)
+        {
+            if (!Guid.TryParse(zones[index], out var parsed) || parsed == Guid.Empty)
+            {
+                failures.Add($"{nameof(ServerOptions.ZoneIds)}[{index}] must be a non-empty GUID.");
+                continue;
+            }
+
+            if (!seen.Add(parsed))
+            {
+                failures.Add($"{nameof(ServerOptions.ZoneIds)}[{index}] repeats the zone {parsed}; a zone can be declared once.");
+            }
+        }
     }
 
     private static void ValidateRate(List<string> failures, string name, int value)

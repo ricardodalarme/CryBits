@@ -1,0 +1,373 @@
+using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Rules;
+using CryBits.Core.Collections;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Server.Composition;
+using CryBits.Server.Replication;
+using CryBits.Server.Tests.Composition;
+using CryBits.Server.Sessions;
+using CryBits.Server.Tests.Replication;
+using CryBits.Server.Ticking;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Movement.Steps;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.Ai;
+using CryBits.Simulation.Systems.Chat;
+using CryBits.Simulation.Systems.Combat;
+using CryBits.Simulation.Systems.Death;
+using CryBits.Simulation.Systems.Equipment;
+using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Hotbar;
+using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Movement;
+using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Shops;
+using CryBits.Simulation.Systems.Spawning;
+using CryBits.Simulation.Systems.Vitals;
+using CryBits.Simulation.Zones;
+using Microsoft.Extensions.DependencyInjection;
+using Movement = CryBits.Simulation.Contracts.Components.Movement;
+using PartySystem = CryBits.Simulation.Domain.Party.PartySystem;
+using TradeSystem = CryBits.Simulation.Domain.Trade.TradeSystem;
+using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+
+namespace CryBits.Server.Tests.Integration;
+
+/// <summary>
+/// Covers the production gameplay layout: the full component registry, the validated W4 system graph, a real
+/// zone that admits a player and simulates movement, combat, and regeneration, and a session that becomes
+/// active through the composed host.
+/// </summary>
+public sealed class ProductionZoneLayoutTests
+{
+    private static readonly EntityKey MoverKey = new(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
+    private static readonly EntityKey AttackerKey = new(Guid.Parse("a1000000-0000-4000-8000-000000000002"));
+    private static readonly EntityKey VictimKey = new(Guid.Parse("a1000000-0000-4000-8000-000000000003"));
+
+    /// <summary>Every published component id is registered and the declared graph validates.</summary>
+    [Fact]
+    public void The_layout_registers_every_component_and_builds_a_validated_graph()
+    {
+        ProductionServerZoneLayout layout = NewLayout();
+        ServerZoneDefinition definition = Assert.Single(layout.Zones);
+
+        ZoneState zone = definition.Factory!(ReplicationTestKit.NewContent());
+
+        ushort[] registered = [.. zone.World.Components.All.Select(column => column.Id)];
+        Assert.Equal(PublishedComponentIds().Order(), registered.Order());
+
+        ZoneTickPlan plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
+        Type[] scheduled = [.. plan.Graph.Systems.Select(system => system.SystemType)];
+
+        Assert.Contains(typeof(NpcPathSystem), scheduled);
+        Assert.Contains(typeof(MovementSystem), scheduled);
+        Assert.Contains(typeof(CombatSystem), scheduled);
+        Assert.Contains(typeof(VitalsRegenSystem), scheduled);
+        Assert.Contains(typeof(ChatSystem), scheduled);
+        Assert.Contains(typeof(GroundItemSystem), scheduled);
+        Assert.Contains(typeof(NpcSpawnSystem), scheduled);
+        Assert.Contains(typeof(NpcRespawnSystem), scheduled);
+        Assert.Contains(typeof(LevelingSystem), scheduled);
+        Assert.Contains(typeof(DeathSystem), scheduled);
+        Assert.Contains(typeof(PartySystem), scheduled);
+        Assert.Contains(typeof(TradeSystem), scheduled);
+        Assert.Contains(typeof(CharacterSnapshotSystem), scheduled);
+
+        // The shared writers are ordered, not left to the phase plan's incidental order.
+        Assert.True(IndexOf(plan, typeof(MovementSystem)) < IndexOf(plan, typeof(CombatSystem)));
+        Assert.True(IndexOf(plan, typeof(CombatSystem)) < IndexOf(plan, typeof(VitalsRegenSystem)));
+        Assert.True(IndexOf(plan, typeof(ChatSystem)) > IndexOf(plan, typeof(EquipmentSystem)));
+        Assert.True(IndexOf(plan, typeof(LevelingSystem)) < IndexOf(plan, typeof(DeathSystem)));
+        Assert.True(IndexOf(plan, typeof(PartySystem)) > IndexOf(plan, typeof(GroundItemSystem)));
+        Assert.True(IndexOf(plan, typeof(TradeSystem)) > IndexOf(plan, typeof(NpcSpawnSystem)));
+
+        Assert.All(
+            plan.Graph.Systems,
+            system => Assert.Equal(1, system.Cadence));
+
+        Assert.Empty(plan.Graph.ReadWriteHazards);
+    }
+
+    /// <summary>A real zone admits a player and the composed host brings its session to Active.</summary>
+    [Fact]
+    public async Task A_real_zone_admits_a_player_and_a_session_becomes_active()
+    {
+        ProductionServerZoneLayout layout = NewLayout();
+        using var harness = new RuntimeHarness(layout: layout);
+
+        // The first tick creates the zone from the layout's factory and marks its baseline.
+        harness.Tick();
+
+        ZoneState zone = harness.LiveZone;
+        Assert.Equal(TestData.Zone, zone.Id);
+
+        EntityHandle player = harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.ZonesTicked);
+        Assert.Equal(0, result.ZonesFaulted);
+        Assert.True(harness.World.CanEnter(TestData.Zone));
+        Assert.Equal(SessionState.Active, session.Actor.State);
+        Assert.Equal(1, harness.Host.ObserverCount);
+        Assert.True(zone.World.Entities.IsAlive(player));
+        Assert.Single(session.Snapshots);
+    }
+
+    /// <summary>The production graph simulates movement, combat damage, and vital regeneration.</summary>
+    [Fact]
+    public void The_production_graph_ticks_movement_combat_and_regeneration()
+    {
+        var sink = new RecordingSnapshotSink();
+        var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
+        ContentSnapshot content = WalkableContent();
+        ZoneState zone = layout.Zones[0].Factory!(content);
+        ZoneTickPlan plan = ZoneTickPlan.Create(
+            zone,
+            layout.Zones[0].ScheduledSystems,
+            new TickEventAccumulator());
+
+        EntityHandle mover = AddPlayer(zone, content, 10, 10, MoverKey, hp: 40);
+        EntityHandle attacker = AddPlayer(zone, content, 20, 20, AttackerKey);
+        EntityHandle victim = AddPlayer(zone, content, 21, 20, VictimKey);
+
+        // One walk command, then enough ticks for the 64-unit step to cross a 1024-unit tile.
+        plan.Boundary.Commands.Add(new MoveCommand(mover, 1, Direction.Right, MovementMode.Walk));
+
+        var clock = new TestClock(content);
+        clock.Run(plan, zone, 1);
+
+        Assert.True(zone.World.Read<Movement>(mover).Moving);
+        Assert.Equal(new TilePosition(10, 10), zone.World.Read<Position>(mover).Tile);
+
+        clock.Run(plan, zone, 20);
+
+        Assert.Equal(new TilePosition(11, 10), zone.World.Read<Position>(mover).Tile);
+
+        // The attack lands in one tick; both players are adjacent, so the range check accepts it.
+        int before = zone.World.Read<Vitals>(victim).Hp;
+        plan.Boundary.Commands.Add(new AttackCommand(attacker, 2, victim));
+        var damage = new List<int>();
+        clock.Run(plan, zone, 1, plan.EventBatch!, damage);
+
+        int after = zone.World.Read<Vitals>(victim).Hp;
+
+        Assert.True(after < before);
+        Assert.Equal(before - after, Assert.Single(damage));
+
+        // Regeneration is due on tick 30 (the default interval), so the wounded mover heals.
+        int wounded = zone.World.Read<Vitals>(mover).Hp;
+        clock.Run(plan, zone, 40);
+
+        Assert.True(zone.World.Read<Vitals>(mover).Hp > wounded);
+
+        // The persistence phase extracted at least one character snapshot for the durable path.
+        Assert.True(sink.Accepted > 0);
+    }
+
+    /// <summary>The composed graph binds the production layout, not the empty one.</summary>
+    [Fact]
+    public async Task Composition_binds_the_production_layout()
+    {
+        await using var provider = ServerCompositionTests.BuildProvider();
+
+        var layout = Assert.IsType<ProductionServerZoneLayout>(provider.GetRequiredService<IServerZoneLayout>());
+
+        Assert.Single(layout.Zones);
+        Assert.False(layout.Zones[0].Zone.IsEmpty);
+        Assert.NotNull(layout.Zones[0].Factory);
+        Assert.NotEmpty(layout.Zones[0].ScheduledSystems);
+    }
+
+    /// <summary>Creates the production layout over the shared test zone.</summary>
+    private static ProductionServerZoneLayout NewLayout() =>
+        new([TestData.Zone], new RecordingSnapshotSink());
+
+    /// <summary>Returns the index of a system type in the plan's flat execution order.</summary>
+    private static int IndexOf(ZoneTickPlan plan, Type systemType)
+    {
+        for (var index = 0; index < plan.Graph.Systems.Count; index++)
+        {
+            if (plan.Graph.Systems[index].SystemType == systemType)
+            {
+                return index;
+            }
+        }
+
+        throw new Xunit.Sdk.XunitException($"The production graph does not schedule {systemType.Name}.");
+    }
+
+    /// <summary>Lists the seventeen published component ids.</summary>
+    private static ushort[] PublishedComponentIds() =>
+    [
+        ComponentId.Position,
+        ComponentId.Movement,
+        ComponentId.Vitals,
+        ComponentId.Appearance,
+        ComponentId.PlayerProfile,
+        ComponentId.NpcState,
+        ComponentId.PathFollow,
+        ComponentId.Aggro,
+        ComponentId.Combat,
+        ComponentId.Progression,
+        ComponentId.Spawn,
+        ComponentId.ZoneTransfer,
+        ComponentId.Inventory,
+        ComponentId.Equipment,
+        ComponentId.Hotbar,
+        ComponentId.ShopSession,
+        ComponentId.GroundItem,
+    ];
+
+    /// <summary>Creates a player with every component the production systems read.</summary>
+    private static EntityHandle AddPlayer(
+        ZoneState zone,
+        ContentSnapshot content,
+        int x,
+        int y,
+        EntityKey key,
+        int hp = 100)
+    {
+        var tile = new TilePosition(x, y);
+        var center = MovementKernel.TileCenter(tile);
+        var position = new Position(ReplicationTestKit.Map, tile, center, Direction.Down);
+
+        EntityHandle handle = zone.World.Create(key);
+        _ = zone.World.Add(handle, position);
+        _ = zone.World.Add(
+            handle,
+            new Movement(center, tile, Direction.Down, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false));
+        _ = zone.World.Add(handle, new Vitals(hp, 50, 100, 50));
+        _ = zone.World.Add(handle, new Appearance(default, 0, 0, 0, 0));
+        _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), default, 0));
+        _ = zone.World.Add(handle, new Progression(0, 1, 0, 0, 0, 0, 0, 0));
+        _ = zone.World.Add(handle, InventoryState.Empty);
+        _ = zone.World.Add(handle, EquipmentState.Empty);
+        _ = zone.World.Add(handle, HotbarState.Empty);
+        _ = zone.World.Add(handle, default(ShopSession));
+        _ = zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
+        _ = zone.World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
+        _ = zone.World.Add(handle, PathFollow.Empty);
+        _ = zone.World.Add(handle, default(ZoneTransfer));
+
+        zone.Spatial.Add(handle, position, collidable: true);
+        return handle;
+    }
+
+    /// <summary>Builds content with one walkable map and one chunk covering the test tiles.</summary>
+    private static ContentSnapshot WalkableContent()
+    {
+        var chunk = new MapChunk(
+            new ChunkCoord(0, 0),
+            1,
+            ContentHash.FromUtf8("w7j.chunk.0.0"),
+            TileLayer.Empty,
+            TileLayer.Empty,
+            CollisionMask.Empty);
+
+        var definition = new MapDefinition
+        {
+            Id = ReplicationTestKit.Map,
+            Zone = TestData.Zone,
+            Name = new LocalizationKey("map.w7j.name"),
+            Bounds = new TileRect(0, 0, 64, 64),
+            Environment = MapEnvironment.Default,
+            Revision = 1,
+        };
+
+        var map = new MapContent(
+            definition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(new ChunkCoord(0, 0), chunk));
+
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+
+        return new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions,
+            new MapCatalog([map]),
+            content.Assets,
+            content.Rules,
+            content.Localization);
+    }
+
+    /// <summary>Drives the production graph one tick at a time with an explicit clock.</summary>
+    private sealed class TestClock(ContentSnapshot content)
+    {
+        private long _tick;
+
+        /// <summary>Runs a number of ticks, optionally collecting the damage facts of the run.</summary>
+        /// <param name="plan">The zone plan to execute.</param>
+        /// <param name="zone">The zone the plan belongs to.</param>
+        /// <param name="ticks">The number of ticks to run.</param>
+        /// <param name="batch">The tick event batch to drain, or <see langword="null"/> to ignore facts.</param>
+        /// <param name="damage">The damage amounts to append to, or <see langword="null"/> to ignore them.</param>
+        public void Run(
+            ZoneTickPlan plan,
+            ZoneState zone,
+            int ticks,
+            TickEventAccumulator? batch = null,
+            List<int>? damage = null)
+        {
+            var rate = new TickRate(30);
+
+            for (var index = 0; index < ticks; index++)
+            {
+                _tick++;
+                var tick = new Tick(_tick);
+
+                zone.BeginTick(tick, content);
+
+                var context = new SystemContext(
+                    zone.World,
+                    content,
+                    new TickContext(tick, rate, content.Revision, zone.WorldSeed),
+                    zone.Spatial,
+                    zone.Journal,
+                    zone.Random,
+                    plan.Boundary.Commands,
+                    plan.Boundary.Events,
+                    plan.Boundary.Structural);
+
+                plan.Graph.Execute(in context);
+                plan.Boundary.Commands.Clear();
+                zone.EndTick();
+
+                if (batch is not null && damage is not null)
+                {
+                    foreach (var fact in batch.Read<CryBits.Simulation.Contracts.Events.DamageDealtEvent>())
+                    {
+                        damage.Add(fact.Amount);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Records the character snapshots the persistence phase extracted.</summary>
+    private sealed class RecordingSnapshotSink : ICharacterSnapshotSink
+    {
+        /// <summary>The number of snapshots the sink accepted.</summary>
+        public int Accepted { get; private set; }
+
+        /// <inheritdoc />
+        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        {
+            Accepted++;
+            return true;
+        }
+    }
+}

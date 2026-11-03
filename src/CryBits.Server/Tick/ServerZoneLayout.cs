@@ -85,8 +85,9 @@ public readonly record struct ServerZoneDefinition(
 /// the first tick can run.
 /// </para>
 /// <para>
-/// The composition root binds <see cref="EmptyServerZoneLayout"/> explicitly when it has no layout: a
-/// server that simulates no zone reports zero zones instead of pretending a zone exists.
+/// The composition root binds a real gameplay layout by default; the empty layout is the explicit
+/// alternative for a host (or a test) that simulates no zone, so such a server reports zero zones instead of
+/// pretending a zone exists.
 /// </para>
 /// </remarks>
 public interface IServerZoneLayout
