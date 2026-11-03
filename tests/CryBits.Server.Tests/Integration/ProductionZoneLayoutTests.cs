@@ -8,6 +8,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Server.Characters;
 using CryBits.Server.Composition;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Composition;
@@ -19,6 +20,7 @@ using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
@@ -190,6 +192,205 @@ public sealed class ProductionZoneLayoutTests
         Assert.False(layout.Zones[0].Zone.IsEmpty);
         Assert.NotNull(layout.Zones[0].Factory);
         Assert.NotEmpty(layout.Zones[0].ScheduledSystems);
+    }
+
+    /// <summary>Two zones share one party registry and get distinct trade identities and seeds.</summary>
+    [Fact]
+    public void A_multi_zone_layout_shares_parties_and_separates_trade_identities()
+    {
+        var second = new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-aaaaaaaaaaaa"));
+        var layout = new ProductionServerZoneLayout(
+            [second, TestData.Zone],
+            new RecordingSnapshotSink(),
+            worldSeed: 42);
+
+        Assert.Equal(2, layout.Zones.Count);
+        Assert.Equal(2, layout.ValidatedZoneCount);
+        Assert.Equal(2, layout.Trades.Count);
+
+        // One registry per zone, each bound to its own zone; two registries never share state.
+        Assert.NotSame(layout.Trades[0], layout.Trades[1]);
+        Assert.Equal(layout.Zones[0].Zone, layout.Trades[0].Zone);
+        Assert.Equal(layout.Zones[1].Zone, layout.Trades[1].Zone);
+
+        // The identity seed is a function of the zone and the world seed, so journal identities cannot
+        // collide just because both zones started at the default seed.
+        ulong firstSeed = ProductionServerZoneLayout.TradeIdentitySeed(TestData.Zone, layout.WorldSeed);
+        ulong secondSeed = ProductionServerZoneLayout.TradeIdentitySeed(second, layout.WorldSeed);
+
+        Assert.NotEqual(0UL, firstSeed);
+        Assert.NotEqual(0UL, secondSeed);
+        Assert.NotEqual(firstSeed, secondSeed);
+        Assert.NotEqual(firstSeed, ProductionServerZoneLayout.TradeIdentitySeed(TestData.Zone, 43));
+
+        // Party membership is world-scoped: both zones' party systems drive the one shared registry.
+        foreach (ServerZoneDefinition definition in layout.Zones)
+        {
+            var party = Assert.IsType<PartySystem>(
+                definition.ScheduledSystems.Single(system => system.SystemType == typeof(PartySystem)).Instance);
+
+            Assert.Same(layout.Parties, party.Registry);
+        }
+
+        // The tick registry orders the zones by identity, never by declaration order.
+        var plans = layout.Zones
+            .Select(definition => ZoneTickPlan.Create(definition.Factory!(ReplicationTestKit.NewContent()), definition.ScheduledSystems))
+            .ToList();
+        var registry = new ZoneTickRegistry(plans);
+
+        ZoneId[] expected = [.. new[] { TestData.Zone, second }.OrderBy(zone => zone)];
+
+        Assert.Equal(expected, registry.Zones.Select(plan => plan.Zone.Id));
+    }
+
+    /// <summary>A zone the layout does not declare is refused by the entry gate.</summary>
+    [Fact]
+    public void An_undeclared_zone_is_refused()
+    {
+        using var harness = new RuntimeHarness(layout: NewLayout());
+        harness.Tick();
+
+        var declared = new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-bbbbbbbbbbbb"));
+
+        Assert.True(harness.World.CanEnter(TestData.Zone));
+        Assert.False(harness.World.CanEnter(declared));
+        Assert.False(harness.World.IsZoneReady(declared));
+    }
+
+    /// <summary>The composed chat system gates the party and trade audiences on the real aggregates.</summary>
+    [Fact]
+    public void The_composed_chat_system_routes_party_and_trade_audiences()
+    {
+        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = layout.Zones[0].Factory!(content);
+        var chat = Assert.IsType<ChatSystem>(
+            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(ChatSystem)).Instance);
+
+        EntityHandle leader = AddPlayer(zone, content, 10, 10, MoverKey);
+        EntityHandle member = AddPlayer(zone, content, 11, 10, AttackerKey);
+        EntityHandle outsider = AddPlayer(zone, content, 12, 10, VictimKey);
+
+        EntityKey leaderKey = zone.World.Entities.Key(leader);
+        EntityKey memberKey = zone.World.Entities.Key(member);
+        EntityKey outsiderKey = zone.World.Entities.Key(outsider);
+
+        var tick = new Tick(1);
+        Assert.True(layout.Parties.TryInvite(tick, leaderKey, memberKey, out var inviteFailure), inviteFailure.ToString());
+        Assert.True(layout.Parties.TryAccept(tick, leaderKey, memberKey, out var acceptFailure), acceptFailure.ToString());
+        Assert.True(layout.Trades[0].TryInvite(tick, leaderKey, leader, memberKey, member, out var tradeFailure), tradeFailure.ToString());
+
+        // A party member may address the party channel; the trader may address the trade channel.
+        Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
+            leader,
+            1,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Party,
+            CryBits.Core.Collections.FixedString256.From("party up"),
+            default)));
+
+        Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
+            leader,
+            2,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Trade,
+            CryBits.Core.Collections.FixedString256.From("deal?"),
+            default)));
+
+        // An outsider addresses neither audience: the command is rejected, not emitted.
+        Assert.Empty(ExecuteChat(zone, content, chat, new ChatCommand(
+            outsider,
+            3,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Party,
+            CryBits.Core.Collections.FixedString256.From("let me in"),
+            default)));
+
+        Assert.True(outsiderKey.IsEmpty == false);
+    }
+
+    /// <summary>Every zone definition is validated at construction, not only the first.</summary>
+    [Fact]
+    public void Every_zone_definition_is_validated()
+    {
+        var layout = new ProductionServerZoneLayout(
+            [
+                TestData.Zone,
+                new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-cccccccccccc")),
+                new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-dddddddddddd")),
+            ],
+            new RecordingSnapshotSink());
+
+        Assert.Equal(3, layout.Zones.Count);
+        Assert.Equal(layout.Zones.Count, layout.ValidatedZoneCount);
+    }
+
+    /// <summary>A released character is marked offline in the world-scoped party registry.</summary>
+    [Fact]
+    public async Task A_released_character_leaves_the_party_registry_online()
+    {
+        ProductionServerZoneLayout layout = NewLayout();
+        var presence = new PartySessionPresence(layout.Parties);
+        using var harness = new RuntimeHarness(layout: layout, presence: presence);
+
+        harness.Tick();
+
+        _ = harness.SpawnPlayer(10, 10, MoverKey, "Leader");
+        _ = harness.SpawnPlayer(11, 10, AttackerKey, "Member");
+
+        var tick = new Tick(1);
+        Assert.True(layout.Parties.TryInvite(tick, MoverKey, AttackerKey, out var inviteFailure), inviteFailure.ToString());
+        Assert.True(layout.Parties.TryAccept(tick, MoverKey, AttackerKey, out var acceptFailure), acceptFailure.ToString());
+
+        JoinedSession leaderSession = await harness.JoinAsync(key: MoverKey);
+        _ = await harness.JoinAsync(key: AttackerKey);
+        harness.Tick();
+
+        Assert.Equal(1, layout.Parties.ActivePartyCount);
+
+        // While the leader is connected, the grace timer never dissolves the party.
+        Assert.Equal(
+            0,
+            layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks)));
+        Assert.Equal(1, layout.Parties.ActivePartyCount);
+
+        // The leader disconnects: the release path reports it, so the grace timer starts and the party is
+        // dissolved once it expires. Without the presence seam the registry keeps the member online forever.
+        await leaderSession.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+        harness.Sessions.Live.Remove(leaderSession.Actor);
+        harness.Tick();
+
+        Assert.Equal(
+            1,
+            layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks)));
+        Assert.Equal(0, layout.Parties.ActivePartyCount);
+    }
+
+    /// <summary>Runs the chat system for one command and returns the chat facts it emitted.</summary>
+    private static ChatMessageEvent[] ExecuteChat(
+        ZoneState zone,
+        ContentSnapshot content,
+        ChatSystem chat,
+        ChatCommand command)
+    {
+        var boundary = new BuffersPhaseBoundary(zone.World);
+        boundary.Commands.Add(command);
+
+        zone.BeginTick(new Tick(zone.Tick.Value + 1), content);
+
+        var context = new SystemContext(
+            zone.World,
+            content,
+            new TickContext(new Tick(zone.Tick.Value), new TickRate(30), content.Revision, zone.WorldSeed),
+            zone.Spatial,
+            zone.Journal,
+            zone.Random,
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural);
+
+        chat.Execute(in context);
+        boundary.Events.EndPhase();
+        zone.EndTick();
+
+        return [.. boundary.Events.Read<ChatMessageEvent>()];
     }
 
     /// <summary>Creates the production layout over the shared test zone.</summary>
@@ -364,7 +565,7 @@ public sealed class ProductionZoneLayoutTests
         public int Accepted { get; private set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
         {
             Accepted++;
             return true;

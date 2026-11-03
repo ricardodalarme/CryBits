@@ -68,9 +68,17 @@ public sealed record ServerOptions
 
     /// <summary>The constant world seed every zone derives its deterministic random streams from.</summary>
     /// <remarks>
+    /// <para>
     /// The seed must stay constant for the life of a world: changing it changes every derived draw, so it is
     /// configuration and not a tick-time value. The zone identity is folded in as well, so zones of one host
     /// never share a stream.
+    /// </para>
+    /// <para>
+    /// Zero is <b>accepted</b> and means "no extra world entropy": the zone identity alone seeds that zone's
+    /// streams, which is deterministic and still distinct per zone, so it is a legal (if uninteresting)
+    /// deployment value rather than a configuration error. The default is one so a fresh deployment is not
+    /// seedless by accident.
+    /// </para>
     /// </remarks>
     public ulong ZoneWorldSeed { get; init; } = 1;
 

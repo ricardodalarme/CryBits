@@ -11,13 +11,20 @@ namespace CryBits.Server.Composition;
 /// <see cref="TradeRegistry"/> requires a journal because a committed trade is a durable fact: the inventory
 /// transfer and the record of it must not diverge. The durable outbox that owns that transaction is the W6
 /// persistence layer, which the composed tick does not drive yet, so the server buffers committed trades in a
-/// bounded, ordered queue and counts what it could not accept. A drain step can be attached later without
-/// touching the simulation or the registry.
+/// bounded, ordered queue for the outbox to drain.
 /// </para>
 /// <para>
-/// The queue never blocks and never grows without bound; the tick must not wait on storage. Losing an entry at
-/// capacity is recorded in <see cref="DroppedCount"/> so an operator can see the journal is undersized instead
-/// of discovering a missing trade in the ledger.
+/// <b>Capacity is a refusal, not a silent drop.</b> The queue never blocks and never grows without bound; a
+/// commit that arrives when it is full is <b>refused</b> — <see cref="TryRecord"/> returns
+/// <see langword="false"/>, the trade commit fails and the inventory stays untouched, and
+/// <see cref="DroppedCount"/> records it. That is the honest outcome: a trade that cannot be journaled must
+/// not be applied, and the count tells an operator the journal is undersized instead of leaving a ledger
+/// entry that was never written.
+/// </para>
+/// <para>
+/// The drain owner is the W7-H persistence boundary: it reads <see cref="Drain"/> after the tick, writes the
+/// entries in one transaction with the inventory transfer, and then <see cref="Clear"/>s what it persisted.
+/// Nothing drains automatically here, and the tick never waits on that owner.
 /// </para>
 /// </remarks>
 public sealed class BoundedTradeJournal : ITradeJournal

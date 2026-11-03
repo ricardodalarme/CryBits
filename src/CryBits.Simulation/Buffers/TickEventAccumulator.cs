@@ -33,10 +33,29 @@ namespace CryBits.Simulation.Buffers;
 /// warm.
 /// </para>
 /// <para>
-/// <b>Only facts with a consumer.</b> The batch carries the events the replication layer can frame. Movement,
-/// warp, spawn, and despawn facts are deliberately excluded: a client derives those from the snapshot stream
-/// (ADR-044), so accumulating them here would only add work a fan-out would then have to skip.
+/// <b>Only facts with a consumer.</b> The batch carries the events the replication layer can frame:
+/// chat, damage, experience, level-up, item use/equip/unequip/drop/pickup, and shop purchase/sale. It
+/// deliberately carries neither the snapshot-sourced facts (movement, warp, spawn, despawn, death, respawn)
+/// nor a party change:
 /// </para>
+/// <list type="bullet">
+/// <item><description>
+/// A client derives the snapshot-sourced facts from the replica stream (ADR-044), so accumulating them here
+/// would let the client publish the same transition twice — once from the snapshot and once from an event.
+/// </description></item>
+/// <item><description>
+/// A party change is a keyed registry fact, not an in-zone event: the coordinator drains
+/// <c>PartyRegistry.PendingChanges</c> after the global phase and emits the per-member fact there. That
+/// coordinator is W7-I, and this batch runs before it, so a party fact here would have no producer and no
+/// viable emission order. The type is re-added when the coordinator lands.
+/// </description></item>
+/// <item><description>
+/// A command rejection is not carried either: ingress rejects a frame before the graph runs and delivers that
+/// fact on its own path (W7-I owns the system-emitted rejections the simulation produces). If a later package
+/// folds those into the fan-out, the delivery must target the acting observer only — a rejection is not a
+/// broadcast.
+/// </description></item>
+/// </list>
 /// </remarks>
 public sealed class TickEventAccumulator : IPhaseEventSink
 {
@@ -95,6 +114,9 @@ public sealed class TickEventAccumulator : IPhaseEventSink
     /// Called by <see cref="BuffersPhaseBoundary"/> right after <see cref="EventBuffer.EndPhase"/>, while the
     /// phase's generation is still the readable one. The method reads each known event type once and appends
     /// it; reading the buffer never clears it, so the boundary's own phase protocol is untouched.
+    /// A buffer that has not begun a phase reports <see cref="EventBuffer.Phase"/> <c>-1</c>; there is no
+    /// closed generation to capture then, so the call appends nothing and does not move
+    /// <see cref="LastCapturedPhase"/> off <c>-1</c>.
     /// </remarks>
     public void Capture(EventBuffer events)
     {
@@ -110,8 +132,6 @@ public sealed class TickEventAccumulator : IPhaseEventSink
 
         Append(events.Read<ChatMessageEvent>());
         Append(events.Read<DamageDealtEvent>());
-        Append(events.Read<EntityDiedEvent>());
-        Append(events.Read<EntityRespawnedEvent>());
         Append(events.Read<ExperienceAwardedEvent>());
         Append(events.Read<LevelUpEvent>());
         Append(events.Read<ItemUsedEvent>());
@@ -121,7 +141,6 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         Append(events.Read<ItemPickedUpEvent>());
         Append(events.Read<ShopPurchaseEvent>());
         Append(events.Read<ShopSaleEvent>());
-        Append(events.Read<PartyChangedEvent>());
         Append(events.Read<TradeCommittedEvent>());
     }
 

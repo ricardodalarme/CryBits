@@ -167,7 +167,13 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
             // ADR-053: a trade session holds zone-local handles, so the registry that owns them belongs to
             // exactly one zone. The party registry is world-scoped and shared across every definition.
-            var registry = new TradeRegistry(TradeRules.Default, zone, tradeJournal ?? new BoundedTradeJournal());
+            // The identity seed is derived from the zone and the world seed: two zones that both started at
+            // the default seed would mint the same trade identities and collide in the journal.
+            var registry = new TradeRegistry(
+                TradeRules.Default,
+                zone,
+                tradeJournal ?? new BoundedTradeJournal(),
+                TradeIdentitySeed(zone, worldSeed));
             trades[index] = registry;
 
             var descriptors = BuildDescriptors(
@@ -184,12 +190,18 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 CreateFactory(zone, worldSeed, journalCapacity));
         }
 
-        Validate(definitions[0], logger);
+        // Every definition is validated, not only the first: a later zone that cannot be ordered must fail at
+        // composition instead of at the first client that enters it.
+        for (var index = 0; index < definitions.Length; index++)
+        {
+            Validate(definitions[index], logger);
+        }
 
         _zones = definitions;
         _trades = trades;
         Parties = parties;
         WorldSeed = worldSeed;
+        ValidatedZoneCount = definitions.Length;
     }
 
     /// <inheritdoc />
@@ -212,6 +224,53 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
     /// <summary>The constant world seed of every zone.</summary>
     public ulong WorldSeed { get; }
+
+    /// <summary>The number of zone plans validated when the layout was constructed.</summary>
+    /// <remarks>
+    /// Equal to <see cref="Zones"/><c>.Count</c>: the constructor validates every definition, so a later zone
+    /// with an unorderable plan fails composition instead of failing the first tick that enters it. Exposed so
+    /// a test can pin that the whole set was checked rather than only the first entry.
+    /// </remarks>
+    public int ValidatedZoneCount { get; }
+
+    /// <summary>Derives the trade identity seed of one zone.</summary>
+    /// <param name="zone">The zone identity.</param>
+    /// <param name="worldSeed">The layout's constant world seed.</param>
+    /// <returns>A non-zero seed that is a function of both inputs.</returns>
+    /// <remarks>
+    /// <para>
+    /// Trade identities end up in the durable journal, so two zones must never mint the same one. Deriving the
+    /// seed from the zone identity (and the world seed, so two worlds of the same shard differ) makes that a
+    /// property of the layout rather than of declaration order.
+    /// </para>
+    /// <para>
+    /// The mix is a 64-bit FNV-1a over the zone GUID and the world seed. It is deterministic, allocation-free,
+    /// and has no cryptographic role. Zero is remapped to one because the registry treats zero as "use the
+    /// default seed".
+    /// </para>
+    /// </remarks>
+    public static ulong TradeIdentitySeed(ZoneId zone, ulong worldSeed)
+    {
+        const ulong offsetBasis = 14695981039346656037UL;
+        const ulong prime = 1099511628211UL;
+
+        var hash = offsetBasis;
+
+        Span<byte> bytes = stackalloc byte[16];
+        _ = zone.Value.TryWriteBytes(bytes);
+
+        for (var index = 0; index < bytes.Length; index++)
+        {
+            hash = (hash ^ bytes[index]) * prime;
+        }
+
+        for (var shift = 0; shift < 64; shift += 8)
+        {
+            hash = (hash ^ ((worldSeed >> shift) & 0xFF)) * prime;
+        }
+
+        return hash == 0 ? 1UL : hash;
+    }
 
     /// <summary>Builds the layout from the server configuration.</summary>
     /// <param name="options">The server options.</param>
@@ -341,7 +400,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new InventorySystem(trades),
             new EquipmentSystem(trades),
             new ShopSystem(trades),
-            new ChatSystem(),
+            new ChatSystem(routing: new ServerChatRoutingQuery(parties, trades)),
             new GroundItemSystem(trades, groundItemDespawnTicks),
             new NpcSpawnSystem(),
             new LevelingSystem(),
@@ -363,7 +422,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     }
 
     /// <summary>Refuses a plan whose declarations the scheduler cannot order.</summary>
-    /// <param name="definition">The first definition, whose systems are the production set.</param>
+    /// <param name="definition">The definition to validate.</param>
     /// <param name="logger">The logger that receives the informational hazard report, or <see langword="null"/>.</param>
     /// <exception cref="InvalidOperationException">
     /// The declarations are invalid: a duplicate system, an ordering edge that crosses phases or names a

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using CryBits.Core.Ids;
+using CryBits.Net.Abstractions;
 using CryBits.Protocol.Commands;
 using CryBits.Protocol.Errors;
 using CryBits.Protocol.Framing;
@@ -30,6 +31,7 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class EventFanOutTests
 {
     private static readonly EntityKey FarKey = new(Guid.Parse("0f0f0f0f-2222-3333-4444-555555555555"));
+    private static readonly EntityKey BystanderKey = new(Guid.Parse("0f0f0f0f-3333-4444-5555-666666666666"));
 
     /// <summary>An observer only receives a fact whose subject is in its own area of interest.</summary>
     [Fact]
@@ -77,6 +79,187 @@ public sealed class EventFanOutTests
         Assert.Equal(2, harness.Metrics.EventsEmittedCount);
         Assert.Equal(0, harness.Metrics.EventsSkippedCount);
         Assert.Equal(["first", "second"], ChatEvents(session).Select(chat => chat.Message));
+    }
+
+    /// <summary>A whisper reaches its recipient and the sender's echo, never a bystander.</summary>
+    [Fact]
+    public async Task A_whisper_reaches_its_recipient_and_the_sender_but_not_a_bystander()
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
+
+        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        _ = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+        _ = harness.SpawnPlayer(12, 10, BystanderKey, "Carol");
+
+        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
+        JoinedSession carolSession = await harness.JoinAsync(key: BystanderKey);
+
+        // The first tick registers every observer and assigns its aliases. All three are adjacent, so each can
+        // resolve the sender: visibility alone would broadcast the whisper to Carol.
+        harness.Tick();
+
+        QueueWhisper(harness, aliceSession, alice, "Bob", "for you only", sequence: 1);
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.EventsConsumed);
+        Assert.False(result.FanOutFaulted);
+
+        // Two frames: the addressee and the sender's own echo.
+        Assert.Equal(2, harness.Metrics.EventsEmittedCount);
+        Assert.Equal(1, harness.Metrics.EventsSkippedCount);
+
+        var echo = Assert.Single(ChatEvents(aliceSession));
+        Assert.Equal("for you only", echo.Message);
+
+        var delivered = Assert.Single(ChatEvents(bobSession));
+        Assert.Equal("for you only", delivered.Message);
+        Assert.Equal(echo.Sender, delivered.Sender);
+
+        Assert.Empty(ChatEvents(carolSession));
+    }
+
+    /// <summary>Death, respawn, and command-rejection facts are not delivered by the fan-out.</summary>
+    [Fact]
+    public async Task Snapshot_sourced_and_rejection_facts_are_not_fanned_out()
+    {
+        using var harness = new RuntimeHarness(systems: [new SuppressedFactProbeSystem()]);
+        _ = harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        TickResult result = harness.Tick();
+
+        // The death and respawn facts are snapshot-sourced (ADR-044) and the rejection travels the ingress
+        // path only, so the batch is empty and no client-visible event is framed.
+        Assert.Equal(0, result.EventsConsumed);
+        Assert.Equal(0, harness.Metrics.EventsEmittedCount);
+        Assert.Equal(0, harness.Metrics.EventsSkippedCount);
+        Assert.Empty(session.ControlFrames);
+    }
+
+    /// <summary>A faulted send marks the tick faulted without aborting replication or starving a peer.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_failed_send_marks_the_tick_faulted_and_keeps_the_tick_running(bool throwSynchronously)
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
+        _ = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        EntityHandle healthy = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+
+        JoinedSession failingSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        JoinedSession healthySession = await harness.JoinAsync(key: FarKey);
+
+        harness.Tick();
+
+        // The failing lane rejects only control traffic, so the replication lane still works and the test
+        // isolates the fan-out.
+        failingSession.Transport.SendBehavior = channel => channel == ChannelKind.Control
+            ? FailedSend(throwSynchronously)
+            : ValueTask.CompletedTask;
+
+        int snapshotsBefore = failingSession.Snapshots.Count;
+
+        QueueChat(harness, healthySession, healthy, "ping", sequence: 1);
+        TickResult result = harness.Tick();
+
+        Assert.True(result.FanOutFaulted);
+        Assert.True(result.IsFaulted);
+        Assert.Equal(1, result.ZonesTicked);
+        Assert.Equal(0, result.ZonesFaulted);
+        Assert.False(result.ReplicationFaulted);
+        Assert.True(harness.Metrics.EventFanOutFaultCount >= 1);
+
+        // The replication pass had already queued this tick's snapshot before the fan-out ran.
+        Assert.True(failingSession.Snapshots.Count > snapshotsBefore);
+
+        // The healthy observer still received the fact: one failing lane starves nobody.
+        var delivered = Assert.Single(ChatEvents(healthySession));
+        Assert.Equal("ping", delivered.Message);
+    }
+
+    /// <summary>A failure that surfaces after the tick is reported by the next fan-out.</summary>
+    [Fact]
+    public async Task A_deferred_send_failure_is_reported_by_the_next_fan_out()
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
+        EntityHandle player = harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        var pending = new TaskCompletionSource();
+        session.Transport.SendBehavior = channel => channel == ChannelKind.Control
+            ? new ValueTask(pending.Task)
+            : ValueTask.CompletedTask;
+
+        QueueChat(harness, session, player, "deferred", sequence: 1);
+        TickResult emitTick = harness.Tick();
+
+        // The tick never waits for a client queue, so an incomplete send cannot mark it.
+        Assert.False(emitTick.FanOutFaulted);
+
+        long faultsBefore = harness.Metrics.EventFanOutFaultCount;
+
+        // Complete the send with a failure. The continuation runs inline, so the host observes it at once.
+        pending.SetException(new IOException("The outbound queue rejected the frame."));
+
+        session.Transport.SendBehavior = null;
+
+        TickResult nextTick = harness.Tick();
+
+        Assert.True(nextTick.FanOutFaulted);
+        Assert.Equal(faultsBefore + 1, harness.Metrics.EventFanOutFaultCount);
+    }
+
+    /// <summary>A fact the per-type capacity refuses is counted, not silently lost.</summary>
+    [Fact]
+    public async Task A_dropped_fact_is_counted()
+    {
+        using var harness = new RuntimeHarness(
+            systems: [new ChatFactProbeSystem()],
+            eventBatchCapacity: 1);
+
+        EntityHandle player = harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        QueueChat(harness, session, player, "one", sequence: 1);
+        QueueChat(harness, session, player, "two", sequence: 2);
+        QueueChat(harness, session, player, "three", sequence: 3);
+
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.EventsConsumed);
+        Assert.Equal(2, result.EventsDropped);
+        Assert.Equal(2, harness.Metrics.EventsDroppedCount);
+
+        // The batch carries the first fact of the type and refuses the rest, so the client still sees one.
+        Assert.Equal("one", Assert.Single(ChatEvents(session)).Message);
+    }
+
+    /// <summary>The facts of a tick are queued after that tick's snapshot and never before it.</summary>
+    [Fact]
+    public async Task Facts_are_queued_after_the_snapshot_of_the_same_tick()
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
+        EntityHandle player = harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        int before = session.Transport.Sent.Count;
+
+        QueueChat(harness, session, player, "ordered", sequence: 1);
+        harness.Tick();
+
+        var queued = session.Transport.Sent.Skip(before).ToList();
+        int snapshot = queued.FindIndex(entry => entry.Channel == ChannelKind.Snapshots);
+        int fact = queued.FindIndex(
+            entry => entry.Channel == ChannelKind.Control && FrameCodec.Read(new ReadOnlySequence<byte>(entry.Payload)).Header.MessageId == GameplayEventIds.MessageId(GameplayEventKind.ChatMessage));
+
+        Assert.True(snapshot >= 0, "The tick queued no snapshot.");
+        Assert.True(fact >= 0, "The tick queued no chat fact.");
+        Assert.True(snapshot < fact, "The fact was queued before the snapshot of its own tick.");
     }
 
     /// <summary>A tick with no fact emits nothing and counts nothing.</summary>
@@ -156,6 +339,35 @@ public sealed class EventFanOutTests
             sequence);
 
         Assert.True(harness.QueueCommand(session, frame, sequence));
+    }
+
+    /// <summary>Rolls a private chat frame and queues it for its sender.</summary>
+    private static void QueueWhisper(
+        RuntimeHarness harness,
+        JoinedSession session,
+        EntityHandle sender,
+        string targetName,
+        string text,
+        uint sequence)
+    {
+        WireEntityId alias = OwnAlias(harness, session, sender);
+        var frame = RuntimeHarness.FrameCommand(
+            MessageIds.Chat,
+            new Chat(alias.Value, sequence, WireChatChannel.Private, text, targetName),
+            sequence);
+
+        Assert.True(harness.QueueCommand(session, frame, sequence));
+    }
+
+    /// <summary>Returns a send result that fails the way the test asked for.</summary>
+    private static ValueTask FailedSend(bool throwSynchronously)
+    {
+        if (throwSynchronously)
+        {
+            throw new IOException("The outbound queue refused the frame.");
+        }
+
+        return ValueTask.FromException(new IOException("The outbound queue refused the frame."));
     }
 
     /// <summary>Returns the session's own alias of one of its entities.</summary>

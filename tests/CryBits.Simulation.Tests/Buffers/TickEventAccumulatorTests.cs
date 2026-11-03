@@ -169,6 +169,68 @@ public sealed class TickEventAccumulatorTests
         Assert.Equal(captured, accumulator.LastCapturedPhase);
     }
 
+    /// <summary>A buffer that has not begun a phase has no closed generation to capture.</summary>
+    [Fact]
+    public void A_buffer_that_has_not_begun_a_phase_captures_nothing()
+    {
+        var world = BufferTestKit.NewWorld();
+        var accumulator = new TickEventAccumulator();
+        var boundary = new BuffersPhaseBoundary(world, accumulator);
+
+        // Nothing has opened a phase yet, so the buffer reports phase -1 and holds no generation.
+        accumulator.Capture(boundary.Events);
+
+        Assert.Equal(-1, boundary.Events.Phase);
+        Assert.Equal(-1, accumulator.LastCapturedPhase);
+        Assert.Equal(0, accumulator.Count);
+    }
+
+    /// <summary>The ingress phase entry resets the batch even when the host never calls BeginTick.</summary>
+    [Fact]
+    public void The_ingress_entry_resets_the_batch_without_an_explicit_begin_tick()
+    {
+        var world = BufferTestKit.NewWorld();
+        var accumulator = new TickEventAccumulator();
+        var boundary = new BuffersPhaseBoundary(world, accumulator);
+        var context = NewContext(world, boundary);
+
+        boundary.OnPhaseEntering(SystemPhase.Simulation);
+        boundary.Events.Emit(new LevelUpEvent(EntityHandle.None, 5, Tick.Zero));
+        boundary.OnPhaseCompleted(SystemPhase.Simulation, in context);
+
+        Assert.Equal([5], Levels(accumulator));
+
+        // The next tick's first phase is ingress, and entering it alone resets the sink: a host that only
+        // executes the graph (and never calls BeginTick) still starts every tick from an empty batch.
+        boundary.OnPhaseEntering(SystemPhase.Ingress);
+
+        Assert.Equal(0, accumulator.Count);
+        Assert.Equal(-1, accumulator.LastCapturedPhase);
+    }
+
+    /// <summary>Death and respawn facts are snapshot-sourced and are not accumulated.</summary>
+    [Fact]
+    public void Death_and_respawn_facts_are_not_retained()
+    {
+        var world = BufferTestKit.NewWorld();
+        var accumulator = new TickEventAccumulator();
+        var boundary = new BuffersPhaseBoundary(world, accumulator);
+        var context = NewContext(world, boundary);
+
+        boundary.OnPhaseEntering(SystemPhase.PostSimulation);
+        boundary.Events.Emit(new EntityDiedEvent(EntityHandle.None, null, Tick.Zero));
+        boundary.Events.Emit(new EntityRespawnedEvent(EntityHandle.None, default, Tick.Zero));
+        boundary.Events.Emit(new DamageDealtEvent(EntityHandle.None, EntityHandle.None, 4, false, Tick.Zero));
+        boundary.OnPhaseCompleted(SystemPhase.PostSimulation, in context);
+
+        // Only the damage fact is delivered as an event; the client derives death and respawn from the replica
+        // stream, so accumulating them here would let it publish the same transition twice (ADR-044).
+        Assert.Equal(1, accumulator.Count);
+        Assert.True(accumulator.Read<EntityDiedEvent>().IsEmpty);
+        Assert.True(accumulator.Read<EntityRespawnedEvent>().IsEmpty);
+        Assert.Equal(1, accumulator.Read<DamageDealtEvent>().Length);
+    }
+
     /// <summary>The per-type capacity bounds the batch and counts what it refused.</summary>
     [Fact]
     public void The_per_type_capacity_drops_and_counts()

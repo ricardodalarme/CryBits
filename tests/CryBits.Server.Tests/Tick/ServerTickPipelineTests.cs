@@ -6,6 +6,8 @@ using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 
@@ -381,8 +383,18 @@ public sealed class ServerTickPipelineTests
         ISnapshotService snapshots,
         IContentReadiness content,
         IPersistenceTickStep persistence,
-        IReplicationTickStep? replication = null) =>
-        new(ingress, zones, global, snapshots, content, persistence, ThirtyHertz, replication: replication);
+        IReplicationTickStep? replication = null,
+        IEventFanOutStep? fanOut = null) =>
+        new(
+            ingress,
+            zones,
+            global,
+            snapshots,
+            content,
+            persistence,
+            ThirtyHertz,
+            replication: replication,
+            fanOut: fanOut);
 
     [System(Phase = SystemPhase.Simulation)]
     private sealed class RecordingSystem : ISystem
@@ -451,6 +463,68 @@ public sealed class ServerTickPipelineTests
     {
         public void Execute(in GlobalDomainContext context) =>
             throw new InvalidOperationException("The global domain failed on purpose.");
+    }
+
+    [Fact]
+    public void Pipeline_FansFactsOutAfterReplicationAndBeforeThePersistencePump()
+    {
+        var order = new List<string>();
+        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var plan = ZoneTickPlan.Create(
+            zone,
+            [SystemDescriptor.FromInstance(new FactEmittingSystem(order))],
+            new TickEventAccumulator());
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(order),
+            new ZoneTickRegistry([plan]),
+            new RecordingGlobalDomainStep(order),
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(order),
+            new RecordingReplicationStep(order),
+            new RecordingFanOutStep(order));
+
+        TickResult result = pipeline.Execute(Tick.Zero);
+
+        // The facts are drained after the replication pass refreshed the observer state, and before the
+        // global domain and the persistence pump run.
+        Assert.Equal(
+            ["persistence:tick", "ingress", "zone", "replication", "fanout", "global", "persistence"],
+            order);
+        Assert.Equal(1, result.EventsConsumed);
+        Assert.Equal(0, result.EventsDropped);
+        Assert.False(result.FanOutFaulted);
+    }
+
+    /// <summary>Records that replication ran, in order.</summary>
+    private sealed class RecordingReplicationStep(List<string> order) : IReplicationTickStep
+    {
+        public void Replicate(ZoneTickPlan plan, Tick tick) => order.Add("replication");
+    }
+
+    /// <summary>Records that the fan-out ran and reports the batch it drained.</summary>
+    private sealed class RecordingFanOutStep(List<string> order) : IEventFanOutStep
+    {
+        public EventFanOutResult FanOut(ZoneTickPlan plan, Tick tick)
+        {
+            order.Add("fanout");
+
+            TickEventAccumulator? batch = plan.EventBatch;
+            return new EventFanOutResult(batch?.Count ?? 0, batch?.DroppedCount ?? 0, false);
+        }
+    }
+
+    /// <summary>Emits one event fact in the simulation phase and records that it ran.</summary>
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class FactEmittingSystem(List<string> order) : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+            order.Add("zone");
+
+            context.Events?.Emit(new LevelUpEvent(EntityHandle.None, 2, context.Tick.Tick));
+        }
     }
 
     private sealed class ThrowingReplicationStep : IReplicationTickStep

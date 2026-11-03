@@ -555,6 +555,10 @@ public sealed class SessionActor : IAsyncDisposable
                 await HandleCommandAsync(command, cancellationToken).ConfigureAwait(false);
                 break;
 
+            case SessionMessage.SnapshotAcknowledged acknowledged:
+                HandleSnapshotAcknowledged(acknowledged);
+                break;
+
             case SessionMessage.PeerProtocolError peer:
                 HandlePeerProtocolError(peer.Error);
                 RequestPendingDrain(SessionCloseReason.PeerProtocolError);
@@ -581,6 +585,23 @@ public sealed class SessionActor : IAsyncDisposable
                         cancellationToken)
                     .ConfigureAwait(false);
                 break;
+        }
+    }
+
+    /// <summary>Applies one acknowledgement to the session's replica state.</summary>
+    /// <param name="acknowledged">The sequences the client adopted.</param>
+    /// <remarks>
+    /// An acknowledgement is accepted in every live state: a peer that is draining still reports what it
+    /// received, and a stale or zero sequence is ignored by the observer itself. It is never a reason to
+    /// close a session.
+    /// </remarks>
+    private void HandleSnapshotAcknowledged(SessionMessage.SnapshotAcknowledged acknowledged)
+    {
+        _ = _observer.AcknowledgeSnapshot(acknowledged.SnapshotSequence);
+
+        if (acknowledged.InputSequence != 0)
+        {
+            _ = _observer.AcknowledgeInput(acknowledged.InputSequence);
         }
     }
 

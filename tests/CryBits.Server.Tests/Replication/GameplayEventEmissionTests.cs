@@ -59,6 +59,117 @@ public sealed class GameplayEventEmissionTests
     }
 
     [Fact]
+    public async Task APrivateLineIsFramedForItsAddresseeAndForTheSenderEcho()
+    {
+        var recipientKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000001"));
+        var harness = new ReplicationHarness(localPlayerKey: recipientKey);
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        Tick tick = new(5);
+        var whisper = new ChatMessageFact(
+            npc,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            FixedString256.From("for you only"),
+            tick,
+            recipientKey);
+
+        var toRecipient = new RecordingFrames();
+        var recipient = new GameplayEventEmitter(toRecipient, harness.Observer, characterKey: recipientKey);
+
+        Assert.True(await recipient.EmitAsync(whisper));
+        Assert.Single(toRecipient.Sent);
+
+        // The sender's own echo is delivered even though the emitter is another character.
+        var senderEchoFact = whisper with { Sender = harness.LocalPlayer };
+        var toSender = new RecordingFrames();
+        var sender = new GameplayEventEmitter(toSender, harness.Observer, characterKey: new EntityKey(Guid.CreateVersion7()));
+
+        Assert.True(await sender.EmitAsync(senderEchoFact));
+        Assert.Single(toSender.Sent);
+    }
+
+    [Fact]
+    public async Task APrivateLineNeverReachesABystander()
+    {
+        // The bystander resolves the sender's alias, so only the addressee rule can keep it out.
+        var bystanderKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000002"));
+        var recipientKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000003"));
+
+        var harness = new ReplicationHarness(localPlayerKey: bystanderKey);
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        var whisper = new ChatMessageFact(
+            npc,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            FixedString256.From("for you only"),
+            new Tick(5),
+            recipientKey);
+
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer, characterKey: bystanderKey);
+
+        Assert.False(await emitter.EmitAsync(whisper));
+        Assert.Empty(frames.Sent);
+        Assert.Equal(1, emitter.SkippedEventCount);
+    }
+
+    [Fact]
+    public async Task APrivateLineWithNoResolvedAddresseeIsNotBroadcast()
+    {
+        // A malformed fact (private channel, no resolved target) must not fall back to a broadcast.
+        var bystanderKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000004"));
+        var harness = new ReplicationHarness(localPlayerKey: bystanderKey);
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        var malformed = new ChatMessageFact(
+            npc,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            FixedString256.From("who?"),
+            new Tick(5));
+
+        Assert.False(malformed.HasTarget);
+
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer, characterKey: bystanderKey);
+
+        Assert.False(await emitter.EmitAsync(malformed));
+        Assert.Empty(frames.Sent);
+
+        // The sender's own echo is still delivered, because it is the one observer entitled to its own line.
+        var echoFrames = new RecordingFrames();
+        var sender = new GameplayEventEmitter(echoFrames, harness.Observer, characterKey: bystanderKey);
+
+        Assert.True(await sender.EmitAsync(malformed with { Sender = harness.LocalPlayer }));
+        Assert.Single(echoFrames.Sent);
+    }
+
+    [Fact]
+    public async Task APrivateLineIsFailClosedWhenTheEmitterHasNoCharacterKey()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        var whisper = new ChatMessageFact(
+            npc,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            FixedString256.From("for you only"),
+            new Tick(5),
+            new EntityKey(Guid.CreateVersion7()));
+
+        var frames = new RecordingFrames();
+
+        // No key means the observer cannot be proven to be the addressee, so the line is not encoded.
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+
+        Assert.False(await emitter.EmitAsync(whisper));
+        Assert.Empty(frames.Sent);
+    }
+
+    [Fact]
     public async Task EveryFactMapsOntoItsDeclaredGeneratedId()
     {
         var harness = new ReplicationHarness();

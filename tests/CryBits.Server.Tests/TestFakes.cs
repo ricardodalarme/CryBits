@@ -26,6 +26,14 @@ internal sealed class RecordingTransport : ISessionTransport
 
     public List<SessionCloseReason> Closes { get; } = [];
 
+    /// <summary>
+    /// The behaviour of the next sends instead of an immediate completion, or <see langword="null"/> for the
+    /// default success. A test installs a failing or pending behaviour to exercise the outbound-lane fault
+    /// classification; the payload is recorded before the behaviour runs, so a delivery attempt is visible.
+    /// The channel lets a test fail one lane and leave the others intact.
+    /// </summary>
+    public Func<ChannelKind, ValueTask>? SendBehavior { get; set; }
+
     public ValueTask SendAsync(
         ReadOnlyMemory<byte> payload,
         ChannelKind channel,
@@ -33,7 +41,8 @@ internal sealed class RecordingTransport : ISessionTransport
         CancellationToken cancellationToken = default)
     {
         Sent.Add((channel, delivery, payload.ToArray()));
-        return ValueTask.CompletedTask;
+
+        return SendBehavior is null ? ValueTask.CompletedTask : SendBehavior(channel);
     }
 
     public ValueTask CloseAsync(SessionCloseReason reason, CancellationToken cancellationToken = default)
