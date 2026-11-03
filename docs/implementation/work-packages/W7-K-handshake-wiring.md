@@ -31,9 +31,15 @@ cannot reach `Active`; only the offline host (in-process bootstrap) works.
 3. Enforce the handshake deadline via `IServerClock` and close exactly once.
 4. `SessionActor` transitions only on decoded facts; no world mutation from
    callbacks (ADR-051).
-5. Tests: full online handshake over the in-memory/loopback channel to
+5. **Character spawn producer.** Nothing applies `CharacterSpawnRequest` /
+   `PlayerSpawnComponents` to a zone world today; W7-J tests spawn the entity
+   themselves. W7-K must materialize the selected character in the zone on
+   `ZoneReady` (components, position, class stats, party restore), bind it to
+   the persistence boundary, and return the handle to the session actor.
+6. Tests: full online handshake over the in-memory/loopback channel to
    `Active`, bad credentials/version rejects, timeout, duplicate hello,
-   character-select with missing state, zone-ready before content.
+   character-select with missing state, zone-ready before content, and a
+   spawned character that can move/attack and be saved.
 
 ## Acceptance
 

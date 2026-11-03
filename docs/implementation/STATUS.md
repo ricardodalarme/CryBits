@@ -85,8 +85,8 @@
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
-| W7-J | `IN_PROGRESS` | W7-H | `feat/w7-j-integration`; event fan-out, zone layout, multi-client convergence. |
-| W7-K | `READY` | W7-A, W7-H | Server connection handshake wiring (online session cannot reach Active without it). |
+| W7-J | `REVIEW` | W7-H | 4674 tests; event fan-out, production zone layout, multi-client convergence; Oracle in flight. |
+| W7-K | `READY` | W7-A, W7-H | Server handshake wiring + character spawn producer (online session cannot reach Active otherwise). |
 | W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
 | W8-B | `MERGED` | W8-A, W5-C | Delivered in the W8-A lane (runtime, cache, session). |
 | W8-C | `MERGED` | W8-B, W3-C | Delivered in the W8-A lane (prediction/reconciliation). |
