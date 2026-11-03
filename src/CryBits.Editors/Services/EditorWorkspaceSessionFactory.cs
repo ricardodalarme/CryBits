@@ -26,18 +26,27 @@ public sealed class EditorWorkspaceSessionFactory : IEditorWorkspaceSessionFacto
 {
     private readonly IContentServiceGateway _gateway;
     private readonly EditorShellOptions _options;
+    private readonly IAssetPayloadStore _payloads;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="gateway">The content service gateway.</param>
     /// <param name="options">The shell options that carry the audit identity.</param>
+    /// <param name="payloads">
+    /// The editor-owned asset payload store the sessions use to upload imported assets, or
+    /// <see langword="null"/> to create sessions without a payload store.
+    /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public EditorWorkspaceSessionFactory(IContentServiceGateway gateway, EditorShellOptions options)
+    public EditorWorkspaceSessionFactory(
+        IContentServiceGateway gateway,
+        EditorShellOptions options,
+        IAssetPayloadStore? payloads = null)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(options);
 
         _gateway = gateway;
         _options = options;
+        _payloads = payloads ?? EmptyAssetPayloadStore.Instance;
     }
 
     /// <inheritdoc />
@@ -46,6 +55,6 @@ public sealed class EditorWorkspaceSessionFactory : IEditorWorkspaceSessionFacto
         CancellationToken ct = default)
     {
         var snapshot = await _gateway.OpenBaseAsync(baseRevision, ct).ConfigureAwait(false);
-        return new EditorWorkspaceSession(snapshot, _gateway, _options.AuditIdentity);
+        return new EditorWorkspaceSession(snapshot, _gateway, _options.AuditIdentity, _payloads);
     }
 }

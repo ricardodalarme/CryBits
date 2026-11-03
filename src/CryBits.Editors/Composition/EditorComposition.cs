@@ -37,6 +37,7 @@ public static class EditorComposition
                     Token = options.Token,
                 }));
         services.AddSingleton<IEditorWorkspaceSessionFactory, EditorWorkspaceSessionFactory>();
+        services.AddSingleton<IAssetPayloadStore, EditorAssetPayloadStore>();
         services.AddSingleton<IEditorDialogs, AvaloniaEditorDialogs>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

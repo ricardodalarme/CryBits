@@ -107,6 +107,24 @@ public sealed class GrpcContentServiceTransport : IContentServiceTransport
     }
 
     /// <inheritdoc />
+    public async Task<bool> HasAssetAsync(ContentHash hash, CancellationToken ct = default)
+    {
+        ThrowIfDisposed();
+        return await ExecuteAsync(() => _client.HasAssetAsync(hash, ct)).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task UploadAssetAsync(ContentHash hash, Stream content, CancellationToken ct = default)
+    {
+        ThrowIfDisposed();
+        await ExecuteAsync(async () =>
+        {
+            _ = await _client.UploadAssetAsync(hash, content, ct).ConfigureAwait(false);
+            return true;
+        }).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<EditorRevisionRecord> PublishAsync(
         Guid workspaceId,
         ContentRevision candidateRevision,

@@ -40,6 +40,12 @@ namespace CryBits.Editors.Services;
 /// <see cref="EditorPublishOutcome.Busy"/> instead of sending a base revision that the first attempt is
 /// about to replace.
 /// </para>
+/// <para>
+/// Publishing uploads referenced and editor-held asset payloads the content service does not already
+/// store, streaming and hash-verifying each one, before it asks the service to store the draft. A
+/// failed upload returns <see cref="EditorPublishOutcome.AssetUploadFailed"/> with a per-asset outcome
+/// list and never reaches the service, so the live revision is untouched.
+/// </para>
 /// </remarks>
 public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 {
@@ -47,6 +53,8 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     private readonly List<LogEntry> _commands = [];
     private readonly List<LogEntry> _undone = [];
     private readonly IContentServiceGateway _gateway;
+    private readonly AssetUploadService _assetUploads;
+    private readonly IAssetPayloadStore _assetPayloads;
     private ContentSnapshot _baseSnapshot;
     private ContentRevision _draftRevision;
     private ContentWorkspace _workspace;
@@ -67,11 +75,16 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     /// <param name="baseSnapshot">The immutable base snapshot.</param>
     /// <param name="gateway">The content service gateway.</param>
     /// <param name="auditIdentity">The audit identity attributed to the session.</param>
+    /// <param name="assetPayloads">
+    /// The editor-owned payload store used to upload imported assets before publishing, or
+    /// <see langword="null"/> for a session that holds no payloads.
+    /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public EditorWorkspaceSession(
         ContentSnapshot baseSnapshot,
         IContentServiceGateway gateway,
-        string auditIdentity)
+        string auditIdentity,
+        IAssetPayloadStore? assetPayloads = null)
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
         ArgumentNullException.ThrowIfNull(gateway);
@@ -79,6 +92,8 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
         _baseSnapshot = baseSnapshot;
         _gateway = gateway;
+        _assetPayloads = assetPayloads ?? EmptyAssetPayloadStore.Instance;
+        _assetUploads = new AssetUploadService(gateway, _assetPayloads);
         AuditIdentity = auditIdentity;
         _draftRevision = baseSnapshot.Revision.IsEmpty ? ContentRevision.New() : baseSnapshot.Revision;
         _workspace = OpenWorkspace(_baseSnapshot, _draftRevision);
@@ -471,9 +486,24 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
         var hashes = draftSnapshot.Assets.Items
             .Select(static asset => asset.ContentHash)
+            .Concat(_assetPayloads.Hashes)
             .Where(static hash => hash != ContentHash.Empty)
             .Distinct()
             .ToArray();
+
+        var uploads = await _assetUploads.UploadMissingAsync(hashes, ct).ConfigureAwait(false);
+        if (!uploads.Succeeded)
+        {
+            return new EditorPublishResult(
+                EditorPublishOutcome.AssetUploadFailed,
+                null,
+                [],
+                FormattableString.Invariant(
+                    $"Publish blocked: {uploads.Failures.Length} asset payload(s) could not be stored. The live revision was not touched."))
+            {
+                AssetUploads = uploads.Assets,
+            };
+        }
 
         EditorPublishReceipt receipt;
         try
@@ -525,7 +555,10 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
             EditorPublishOutcome.Published,
             receipt.Revision,
             diagnostics,
-            message);
+            message)
+        {
+            AssetUploads = uploads.Assets,
+        };
     }
 
     private static ContentWorkspace OpenWorkspace(ContentSnapshot baseSnapshot, ContentRevision draftRevision)

@@ -74,6 +74,25 @@ public interface IContentServiceGateway : IDisposable
         IReadOnlyList<ContentHash> assetHashes,
         CancellationToken ct = default);
 
+    /// <summary>Returns whether the content service already stores an asset payload.</summary>
+    /// <param name="hash">The asset content hash.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns><see langword="true"/> when the payload exists on the service.</returns>
+    /// <exception cref="EditorContentServiceException">The service cannot answer the query.</exception>
+    Task<bool> HasAssetAsync(ContentHash hash, CancellationToken ct = default);
+
+    /// <summary>Streams one asset payload to the content service.</summary>
+    /// <param name="hash">The content hash the payload must match.</param>
+    /// <param name="content">The payload stream. The caller owns its lifetime.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>A task that completes when the service stored the payload.</returns>
+    /// <exception cref="EditorContentServiceException">The service rejected or failed the upload.</exception>
+    /// <remarks>
+    /// Uploading never publishes and never mutates the live revision. The service verifies the bytes
+    /// against <paramref name="hash"/>; a mismatch is rejected without storing anything.
+    /// </remarks>
+    Task UploadAssetAsync(ContentHash hash, Stream content, CancellationToken ct = default);
+
     /// <summary>Promotes a validated revision to live through the content service.</summary>
     /// <param name="revision">The validated revision.</param>
     /// <param name="ct">The cancellation token.</param>

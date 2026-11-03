@@ -30,6 +30,9 @@ public enum EditorPublishOutcome
 
     /// <summary>Another publish is already in flight, so this attempt was refused without a service call.</summary>
     Busy = 5,
+
+    /// <summary>A referenced asset payload could not be streamed to the service, so nothing was published.</summary>
+    AssetUploadFailed = 6,
 }
 
 /// <summary>
@@ -45,6 +48,13 @@ public sealed record EditorPublishResult(
     ImmutableArray<Diagnostic> Diagnostics,
     string Message)
 {
+    /// <summary>The per-asset upload outcomes of the pre-publish upload step.</summary>
+    /// <remarks>
+    /// Empty when the publish never reached the upload step, for example when local validation blocked
+    /// it. Every referenced payload contributes one outcome when the step ran.
+    /// </remarks>
+    public ImmutableArray<AssetUploadOutcome> AssetUploads { get; init; } = [];
+
     /// <summary>Returns <see langword="true"/> when a validated revision was stored.</summary>
     public bool Succeeded => Outcome == EditorPublishOutcome.Published;
 }
@@ -165,9 +175,12 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
     /// The publish result. The revision is stored as validated, never promoted. Local validation and the
-    /// service both replay the full command log. On success the session reopens at the published
-    /// revision and clears its command log. Only one publish may be in flight: a concurrent attempt is
-    /// refused with <see cref="EditorPublishOutcome.Busy"/>.
+    /// service both replay the full command log. Referenced asset payloads the service does not already
+    /// store are streamed and hash-verified before the draft is stored; a failed upload returns
+    /// <see cref="EditorPublishOutcome.AssetUploadFailed"/> and leaves the live revision untouched. On
+    /// success the session reopens at the published revision and clears its command log. Only one
+    /// publish may be in flight: a concurrent attempt is refused with
+    /// <see cref="EditorPublishOutcome.Busy"/>.
     /// </returns>
     Task<EditorPublishResult> PublishAsync(CancellationToken ct = default);
 

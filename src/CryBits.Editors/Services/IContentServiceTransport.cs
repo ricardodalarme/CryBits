@@ -83,6 +83,19 @@ public interface IContentServiceTransport : IDisposable
     /// <returns>The service diagnostics.</returns>
     Task<ImmutableArray<Diagnostic>> ValidateDraftAsync(Guid workspaceId, CancellationToken ct = default);
 
+    /// <summary>Returns whether the content service already stores an asset payload.</summary>
+    /// <param name="hash">The asset content hash.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns><see langword="true"/> when the payload exists on the service.</returns>
+    Task<bool> HasAssetAsync(ContentHash hash, CancellationToken ct = default);
+
+    /// <summary>Streams one asset payload to the content service.</summary>
+    /// <param name="hash">The content hash the payload must match.</param>
+    /// <param name="content">The payload stream.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>A task that completes when the service stored the payload.</returns>
+    Task UploadAssetAsync(ContentHash hash, Stream content, CancellationToken ct = default);
+
     /// <summary>Publishes a service-side workspace.</summary>
     /// <param name="workspaceId">The workspace identity.</param>
     /// <param name="candidateRevision">The candidate revision, or empty to let the service allocate one.</param>

@@ -147,6 +147,35 @@ public sealed class ContentServiceGateway : IContentServiceGateway
     }
 
     /// <inheritdoc />
+    public async Task<bool> HasAssetAsync(ContentHash hash, CancellationToken ct = default)
+    {
+        ThrowIfDisposed();
+        try
+        {
+            return await _transport.HasAssetAsync(hash, ct).ConfigureAwait(false);
+        }
+        catch (EditorTransportException exception)
+        {
+            throw Translate(exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task UploadAssetAsync(ContentHash hash, Stream content, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ThrowIfDisposed();
+        try
+        {
+            await _transport.UploadAssetAsync(hash, content, ct).ConfigureAwait(false);
+        }
+        catch (EditorTransportException exception)
+        {
+            throw Translate(exception);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<EditorRevisionRecord> PromoteAsync(ContentRevision revision, CancellationToken ct = default)
     {
         ThrowIfDisposed();
