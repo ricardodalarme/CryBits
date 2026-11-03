@@ -50,6 +50,10 @@ public sealed class ShellHeadlessTests
 
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "maps");
         AvaloniaTestHost.Pump();
+        Assert.IsType<MapModuleView>(FindModuleHost(window)!.Presenter?.Child);
+
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
+        AvaloniaTestHost.Pump();
         Assert.IsType<PlaceholderModuleView>(FindModuleHost(window)!.Presenter?.Child);
 
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "validation");

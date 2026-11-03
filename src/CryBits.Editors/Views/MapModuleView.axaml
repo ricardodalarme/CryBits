@@ -1,0 +1,99 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.MapModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:maps="using:CryBits.Editors.Modules.Maps"
+    xmlns:rendering="using:CryBits.Editors.Rendering"
+    x:DataType="maps:MapEditorViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="8">
+        <StackPanel Spacing="6">
+            <TextBlock Text="Maps" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Map" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="180"
+                        ItemsSource="{Binding MapChoices}"
+                        SelectedIndex="{Binding SelectedMapIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Tool" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="140"
+                        ItemsSource="{Binding ToolNames}"
+                        SelectedIndex="{Binding ActiveToolIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Layer" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="120"
+                        ItemsSource="{Binding LayerNames}"
+                        SelectedIndex="{Binding ActiveLayerIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="NPC" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="140"
+                        ItemsSource="{Binding NpcChoices}"
+                        SelectedIndex="{Binding SelectedNpcIndex, Mode=TwoWay}" />
+                </StackPanel>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock Text="{Binding MapSummary}" FontSize="11" Opacity="0.7" />
+                <TextBlock Text="{Binding EnvironmentSummary}" FontSize="11" Opacity="0.7" />
+            </StackPanel>
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="220,*,300" ColumnSpacing="10">
+            <Border BorderThickness="1" BorderBrush="#3A3A44" Background="#17171C" Padding="6">
+                <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                    <TextBlock Text="Palette" FontWeight="SemiBold" />
+                    <ListBox
+                        Grid.Row="1"
+                        ItemsSource="{Binding Palette}"
+                        SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="maps:MapPaletteEntry">
+                                <TextBlock Text="{Binding DisplayText}" FontSize="12" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                BorderThickness="1"
+                BorderBrush="#3A3A44"
+                Background="#101014"
+                ClipToBounds="True">
+                <rendering:MapCanvasControl Source="{Binding}" />
+            </Border>
+
+            <Border
+                Grid.Column="2"
+                BorderThickness="1"
+                BorderBrush="#3A3A44"
+                Background="#17171C"
+                Padding="8">
+                <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                    <TextBlock Text="Selection" FontWeight="SemiBold" />
+                    <ListBox
+                        Grid.Row="1"
+                        ItemsSource="{Binding InspectorLines}"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:CompileBindings="False">
+                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

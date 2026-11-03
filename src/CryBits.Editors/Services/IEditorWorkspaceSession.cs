@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Workspace.Diffs;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
@@ -5,6 +6,7 @@ using CryBits.Content.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Editors.Services;
 
@@ -134,6 +136,18 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <summary>Returns the document diff of the draft against its base.</summary>
     /// <returns>The stable diff. It always reflects the same edits the publish log replays.</returns>
     WorkspaceDiff Diff();
+
+    /// <summary>Reads the current draft as an immutable snapshot.</summary>
+    /// <param name="snapshot">
+    /// The materialized draft when it can be produced; otherwise <see langword="null"/>. The snapshot is
+    /// cached per mutation, so reading it repeatedly between edits does not rematerialize the catalogs.
+    /// </param>
+    /// <returns><see langword="true"/> when a readable draft exists.</returns>
+    /// <remarks>
+    /// This is the read seam the map editor uses to resolve map chunks, palettes, and assets without
+    /// touching the underlying catalog. It never mutates the draft and never publishes anything.
+    /// </remarks>
+    bool TryGetDraftSnapshot([NotNullWhen(true)] out ContentSnapshot? snapshot);
 
     /// <summary>Validates the draft without mutating it.</summary>
     /// <param name="ct">The cancellation token.</param>

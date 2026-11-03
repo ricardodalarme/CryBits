@@ -14,6 +14,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editors.Services;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using Xunit;
 
 namespace CryBits.Editors.Tests;
@@ -580,6 +581,10 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
     public WorkspaceDiff Diff() => _inner.Diff();
 
     /// <inheritdoc />
+    public bool TryGetDraftSnapshot([NotNullWhen(true)] out ContentSnapshot? snapshot) =>
+        _inner.TryGetDraftSnapshot(out snapshot);
+
+    /// <inheritdoc />
     public async Task<WorkspaceValidationResult> ValidateAsync(CancellationToken ct = default)
     {
         var call = Interlocked.Increment(ref _calls);
@@ -702,6 +707,10 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
 
     /// <inheritdoc />
     public WorkspaceDiff Diff() => _inner.Diff();
+
+    /// <inheritdoc />
+    public bool TryGetDraftSnapshot([NotNullWhen(true)] out ContentSnapshot? snapshot) =>
+        _inner.TryGetDraftSnapshot(out snapshot);
 
     /// <inheritdoc />
     public async Task<WorkspaceValidationResult> ValidateAsync(CancellationToken ct = default)

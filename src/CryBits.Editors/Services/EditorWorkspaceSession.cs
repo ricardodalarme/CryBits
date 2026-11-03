@@ -8,6 +8,7 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Editors.Services;
 
@@ -54,6 +55,8 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     private bool _canUndo;
     private bool _canRedo;
     private IReadOnlyList<DocumentPath> _dirtyDocuments = Array.Empty<DocumentPath>();
+    private ContentSnapshot? _draftSnapshot;
+    private int _draftSnapshotVersion = -1;
     private int _mutationVersion;
     private int _nextGroupId;
     private int _openGroupId;
@@ -257,6 +260,42 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         try
         {
             return _diff;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public bool TryGetDraftSnapshot([NotNullWhen(true)] out ContentSnapshot? snapshot)
+    {
+        ThrowIfDisposed();
+
+        _gate.Wait();
+        try
+        {
+            if (_draftSnapshot is not null && _draftSnapshotVersion == _mutationVersion)
+            {
+                snapshot = _draftSnapshot;
+                return true;
+            }
+
+            try
+            {
+                snapshot = _workspace.BuildDraftSnapshot();
+            }
+            catch (InvalidOperationException)
+            {
+                // An unmaterializable draft (for example a missing draft revision) is reported by
+                // validation; the read seam stays non-throwing so the editor canvas can render nothing.
+                snapshot = null;
+                return false;
+            }
+
+            _draftSnapshot = snapshot;
+            _draftSnapshotVersion = _mutationVersion;
+            return true;
         }
         finally
         {

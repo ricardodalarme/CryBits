@@ -5,7 +5,9 @@ using CryBits.Content.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Editors.Modules.Maps;
 using CryBits.Editors.Services;
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 
@@ -38,6 +40,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private readonly ObservableCollection<DiagnosticItemViewModel> _diagnostics = [];
     private readonly ObservableCollection<DiffItemViewModel> _diffChanges = [];
     private readonly ObservableCollection<EditorRevisionRecord> _revisions = [];
+    private readonly MapEditorViewModel _mapModule;
+    private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private IEditorWorkspaceSession? _session;
     private EditorModuleViewModel? _selectedModule;
     private DiagnosticItemViewModel? _selectedDiagnostic;
@@ -80,13 +84,15 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         _sessionFactory = sessionFactory;
         _dialogs = dialogs;
         _options = options;
+        _mapModule = new MapEditorViewModel();
+        _mapModule.DiagnosticsChanged += OnMapDiagnosticsChanged;
         RevisionInput = options.InitialBaseRevision.IsEmpty
             ? string.Empty
             : options.InitialBaseRevision.Value.ToString("D", CultureInfo.InvariantCulture);
 
         Modules =
         [
-            Deferred("maps", "Maps", "Author chunks, tiles, collision, spawns, and warps.", "W9-B"),
+            _mapModule,
             Deferred("definitions", "Definitions", "Edit classes, items, NPCs, shops, and tilesets.", "W9-C"),
             Deferred("tilesets", "Tilesets", "Import assets, atlases, pivots, and animation frames.", "W9-C"),
             Deferred("hud", "HUD Layout", "Author the HUD document and preview it with the real UI controls.", "W9-D"),
@@ -350,6 +356,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             _session?.Dispose();
             _session = session;
             session.StateChanged += OnSessionStateChanged;
+            _mapModule.AttachSession(session);
 
             RevisionInput = baseRevision.IsEmpty
                 ? string.Empty
@@ -690,6 +697,9 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         _disposed = true;
         _validation.Dispose();
+        _mapModule.DiagnosticsChanged -= OnMapDiagnosticsChanged;
+        _mapModule.DetachSession();
+        _mapModule.Dispose();
         if (_session is not null)
         {
             _session.StateChanged -= OnSessionStateChanged;
@@ -752,6 +762,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             DirtySummary = "No workspace open";
             DiffSummary = "No workspace open";
             IsDirty = false;
+            _workspaceDiagnostics = [];
             _diagnostics.Clear();
             _diffChanges.Clear();
             RaiseCommandStates();
@@ -800,10 +811,18 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
     private void ApplyDiagnostics(IEnumerable<Diagnostic> diagnostics)
     {
-        var items = diagnostics as IReadOnlyList<Diagnostic> ?? diagnostics.ToArray();
-        ShowDiagnostics(items);
-        ErrorCount = items.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        WarningCount = items.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
+        _workspaceDiagnostics = [.. diagnostics];
+        RefreshDiagnostics();
+    }
+
+    private void OnMapDiagnosticsChanged(object? sender, EventArgs e) => RefreshDiagnostics();
+
+    private void RefreshDiagnostics()
+    {
+        ImmutableArray<Diagnostic> combined = _workspaceDiagnostics.AddRange(_mapModule.EditorDiagnostics);
+        ShowDiagnostics(combined);
+        ErrorCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        WarningCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
         ValidationSummary = ErrorCount > 0
             ? FormattableString.Invariant($"{ErrorCount} error(s) · {WarningCount} warning(s)")
             : WarningCount > 0

@@ -21,10 +21,11 @@ public sealed class ShellViewModelTests
         Assert.Equal(
             ["maps", "definitions", "tilesets", "hud", "theme", "localization", "validation", "publish"],
             shell.Modules.Select(static module => module.Id));
-        Assert.Equal(6, shell.Modules.Count(static module => module.IsDeferred));
+        Assert.Equal(5, shell.Modules.Count(static module => module.IsDeferred));
         Assert.All(
             shell.Modules.Where(static module => module.IsDeferred),
             module => Assert.Contains("later package", module.PlaceholderLabel, StringComparison.OrdinalIgnoreCase));
+        Assert.False(shell.Modules.Single(static module => module.Id == "maps").IsDeferred);
         Assert.False(shell.Modules.Single(static module => module.Id == "validation").IsDeferred);
         Assert.False(shell.Modules.Single(static module => module.Id == "publish").IsDeferred);
     }
