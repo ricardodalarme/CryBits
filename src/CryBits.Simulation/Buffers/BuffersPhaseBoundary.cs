@@ -48,22 +48,35 @@ namespace CryBits.Simulation.Buffers;
 /// <see cref="Reset"/> on the abort path so unapplied structural commands, an unswapped event generation,
 /// and unconsumed commands cannot leak into a later tick.
 /// </para>
+/// <para>
+/// <b>Whole-tick capture.</b> <see cref="EventBuffer"/> keeps two generations, so only the last completed
+/// phase's facts survive until the boundary is read. A host that needs every fact of the tick attaches an
+/// <see cref="IPhaseEventSink"/> (typically a <see cref="TickEventAccumulator"/>): the boundary hands it each
+/// generation right after <see cref="EventBuffer.EndPhase"/> and resets it when a tick begins and on the
+/// abort path. Without a sink the boundary behaves exactly as before.
+/// </para>
 /// </remarks>
 public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
 {
     private readonly World _world;
+    private readonly IPhaseEventSink? _phaseEvents;
 
     /// <summary>Initializes the boundary of one world.</summary>
     /// <param name="world">
     /// The world structural commands are applied to. The world is captured here because
     /// <see cref="ISystemPhaseBoundary.OnPhaseEntering"/> receives no tick context.
     /// </param>
+    /// <param name="phaseEvents">
+    /// The whole-tick event sink that captures each closed event generation, or <see langword="null"/> when
+    /// the host reads only the last phase's facts.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
-    public BuffersPhaseBoundary(World world)
+    public BuffersPhaseBoundary(World world, IPhaseEventSink? phaseEvents = null)
     {
         ArgumentNullException.ThrowIfNull(world);
 
         _world = world;
+        _phaseEvents = phaseEvents;
         Commands = new CommandBuffer();
         Events = new EventBuffer();
         Structural = new StructuralCommandBuffer();
@@ -78,6 +91,9 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     /// <summary>The structural commands applied at phase boundaries.</summary>
     public StructuralCommandBuffer Structural { get; }
 
+    /// <summary>The whole-tick event sink, or <see langword="null"/> when none is attached.</summary>
+    public IPhaseEventSink? PhaseEvents => _phaseEvents;
+
     /// <summary>Starts a tick for the buffers.</summary>
     /// <remarks>
     /// <para>
@@ -87,12 +103,20 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     /// already have queued commands, and the event buffer's cross-tick generation is legal.
     /// </para>
     /// <para>
+    /// It also resets the whole-tick event sink, so the facts a host drained after the previous tick cannot
+    /// leak into this one.
+    /// </para>
+    /// <para>
     /// <see cref="OnPhaseEntering"/> performs the same reset when the ingress phase begins, so calling this
     /// method is only required by a host that does not drive the fixed phase order through the graph.
     /// Calling it more than once per tick is harmless.
     /// </para>
     /// </remarks>
-    public void BeginTick() => Structural.ClearRejections();
+    public void BeginTick()
+    {
+        Structural.ClearRejections();
+        _phaseEvents?.Reset();
+    }
 
     /// <summary>Opens the phase event generation and applies the structural commands released for the phase.</summary>
     /// <param name="phase">The phase whose systems are about to run.</param>
@@ -101,6 +125,7 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
         if (phase == SystemPhase.Ingress)
         {
             Structural.ClearRejections();
+            _phaseEvents?.Reset();
         }
 
         Events.BeginPhase();
@@ -132,6 +157,7 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
 
         Structural.Apply(_world);
         Events.EndPhase();
+        _phaseEvents?.Capture(Events);
     }
 
     /// <summary>
@@ -146,7 +172,8 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
     /// </para>
     /// <para>
     /// The rejection facts of the aborted tick are dropped too: the tick did not complete, so its facts
-    /// must not be read as if it had.
+    /// must not be read as if it had. The whole-tick event sink is reset for the same reason: an aborted tick
+    /// is not authoritative, so its facts must never be fanned out.
     /// </para>
     /// </remarks>
     public void Reset()
@@ -154,5 +181,6 @@ public sealed class BuffersPhaseBoundary : ISystemPhaseBoundary
         Commands.Clear();
         Structural.Clear();
         Events.Reset();
+        _phaseEvents?.Reset();
     }
 }

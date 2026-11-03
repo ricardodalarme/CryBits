@@ -66,6 +66,13 @@ internal sealed class TypedStoreSet
         return ReadOnlySpan<T>.Empty;
     }
 
+    /// <summary>Gets the number of values stored for one payload type.</summary>
+    /// <typeparam name="T">The payload struct type.</typeparam>
+    /// <returns>The number of values of that type, or zero when none was ever stored.</returns>
+    internal int CountOf<T>()
+        where T : struct =>
+        _stores.TryGetValue(typeof(T), out var store) && store is Store<T> typed ? typed.Values.Count : 0;
+
     /// <summary>Removes every typed list, keeping the set empty and unusable until the next add.</summary>
     internal void Clear()
     {
