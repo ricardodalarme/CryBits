@@ -144,3 +144,20 @@ Each body references the relevant W7 subpackage.
 - The `Active` deadline is refreshed by valid activity; timeouts are polled by
   the session supervisor, not by ingress.
 - Protocol errors/auth refusals are framed `ProtocolError` messages.
+
+## W7-J entry conditions (from W7-H)
+
+1. **Whole-tick event fan-out.** `EventBuffer` swaps generations per phase, so after
+   `SystemGraph.Execute` only the last completed phase's events are readable. The
+   composed tick emits only `CommandRejectedEvent`; chat/damage/death/level-up/
+   shop/party/trade facts are dropped. W7-J must add an accumulator (a phase
+   boundary hook that captures each closed generation) and a fan-out step before
+   the persistence pump, emitting to observers in ascending session order.
+   Client event UI (W8) must not ship before this.
+2. **Production zone/system layout.** `EmptyServerZoneLayout` is the composed
+   default, so no session can become `Active`; the canonical component registry
+   and system descriptor list exist only in the test harness. W7-J must supply a
+   production `IServerZoneLayout` (component registration, system descriptors,
+   per-zone factories) and a test that a real zone admits and ticks a player.
+3. Keyframe pending state is pruned on disconnect; reuse that sweep pattern for
+   any new per-session maps.
