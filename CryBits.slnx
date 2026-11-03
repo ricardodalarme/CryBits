@@ -78,6 +78,9 @@
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
     <Project Path="src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
     <Project Path="src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
+    <Project Path="src/CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
+    <Project Path="src/CryBits.Client.Host/CryBits.Client.Host.csproj" />
+    <Project Path="src/CryBits.Offline.Host/CryBits.Offline.Host.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
@@ -94,5 +97,6 @@
     <Project Path="tests/CryBits.Client.UI.Tests/CryBits.Client.UI.Tests.csproj" />
     <Project Path="tests/CryBits.Rendering.Tests/CryBits.Rendering.Tests.csproj" />
     <Project Path="tests/CryBits.Server.Tests/CryBits.Server.Tests.csproj" />
+    <Project Path="tests/CryBits.Client.Host.Tests/CryBits.Client.Host.Tests.csproj" />
   </Folder>
 </Solution>
