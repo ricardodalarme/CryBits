@@ -68,9 +68,34 @@ public readonly record struct TickResult(
     /// </remarks>
     public int KeyframeRequests { get; init; }
 
+    /// <summary>The tick facts the event fan-out drained from the committed zones.</summary>
+    /// <remarks>
+    /// A fact is one simulation event of the tick: a chat line, a damage resolution, a level-up, a shop trade,
+    /// a party change. It is counted once per tick, not once per observer: the fan-out emission count is a
+    /// server metric, because it depends on how many sessions can see the subject.
+    /// </remarks>
+    public int EventsConsumed { get; init; }
+
+    /// <summary>The tick facts a zone's event batch refused because a per-type capacity was full.</summary>
+    /// <remarks>
+    /// A drop is not a simulation fault: the world still holds the change and the next snapshot carries it.
+    /// It is surfaced so a producer loop that floods one event type is visible instead of silently losing
+    /// client-visible facts.
+    /// </remarks>
+    public int EventsDropped { get; init; }
+
+    /// <summary>
+    /// Whether emitting a committed zone's facts to an observer threw.
+    /// </summary>
+    /// <remarks>
+    /// The zone already committed its tick, so the tick is authoritative and the other observers still receive
+    /// their facts. It is reported as a tick fault because one session's outbound lane is known to be broken.
+    /// </remarks>
+    public bool FanOutFaulted { get; init; }
+
     /// <summary>Returns <see langword="true"/> when the tick surfaced a fault.</summary>
     public bool IsFaulted =>
-        ZonesFaulted != 0 || GlobalDomainFaulted || BaselineFaulted || ReplicationFaulted;
+        ZonesFaulted != 0 || GlobalDomainFaulted || BaselineFaulted || ReplicationFaulted || FanOutFaulted;
 }
 
 /// <summary>

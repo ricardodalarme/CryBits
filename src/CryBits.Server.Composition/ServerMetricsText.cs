@@ -92,6 +92,21 @@ public static class ServerMetricsText
             "# HELP crybits_server_keyframes_dropped Keyframe requests dropped as stale.",
             "# TYPE crybits_server_keyframes_dropped counter",
             "crybits_server_keyframes_dropped " + status.KeyframesDropped.ToString(invariant),
+            "# HELP crybits_server_events_consumed Tick facts drained from the zone event batches.",
+            "# TYPE crybits_server_events_consumed counter",
+            "crybits_server_events_consumed " + status.EventsConsumed.ToString(invariant),
+            "# HELP crybits_server_events_emitted Event frames queued for a session.",
+            "# TYPE crybits_server_events_emitted counter",
+            "crybits_server_events_emitted " + status.EventsEmitted.ToString(invariant),
+            "# HELP crybits_server_events_skipped Facts skipped because the observer cannot resolve the subject.",
+            "# TYPE crybits_server_events_skipped counter",
+            "crybits_server_events_skipped " + status.EventsSkipped.ToString(invariant),
+            "# HELP crybits_server_events_dropped Facts a tick batch capacity refused.",
+            "# TYPE crybits_server_events_dropped counter",
+            "crybits_server_events_dropped " + status.EventsDropped.ToString(invariant),
+            "# HELP crybits_server_events_fanout_faults Observer emissions that threw.",
+            "# TYPE crybits_server_events_fanout_faults counter",
+            "crybits_server_events_fanout_faults " + status.EventFanOutFaults.ToString(invariant),
             string.Empty);
     }
 }

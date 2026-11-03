@@ -21,6 +21,7 @@ using CryBits.Server.Tests.Replication;
 using CryBits.Server.World;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -98,6 +99,32 @@ internal sealed class ThrowingProbeSystem : ISystem
         if (Calls == 1)
         {
             throw new InvalidOperationException("The probe system fails its first tick on purpose.");
+        }
+    }
+}
+
+/// <summary>A probe system that turns chat commands into the real chat facts.</summary>
+/// <remarks>
+/// The chat system's validation is covered by its own W4-I tests; this probe exists so a replication test can
+/// produce a fact about a chosen entity without re-declaring the whole validation graph. It emits exactly the
+/// event the production system emits, through the same phase buffer.
+/// </remarks>
+[System(Phase = SystemPhase.Simulation, Reads = [typeof(PlayerProfile)])]
+internal sealed class ChatFactProbeSystem : ISystem
+{
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var commands = context.Commands;
+        if (commands is null)
+        {
+            return;
+        }
+
+        foreach (ChatCommand command in commands.Get<ChatCommand>())
+        {
+            context.Events?.Emit(
+                new ChatMessageEvent(command.Actor, command.Channel, command.Message, context.Tick.Tick));
         }
     }
 }

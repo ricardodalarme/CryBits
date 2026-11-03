@@ -101,6 +101,35 @@ public sealed record ServerRuntimeStatus(
 
     /// <summary>The keyframe requests dropped because they named a zone the session already left.</summary>
     public long KeyframesDropped { get; init; }
+
+    /// <summary>The tick facts the event fan-out drained from the zone batches since startup.</summary>
+    /// <remarks>
+    /// A fact is counted once per tick, not once per observer: how many sessions receive it depends on their
+    /// area of interest. See <see cref="EventsEmitted"/> for the per-observer emissions.
+    /// </remarks>
+    public long EventsConsumed { get; init; }
+
+    /// <summary>The event frames queued for a session since startup.</summary>
+    public long EventsEmitted { get; init; }
+
+    /// <summary>The facts skipped because the observer cannot resolve their subject.</summary>
+    /// <remarks>
+    /// A skip is the area-of-interest rule, not a fault: an event naming an entity the observer has no alias
+    /// for must not be encoded (ADR-057). It is separate from <see cref="EventsDropped"/>, which is the tick
+    /// batch refusing a fact before any observer sees it.
+    /// </remarks>
+    public long EventsSkipped { get; init; }
+
+    /// <summary>The facts a tick batch's per-type capacity refused since startup.</summary>
+    public long EventsDropped { get; init; }
+
+    /// <summary>The observer emissions that threw since startup.</summary>
+    /// <remarks>
+    /// A fan-out fault does not abort the tick and does not make the process read as "not running"
+    /// (ADR-055): the zone committed its tick, the other observers received their facts, and the loop keeps
+    /// its cadence. The count is here so an operator can see one session's outbound lane is broken.
+    /// </remarks>
+    public long EventFanOutFaults { get; init; }
 }
 
 /// <summary>
@@ -283,6 +312,11 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 KeyframeRequests = _metrics.KeyframeRequestCount,
                 KeyframesServed = _metrics.KeyframeServedCount,
                 KeyframesDropped = _metrics.KeyframeDroppedCount,
+                EventsConsumed = _metrics.EventsConsumedCount,
+                EventsEmitted = _metrics.EventsEmittedCount,
+                EventsSkipped = _metrics.EventsSkippedCount,
+                EventsDropped = _metrics.EventsDroppedCount,
+                EventFanOutFaults = _metrics.EventFanOutFaultCount,
             };
         }
     }

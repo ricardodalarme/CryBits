@@ -46,17 +46,24 @@ public sealed class ZoneTickPlan
     /// <summary>Builds the plan for a zone from its system descriptors.</summary>
     /// <param name="zone">The zone the plan executes.</param>
     /// <param name="systems">The systems to schedule for the zone, in declaration order.</param>
+    /// <param name="eventBatch">
+    /// The whole-tick event batch to attach to the zone's boundary, or <see langword="null"/> when the host
+    /// needs only the last completed phase's facts. A host that replicates events supplies one per zone.
+    /// </param>
     /// <returns>A plan whose boundary and graph both belong to the zone's world.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="CryBits.Simulation.Scheduling.SystemGraphException">
     /// The system declarations are invalid.
     /// </exception>
-    public static ZoneTickPlan Create(ZoneState zone, IEnumerable<SystemDescriptor> systems)
+    public static ZoneTickPlan Create(
+        ZoneState zone,
+        IEnumerable<SystemDescriptor> systems,
+        TickEventAccumulator? eventBatch = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         ArgumentNullException.ThrowIfNull(systems);
 
-        var boundary = new BuffersPhaseBoundary(zone.World);
+        var boundary = new BuffersPhaseBoundary(zone.World, eventBatch);
         var graph = SystemGraph.Build(zone.World.Components, systems, boundary);
         return new ZoneTickPlan(zone, graph, boundary);
     }
@@ -69,6 +76,17 @@ public sealed class ZoneTickPlan
 
     /// <summary>The phase boundary that owns the zone's buffers.</summary>
     public BuffersPhaseBoundary Boundary { get; }
+
+    /// <summary>
+    /// The whole-tick event batch of the zone, or <see langword="null"/> when the plan collects no events.
+    /// </summary>
+    /// <remarks>
+    /// The plan builds the boundary, so it is the one place that can attach a
+    /// <see cref="TickEventAccumulator"/> to it. A host that fans facts out to observers creates the batch per
+    /// zone, passes it to <see cref="Create"/>, and drains it after the zone committed its tick; a host that
+    /// only cares about the last phase's facts leaves it <see langword="null"/> and pays nothing.
+    /// </remarks>
+    public TickEventAccumulator? EventBatch => Boundary.PhaseEvents as TickEventAccumulator;
 }
 
 /// <summary>

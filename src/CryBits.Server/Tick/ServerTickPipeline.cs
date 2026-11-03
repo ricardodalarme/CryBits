@@ -72,6 +72,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
     private readonly IReplicationTickStep _replication;
+    private readonly IEventFanOutStep _fanOut;
     private readonly TickRate _rate;
     private readonly ILogger<ServerTickPipeline> _logger;
 
@@ -89,6 +90,11 @@ public sealed class ServerTickPipeline : ITickStep
     /// <see cref="NoReplicationTickStep"/>. It runs after a zone committed its tick and before the global
     /// domain, so a replication failure can never abort a zone that already produced its journal frame.
     /// </param>
+    /// <param name="fanOut">
+    /// The per-zone event fan-out seam, or <see langword="null"/> for <see cref="NoEventFanOutStep"/>. It
+    /// runs after the zone committed its tick and after its replication pass refreshed the observer alias
+    /// tables, and before the global domain and the persistence pump.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rate"/> is not initialized.</exception>
     public ServerTickPipeline(
@@ -100,7 +106,8 @@ public sealed class ServerTickPipeline : ITickStep
         IPersistenceTickStep persistence,
         TickRate rate,
         ILogger<ServerTickPipeline>? logger = null,
-        IReplicationTickStep? replication = null)
+        IReplicationTickStep? replication = null,
+        IEventFanOutStep? fanOut = null)
     {
         _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
@@ -109,6 +116,7 @@ public sealed class ServerTickPipeline : ITickStep
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _replication = replication ?? NoReplicationTickStep.Instance;
+        _fanOut = fanOut ?? NoEventFanOutStep.Instance;
 
         if (rate.Hertz < TickRate.MinHertz)
         {
@@ -150,6 +158,9 @@ public sealed class ServerTickPipeline : ITickStep
         var zonesFaulted = 0;
         var baselineFaulted = false;
         var replicationFaulted = false;
+        var fanOutFaulted = false;
+        var eventsConsumed = 0;
+        var eventsDropped = 0;
 
         for (var index = 0; index < _zones.Zones.Count; index++)
         {
@@ -163,7 +174,15 @@ public sealed class ServerTickPipeline : ITickStep
                 continue;
             }
 
-            if (ExecuteZone(plan, tick, content!, ref baselineFaulted, ref replicationFaulted))
+            if (ExecuteZone(
+                    plan,
+                    tick,
+                    content!,
+                    ref baselineFaulted,
+                    ref replicationFaulted,
+                    ref fanOutFaulted,
+                    ref eventsConsumed,
+                    ref eventsDropped))
             {
                 zonesTicked++;
             }
@@ -190,8 +209,11 @@ public sealed class ServerTickPipeline : ITickStep
         {
             BaselineFaulted = baselineFaulted,
             ReplicationFaulted = replicationFaulted,
+            FanOutFaulted = fanOutFaulted,
             KeyframeRequests = ingress.KeyframeRequests,
             PersistenceDegraded = pump.Degraded,
+            EventsConsumed = eventsConsumed,
+            EventsDropped = eventsDropped,
         };
     }
 
@@ -201,7 +223,10 @@ public sealed class ServerTickPipeline : ITickStep
         Tick tick,
         ContentSnapshot content,
         ref bool baselineFaulted,
-        ref bool replicationFaulted)
+        ref bool replicationFaulted,
+        ref bool fanOutFaulted,
+        ref int eventsConsumed,
+        ref int eventsDropped)
     {
         var zone = plan.Zone;
         var boundary = plan.Boundary;
@@ -280,6 +305,27 @@ public sealed class ServerTickPipeline : ITickStep
             _logger.LogError(
                 exception,
                 "Replicating zone {ZoneId} failed at tick {Tick}; the zone keeps running and the tick is reported as faulted.",
+                zone.Id,
+                tick.Value);
+        }
+
+        // The fan-out runs after replication because that pass refreshes the observer alias tables: a fact
+        // about an entity that just entered the area of interest must be resolved against the alias the
+        // snapshot of this tick already assigned. The facts still reach the client before the persistence
+        // pump, so a tick's facts are never delivered after the state that supersedes them.
+        try
+        {
+            var fanOut = _fanOut.FanOut(plan, tick);
+            eventsConsumed += fanOut.Consumed;
+            eventsDropped += fanOut.Dropped;
+            fanOutFaulted |= fanOut.Faulted;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            fanOutFaulted = true;
+            _logger.LogError(
+                exception,
+                "Fanning the events of zone {ZoneId} out at tick {Tick} failed; the zone keeps running and the tick is reported as faulted.",
                 zone.Id,
                 tick.Value);
         }

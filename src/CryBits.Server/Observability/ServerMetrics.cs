@@ -38,6 +38,11 @@ public sealed class ServerMetrics : IDisposable
     private readonly Counter<long> _aliasExhaustions;
     private readonly Counter<long> _persistenceFailures;
     private readonly Counter<long> _sessionFaults;
+    private readonly Counter<long> _eventsConsumed;
+    private readonly Counter<long> _eventsEmitted;
+    private readonly Counter<long> _eventsSkipped;
+    private readonly Counter<long> _eventsDropped;
+    private readonly Counter<long> _eventFanOutFaults;
     private readonly UpDownCounter<long> _activeSessions;
     private long _protocolErrorCount;
     private long _persistenceFailureCount;
@@ -53,6 +58,11 @@ public sealed class ServerMetrics : IDisposable
     private long _keyframeDroppedCount;
     private long _keyframeFailedCount;
     private long _aliasExhaustionCount;
+    private long _eventsConsumedCount;
+    private long _eventsEmittedCount;
+    private long _eventsSkippedCount;
+    private long _eventsDroppedCount;
+    private long _eventFanOutFaultCount;
     private int _disposed;
 
     /// <summary>Creates the metrics.</summary>
@@ -75,6 +85,11 @@ public sealed class ServerMetrics : IDisposable
         _aliasExhaustions = _meter.CreateCounter<long>("crybits.server.interest.alias_exhaustions");
         _persistenceFailures = _meter.CreateCounter<long>("crybits.server.persistence.failures");
         _sessionFaults = _meter.CreateCounter<long>("crybits.server.sessions.faulted");
+        _eventsConsumed = _meter.CreateCounter<long>("crybits.server.events.consumed");
+        _eventsEmitted = _meter.CreateCounter<long>("crybits.server.events.emitted");
+        _eventsSkipped = _meter.CreateCounter<long>("crybits.server.events.skipped");
+        _eventsDropped = _meter.CreateCounter<long>("crybits.server.events.dropped");
+        _eventFanOutFaults = _meter.CreateCounter<long>("crybits.server.events.fanout_faults");
         _activeSessions = _meter.CreateUpDownCounter<long>("crybits.server.sessions.active");
     }
 
@@ -246,6 +261,85 @@ public sealed class ServerMetrics : IDisposable
 
     /// <summary>The number of per-session process-loop faults recorded since the process started.</summary>
     public long SessionFaultCount => Interlocked.Read(ref _sessionFaultCount);
+
+    /// <summary>Records the facts one zone's fan-out drained from its whole-tick batch.</summary>
+    /// <param name="count">The number of facts drained.</param>
+    public void EventsConsumed(long count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _eventsConsumedCount, count);
+        _eventsConsumed.Add(count);
+    }
+
+    /// <summary>Records event frames an observer's lane accepted.</summary>
+    /// <param name="count">The number of emissions.</param>
+    public void EventsEmitted(long count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _eventsEmittedCount, count);
+        _eventsEmitted.Add(count);
+    }
+
+    /// <summary>Records facts an emitter skipped because the observer cannot resolve the subject.</summary>
+    /// <param name="count">The number of skipped emissions.</param>
+    /// <remarks>
+    /// A skip is the area-of-interest rule working: an event naming an entity the observer has no alias for
+    /// must not be encoded with a foreign alias (ADR-057). It is metered separately from a capacity drop,
+    /// which is the batch refusing a fact before any observer sees it.
+    /// </remarks>
+    public void EventsSkipped(long count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _eventsSkippedCount, count);
+        _eventsSkipped.Add(count);
+    }
+
+    /// <summary>Records the facts a tick batch's per-type capacity refused.</summary>
+    /// <param name="count">The number of dropped facts.</param>
+    public void EventsDropped(long count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _eventsDroppedCount, count);
+        _eventsDropped.Add(count);
+    }
+
+    /// <summary>Records one observer whose event emission threw.</summary>
+    public void EventFanOutFault()
+    {
+        Interlocked.Increment(ref _eventFanOutFaultCount);
+        _eventFanOutFaults.Add(1);
+    }
+
+    /// <summary>The number of tick facts the fan-out drained since the process started.</summary>
+    public long EventsConsumedCount => Interlocked.Read(ref _eventsConsumedCount);
+
+    /// <summary>The number of event frames queued for a session since the process started.</summary>
+    public long EventsEmittedCount => Interlocked.Read(ref _eventsEmittedCount);
+
+    /// <summary>The number of facts skipped because the observer could not resolve the subject.</summary>
+    public long EventsSkippedCount => Interlocked.Read(ref _eventsSkippedCount);
+
+    /// <summary>The number of facts a tick batch's capacity refused since the process started.</summary>
+    public long EventsDroppedCount => Interlocked.Read(ref _eventsDroppedCount);
+
+    /// <summary>The number of observer emissions that threw since the process started.</summary>
+    public long EventFanOutFaultCount => Interlocked.Read(ref _eventFanOutFaultCount);
 
     /// <inheritdoc />
     public void Dispose()

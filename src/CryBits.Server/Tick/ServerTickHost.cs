@@ -15,7 +15,9 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
+using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -60,12 +62,22 @@ namespace CryBits.Server.Ticking;
 /// <see cref="FaultedTickCount"/> and the host health policy degrades on them. The loop keeps ticking, so
 /// other zones and the durable path continue.
 /// </para>
+/// <para>
+/// <b>Event fan-out.</b> Each zone plan owns a <see cref="TickEventAccumulator"/> attached to the zone's
+/// phase boundary, so every fact the zone emitted in any phase of the tick survives the generation swap.
+/// After the zone committed its tick and its replication pass refreshed the observer alias tables, the host
+/// drains that batch and offers each fact to each observer of the zone in ascending session order, through
+/// the same <see cref="GameplayEventEmitter"/> (and therefore the same per-channel sequence authority) the
+/// command rejections use. A fact whose subject the observer cannot resolve is skipped instead of encoded
+/// with a foreign alias, and one observer's failure never aborts the tick or starves the others.
+/// </para>
 /// </remarks>
 public sealed class ServerTickHost :
     IServerTickHost,
     ITickHealth,
     ITickStep,
     IReplicationTickStep,
+    IEventFanOutStep,
     IZoneTickSource,
     IKeyframeRequestSink,
     IProtocolErrorSink,
@@ -196,6 +208,7 @@ public sealed class ServerTickHost :
             persistence,
             rate,
             loggerFactory.CreateLogger<ServerTickPipeline>(),
+            this,
             this);
 
         _driver = new ServerTickDriver(
@@ -410,9 +423,293 @@ public sealed class ServerTickHost :
     }
 
     /// <inheritdoc />
-    public void Reject(SessionId session, ProtocolErrorCode code, string detail)
+    /// <remarks>
+    /// <para>
+    /// The zone's whole-tick batch is drained once, after the zone committed its tick and after its
+    /// replication pass refreshed the observer alias tables. Observers are visited in ascending session
+    /// order, so two hosts that simulate the same tick frame the same bytes in the same order.
+    /// </para>
+    /// <para>
+    /// Every fact is offered to every observer of the zone exactly once. A fact whose subject has no alias in
+    /// one observer's table is skipped by the emitter, never encoded with a foreign alias (ADR-057): the
+    /// observer either sees the entity's snapshot and its alias, or it does not receive the fact.
+    /// </para>
+    /// <para>
+    /// One observer's failure does not abort the tick and does not starve the others: the emission of that
+    /// observer stops, the rest still run, and the fault is reported through
+    /// <see cref="EventFanOutResult.Faulted"/> and the metrics.
+    /// </para>
+    /// </remarks>
+    public EventFanOutResult FanOut(ZoneTickPlan plan, Tick tick)
     {
-        if (!_sessions.TryGetFrames(session, out var frames))
+        var batch = plan.EventBatch;
+        if (batch is null)
+        {
+            return default;
+        }
+
+        var consumed = batch.Count;
+        var dropped = batch.DroppedCount;
+
+        _metrics.EventsDropped(dropped);
+
+        if (consumed == 0)
+        {
+            return new EventFanOutResult(0, dropped, false);
+        }
+
+        _metrics.EventsConsumed(consumed);
+
+        var faulted = false;
+        var count = SnapshotZoneSessions(plan.Zone.Id);
+
+        for (var index = 0; index < count; index++)
+        {
+            var actor = _sessionScratch[index];
+
+            if (actor.State != SessionState.Active
+                || actor.HasDisconnected
+                || !_observers.TryGetValue(actor.Id, out var entry)
+                || entry.Zone != plan.Zone.Id)
+            {
+                // The session has no observer in this zone yet, or it belongs to another zone: it has no
+                // alias table to resolve the facts against, so it must not receive them.
+                continue;
+            }
+
+            try
+            {
+                EmitBatch(entry, batch);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                faulted = true;
+                _metrics.EventFanOutFault();
+                _logger.LogError(
+                    exception,
+                    "Emitting the facts of zone {ZoneId} at tick {Tick} to session {SessionId} failed; the other observers still receive theirs.",
+                    plan.Zone.Id,
+                    tick.Value,
+                    actor.Id);
+            }
+        }
+
+        return new EventFanOutResult(consumed, dropped, faulted);
+    }
+
+    /// <summary>Offers every type's facts of one tick to one observer, in batch order.</summary>
+    /// <param name="entry">The observer whose alias table resolves the payloads.</param>
+    /// <param name="batch">The zone's whole-tick batch.</param>
+    /// <remarks>
+    /// Emission order inside a type is the emission order of the phase that produced it, and the type order
+    /// is fixed by this method, so the frames a session receives are a function of the tick only. Every
+    /// emitter call is observed instead of awaited: the tick never blocks on a client's queue.
+    /// </remarks>
+    private void EmitBatch(ServerObserverReplication entry, TickEventAccumulator batch)
+    {
+        var chat = batch.Read<ChatMessageEvent>();
+        for (var index = 0; index < chat.Length; index++)
+        {
+            EmitFact(entry, chat[index]);
+        }
+
+        var damage = batch.Read<DamageDealtEvent>();
+        for (var index = 0; index < damage.Length; index++)
+        {
+            EmitFact(entry, damage[index]);
+        }
+
+        var died = batch.Read<EntityDiedEvent>();
+        for (var index = 0; index < died.Length; index++)
+        {
+            EmitFact(entry, died[index]);
+        }
+
+        var respawned = batch.Read<EntityRespawnedEvent>();
+        for (var index = 0; index < respawned.Length; index++)
+        {
+            EmitFact(entry, respawned[index]);
+        }
+
+        var experience = batch.Read<ExperienceAwardedEvent>();
+        for (var index = 0; index < experience.Length; index++)
+        {
+            EmitFact(entry, experience[index]);
+        }
+
+        var levelUp = batch.Read<LevelUpEvent>();
+        for (var index = 0; index < levelUp.Length; index++)
+        {
+            EmitFact(entry, levelUp[index]);
+        }
+
+        var itemUsed = batch.Read<ItemUsedEvent>();
+        for (var index = 0; index < itemUsed.Length; index++)
+        {
+            EmitFact(entry, itemUsed[index]);
+        }
+
+        var equipped = batch.Read<ItemEquippedEvent>();
+        for (var index = 0; index < equipped.Length; index++)
+        {
+            EmitFact(entry, equipped[index]);
+        }
+
+        var unequipped = batch.Read<ItemUnequippedEvent>();
+        for (var index = 0; index < unequipped.Length; index++)
+        {
+            EmitFact(entry, unequipped[index]);
+        }
+
+        var dropped = batch.Read<ItemDroppedEvent>();
+        for (var index = 0; index < dropped.Length; index++)
+        {
+            EmitFact(entry, dropped[index]);
+        }
+
+        var pickedUp = batch.Read<ItemPickedUpEvent>();
+        for (var index = 0; index < pickedUp.Length; index++)
+        {
+            EmitFact(entry, pickedUp[index]);
+        }
+
+        var purchased = batch.Read<ShopPurchaseEvent>();
+        for (var index = 0; index < purchased.Length; index++)
+        {
+            EmitFact(entry, purchased[index]);
+        }
+
+        var sold = batch.Read<ShopSaleEvent>();
+        for (var index = 0; index < sold.Length; index++)
+        {
+            EmitFact(entry, sold[index]);
+        }
+
+        var party = batch.Read<PartyChangedEvent>();
+        for (var index = 0; index < party.Length; index++)
+        {
+            EmitFact(entry, party[index]);
+        }
+
+        var trade = batch.Read<TradeCommittedEvent>();
+        for (var index = 0; index < trade.Length; index++)
+        {
+            EmitFact(entry, trade[index]);
+        }
+    }
+
+    /// <summary>Frames one chat fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ChatMessageEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one damage fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in DamageDealtEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one death fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in EntityDiedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one respawn fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in EntityRespawnedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one experience fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ExperienceAwardedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one level-up fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in LevelUpEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one item-use fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ItemUsedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one equip fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ItemEquippedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one unequip fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ItemUnequippedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one drop fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ItemDroppedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one pickup fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ItemPickedUpEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one shop-purchase fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ShopPurchaseEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one shop-sale fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ShopSaleEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one party-change fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in PartyChangedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one trade-commit fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in TradeCommittedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Observes one framed emission without waiting for it.</summary>
+    /// <param name="entry">The observer that owns the emitter.</param>
+    /// <param name="send">The emission result: framed, or skipped because the subject is not visible.</param>
+    private void SendEvent(ServerObserverReplication entry, ValueTask<bool> send)
+    {
+        if (send.IsCompletedSuccessfully)
+        {
+            RecordEmission(send.Result);
+            return;
+        }
+
+        _ = CompleteEmissionAsync(send, entry.Session);
+    }
+
+    /// <summary>Records one emission outcome.</summary>
+    /// <param name="framed">Whether the emitter framed the fact.</param>
+    private void RecordEmission(bool framed)
+    {
+        if (framed)
+        {
+            _metrics.EventsEmitted(1);
+        }
+        else
+        {
+            _metrics.EventsSkipped(1);
+        }
+    }
+
+    /// <summary>Completes an emission that did not finish synchronously.</summary>
+    private async Task CompleteEmissionAsync(ValueTask<bool> send, SessionId session)
+    {
+        try
+        {
+            RecordEmission(await send.ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            // A cancelled send belongs to a closing session.
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _metrics.EventFanOutFault();
+            _logger.LogDebug(
+                exception,
+                "Queueing a gameplay event for session {SessionId} failed; the next snapshot supersedes it.",
+                session);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Reject(SessionId session, ProtocolErrorCode code, string detail)
+    {        if (!_sessions.TryGetFrames(session, out var frames))
         {
             // The session already closed; there is no peer left to tell.
             return;
@@ -535,7 +832,10 @@ public sealed class ServerTickHost :
 
             // The constructor already refused a definition without a factory, so this is the only path.
             var zone = _world.AdoptZone(definition.Factory!(content));
-            var plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
+
+            // One batch per zone: the plan attaches it to the zone's boundary, so the accumulator captures
+            // every phase of that zone's tick and nothing of another zone's.
+            var plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems, new TickEventAccumulator());
 
             plans.Add(plan);
             _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
