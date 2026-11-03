@@ -71,6 +71,13 @@ namespace CryBits.Server.Ticking;
 /// command rejections use. A fact whose subject the observer cannot resolve is skipped instead of encoded
 /// with a foreign alias, and one observer's failure never aborts the tick or starves the others.
 /// </para>
+/// <para>
+/// <b>Chat audiences.</b> The fan-out is per zone, so a <c>Global</c> line reaches only the observers of the
+/// zone that emitted it; cross-zone global chat is a W7-I gap. Private, party, and trade lines are addressed:
+/// the emitter delivers a private line to its addressee and the sender's echo, and a party or trade line to
+/// the sender's echo only, because their audience is not carried in the fact yet (W7-I/W7-K own supplying
+/// the party membership and trade participants). A cancelled send is a closing session, not a fan-out fault.
+/// </para>
 /// </remarks>
 public sealed class ServerTickHost :
     IServerTickHost,
@@ -511,7 +518,12 @@ public sealed class ServerTickHost :
             {
                 EmitBatch(entry, batch);
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                // A cancelled send belongs to a closing session, not to the fan-out: the observer is skipped
+                // and the remaining observers still receive theirs.
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 ReportEmissionFault(exception, actor.Id, plan.Zone.Id, tick);
             }
@@ -671,15 +683,30 @@ public sealed class ServerTickHost :
             return;
         }
 
+        if (send.IsCanceled)
+        {
+            // The transport already reported cancellation: a closing session, not a fan-out fault.
+            return;
+        }
+
         if (send.IsFaulted)
         {
+            // Reading Exception marks it observed; the tick must not let an unobserved task exception surface.
+            Exception exception = send.AsTask().Exception!;
+
+            if (IsCancellation(exception))
+            {
+                // A cancellation surfaced as a fault (a transport that completes with a faulted task carrying
+                // an OperationCanceledException) is the same closing session, not a fan-out fault.
+                return;
+            }
+
             // The failure is already known in this tick, so it is classified here exactly like a
             // synchronously throwing transport: counted, logged at error level, and folded into the result of
             // the fan-out that is running.
             Interlocked.Exchange(ref _fanOutFaultFlag, 1);
 
-            // Reading Exception marks it observed; the tick must not let an unobserved task exception surface.
-            ReportEmissionFault(send.AsTask().Exception!, entry.Session, entry.Zone, LastTick);
+            ReportEmissionFault(exception, entry.Session, entry.Zone, LastTick);
             return;
         }
 
@@ -720,12 +747,26 @@ public sealed class ServerTickHost :
         {
             // A cancelled send belongs to a closing session.
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
+        catch (Exception exception) when (exception is not OutOfMemoryException && !IsCancellation(exception))
         {
             Interlocked.Exchange(ref _fanOutFaultFlag, 1);
             ReportEmissionFault(exception, session, zone, LastTick);
         }
     }
+
+    /// <summary>Returns whether an emission failure is a cancellation rather than a fault.</summary>
+    /// <param name="exception">The failure to classify.</param>
+    /// <returns><see langword="true"/> when every cause is a cancellation.</returns>
+    /// <remarks>
+    /// An awaiting caller sees an <see cref="OperationCanceledException"/> directly, while reading a faulted
+    /// task's <see cref="Task.Exception"/> yields the aggregate. Both are a closing session, not a fan-out
+    /// fault, so the classification has to look through the aggregate.
+    /// </remarks>
+    private static bool IsCancellation(Exception exception) =>
+        exception is OperationCanceledException
+        || (exception is AggregateException aggregate
+            && aggregate.InnerExceptions.Count > 0
+            && aggregate.InnerExceptions.All(static inner => inner is OperationCanceledException));
 
     /// <summary>Counts and logs one failed emission.</summary>
     /// <param name="exception">The failure.</param>

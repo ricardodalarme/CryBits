@@ -170,6 +170,31 @@ public sealed class GameplayEventEmissionTests
     }
 
     [Fact]
+    public async Task AKeylessEmitterCannotAcceptAPrivateFactWithAnEmptyTarget()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        // A malformed private fact with no resolved addressee: an empty target must not match the empty
+        // character key and let the line through a keyless emitter.
+        var malformed = new ChatMessageFact(
+            npc,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            FixedString256.From("who?"),
+            new Tick(5));
+
+        Assert.False(malformed.HasTarget);
+
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+
+        Assert.False(await emitter.EmitAsync(malformed));
+        Assert.Empty(frames.Sent);
+        Assert.Equal(1, emitter.SkippedEventCount);
+    }
+
+    [Fact]
     public async Task EveryFactMapsOntoItsDeclaredGeneratedId()
     {
         var harness = new ReplicationHarness();

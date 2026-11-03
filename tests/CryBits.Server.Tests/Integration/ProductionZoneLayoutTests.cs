@@ -215,13 +215,50 @@ public sealed class ProductionZoneLayoutTests
 
         // The identity seed is a function of the zone and the world seed, so journal identities cannot
         // collide just because both zones started at the default seed.
-        ulong firstSeed = ProductionServerZoneLayout.TradeIdentitySeed(TestData.Zone, layout.WorldSeed);
-        ulong secondSeed = ProductionServerZoneLayout.TradeIdentitySeed(second, layout.WorldSeed);
+        ulong firstSeed = ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[0].Zone, layout.WorldSeed);
+        ulong secondSeed = ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[1].Zone, layout.WorldSeed);
 
         Assert.NotEqual(0UL, firstSeed);
         Assert.NotEqual(0UL, secondSeed);
         Assert.NotEqual(firstSeed, secondSeed);
-        Assert.NotEqual(firstSeed, ProductionServerZoneLayout.TradeIdentitySeed(TestData.Zone, 43));
+        Assert.NotEqual(
+            firstSeed,
+            ProductionServerZoneLayout.TradeIdentitySeed(layout.Zones[0].Zone, layout.WorldSeed + 1));
+
+        // The registries must actually mint those identities, not merely be constructed with the seeds: the
+        // first trade of each registry takes its zone's derived seed.
+        var tick = new Tick(1);
+        var firstParticipant = new EntityKey(Guid.Parse("7a000000-0000-4000-8000-000000000001"));
+        var firstCounterpart = new EntityKey(Guid.Parse("7a000000-0000-4000-8000-000000000002"));
+        var secondParticipant = new EntityKey(Guid.Parse("7a000000-0000-4000-8000-000000000003"));
+        var secondCounterpart = new EntityKey(Guid.Parse("7a000000-0000-4000-8000-000000000004"));
+
+        Assert.True(
+            layout.Trades[0].TryInvite(
+                tick,
+                firstParticipant,
+                new EntityHandle(1, 1),
+                firstCounterpart,
+                new EntityHandle(2, 1),
+                out var firstFailure),
+            firstFailure.ToString());
+
+        Assert.True(
+            layout.Trades[1].TryInvite(
+                tick,
+                secondParticipant,
+                new EntityHandle(1, 1),
+                secondCounterpart,
+                new EntityHandle(2, 1),
+                out var secondFailure),
+            secondFailure.ToString());
+
+        Assert.True(layout.Trades[0].TryGetSession(firstParticipant, out TradeSessionView firstTrade));
+        Assert.True(layout.Trades[1].TryGetSession(secondParticipant, out TradeSessionView secondTrade));
+
+        Assert.Equal(firstSeed, firstTrade.Id.Value);
+        Assert.Equal(secondSeed, secondTrade.Id.Value);
+        Assert.NotEqual(firstTrade.Id, secondTrade.Id);
 
         // Party membership is world-scoped: both zones' party systems drive the one shared registry.
         foreach (ServerZoneDefinition definition in layout.Zones)
@@ -306,16 +343,32 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(outsiderKey.IsEmpty == false);
     }
 
-    /// <summary>Every zone definition is validated at construction, not only the first.</summary>
+    /// <summary>Every zone declaration is validated at construction, not only the first.</summary>
     [Fact]
     public void Every_zone_definition_is_validated()
     {
+        var second = new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-cccccccccccc"));
+        var third = new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-dddddddddddd"));
+
+        // A later declaration that repeats an earlier zone fails construction: validation does not stop after
+        // the first, valid entry.
+        var duplicate = Assert.Throws<ArgumentException>(() => new ProductionServerZoneLayout(
+            [TestData.Zone, second, TestData.Zone],
+            new RecordingSnapshotSink()));
+
+        Assert.Contains("declared more than once", duplicate.Message, StringComparison.Ordinal);
+        Assert.Contains(TestData.Zone.ToString(), duplicate.Message, StringComparison.Ordinal);
+
+        // An empty identity in a later position is refused for the same reason, not only when it is first.
+        var empty = Assert.Throws<ArgumentException>(() => new ProductionServerZoneLayout(
+            [TestData.Zone, second, ZoneId.Empty],
+            new RecordingSnapshotSink()));
+
+        Assert.Contains("name a zone identity", empty.Message, StringComparison.Ordinal);
+
+        // The valid multi-zone case reports that every definition passed construction validation.
         var layout = new ProductionServerZoneLayout(
-            [
-                TestData.Zone,
-                new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-cccccccccccc")),
-                new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-dddddddddddd")),
-            ],
+            [TestData.Zone, second, third],
             new RecordingSnapshotSink());
 
         Assert.Equal(3, layout.Zones.Count);

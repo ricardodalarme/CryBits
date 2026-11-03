@@ -10,6 +10,7 @@ using CryBits.Protocol.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Ingress;
+using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
@@ -119,6 +120,74 @@ public sealed class EventFanOutTests
         Assert.Empty(ChatEvents(carolSession));
     }
 
+    /// <summary>A party or trade line reaches only the sender's echo until a real audience exists.</summary>
+    [Theory]
+    [InlineData(WireChatChannel.Party)]
+    [InlineData(WireChatChannel.Trade)]
+    public async Task Addressed_party_and_trade_lines_reach_only_the_sender_echo(WireChatChannel channel)
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
+
+        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        _ = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+        _ = harness.SpawnPlayer(12, 10, BystanderKey, "Carol");
+
+        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
+        JoinedSession carolSession = await harness.JoinAsync(key: BystanderKey);
+
+        // All three are adjacent, so every observer resolves the sender: only the audience rule can keep the
+        // line out of the two bystanders.
+        harness.Tick();
+
+        QueueChat(harness, aliceSession, alice, "addressed only", sequence: 1, channel: channel);
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.EventsConsumed);
+        Assert.False(result.FanOutFaulted);
+
+        // One frame for the sender's echo; the two bystanders are skipped.
+        Assert.Equal(1, harness.Metrics.EventsEmittedCount);
+        Assert.Equal(2, harness.Metrics.EventsSkippedCount);
+
+        var echo = Assert.Single(ChatEvents(aliceSession));
+        Assert.Equal("addressed only", echo.Message);
+        Assert.Equal(channel, echo.Channel);
+
+        Assert.Empty(ChatEvents(bobSession));
+        Assert.Empty(ChatEvents(carolSession));
+    }
+
+    /// <summary>A global line is fanned out only inside the zone that emitted it.</summary>
+    [Fact]
+    public async Task A_global_line_stays_inside_the_emitting_zone()
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()], withSecondZone: true);
+
+        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+
+        _ = ReplicationTestKit.NewPlayer(harness.SecondZone!, 10, 10, "Bob", FarKey);
+        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
+        bobSession.Actor.Observer.EnterZone(harness.SecondZoneId);
+
+        // The first tick creates both zones and registers each observer in its own zone.
+        harness.Tick();
+        Assert.Equal(2, harness.Host.ObserverCount);
+
+        QueueChat(harness, aliceSession, alice, "hello server", sequence: 1, channel: WireChatChannel.Global);
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.EventsConsumed);
+        Assert.False(result.FanOutFaulted);
+
+        // Cross-zone global chat is a W7-I gap: the contract wording is broader than the fan-out, which is
+        // per zone. The observer in the other zone must not receive the line.
+        var delivered = Assert.Single(ChatEvents(aliceSession));
+        Assert.Equal("hello server", delivered.Message);
+        Assert.Empty(ChatEvents(bobSession));
+    }
+
     /// <summary>Death, respawn, and command-rejection facts are not delivered by the fan-out.</summary>
     [Fact]
     public async Task Snapshot_sourced_and_rejection_facts_are_not_fanned_out()
@@ -210,6 +279,61 @@ public sealed class EventFanOutTests
 
         Assert.True(nextTick.FanOutFaulted);
         Assert.Equal(faultsBefore + 1, harness.Metrics.EventFanOutFaultCount);
+    }
+
+    /// <summary>A cancelled send is a closing session, not a fault, and starves nobody.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cancellation_is_not_a_fan_out_fault(bool cancelSynchronously)
+    {
+        using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
+        _ = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        EntityHandle healthy = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+
+        JoinedSession cancelled = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        JoinedSession other = await harness.JoinAsync(key: FarKey);
+
+        harness.Tick();
+
+        var pending = cancelSynchronously ? null : new TaskCompletionSource();
+
+        // The first observer's control lane cancels; the second observer must still receive the fact.
+        cancelled.Transport.SendBehavior = channel =>
+        {
+            if (channel != ChannelKind.Control)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            if (cancelSynchronously)
+            {
+                throw new OperationCanceledException("The session is closing.");
+            }
+
+            return new ValueTask(pending!.Task);
+        };
+
+        QueueChat(harness, other, healthy, "still here", sequence: 1);
+        TickResult emitTick = harness.Tick();
+
+        Assert.False(emitTick.FanOutFaulted);
+        Assert.Equal(0, harness.Metrics.EventFanOutFaultCount);
+
+        var delivered = Assert.Single(ChatEvents(other));
+        Assert.Equal("still here", delivered.Message);
+
+        if (pending is not null)
+        {
+            // A deferred cancellation that surfaces after the tick must not be reported as a fault either.
+            pending.SetException(new OperationCanceledException("The session is closing."));
+        }
+
+        TickResult observedTick = harness.Tick();
+
+        Assert.False(observedTick.FanOutFaulted);
+        Assert.False(observedTick.IsFaulted);
+        Assert.Equal(0, harness.Metrics.EventFanOutFaultCount);
     }
 
     /// <summary>A fact the per-type capacity refuses is counted, not silently lost.</summary>
@@ -330,12 +454,13 @@ public sealed class EventFanOutTests
         JoinedSession session,
         EntityHandle sender,
         string text,
-        uint sequence)
+        uint sequence,
+        WireChatChannel channel = WireChatChannel.Local)
     {
         WireEntityId alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
             MessageIds.Chat,
-            new Chat(alias.Value, sequence, WireChatChannel.Local, text, string.Empty),
+            new Chat(alias.Value, sequence, channel, text, string.Empty),
             sequence);
 
         Assert.True(harness.QueueCommand(session, frame, sequence));
