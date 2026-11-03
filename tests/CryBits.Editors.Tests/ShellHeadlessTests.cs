@@ -54,7 +54,11 @@ public sealed class ShellHeadlessTests
 
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
         AvaloniaTestHost.Pump();
-        Assert.IsType<PlaceholderModuleView>(FindModuleHost(window)!.Presenter?.Child);
+        Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
+
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "tilesets");
+        AvaloniaTestHost.Pump();
+        Assert.IsType<TilesetModuleView>(FindModuleHost(window)!.Presenter?.Child);
 
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "validation");
         AvaloniaTestHost.Pump();

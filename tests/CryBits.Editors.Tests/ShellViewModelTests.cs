@@ -21,13 +21,35 @@ public sealed class ShellViewModelTests
         Assert.Equal(
             ["maps", "definitions", "tilesets", "hud", "theme", "localization", "validation", "publish"],
             shell.Modules.Select(static module => module.Id));
-        Assert.Equal(5, shell.Modules.Count(static module => module.IsDeferred));
+        Assert.Equal(3, shell.Modules.Count(static module => module.IsDeferred));
         Assert.All(
             shell.Modules.Where(static module => module.IsDeferred),
             module => Assert.Contains("later package", module.PlaceholderLabel, StringComparison.OrdinalIgnoreCase));
         Assert.False(shell.Modules.Single(static module => module.Id == "maps").IsDeferred);
+        Assert.False(shell.Modules.Single(static module => module.Id == "definitions").IsDeferred);
+        Assert.False(shell.Modules.Single(static module => module.Id == "tilesets").IsDeferred);
         Assert.False(shell.Modules.Single(static module => module.Id == "validation").IsDeferred);
         Assert.False(shell.Modules.Single(static module => module.Id == "publish").IsDeferred);
+    }
+
+    [Fact]
+    public async Task PublishAssetUploadFailure_ShowsPerAssetStatusAndKeepsTheDraft()
+    {
+        var gateway = new FakeContentServiceGateway
+        {
+            BaseSnapshot = EditorTestData.DefinitionBase(),
+            TreatAssetsAsStored = false,
+        };
+        using var shell = CreateShell(gateway, out _, out var dialogs);
+
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        shell.ApplyEdit(EditorTestData.LocalizationEdit());
+        await shell.PublishAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains("MissingPayload", shell.AssetUploadSummary, StringComparison.Ordinal);
+        Assert.Contains(dialogs.Errors, error => string.Equals(error.Title, "Asset upload failed", StringComparison.Ordinal));
+        Assert.True(shell.IsDirty);
+        Assert.Equal(0, gateway.PublishCalls);
     }
 
     [Fact]

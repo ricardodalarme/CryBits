@@ -42,6 +42,29 @@ internal static class EditorTestData
     /// <summary>The identity of the fixture tileset texture.</summary>
     public static readonly AssetId TextureId = new(Guid.Parse("66666666-0000-0000-0000-000000000008"));
 
+    /// <summary>The identity of the fixture icon and NPC sprite.</summary>
+    public static readonly AssetId IconId = new(Guid.Parse("66666666-0000-0000-0000-000000000009"));
+
+    /// <summary>The identity of the fixture class.</summary>
+    public static readonly ContentId<ClassDefinition> ClassId =
+        new(Guid.Parse("11111111-0000-0000-0000-000000000001"));
+
+    /// <summary>The identity of the fixture item.</summary>
+    public static readonly ContentId<ItemDefinition> ItemId =
+        new(Guid.Parse("22222222-0000-0000-0000-000000000002"));
+
+    /// <summary>The identity of the fixture NPC.</summary>
+    public static readonly ContentId<NpcDefinition> NpcId =
+        new(Guid.Parse("33333333-0000-0000-0000-000000000003"));
+
+    /// <summary>The identity of the fixture shop.</summary>
+    public static readonly ContentId<ShopDefinition> ShopId =
+        new(Guid.Parse("44444444-0000-0000-0000-000000000004"));
+
+    /// <summary>The identity of the fixture tileset.</summary>
+    public static readonly ContentId<TilesetDefinition> TilesetId =
+        new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
+
     /// <summary>A localization key for the fixture map name.</summary>
     public static readonly LocalizationKey MapNameKey = new("map.test.name");
 
@@ -86,6 +109,110 @@ internal static class EditorTestData
             ContentSchemaVersion.Current,
             DefinitionSet.Empty,
             new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]),
+            assets,
+            GameRules.Default,
+            localization);
+    }
+
+    /// <summary>A revision-bearing snapshot with one class, item, NPC, shop, tileset, and map.</summary>
+    public static ContentSnapshot DefinitionBase()
+    {
+        var map = MapBase();
+        var classDefinition = new ClassDefinition
+        {
+            Id = ClassId,
+            Name = new LocalizationKey("class.test.name"),
+            Sprite = TextureId,
+            AllowedGenders = Gender.Unisex,
+            BaseStats = new StatBlock(1, 2, 3, 4, 5),
+            BaseVitals = new Vitals(10, 5, 10, 5),
+            StartMap = MapId,
+            StartPosition = new TilePosition(1, 1),
+            StartDirection = Direction.Down,
+        };
+        var item = new ItemDefinition
+        {
+            Id = ItemId,
+            Name = new LocalizationKey("item.test.name"),
+            Icon = IconId,
+            Kind = ItemKind.Consumable,
+            Stackable = true,
+            MaxStack = 10,
+            Price = 5,
+            Modifiers = [new AttributeModifier(AttributeKind.Strength, 1)],
+            PotionEffects = [new PotionEffect(VitalKind.Hp, 5, 0)],
+        };
+        var npc = new NpcDefinition
+        {
+            Id = NpcId,
+            Name = new LocalizationKey("npc.test.name"),
+            Sprite = IconId,
+            Behavior = NpcBehavior.Idle,
+            Stats = new StatBlock(1, 1, 1, 1, 1),
+            Vitals = new Vitals(5, 0, 5, 0),
+            AggroRangeTiles = 2,
+            MovementSpeed = 1,
+            Dialogue = new LocalizationKey("npc.test.dialogue"),
+            Shop = ShopId,
+            RespawnSeconds = 10,
+            Drops = [new LootEntry(ItemId, 500, 1, 1)],
+        };
+        var shop = new ShopDefinition
+        {
+            Id = ShopId,
+            Name = new LocalizationKey("shop.test.name"),
+            Items = [new ShopItem(ItemId, 5, 2)],
+        };
+        var tileset = new TilesetDefinition
+        {
+            Id = TilesetId,
+            Name = new LocalizationKey("tileset.test.name"),
+            Texture = TextureId,
+            TileWidth = 32,
+            TileHeight = 32,
+            Tiles = [new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None)],
+        };
+        var assets = new AssetCatalog(
+        [
+            .. map.Assets.Items,
+            new AssetDescriptor(
+                IconId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("icon"),
+                32,
+                32,
+                0,
+                0,
+                0),
+        ]);
+
+        var definitions = new DefinitionSet(
+            new DefinitionCatalog<ClassDefinition>([classDefinition]),
+            new DefinitionCatalog<ItemDefinition>([item]),
+            new DefinitionCatalog<NpcDefinition>([npc]),
+            new DefinitionCatalog<ShopDefinition>([shop]),
+            new DefinitionCatalog<TilesetDefinition>([tileset]));
+
+        var localization = new LocalizationSet(
+            ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+                "en",
+                new LocalizationCatalog(
+                    "en",
+                    ImmutableDictionary<LocalizationKey, string>.Empty
+                        .Add(MapNameKey, "Test Map")
+                        .Add(new LocalizationKey("class.test.name"), "Warrior")
+                        .Add(new LocalizationKey("item.test.name"), "Potion")
+                        .Add(new LocalizationKey("npc.test.name"), "Rat")
+                        .Add(new LocalizationKey("shop.test.name"), "Shop")
+                        .Add(new LocalizationKey("tileset.test.name"), "Tiles")
+                        .Add(new LocalizationKey("npc.test.dialogue"), "Squeak"))),
+            "en");
+
+        return new ContentSnapshot(
+            BaseRevision,
+            ContentSchemaVersion.Current,
+            definitions,
+            map.Maps,
             assets,
             GameRules.Default,
             localization);
@@ -176,6 +303,9 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
     /// <summary>The number of publish calls the gateway received.</summary>
     public int PublishCalls { get; private set; }
 
+    /// <summary>The number of asset payloads that had been uploaded when the publish call arrived.</summary>
+    public int UploadsAtPublishCall { get; private set; }
+
     /// <summary>Throws from the next promote.</summary>
     public bool FailPromote { get; set; }
 
@@ -184,6 +314,24 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
 
     /// <summary>Throws from the next open.</summary>
     public bool FailOpen { get; set; }
+
+    /// <summary>Whether every asset query reports the payload as stored.</summary>
+    public bool TreatAssetsAsStored { get; set; } = true;
+
+    /// <summary>Content hashes that are explicitly absent from the service.</summary>
+    public HashSet<CryBits.Core.Hashing.ContentHash> MissingAssets { get; } = [];
+
+    /// <summary>The payloads streamed to the service, in upload order.</summary>
+    public List<(CryBits.Core.Hashing.ContentHash Hash, byte[] Bytes)> UploadedAssets { get; } = [];
+
+    /// <summary>The number of asset queries the gateway received.</summary>
+    public int AssetQueryCalls { get; private set; }
+
+    /// <summary>Throws from the next asset upload.</summary>
+    public bool FailAssetUpload { get; set; }
+
+    /// <summary>Throws from the next asset query.</summary>
+    public bool FailAssetQuery { get; set; }
 
     /// <inheritdoc />
     public Task<ContentSnapshot> OpenBaseAsync(ContentRevision revision, CancellationToken ct = default) =>
@@ -201,6 +349,7 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
         CancellationToken ct = default)
     {
         PublishCalls++;
+        UploadsAtPublishCall = UploadedAssets.Count;
         PublishEntered.TrySetResult();
         LastEdits = edits;
         LastAssetHashes = assetHashes;
@@ -241,6 +390,36 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
             false);
         Published.Add(record);
         return new EditorPublishReceipt(record, ServiceDiagnostics);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> HasAssetAsync(CryBits.Core.Hashing.ContentHash hash, CancellationToken ct = default)
+    {
+        AssetQueryCalls++;
+        if (FailAssetQuery)
+        {
+            return Task.FromException<bool>(
+                new EditorContentServiceException("unavailable", "The asset query failed."));
+        }
+
+        return Task.FromResult(TreatAssetsAsStored && !MissingAssets.Contains(hash));
+    }
+
+    /// <inheritdoc />
+    public async Task UploadAssetAsync(
+        CryBits.Core.Hashing.ContentHash hash,
+        Stream content,
+        CancellationToken ct = default)
+    {
+        if (FailAssetUpload)
+        {
+            throw new EditorContentServiceException("unavailable", "The asset upload failed.");
+        }
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct).ConfigureAwait(false);
+        UploadedAssets.Add((hash, buffer.ToArray()));
+        MissingAssets.Remove(hash);
     }
 
     /// <inheritdoc />
@@ -408,6 +587,15 @@ internal sealed class FakeContentServiceTransport : IContentServiceTransport
     /// <summary>The last edits saved.</summary>
     public IReadOnlyList<WorkspaceEdit> LastEdits { get; private set; } = [];
 
+    /// <summary>The payloads streamed through the transport.</summary>
+    public List<(CryBits.Core.Hashing.ContentHash Hash, byte[] Bytes)> UploadedAssets { get; } = [];
+
+    /// <summary>Whether an asset query reports the payload as stored.</summary>
+    public bool AssetsStored { get; set; }
+
+    /// <summary>Whether an asset upload throws.</summary>
+    public bool FailAssetUpload { get; set; }
+
     /// <inheritdoc />
     public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
         int limit,
@@ -447,6 +635,27 @@ internal sealed class FakeContentServiceTransport : IContentServiceTransport
         Guid workspaceId,
         CancellationToken ct = default) =>
         Task.FromResult(ValidationReports.Count > 0 ? ValidationReports.Dequeue() : Diagnostics);
+
+    /// <inheritdoc />
+    public Task<bool> HasAssetAsync(CryBits.Core.Hashing.ContentHash hash, CancellationToken ct = default) =>
+        Task.FromResult(AssetsStored);
+
+    /// <inheritdoc />
+    public async Task UploadAssetAsync(
+        CryBits.Core.Hashing.ContentHash hash,
+        Stream content,
+        CancellationToken ct = default)
+    {
+        if (FailAssetUpload)
+        {
+            throw new EditorTransportException("unavailable", "The asset upload failed.");
+        }
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct).ConfigureAwait(false);
+        UploadedAssets.Add((hash, buffer.ToArray()));
+        AssetsStored = true;
+    }
 
     /// <inheritdoc />
     public async Task<EditorRevisionRecord> PublishAsync(
