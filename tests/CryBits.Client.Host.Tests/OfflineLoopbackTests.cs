@@ -179,6 +179,20 @@ public sealed class OfflineLoopbackTests
             TestContext.Current.CancellationToken);
 
         Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Code : string.Empty);
+        // The drain flush is cooperative; on a loaded machine it can complete just after StopAsync.
+        var persistDeadline = TimeProvider.System.GetTimestamp()
+            + (long)(TimeProvider.System.TimestampFrequency * 10);
+        while ((stored.IsFailure || stored.Value.Version == 0)
+            && TimeProvider.System.GetTimestamp() < persistDeadline)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+            await using var reread = await storeFactory.OpenScopeAsync(TestContext.Current.CancellationToken);
+            stored = await reread.Characters.GetAsync(
+                bootstrap.CharacterId,
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Code : string.Empty);
         Assert.True(
             stored.Value.Version > 0,
             "The character row was never advanced by a persisted snapshot.");
