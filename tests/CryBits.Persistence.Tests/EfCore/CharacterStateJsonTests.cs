@@ -140,7 +140,7 @@ public sealed class CharacterStateJsonTests
 
         await using var context = database.CreateContext();
         var stored = await context.Database
-            .SqlQueryRaw<string>("SELECT \"StateJson\" AS Value FROM \"characters\"")
+            .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
             .SingleAsync();
 
         Assert.Contains("\"schemaVersion\":1", stored, StringComparison.Ordinal);

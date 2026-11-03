@@ -73,7 +73,7 @@ public sealed class PostgresProviderTests
         var columnType = await context.Database
             .SqlQueryRaw<string>(
                 """
-                SELECT data_type AS Value
+                SELECT data_type AS "Value"
                 FROM information_schema.columns
                 WHERE table_name = 'characters' AND column_name = 'StateJson'
                 """)
@@ -156,7 +156,9 @@ public sealed class PostgresProviderTests
         var duplicate = await store.Outbox.EnqueueAsync(message);
         Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
 
-        var retryAt = TestData.Updated.AddMinutes(1);
+        // The system clock is authoritative for dequeue eligibility; a fixed 2026-01-01 timestamp
+        // would already be due on any later run and make this assertion time-bombed.
+        var retryAt = DateTimeOffset.UtcNow.AddMinutes(1);
         Assert.True((await store.Outbox.MarkFailedAsync(
             message.Id,
             TestData.Updated,
