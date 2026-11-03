@@ -134,6 +134,12 @@ public sealed class ClientCompositionOptionsValidator : IValidateOptions<ClientC
             failures.Add("Client:Connection:Port must be between 1 and 65535.");
         }
 
+        if (connection.ZoneId == Guid.Empty)
+        {
+            failures.Add(
+                "Client:Connection:ZoneId is required until protocol v1 announces the zone before ZoneReady.");
+        }
+
         if (!connection.HasTrustDecision)
         {
             failures.Add(

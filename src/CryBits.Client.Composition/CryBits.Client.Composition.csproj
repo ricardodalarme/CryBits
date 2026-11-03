@@ -22,6 +22,7 @@
     <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
     <ProjectReference Include="../CryBits.Net/CryBits.Net.csproj" />
     <ProjectReference Include="../CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
     <ProjectReference Include="../CryBits.Client.UI/CryBits.Client.UI.csproj" />
     <ProjectReference Include="../CryBits.UI/CryBits.UI.csproj" />
     <ProjectReference Include="../CryBits.Presentation/CryBits.Presentation.csproj" />

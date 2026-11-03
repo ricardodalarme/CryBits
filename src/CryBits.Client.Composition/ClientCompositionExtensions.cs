@@ -165,7 +165,9 @@ public static class ClientCompositionExtensions
             provider.GetRequiredService<IContentSnapshotLoader>(),
             provider.GetRequiredService<ClientRuntime>(),
             provider.GetRequiredService<ClientUiLocalPlayer>(),
-            provider.GetRequiredService<ClientCompositionOptions>()));
+            provider.GetRequiredService<ClientCompositionOptions>(),
+            cache: provider.GetRequiredService<ContentCache>(),
+            activeContent: provider.GetRequiredService<ActiveContent>()));
 
         services.RemoveAll<IClientSessionCommands>();
         services.AddSingleton<IClientSessionCommands>(provider => provider.GetRequiredService<LiveClientSession>());

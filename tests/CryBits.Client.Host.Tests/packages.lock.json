@@ -425,13 +425,16 @@
           "CryBits.Protocol": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "CryBits.Rendering.MonoGame": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )",
           "CryBits.UI": "[1.0.0, )"
         }
       },
       "crybits.client.host": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Client.Composition": "[1.0.0, )"
+          "CryBits.Client.Composition": "[1.0.0, )",
+          "CryBits.Client.Runtime": "[1.0.0, )",
+          "CryBits.Client.UI": "[1.0.0, )"
         }
       },
       "crybits.client.runtime": {
@@ -539,8 +542,11 @@
         "dependencies": {
           "CryBits.Client.Composition": "[1.0.0, )",
           "CryBits.Client.Host": "[1.0.0, )",
+          "CryBits.Content": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
+          "CryBits.Persistence": "[1.0.0, )",
           "CryBits.Protocol": "[1.0.0, )",
+          "CryBits.Server": "[1.0.0, )",
           "CryBits.Server.Composition": "[1.0.0, )",
           "CryBits.Simulation": "[1.0.0, )",
           "CryBits.Simulation.Contracts": "[1.0.0, )"

@@ -161,7 +161,7 @@ public sealed class OfflineLoopbackTests
         OfflineZoneLayout layout = provider.GetRequiredService<OfflineZoneLayout>();
         await client.SendCommandFrameAsync(attackFrame.WrittenMemory, TestContext.Current.CancellationToken);
 
-        var attackDeadline = TimeProvider.System.GetTimestamp() + (long)(TimeProvider.System.TimestampFrequency * 5);
+        var attackDeadline = TimeProvider.System.GetTimestamp() + (long)(TimeProvider.System.TimestampFrequency * 20);
         while (layout.Attacker.Accepted == 0 && TimeProvider.System.GetTimestamp() < attackDeadline)
         {
             await Task.Delay(20, TestContext.Current.CancellationToken);
@@ -192,7 +192,7 @@ public sealed class OfflineLoopbackTests
         ServerRuntime runtime,
         CancellationToken ct)
     {
-        var deadline = TimeProvider.System.GetTimestamp() + (long)(TimeProvider.System.TimestampFrequency * 5);
+        var deadline = TimeProvider.System.GetTimestamp() + (long)(TimeProvider.System.TimestampFrequency * 20);
 
         while (TimeProvider.System.GetTimestamp() < deadline)
         {

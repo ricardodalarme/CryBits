@@ -28,6 +28,8 @@ public sealed class ContentFileStore : IDisposable
     private readonly string _root;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Task _pending = Task.CompletedTask;
+    private Exception? _firstFailure;
+    private long _writeOrdinal;
     private bool _disposed;
 
     /// <summary>Creates a store rooted at a directory.</summary>
@@ -50,7 +52,7 @@ public sealed class ContentFileStore : IDisposable
     public long Hits { get; private set; }
 
     /// <summary>Returns whether the store was flushed after its last write.</summary>
-    public bool IsFlushed => _pending.IsCompleted;
+    public bool IsFlushed => _pending.IsCompleted && _firstFailure is null;
 
     /// <summary>Returns the absolute path of one blob.</summary>
     /// <param name="revision">The revision the blob belongs to.</param>
@@ -157,6 +159,78 @@ public sealed class ContentFileStore : IDisposable
         return false;
     }
 
+    /// <summary>Reads the first verified blob of one revision.</summary>
+    /// <param name="revision">The revision to inspect.</param>
+    /// <param name="hash">The blob identity that was read.</param>
+    /// <param name="payload">The verified bytes, or empty on a miss.</param>
+    /// <returns><see langword="true"/> when a verified blob was read.</returns>
+    /// <remarks>
+    /// A bundle store holds one blob per revision. This lookup lets the loader reuse a previously
+    /// downloaded bundle before it opens a network transfer, and reports the content address so the cache
+    /// can promote the same bytes.
+    /// </remarks>
+    public bool TryReadRevision(
+        ContentRevision revision,
+        out ContentHash hash,
+        out ReadOnlyMemory<byte> payload)
+    {
+        hash = ContentHash.Empty;
+        payload = ReadOnlyMemory<byte>.Empty;
+
+        if (revision.IsEmpty)
+        {
+            return false;
+        }
+
+        var directory = Path.Combine(
+            _root,
+            ContentCachePaths.Root,
+            revision.Value.ToString("N"));
+
+        if (!Directory.Exists(directory))
+        {
+            return false;
+        }
+
+        string[] files;
+        try
+        {
+            files = Directory.GetFiles(directory, "*" + BlobExtension);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+
+        Array.Sort(files, StringComparer.Ordinal);
+
+        foreach (string file in files)
+        {
+            byte[] bytes;
+            try
+            {
+                bytes = File.ReadAllBytes(file);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+
+            ContentHash computed = ContentHash.From(bytes);
+            if (computed == ContentHash.Empty)
+            {
+                continue;
+            }
+
+            Hits++;
+            hash = computed;
+            payload = bytes;
+            return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Writes a blob atomically.</summary>
     /// <param name="revision">The revision the blob belongs to; must not be empty.</param>
     /// <param name="hash">The blob identity; the payload is verified before it is written.</param>
@@ -191,7 +265,11 @@ public sealed class ContentFileStore : IDisposable
         var path = PathFor(revision, hash);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        // A process-local ordinal is unique and deterministic; unlike a random GUID it does not consume a
+        // banned source in target code and is enough because writes are serialized by the gate.
+        var temporary = string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{path}.{Environment.ProcessId}.{Interlocked.Increment(ref _writeOrdinal)}.tmp");
 
         var task = WriteCoreAsync(temporary, path, payload, ct);
         _pending = task;
@@ -201,8 +279,19 @@ public sealed class ContentFileStore : IDisposable
     /// <summary>Waits for every write issued so far to complete.</summary>
     /// <param name="ct">Cancels the wait.</param>
     /// <returns>A task that completes when the store is flushed.</returns>
-    /// <remarks>A failed write is surfaced here, so a shutdown that could not persist content reports it.</remarks>
-    public Task FlushAsync(CancellationToken ct = default) => _pending.WaitAsync(ct);
+    /// <remarks>
+    /// A failure from any earlier write is surfaced here even when a later write succeeded: a shutdown that
+    /// lost a blob must report the loss, not the last write's outcome.
+    /// </remarks>
+    public async Task FlushAsync(CancellationToken ct = default)
+    {
+        await _pending.WaitAsync(ct).ConfigureAwait(false);
+
+        if (_firstFailure is not null)
+        {
+            throw new IOException("A content file-store write failed earlier in the session.", _firstFailure);
+        }
+    }
 
     /// <inheritdoc />
     public void Dispose()
@@ -240,8 +329,9 @@ public sealed class ContentFileStore : IDisposable
             File.Move(temporary, destination, overwrite: true);
             Writes++;
         }
-        catch
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            _firstFailure ??= exception;
             TryDelete(temporary);
             throw;
         }

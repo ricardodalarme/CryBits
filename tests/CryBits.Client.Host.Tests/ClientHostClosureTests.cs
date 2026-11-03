@@ -26,6 +26,10 @@ public sealed class ClientHostClosureTests
 
         Assert.DoesNotContain(referenced, name => ServerLayers.Contains(name, StringComparer.Ordinal));
         Assert.DoesNotContain(referenced, name => name.StartsWith("CryBits.Legacy", StringComparison.Ordinal));
+
+        // The composition root reads the immutable simulation contracts for placement and handles, but
+        // never the simulation implementation.
+        Assert.Contains("CryBits.Simulation.Contracts", referenced);
     }
 
     [Fact]
@@ -37,6 +41,8 @@ public sealed class ClientHostClosureTests
             .ToArray();
 
         Assert.DoesNotContain(referenced, name => ServerLayers.Contains(name, StringComparer.Ordinal));
+        Assert.Contains("CryBits.Client.Runtime", referenced);
+        Assert.Contains("CryBits.Client.UI", referenced);
     }
 
     [Fact]
@@ -47,7 +53,9 @@ public sealed class ClientHostClosureTests
             .Select(assembly => assembly.Name ?? string.Empty)
             .ToArray();
 
+        Assert.Contains("CryBits.Server", referenced);
         Assert.Contains("CryBits.Server.Composition", referenced);
+        Assert.Contains("CryBits.Persistence", referenced);
         Assert.Contains("CryBits.Simulation", referenced);
         Assert.Contains("CryBits.Client.Composition", referenced);
     }

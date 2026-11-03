@@ -55,10 +55,6 @@ static void ApplyCommandLine(IConfigurationManager configuration, string[] args)
                 overrides[$"{ClientCompositionOptions.SectionName}:Shell:ShowWindow"] = "false";
                 break;
 
-            case "--offline":
-                overrides[$"{ClientCompositionOptions.SectionName}:Offline"] = "true";
-                break;
-
             default:
                 break;
         }

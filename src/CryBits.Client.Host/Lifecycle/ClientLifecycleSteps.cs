@@ -238,6 +238,7 @@ public sealed class DefaultClientShutdownSteps : IReadOnlyList<IClientShutdownSt
     /// <param name="audio">The audio host.</param>
     /// <param name="ticker">The frame ticker.</param>
     /// <param name="shell">The shell.</param>
+    /// <param name="options">The composition options, including the drain frame count.</param>
     /// <param name="logger">The logger.</param>
     public DefaultClientShutdownSteps(
         ClientInputController input,
@@ -247,9 +248,11 @@ public sealed class DefaultClientShutdownSteps : IReadOnlyList<IClientShutdownSt
         AudioHost audio,
         IGameFrameTicker ticker,
         IClientShell shell,
+        ClientCompositionOptions options,
         ILogger<DefaultClientShutdownSteps> logger)
     {
         ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(viewport);
@@ -272,7 +275,12 @@ public sealed class DefaultClientShutdownSteps : IReadOnlyList<IClientShutdownSt
                 _ =>
                 {
                     ticker.Stop();
-                    session.Pump();
+
+                    for (var frame = 0; frame < options.Host.ShutdownDrainFrames; frame++)
+                    {
+                        session.Pump();
+                    }
+
                     return Task.CompletedTask;
                 }),
             new Step(
@@ -280,7 +288,7 @@ public sealed class DefaultClientShutdownSteps : IReadOnlyList<IClientShutdownSt
                 async ct => await store.FlushAsync(ct).ConfigureAwait(false)),
             new Step(
                 "close-transport",
-                async _ => await session.DisconnectAsync(CancellationToken.None).ConfigureAwait(false)),
+                async ct => await session.DisconnectAsync(ct).ConfigureAwait(false)),
             new Step(
                 "destroy-viewport",
                 _ =>

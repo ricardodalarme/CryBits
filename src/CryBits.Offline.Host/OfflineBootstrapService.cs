@@ -188,7 +188,8 @@ public sealed class OfflineBootstrapService : IHostedService
             zoneId.Value,
             snapshot.Revision,
             spawn.Record.NameDisplay,
-            spawn.State.Level).ConfigureAwait(false);
+            spawn.State.Level,
+            spawn.Key).ConfigureAwait(false);
 
         _logger.LogInformation(
             "Offline session is active in zone {Zone} as {Character} at {Tile}.",

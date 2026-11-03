@@ -124,6 +124,26 @@ public sealed class ClientCompositionTests
     }
 
     [Fact]
+    public void Online_validation_requires_a_zone_id_until_the_protocol_derives_it()
+    {
+        ClientCompositionOptions options = HostTestKit.OnlineOptions() with
+        {
+            Connection = new ClientConnectionOptions
+            {
+                Host = "127.0.0.1",
+                Port = 7777,
+                ServerCertificateFingerprint = new string('a', 64),
+                ZoneId = Guid.Empty,
+            },
+        };
+
+        var result = new ClientCompositionOptionsValidator().Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(result.Failures!, failure => failure.Contains("ZoneId", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Offline_validation_ignores_network_requirements()
     {
         string cache = Path.Combine(Path.GetTempPath(), "crybits-offline-validation", Guid.NewGuid().ToString("N"));

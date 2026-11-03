@@ -1,24 +1,33 @@
 using System.Buffers;
+using CryBits.Client.Composition.Assets;
 using CryBits.Client.Composition.Connection;
 using CryBits.Client.Composition.Content;
 using CryBits.Client.Runtime;
 using CryBits.Client.Runtime.Connection;
+using CryBits.Client.Runtime.Content;
 using CryBits.Client.Runtime.Events;
+using CryBits.Client.Runtime.Input;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Client.UI.Adapters;
 using CryBits.Client.UI.Ports;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
+using CryBits.Presentation.Views;
+using CryBits.Protocol.Framing;
 using CryBits.Protocol.Handshake;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
 using CryBits.Simulation.Contracts;
+using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using WireCharacterSummary = CryBits.Protocol.Messages.CharacterSummary;
 using UiCharacterSummary = CryBits.Client.UI.Ports.CharacterSummary;
+using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
 
 namespace CryBits.Client.Composition.Session;
 
@@ -57,6 +66,8 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
 {
     private readonly IClientConnectionFactory _connections;
     private readonly IContentSnapshotLoader _content;
+    private readonly ContentCache _cache;
+    private readonly ActiveContent _activeContent;
     private readonly ClientRuntime _runtime;
     private readonly ClientSession _session;
     private readonly ClientUiLocalPlayer _localPlayer;
@@ -65,16 +76,18 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     private readonly Queue<ClientInboundFrame> _inbound = new();
     private readonly List<UiCharacterSummary> _characters = [];
     private readonly SemaphoreSlim _receiveGate = new(1, 1);
-    private readonly CancellationTokenSource _lifetime = new();
+    private readonly FrameSequence _commandSequences = new(initialSequence: 1);
 
+    private CancellationTokenSource? _lifetime;
     private IClientConnection? _connection;
     private ClientHandshake? _handshake;
     private Task? _receiveLoop;
     private Guid _zone;
-    private uint _commandSequence;
+    private ClientInboundFrame? _pendingSnapshot;
     private long _snapshotCount;
     private long _decodeFailures;
     private long _eventCount;
+    private long _coalescedSnapshots;
 
     /// <summary>Creates the session.</summary>
     /// <param name="connections">The connection factory.</param>
@@ -83,6 +96,8 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     /// <param name="localPlayer">The local player hand-off object.</param>
     /// <param name="options">The composition options.</param>
     /// <param name="clock">A monotonic millisecond clock, or <see langword="null"/> for the default.</param>
+    /// <param name="cache">The in-memory content cache to stage and activate, or <see langword="null"/> for one.</param>
+    /// <param name="activeContent">The active content catalog the UI reads, or <see langword="null"/> for one.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public LiveClientSession(
         IClientConnectionFactory connections,
@@ -90,13 +105,17 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         ClientRuntime runtime,
         ClientUiLocalPlayer localPlayer,
         ClientCompositionOptions options,
-        Func<long>? clock = null)
+        Func<long>? clock = null,
+        ContentCache? cache = null,
+        ActiveContent? activeContent = null)
     {
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _localPlayer = localPlayer ?? throw new ArgumentNullException(nameof(localPlayer));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _cache = cache ?? new ContentCache();
+        _activeContent = activeContent ?? new ActiveContent();
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         _clock = clock ?? (() => stopwatch.ElapsedMilliseconds);
@@ -127,6 +146,12 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     /// <summary>The number of control events published.</summary>
     public long EventCount => _eventCount;
 
+    /// <summary>The number of older snapshots replaced by a newer one before a pump.</summary>
+    public long CoalescedSnapshots => _coalescedSnapshots;
+
+    /// <summary>Returns whether a newer snapshot is waiting for the next pump.</summary>
+    public bool HasPendingSnapshot => _pendingSnapshot is not null;
+
     /// <summary>Returns whether the session is live.</summary>
     public bool IsActive => _session.IsActive;
 
@@ -141,6 +166,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             return;
         }
 
+        CancellationToken lifetime = EnsureLifetime().Token;
         _session.Fire(ClientSessionEvent.Connect, _clock());
 
         try
@@ -158,7 +184,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         _handshake = new ClientHandshake(
             new ClientHandshakeOptions(
                 new ProtocolVersion(1, 0),
-                ContentHash.FromUtf8("crybits-w8-h-client"),
+                ProtocolSchema.Hash,
                 _options.Connection.ClientVersion,
                 _options.Content.Revision.Length > 0 && Guid.TryParse(_options.Content.Revision, out Guid revision)
                     ? revision
@@ -200,6 +226,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             return;
         }
 
+        _ = EnsureLifetime();
         _session.Fire(ClientSessionEvent.Connect, _clock());
 
         try
@@ -222,13 +249,15 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     /// <param name="revision">The active content revision.</param>
     /// <param name="playerName">The character display name.</param>
     /// <param name="level">The character level.</param>
+    /// <param name="localPlayerKey">The durable player identity the replica uses for local lookup.</param>
     /// <returns>A task that completes when the session is active.</returns>
     /// <exception cref="InvalidOperationException">The session is not in character select.</exception>
     public Task CompleteOfflineEntryAsync(
         Guid zone,
         ContentRevision revision,
         string playerName,
-        int level)
+        int level,
+        EntityKey localPlayerKey = default)
     {
         if (_session.State != ClientSessionState.CharacterSelect)
         {
@@ -241,6 +270,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         _runtime.Synchronizer.SetZone(new ZoneId(zone));
         _localPlayer.Name = playerName;
         _localPlayer.Level = level;
+        _localPlayer.Key = localPlayerKey;
 
         _session.Fire(ClientSessionEvent.CharacterChosen, _clock());
         _session.Fire(ClientSessionEvent.ContentLoaded, _clock());
@@ -270,18 +300,26 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             return ClientCommandResult.Fail(exception.Message);
         }
 
-        if (_session.State != ClientSessionState.Handshaking || _handshake is null)
+        // ConnectAsync completes the transport handshake and moves the machine to Authenticating; login is
+        // the next step, so both the transitional state and a completed handshake are valid here.
+        if (_session.State != ClientSessionState.Authenticating || _handshake is null)
         {
-            return ClientCommandResult.Fail("The server handshake did not complete.");
+            return ClientCommandResult.Fail(
+                "The server handshake did not complete: the session is in state " + _session.State + ".");
         }
 
         try
         {
             using var deadline = CreateDeadline(cancellationToken);
-            await SendAsync(
-                MessageIds.Authenticate,
-                new Authenticate(username, password, NewNonce()),
-                deadline.Token).ConfigureAwait(false);
+            var authenticate = new Authenticate(username, password, NewNonce());
+
+            HandshakeStep submitted = _handshake.SubmitAuthenticate(
+                authenticate,
+                _clock(),
+                _clock() + _options.Connection.ProtocolHandshakeTimeoutMilliseconds);
+            EnsureAccepted(submitted, "the credentials were refused locally");
+
+            await SendAsync(MessageIds.Authenticate, authenticate, deadline.Token).ConfigureAwait(false);
 
             AuthResult result = await ReadAsync<AuthResult>(MessageIds.AuthResult, deadline.Token)
                 .ConfigureAwait(false);
@@ -386,13 +424,35 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             EnsureAccepted(accepted, "the content manifest was refused");
 
             ContentRevision revision = new(manifest.ContentRevision);
+
+            // Stage before the download so the cache pins the revision while its blobs arrive; a
+            // budget-pressure store must not evict the set the switch is about to activate (ADR-042).
+            _cache.Stage(revision);
+
             ContentSnapshotLoadResult loaded = await _content.LoadAsync(revision, cancellationToken)
                 .ConfigureAwait(false);
             if (!loaded.Success || loaded.Snapshot is null)
             {
+                _cache.DiscardStaged();
                 return ClientCommandResult.Fail(
                     "The announced content revision could not be loaded: " + loaded.Error);
             }
+
+            if (!_cache.TryRead(revision, loaded.BundleHash, out _))
+            {
+                _cache.DiscardStaged();
+                return ClientCommandResult.Fail(
+                    "The content cache does not hold the verified bundle the server announced.");
+            }
+
+            ContentCacheResult activation = _cache.ActivateStaged();
+            if (!activation.Success)
+            {
+                return ClientCommandResult.Fail(
+                    "The content revision could not be activated: " + activation.Status);
+            }
+
+            _activeContent.Activate(loaded.Snapshot);
 
             var zone = _options.Connection.ZoneId;
 
@@ -451,19 +511,37 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             return ClientCommandResult.Fail("A message is required.");
         }
 
-        var sequence = unchecked(++_commandSequence);
-        var payload = new ArrayBufferWriter<byte>(64);
-        if (!MessageRegistry.TryWrite(
-            MessageIds.Chat,
-            new Chat(0, sequence, WireChatChannel.Local, message, string.Empty),
-            payload))
+        if (_localPlayer.Key.IsEmpty)
         {
-            return ClientCommandResult.Fail("The chat message could not be encoded.");
+            return ClientCommandResult.Fail("The session has no placed local player yet.");
+        }
+
+        if (!_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
+        {
+            return ClientCommandResult.Fail("The local player is not in the replica yet.");
+        }
+
+        // One sequence authority for every command: the payload sequence and the frame sequence come from
+        // the same allocator, so the server can never see two different numbers for one request.
+        uint sequence = _commandSequences.Next(MessageChannel.Commands);
+        var actor = new EntityHandle(0, 0);
+        var encoder = new ClientCommandEncoder(actor, local.WireId);
+        var chat = new ChatCommand(
+            actor,
+            sequence,
+            CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+            FixedString256.From(message),
+            default);
+
+        var payload = new ArrayBufferWriter<byte>(64);
+        if (!encoder.TryEncode(chat, payload, out CommandEncodeError error))
+        {
+            return ClientCommandResult.Fail("The chat message could not be encoded: " + error.Detail);
         }
 
         try
         {
-            await _connection.SendCommandAsync(MessageIds.Chat, payload.WrittenMemory, cancellationToken)
+            await _connection.SendFramedAsync(ChannelKind.Commands, payload.WrittenMemory, cancellationToken)
                 .ConfigureAwait(false);
             return ClientCommandResult.Ok();
         }
@@ -505,11 +583,25 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             _session.Fire(ClientSessionEvent.Disconnect, _clock());
         }
 
-        await _lifetime.CancelAsync().ConfigureAwait(false);
+        await StopReceiveLoopAsync().ConfigureAwait(false);
 
         if (_connection is not null)
         {
-            await _connection.CloseAsync(TransportCloseReason.Normal).ConfigureAwait(false);
+            IClientConnection connection = _connection;
+            _connection = null;
+            try
+            {
+                await connection.CloseAsync(TransportCloseReason.Normal).AsTask().WaitAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // A bounded close is allowed to give up; the transport is already being torn down.
+            }
+            finally
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+            }
         }
 
         if (_session.State == ClientSessionState.Draining)
@@ -547,6 +639,19 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     {
         var applied = 0;
 
+        ClientInboundFrame? snapshot;
+        lock (_inbound)
+        {
+            snapshot = _pendingSnapshot;
+            _pendingSnapshot = null;
+        }
+
+        if (snapshot is { } pending)
+        {
+            ApplySnapshot(pending.Payload);
+            applied++;
+        }
+
         while (true)
         {
             ClientInboundFrame frame;
@@ -561,13 +666,6 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             }
 
             applied++;
-
-            if (frame.TransportChannel == ChannelKind.Snapshots)
-            {
-                ApplySnapshot(frame.Payload);
-                continue;
-            }
-
             ApplyControl(frame);
         }
 
@@ -583,24 +681,18 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         _characters.Clear();
         ContentRevision = ContentRevision.Empty;
         _zone = Guid.Empty;
+        _localPlayer.Key = default;
+        lock (_inbound)
+        {
+            _inbound.Clear();
+            _pendingSnapshot = null;
+        }
     }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await _lifetime.CancelAsync().ConfigureAwait(false);
-
-        if (_receiveLoop is not null)
-        {
-            try
-            {
-                await _receiveLoop.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // The loop ends by cancellation; it is not an error.
-            }
-        }
+        await StopReceiveLoopAsync().ConfigureAwait(false);
 
         if (_connection is not null)
         {
@@ -609,7 +701,6 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         }
 
         _receiveGate.Dispose();
-        _lifetime.Dispose();
     }
 
     private void StartReceiveLoop()
@@ -619,57 +710,76 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             return;
         }
 
-        _receiveLoop = Task.Run(ReceiveLoopAsync);
+        CancellationToken token = EnsureLifetime().Token;
+        _receiveLoop = Task.Run(() => ReceiveLoopAsync(token));
     }
 
-    private async Task ReceiveLoopAsync()
+    private async Task ReceiveLoopAsync(CancellationToken token)
     {
-        var token = _lifetime.Token;
-
-        while (!token.IsCancellationRequested && _connection is not null)
+        try
         {
-            ClientReceiveResult received;
-            try
+            while (!token.IsCancellationRequested && _connection is not null)
             {
-                received = await _connection.ReceiveAsync(token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception)
-            {
-                return;
-            }
-
-            if (!received.Success)
-            {
-                // The transport closed. The host observes the session state on its next pump and can offer
-                // a reconnect; the loop never throws across a thread boundary.
-                _session.Fire(ClientSessionEvent.ConnectionLost, _clock());
-                return;
-            }
-
-            await _receiveGate.WaitAsync(token).ConfigureAwait(false);
-            try
-            {
-                lock (_inbound)
+                ClientReceiveResult received;
+                try
                 {
-                    // A slow UI frame must not grow the queue without bound. Snapshots are state, so only
-                    // the newest one matters; dropping older control facts is visible in DecodeFailures.
-                    if (_inbound.Count >= 256)
-                    {
-                        _decodeFailures++;
-                        continue;
-                    }
+                    received = await _connection.ReceiveAsync(token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    return;
+                }
 
-                    _inbound.Enqueue(received.Frame);
+                if (!received.Success)
+                {
+                    // The transport closed. The host observes the session state on its next pump and can
+                    // offer a reconnect; the loop never throws across a thread boundary.
+                    _session.Fire(ClientSessionEvent.ConnectionLost, _clock());
+                    return;
+                }
+
+                await _receiveGate.WaitAsync(token).ConfigureAwait(false);
+                try
+                {
+                    lock (_inbound)
+                    {
+                        if (received.Frame.TransportChannel == ChannelKind.Snapshots)
+                        {
+                            // Snapshots are state: the newest one supersedes every older one, so a slow
+                            // frame coalesces instead of dropping the newest snapshot.
+                            if (_pendingSnapshot is not null)
+                            {
+                                _coalescedSnapshots++;
+                            }
+
+                            _pendingSnapshot = received.Frame;
+                            continue;
+                        }
+
+                        // A slow UI frame must not grow control traffic without bound. Control facts are
+                        // ordered and normally small, so the oldest is dropped rather than the newest.
+                        if (_inbound.Count >= 256)
+                        {
+                            _inbound.Dequeue();
+                            _decodeFailures++;
+                        }
+
+                        _inbound.Enqueue(received.Frame);
+                    }
+                }
+                finally
+                {
+                    _receiveGate.Release();
                 }
             }
-            finally
-            {
-                _receiveGate.Release();
-            }
+        }
+        finally
+        {
+            _receiveLoop = null;
         }
     }
 
@@ -678,6 +788,16 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         if (!_session.CanApplySnapshots)
         {
             return;
+        }
+
+        if (_handshake is { State: ClientHandshakeState.AwaitingZoneReady })
+        {
+            HandshakeStep completed = _handshake.AcceptZoneData(_clock());
+            if (completed.Action == HandshakeAction.Reject)
+            {
+                _decodeFailures++;
+                return;
+            }
         }
 
         SnapshotReadResult decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(payload));
@@ -713,7 +833,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     {
         try
         {
-            await _connection!.SendControlAsync(MessageIds.KeyframeRequest, payload, _lifetime.Token)
+            await _connection!.SendControlAsync(MessageIds.KeyframeRequest, payload, EnsureLifetime().Token)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -740,15 +860,122 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
 
                 break;
 
+            case MessageIds.KeyframeResponse:
+            {
+                KeyframeResponseReadResult keyframe =
+                    KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(frame.Payload));
+
+                if (keyframe.Success && keyframe.Response.Payload.Length > 0)
+                {
+                    ApplySnapshot(keyframe.Response.Payload);
+                }
+                else
+                {
+                    _decodeFailures++;
+                }
+
+                break;
+            }
+
             case MessageIds.ChatMessage:
                 if (TryRead<ChatMessage>(frame, out ChatMessage chat))
                 {
                     _runtime.Publish(
                         ClientEvent.Chat(
                             chat.Tick,
-                            EntityKey.Empty,
-                            (ChatChannel)(byte)chat.Channel,
+                            KeyFor(chat.Sender),
+                            (ClientChatChannel)(byte)chat.Channel,
                             chat.Message));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.DamageDealt:
+                if (TryRead<DamageDealt>(frame, out DamageDealt damage))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Damage(
+                            damage.Tick,
+                            KeyFor(damage.Attacker),
+                            KeyFor(damage.Victim),
+                            damage.Amount,
+                            damage.Critical));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.EntityDied:
+                if (TryRead<EntityDied>(frame, out EntityDied died))
+                {
+                    _runtime.Publish(
+                        ClientEvent.EntityDied(
+                            died.Tick,
+                            KeyFor(died.Entity),
+                            died.Killer is { } killer ? KeyFor(killer) : EntityKey.Empty));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.LevelUp:
+                if (TryRead<LevelUp>(frame, out LevelUp level))
+                {
+                    _runtime.Publish(ClientEvent.LevelUp(level.Tick, KeyFor(level.Entity), level.NewLevel));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.PartyChanged:
+                if (TryRead<PartyChanged>(frame, out PartyChanged party))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Party(
+                            party.Tick,
+                            KeyFor(party.Entity),
+                            (PartyChangeKind)(byte)party.Kind));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.TradeCommitted:
+                if (TryRead<TradeCommitted>(frame, out TradeCommitted trade))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Trade(trade.Tick, KeyFor(trade.A), KeyFor(trade.B)));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.ShopPurchase:
+                if (TryRead<ShopPurchase>(frame, out ShopPurchase purchase))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Shop(
+                            purchase.Tick,
+                            KeyFor(purchase.Entity),
+                            new ContentId<ItemDefinition>(purchase.Item),
+                            purchase.Amount,
+                            purchase.TotalPrice));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.ShopSale:
+                if (TryRead<ShopSale>(frame, out ShopSale sale))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Shop(
+                            sale.Tick,
+                            KeyFor(sale.Entity),
+                            new ContentId<ItemDefinition>(sale.Item),
+                            sale.Amount,
+                            sale.TotalPrice));
                     _eventCount++;
                 }
 
@@ -761,7 +988,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
                         ClientEvent.Chat(
                             0,
                             EntityKey.Empty,
-                            ChatChannel.System,
+                            ClientChatChannel.System,
                             "The server reported protocol error " + error.Code + "."));
                     _eventCount++;
                 }
@@ -769,12 +996,17 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
                 break;
 
             default:
-                // Server facts the UI does not render yet (damage, level-up, party, trade) are decoded by the
-                // W7-F event pipeline on the server and arrive as snapshots or future events. Ignoring an
-                // unknown fact is safer than failing the frame.
+                // Facts the UI does not model yet (item used/equipped/dropped, experience award,
+                // respawn) are ignored rather than failing the frame. The four social channels the shell
+                // renders (damage, level-up, party, trade, shop) are mapped above.
                 break;
         }
     }
+
+    private EntityKey KeyFor(uint wireAlias) =>
+        _runtime.Synchronizer.World.TryGet(new WireEntityId(wireAlias), out ReplicaEntity? entity)
+            ? entity.Key
+            : EntityKey.Empty;
 
     private bool TryRead<T>(ClientInboundFrame frame, out T message)
         where T : struct
@@ -840,9 +1072,43 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         }
     }
 
+    private CancellationTokenSource EnsureLifetime()
+    {
+        // Every connection attempt owns a fresh lifetime. Cancelling the previous attempt must never
+        // poison a later login or reconnect.
+        return _lifetime ??= new CancellationTokenSource();
+    }
+
+    private async Task StopReceiveLoopAsync()
+    {
+        CancellationTokenSource? lifetime = _lifetime;
+        _lifetime = null;
+
+        if (lifetime is not null)
+        {
+            await lifetime.CancelAsync().ConfigureAwait(false);
+        }
+
+        if (_receiveLoop is not null)
+        {
+            try
+            {
+                await _receiveLoop.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // The loop ends by cancellation.
+            }
+
+            _receiveLoop = null;
+        }
+
+        lifetime?.Dispose();
+    }
+
     private CancellationTokenSource CreateDeadline(CancellationToken ct)
     {
-        var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+        var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, EnsureLifetime().Token);
         deadline.CancelAfter(TimeSpan.FromMilliseconds(_options.Connection.ProtocolHandshakeTimeoutMilliseconds));
         return deadline;
     }

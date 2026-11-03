@@ -111,6 +111,44 @@ public sealed class ContentRevisionSwitchTests
     }
 
     [Fact]
+    public void A_staged_revision_is_pinned_against_budget_pressure()
+    {
+        var cache = new ContentCache(new ContentCacheOptions { ByteBudget = 100 });
+        byte[] a = System.Linq.Enumerable.Repeat((byte)1, 40).ToArray();
+        byte[] b = System.Linq.Enumerable.Repeat((byte)2, 40).ToArray();
+        byte[] c = System.Linq.Enumerable.Repeat((byte)3, 40).ToArray();
+
+        cache.Stage(First);
+        Assert.True(cache.Store(First, ContentHash.From(a), a).Success);
+        Assert.True(cache.ActivateStaged().Success);
+
+        cache.Stage(Second);
+        Assert.True(cache.Store(Second, ContentHash.From(b), b).Success);
+
+        ContentCacheResult rejected = cache.Store(Second, ContentHash.From(c), c);
+
+        Assert.False(rejected.Success);
+        Assert.Equal(ContentCacheStatus.BudgetExceeded, rejected.Status);
+        Assert.True(cache.TryRead(Second, ContentHash.From(b), out _));
+        Assert.False(cache.TryRead(Second, ContentHash.From(c), out _));
+    }
+
+    [Fact]
+    public async Task The_file_store_reuses_a_previously_downloaded_bundle()
+    {
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        byte[] bundle = "bundle-bytes"u8.ToArray();
+        ContentHash hash = ContentHash.From(bundle);
+
+        await store.WriteAsync(First, hash, bundle, TestContext.Current.CancellationToken);
+
+        Assert.True(store.TryReadRevision(First, out ContentHash readHash, out ReadOnlyMemory<byte> payload));
+        Assert.Equal(hash, readHash);
+        Assert.Equal(bundle, payload.ToArray());
+    }
+
+    [Fact]
     public async Task A_payload_that_does_not_hash_to_its_identity_is_rejected()
     {
         var fetcher = new FakeFetcher();

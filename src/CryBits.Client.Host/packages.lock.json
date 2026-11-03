@@ -181,6 +181,7 @@
           "CryBits.Protocol": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "CryBits.Rendering.MonoGame": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )",
           "CryBits.UI": "[1.0.0, )"
         }
       },

@@ -10,5 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
+    <ProjectReference Include="../CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
+    <ProjectReference Include="../CryBits.Client.UI/CryBits.Client.UI.csproj" />
   </ItemGroup>
 </Project>

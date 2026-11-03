@@ -245,12 +245,13 @@ public sealed class ContentCache
             return new ContentCacheResult(ContentCacheStatus.Oversize, revision, hash, 0, 0);
         }
 
-        // The active revision is pinned, so the most that can ever be freed is everything else. Check
-        // that before evicting anything, so a store that cannot succeed leaves the cache untouched.
+        // The active and the staged revisions are pinned, so the most that can ever be freed is
+        // everything else. Check that before evicting anything, so a store that cannot succeed leaves
+        // the cache untouched and a staged download cannot evict its own earlier blobs.
         long evictable = 0;
         foreach (Blob resident in _blobs.Values)
         {
-            if (resident.Revision != ActiveRevision)
+            if (!IsPinned(resident.Revision))
             {
                 evictable += resident.Data.Length;
             }
@@ -320,7 +321,9 @@ public sealed class ContentCache
     /// <exception cref="ArgumentException"><paramref name="revision"/> is empty.</exception>
     /// <remarks>
     /// Staging does not touch the active revision. The host fetches the changed blobs by hash into the
-    /// staged revision, then calls <see cref="ActivateStaged"/> between frames.
+    /// staged revision, then calls <see cref="ActivateStaged"/> between frames. A staged revision is
+    /// pinned exactly like the active one, so a budget-pressure store can never evict a blob the switch
+    /// is about to activate.
     /// </remarks>
     public void Stage(ContentRevision revision)
     {
@@ -387,7 +390,7 @@ public sealed class ContentCache
 
     /// <summary>Evicts the least recently used unpinned blob.</summary>
     /// <param name="evicted">The evicted blob.</param>
-    /// <returns><see langword="false"/> when every resident blob is pinned by the active revision.</returns>
+    /// <returns><see langword="false"/> when every resident blob is pinned by the active or staged revision.</returns>
     /// <remarks>
     /// The comparison is total: the access stamp is unique per touch, and the insertion order breaks a tie
     /// if a stamp is ever reused. Eviction is therefore deterministic for a given operation sequence, not
@@ -398,7 +401,7 @@ public sealed class ContentCache
         Blob? candidate = null;
         foreach (Blob blob in _blobs.Values)
         {
-            if (blob.Revision == ActiveRevision)
+            if (IsPinned(blob.Revision))
             {
                 continue;
             }
@@ -419,6 +422,10 @@ public sealed class ContentCache
         evicted = candidate;
         return true;
     }
+
+    private bool IsPinned(ContentRevision revision) =>
+        revision == ActiveRevision
+        || (!StagedRevision.IsEmpty && revision == StagedRevision);
 
     private sealed class Blob(
         ContentRevision revision,

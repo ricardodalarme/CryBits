@@ -132,6 +132,13 @@ public sealed class ClientHostRuntime : IHostedService, IAsyncDisposable
             return;
         }
 
+        var failures = new List<ClientShutdownFailure>();
+
+        // The budget starts before the loop join, so a wedged frame cannot push the whole shutdown past the
+        // configured deadline.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_options.Host.ShutdownTimeoutSeconds));
+
         // A stop before a completed start still releases whatever started; the step list is safe to run
         // because every step tolerates an object that was never started.
         await _lifetime.CancelAsync().ConfigureAwait(false);
@@ -140,18 +147,16 @@ public sealed class ClientHostRuntime : IHostedService, IAsyncDisposable
         {
             try
             {
-                await _loop.ConfigureAwait(false);
+                await _loop.WaitAsync(timeout.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // The loop ends by cancellation.
+                failures.Add(
+                    new ClientShutdownFailure(
+                        "frame-loop",
+                        new TimeoutException("The client frame loop did not stop within the shutdown budget.")));
             }
         }
-
-        var failures = new List<ClientShutdownFailure>();
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(_options.Host.ShutdownTimeoutSeconds));
 
         foreach (IClientShutdownStep step in _shutdown)
         {

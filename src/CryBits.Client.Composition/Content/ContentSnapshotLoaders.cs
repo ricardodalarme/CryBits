@@ -111,29 +111,44 @@ public sealed class ContentServiceSnapshotLoader : IContentSnapshotLoader, IDisp
         }
 
         byte[] bundle;
-        try
+        ContentHash bundleHash;
+
+        // The file store is the persistent cache: a bundle downloaded by an earlier process is a verified
+        // hit and must not be fetched again.
+        if (_store.TryReadRevision(revision, out ContentHash storedHash, out ReadOnlyMemory<byte> stored)
+            && stored.Length > 0)
         {
-            using var stream = new MemoryStream();
-            await _client.DownloadBundleAsync(revision, stream, ct).ConfigureAwait(false);
-            bundle = stream.ToArray();
+            bundle = stored.ToArray();
+            bundleHash = storedHash;
         }
-        catch (OperationCanceledException)
+        else
         {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return ContentSnapshotLoadResult.Fail(revision, exception.Message);
+            try
+            {
+                using var stream = new MemoryStream();
+                await _client.DownloadBundleAsync(revision, stream, ct).ConfigureAwait(false);
+                bundle = stream.ToArray();
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                return ContentSnapshotLoadResult.Fail(revision, exception.Message);
+            }
+
+            if (bundle.Length == 0)
+            {
+                return ContentSnapshotLoadResult.Fail(revision, "The content service returned an empty bundle.");
+            }
+
+            bundleHash = ContentHash.From(bundle);
         }
 
-        if (bundle.Length == 0)
-        {
-            return ContentSnapshotLoadResult.Fail(revision, "The content service returned an empty bundle.");
-        }
-
-        ContentHash bundleHash = ContentHash.From(bundle);
-        ContentSnapshotReadResult decoded =
-            ContentBundleSnapshotReader.Read(bundle, _schemaHash, revision);
+        ContentSnapshotReadResult decoded = await Task.Run(
+            () => ContentBundleSnapshotReader.Read(bundle, _schemaHash, revision),
+            ct).ConfigureAwait(false);
 
         if (!decoded.Success || decoded.Snapshot is null)
         {
@@ -149,17 +164,20 @@ public sealed class ContentServiceSnapshotLoader : IContentSnapshotLoader, IDisp
                 "The content cache rejected the bundle: " + cached.Status);
         }
 
-        try
+        if (!_store.TryRead(revision, bundleHash, out _))
         {
-            await _store.WriteAsync(revision, bundleHash, bundle, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            return ContentSnapshotLoadResult.Fail(revision, exception.Message);
+            try
+            {
+                await _store.WriteAsync(revision, bundleHash, bundle, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                return ContentSnapshotLoadResult.Fail(revision, exception.Message);
+            }
         }
 
         return ContentSnapshotLoadResult.Ok(decoded.Snapshot, bundleHash);
@@ -200,7 +218,14 @@ public sealed class LocalContentSnapshotLoader : IContentSnapshotLoader
         ContentRevision revision,
         CancellationToken ct = default)
     {
-        if (_path is null || !File.Exists(_path))
+        if (_path is not null && !File.Exists(_path))
+        {
+            return ContentSnapshotLoadResult.Fail(
+                revision,
+                "The configured local content bundle does not exist: " + _path);
+        }
+
+        if (_path is null)
         {
             if (_allowEmpty)
             {
@@ -248,8 +273,9 @@ public sealed class LocalContentSnapshotLoader : IContentSnapshotLoader
                 "A local bundle needs Client:Content:SchemaHash.");
         }
 
-        ContentSnapshotReadResult decoded =
-            ContentBundleSnapshotReader.Read(bundle, schemaHash, revision);
+        ContentSnapshotReadResult decoded = await Task.Run(
+            () => ContentBundleSnapshotReader.Read(bundle, schemaHash, revision),
+            ct).ConfigureAwait(false);
 
         return decoded.Success && decoded.Snapshot is not null
             ? ContentSnapshotLoadResult.Ok(decoded.Snapshot, bundleHash)

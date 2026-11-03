@@ -5,6 +5,7 @@ using CryBits.Client.Composition.Content;
 using CryBits.Client.Composition.Session;
 using CryBits.Client.Composition.Ticker;
 using CryBits.Client.Runtime;
+using CryBits.Client.Runtime.Content;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Client.UI.Adapters;
 using CryBits.Content.Assets;
@@ -87,6 +88,24 @@ internal static class HostTestKit
             runtime,
             new ClientUiLocalPlayer(),
             options);
+    }
+
+    internal static LiveClientSession Session(
+        ClientCompositionOptions options,
+        IClientConnectionFactory factory,
+        IContentSnapshotLoader? loader = null,
+        ContentCache? cache = null,
+        CryBits.Client.Composition.Assets.ActiveContent? activeContent = null)
+    {
+        var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
+        return new LiveClientSession(
+            factory,
+            loader ?? new EmptyContentLoader(),
+            runtime,
+            new ClientUiLocalPlayer(),
+            options,
+            cache: cache,
+            activeContent: activeContent);
     }
 
     internal static AudioHost SilentAudio(ClientCompositionOptions options) =>

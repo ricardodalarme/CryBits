@@ -103,9 +103,15 @@ public readonly record struct ContentRevisionSwitchResult(
 /// therefore reuses the assets that succeeded instead of downloading them again.
 /// </para>
 /// <para>
-/// The previous revision is never evicted by an activation: <see cref="ContentCache"/> pins only the active
-/// revision, but a rollback or an in-flight request for the previous one can still read its blobs until a
-/// later budget eviction reclaims them.
+/// The previous revision is never evicted by an activation: the cache pins the active and staged revisions,
+/// and a rollback or an in-flight request for the previous one can still read its blobs until a later
+/// budget eviction reclaims them.
+/// </para>
+/// <para>
+/// <b>W8-H scope.</b> This type is the asset-level switch primitive. Protocol v1's <c>ContentManifest</c>
+/// carries a revision and a manifest hash but no asset list, so the online host activates a downloaded
+/// bundle at character entry instead of diffing assets mid-session. Wiring this service to a real manifest
+/// source is a protocol/content-service change; nothing above this type branches on which path is used.
 /// </para>
 /// </remarks>
 public sealed class ContentRevisionService
@@ -200,20 +206,45 @@ public sealed class ContentRevisionService
                 {
                     // The blob is already in memory under the previous revision. Copy it into the staged
                     // segment so activation has a complete set without a second network round trip.
-                    CopyResident(previous, manifest.Revision, hash);
+                    if (!CopyResident(previous, manifest.Revision, hash))
+                    {
+                        _cache.DiscardStaged();
+                        return Fail(
+                            ContentRevisionSwitchStatus.CacheRejected,
+                            previous,
+                            manifest.Revision,
+                            fetched,
+                            reused,
+                            hash,
+                            "The content cache could not copy a resident asset.");
+                    }
+
                     reused++;
                     continue;
                 }
 
                 if (TryLoadFromStore(manifest.Revision, hash, out ReadOnlyMemory<byte> stored))
                 {
-                    StoreInCache(manifest.Revision, hash, stored);
+                    if (!StoreInCache(manifest.Revision, hash, stored))
+                    {
+                        _cache.DiscardStaged();
+                        return Fail(
+                            ContentRevisionSwitchStatus.CacheRejected,
+                            previous,
+                            manifest.Revision,
+                            fetched,
+                            reused,
+                            hash,
+                            "The content cache rejected a verified store hit.");
+                    }
+
                     reused++;
                     continue;
                 }
 
                 if (_fetcher is null)
                 {
+                    _cache.DiscardStaged();
                     return Fail(
                         ContentRevisionSwitchStatus.FetchFailed,
                         previous,
@@ -299,6 +330,21 @@ public sealed class ContentRevisionService
                 fetched++;
             }
 
+            // Activation must never promote a partial set. A staged pin prevents eviction, but a caller
+            // could still stage a revision and activate it without storing every manifest asset.
+            if (!IsFullyResident(manifest))
+            {
+                _cache.DiscardStaged();
+                return Fail(
+                    ContentRevisionSwitchStatus.CacheRejected,
+                    previous,
+                    manifest.Revision,
+                    fetched,
+                    reused,
+                    ContentHash.Empty,
+                    "The staged revision is not fully resident and cannot be activated.");
+            }
+
             ContentCacheResult activation = _cache.ActivateStaged();
             if (!activation.Success)
             {
@@ -359,24 +405,25 @@ public sealed class ContentRevisionService
         return _store.TryReadAnyRevision(hash, out payload);
     }
 
-    private void StoreInCache(ContentRevision revision, ContentHash hash, ReadOnlyMemory<byte> payload)
+    private bool StoreInCache(ContentRevision revision, ContentHash hash, ReadOnlyMemory<byte> payload)
     {
         ContentCacheResult result = _cache.Store(revision, hash, payload.Span);
-        if (!result.Success)
-        {
-            throw new InvalidOperationException(
-                "The content cache rejected a verified asset: " + result.Status);
-        }
+        return result.Success;
     }
 
-    private void CopyResident(ContentRevision from, ContentRevision to, ContentHash hash)
+    private bool CopyResident(ContentRevision from, ContentRevision to, ContentHash hash)
     {
-        if (from == to || !_cache.TryRead(from, hash, out ReadOnlyMemory<byte> payload))
+        if (from == to)
         {
-            return;
+            return true;
         }
 
-        StoreInCache(to, hash, payload);
+        if (!_cache.TryRead(from, hash, out ReadOnlyMemory<byte> payload))
+        {
+            return false;
+        }
+
+        return StoreInCache(to, hash, payload);
     }
 
     private static ContentRevisionSwitchResult Fail(

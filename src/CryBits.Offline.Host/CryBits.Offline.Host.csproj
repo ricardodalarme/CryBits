@@ -11,6 +11,9 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <ProjectReference Include="../CryBits.Client.Host/CryBits.Client.Host.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
+    <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
     <ProjectReference Include="../CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
     <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
     <ProjectReference Include="../CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />

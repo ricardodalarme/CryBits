@@ -1,0 +1,125 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using CryBits.Client.Composition.Connection;
+using CryBits.Net.Abstractions;
+using CryBits.Protocol.Framing;
+using CryBits.Protocol.Messages;
+
+namespace CryBits.Client.Host.Tests;
+
+/// <summary>A deterministic in-memory client connection with a scripted inbound sequence.</summary>
+internal sealed class FakeClientConnection : IClientConnection
+{
+    private readonly Channel<ClientInboundFrame> _inbound = Channel.CreateUnbounded<ClientInboundFrame>(
+        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+
+    public ConcurrentQueue<SentFrame> Sends { get; } = new();
+
+    public bool IsConnected { get; private set; } = true;
+
+    public Guid TransportSessionId { get; } = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
+    public void Enqueue<T>(ushort messageId, MessageChannel channel, T message)
+        where T : struct
+    {
+        var payload = new System.Buffers.ArrayBufferWriter<byte>(64);
+        Assert.True(MessageRegistry.TryWrite(messageId, message, payload));
+        EnqueueRaw(ChannelKind.Control, messageId, channel, payload.WrittenSpan.ToArray());
+    }
+
+    public void EnqueueRaw(
+        ChannelKind transportChannel,
+        ushort messageId,
+        MessageChannel channel,
+        ReadOnlySpan<byte> payload)
+        => Assert.True(
+            _inbound.Writer.TryWrite(
+                new ClientInboundFrame(transportChannel, messageId, channel, 0, payload.ToArray())));
+
+    public async ValueTask<ClientReceiveResult> ReceiveAsync(CancellationToken ct)
+    {
+        try
+        {
+            ClientInboundFrame frame = await _inbound.Reader.ReadAsync(ct).ConfigureAwait(false);
+            return ClientReceiveResult.Ok(frame);
+        }
+        catch (ChannelClosedException)
+        {
+            return ClientReceiveResult.Fail("closed");
+        }
+    }
+
+    public ValueTask SendControlAsync(ushort messageId, ReadOnlyMemory<byte> payload, CancellationToken ct)
+    {
+        Sends.Enqueue(new SentFrame(MessageChannel.Control, messageId, 0, payload.ToArray()));
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask SendCommandAsync(ushort messageId, ReadOnlyMemory<byte> payload, CancellationToken ct)
+    {
+        Sends.Enqueue(new SentFrame(MessageChannel.Commands, messageId, 0, payload.ToArray()));
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask SendBulkAsync(ushort messageId, ReadOnlyMemory<byte> payload, CancellationToken ct)
+    {
+        Sends.Enqueue(new SentFrame(MessageChannel.Bulk, messageId, 0, payload.ToArray()));
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask SendFramedAsync(
+        ChannelKind channel,
+        ReadOnlyMemory<byte> framedPayload,
+        CancellationToken ct)
+    {
+        FrameReadResult frame = FrameCodec.Read(
+            new System.Buffers.ReadOnlySequence<byte>(framedPayload));
+        Assert.True(frame.Success);
+        Sends.Enqueue(
+            new SentFrame(
+                (MessageChannel)(byte)channel,
+                frame.Header.MessageId,
+                frame.Header.Sequence,
+                System.Buffers.BuffersExtensions.ToArray(frame.Payload)));
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask CloseAsync(TransportCloseReason reason)
+    {
+        IsConnected = false;
+        _inbound.Writer.TryComplete();
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        IsConnected = false;
+        _inbound.Writer.TryComplete();
+        return ValueTask.CompletedTask;
+    }
+
+    public readonly record struct SentFrame(
+        MessageChannel Channel,
+        ushort MessageId,
+        uint Sequence,
+        byte[] Payload);
+}
+
+/// <summary>Hands tests a fresh scripted connection per attempt.</summary>
+internal sealed class ScriptedConnectionFactory : IClientConnectionFactory
+{
+    private readonly Queue<FakeClientConnection> _connections = new();
+
+    public FakeClientConnection Enqueue()
+    {
+        var connection = new FakeClientConnection();
+        _connections.Enqueue(connection);
+        return connection;
+    }
+
+    public ValueTask<IClientConnection> ConnectAsync(CancellationToken ct) =>
+        ValueTask.FromResult<IClientConnection>(
+            _connections.Count > 0
+                ? _connections.Dequeue()
+                : throw new InvalidOperationException("No scripted connection remains."));
+}
