@@ -1,0 +1,125 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.TilesetModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ts="using:CryBits.Editors.Modules.Tilesets"
+    x:DataType="ts:TilesetEditorViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Tilesets and assets" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="280,300,*" ColumnSpacing="12">
+            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
+                <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <TextBlock Text="Tilesets" FontWeight="SemiBold" />
+                    <ListBox
+                        Grid.Row="1"
+                        ItemsSource="{Binding Tilesets}"
+                        SelectedItem="{Binding SelectedTileset, Mode=TwoWay}"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="ts:TilesetListEntry">
+                                <TextBlock Text="{Binding Label}" FontFamily="monospace" FontSize="12" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Text="Tile width / height" FontSize="11" />
+                    <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <TextBox Text="{Binding TileWidth, Mode=TwoWay}" />
+                        <TextBox Grid.Column="1" Text="{Binding TileHeight, Mode=TwoWay}" />
+                    </Grid>
+                    <Button Grid.Row="4" Content="Generate grid from page" Command="{Binding GenerateGridCommand}" />
+                    <Button Grid.Row="5" Content="Stage tile grid" Command="{Binding ApplyGridCommand}" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Padding="10" CornerRadius="6" Background="#1E1E25">
+                <ScrollViewer>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Import image" FontWeight="SemiBold" />
+                        <TextBlock Text="File name (display only)" FontSize="11" />
+                        <TextBox Text="{Binding ImportFileName, Mode=TwoWay}" />
+                        <TextBlock Text="Asset kind" FontSize="11" />
+                        <ComboBox ItemsSource="{Binding ImportKinds}" SelectedItem="{Binding ImportKind, Mode=TwoWay}" />
+                        <TextBlock Text="Pivot X / Y" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding PivotX, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding PivotY, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="Atlas page" FontSize="11" />
+                        <TextBox Text="{Binding AtlasPage, Mode=TwoWay}" />
+                        <CheckBox Content="Derive animation frames from a grid" IsChecked="{Binding GenerateFrames, Mode=TwoWay}" />
+                        <TextBlock Text="Frame columns / rows / duration" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding FrameColumns, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding FrameRows, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding FrameDurationTicks, Mode=TwoWay}" />
+                        </Grid>
+                        <Button Content="Import image…" Click="ImportImage_Click" />
+                        <TextBlock Text="Imported candidates" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <ListBox ItemsSource="{Binding ImportedAssets}" Background="Transparent" BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="ts:ImportedAssetEntry">
+                                    <StackPanel Spacing="2" Margin="0,4">
+                                        <TextBlock Text="{Binding Descriptor.Id.Value}" FontFamily="monospace" FontSize="11" />
+                                        <TextBlock Text="{Binding Status}" FontSize="10" Opacity="0.6" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding ManifestGapNote}" FontSize="10" Opacity="0.6" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+                <StackPanel Grid.Row="0" Spacing="2">
+                    <TextBlock Text="Atlas preview" FontWeight="SemiBold" />
+                    <TextBlock
+                        Text="{Binding PageSize.Width, StringFormat='Page width: {0} px'}"
+                        FontFamily="monospace"
+                        FontSize="11"
+                        Opacity="0.7" />
+                </StackPanel>
+                <Border Grid.Row="1" Background="#12121A" CornerRadius="4" ClipToBounds="True">
+                    <ScrollViewer>
+                        <Image Source="{Binding PageBitmap}" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                    </ScrollViewer>
+                </Border>
+                <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Tiles" FontWeight="SemiBold" FontSize="12" />
+                        <ListBox ItemsSource="{Binding AtlasTiles}" Height="160" Background="Transparent" BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="ts:AtlasTileRow">
+                                    <TextBlock Text="{Binding}" FontFamily="monospace" FontSize="11" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Assets and usage" FontWeight="SemiBold" FontSize="12" />
+                        <ComboBox
+                            ItemsSource="{Binding Assets}"
+                            SelectedItem="{Binding SelectedAsset, Mode=TwoWay}" />
+                        <Button Content="Check removal" Command="{Binding RemoveAssetCommand}" />
+                        <ListBox ItemsSource="{Binding Usages}" Height="120" Background="Transparent" BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="ts:AssetUsage">
+                                    <TextBlock
+                                        Text="{Binding Description}"
+                                        FontSize="11"
+                                        TextWrapping="Wrap" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Grid.Row="3" Text="Atlas diagnostics also appear in the shell diagnostics panel." FontSize="10" Opacity="0.5" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

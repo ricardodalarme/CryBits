@@ -5,7 +5,9 @@ using CryBits.Content.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Editors.Modules.Definitions;
 using CryBits.Editors.Modules.Maps;
+using CryBits.Editors.Modules.Tilesets;
 using CryBits.Editors.Services;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
@@ -41,6 +43,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private readonly ObservableCollection<DiffItemViewModel> _diffChanges = [];
     private readonly ObservableCollection<EditorRevisionRecord> _revisions = [];
     private readonly MapEditorViewModel _mapModule;
+    private readonly DefinitionEditorViewModel _definitionModule;
+    private readonly TilesetEditorViewModel _tilesetModule;
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private IEditorWorkspaceSession? _session;
     private EditorModuleViewModel? _selectedModule;
@@ -58,6 +62,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private string _diffSummary = "No workspace open";
     private string _lastPublishedRevision = "—";
     private string _validationReportIdentity = "—";
+    private string _assetUploadSummary = "Assets: not published yet";
     private int _errorCount;
     private int _warningCount;
     private int _validationInFlight;
@@ -71,11 +76,16 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// <param name="sessionFactory">The workspace session factory.</param>
     /// <param name="dialogs">The blocking dialog port.</param>
     /// <param name="options">The shell options.</param>
+    /// <param name="assetPayloads">
+    /// The editor payload store used by the Tilesets module and by publish-time asset uploads, or
+    /// <see langword="null"/> to create a store owned by the shell.
+    /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public ShellViewModel(
         IEditorWorkspaceSessionFactory sessionFactory,
         IEditorDialogs dialogs,
-        EditorShellOptions options)
+        EditorShellOptions options,
+        IAssetPayloadStore? assetPayloads = null)
     {
         ArgumentNullException.ThrowIfNull(sessionFactory);
         ArgumentNullException.ThrowIfNull(dialogs);
@@ -84,8 +94,15 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         _sessionFactory = sessionFactory;
         _dialogs = dialogs;
         _options = options;
+        var payloads = assetPayloads ?? new EditorAssetPayloadStore();
         _mapModule = new MapEditorViewModel();
-        _mapModule.DiagnosticsChanged += OnMapDiagnosticsChanged;
+        _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+        _definitionModule = new DefinitionEditorViewModel();
+        _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+        _definitionModule.EditStaged += OnModuleEditStaged;
+        _tilesetModule = new TilesetEditorViewModel(payloads);
+        _tilesetModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+        _tilesetModule.EditStaged += OnModuleEditStaged;
         RevisionInput = options.InitialBaseRevision.IsEmpty
             ? string.Empty
             : options.InitialBaseRevision.Value.ToString("D", CultureInfo.InvariantCulture);
@@ -93,8 +110,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         Modules =
         [
             _mapModule,
-            Deferred("definitions", "Definitions", "Edit classes, items, NPCs, shops, and tilesets.", "W9-C"),
-            Deferred("tilesets", "Tilesets", "Import assets, atlases, pivots, and animation frames.", "W9-C"),
+            _definitionModule,
+            _tilesetModule,
             Deferred("hud", "HUD Layout", "Author the HUD document and preview it with the real UI controls.", "W9-D"),
             Deferred("theme", "Theme", "Edit design tokens and Avalonia resource dictionaries.", "W9-D"),
             Deferred("localization", "Localization", "Edit locale tables and review missing keys.", "W9-E"),
@@ -307,6 +324,13 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _validationReportIdentity, value);
     }
 
+    /// <summary>The per-asset upload summary of the last publish attempt.</summary>
+    public string AssetUploadSummary
+    {
+        get => _assetUploadSummary;
+        private set => SetProperty(ref _assetUploadSummary, value);
+    }
+
     /// <summary>The selected navigation module.</summary>
     public EditorModuleViewModel? SelectedModule
     {
@@ -357,6 +381,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             _session = session;
             session.StateChanged += OnSessionStateChanged;
             _mapModule.AttachSession(session);
+            _definitionModule.AttachSession(session);
+            _tilesetModule.AttachSession(session);
 
             RevisionInput = baseRevision.IsEmpty
                 ? string.Empty
@@ -549,11 +575,23 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                         .ShowBlockingErrorAsync("Publish failed", result.Message, ct)
                         .ConfigureAwait(true);
                     break;
+                case EditorPublishOutcome.AssetUploadFailed:
+                    AssetUploadSummary = DescribeUploads(result.AssetUploads);
+                    StatusMessage = result.Message;
+                    await _dialogs
+                        .ShowBlockingErrorAsync(
+                            "Asset upload failed",
+                            FormattableString.Invariant(
+                                $"{result.Message}{Environment.NewLine}{Environment.NewLine}{DescribeUploads(result.AssetUploads)}"),
+                            ct)
+                        .ConfigureAwait(true);
+                    break;
                 case EditorPublishOutcome.NothingToPublish:
                 case EditorPublishOutcome.Busy:
                     StatusMessage = result.Message;
                     break;
                 default:
+                    AssetUploadSummary = DescribeUploads(result.AssetUploads);
                     LastPublishedRevision = result.Revision?.DisplayText ?? "—";
                     ParentRevisionText = result.Revision is { } published &&
                         !published.ParentRevision.IsEmpty
@@ -697,9 +735,15 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
 
         _disposed = true;
         _validation.Dispose();
-        _mapModule.DiagnosticsChanged -= OnMapDiagnosticsChanged;
+        _mapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
         _mapModule.DetachSession();
         _mapModule.Dispose();
+        _definitionModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+        _definitionModule.EditStaged -= OnModuleEditStaged;
+        _definitionModule.Dispose();
+        _tilesetModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+        _tilesetModule.EditStaged -= OnModuleEditStaged;
+        _tilesetModule.Dispose();
         if (_session is not null)
         {
             _session.StateChanged -= OnSessionStateChanged;
@@ -815,11 +859,16 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         RefreshDiagnostics();
     }
 
-    private void OnMapDiagnosticsChanged(object? sender, EventArgs e) => RefreshDiagnostics();
+    private void OnModuleDiagnosticsChanged(object? sender, EventArgs e) => RefreshDiagnostics();
+
+    private void OnModuleEditStaged(object? sender, EventArgs e) => _ = ValidateAfterEditAsync();
 
     private void RefreshDiagnostics()
     {
-        ImmutableArray<Diagnostic> combined = _workspaceDiagnostics.AddRange(_mapModule.EditorDiagnostics);
+        ImmutableArray<Diagnostic> combined = _workspaceDiagnostics
+            .AddRange(_mapModule.EditorDiagnostics)
+            .AddRange(_definitionModule.EditorDiagnostics)
+            .AddRange(_tilesetModule.EditorDiagnostics);
         ShowDiagnostics(combined);
         ErrorCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         WarningCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
@@ -882,6 +931,19 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             DocumentKind.UiDocument => "hud",
             _ => "validation",
         };
+
+    private static string DescribeUploads(ImmutableArray<AssetUploadOutcome> uploads)
+    {
+        if (uploads.IsDefaultOrEmpty)
+        {
+            return "Assets: no payloads were uploaded.";
+        }
+
+        var report = new AssetUploadReport(uploads);
+        return report.Failures.Length == 0
+            ? FormattableString.Invariant($"Assets: {report.Summary}")
+            : FormattableString.Invariant($"Assets: {report.Summary}{Environment.NewLine}{report.DescribeFailures()}");
+    }
 
     private static string? ShortHash(ContentHash? hash) =>
         hash is { } value ? value.ToHex()[..8] : null;

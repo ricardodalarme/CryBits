@@ -136,6 +136,7 @@
                         Text="{Binding LastPublishedRevision, StringFormat='Published: {0}'}"
                         FontSize="11"
                         Opacity="0.7" />
+                    <TextBlock Text="{Binding AssetUploadSummary}" FontSize="11" Opacity="0.7" />
                     <TextBlock
                         Text="{Binding ValidationReportIdentity, StringFormat='Report: {0}'}"
                         FontSize="11"
