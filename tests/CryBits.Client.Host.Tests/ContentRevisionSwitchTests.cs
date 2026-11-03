@@ -1,0 +1,170 @@
+using CryBits.Client.Composition.Content;
+using CryBits.Client.Runtime.Content;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+
+namespace CryBits.Client.Host.Tests;
+
+/// <summary>Verifies the content revision switch is a diff, fetch, and atomic activation.</summary>
+public sealed class ContentRevisionSwitchTests
+{
+    private static readonly ContentRevision First = new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+    private static readonly ContentRevision Second = new(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
+    private static readonly ContentRevision Third = new(Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc"));
+
+    [Fact]
+    public async Task Switch_fetches_the_diff_and_keeps_the_previous_revision_readable()
+    {
+        var fetcher = new FakeFetcher();
+        ContentHash a = Add(fetcher, "asset-a");
+        ContentHash b = Add(fetcher, "asset-b");
+        ContentHash c = Add(fetcher, "asset-c");
+
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        var cache = new ContentCache();
+        var service = new ContentRevisionService(cache, store, fetcher);
+
+        ContentRevisionSwitchResult first = await service.SwitchAsync(
+            new ContentAssetManifest(First, ContentHash.FromUtf8("manifest-1"), [a, b]),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(first.Succeeded);
+        Assert.Equal(ContentRevisionSwitchStatus.Activated, first.Status);
+        Assert.Equal(2, first.FetchedAssets);
+        Assert.Equal(First, cache.ActiveRevision);
+
+        ContentRevisionSwitchResult second = await service.SwitchAsync(
+            new ContentAssetManifest(Second, ContentHash.FromUtf8("manifest-2"), [b, c]),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(second.Succeeded);
+        Assert.Equal(1, second.FetchedAssets);
+        Assert.Equal(1, second.ReusedAssets);
+        Assert.Equal(Second, cache.ActiveRevision);
+        Assert.True(second.PreviousReadable);
+
+        // The previous revision stays readable both in memory and on disk, which is what makes a rollback
+        // or a late request for the old revision harmless.
+        Assert.True(cache.TryRead(First, a, out _));
+        Assert.True(store.TryRead(First, a, out _));
+        Assert.Equal(1, fetcher.FetchesFor(a));
+    }
+
+    [Fact]
+    public async Task A_failed_fetch_keeps_the_old_revision_active()
+    {
+        var fetcher = new FakeFetcher();
+        ContentHash a = Add(fetcher, "asset-a");
+        ContentHash d = ContentHash.FromUtf8("asset-d");
+
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        var cache = new ContentCache();
+        var service = new ContentRevisionService(cache, store, fetcher);
+
+        await service.SwitchAsync(
+            new ContentAssetManifest(First, ContentHash.FromUtf8("manifest-1"), [a]),
+            TestContext.Current.CancellationToken);
+
+        fetcher.Fail(d);
+
+        ContentRevisionSwitchResult failed = await service.SwitchAsync(
+            new ContentAssetManifest(Third, ContentHash.FromUtf8("manifest-3"), [a, d]),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(failed.Succeeded);
+        Assert.Equal(ContentRevisionSwitchStatus.FetchFailed, failed.Status);
+        Assert.Equal(First, failed.ActiveRevision);
+        Assert.Equal(First, cache.ActiveRevision);
+        Assert.Equal(ContentRevision.Empty, cache.StagedRevision);
+        Assert.True(cache.TryRead(First, a, out _));
+    }
+
+    [Fact]
+    public async Task A_store_hit_is_reused_across_revisions_without_a_network_fetch()
+    {
+        var fetcher = new FakeFetcher();
+        ContentHash a = Add(fetcher, "asset-a");
+
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        var cache = new ContentCache();
+        var service = new ContentRevisionService(cache, store, fetcher);
+
+        await service.SwitchAsync(
+            new ContentAssetManifest(First, ContentHash.FromUtf8("m1"), [a]),
+            TestContext.Current.CancellationToken);
+
+        // A fresh service over the same file store proves the disk is the persistent cache: the second
+        // process must not download the unchanged asset again.
+        var secondCache = new ContentCache();
+        var secondService = new ContentRevisionService(secondCache, store, fetcher);
+        ContentRevisionSwitchResult second = await secondService.SwitchAsync(
+            new ContentAssetManifest(Second, ContentHash.FromUtf8("m2"), [a]),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(second.Succeeded);
+        Assert.Equal(0, second.FetchedAssets);
+        Assert.Equal(1, second.ReusedAssets);
+        Assert.Equal(1, fetcher.FetchesFor(a));
+    }
+
+    [Fact]
+    public async Task A_payload_that_does_not_hash_to_its_identity_is_rejected()
+    {
+        var fetcher = new FakeFetcher();
+        ContentHash expected = ContentHash.FromUtf8("expected");
+        fetcher.Respond(expected, "different-bytes"u8.ToArray());
+
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        var cache = new ContentCache();
+        var service = new ContentRevisionService(cache, store, fetcher);
+
+        ContentRevisionSwitchResult result = await service.SwitchAsync(
+            new ContentAssetManifest(First, ContentHash.FromUtf8("m"), [expected]),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ContentRevisionSwitchStatus.FetchFailed, result.Status);
+        Assert.Equal(ContentRevision.Empty, cache.ActiveRevision);
+    }
+
+    private static ContentHash Add(FakeFetcher fetcher, string value)
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        ContentHash hash = ContentHash.From(bytes);
+        fetcher.Respond(hash, bytes);
+        return hash;
+    }
+
+    private static string NewDirectory() =>
+        Path.Combine(Path.GetTempPath(), "crybits-revision-tests", Guid.NewGuid().ToString("N"));
+
+    private sealed class FakeFetcher : IContentAssetFetcher
+    {
+        private readonly Dictionary<ContentHash, byte[]> _responses = [];
+        private readonly Dictionary<ContentHash, int> _fetches = [];
+        private readonly HashSet<ContentHash> _failures = [];
+
+        public void Respond(ContentHash hash, byte[] bytes) => _responses[hash] = bytes;
+
+        public void Fail(ContentHash hash) => _failures.Add(hash);
+
+        public int FetchesFor(ContentHash hash) => _fetches.TryGetValue(hash, out int count) ? count : 0;
+
+        public Task<ReadOnlyMemory<byte>> FetchAsync(ContentHash hash, CancellationToken ct)
+        {
+            _fetches[hash] = FetchesFor(hash) + 1;
+
+            if (_failures.Contains(hash))
+            {
+                throw new InvalidOperationException("The content service is unavailable.");
+            }
+
+            return _responses.TryGetValue(hash, out byte[]? bytes)
+                ? Task.FromResult<ReadOnlyMemory<byte>>(bytes)
+                : Task.FromException<ReadOnlyMemory<byte>>(new InvalidOperationException("missing asset"));
+        }
+    }
+}
