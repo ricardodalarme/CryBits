@@ -484,14 +484,19 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
                 exception.Message);
         }
 
-        var hashes = draftSnapshot.Assets.Items
+        // Only the draft's own assets are revision assets. Editor-held payloads that no document declares
+        // yet still have to reach the service, but they must not be reported as part of the revision.
+        var referencedHashes = draftSnapshot.Assets.Items
             .Select(static asset => asset.ContentHash)
-            .Concat(_assetPayloads.Hashes)
             .Where(static hash => hash != ContentHash.Empty)
             .Distinct()
             .ToArray();
+        var uploadHashes = referencedHashes
+            .Concat(_assetPayloads.Hashes)
+            .Distinct()
+            .ToArray();
 
-        var uploads = await _assetUploads.UploadMissingAsync(hashes, ct).ConfigureAwait(false);
+        var uploads = await _assetUploads.UploadMissingAsync(uploadHashes, ct).ConfigureAwait(false);
         if (!uploads.Succeeded)
         {
             return new EditorPublishResult(
@@ -509,7 +514,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         try
         {
             receipt = await _gateway
-                .PublishDraftAsync(input.BaseRevision, ContentRevision.Empty, input.Commands, hashes, ct)
+                .PublishDraftAsync(input.BaseRevision, ContentRevision.Empty, input.Commands, referencedHashes, ct)
                 .ConfigureAwait(false);
         }
         catch (EditorContentConflictException exception)

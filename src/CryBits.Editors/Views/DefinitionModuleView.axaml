@@ -16,10 +16,11 @@
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
+                    <!-- Tab order must match DefinitionEditorViewModel.Kinds: Class, Item, Npc. -->
                     <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}">
+                        <TabItem Header="Classes" />
                         <TabItem Header="Items" />
                         <TabItem Header="NPCs" />
-                        <TabItem Header="Classes" />
                     </TabControl>
                     <ListBox
                         Grid.Row="2"

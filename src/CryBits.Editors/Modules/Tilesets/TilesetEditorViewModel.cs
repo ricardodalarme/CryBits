@@ -3,6 +3,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -11,6 +12,7 @@ using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Editors.Modules.Tilesets;
 
@@ -92,6 +94,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private ImageSize _pageSize = ImageSize.Empty;
     private Bitmap? _pageBitmap;
     private ContentHash _pageHash = ContentHash.Empty;
+    private string _previewStatus = "Select an asset or a tileset to preview its page.";
     private string _importFileName = "import.png";
     private AssetKind _importKind = AssetKind.Texture;
     private int _pivotX;
@@ -117,7 +120,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         ArgumentNullException.ThrowIfNull(payloads);
         _payloads = payloads;
 
-        GenerateGridCommand = new RelayCommand(GenerateGrid, () => _pageSize.Width > 0 && SelectedTileset is not null);
+        GenerateGridCommand = new RelayCommand(GenerateGrid, () => _pageSize.Width > 0 && _pageSize.Height > 0);
         ApplyGridCommand = new RelayCommand(ApplyGrid, () => _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0);
         RemoveAssetCommand = new RelayCommand(RemoveSelectedAsset, () => SelectedAsset is not null);
     }
@@ -256,6 +259,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             if (SetProperty(ref _selectedAsset, value))
             {
                 RefreshUsages();
+                RefreshPage();
                 RaiseCommandStates();
             }
         }
@@ -273,6 +277,13 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     {
         get => _pageBitmap;
         private set => SetProperty(ref _pageBitmap, value);
+    }
+
+    /// <summary>Explains the atlas preview state, including why a page cannot be shown.</summary>
+    public string PreviewStatus
+    {
+        get => _previewStatus;
+        private set => SetProperty(ref _previewStatus, value);
     }
 
     /// <summary>The command that derives a tile grid from the page size.</summary>
@@ -325,6 +336,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         _diagnostics = [];
         PageSize = ImageSize.Empty;
         SetPageBitmap(null);
+        PreviewStatus = "Select an asset or a tileset to preview its page.";
         OnPropertyChanged(nameof(SelectedTileset));
         OnPropertyChanged(nameof(SelectedAsset));
         RaiseCommandStates();
@@ -399,23 +411,40 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         return entry;
     }
 
-    /// <summary>Selects an asset for the usage view.</summary>
+    /// <summary>Selects an asset for the usage view and makes its page the atlas page.</summary>
     /// <param name="asset">The asset identity.</param>
-    public void SelectAsset(AssetId asset)
-    {
+    public void SelectAsset(AssetId asset) =>
         SelectedAsset = _assets.FirstOrDefault(choice => choice.Id == asset);
-        if (SelectedAsset is not null)
+
+    /// <summary>Selects the tileset a document path addresses.</summary>
+    /// <param name="path">The document path to reveal.</param>
+    /// <returns><see langword="true"/> when the path addresses a draft tileset.</returns>
+    /// <remarks>
+    /// The shell calls this from navigate-to-source so a tileset diagnostic opens the exact tileset.
+    /// </remarks>
+    public bool Select(DocumentPath path)
+    {
+        if (path.Kind != DocumentKind.Definition || path.DefinitionKind != DefinitionKind.Tileset)
         {
-            LoadPreview(SelectedAsset.Hash);
+            return false;
         }
+
+        var entry = _tilesets.FirstOrDefault(candidate => candidate.Id == path.Id);
+        if (entry is null)
+        {
+            return false;
+        }
+
+        SelectedTileset = entry;
+        return true;
     }
 
-    /// <summary>Generates a row-major tile grid from the current page size.</summary>
+    /// <summary>Generates a row-major tile grid from the selected page.</summary>
     public void GenerateGrid()
     {
         if (_pageSize.Width <= 0 || _pageSize.Height <= 0)
         {
-            Status = "Select an imported page or a tileset with a local payload before generating a grid.";
+            Status = "Select an asset page or a tileset with a known texture page before generating a grid.";
             return;
         }
 
@@ -552,21 +581,10 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private void ReloadAtlas()
     {
         _pendingTiles = [];
-        if (_draft is null || SelectedTileset is not { } selection)
+        if (!TryGetSelectedTileset(out var tileset))
         {
-            PageSize = ImageSize.Empty;
             _atlasTiles.Clear();
-            SetPageBitmap(null);
-            RefreshDiagnostics();
-            return;
-        }
-
-        var id = new ContentId<TilesetDefinition>(selection.Id);
-        if (!_draft.Definitions.Tilesets.TryGet(id, out var tileset))
-        {
-            PageSize = ImageSize.Empty;
-            _atlasTiles.Clear();
-            SetPageBitmap(null);
+            RefreshPage();
             RefreshDiagnostics();
             return;
         }
@@ -574,20 +592,64 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         TileWidth = tileset.TileWidth > 0 ? tileset.TileWidth : TileWidth;
         TileHeight = tileset.TileHeight > 0 ? tileset.TileHeight : TileHeight;
         _pendingTiles = tileset.Tiles;
+        ReloadAtlasRows();
+        RefreshPage();
+        RefreshDiagnostics();
+    }
 
-        if (_draft.Assets.TryGet(tileset.Texture, out var descriptor))
+    /// <summary>Points the atlas page at the selected asset, or at the selected tileset's texture.</summary>
+    private void RefreshPage()
+    {
+        var size = ImageSize.Empty;
+        var hash = ContentHash.Empty;
+        if (SelectedAsset is { } asset)
         {
-            PageSize = new ImageSize(descriptor.Width, descriptor.Height);
-            LoadPreview(descriptor.ContentHash);
+            size = asset.Size;
+            hash = asset.Hash;
+        }
+        else if (TryGetSelectedTileset(out var tileset) &&
+                 _draft is not null &&
+                 _draft.Assets.TryGet(tileset.Texture, out var descriptor))
+        {
+            size = new ImageSize(descriptor.Width, descriptor.Height);
+            hash = descriptor.ContentHash;
+        }
+
+        PageSize = size;
+        if (size.Width <= 0 || size.Height <= 0)
+        {
+            SetPageBitmap(null);
+            PreviewStatus = "Select an asset or a tileset to preview its page.";
+        }
+        else if (hash == ContentHash.Empty)
+        {
+            SetPageBitmap(null);
+            PreviewStatus = "The page has no content hash; preview unavailable.";
+        }
+        else if (LoadPreview(hash))
+        {
+            PreviewStatus = FormattableString.Invariant($"Preview {size.Width}×{size.Height}.");
+        }
+        else if (_payloads.Contains(hash))
+        {
+            PreviewStatus = "The payload could not be decoded; preview unavailable.";
         }
         else
         {
-            PageSize = ImageSize.Empty;
-            SetPageBitmap(null);
+            PreviewStatus = "Payload not downloaded; preview unavailable.";
         }
 
-        ReloadAtlasRows();
-        RefreshDiagnostics();
+        RaiseCommandStates();
+    }
+
+    private bool TryGetSelectedTileset([NotNullWhen(true)] out TilesetDefinition? tileset)
+    {
+        tileset = null;
+        return _draft is not null &&
+            SelectedTileset is { } selection &&
+            _draft.Definitions.Tilesets.TryGet(
+                new ContentId<TilesetDefinition>(selection.Id),
+                out tileset);
     }
 
     private void ReloadAtlasRows()
@@ -618,6 +680,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
                 _assets.Add(new AssetChoice(
                     asset.Id,
                     asset.ContentHash,
+                    new ImageSize(asset.Width, asset.Height),
                     FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")));
             }
         }
@@ -632,6 +695,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             _assets.Add(new AssetChoice(
                 imported.Descriptor.Id,
                 imported.Descriptor.ContentHash,
+                imported.Size,
                 FormattableString.Invariant($"imported {imported.Format} · {imported.Descriptor.Id.Value:D}")));
         }
 
@@ -688,18 +752,24 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void LoadPreview(ContentHash hash)
+    private bool LoadPreview(ContentHash hash)
     {
-        if (hash == ContentHash.Empty || hash == _pageHash && _pageBitmap is not null)
+        if (hash == ContentHash.Empty)
         {
-            return;
+            SetPageBitmap(null);
+            return false;
+        }
+
+        if (hash == _pageHash && _pageBitmap is not null)
+        {
+            return true;
         }
 
         _pageHash = hash;
         if (!_payloads.TryOpen(hash, out var content))
         {
             SetPageBitmap(null);
-            return;
+            return false;
         }
 
         using (content)
@@ -707,12 +777,14 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             try
             {
                 SetPageBitmap(new Bitmap(content));
+                return true;
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 // A payload the local renderer cannot decode, or a headless host without a rendering
                 // platform, simply has no preview. The preview is a convenience, never a source of truth.
                 SetPageBitmap(null);
+                return false;
             }
         }
     }
@@ -775,8 +847,9 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 /// <summary>One asset offered by the usage view.</summary>
 /// <param name="Id">The asset identity.</param>
 /// <param name="Hash">The asset content hash.</param>
+/// <param name="Size">The asset page size, or <see cref="ImageSize.Empty"/> for a non-visual asset.</param>
 /// <param name="Label">The display label.</param>
-public sealed record AssetChoice(AssetId Id, ContentHash Hash, string Label)
+public sealed record AssetChoice(AssetId Id, ContentHash Hash, ImageSize Size, string Label)
 {
     /// <inheritdoc />
     public override string ToString() => Label;

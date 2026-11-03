@@ -7,6 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editors.Modules.Tilesets;
 using System.Buffers.Binary;
+using System.Text;
 using Xunit;
 
 namespace CryBits.Editors.Tests;
@@ -148,7 +149,7 @@ public sealed class AssetImportTests
     }
 
     [Fact]
-    public void ValidatePalette_ChecksEveryPaintIndexAgainstTheTilesetTexture()
+    public void ValidatePalette_ReportsAWarningOnlyWhenTheTextureIsNotInTheMapPalette()
     {
         var map = new MapDefinition
         {
@@ -160,15 +161,11 @@ public sealed class AssetImportTests
             AssetPalette = [EditorTestData.TextureId, EditorTestData.IconId],
         };
         TilesetDefinition tileset = Tileset(
-            [new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
-             new TilesetTile(1, 32, 0, 32, 32, false, TileFlags.None),
-             new TilesetTile(2, 64, 0, 32, 32, false, TileFlags.None)]);
+            [new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None)]);
 
         var diagnostics = TilesetAtlasValidator.ValidatePalette(map, tileset);
 
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == TilesetAtlasValidator.PaletteTextureMismatch);
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == TilesetAtlasValidator.PaletteIndexOutOfRange);
-        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == TilesetAtlasValidator.TextureMissingFromPalette);
+        Assert.Empty(diagnostics);
     }
 
     [Fact]
@@ -187,21 +184,81 @@ public sealed class AssetImportTests
 
         var diagnostics = TilesetAtlasValidator.ValidatePalette(map, tileset);
 
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == TilesetAtlasValidator.TextureMissingFromPalette);
+        Diagnostic warning = Assert.Single(diagnostics);
+        Assert.Equal(TilesetAtlasValidator.TextureMissingFromPalette, warning.Code);
+        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
+    }
+
+    [Fact]
+    public void Import_RejectsATruncatedPngPayload()
+    {
+        byte[] complete = Png(32, 32);
+
+        AssetImportResult result = AssetImporter.Import(
+            new AssetImportRequest(complete[..40]));
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Descriptor);
+        Assert.NotEmpty(result.Issues);
+    }
+
+    [Fact]
+    public void Import_RejectsATruncatedJpegPayload()
+    {
+        byte[] complete = Jpeg(32, 16);
+
+        AssetImportResult result = AssetImporter.Import(
+            new AssetImportRequest(complete[..^2]));
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Descriptor);
+        Assert.NotEmpty(result.Issues);
     }
 
     internal static byte[] Png(int width, int height)
     {
-        var bytes = new byte[33];
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0, 4), width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4, 4), height);
+        header[8] = 8;
+        header[9] = 6;
+
+        var bytes = new byte[58];
         ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
         signature.CopyTo(bytes);
-        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(8, 4), 13);
-        "IHDR"u8.CopyTo(bytes.AsSpan(12, 4));
-        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(16, 4), width);
-        BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20, 4), height);
-        bytes[24] = 8;
-        bytes[25] = 6;
+        var offset = 8;
+        WritePngChunk(bytes, ref offset, "IHDR", header);
+        WritePngChunk(bytes, ref offset, "IDAT", [0]);
+        WritePngChunk(bytes, ref offset, "IEND", []);
         return bytes;
+    }
+
+    private static void WritePngChunk(Span<byte> destination, ref int offset, string type, ReadOnlySpan<byte> data)
+    {
+        BinaryPrimitives.WriteInt32BigEndian(destination[offset..(offset + 4)], data.Length);
+        var typeBytes = Encoding.ASCII.GetBytes(type);
+        typeBytes.CopyTo(destination[(offset + 4)..(offset + 8)]);
+        data.CopyTo(destination[(offset + 8)..(offset + 8 + data.Length)]);
+
+        var crcOffset = offset + 8 + data.Length;
+        var crc = Crc32(destination[(offset + 4)..crcOffset]);
+        BinaryPrimitives.WriteUInt32BigEndian(destination[crcOffset..(crcOffset + 4)], crc);
+        offset = crcOffset + 4;
+    }
+
+    private static uint Crc32(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var value in data)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+            }
+        }
+
+        return ~crc;
     }
 
     internal static byte[] Jpeg(int width, int height)

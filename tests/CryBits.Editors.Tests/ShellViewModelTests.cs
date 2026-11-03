@@ -1,5 +1,8 @@
 using CryBits.Content.Workspace.Documents;
+using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
+using CryBits.Editors.Modules.Definitions;
+using CryBits.Editors.Modules.Tilesets;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using Xunit;
@@ -132,7 +135,7 @@ public sealed class ShellViewModelTests
             AuditIdentity = "test-editor",
             ValidationDebounce = TimeSpan.Zero,
         };
-        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options);
+        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options, new EditorAssetPayloadStore());
         await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
         await session.FirstSlowValidationStarted.Task.WaitAsync(
@@ -178,7 +181,7 @@ public sealed class ShellViewModelTests
             AuditIdentity = "test-editor",
             ValidationDebounce = TimeSpan.Zero,
         };
-        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options);
+        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options, new EditorAssetPayloadStore());
 
         // The shell captures the context when a pass starts; queueing the continuations exposes the
         // window between "this pass finished" and "its result is applied".
@@ -253,6 +256,73 @@ public sealed class ShellViewModelTests
 
         Assert.Equal("localization", shell.SelectedModule?.Id);
         Assert.Contains("localization/en/item.test.name", shell.NavigationTarget, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NavigateDiagnostic_RevealsTheDefinitionAndTheTileset()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = EditorTestData.DefinitionBase() };
+        using var shell = CreateShell(gateway, out _);
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+
+        var definitionPath = DocumentPath.Definition(EditorTestData.NpcId);
+        shell.SelectedDiagnostic = new DiagnosticItemViewModel(
+            new Diagnostic(
+                "content.reference.missing-shop",
+                DiagnosticSeverity.Error,
+                "The shop does not exist.",
+                FormattableString.Invariant($"npc/{EditorTestData.NpcId.Value:D}")),
+            definitionPath);
+
+        shell.NavigateDiagnosticCommand.Execute(null);
+
+        var definitions = Assert.IsType<DefinitionEditorViewModel>(
+            shell.Modules.Single(static module => module.Id == "definitions"));
+        Assert.Equal(DefinitionEditorKind.Npc, definitions.SelectedKind);
+        Assert.Equal(EditorTestData.NpcId.Value, definitions.SelectedDefinition!.Id);
+
+        var tilesetPath = DocumentPath.Definition(EditorTestData.TilesetId);
+        shell.SelectedDiagnostic = new DiagnosticItemViewModel(
+            new Diagnostic(
+                "tileset.editor.duplicate-tile-index",
+                DiagnosticSeverity.Error,
+                "The tile index is duplicated.",
+                FormattableString.Invariant($"tileset/{EditorTestData.TilesetId.Value:D}")),
+            tilesetPath);
+
+        shell.NavigateDiagnosticCommand.Execute(null);
+
+        var tilesets = Assert.IsType<TilesetEditorViewModel>(
+            shell.Modules.Single(static module => module.Id == "tilesets"));
+        Assert.Equal(EditorTestData.TilesetId.Value, tilesets.SelectedTileset!.Id);
+    }
+
+    [Fact]
+    public async Task ImportedPayloadReachesTheServiceThroughTheSharedStoreOnPublish()
+    {
+        var snapshot = EditorTestData.DefinitionBase();
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = snapshot };
+        var payloads = new EditorAssetPayloadStore();
+        var options = EditorTestData.Options();
+        using var shell = new ShellViewModel(
+            new EditorWorkspaceSessionFactory(gateway, options, payloads),
+            new FakeEditorDialogs(),
+            options,
+            payloads);
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+
+        var tilesets = Assert.IsType<TilesetEditorViewModel>(
+            shell.Modules.Single(static module => module.Id == "tilesets"));
+        ImportedAssetEntry entry = tilesets.Import("page.png", AssetImportTests.Png(32, 32))!;
+        var importedHash = entry.Descriptor.ContentHash;
+        gateway.MissingAssets.Add(importedHash);
+
+        shell.ApplyEdit(EditorTestData.LocalizationEdit());
+        await shell.PublishAsync(TestContext.Current.CancellationToken);
+
+        Assert.Contains(gateway.UploadedAssets, uploaded => uploaded.Hash == importedHash);
+        Assert.Contains("1 uploaded", shell.AssetUploadSummary, StringComparison.Ordinal);
+        Assert.DoesNotContain(importedHash, gateway.LastAssetHashes);
     }
 
     [Fact]
@@ -398,8 +468,9 @@ public sealed class ShellViewModelTests
         out FakeEditorSessionFactory factory,
         out FakeEditorDialogs dialogs)
     {
-        factory = new FakeEditorSessionFactory(gateway);
+        var payloads = new EditorAssetPayloadStore();
+        factory = new FakeEditorSessionFactory(gateway, payloads);
         dialogs = new FakeEditorDialogs();
-        return new ShellViewModel(factory, dialogs, EditorTestData.Options());
+        return new ShellViewModel(factory, dialogs, EditorTestData.Options(), payloads);
     }
 }

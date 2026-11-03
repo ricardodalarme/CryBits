@@ -124,6 +124,7 @@ public sealed class AssetUploadTests
         Assert.Equal(1, gateway.PublishCalls);
         Assert.Equal(2, gateway.UploadsAtPublishCall);
         Assert.All(result.AssetUploads, outcome => Assert.Equal(AssetUploadState.Uploaded, outcome.State));
+        Assert.Equal([TextureHash, IconHash], gateway.LastAssetHashes.ToArray());
     }
 
     [Fact]
@@ -148,6 +149,12 @@ public sealed class AssetUploadTests
         Assert.Contains(
             result.AssetUploads,
             outcome => outcome.Hash == importedHash && outcome.State == AssetUploadState.Uploaded);
+
+        // The imported payload is uploaded, but only the draft's own assets may be declared as the
+        // revision's assets.
+        Assert.DoesNotContain(importedHash, gateway.LastAssetHashes);
+        Assert.Contains(TextureHash, gateway.LastAssetHashes);
+        Assert.Contains(IconHash, gateway.LastAssetHashes);
     }
 
     [Fact]

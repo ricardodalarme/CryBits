@@ -222,7 +222,7 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
             MaxHp = 1;
             MaxMp = 0;
             AggroRangeTiles = 0;
-            MovementSpeed = 0;
+            MovementSpeed = 1;
             ExperienceReward = 0;
             RespawnSeconds = 0;
             _drops = [];
@@ -356,6 +356,13 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.InvalidValue,
                 "The maximum vital pool must not be negative."));
+        }
+
+        if (MovementSpeed < 1)
+        {
+            builder.Add(new DefinitionFormIssue(
+                DefinitionFormIssue.InvalidValue,
+                "The movement speed must be at least one world unit per tick."));
         }
 
         if (RespawnSeconds < 0)

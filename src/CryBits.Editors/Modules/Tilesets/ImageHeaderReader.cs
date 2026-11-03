@@ -25,46 +25,114 @@ public readonly record struct ImageSize(int Width, int Height)
 }
 
 /// <summary>
-/// Reads the format and dimensions of a PNG or JPEG payload from its header.
+/// Reads and structurally validates a PNG or JPEG payload from its header.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Import needs the format and the dimensions before any pixel decode, and the editors must not depend
-/// on a decoder to answer "what did I import?". Reading the header is a pure, allocation-free parse of
-/// the PNG <c>IHDR</c> chunk or the first JPEG frame header, so it works headless and never trusts a
-/// file name or an extension.
+/// on a decoder to answer "what did I import?". Reading the header is a pure parse of the PNG chunk
+/// stream or the first JPEG frame header, so it works headless and never trusts a file name or an
+/// extension.
+/// </para>
+/// <para>
+/// A payload that merely starts with a plausible signature is not an image. A PNG is accepted only when
+/// its chunk stream is complete — a 13-byte <c>IHDR</c>, at least one <c>IDAT</c>, a terminal
+/// <c>IEND</c>, and every chunk CRC matches. A JPEG is accepted only when its marker stream is
+/// well-formed, carries a frame header, and ends with the end-of-image marker. A truncated payload is
+/// therefore rejected at import instead of becoming an asset descriptor with no usable bytes.
+/// </para>
 /// </remarks>
 public static class ImageHeaderReader
 {
     private const int PngSignatureLength = 8;
-    private const int PngMinimumLength = 24;
+    private const int PngChunkOverhead = 12;
+    private const int PngHeaderLength = 13;
     private const int JpegStartOfFrame = 0xC0;
     private const int JpegStartOfScan = 0xDA;
 
+    private static readonly uint[] CrcTable = CreateCrcTable();
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>Reads the format and dimensions of a PNG or JPEG payload.</summary>
     /// <param name="bytes">The image bytes.</param>
     /// <param name="format">The detected format.</param>
     /// <param name="size">The decoded pixel dimensions.</param>
-    /// <returns><see langword="true"/> when the header is a supported image with positive dimensions.</returns>
+    /// <returns><see langword="true"/> when the payload is a structurally valid supported image.</returns>
     public static bool TryRead(ReadOnlySpan<byte> bytes, out ImageFileFormat format, out ImageSize size)
     {
         format = ImageFileFormat.Unknown;
         size = ImageSize.Empty;
 
-        if (bytes.Length >= PngMinimumLength &&
-            bytes[..PngSignatureLength].SequenceEqual(PngSignature) &&
-            bytes[12] == (byte)'I' &&
-            bytes[13] == (byte)'H' &&
-            bytes[14] == (byte)'D' &&
-            bytes[15] == (byte)'R')
+        if (bytes.Length > PngSignatureLength &&
+            bytes[..PngSignatureLength].SequenceEqual(PngSignature))
         {
-            var width = BinaryPrimitives.ReadInt32BigEndian(bytes[16..20]);
-            var height = BinaryPrimitives.ReadInt32BigEndian(bytes[20..24]);
-            return Complete(ImageFileFormat.Png, width, height, out format, out size);
+            return TryReadPng(bytes, out format, out size);
         }
 
         return TryReadJpeg(bytes, out format, out size);
+    }
+
+    private static bool TryReadPng(
+        ReadOnlySpan<byte> bytes,
+        out ImageFileFormat format,
+        out ImageSize size)
+    {
+        format = ImageFileFormat.Unknown;
+        size = ImageSize.Empty;
+
+        var offset = PngSignatureLength;
+        var sawHeader = false;
+        var sawData = false;
+        var width = 0;
+        var height = 0;
+
+        while (offset + PngChunkOverhead <= bytes.Length)
+        {
+            var length = BinaryPrimitives.ReadInt32BigEndian(bytes[offset..(offset + 4)]);
+            if (length < 0 || offset + PngChunkOverhead + length > bytes.Length)
+            {
+                // A chunk that runs past the payload is the truncated-file case.
+                return false;
+            }
+
+            var type = bytes[(offset + 4)..(offset + 8)];
+            if (!sawHeader)
+            {
+                if (length != PngHeaderLength || !type.SequenceEqual("IHDR"u8))
+                {
+                    return false;
+                }
+
+                width = BinaryPrimitives.ReadInt32BigEndian(bytes[(offset + 8)..(offset + 12)]);
+                height = BinaryPrimitives.ReadInt32BigEndian(bytes[(offset + 12)..(offset + 16)]);
+                sawHeader = true;
+            }
+
+            var crc = BinaryPrimitives.ReadUInt32BigEndian(
+                bytes[(offset + 8 + length)..(offset + PngChunkOverhead + length)]);
+            if (Crc32(bytes.Slice(offset + 4, 4 + length)) != crc)
+            {
+                return false;
+            }
+
+            if (type.SequenceEqual("IDAT"u8))
+            {
+                sawData = true;
+            }
+
+            offset += PngChunkOverhead + length;
+            if (!type.SequenceEqual("IEND"u8))
+            {
+                continue;
+            }
+
+            return sawData &&
+                length == 0 &&
+                offset == bytes.Length &&
+                Complete(ImageFileFormat.Png, width, height, out format, out size);
+        }
+
+        return false;
     }
 
     private static bool TryReadJpeg(
@@ -75,8 +143,13 @@ public static class ImageHeaderReader
         format = ImageFileFormat.Unknown;
         size = ImageSize.Empty;
 
-        if (bytes.Length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8)
+        if (bytes.Length < 6 ||
+            bytes[0] != 0xFF ||
+            bytes[1] != 0xD8 ||
+            bytes[^2] != 0xFF ||
+            bytes[^1] != 0xD9)
         {
+            // A complete JPEG ends with the end-of-image marker; a truncated one does not.
             return false;
         }
 
@@ -164,5 +237,34 @@ public static class ImageHeaderReader
         format = detected;
         size = new ImageSize(width, height);
         return true;
+    }
+
+    /// <summary>Computes the CRC-32 (IEEE 802.3) of a span, as PNG chunks store it.</summary>
+    private static uint Crc32(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var value in data)
+        {
+            crc = CrcTable[(crc ^ value) & 0xFF] ^ (crc >> 8);
+        }
+
+        return ~crc;
+    }
+
+    private static uint[] CreateCrcTable()
+    {
+        var table = new uint[256];
+        for (var index = 0u; index < table.Length; index++)
+        {
+            var value = index;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                value = (value & 1) != 0 ? 0xEDB88320u ^ (value >> 1) : value >> 1;
+            }
+
+            table[index] = value;
+        }
+
+        return table;
     }
 }

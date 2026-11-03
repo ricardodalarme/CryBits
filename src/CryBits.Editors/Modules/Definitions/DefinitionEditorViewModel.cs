@@ -1,7 +1,9 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Diagnostics;
+using CryBits.Core.Ids;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using System.Collections.Immutable;
@@ -58,6 +60,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private ContentSnapshot? _draft;
     private DefinitionEditorKind _kind = DefinitionEditorKind.Item;
     private DefinitionListEntry? _selected;
+    private object? _loadedDefinition;
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _disposed;
 
@@ -119,15 +122,19 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
     }
 
-    /// <summary>The selected kind as a tab index.</summary>
+    /// <summary>The selected kind as a tab index in <see cref="Kinds"/> order.</summary>
+    /// <remarks>
+    /// The index is resolved through <see cref="Kinds"/> rather than the enum's numeric value, so the tab
+    /// order in the view and the kind mapping cannot drift apart.
+    /// </remarks>
     public int SelectedKindIndex
     {
-        get => (int)SelectedKind;
+        get => _kinds.IndexOf(SelectedKind);
         set
         {
-            if (value >= 0 && value < _kinds.Length)
+            if ((uint)value < (uint)_kinds.Length)
             {
-                SelectedKind = (DefinitionEditorKind)value;
+                SelectedKind = _kinds[value];
             }
         }
     }
@@ -160,6 +167,51 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Npc => NpcForm.IsNew,
         _ => ItemForm.IsNew,
     };
+
+    /// <summary>Selects the definition a document path addresses.</summary>
+    /// <param name="path">The document path to reveal.</param>
+    /// <returns><see langword="true"/> when the path is an editable class, item, or NPC definition.</returns>
+    /// <remarks>
+    /// The shell calls this from navigate-to-source so a diagnostic opens the exact definition rather than
+    /// only the module. A path for a shop or an outright unknown identity is not editable here.
+    /// </remarks>
+    public bool Select(DocumentPath path)
+    {
+        if (path.Kind != DocumentKind.Definition)
+        {
+            return false;
+        }
+
+        DefinitionEditorKind kind;
+        switch (path.DefinitionKind)
+        {
+            case DefinitionKind.Class:
+                kind = DefinitionEditorKind.Class;
+                break;
+            case DefinitionKind.Item:
+                kind = DefinitionEditorKind.Item;
+                break;
+            case DefinitionKind.Npc:
+                kind = DefinitionEditorKind.Npc;
+                break;
+            default:
+                return false;
+        }
+
+        if (SelectedKind != kind)
+        {
+            SelectedKind = kind;
+        }
+
+        var entry = _definitions.FirstOrDefault(candidate => candidate.Id == path.Id);
+        if (entry is null)
+        {
+            return false;
+        }
+
+        SelectedDefinition = entry;
+        return true;
+    }
 
     /// <summary>The create command.</summary>
     public RelayCommand NewCommand { get; }
@@ -208,6 +260,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         _draft = null;
+        _loadedDefinition = null;
         _definitions.Clear();
         _selected = null;
         OnPropertyChanged(nameof(SelectedDefinition));
@@ -340,15 +393,25 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DetachSession();
     }
 
-    private void OnSessionStateChanged(object? sender, EventArgs e) => Reload();
+    private void OnSessionStateChanged(object? sender, EventArgs e) => Reload(reloadForm: false);
 
-    private void Reload()
+    private void Reload() => Reload(reloadForm: true);
+
+    /// <summary>
+    /// Rebuilds the list and, when the selected document changed, the form.
+    /// </summary>
+    /// <param name="reloadForm">
+    /// <see langword="false"/> for a session change: an unrelated edit must not discard unsaved form input
+    /// or regenerate a new definition's identity, so the form reloads only when its document value changed.
+    /// </param>
+    private void Reload(bool reloadForm)
     {
         _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot)
             ? snapshot
             : null;
 
         var previousId = _selected?.Id;
+        var keepNewForm = !reloadForm && IsNewSelection;
         _definitions.Clear();
         if (_draft is not null)
         {
@@ -389,22 +452,76 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             }
         }
 
-        _selected = previousId is { } id
+        var current = previousId is { } id
             ? _definitions.FirstOrDefault(entry => entry.Id == id)
-            : _definitions.FirstOrDefault();
+            : null;
+        if (current is null && !keepNewForm)
+        {
+            current = _definitions.FirstOrDefault();
+        }
+
+        var selectionChanged = current?.Id != previousId;
+        _selected = current;
         OnPropertyChanged(nameof(SelectedDefinition));
         OnPropertyChanged(nameof(IsNewSelection));
 
-        if (_selected is null && _draft is not null)
+        if (_selected is null)
         {
-            LoadNewForm();
+            if (reloadForm || !keepNewForm)
+            {
+                LoadNewForm();
+            }
+            else
+            {
+                RefreshDiagnostics();
+            }
         }
         else
         {
-            LoadFormForSelection();
+            var definition = FindDefinition(_selected);
+            if (definition is null)
+            {
+                _selected = null;
+                OnPropertyChanged(nameof(SelectedDefinition));
+                LoadNewForm();
+            }
+            else if (reloadForm || selectionChanged || !ReferenceEquals(definition, _loadedDefinition))
+            {
+                LoadFormForSelection();
+            }
         }
 
         RaiseCommandStates();
+    }
+
+    private object? FindDefinition(DefinitionListEntry entry)
+    {
+        if (_draft is null)
+        {
+            return null;
+        }
+
+        switch (_kind)
+        {
+            case DefinitionEditorKind.Class:
+                return _draft.Definitions.Classes.TryGet(
+                    new ContentId<ClassDefinition>(entry.Id),
+                    out var classDefinition)
+                    ? classDefinition
+                    : null;
+            case DefinitionEditorKind.Npc:
+                return _draft.Definitions.Npcs.TryGet(
+                    new ContentId<NpcDefinition>(entry.Id),
+                    out var npcDefinition)
+                    ? npcDefinition
+                    : null;
+            default:
+                return _draft.Definitions.Items.TryGet(
+                    new ContentId<ItemDefinition>(entry.Id),
+                    out var itemDefinition)
+                    ? itemDefinition
+                    : null;
+        }
     }
 
     private void SelectById(Guid id)
@@ -434,24 +551,27 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         {
             case DefinitionEditorKind.Class:
             {
-                var id = new CryBits.Core.Ids.ContentId<ClassDefinition>(_selected.Id);
+                var id = new ContentId<ClassDefinition>(_selected.Id);
                 _draft.Definitions.Classes.TryGet(id, out var definition);
+                _loadedDefinition = definition;
                 ClassForm.Load(definition, _draft);
                 break;
             }
 
             case DefinitionEditorKind.Npc:
             {
-                var id = new CryBits.Core.Ids.ContentId<NpcDefinition>(_selected.Id);
+                var id = new ContentId<NpcDefinition>(_selected.Id);
                 _draft.Definitions.Npcs.TryGet(id, out var definition);
+                _loadedDefinition = definition;
                 NpcForm.Load(definition, _draft);
                 break;
             }
 
             default:
             {
-                var id = new CryBits.Core.Ids.ContentId<ItemDefinition>(_selected.Id);
+                var id = new ContentId<ItemDefinition>(_selected.Id);
                 _draft.Definitions.Items.TryGet(id, out var definition);
+                _loadedDefinition = definition;
                 ItemForm.Load(definition, _draft);
                 break;
             }
@@ -467,6 +587,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
+        _loadedDefinition = null;
         switch (_kind)
         {
             case DefinitionEditorKind.Class:

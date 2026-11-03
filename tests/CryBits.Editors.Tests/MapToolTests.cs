@@ -430,10 +430,12 @@ public sealed class MapToolTests
     public async Task Shell_MergesMapEditorDiagnosticsIntoTheDiagnosticsPanel()
     {
         var gateway = new FakeContentServiceGateway { BaseSnapshot = MapTestData.ValidationBase() };
+        var payloads = new EditorAssetPayloadStore();
         using var shell = new ShellViewModel(
-            new FakeEditorSessionFactory(gateway),
+            new FakeEditorSessionFactory(gateway, payloads),
             new FakeEditorDialogs(),
-            EditorTestData.Options());
+            EditorTestData.Options(),
+            payloads);
 
         await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
 

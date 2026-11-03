@@ -242,6 +242,133 @@ public sealed class DefinitionEditorTests
             });
     }
 
+    [Fact]
+    public void SelectedKindIndex_MapsEveryTabToItsForm()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+
+        Assert.Equal(
+            [DefinitionEditorKind.Class, DefinitionEditorKind.Item, DefinitionEditorKind.Npc],
+            module.Kinds);
+
+        module.SelectedKindIndex = 0;
+        Assert.Equal(DefinitionEditorKind.Class, module.SelectedKind);
+        Assert.True(module.IsClassKind);
+        Assert.False(module.IsItemKind);
+        Assert.False(module.IsNpcKind);
+        Assert.Equal(EditorTestData.ClassId, module.ClassForm.Id);
+
+        module.SelectedKindIndex = 1;
+        Assert.Equal(DefinitionEditorKind.Item, module.SelectedKind);
+        Assert.True(module.IsItemKind);
+        Assert.False(module.IsClassKind);
+        Assert.Equal(EditorTestData.ItemId, module.ItemForm.Id);
+
+        module.SelectedKindIndex = 2;
+        Assert.Equal(DefinitionEditorKind.Npc, module.SelectedKind);
+        Assert.True(module.IsNpcKind);
+        Assert.False(module.IsItemKind);
+        Assert.Equal(EditorTestData.NpcId, module.NpcForm.Id);
+    }
+
+    [Fact]
+    public void UnrelatedSessionChange_KeepsUnsavedFormInput()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Item;
+        var identity = module.ItemForm.Id;
+
+        module.ItemForm.NameKey = "item.draft.name";
+        module.ItemForm.Price = 42;
+        session.Apply(EditorTestData.LocalizationEdit());
+
+        Assert.Equal(identity, module.ItemForm.Id);
+        Assert.Equal("item.draft.name", module.ItemForm.NameKey);
+        Assert.Equal(42, module.ItemForm.Price);
+    }
+
+    [Fact]
+    public void UndoOfTheEditedDefinition_ReloadsTheForm()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Item;
+
+        module.ItemForm.Price = 99;
+        module.Save();
+        Assert.Equal(99, module.ItemForm.Price);
+
+        session.Undo();
+
+        Assert.Equal(5, module.ItemForm.Price);
+        Assert.Equal(EditorTestData.ItemId, module.ItemForm.Id);
+    }
+
+    [Fact]
+    public void UnrelatedSessionChange_KeepsANewDraftIdentity()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Item;
+        module.StartNew();
+        var identity = module.ItemForm.Id;
+        Assert.NotEqual(Guid.Empty, identity.Value);
+
+        module.ItemForm.NameKey = "item.new.name";
+        session.Apply(EditorTestData.LocalizationEdit());
+
+        Assert.Equal(identity, module.ItemForm.Id);
+        Assert.True(module.ItemForm.IsNew);
+        Assert.Equal("item.new.name", module.ItemForm.NameKey);
+    }
+
+    [Fact]
+    public void NewNpc_DefaultsToAValidMovementSpeedAndRejectsZero()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Npc;
+        module.StartNew();
+
+        Assert.Equal(1, module.NpcForm.MovementSpeed);
+        module.NpcForm.NameKey = "npc.test.name";
+        module.NpcForm.Sprite.Select(EditorTestData.IconId);
+        Assert.True(module.NpcForm.TryBuild(out NpcDefinition? npc, out var issues));
+        Assert.Empty(issues);
+        Assert.Equal(1, npc!.MovementSpeed);
+
+        module.NpcForm.MovementSpeed = 0;
+        Assert.False(module.NpcForm.TryBuild(out _, out var invalid));
+        Assert.Contains(invalid, issue => issue.Code == DefinitionFormIssue.InvalidValue);
+    }
+
+    [Fact]
+    public void Select_RevealsTheDefinitionDocument()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+
+        Assert.True(module.Select(DocumentPath.Definition(EditorTestData.NpcId)));
+        Assert.Equal(DefinitionEditorKind.Npc, module.SelectedKind);
+        Assert.Equal(EditorTestData.NpcId.Value, module.SelectedDefinition!.Id);
+        Assert.Equal(EditorTestData.NpcId, module.NpcForm.Id);
+
+        Assert.True(module.Select(DocumentPath.Definition(EditorTestData.ItemId)));
+        Assert.Equal(DefinitionEditorKind.Item, module.SelectedKind);
+        Assert.Equal(EditorTestData.ItemId, module.ItemForm.Id);
+
+        Assert.False(module.Select(DocumentPath.Definition(EditorTestData.ShopId)));
+        Assert.False(module.Select(DocumentPath.Rules()));
+    }
+
     private static EditorWorkspaceSession CreateSession(out FakeContentServiceGateway gateway)
     {
         var snapshot = EditorTestData.DefinitionBase();

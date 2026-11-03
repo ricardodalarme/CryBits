@@ -1,7 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
+using Avalonia.VisualTree;
 using CryBits.Editors.Composition;
+using CryBits.Editors.Modules.Definitions;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using CryBits.Editors.Views;
@@ -138,13 +140,20 @@ public sealed class ShellHeadlessTests
         Assert.IsType<ShellViewModel>(window.DataContext);
     });
 
-    private static ServiceProvider BuildProvider(out ShellViewModel shell)
+    private static ServiceProvider BuildProvider(
+        out ShellViewModel shell,
+        CryBits.Content.Catalogs.ContentSnapshot? baseSnapshot = null)
     {
-        var gateway = new FakeContentServiceGateway();
+        var gateway = new FakeContentServiceGateway
+        {
+            BaseSnapshot = baseSnapshot ?? EditorTestData.EmptyBase(),
+        };
+        var payloads = new EditorAssetPayloadStore();
         var services = new ServiceCollection();
         services.AddSingleton(EditorTestData.Options());
         services.AddSingleton<IContentServiceGateway>(gateway);
-        services.AddSingleton<IEditorWorkspaceSessionFactory>(new FakeEditorSessionFactory(gateway));
+        services.AddSingleton<IAssetPayloadStore>(payloads);
+        services.AddSingleton<IEditorWorkspaceSessionFactory>(new FakeEditorSessionFactory(gateway, payloads));
         services.AddSingleton<IEditorDialogs, FakeEditorDialogs>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();
@@ -152,6 +161,56 @@ public sealed class ShellHeadlessTests
         shell = provider.GetRequiredService<ShellViewModel>();
         return provider;
     }
+
+    [Fact]
+    public Task DefinitionModule_TabIndexShowsTheMatchingForm() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        using var provider = BuildProvider(out var shell, EditorTestData.DefinitionBase());
+        var window = provider.GetRequiredService<ShellWindow>();
+        window.Show();
+        AvaloniaTestHost.Pump();
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
+        AvaloniaTestHost.Pump();
+
+        var view = Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
+        var tabs = view.GetVisualDescendants().OfType<TabControl>().First();
+        Assert.Equal(
+            ["Classes", "Items", "NPCs"],
+            tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray());
+
+        var module = Assert.IsType<DefinitionEditorViewModel>(
+            shell.Modules.Single(static candidate => candidate.Id == "definitions"));
+        (int Index, DefinitionEditorKind Kind, Guid ExpectedId)[] expectations =
+        [
+            (0, DefinitionEditorKind.Class, EditorTestData.ClassId.Value),
+            (1, DefinitionEditorKind.Item, EditorTestData.ItemId.Value),
+            (2, DefinitionEditorKind.Npc, EditorTestData.NpcId.Value),
+        ];
+
+        foreach (var (index, kind, expectedId) in expectations)
+        {
+            tabs.SelectedIndex = index;
+            AvaloniaTestHost.Pump();
+
+            Assert.Equal(index, module.SelectedKindIndex);
+            Assert.Equal(kind, module.SelectedKind);
+            Assert.True(
+                kind switch
+                {
+                    DefinitionEditorKind.Class => module.IsClassKind && module.ClassForm.Id.Value == expectedId,
+                    DefinitionEditorKind.Item => module.IsItemKind && module.ItemForm.Id.Value == expectedId,
+                    _ => module.IsNpcKind && module.NpcForm.Id.Value == expectedId,
+                },
+                FormattableString.Invariant(
+                    $"tab {index} selected kind {module.SelectedKind}; class {module.ClassForm.Id.Value:D}; item {module.ItemForm.Id.Value:D}; npc {module.NpcForm.Id.Value:D}; expected {expectedId:D}"));
+        }
+
+        Assert.True(tabs.IsVisible);
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
 
     private static ContentControl? FindModuleHost(Window window) =>
         window.FindControl<ContentControl>("ModuleHost");

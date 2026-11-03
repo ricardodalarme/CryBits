@@ -32,21 +32,22 @@ public sealed class EditorWorkspaceSessionFactory : IEditorWorkspaceSessionFacto
     /// <param name="gateway">The content service gateway.</param>
     /// <param name="options">The shell options that carry the audit identity.</param>
     /// <param name="payloads">
-    /// The editor-owned asset payload store the sessions use to upload imported assets, or
-    /// <see langword="null"/> to create sessions without a payload store.
+    /// The editor-owned asset payload store the sessions upload from. The composition root owns the single
+    /// instance shared with the Tilesets module.
     /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public EditorWorkspaceSessionFactory(
         IContentServiceGateway gateway,
         EditorShellOptions options,
-        IAssetPayloadStore? payloads = null)
+        IAssetPayloadStore payloads)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(payloads);
 
         _gateway = gateway;
         _options = options;
-        _payloads = payloads ?? EmptyAssetPayloadStore.Instance;
+        _payloads = payloads;
     }
 
     /// <inheritdoc />

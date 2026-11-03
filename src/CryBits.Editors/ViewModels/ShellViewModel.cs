@@ -77,24 +77,25 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// <param name="dialogs">The blocking dialog port.</param>
     /// <param name="options">The shell options.</param>
     /// <param name="assetPayloads">
-    /// The editor payload store used by the Tilesets module and by publish-time asset uploads, or
-    /// <see langword="null"/> to create a store owned by the shell.
+    /// The editor payload store shared with the workspace session factory. The composition root owns the
+    /// single instance, so an import registers its bytes in exactly the store publish uploads from.
     /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public ShellViewModel(
         IEditorWorkspaceSessionFactory sessionFactory,
         IEditorDialogs dialogs,
         EditorShellOptions options,
-        IAssetPayloadStore? assetPayloads = null)
+        IAssetPayloadStore assetPayloads)
     {
         ArgumentNullException.ThrowIfNull(sessionFactory);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(assetPayloads);
 
         _sessionFactory = sessionFactory;
         _dialogs = dialogs;
         _options = options;
-        var payloads = assetPayloads ?? new EditorAssetPayloadStore();
+        var payloads = assetPayloads;
         _mapModule = new MapEditorViewModel();
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule = new DefinitionEditorViewModel();
@@ -907,6 +908,16 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         if (module is not null)
         {
             SelectedModule = module;
+        }
+
+        switch (path.Kind)
+        {
+            case DocumentKind.Definition when path.DefinitionKind == DefinitionKind.Tileset:
+                _tilesetModule.Select(path);
+                break;
+            case DocumentKind.Definition:
+                _definitionModule.Select(path);
+                break;
         }
 
         NavigationTarget = path.ToString();

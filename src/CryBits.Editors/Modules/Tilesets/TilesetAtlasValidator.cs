@@ -64,8 +64,9 @@ public static class TileGridBuilder
 /// <para>
 /// <see cref="CryBits.Content.Validation.ContentValidator"/> owns reference integrity and asset
 /// metadata. This validator answers the questions an import surface must answer before it lets the
-/// author stage tiles: duplicate tile indices, tiles that fall outside the imported page, frames that
-/// overlap, and paint palette indices that do not resolve to the tileset texture.
+/// author stage tiles: duplicate tile indices, tiles that fall outside the imported page, and frames
+/// that overlap. Palette checks are limited to the map-level fact the editor can see — whether a map
+/// palette names the tileset texture at all; the per-tile asset index is the validator's rule.
 /// </para>
 /// <para>
 /// Diagnostics use the <c>tileset/{id}</c> source the workspace resolver understands, so the existing
@@ -88,12 +89,6 @@ public static class TilesetAtlasValidator
 
     /// <summary>The tileset declares tile dimensions that are not positive.</summary>
     public const string InvalidTileDimensions = "tileset.editor.invalid-tile-dimensions";
-
-    /// <summary>A paint palette index does not address the map palette.</summary>
-    public const string PaletteIndexOutOfRange = "tileset.editor.palette-index-out-of-range";
-
-    /// <summary>A paint palette index addresses a different asset than the tileset texture.</summary>
-    public const string PaletteTextureMismatch = "tileset.editor.palette-texture-mismatch";
 
     /// <summary>The tileset texture is absent from the map palette.</summary>
     public const string TextureMissingFromPalette = "tileset.editor.texture-missing-from-palette";
@@ -180,14 +175,15 @@ public static class TilesetAtlasValidator
         return diagnostics.ToImmutable();
     }
 
-    /// <summary>Validates the tileset's paint indices against one map palette.</summary>
+    /// <summary>Validates that a map palette can paint the tileset texture.</summary>
     /// <param name="map">The map whose palette paints the tileset.</param>
     /// <param name="tileset">The tileset being painted.</param>
-    /// <returns>The palette diagnostics for the map.</returns>
+    /// <returns>A warning when the palette does not name the tileset texture; otherwise empty.</returns>
     /// <remarks>
-    /// A map tile stores an index into the map's asset palette, and the tileset's tile index is the
-    /// authoring paint index. A tile can therefore be painted only when its index addresses a palette
-    /// slot that resolves to the tileset texture.
+    /// A map palette is a list of textures, and a tile stores an index into that list. The editor can
+    /// therefore answer only the whole-palette question: does this map name the tileset texture at all?
+    /// Whether a particular tile's index resolves to a valid palette slot is
+    /// <see cref="CryBits.Content.Validation.ContentValidator"/>'s rule and is not re-checked here.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static ImmutableArray<Diagnostic> ValidatePalette(MapDefinition map, TilesetDefinition tileset)
@@ -195,54 +191,24 @@ public static class TilesetAtlasValidator
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(tileset);
 
-        var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
-        var source = Source(tileset.Id);
         var palette = map.AssetPalette;
-        var texturePresent = false;
         for (var index = 0; index < palette.Length; index++)
         {
             if (palette[index] == tileset.Texture)
             {
-                texturePresent = true;
-                break;
+                return [];
             }
         }
 
-        if (!texturePresent)
-        {
-            diagnostics.Add(new Diagnostic(
+        return
+        [
+            new Diagnostic(
                 TextureMissingFromPalette,
                 DiagnosticSeverity.Warning,
                 FormattableString.Invariant(
                     $"The map palette of {map.Id.Value:D} does not contain the tileset texture {tileset.Texture.Value:D}, so its tiles cannot be painted on this map."),
-                source));
-        }
-
-        foreach (var tile in tileset.Tiles.Sort(static (left, right) => left.Index.CompareTo(right.Index)))
-        {
-            if ((uint)tile.Index >= (uint)palette.Length)
-            {
-                diagnostics.Add(new Diagnostic(
-                    PaletteIndexOutOfRange,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The tile index {tile.Index} is outside the {palette.Length}-entry palette of {map.Id.Value:D}."),
-                    source));
-                continue;
-            }
-
-            if (palette[tile.Index] != tileset.Texture)
-            {
-                diagnostics.Add(new Diagnostic(
-                    PaletteTextureMismatch,
-                    DiagnosticSeverity.Error,
-                    FormattableString.Invariant(
-                        $"The tile index {tile.Index} addresses palette slot {tile.Index}, which is not the tileset texture {tileset.Texture.Value:D}."),
-                    source));
-            }
-        }
-
-        return diagnostics.ToImmutable();
+                Source(tileset.Id)),
+        ];
     }
 
     /// <summary>Validates the tileset against every map that paints it.</summary>

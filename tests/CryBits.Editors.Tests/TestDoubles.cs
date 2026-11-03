@@ -499,10 +499,21 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
 internal sealed class FakeEditorSessionFactory : IEditorWorkspaceSessionFactory
 {
     private readonly IContentServiceGateway _gateway;
+    private readonly IAssetPayloadStore _payloads;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="gateway">The gateway the session uses for publish operations.</param>
-    public FakeEditorSessionFactory(IContentServiceGateway gateway) => _gateway = gateway;
+    /// <param name="payloads">
+    /// The payload store the session uploads from, or <see langword="null"/> for a store owned by the fake.
+    /// </param>
+    public FakeEditorSessionFactory(IContentServiceGateway gateway, IAssetPayloadStore? payloads = null)
+    {
+        _gateway = gateway;
+        _payloads = payloads ?? new EditorAssetPayloadStore();
+    }
+
+    /// <summary>The payload store the opened sessions share.</summary>
+    public IAssetPayloadStore Payloads => _payloads;
 
     /// <summary>The number of open calls.</summary>
     public int Opens { get; private set; }
@@ -514,7 +525,7 @@ internal sealed class FakeEditorSessionFactory : IEditorWorkspaceSessionFactory
     {
         Opens++;
         var snapshot = await _gateway.OpenBaseAsync(baseRevision, ct).ConfigureAwait(false);
-        return new EditorWorkspaceSession(snapshot, _gateway, "test-editor");
+        return new EditorWorkspaceSession(snapshot, _gateway, "test-editor", _payloads);
     }
 }
 
