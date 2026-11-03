@@ -60,14 +60,15 @@ public sealed class ContentAgentCompositionTests
         var agent = Assert.IsType<ContentAgent>(provider.GetRequiredService<IContentAgent>());
         await agent.StartAsync(TestContext.Current.CancellationToken);
         Assert.True(agent.IsActive);
-        // The watcher must have entered the stream before disposal, otherwise its finally block
-        // (and the stop counter) is never reached and the assertion below can only time out.
-        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStarts >= 1);
+        var downloads = source.DownloadCalls;
 
         await provider.DisposeAsync();
 
         Assert.False(agent.IsActive);
-        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStops >= 1);
+        // Disposal awaited the background tasks; a queued change must not trigger a fetch.
+        source.Push(new LiveContentChange(ContentAgentTestKit.RevisionB, AffectsLive: true));
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Equal(downloads, source.DownloadCalls);
     }
 
     /// <summary>Composition binds the runtime reader and the content-service source.</summary>

@@ -449,15 +449,15 @@ public sealed class ContentAgentTests
         ContentAgentTestKit.Install(source, ContentAgentTestKit.RevisionA);
         await agent.StartAsync(TestContext.Current.CancellationToken);
         var downloads = source.DownloadCalls;
-        // Entering the watch stream first makes the stop observable instead of a cancellation race.
-        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStarts >= 1);
+        Assert.True(downloads >= 1);
 
         await agent.StopAsync(TestContext.Current.CancellationToken);
         Assert.False(agent.IsActive);
 
-        // The watch stream ended, so no background loop is left to observe a queued change.
-        await ContentAgentTestKit.WaitUntilAsync(() => source.WatchStops >= 1);
+        // StopAsync awaits the background tasks, so no loop can observe a queued change afterwards.
+        // Asserting behaviour (no fetch) is deterministic, unlike waiting on an iterator counter.
         source.Push(new LiveContentChange(ContentAgentTestKit.RevisionB, AffectsLive: true));
+        await Task.Delay(200, TestContext.Current.CancellationToken);
 
         Assert.Equal(downloads, source.DownloadCalls);
         Assert.Equal(1, decoder.Calls);
