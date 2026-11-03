@@ -92,6 +92,10 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
+        // A frame from a newer revision must never resolve its asset identities against the previous
+        // revision's uploads.
+        source.Renderer.Activate(frame.Revision);
+
         context.Custom(new SkiaMapDrawOperation(
             source.Renderer,
             frame.DrawList,

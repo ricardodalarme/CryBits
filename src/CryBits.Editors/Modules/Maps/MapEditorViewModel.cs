@@ -775,6 +775,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             return;
         }
 
+        MapId previousMapId = _map?.Definition.Id ?? MapId.Empty;
         _revision = snapshot.Revision;
         _mapIds = [.. snapshot.Maps.Items.Select(static map => map.Definition.Id)];
         _npcIds = [.. snapshot.Definitions.Npcs.Items.Select(static npc => npc.Id)];
@@ -788,6 +789,13 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         selected ??= snapshot.Maps.Items.Count > 0 ? snapshot.Maps.Items[0] : null;
         _map = selected;
         _selectedMapId = selected?.Definition.Id ?? MapId.Empty;
+
+        if (!previousMapId.IsEmpty && previousMapId != _selectedMapId)
+        {
+            // A different map can never reuse the previous map's cached chunk lists, even when the
+            // content revision did not change.
+            _scene.Invalidate(previousMapId);
+        }
 
         if (!ReferenceEquals(_assets, snapshot.Assets))
         {
