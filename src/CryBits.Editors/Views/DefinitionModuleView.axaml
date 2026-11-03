@@ -1,0 +1,185 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.DefinitionModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:def="using:CryBits.Editors.Modules.Definitions"
+    x:DataType="def:DefinitionEditorViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+            <Button Content="New" Command="{Binding NewCommand}" />
+            <Button Content="Save" Command="{Binding SaveCommand}" />
+            <Button Content="Remove" Command="{Binding DeleteCommand}" />
+            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="16">
+            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                    <TextBlock Text="Definition kind" FontWeight="SemiBold" />
+                    <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}">
+                        <TabItem Header="Items" />
+                        <TabItem Header="NPCs" />
+                        <TabItem Header="Classes" />
+                    </TabControl>
+                    <ListBox
+                        Grid.Row="2"
+                        ItemsSource="{Binding Definitions}"
+                        SelectedItem="{Binding SelectedDefinition, Mode=TwoWay}"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="def:DefinitionListEntry">
+                                <TextBlock Text="{Binding Label}" FontFamily="monospace" FontSize="12" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Column="1">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Identity" FontWeight="SemiBold" FontSize="16" />
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsItemKind}">
+                        <TextBlock Text="Item" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ItemForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
+                        <TextBlock Text="Name key" FontSize="11" />
+                        <TextBox Text="{Binding ItemForm.NameKey, Mode=TwoWay}" />
+                        <TextBlock Text="Description key" FontSize="11" />
+                        <TextBox Text="{Binding ItemForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Icon asset" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ItemForm.Icon.Options}"
+                            SelectedItem="{Binding ItemForm.Icon.Selected, Mode=TwoWay}" />
+                        <TextBlock Text="Kind" FontSize="11" />
+                        <ComboBox ItemsSource="{Binding ItemForm.Kinds}" SelectedItem="{Binding ItemForm.Kind, Mode=TwoWay}" />
+                        <CheckBox Content="Stackable" IsChecked="{Binding ItemForm.Stackable, Mode=TwoWay}" />
+                        <TextBlock Text="Max stack" FontSize="11" />
+                        <TextBox Text="{Binding ItemForm.MaxStack, Mode=TwoWay}" />
+                        <TextBlock Text="Equipment slot" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ItemForm.EquipmentSlots}"
+                            SelectedItem="{Binding ItemForm.EquipSlot, Mode=TwoWay}" />
+                        <TextBlock Text="Required class" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ItemForm.RequiredClass.Options}"
+                            SelectedItem="{Binding ItemForm.RequiredClass.Selected, Mode=TwoWay}" />
+                        <TextBlock Text="Price" FontSize="11" />
+                        <TextBox Text="{Binding ItemForm.Price, Mode=TwoWay}" />
+                        <TextBlock Text="Potion experience" FontSize="11" />
+                        <TextBox Text="{Binding ItemForm.PotionExperience, Mode=TwoWay}" />
+                        <TextBlock
+                            Text="{Binding ItemForm.ModifierCount, StringFormat='Authored attribute modifiers preserved: {0}'}"
+                            FontSize="11"
+                            Opacity="0.6" />
+                        <TextBlock
+                            Text="{Binding ItemForm.PotionEffectCount, StringFormat='Authored potion effects preserved: {0}'}"
+                            FontSize="11"
+                            Opacity="0.6" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsNpcKind}">
+                        <TextBlock Text="NPC" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding NpcForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
+                        <TextBlock Text="Name key" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.NameKey, Mode=TwoWay}" />
+                        <TextBlock Text="Description key" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Sprite asset" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding NpcForm.Sprite.Options}"
+                            SelectedItem="{Binding NpcForm.Sprite.Selected, Mode=TwoWay}" />
+                        <TextBlock Text="Behavior" FontSize="11" />
+                        <ComboBox ItemsSource="{Binding NpcForm.Behaviors}" SelectedItem="{Binding NpcForm.Behavior, Mode=TwoWay}" />
+                        <TextBlock Text="Strength / Endurance / Intelligence / Agility / Will" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding NpcForm.Strength, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding NpcForm.Endurance, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding NpcForm.Intelligence, Mode=TwoWay}" />
+                            <TextBox Grid.Column="3" Text="{Binding NpcForm.Agility, Mode=TwoWay}" />
+                            <TextBox Grid.Column="4" Text="{Binding NpcForm.Will, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="HP / MP / Max HP / Max MP" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding NpcForm.Hp, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding NpcForm.Mp, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding NpcForm.MaxHp, Mode=TwoWay}" />
+                            <TextBox Grid.Column="3" Text="{Binding NpcForm.MaxMp, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="Aggro range (tiles)" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.AggroRangeTiles, Mode=TwoWay}" />
+                        <TextBlock Text="Movement speed" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.MovementSpeed, Mode=TwoWay}" />
+                        <TextBlock Text="Experience reward" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.ExperienceReward, Mode=TwoWay}" />
+                        <TextBlock Text="Dialogue key" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.DialogueKey, Mode=TwoWay}" />
+                        <TextBlock Text="Shop" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding NpcForm.Shop.Options}"
+                            SelectedItem="{Binding NpcForm.Shop.Selected, Mode=TwoWay}" />
+                        <TextBlock Text="Respawn seconds" FontSize="11" />
+                        <TextBox Text="{Binding NpcForm.RespawnSeconds, Mode=TwoWay}" />
+                        <TextBlock
+                            Text="{Binding NpcForm.DropCount, StringFormat='Authored loot entries preserved: {0}'}"
+                            FontSize="11"
+                            Opacity="0.6" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsClassKind}">
+                        <TextBlock Text="Class" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ClassForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
+                        <TextBlock Text="Name key" FontSize="11" />
+                        <TextBox Text="{Binding ClassForm.NameKey, Mode=TwoWay}" />
+                        <TextBlock Text="Description key" FontSize="11" />
+                        <TextBox Text="{Binding ClassForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Sprite asset" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ClassForm.Sprite.Options}"
+                            SelectedItem="{Binding ClassForm.Sprite.Selected, Mode=TwoWay}" />
+                        <TextBlock Text="Female sprite asset" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ClassForm.FemaleSprite.Options}"
+                            SelectedItem="{Binding ClassForm.FemaleSprite.Selected, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <CheckBox Content="Male" IsChecked="{Binding ClassForm.AllowsMale, Mode=TwoWay}" />
+                            <CheckBox Content="Female" IsChecked="{Binding ClassForm.AllowsFemale, Mode=TwoWay}" />
+                        </StackPanel>
+                        <TextBlock Text="Strength / Endurance / Intelligence / Agility / Will" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding ClassForm.Strength, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding ClassForm.Endurance, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding ClassForm.Intelligence, Mode=TwoWay}" />
+                            <TextBox Grid.Column="3" Text="{Binding ClassForm.Agility, Mode=TwoWay}" />
+                            <TextBox Grid.Column="4" Text="{Binding ClassForm.Will, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="HP / MP / Max HP / Max MP" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding ClassForm.Hp, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding ClassForm.Mp, Mode=TwoWay}" />
+                            <TextBox Grid.Column="2" Text="{Binding ClassForm.MaxHp, Mode=TwoWay}" />
+                            <TextBox Grid.Column="3" Text="{Binding ClassForm.MaxMp, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="Start map" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ClassForm.StartMap.Options}"
+                            SelectedItem="{Binding ClassForm.StartMap.Selected, Mode=TwoWay}" />
+                        <TextBlock Text="Start X / Start Y" FontSize="11" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <TextBox Text="{Binding ClassForm.StartX, Mode=TwoWay}" />
+                            <TextBox Grid.Column="1" Text="{Binding ClassForm.StartY, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="Start direction" FontSize="11" />
+                        <ComboBox
+                            ItemsSource="{Binding ClassForm.Directions}"
+                            SelectedItem="{Binding ClassForm.StartDirection, Mode=TwoWay}" />
+                        <TextBlock
+                            Text="{Binding ClassForm.StartingItemCount, StringFormat='Authored starting items preserved: {0}'}"
+                            FontSize="11"
+                            Opacity="0.6" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>
