@@ -71,6 +71,13 @@ namespace CryBits.Server.Ticking;
 /// command rejections use. A fact whose subject the observer cannot resolve is skipped instead of encoded
 /// with a foreign alias, and one observer's failure never aborts the tick or starves the others.
 /// </para>
+/// <para>
+/// <b>Chat audiences.</b> The fan-out is per zone, so a <c>Global</c> line reaches only the observers of the
+/// zone that emitted it; cross-zone global chat is a W7-I gap. Private, party, and trade lines are addressed:
+/// the emitter delivers a private line to its addressee and the sender's echo, and a party or trade line to
+/// the sender's echo only, because their audience is not carried in the fact yet (W7-I/W7-K own supplying
+/// the party membership and trade participants). A cancelled send is a closing session, not a fan-out fault.
+/// </para>
 /// </remarks>
 public sealed class ServerTickHost :
     IServerTickHost,
@@ -93,6 +100,8 @@ public sealed class ServerTickHost :
     private readonly ServerMetrics _metrics;
     private readonly ServerOptions _options;
     private readonly int _aliasCapacity;
+    private readonly int _eventBatchCapacity;
+    private readonly ISessionPresenceSink? _presence;
     private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly ILogger<ServerTickHost> _logger;
     private readonly ILoggerFactory _loggerFactory;
@@ -110,6 +119,7 @@ public sealed class ServerTickHost :
     private int _tickSessionCount;
 
     private ZoneTickRegistry _zones = new([]);
+    private int _fanOutFaultFlag;
     private bool _zonesBuilt;
     private int _started;
     private int _running;
@@ -143,6 +153,16 @@ public sealed class ServerTickHost :
     /// <see cref="InterestManager.DefaultAliasCapacity"/>. Aliases are never reused (ADR-057), so this is a
     /// per-session budget rather than a per-tick one.
     /// </param>
+    /// <param name="eventBatchCapacity">
+    /// The per-type capacity of each zone's whole-tick event batch, or <see langword="null"/> for
+    /// <see cref="TickEventAccumulator.DefaultCapacity"/>. A fact the capacity refuses is counted and
+    /// surfaced through <see cref="TickResult.EventsDropped"/> instead of growing the tick's memory.
+    /// </param>
+    /// <param name="presence">
+    /// The presence seam a released character is reported to, or <see langword="null"/> for none. The
+    /// composition root binds it to the party registry so a disconnected member cannot stay online in the
+    /// world-scoped party aggregate.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -164,7 +184,9 @@ public sealed class ServerTickHost :
         ServerIngressOptions? ingressOptions = null,
         SnapshotClientFlowPolicy? flowPolicy = null,
         TickMetrics? tickMetrics = null,
-        int? aliasCapacity = null)
+        int? aliasCapacity = null,
+        int? eventBatchCapacity = null,
+        ISessionPresenceSink? presence = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -179,9 +201,12 @@ public sealed class ServerTickHost :
 
         var rate = _options.CreateTickRate();
         _aliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity;
+        _eventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity;
+        _presence = presence;
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_aliasCapacity, nameof(aliasCapacity));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_eventBatchCapacity, nameof(eventBatchCapacity));
 
         // A zone without a builder would create a bare world with no component registry, and the entry gate
         // would still admit a client because the zone exists. Fail at composition, not at the first tick.
@@ -432,12 +457,21 @@ public sealed class ServerTickHost :
     /// <para>
     /// Every fact is offered to every observer of the zone exactly once. A fact whose subject has no alias in
     /// one observer's table is skipped by the emitter, never encoded with a foreign alias (ADR-057): the
-    /// observer either sees the entity's snapshot and its alias, or it does not receive the fact.
+    /// observer either sees the entity's snapshot and its alias, or it does not receive the fact. A private
+    /// chat line is not offered at all to an observer that is neither its addressee nor its sender.
     /// </para>
     /// <para>
     /// One observer's failure does not abort the tick and does not starve the others: the emission of that
     /// observer stops, the rest still run, and the fault is reported through
     /// <see cref="EventFanOutResult.Faulted"/> and the metrics.
+    /// </para>
+    /// <para>
+    /// <b>Fault symmetry.</b> A send can fail in three shapes and they are classified the same way: the
+    /// emitter throws synchronously, the emitter returns a faulted <see cref="ValueTask"/>, or the failure
+    /// surfaces only when the pending send completes. All three count one fan-out fault and log at error
+    /// level; cancellation is not a fault, because it belongs to a closing session. The two synchronous
+    /// shapes mark <em>this</em> tick faulted. A failure that completes later cannot, because the tick never
+    /// waits for a client's queue, so it is latched and reported by the next fan-out of any zone.
     /// </para>
     /// </remarks>
     public EventFanOutResult FanOut(ZoneTickPlan plan, Tick tick)
@@ -448,6 +482,10 @@ public sealed class ServerTickHost :
             return default;
         }
 
+        // A fault that completed after the previous fan-out returned belongs to the next result, so it is
+        // surfaced instead of being reduced to a metric nobody reads.
+        var faulted = Interlocked.Exchange(ref _fanOutFaultFlag, 0) != 0;
+
         var consumed = batch.Count;
         var dropped = batch.DroppedCount;
 
@@ -455,12 +493,11 @@ public sealed class ServerTickHost :
 
         if (consumed == 0)
         {
-            return new EventFanOutResult(0, dropped, false);
+            return new EventFanOutResult(0, dropped, faulted);
         }
 
         _metrics.EventsConsumed(consumed);
 
-        var faulted = false;
         var count = SnapshotZoneSessions(plan.Zone.Id);
 
         for (var index = 0; index < count; index++)
@@ -481,18 +518,21 @@ public sealed class ServerTickHost :
             {
                 EmitBatch(entry, batch);
             }
+            catch (OperationCanceledException)
+            {
+                // A cancelled send belongs to a closing session, not to the fan-out: the observer is skipped
+                // and the remaining observers still receive theirs.
+            }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                faulted = true;
-                _metrics.EventFanOutFault();
-                _logger.LogError(
-                    exception,
-                    "Emitting the facts of zone {ZoneId} at tick {Tick} to session {SessionId} failed; the other observers still receive theirs.",
-                    plan.Zone.Id,
-                    tick.Value,
-                    actor.Id);
+                ReportEmissionFault(exception, actor.Id, plan.Zone.Id, tick);
             }
         }
+
+        // A synchronous failure of any observer — a throwing send or a faulted ValueTask — is picked up here,
+        // so it marks the tick that produced the fact. A failure that surfaced while that tick was running is
+        // reported by this drain; one that completes later is reported by the next one.
+        faulted |= Interlocked.Exchange(ref _fanOutFaultFlag, 0) != 0;
 
         return new EventFanOutResult(consumed, dropped, faulted);
     }
@@ -517,18 +557,6 @@ public sealed class ServerTickHost :
         for (var index = 0; index < damage.Length; index++)
         {
             EmitFact(entry, damage[index]);
-        }
-
-        var died = batch.Read<EntityDiedEvent>();
-        for (var index = 0; index < died.Length; index++)
-        {
-            EmitFact(entry, died[index]);
-        }
-
-        var respawned = batch.Read<EntityRespawnedEvent>();
-        for (var index = 0; index < respawned.Length; index++)
-        {
-            EmitFact(entry, respawned[index]);
         }
 
         var experience = batch.Read<ExperienceAwardedEvent>();
@@ -585,12 +613,6 @@ public sealed class ServerTickHost :
             EmitFact(entry, sold[index]);
         }
 
-        var party = batch.Read<PartyChangedEvent>();
-        for (var index = 0; index < party.Length; index++)
-        {
-            EmitFact(entry, party[index]);
-        }
-
         var trade = batch.Read<TradeCommittedEvent>();
         for (var index = 0; index < trade.Length; index++)
         {
@@ -604,14 +626,6 @@ public sealed class ServerTickHost :
 
     /// <summary>Frames one damage fact for one observer.</summary>
     private void EmitFact(ServerObserverReplication entry, in DamageDealtEvent fact) =>
-        SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one death fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in EntityDiedEvent fact) =>
-        SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one respawn fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in EntityRespawnedEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Frames one experience fact for one observer.</summary>
@@ -650,10 +664,6 @@ public sealed class ServerTickHost :
     private void EmitFact(ServerObserverReplication entry, in ShopSaleEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
-    /// <summary>Frames one party-change fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in PartyChangedEvent fact) =>
-        SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
     /// <summary>Frames one trade-commit fact for one observer.</summary>
     private void EmitFact(ServerObserverReplication entry, in TradeCommittedEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
@@ -661,6 +671,10 @@ public sealed class ServerTickHost :
     /// <summary>Observes one framed emission without waiting for it.</summary>
     /// <param name="entry">The observer that owns the emitter.</param>
     /// <param name="send">The emission result: framed, or skipped because the subject is not visible.</param>
+    /// <remarks>
+    /// A send that already carries a failure is classified here, in the tick that produced it, exactly like a
+    /// synchronously throwing transport. A send that is merely incomplete is observed later.
+    /// </remarks>
     private void SendEvent(ServerObserverReplication entry, ValueTask<bool> send)
     {
         if (send.IsCompletedSuccessfully)
@@ -669,7 +683,34 @@ public sealed class ServerTickHost :
             return;
         }
 
-        _ = CompleteEmissionAsync(send, entry.Session);
+        if (send.IsCanceled)
+        {
+            // The transport already reported cancellation: a closing session, not a fan-out fault.
+            return;
+        }
+
+        if (send.IsFaulted)
+        {
+            // Reading Exception marks it observed; the tick must not let an unobserved task exception surface.
+            Exception exception = send.AsTask().Exception!;
+
+            if (IsCancellation(exception))
+            {
+                // A cancellation surfaced as a fault (a transport that completes with a faulted task carrying
+                // an OperationCanceledException) is the same closing session, not a fan-out fault.
+                return;
+            }
+
+            // The failure is already known in this tick, so it is classified here exactly like a
+            // synchronously throwing transport: counted, logged at error level, and folded into the result of
+            // the fan-out that is running.
+            Interlocked.Exchange(ref _fanOutFaultFlag, 1);
+
+            ReportEmissionFault(exception, entry.Session, entry.Zone, LastTick);
+            return;
+        }
+
+        _ = CompleteEmissionAsync(send, entry.Session, entry.Zone);
     }
 
     /// <summary>Records one emission outcome.</summary>
@@ -687,7 +728,16 @@ public sealed class ServerTickHost :
     }
 
     /// <summary>Completes an emission that did not finish synchronously.</summary>
-    private async Task CompleteEmissionAsync(ValueTask<bool> send, SessionId session)
+    /// <param name="send">The pending emission.</param>
+    /// <param name="session">The session the fact was addressed to.</param>
+    /// <param name="zone">The zone the fact belongs to.</param>
+    /// <remarks>
+    /// A failure that surfaces here is a fan-out fault of the same class as a synchronous one: it is counted,
+    /// logged at error level, and latched so the next fan-out reports the tick as faulted. Cancellation is the
+    /// closing session, not a fault. The tick that produced the fact has already returned, so this path can
+    /// only attribute the fault to the next one.
+    /// </remarks>
+    private async Task CompleteEmissionAsync(ValueTask<bool> send, SessionId session, ZoneId zone)
     {
         try
         {
@@ -697,19 +747,47 @@ public sealed class ServerTickHost :
         {
             // A cancelled send belongs to a closing session.
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
+        catch (Exception exception) when (exception is not OutOfMemoryException && !IsCancellation(exception))
         {
-            _metrics.EventFanOutFault();
-            _logger.LogDebug(
-                exception,
-                "Queueing a gameplay event for session {SessionId} failed; the next snapshot supersedes it.",
-                session);
+            Interlocked.Exchange(ref _fanOutFaultFlag, 1);
+            ReportEmissionFault(exception, session, zone, LastTick);
         }
+    }
+
+    /// <summary>Returns whether an emission failure is a cancellation rather than a fault.</summary>
+    /// <param name="exception">The failure to classify.</param>
+    /// <returns><see langword="true"/> when every cause is a cancellation.</returns>
+    /// <remarks>
+    /// An awaiting caller sees an <see cref="OperationCanceledException"/> directly, while reading a faulted
+    /// task's <see cref="Task.Exception"/> yields the aggregate. Both are a closing session, not a fan-out
+    /// fault, so the classification has to look through the aggregate.
+    /// </remarks>
+    private static bool IsCancellation(Exception exception) =>
+        exception is OperationCanceledException
+        || (exception is AggregateException aggregate
+            && aggregate.InnerExceptions.Count > 0
+            && aggregate.InnerExceptions.All(static inner => inner is OperationCanceledException));
+
+    /// <summary>Counts and logs one failed emission.</summary>
+    /// <param name="exception">The failure.</param>
+    /// <param name="session">The session whose lane failed.</param>
+    /// <param name="zone">The zone the fact belongs to.</param>
+    /// <param name="tick">The tick the failure is attributed to.</param>
+    private void ReportEmissionFault(Exception exception, SessionId session, ZoneId zone, Tick tick)
+    {
+        _metrics.EventFanOutFault();
+        _logger.LogError(
+            exception,
+            "Emitting the facts of zone {ZoneId} at tick {Tick} to session {SessionId} failed; the other observers still receive theirs and the tick keeps running.",
+            zone,
+            tick.Value,
+            session);
     }
 
     /// <inheritdoc />
     public void Reject(SessionId session, ProtocolErrorCode code, string detail)
-    {        if (!_sessions.TryGetFrames(session, out var frames))
+    {
+        if (!_sessions.TryGetFrames(session, out var frames))
         {
             // The session already closed; there is no peer left to tell.
             return;
@@ -734,6 +812,18 @@ public sealed class ServerTickHost :
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// <para>
+    /// This is the ingress rejection path: a frame is refused before the graph runs, so the fact is not part of
+    /// the zone's event batch and is never fanned out. It is delivered to the acting session's observer only,
+    /// because a rejection names the actor that must learn about it.
+    /// </para>
+    /// <para>
+    /// The simulation also rejects commands from inside its systems (an out-of-range step, a cooldown, a
+    /// silenced chat line). Those facts are still undelivered: W7-I owns folding them into the fan-out, and
+    /// when it does, the delivery must keep the same rule — the acting observer only, never a broadcast.
+    /// </para>
+    /// </remarks>
     public void Reject(in CryBits.Simulation.Contracts.Events.CommandRejectedEvent rejection)
     {
         if (!TryFindSession(rejection.Actor, out var session)
@@ -835,7 +925,10 @@ public sealed class ServerTickHost :
 
             // One batch per zone: the plan attaches it to the zone's boundary, so the accumulator captures
             // every phase of that zone's tick and nothing of another zone's.
-            var plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems, new TickEventAccumulator());
+            var plan = ZoneTickPlan.Create(
+                zone,
+                definition.ScheduledSystems,
+                new TickEventAccumulator(_eventBatchCapacity));
 
             plans.Add(plan);
             _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
@@ -1161,7 +1254,7 @@ public sealed class ServerTickHost :
             character.Key,
             handle,
             new SnapshotSender(actor.Frames, transport),
-            new GameplayEventEmitter(actor.Frames, observer))
+            new GameplayEventEmitter(actor.Frames, observer, characterKey: character.Key))
         {
             BaseRadiusChunks = observer.Policy.RadiusChunks,
         };
@@ -1188,6 +1281,11 @@ public sealed class ServerTickHost :
         if (_observers.Remove(session, out var entry))
         {
             _persistence.UnbindCharacter(entry.CharacterKey);
+
+            // The character leaves the world: the presence seam tells the world-scoped aggregates (the party
+            // registry today) that its durable member is offline, so a disconnected player cannot stay
+            // "online" in a registry no tick can repair.
+            _presence?.SessionReleased(entry.CharacterKey, LastTick);
         }
 
         _ = _interest.UnregisterObserver(session);

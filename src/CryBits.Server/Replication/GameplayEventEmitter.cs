@@ -4,6 +4,7 @@ using CryBits.Protocol.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Contracts.Events;
+using ChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
 using PartyChange = CryBits.Simulation.Contracts.Events.PartyChangeKind;
 using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
 using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;
@@ -32,13 +33,32 @@ namespace CryBits.Server.Replication;
 /// <see cref="SkippedEventCount"/> so the replication metrics can see it.
 /// </para>
 /// <para>
-/// <b>Chat outside the area of interest.</b> The generated <c>ChatMessage</c> carries a session alias, a
-/// channel, the text, and the tick; it carries no display name and no durable key. A global or trade line
-/// from a sender the observer cannot see therefore has no alias to put on the wire and is skipped, and
+/// <b>Chat audience.</b> The generated <c>ChatMessage</c> carries a session alias, a channel, the text, and
+/// the tick; it carries no display name and no durable key. A global or trade line from a sender the
+/// observer cannot see therefore has no alias to put on the wire and is skipped, and
 /// <see cref="SkippedEventCount"/> records it. This is a deliberate, pinned limitation: cross-AOI chat
 /// needs the sender's display name (or <c>EntityKey</c>) in the payload, which is a W5-H schema decision,
 /// with W7-D deciding which observers receive the line. Until then W7-D routes chat only among observers
 /// that can resolve the sender.
+/// </para>
+/// <para>
+/// <b>Zone scope.</b> A <see cref="ChatChannel.Global"/> line is delivered only to the observers of the
+/// zone that emitted it, because the fan-out is per zone. The contract's channel wording describes the
+/// eventual audience; cross-zone global chat is a W7-I gap and is not implemented here.
+/// </para>
+/// <para>
+/// A <b>private</b> line is addressed to exactly one durable character (<see cref="ChatMessageEvent.Target"/>).
+/// The emitter delivers it only to that character's observer, plus the sender's own echo, and never to a
+/// bystander that happens to resolve the alias: routing a whisper by area of interest would broadcast it to
+/// everyone nearby. An emitter built without a character key is fail-closed: every addressed line is skipped,
+/// because such an observer cannot be the recipient. The keyless guard runs before the target comparison, so
+/// an empty target can never satisfy it by matching the empty key.
+/// </para>
+/// <para>
+/// A <b>party</b> or <b>trade</b> line is also addressed, but the fact carries no resolved audience for
+/// either channel. Until W7-I/W7-K supply the party membership and the trade participants to the delivery
+/// path, the emitter fails closed and delivers such a line to the sender's own echo only; broadcasting it
+/// to the zone observers would leak a private audience to bystanders.
 /// </para>
 /// <para>
 /// Emission is per observer. A broadcast (a local chat line, a party change) is the caller's fan-out over
@@ -50,20 +70,27 @@ public sealed class GameplayEventEmitter
     private readonly ISessionFrames _frames;
     private readonly ObserverInterest _observer;
     private readonly GameplayEventSender _sender;
+    private readonly EntityKey _characterKey;
 
     /// <summary>Creates the emitter for one observer.</summary>
     /// <param name="frames">The session seam that frames the payload and owns the sequences.</param>
     /// <param name="observer">The observer whose alias table resolves the payload aliases.</param>
     /// <param name="sender">The generated payload encoder; the shared instance when omitted.</param>
+    /// <param name="characterKey">
+    /// The durable character the observer plays, or <see cref="EntityKey.Empty"/> when unknown. A private chat
+    /// fact is delivered only to this key (and to the sender's own echo), so an unknown key is fail-closed.
+    /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public GameplayEventEmitter(
         ISessionFrames frames,
         ObserverInterest observer,
-        GameplayEventSender? sender = null)
+        GameplayEventSender? sender = null,
+        EntityKey characterKey = default)
     {
         _frames = frames ?? throw new ArgumentNullException(nameof(frames));
         _observer = observer ?? throw new ArgumentNullException(nameof(observer));
         _sender = sender ?? GameplayEventSender.Instance;
+        _characterKey = characterKey;
     }
 
     /// <summary>The number of events skipped because the observer cannot resolve their subject.</summary>
@@ -76,8 +103,37 @@ public sealed class GameplayEventEmitter
     /// <param name="fact">The chat fact.</param>
     /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
     /// <returns><see langword="true"/> when the event was framed.</returns>
+    /// <remarks>
+    /// A private line is delivered only to its addressee and to the sender's own echo. Routing it by area of
+    /// interest would broadcast a whisper to every observer that can resolve the sender's alias, which is the
+    /// privacy boundary this method enforces. A private line whose addressee did not resolve is still treated
+    /// as addressed, so it can only reach the sender's echo.
+    /// <para>
+    /// A party or trade line is addressed as well, but the fact does not yet carry the audience
+    /// (W7-I/W7-K own that gap), so only the sender's echo is delivered. Until then neither channel may be
+    /// fanned out by area of interest.
+    /// </para>
+    /// </remarks>
     public ValueTask<bool> EmitAsync(in ChatMessageEvent fact, CancellationToken cancellationToken = default)
     {
+        // A private line is addressed even when the target key did not resolve: an unresolved addressee must
+        // never turn into a broadcast, so the channel alone is enough to restrict delivery to the echo. A
+        // party or trade line is addressed too, but its audience is not in the fact yet, so it falls back to
+        // the echo until W7-I/W7-K deliver the members and participants.
+        var addressed = fact.HasTarget
+            || fact.Channel is ChatChannel.Private or ChatChannel.Party or ChatChannel.Trade;
+
+        if (addressed && fact.Sender != _observer.LocalPlayerHandle)
+        {
+            // Fail closed: a keyless emitter cannot prove it is the addressee, so it must not accept an
+            // addressed fact. The empty-key guard has to run before the comparison, or an empty target would
+            // compare equal to the empty character key and let a private fact through.
+            if (_characterKey.IsEmpty || !fact.Target.Equals(_characterKey))
+            {
+                return Skipped();
+            }
+        }
+
         if (!TryResolve(fact.Sender, out WireEntityId sender))
         {
             return Skipped();

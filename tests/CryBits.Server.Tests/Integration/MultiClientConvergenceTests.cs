@@ -34,7 +34,8 @@ public sealed class MultiClientConvergenceTests
     [Fact]
     public async Task Two_clients_converge_through_commands_snapshots_and_events()
     {
-        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        var sink = new AcceptingSnapshotSink();
+        ProductionServerZoneLayout layout = new([TestData.Zone], sink);
         using var harness = new RuntimeHarness(layout: layout);
 
         // The first tick creates the production zone; a client can only enter after that.
@@ -67,8 +68,9 @@ public sealed class MultiClientConvergenceTests
 
         uint acknowledged = keyframe.Header.SnapshotSequence;
 
-        // The client acknowledges the snapshot the server sent.
-        firstSession.Actor.Observer.AcknowledgeSnapshot(acknowledged);
+        // The client acknowledges the snapshot the server sent, through the session-message path the transport
+        // uses; the actor applies it before the next tick's handoff copies it into the interest state.
+        await AcknowledgeAsync(firstSession, acknowledged);
 
         // One attack command: accepted by ingress, applied by the production combat system.
         uint sequence = 1;
@@ -110,8 +112,14 @@ public sealed class MultiClientConvergenceTests
         Assert.Equal(2, harness.Metrics.EventsEmittedCount);
 
         // A second acknowledgement advances the baseline again: the client keeps converging on deltas.
-        firstSession.Actor.Observer.AcknowledgeSnapshot(delta.Header.SnapshotSequence);
+        await AcknowledgeAsync(firstSession, delta.Header.SnapshotSequence);
         harness.Tick();
+
+        // The persistence phase extracted a durable record for the player, keyed by its durable identity.
+        CharacterSnapshot durable = sink.Snapshots.Last(candidate => candidate.Key.Equals(FirstKey));
+        Assert.Equal(TestData.Zone, durable.Zone);
+        Assert.True(durable.Tick.Value > 0);
+        Assert.NotEmpty(durable.Profile.Name.ToString());
 
         SnapshotReadResult converged = Decode(firstSession);
         Assert.True(converged.Header.BaselineSequence >= delta.Header.SnapshotSequence);
@@ -167,6 +175,13 @@ public sealed class MultiClientConvergenceTests
     private static CryBits.Persistence.Models.CharacterRecord SecondRecord() =>
         TestData.Character("Bob", characterId: Guid.Parse("c3000000-0000-4000-8000-000000000002"));
 
+    /// <summary>Sends one acknowledgement through the session's message queue and drains it.</summary>
+    private static async Task AcknowledgeAsync(JoinedSession session, uint snapshotSequence)
+    {
+        Assert.True(session.Actor.TryEnqueue(new SessionMessage.SnapshotAcknowledged(snapshotSequence, 0)));
+        await session.Actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+    }
+
     /// <summary>Decodes the newest snapshot a session received.</summary>
     private static SnapshotReadResult Decode(JoinedSession session)
     {
@@ -218,10 +233,32 @@ public sealed class MultiClientConvergenceTests
         return events;
     }
 
-    /// <summary>Accepts every character snapshot the persistence phase extracts.</summary>
+    /// <summary>Accepts and records every character snapshot the persistence phase extracts.</summary>
     private sealed class AcceptingSnapshotSink : ICharacterSnapshotSink
     {
+        private readonly List<CharacterSnapshot> _snapshots = [];
+
+        /// <summary>The snapshots the sink accepted, in extraction order.</summary>
+        public IReadOnlyList<CharacterSnapshot> Snapshots
+        {
+            get
+            {
+                lock (_snapshots)
+                {
+                    return [.. _snapshots];
+                }
+            }
+        }
+
         /// <inheritdoc />
-        public bool TryEnqueue(in CharacterSnapshot snapshot) => true;
+        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        {
+            lock (_snapshots)
+            {
+                _snapshots.Add(snapshot);
+            }
+
+            return true;
+        }
     }
 }

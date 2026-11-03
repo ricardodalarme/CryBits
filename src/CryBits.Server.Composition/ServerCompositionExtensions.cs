@@ -195,14 +195,23 @@ public static class ServerCompositionExtensions
 
         // The production gameplay layout: the full component registry, the merged W4 system graph, and one
         // factory per configured zone. It replaces the empty layout, which stays available for a host or a
-        // test that deliberately simulates nothing.
-        services.TryAddSingleton<IServerZoneLayout>(provider =>
+        // test that deliberately simulates nothing. The concrete registration is shared so the presence seam
+        // below reports to the very party registry the zones' party systems use.
+        services.TryAddSingleton(provider =>
             ProductionServerZoneLayout.Create(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value,
                 provider.GetRequiredService<ICharacterSnapshotSink>(),
                 provider.GetRequiredService<IPartyStore>(),
                 provider.GetRequiredService<ITradeJournal>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+        services.TryAddSingleton<IServerZoneLayout>(provider =>
+            provider.GetRequiredService<ProductionServerZoneLayout>());
+
+        // A released character is reported to the world-scoped party registry, or a disconnected member would
+        // stay online in a registry no tick repairs.
+        services.TryAddSingleton<ISessionPresenceSink>(provider =>
+            new PartySessionPresence(provider.GetRequiredService<ProductionServerZoneLayout>().Parties));
+
         services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty
@@ -225,7 +234,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IOptions<ServerOptions>>(),
                 loggerFactory,
                 provider.GetRequiredService<IGlobalDomainStep>(),
-                tickMetrics: provider.GetRequiredService<TickMetrics>());
+                tickMetrics: provider.GetRequiredService<TickMetrics>(),
+                presence: provider.GetRequiredService<ISessionPresenceSink>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 

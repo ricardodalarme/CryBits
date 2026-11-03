@@ -1,5 +1,6 @@
 using System.Buffers;
 using CryBits.Content.Catalogs;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -22,10 +23,12 @@ using CryBits.Server.World;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
+using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using SimulationWorld = CryBits.Simulation.Ecs.World;
 using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Tests.Integration;
@@ -105,11 +108,17 @@ internal sealed class ThrowingProbeSystem : ISystem
 
 /// <summary>A probe system that turns chat commands into the real chat facts.</summary>
 /// <remarks>
+/// <para>
 /// The chat system's validation is covered by its own W4-I tests; this probe exists so a replication test can
 /// produce a fact about a chosen entity without re-declaring the whole validation graph. It emits exactly the
 /// event the production system emits, through the same phase buffer.
+/// </para>
+/// <para>
+/// A private command resolves its target name exactly like the production system: the emitted fact carries the
+/// recipient's durable key, which is what makes the fan-out's audience rule testable.
+/// </para>
 /// </remarks>
-[System(Phase = SystemPhase.Simulation, Reads = [typeof(PlayerProfile)])]
+[System(Phase = SystemPhase.Simulation, Reads = [typeof(PlayerProfile), typeof(Position)])]
 internal sealed class ChatFactProbeSystem : ISystem
 {
     /// <inheritdoc />
@@ -121,11 +130,64 @@ internal sealed class ChatFactProbeSystem : ISystem
             return;
         }
 
-        foreach (ChatCommand command in commands.Get<ChatCommand>())
+        foreach (var command in commands.Get<ChatCommand>())
         {
+            var target = command.Channel == ChatChannel.Private
+                && TryResolve(context.World, command.TargetName, out var recipient)
+                    ? recipient
+                    : EntityKey.Empty;
+
             context.Events?.Emit(
-                new ChatMessageEvent(command.Actor, command.Channel, command.Message, context.Tick.Tick));
+                new ChatMessageEvent(command.Actor, command.Channel, command.Message, context.Tick.Tick, target));
         }
+    }
+
+    /// <summary>Finds the live player whose durable name matches the command target.</summary>
+    private static bool TryResolve(SimulationWorld world, FixedString64 name, out EntityKey key)
+    {
+        key = EntityKey.Empty;
+
+        if (name.IsEmpty)
+        {
+            return false;
+        }
+
+        foreach (var handle in world.Query<PlayerProfile>())
+        {
+            if (world.Read<PlayerProfile>(handle).Name.Equals(name))
+            {
+                key = world.Entities.Key(handle);
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>
+/// A probe system that emits the fact types the fan-out deliberately does not deliver.
+/// </summary>
+/// <remarks>
+/// A death, a respawn, and a command rejection have no home in the tick's event batch: the first two are
+/// snapshot-sourced (ADR-044) and the third travels the ingress rejection path only. The probe pins that the
+/// fan-out drops them, so a later package cannot add them back without a test failing.
+/// </remarks>
+[System(Phase = SystemPhase.Simulation)]
+internal sealed class SuppressedFactProbeSystem : ISystem
+{
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var events = context.Events;
+        if (events is null)
+        {
+            return;
+        }
+
+        events.Emit(new EntityDiedEvent(EntityHandle.None, null, context.Tick.Tick));
+        events.Emit(new EntityRespawnedEvent(EntityHandle.None, default, context.Tick.Tick));
+        events.Emit(new CommandRejectedEvent(EntityHandle.None, 1, CommandRejectionReason.InvalidState, context.Tick.Tick));
     }
 }
 
@@ -164,7 +226,9 @@ internal sealed class RuntimeHarness : IDisposable
         int? aliasCapacity = null,
         ILoggerFactory? loggerFactory = null,
         TickMetrics? tickMetrics = null,
-        IServerZoneLayout? layout = null)
+        IServerZoneLayout? layout = null,
+        int? eventBatchCapacity = null,
+        ISessionPresenceSink? presence = null)
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
@@ -225,7 +289,9 @@ internal sealed class RuntimeHarness : IDisposable
             loggerFactory ?? NullLoggerFactory.Instance,
             flowPolicy: flowPolicy,
             tickMetrics: tickMetrics,
-            aliasCapacity: aliasCapacity);
+            aliasCapacity: aliasCapacity,
+            eventBatchCapacity: eventBatchCapacity,
+            presence: presence);
 
         Readiness.Publish(Content);
     }
@@ -315,9 +381,10 @@ internal sealed class RuntimeHarness : IDisposable
     /// <param name="x">The tile column.</param>
     /// <param name="y">The tile row.</param>
     /// <param name="key">The durable key; the session player key when omitted.</param>
+    /// <param name="name">The character's display name, which a private chat addressee resolves.</param>
     /// <returns>The zone-local handle.</returns>
-    public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null) =>
-        ReplicationTestKit.NewPlayer(LiveZone, x, y, "Hero", key ?? IngressTestKit.PlayerKey);
+    public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null, string name = "Hero") =>
+        ReplicationTestKit.NewPlayer(LiveZone, x, y, name, key ?? IngressTestKit.PlayerKey);
 
     /// <summary>Creates an active session and registers it with the manager fake.</summary>
     /// <param name="record">The character record; the shared test character when omitted.</param>

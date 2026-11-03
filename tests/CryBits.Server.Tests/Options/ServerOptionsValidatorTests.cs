@@ -154,6 +154,73 @@ public sealed class ServerOptionsValidatorTests
         Assert.Contains("Parallelism", result.FailureMessage, StringComparison.Ordinal);
     }
 
+    /// <summary>An unconfigured zone list is valid: the layout serves its default zone.</summary>
+    [Fact]
+    public void An_empty_zone_list_is_accepted()
+    {
+        var result = _validator.Validate(null, Valid() with { ZoneIds = [] });
+
+        Assert.True(result.Succeeded, result.FailureMessage);
+    }
+
+    /// <summary>Each configured zone identity must be a non-empty GUID.</summary>
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    [InlineData("")]
+    public void An_invalid_zone_identity_is_rejected(string zone)
+    {
+        var result = _validator.Validate(
+            null,
+            Valid() with { ZoneIds = [Guid.Parse("11111111-1111-1111-1111-111111111111").ToString(), zone] });
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("ZoneIds[1]", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    /// <summary>A repeated zone identity is rejected instead of silently collapsing into one zone.</summary>
+    [Fact]
+    public void A_duplicate_zone_identity_is_rejected()
+    {
+        var zone = Guid.Parse("11111111-1111-1111-1111-111111111111").ToString();
+
+        var result = _validator.Validate(null, Valid() with { ZoneIds = [zone, zone] });
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("ZoneIds[1]", result.FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("repeats", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    /// <summary>Distinct zone identities are accepted in declaration order.</summary>
+    [Fact]
+    public void Distinct_zone_identities_are_accepted()
+    {
+        var result = _validator.Validate(
+            null,
+            Valid() with
+            {
+                ZoneIds =
+                [
+                    Guid.Parse("11111111-1111-1111-1111-111111111111").ToString(),
+                    Guid.Parse("22222222-2222-2222-2222-222222222222").ToString(),
+                ],
+            });
+
+        Assert.True(result.Succeeded, result.FailureMessage);
+    }
+
+    /// <summary>Zero is a legal world seed: the zone identity alone then seeds the streams.</summary>
+    [Theory]
+    [InlineData(0UL)]
+    [InlineData(1UL)]
+    [InlineData(ulong.MaxValue)]
+    public void A_world_seed_is_accepted_including_zero(ulong seed)
+    {
+        var result = _validator.Validate(null, Valid() with { ZoneWorldSeed = seed });
+
+        Assert.True(result.Succeeded, result.FailureMessage);
+    }
+
     private static ServerOptions Valid() => new()
     {
         ConnectionString = "Host=localhost;Database=crybits",
