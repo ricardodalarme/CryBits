@@ -218,6 +218,121 @@ public sealed class ServerTickHostTests
     }
 
     [Fact]
+    public async Task A_protocol_rejection_is_delivered_as_a_framed_error()
+    {
+        using var harness = new RuntimeHarness();
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        // A control message carried on the command stream names no acting entity, so it cannot travel as a
+        // CommandRejected event: the client is answered with a framed ProtocolError instead of silence.
+        Assert.True(
+            harness.QueueCommand(
+                session,
+                RuntimeHarness.FrameControl(
+                    MessageIds.KeyframeRequest,
+                    new GeneratedKeyframeRequest(harness.ZoneId.Value, 0)),
+                sequence: 1));
+
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.CommandsRejected);
+        Assert.Equal(1, harness.Metrics.ProtocolErrorCount);
+        Assert.Empty(session.BulkFrames);
+
+        byte[] frame = Assert.Single(session.ControlFrames);
+        FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+
+        Assert.True(read.Success);
+        Assert.Equal(MessageIds.ProtocolError, read.Header.MessageId);
+
+        byte[] body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
+
+        Assert.True(
+            MessageRegistry.TryRead(
+                MessageIds.ProtocolError,
+                body,
+                out object? message,
+                out ProtocolDecodeError decodeError),
+            decodeError.Detail);
+
+        var error = Assert.IsType<CryBits.Protocol.Messages.ProtocolError>(message);
+        Assert.Equal((ushort)ProtocolErrorCode.BadFrame, error.Code);
+        Assert.Equal(SessionState.Active, session.Actor.State);
+    }
+
+    [Fact]
+    public async Task A_queued_keyframe_request_is_dropped_when_the_session_disconnects()
+    {
+        using var harness = new RuntimeHarness();
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        Assert.True(
+            harness.QueueCommand(
+                session,
+                RuntimeHarness.FrameControl(
+                    MessageIds.KeyframeRequest,
+                    new GeneratedKeyframeRequest(harness.ZoneId.Value, 0)),
+                sequence: 1,
+                channel: ChannelKind.Control));
+
+        // The request is pending when the session disconnects; a released observer must never answer it.
+        await session.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+        harness.Sessions.Live.Remove(session.Actor);
+
+        _ = harness.Tick();
+
+        Assert.Equal(0, harness.Metrics.KeyframeServedCount);
+        Assert.Empty(session.BulkFrames);
+        Assert.Empty(session.ControlFrames);
+        Assert.Equal(0, harness.Host.ObserverCount);
+    }
+
+    [Fact]
+    public async Task Two_zones_replicate_disjoint_entity_sets()
+    {
+        using var harness = new RuntimeHarness(withSecondZone: true);
+
+        EntityHandle firstPlayer = harness.SpawnPlayer();
+        EntityKey firstKey = harness.Zone.World.Entities.Key(firstPlayer);
+        JoinedSession first = await harness.JoinAsync(key: firstKey);
+
+        EntityKey secondKey = EntityKey.New();
+        EntityHandle secondPlayer = ReplicationTestKit.NewPlayer(
+            harness.SecondZone!,
+            12,
+            12,
+            "Rival",
+            secondKey);
+        JoinedSession second = await harness.JoinAsync(
+            record: TestData.Character(name: "Rival", characterId: Guid.CreateVersion7()),
+            key: secondKey);
+
+        // A zone handoff by one session: the other keeps observing the first zone.
+        second.Actor.Observer.EnterZone(harness.SecondZoneId);
+
+        harness.Tick();
+
+        Assert.Equal(2, harness.Host.ObserverCount);
+
+        SnapshotReadResult firstSnapshot = DecodeSnapshots(first);
+        SnapshotReadResult secondSnapshot = DecodeSnapshots(second);
+
+        Assert.Equal(harness.ZoneId, firstSnapshot.Header.Zone);
+        Assert.Equal(harness.SecondZoneId, secondSnapshot.Header.Zone);
+        Assert.Contains(firstSnapshot.Spawns, spawn => spawn.Key == firstKey);
+        Assert.DoesNotContain(firstSnapshot.Spawns, spawn => spawn.Key == secondKey);
+        Assert.Contains(secondSnapshot.Spawns, spawn => spawn.Key == secondKey);
+        Assert.DoesNotContain(secondSnapshot.Spawns, spawn => spawn.Key == firstKey);
+    }
+
+    private static SnapshotReadResult DecodeSnapshots(JoinedSession session) =>
+        SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
+
+    [Fact]
     public async Task Gameplay_events_share_the_session_frame_sequence()
     {
         using var harness = new RuntimeHarness();

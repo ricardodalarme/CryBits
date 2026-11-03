@@ -23,6 +23,7 @@ using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -131,7 +132,10 @@ internal sealed class RuntimeHarness : IDisposable
         TickPersistenceOptions? persistenceOptions = null,
         IReadOnlyList<ISystem>? systems = null,
         ulong worldSeed = 7,
-        bool withSecondZone = false)
+        bool withSecondZone = false,
+        int? aliasCapacity = null,
+        ILoggerFactory? loggerFactory = null,
+        TickMetrics? tickMetrics = null)
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
@@ -188,8 +192,10 @@ internal sealed class RuntimeHarness : IDisposable
             new ManualMonotonicClock(),
             Metrics,
             Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
-            NullLoggerFactory.Instance,
-            flowPolicy: flowPolicy);
+            loggerFactory ?? NullLoggerFactory.Instance,
+            flowPolicy: flowPolicy,
+            tickMetrics: tickMetrics,
+            aliasCapacity: aliasCapacity);
 
         Readiness.Publish(Content);
     }

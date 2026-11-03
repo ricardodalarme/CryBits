@@ -63,6 +63,16 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
         _decoder = decoder ?? GeneratedCommandMessageDecoder.Instance;
     }
 
+    /// <summary>
+    /// The interest manager whose observer alias tables resolve the acting entity and every target.
+    /// </summary>
+    /// <remarks>
+    /// Exposed so a composition test can assert the decoder and the tick share one manager: two managers
+    /// would split alias state, and a command would resolve against an observer the replication step never
+    /// registered.
+    /// </remarks>
+    public InterestManager Interest => _interest;
+
     /// <inheritdoc />
     /// <exception cref="CommandValidationException">
     /// The frame cannot become a typed command. The ingress converts it into a rejection fact.

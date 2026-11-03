@@ -26,10 +26,9 @@ namespace CryBits.Server.Ticking;
 /// </param>
 /// <param name="Systems">The systems to schedule for the zone, in declaration order; empty when none.</param>
 /// <param name="Factory">
-/// The zone builder, or <see langword="null"/> for a bare zone the world runtime creates from the live
-/// content snapshot. A real gameplay layout supplies one so the zone's world registers the components its
-/// systems and the replication projection read; a bare world has no component registry and cannot host an
-/// entity.
+/// The zone builder. A real gameplay layout must supply one so the zone's world registers the components its
+/// systems and the replication projection read; a world created without it has no component registry and can
+/// host no entity, so the factory is required rather than optional.
 /// </param>
 public readonly record struct ServerZoneDefinition(
     ZoneId Zone,
@@ -41,16 +40,35 @@ public readonly record struct ServerZoneDefinition(
     /// <param name="zone">The stable zone identity.</param>
     /// <param name="worldSeed">The zone's deterministic world seed.</param>
     /// <param name="systems">The systems to schedule, or <see langword="null"/> for none.</param>
-    /// <param name="factory">
-    /// The zone builder, or <see langword="null"/> for a bare zone the world runtime creates.
-    /// </param>
+    /// <param name="factory">The zone builder; it is required.</param>
     /// <returns>The definition.</returns>
+    /// <exception cref="ArgumentException"><paramref name="zone"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// Both checks run here, at creation, instead of at the first tick: a zone without an identity or a
+    /// builder would exist for the entry gate but could never host, replicate, or save an entity, and an
+    /// operator would only discover it after a client connected.
+    /// </remarks>
     public static ServerZoneDefinition Create(
         ZoneId zone,
         ulong worldSeed = 0,
         IEnumerable<SystemDescriptor>? systems = null,
-        Func<ContentSnapshot, ZoneState>? factory = null) =>
-        new(zone, worldSeed, systems is null ? [] : [.. systems], factory);
+        Func<ContentSnapshot, ZoneState>? factory = null)
+    {
+        if (zone.IsEmpty)
+        {
+            throw new ArgumentException("A composed zone definition must name a zone identity.", nameof(zone));
+        }
+
+        if (factory is null)
+        {
+            throw new ArgumentNullException(
+                nameof(factory),
+                "A composed zone definition must supply the zone builder; a bare zone registers no components and can host no entity.");
+        }
+
+        return new(zone, worldSeed, systems is null ? [] : [.. systems], factory);
+    }
 
     /// <summary>The systems to schedule for the zone, never <see langword="null"/>.</summary>
     public IReadOnlyList<SystemDescriptor> ScheduledSystems => Systems ?? [];

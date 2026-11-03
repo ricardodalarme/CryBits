@@ -60,6 +60,10 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<IMonotonicClock, StopwatchMonotonicClock>();
         services.TryAddSingleton<ServerMetrics>();
 
+        // The tick recorder joins the server meter. It is a singleton because the host records lag,
+        // catch-up, and faulted ticks on the same instruments the runtime disposes with the graph.
+        services.TryAddSingleton(static _ => new TickMetrics());
+
         services.TryAddSingleton<IPersistenceStoreFactory>(provider =>
             EfPersistenceStoreFactory.FromOptions(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value));
@@ -200,7 +204,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ServerMetrics>(),
                 provider.GetRequiredService<IOptions<ServerOptions>>(),
                 loggerFactory,
-                provider.GetRequiredService<IGlobalDomainStep>());
+                provider.GetRequiredService<IGlobalDomainStep>(),
+                tickMetrics: provider.GetRequiredService<TickMetrics>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 

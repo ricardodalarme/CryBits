@@ -36,6 +36,23 @@ public sealed record SnapshotClientFlowPolicy
     public int MinimumRadiusChunks { get; init; } = 1;
 
     /// <summary>
+    /// The number of consecutive clean builds after which a slow client's interest radius is restored.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A reduction is not one-way: a client that catches up would otherwise keep the reduced area of
+    /// interest for the rest of its session, and the server would replicate less than it should long after
+    /// the link recovered. Recovery is deliberately slower than the reduction, so a marginal connection does
+    /// not oscillate between radii every tick.
+    /// </para>
+    /// <para>
+    /// The value counts builds, not ticks: a slow client is only built every
+    /// <see cref="SlowClientIntervalTicks"/> ticks, and a skipped build is not evidence that it recovered.
+    /// </para>
+    /// </remarks>
+    public int SlowClientRecoveryBuilds { get; init; } = 30;
+
+    /// <summary>
     /// The minimum number of ticks between two keyframe responses for one observer; zero disables the
     /// limit.
     /// </summary>
@@ -73,6 +90,7 @@ public sealed record SnapshotClientFlowPolicy
         ArgumentOutOfRangeException.ThrowIfNegative(MinimumRadiusChunks);
         ArgumentOutOfRangeException.ThrowIfNegative(KeyframeMinIntervalTicks);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(QuarantineAfterFailures);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SlowClientRecoveryBuilds);
     }
 }
 

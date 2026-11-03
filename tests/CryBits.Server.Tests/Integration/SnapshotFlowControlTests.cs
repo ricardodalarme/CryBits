@@ -4,6 +4,7 @@ using CryBits.Protocol.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Replication;
+using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -81,6 +82,121 @@ public sealed class SnapshotFlowControlTests
 
         Assert.Contains(decoded.Spawns, spawn => spawn.Id == observer.LocalPlayer);
         Assert.Equal(1, harness.Metrics.SnapshotsDeferredCount);
+    }
+
+    [Fact]
+    public async Task A_slow_client_recovers_its_radius_after_clean_builds()
+    {
+        using var harness = new RuntimeHarness(
+            radiusChunks: 2,
+            flowPolicy: new SnapshotClientFlowPolicy
+            {
+                SlowClientBacklogSnapshots = 1,
+                SlowClientIntervalTicks = 1,
+                MinimumRadiusChunks = 1,
+                SlowClientRecoveryBuilds = 3,
+            });
+
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync();
+
+        harness.Tick();
+        harness.Tick();
+
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out ObserverInterest observer));
+        Assert.True(observer.IsSlowClient);
+        Assert.Equal(1, observer.Policy.RadiusChunks);
+
+        // The client catches up: every snapshot is acknowledged before the next build, so the measured
+        // backlog stays below the threshold and the recovery window can run.
+        AcknowledgeLast(session);
+
+        for (var index = 0; index < 3; index++)
+        {
+            harness.Tick();
+            AcknowledgeLast(session);
+        }
+
+        Assert.False(observer.IsSlowClient);
+        Assert.Equal(2, observer.Policy.RadiusChunks);
+    }
+
+    [Fact]
+    public async Task The_reconnect_advisory_is_logged_once_per_observer()
+    {
+        var loggerFactory = new RecordingLoggerFactory();
+        using var harness = new RuntimeHarness(aliasCapacity: 1, loggerFactory: loggerFactory);
+
+        // The NPC is created first and takes the only alias, so the observer's own player has none and the
+        // hint asks for a reconnect on every build it produces.
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        _ = harness.SpawnPlayer();
+        _ = await harness.JoinAsync();
+
+        harness.Tick();
+        harness.Tick();
+        harness.Tick();
+
+        string[] advisories =
+        [
+            .. loggerFactory.Messages.Where(
+                message => message.Contains("fresh session", StringComparison.Ordinal)),
+        ];
+
+        // The condition is permanent, so an unmetered log would emit at the tick rate for the whole session.
+        Assert.Single(advisories);
+    }
+
+    private sealed class RecordingLoggerFactory : ILoggerFactory
+    {
+        public List<string> Messages { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => new RecordingLogger(this);
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class RecordingLogger : ILogger
+        {
+            private readonly RecordingLoggerFactory _owner;
+
+            public RecordingLogger(RecordingLoggerFactory owner) => _owner = owner;
+
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                if (logLevel < LogLevel.Warning)
+                {
+                    return;
+                }
+
+                lock (_owner.Messages)
+                {
+                    _owner.Messages.Add(formatter(state, exception));
+                }
+            }
+        }
+    }
+
+    private static void AcknowledgeLast(JoinedSession session)
+    {
+        SnapshotReadResult last = SnapshotCodec.Read(new ReadOnlySequence<byte>(session.Snapshots[^1]));
+
+        Assert.True(session.Actor.Observer.AcknowledgeSnapshot(last.Header.SnapshotSequence));
     }
 
     private static SnapshotReadResult DecodeLast(JoinedSession session) =>

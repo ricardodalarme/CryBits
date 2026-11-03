@@ -224,6 +224,35 @@ public sealed class ServerTickPipelineTests
     }
 
     [Fact]
+    public void Pipeline_ReplicationFailureIsSurfacedWithoutAbortingTheCommittedZone()
+    {
+        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var snapshots = new RecordingBaselineService();
+        var plan = ZoneTickPlan.Create(zone, Array.Empty<SystemDescriptor>());
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            snapshots,
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()),
+            new ThrowingReplicationStep());
+
+        var result = pipeline.Execute(Tick.Zero);
+
+        // The zone committed its journal frame before replication ran, so the tick is not aborted: the
+        // encoder failure is reported, the baseline stays, and the next tick still runs.
+        Assert.True(result.ReplicationFaulted);
+        Assert.True(result.IsFaulted);
+        Assert.Equal(0, result.ZonesFaulted);
+        Assert.Equal(1, result.ZonesTicked);
+        Assert.True(snapshots.HasBaseline(zone.Id));
+        Assert.Equal(Tick.Zero, zone.Tick);
+        Assert.False(zone.IsTickOpen);
+    }
+
+    [Fact]
     public void Pipeline_DoesNotTickZonesBeforeContentIsReady()
     {
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
@@ -351,8 +380,9 @@ public sealed class ServerTickPipelineTests
         IGlobalDomainStep global,
         ISnapshotService snapshots,
         IContentReadiness content,
-        IPersistenceTickStep persistence) =>
-        new(ingress, zones, global, snapshots, content, persistence, ThirtyHertz);
+        IPersistenceTickStep persistence,
+        IReplicationTickStep? replication = null) =>
+        new(ingress, zones, global, snapshots, content, persistence, ThirtyHertz, replication: replication);
 
     [System(Phase = SystemPhase.Simulation)]
     private sealed class RecordingSystem : ISystem
@@ -421,6 +451,12 @@ public sealed class ServerTickPipelineTests
     {
         public void Execute(in GlobalDomainContext context) =>
             throw new InvalidOperationException("The global domain failed on purpose.");
+    }
+
+    private sealed class ThrowingReplicationStep : IReplicationTickStep
+    {
+        public void Replicate(ZoneTickPlan plan, Tick tick) =>
+            throw new InvalidOperationException("The replication encoder failed on purpose.");
     }
 
     private sealed class RecordingPersistenceStep : IPersistenceTickStep

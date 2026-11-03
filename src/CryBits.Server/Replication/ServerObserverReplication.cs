@@ -54,6 +54,13 @@ internal sealed class ServerObserverReplication
     /// <summary>The durable key of the session's character, bound to the persistence boundary.</summary>
     public EntityKey CharacterKey { get; }
 
+    /// <summary>The interest radius the observer was registered with.</summary>
+    /// <remarks>
+    /// Recovery restores this, not a policy default: a host may register a zone with a different radius than
+    /// the server options, and the observer must return to the radius its zone actually chose.
+    /// </remarks>
+    public int BaseRadiusChunks { get; init; }
+
     /// <summary>The zone-local handle of the character, refreshed every tick.</summary>
     public EntityHandle LocalPlayer { get; set; }
 
@@ -62,4 +69,28 @@ internal sealed class ServerObserverReplication
 
     /// <summary>The typed event emitter of the session.</summary>
     public GameplayEventEmitter Emitter { get; }
+
+    /// <summary>
+    /// Whether the "this client needs a fresh session" fact was already reported for this observer.
+    /// </summary>
+    /// <remarks>
+    /// The condition is permanent (aliases are never reused), and the flow hint repeats it on every build, so
+    /// an unmetered log would emit at the tick rate for the rest of the session. One report per observer is
+    /// enough for an operator; the metric keeps counting it.
+    /// </remarks>
+    public bool ReconnectReported { get; set; }
+
+    /// <summary>
+    /// The number of consecutive builds whose measured backlog stayed below the slow-client threshold while a
+    /// radius reduction was outstanding.
+    /// </summary>
+    /// <remarks>
+    /// Recovery is deliberately not immediate: a client that just caught up must stay on the reduced radius
+    /// for a few clean builds before it gets the full interest set back, or a marginal link would oscillate
+    /// every tick. A build with a high backlog resets the count to zero.
+    /// </remarks>
+    public int CleanBuilds { get; set; }
+
+    /// <summary>Whether the observer's radius is currently reduced by the slow-client policy.</summary>
+    public bool RadiusReduced { get; set; }
 }

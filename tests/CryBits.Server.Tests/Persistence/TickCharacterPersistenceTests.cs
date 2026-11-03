@@ -1,6 +1,7 @@
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Persistence.Models;
+using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
 
 namespace CryBits.Server.Tests.Durability;
@@ -174,6 +175,36 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void AProjectionOutlivesTheBindingUntilTheDrainSaveConsumesIt()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        persistence.BeginTick(new Tick(10));
+        var snapshot = PersistenceTestKit.Snapshot(hp: 17);
+        Assert.True(persistence.TryEnqueue(in snapshot));
+
+        // The tick releases a disconnecting observer, and unbinds its character, before the session drain
+        // enqueues the save. The drain must still write the simulated state, not the selection-time record.
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+
+        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        Assert.True(
+            persistence.RequestSave(
+                CharacterStateMapper.ToSnapshot(spawn.Value),
+                CharacterSavePriority.Disconnect));
+
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        var queued = Assert.Single(worker.Enqueued);
+        Assert.Equal(17, queued.Record.State.Vitals.Hp);
+        Assert.True(queued.DisconnectPriority);
+    }
+
+    [Fact]
     public void AProjectionFailureIsCountedAndDoesNotQueueARow()
     {
         var worker = new FakeWorker();
@@ -266,6 +297,33 @@ public sealed class TickCharacterPersistenceTests
         Assert.False(persistence.IsDegraded);
         Assert.Equal(0, persistence.Queue.Count);
         Assert.Equal(1, worker.FlushCount);
+        Assert.Single(worker.Enqueued);
+        Assert.True(worker.Enqueued[0].DisconnectPriority);
+    }
+
+    [Fact]
+    public async Task A_flush_the_worker_refuses_returns_false_and_keeps_the_snapshot()
+    {
+        var worker = new FakeWorker { Accept = false };
+        var persistence = NewPersistence(worker, metrics: null);
+        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        var snapshot = PersistenceTestKit.Snapshot();
+        Assert.True(persistence.TryEnqueue(in snapshot));
+
+        var flushed = await persistence.FlushAsync(
+            TimeSpan.FromSeconds(1),
+            TestContext.Current.CancellationToken);
+
+        // The handover refused the snapshot, so the flush is incomplete: the boundary stays sealed and
+        // degraded, and the pending snapshot is still there instead of being silently dropped.
+        Assert.False(flushed);
+        Assert.True(persistence.IsDegraded);
+        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Empty(worker.Enqueued);
+
+        // Sealed: a tick after the failed flush cannot re-open the boundary.
+        Assert.Equal(0, persistence.Pump(new Tick(500)).Enqueued);
+        Assert.Equal(1, persistence.Queue.Count);
     }
 
     [Fact]

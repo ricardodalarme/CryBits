@@ -7,13 +7,24 @@ namespace CryBits.Server.Ticking;
 /// The health of the authoritative tick loop as the host sees it.
 /// </summary>
 /// <remarks>
-/// A zone or pipeline fault must make the server read unhealthy; otherwise a tick that fails on every
-/// iteration still reports a healthy process. The driver is the only owner of that state, so the host
-/// reads it through this narrow seam instead of scraping a meter.
+/// <para>
+/// The driver is the only owner of this state, so the host reads it through this narrow seam instead of
+/// scraping a meter. <see cref="FaultedTickCount"/> is what the runtime reports and what the health policy
+/// degrades on (ADR-055): a faulted tick does not make the server "not running".
+/// </para>
+/// <para>
+/// <see cref="HasFaulted"/> is <b>diagnostic only</b>. It latches at the first fault and never clears, so it
+/// must not be folded into a running or accepting flag; a host that has recovered from one bad tick is still
+/// running. Use <see cref="FaultedTickCount"/> to decide whether anything faulted at all.
+/// </para>
 /// </remarks>
 public interface ITickHealth
 {
-    /// <summary>Returns whether a tick faulted since the driver started.</summary>
+    /// <summary>Returns whether a tick ever faulted since the driver started.</summary>
+    /// <remarks>
+    /// Diagnostic only: the latch never clears, so it says "something faulted once", not "the loop is down".
+    /// Health evaluation must use <see cref="FaultedTickCount"/> instead.
+    /// </remarks>
     bool HasFaulted { get; }
 
     /// <summary>The number of ticks that faulted since the driver started.</summary>
@@ -40,8 +51,9 @@ public interface ITickHealth
 /// </para>
 /// <para>
 /// An exception escaping a tick is an invariant failure of the pipeline, not a client error. It is recorded,
-/// logged, and marked unhealthy, and the loop continues: a single broken tick must not stop the server's
-/// clock while other sessions still need their state saved.
+/// logged, and surfaced as a degraded tick, and the loop continues: a single broken tick must not stop the
+/// server's clock while other sessions still need their state saved. The latch is diagnostic only — the
+/// running flag belongs to the listener and the session loops (ADR-055).
 /// </para>
 /// </remarks>
 public sealed class ServerTickDriver : ITickHealth, IAsyncDisposable

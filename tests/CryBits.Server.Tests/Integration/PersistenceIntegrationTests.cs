@@ -1,4 +1,5 @@
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
@@ -110,6 +111,76 @@ public sealed class PersistenceIntegrationTests
 
         var saved = Assert.Single(worker.Written);
         Assert.Equal(record.State.PlayedTicks + 25, saved.State.PlayedTicks);
+    }
+
+    [Fact]
+    public async Task A_drain_save_writes_the_last_projected_state()
+    {
+        var worker = new LoopbackPersistenceWorker();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            new TickRate(30),
+            new TickPersistenceOptions { DebounceSeconds = 5 });
+
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        using var loop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task run = worker.RunAsync(loop.Token);
+
+        // The character simulates: vitals and position moved off the loaded record. The dirty save is
+        // debounced for a hundred and fifty ticks, so it never becomes due before the disconnect.
+        persistence.BeginTick(new Tick(10));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(hp: 17)));
+
+        // The session drains with the snapshot it loaded at selection time (hp 80, tile 4,5).
+        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+
+        Assert.True(
+            persistence.RequestSave(
+                CharacterStateMapper.ToSnapshot(spawn.Value),
+                CharacterSavePriority.Disconnect));
+
+        Assert.True(
+            await persistence.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+
+        await loop.CancelAsync();
+        await run;
+
+        var saved = Assert.Single(worker.Written);
+        Assert.Equal(17, saved.State.Vitals.Hp);
+        Assert.Equal(new TilePosition(7, 9), saved.State.Tile);
+    }
+
+    [Fact]
+    public void A_drain_save_of_a_character_that_never_projected_keeps_the_session_state()
+    {
+        var worker = new LoopbackPersistenceWorker();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            new TickRate(30),
+            new TickPersistenceOptions { DebounceSeconds = 1 });
+
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.BeginTick(new Tick(5));
+
+        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+
+        // Nothing was ever projected, so the session snapshot is the only durable state there is.
+        Assert.True(
+            persistence.RequestSave(
+                CharacterStateMapper.ToSnapshot(spawn.Value),
+                CharacterSavePriority.Disconnect));
+
+        Assert.Equal(1, persistence.Pump(new Tick(35)).Enqueued);
+        Assert.Equal(1, worker.Drain());
+
+        var saved = Assert.Single(worker.Written);
+        Assert.Equal(record.State.Vitals.Hp, saved.State.Vitals.Hp);
+        Assert.Equal(record.State.Tile, saved.State.Tile);
     }
 
     [Fact]

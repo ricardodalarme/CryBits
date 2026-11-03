@@ -78,6 +78,14 @@ public sealed record TickPersistenceOptions
 /// report the server unhealthy; a failed flush is never silently ignored.
 /// </para>
 /// <para>
+/// <b>Drain.</b> The session snapshot a drain carries is the state the character had when it was selected,
+/// so a disconnect must not write it over a fresher save. The boundary remembers the record of the last
+/// successful projection per entity key and the drain overload prefers it; only a character that never
+/// projected falls back to the session record. The remembered record outlives the binding, because the tick
+/// releases a disconnecting observer before the session drain enqueues its save, and the successful drain
+/// save consumes it.
+/// </para>
+/// <para>
 /// <b>Quiescence:</b> the boundary is driven by the tick thread. The host stops the tick driver (or the
 /// pipeline) before it calls <see cref="FlushAsync"/>; flushing while a tick is in progress is a host
 /// programming error. The boundary enforces the contract instead of trusting it: a flush seals the boundary,
@@ -96,6 +104,27 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     private readonly ILogger<TickCharacterPersistence> _logger;
     private readonly Dictionary<EntityKey, CharacterRecord> _bindings = [];
     private readonly Dictionary<Guid, EntityKey> _keysByCharacter = [];
+
+    /// <summary>
+    /// The last durable record a successful projection produced, per bound entity key.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is the only fresher-than-selection state the boundary can vouch for. A drain does not run the
+    /// simulation's persistence phase, so a disconnect save that wrote the session's selection-time record
+    /// would overwrite a newer row with the state the character had when it was loaded.
+    /// </para>
+    /// <para>
+    /// The entry is written when a projection succeeds — even if the queue then refused the save, because
+    /// the projection is still the freshest simulated state. It outlives the binding on purpose: the tick may
+    /// release a disconnecting session's observer, and unbind its character, before the session drain
+    /// enqueues the save, and the drain still has to write the freshest state. A successful drain save
+    /// consumes the entry, a rebind of the same character discards it, and a character that never projected
+    /// has no entry, so the drain falls back to the session snapshot.
+    /// </para>
+    /// </remarks>
+    private readonly Dictionary<EntityKey, CharacterRecord> _projected = [];
+    private readonly List<EntityKey> _projectedScratch = [];
 
     /// <summary>
     /// The authoritative tick each binding was last saved at, or bound at.
@@ -184,6 +213,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _playedSince.Remove(previousKey);
         }
 
+        // A rebind starts a new binding of the same character: any projection the previous binding produced
+        // is stale for the new entity, and the character has at most one binding at a time.
+        DiscardProjection(record.Id);
+
         _bindings[key] = record;
         _keysByCharacter[record.Id] = key;
         _playedSince[key] = _tick.Value;
@@ -192,6 +225,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <summary>Releases the binding of a character that left the world.</summary>
     /// <param name="key">The entity key the session bound.</param>
     /// <returns><see langword="true"/> when a binding was released.</returns>
+    /// <remarks>
+    /// The last projected record is kept: a disconnect releases the observer on the tick before the session
+    /// drain enqueues its save, and the drain must still write the freshest state. The drain save consumes it.
+    /// </remarks>
     public bool UnbindCharacter(EntityKey key)
     {
         _playedSince.Remove(key);
@@ -232,8 +269,18 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <remarks>
     /// <para>
     /// The drain path does not pass through the simulation's persistence phase, so it calls this overload
-    /// instead of <see cref="RequestSave(CharacterRecord, CharacterSavePriority)"/>: the played time accrued
-    /// since the last save is added here, from the same authoritative-tick source the tick path uses.
+    /// instead of <see cref="RequestSave(CharacterRecord, CharacterSavePriority)"/>.
+    /// </para>
+    /// <para>
+    /// <b>Which record is written.</b> The last record a successful projection produced is preferred: the
+    /// session snapshot carries the state the character had when it was <i>selected</i>, and writing that on
+    /// disconnect would silently roll the row back over a fresher save. The snapshot's own record is used
+    /// only when nothing was ever projected — a session that never reached the simulation's persistence
+    /// phase and has no fresher state to lose.
+    /// </para>
+    /// <para>
+    /// The played time accrued since the last save is added here, from the same authoritative-tick source the
+    /// tick path uses.
     /// </para>
     /// <para>
     /// An unbound snapshot is still queued with its own record. A session that never reached replication has
@@ -244,7 +291,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        var record = snapshot.Record;
+        var record = _projected.TryGetValue(snapshot.Key, out var projected)
+            ? projected
+            : snapshot.Record;
 
         if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
         {
@@ -259,6 +308,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         {
             return false;
         }
+
+        // The drain save consumed the projection: a second save must not resurrect state that was already
+        // written, and the entry must not outlive the character's world lifetime once it is persisted.
+        _projected.Remove(snapshot.Key);
 
         if (_bindings.ContainsKey(snapshot.Key))
         {
@@ -368,6 +421,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
+        // The projection is the freshest durable state the boundary knows, whether or not the queue below
+        // accepts it. A drain that arrives later must write this record, not the session's selection state.
+        _projected[snapshot.Key] = record;
+
         var queued = _queue.TryEnqueue(record, CharacterSavePriority.Dirty, _tick);
 
         if (!queued)
@@ -454,6 +511,37 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
 
         return complete;
+    }
+
+    /// <summary>Discards every retained projection of one character.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    /// <remarks>
+    /// A rebind is the only place a stale projection can become reachable again, and a character has at most
+    /// one binding at a time, so scanning the retained entries is both correct and rare.
+    /// </remarks>
+    private void DiscardProjection(Guid characterId)
+    {
+        if (_projected.Count == 0)
+        {
+            return;
+        }
+
+        _projectedScratch.Clear();
+
+        foreach (var pair in _projected)
+        {
+            if (pair.Value.Id == characterId)
+            {
+                _projectedScratch.Add(pair.Key);
+            }
+        }
+
+        for (var index = 0; index < _projectedScratch.Count; index++)
+        {
+            _projected.Remove(_projectedScratch[index]);
+        }
+
+        _projectedScratch.Clear();
     }
 
     /// <summary>Updates the played-time total of a durable record.</summary>

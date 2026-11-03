@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Net.Abstractions;
+using CryBits.Protocol.Errors;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Characters;
@@ -49,9 +50,10 @@ namespace CryBits.Server.Ticking;
 /// </para>
 /// <para>
 /// <b>Flow control.</b> Every built snapshot's <see cref="SnapshotFlowHint"/> is applied to the interest
-/// manager: a slow client is marked slow and gets the reduced radius the policy suggests. The tick never
-/// waits for a client, never queues a backlog, and never defers a despawn — a deferred spawn is retried
-/// from the interest layer's pending set on a later tick.
+/// manager: a slow client is marked slow and gets the reduced radius the policy suggests, and a client whose
+/// measured backlog stays below the threshold for the policy's recovery window gets its registered radius
+/// back. The tick never waits for a client, never queues a backlog, and never defers a despawn — a deferred
+/// spawn is retried from the interest layer's pending set on a later tick.
 /// </para>
 /// <para>
 /// <b>Health.</b> Tick faults are not read as "not running" (ADR-055): the host reports them through
@@ -66,6 +68,7 @@ public sealed class ServerTickHost :
     IReplicationTickStep,
     IZoneTickSource,
     IKeyframeRequestSink,
+    IProtocolErrorSink,
     ICommandRejectionSink,
     IAsyncDisposable
 {
@@ -98,6 +101,7 @@ public sealed class ServerTickHost :
     private bool _zonesBuilt;
     private int _started;
     private int _running;
+    private int _stopped;
     private CancellationTokenSource? _lifetime;
     private Task? _loop;
 
@@ -118,8 +122,18 @@ public sealed class ServerTickHost :
     /// <param name="global">The cross-zone domain step, or <see langword="null"/> for none.</param>
     /// <param name="ingressOptions">The ingress bounds, or <see langword="null"/> for the defaults.</param>
     /// <param name="flowPolicy">The client-flow policy, or <see langword="null"/> for the default.</param>
+    /// <param name="tickMetrics">
+    /// The tick recorder, or <see langword="null"/> when the host records no tick meter. Lag, catch-up, and
+    /// faulted-tick instruments live on it; the runtime disposes it with the graph.
+    /// </param>
+    /// <param name="aliasCapacity">
+    /// The lifetime alias budget of one observer, or <see langword="null"/> for
+    /// <see cref="InterestManager.DefaultAliasCapacity"/>. Aliases are never reused (ADR-057), so this is a
+    /// per-session budget rather than a per-tick one.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
+    /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
     public ServerTickHost(
         ISessionManager sessions,
         IWorldRuntime world,
@@ -136,7 +150,9 @@ public sealed class ServerTickHost :
         ILoggerFactory loggerFactory,
         IGlobalDomainStep? global = null,
         ServerIngressOptions? ingressOptions = null,
-        SnapshotClientFlowPolicy? flowPolicy = null)
+        SnapshotClientFlowPolicy? flowPolicy = null,
+        TickMetrics? tickMetrics = null,
+        int? aliasCapacity = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -150,8 +166,14 @@ public sealed class ServerTickHost :
         _logger = loggerFactory.CreateLogger<ServerTickHost>();
 
         var rate = _options.CreateTickRate();
-        _aliasCapacity = InterestManager.DefaultAliasCapacity;
+        _aliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity;
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_aliasCapacity, nameof(aliasCapacity));
+
+        // A zone without a builder would create a bare world with no component registry, and the entry gate
+        // would still admit a client because the zone exists. Fail at composition, not at the first tick.
+        ValidateLayout(_layout);
 
         _ingress = new ServerIngress(
             commands,
@@ -162,7 +184,8 @@ public sealed class ServerTickHost :
             rate,
             ingressOptions,
             logger: loggerFactory.CreateLogger<ServerIngress>(),
-            keyframes: this);
+            keyframes: this,
+            protocolErrors: this);
 
         _pipeline = new ServerTickPipeline(
             _ingress,
@@ -179,7 +202,8 @@ public sealed class ServerTickHost :
             this,
             rate,
             clock,
-            logger: loggerFactory.CreateLogger<ServerTickDriver>());
+            tickMetrics,
+            loggerFactory.CreateLogger<ServerTickDriver>());
     }
 
     /// <inheritdoc />
@@ -234,14 +258,29 @@ public sealed class ServerTickHost :
     /// <summary>Starts the authoritative tick loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
     /// <returns>A task that completes when the loop is running.</returns>
+    /// <exception cref="InvalidOperationException">The host was already stopped; a host is single-use.</exception>
     /// <remarks>
+    /// <para>
     /// Starting the host never binds a socket and never creates a zone: a host that composes the graph and
     /// resolves it must not touch the network or the world. The first tick builds the zones once content is
     /// live.
+    /// </para>
+    /// <para>
+    /// <b>Single use.</b> Zones, builders, and interest state are created once and belong to the zones the
+    /// world runtime owns. A stop does not rebuild them, and a restarted host would tick a zone map the world
+    /// runtime already cleared. A second start after a stop is therefore refused instead of silently
+    /// simulating nothing; restarting the server means composing and starting a fresh host.
+    /// </para>
     /// </remarks>
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (Volatile.Read(ref _stopped) != 0)
+        {
+            throw new InvalidOperationException(
+                "The tick host is single-use: it was stopped, and its zones and builders belong to the world runtime it already released. Compose a fresh host to restart the server.");
+        }
 
         if (Interlocked.Exchange(ref _started, 1) != 0)
         {
@@ -264,8 +303,15 @@ public sealed class ServerTickHost :
     /// <param name="cancellationToken">Cancels the wait for the loop.</param>
     /// <returns>A task that completes when the loop has stopped.</returns>
     /// <remarks>
+    /// <para>
     /// Stopping the loop does not release the observers: the sessions still have to drain first. The runtime
     /// calls <see cref="ReleaseSessionsAsync"/> after the session drain and before the persistence flush.
+    /// </para>
+    /// <para>
+    /// A stopped host is terminal. The zones it built are owned by the world runtime, which releases them
+    /// during the same shutdown, so a later start would tick an empty map; <see cref="StartAsync"/> refuses
+    /// it and the runtime refuses to restart too.
+    /// </para>
     /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
@@ -274,6 +320,7 @@ public sealed class ServerTickHost :
             return;
         }
 
+        Volatile.Write(ref _stopped, 1);
         Volatile.Write(ref _running, 0);
         _lifetime?.Cancel();
 
@@ -363,6 +410,24 @@ public sealed class ServerTickHost :
     }
 
     /// <inheritdoc />
+    public void Reject(SessionId session, ProtocolErrorCode code, string detail)
+    {
+        if (!_sessions.TryGetFrames(session, out var frames))
+        {
+            // The session already closed; there is no peer left to tell.
+            return;
+        }
+
+        _metrics.ProtocolError((ushort)code);
+
+        var send = frames.SendProtocolErrorAsync(code, detail);
+        if (!send.IsCompletedSuccessfully)
+        {
+            _ = ObserveAsync(send.AsTask(), session);
+        }
+    }
+
+    /// <inheritdoc />
     public void Request(SessionId session, ReadOnlyMemory<byte> payload)
     {
         // Latest request wins: a client only ever needs the newest keyframe, and a queue would let a peer
@@ -398,6 +463,48 @@ public sealed class ServerTickHost :
         _builders.Clear();
     }
 
+    /// <summary>Validates the declared zone layout before any tick can run.</summary>
+    /// <param name="layout">The layout to validate.</param>
+    /// <exception cref="ArgumentException">
+    /// A zone names no identity, declares no factory, or is declared more than once.
+    /// </exception>
+    /// <remarks>
+    /// Every zone must supply its factory. The bare-world path the world runtime offers registers no
+    /// components, so a zone created that way exists for the entry gate but cannot host an entity, be
+    /// replicated, or be saved — a failure an operator would see only after a client connected.
+    /// </remarks>
+    private static void ValidateLayout(IServerZoneLayout layout)
+    {
+        var definitions = layout.Zones;
+        var seen = new HashSet<ZoneId>(definitions.Count);
+
+        for (var index = 0; index < definitions.Count; index++)
+        {
+            var definition = definitions[index];
+
+            if (definition.Zone.IsEmpty)
+            {
+                throw new ArgumentException(
+                    "A composed zone definition must name a zone identity.",
+                    nameof(layout));
+            }
+
+            if (definition.Factory is null)
+            {
+                throw new ArgumentException(
+                    $"The composed zone {definition.Zone} declares no factory. A bare zone registers no components, so it could be entered but never replicated or saved; supply the zone builder that registers the systems' components.",
+                    nameof(layout));
+            }
+
+            if (!seen.Add(definition.Zone))
+            {
+                throw new ArgumentException(
+                    $"The composed zone {definition.Zone} is declared more than once.",
+                    nameof(layout));
+            }
+        }
+    }
+
     /// <summary>Builds the zones once live content exists.</summary>
     /// <remarks>
     /// A zone pins the content revision it was created with and captures the live one at each
@@ -426,14 +533,8 @@ public sealed class ServerTickHost :
         {
             var definition = definitions[index];
 
-            if (definition.Zone.IsEmpty)
-            {
-                throw new InvalidOperationException("A composed zone definition must name a zone identity.");
-            }
-
-            var zone = definition.Factory is { } factory
-                ? _world.AdoptZone(factory(content))
-                : _world.CreateZone(definition.Zone, definition.WorldSeed);
+            // The constructor already refused a definition without a factory, so this is the only path.
+            var zone = _world.AdoptZone(definition.Factory!(content));
             var plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
 
             plans.Add(plan);
@@ -549,7 +650,7 @@ public sealed class ServerTickHost :
         }
 
         var result = builder.Build(observer);
-        ApplyFlowHint(actor.Id, observer, result.Flow);
+        ApplyFlowHint(entry, observer, result.Flow);
 
         switch (result.Status)
         {
@@ -633,32 +734,99 @@ public sealed class ServerTickHost :
     }
 
     /// <summary>Applies the flow hint of one built snapshot to the observer's interest state.</summary>
-    private void ApplyFlowHint(SessionId session, ObserverInterest observer, in SnapshotFlowHint hint)
+    /// <remarks>
+    /// <para>
+    /// A slow client is marked slow and takes the reduced radius immediately. Recovery is slower on purpose:
+    /// after <see cref="SnapshotClientFlowPolicy.SlowClientRecoveryBuilds"/> consecutive builds whose
+    /// <b>measured backlog is below the threshold</b>, the observer's own registered radius comes back, so a
+    /// link that recovers does not keep a permanently reduced area of interest and a marginal link does not
+    /// oscillate.
+    /// </para>
+    /// <para>
+    /// The measured backlog, not <see cref="SnapshotFlowHint.SuggestedSlowClient"/>, is what ends the latch.
+    /// The hint folds the observer's own slow flag into its verdict (it also governs the reduced budget and
+    /// the build interval), so it would keep reporting "slow" forever once set. Only evidence that the client
+    /// caught up can clear the latch, which is what makes the policy two-way instead of one-way.
+    /// </para>
+    /// <para>
+    /// The "needs a fresh session" fact is permanent (aliases are never reused) and the hint repeats it on
+    /// every build, so it is logged once per observer and counted every time.
+    /// </para>
+    /// </remarks>
+    private void ApplyFlowHint(
+        ServerObserverReplication entry,
+        ObserverInterest observer,
+        in SnapshotFlowHint hint)
     {
-        _interest.SetSlowClient(session, hint.SuggestedSlowClient);
-
-        if (hint.SuggestedRadiusChunks != observer.Policy.RadiusChunks)
-        {
-            _interest.SetPolicy(
-                session,
-                new InterestPolicy(
-                    hint.SuggestedRadiusChunks,
-                    observer.Policy.Party,
-                    observer.Policy.Budget));
-        }
-
         if (hint.AliasExhausted)
         {
             _metrics.AliasExhausted();
         }
 
-        if (hint.SuggestedReconnect)
+        if (hint.SuggestedReconnect && !entry.ReconnectReported)
         {
+            entry.ReconnectReported = true;
             _logger.LogWarning(
-                "Session {SessionId} spent its lifetime alias budget and its own player has no alias; the client needs a fresh session.",
-                session);
+                "Session {SessionId} spent its lifetime alias budget and its own player has no alias; the client needs a fresh session. This is reported once per observer.",
+                entry.Session);
         }
+
+        if (hint.BacklogSnapshots >= _flowPolicy.SlowClientBacklogSnapshots)
+        {
+            entry.CleanBuilds = 0;
+            _interest.SetSlowClient(entry.Session, true);
+
+            if (hint.SuggestedRadiusChunks < entry.BaseRadiusChunks)
+            {
+                entry.RadiusReduced = true;
+
+                if (hint.SuggestedRadiusChunks != observer.Policy.RadiusChunks)
+                {
+                    SetRadius(entry.Session, observer, hint.SuggestedRadiusChunks);
+                }
+            }
+
+            return;
+        }
+
+        if (!entry.RadiusReduced)
+        {
+            // The client is not lagging and no reduction is outstanding: release the budget latch so a
+            // transient backlog does not outlive the condition that set it.
+            _interest.SetSlowClient(entry.Session, false);
+            return;
+        }
+
+        entry.CleanBuilds++;
+
+        if (entry.CleanBuilds < _flowPolicy.SlowClientRecoveryBuilds)
+        {
+            return;
+        }
+
+        entry.CleanBuilds = 0;
+        entry.RadiusReduced = false;
+        _interest.SetSlowClient(entry.Session, false);
+
+        if (observer.Policy.RadiusChunks == entry.BaseRadiusChunks)
+        {
+            return;
+        }
+
+        SetRadius(entry.Session, observer, entry.BaseRadiusChunks);
+
+        _logger.LogInformation(
+            "Session {SessionId} recovered from the slow-client budget after {CleanBuilds} clean build(s); its interest radius is restored to {RadiusChunks} chunk(s).",
+            entry.Session,
+            _flowPolicy.SlowClientRecoveryBuilds,
+            entry.BaseRadiusChunks);
     }
+
+    /// <summary>Replaces an observer's interest radius, keeping its party rule and budget.</summary>
+    private void SetRadius(SessionId session, ObserverInterest observer, int radiusChunks) =>
+        _interest.SetPolicy(
+            session,
+            new InterestPolicy(radiusChunks, observer.Policy.Party, observer.Policy.Budget));
 
     /// <summary>Registers an observer and binds the character it loaded.</summary>
     private bool TryRegisterObserver(ZoneState zone, SessionActor actor, CharacterSnapshot character, EntityHandle handle)
@@ -688,7 +856,10 @@ public sealed class ServerTickHost :
             character.Key,
             handle,
             new SnapshotSender(actor.Frames, transport),
-            new GameplayEventEmitter(actor.Frames, observer));
+            new GameplayEventEmitter(actor.Frames, observer))
+        {
+            BaseRadiusChunks = observer.Policy.RadiusChunks,
+        };
 
         return true;
     }

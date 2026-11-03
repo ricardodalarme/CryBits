@@ -463,16 +463,13 @@ public sealed class ContentAgent : IContentAgent, IContentAgentHealth, IAsyncDis
 
     private void RecordFailure(ContentAgentFailureCode code, string detail)
     {
-        // Record the metric before the health latch is published: a waiter that observes IsDegraded must
-        // never read a failure the metric counter has not counted yet (W7-G flake, pinned by W7-H).
+        // Exactly one metric per failure, recorded before the health snapshot is published: readers observe
+        // Health through a volatile read without taking this gate, so a reader that sees IsDegraded must
+        // already see the failure counted.
         _metrics?.Failed(code);
 
         lock (_healthGate)
         {
-            // Publish the metric before the health snapshot: readers observe Health through a
-            // volatile read without taking this gate, so the metric must be visible first.
-            _metrics?.Failed(code);
-
             _health = _health with
             {
                 LiveRevision = _readiness.ContentRevision,

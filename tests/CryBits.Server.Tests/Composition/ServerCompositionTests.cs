@@ -3,10 +3,14 @@ using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Composition;
+using CryBits.Server.Ingress;
+using CryBits.Server.Interest;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
+using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +42,25 @@ public sealed class ServerCompositionTests
         Assert.NotNull(provider.GetRequiredService<IServerClock>());
         Assert.InRange(provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions, 1, int.MaxValue);
         Assert.Null(provider.GetRequiredService<ServerRuntime>().ContentAgent);
+    }
+
+    [Fact]
+    public async Task The_tick_and_the_decoder_share_one_interest_manager()
+    {
+        await using var provider = BuildProvider();
+
+        var host = provider.GetRequiredService<ServerTickHost>();
+        var manager = provider.GetRequiredService<InterestManager>();
+        var decoder = Assert.IsType<GameplayCommandMessageDecoder>(
+            provider.GetRequiredService<ICommandMessageDecoder>());
+
+        // Two managers would split the alias tables: a command would resolve against an observer the
+        // replication step never registered.
+        Assert.Same(host.Interest, manager);
+        Assert.Same(host.Interest, decoder.Interest);
+
+        // The tick recorder is composed with the graph, so lag, catch-up, and faulted ticks are metered.
+        Assert.NotNull(provider.GetRequiredService<TickMetrics>());
     }
 
     [Fact]
@@ -197,6 +220,34 @@ public sealed class ServerRuntimeShutdownTests
 
         Assert.Single(order, step => step == "transport");
         Assert.Single(order, step => step == "persistence");
+    }
+
+    [Fact]
+    public async Task Restarting_a_stopped_runtime_is_refused()
+    {
+        var order = new List<string>();
+        var runtime = new ServerRuntime(
+            new FakeTransportFactory(order),
+            new FakeSessionManager(order),
+            new RecordingWorldRuntime(order),
+            new RecordingSnapshotService(order),
+            new RecordingPersistenceWorker(order),
+            new FakeAdminService(),
+            new CryBits.Server.Observability.ServerMetrics(),
+            Array.Empty<CryBits.Server.Content.IContentAgent>(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
+            NullLogger<ServerRuntime>.Instance);
+
+        await runtime.StartAsync(TestContext.Current.CancellationToken);
+        await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        // The persistence boundary is sealed and the zones were released, so a second start would run a
+        // graph that can never save or simulate. The runtime refuses instead of reporting a healthy shell.
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => runtime.StartAsync(TestContext.Current.CancellationToken));
+
+        Assert.Contains("single-use", error.Message, StringComparison.Ordinal);
+        Assert.Single(order, step => step == "transport");
     }
 
     private static ServerOptions ValidOptions() => new()

@@ -2,6 +2,7 @@ using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Net.Abstractions;
+using CryBits.Protocol.Errors;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Server.Sessions;
@@ -86,6 +87,7 @@ public sealed class ServerIngress : ICommandIngressStep
     private readonly ICommandMessageDecoder _decoder;
     private readonly ICommandRejectionSink _rejections;
     private readonly IKeyframeRequestSink _keyframes;
+    private readonly IProtocolErrorSink _protocolErrors;
     private readonly ServerIngressOptions _options;
     private readonly int _hertz;
     private readonly IngressMetrics? _metrics;
@@ -111,6 +113,11 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <see cref="DiscardingKeyframeRequestSink"/>. A keyframe request is not a gameplay command, so it is
     /// routed here instead of being rejected as an unknown message.
     /// </param>
+    /// <param name="protocolErrors">
+    /// The framed protocol-error sink, or <see langword="null"/> for
+    /// <see cref="DiscardingProtocolErrorSink"/>. It answers a rejection that names no acting entity, so a
+    /// client learns why a frame it sent was refused instead of waiting for a reply that never comes.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The options are out of range.</exception>
     public ServerIngress(
@@ -123,7 +130,8 @@ public sealed class ServerIngress : ICommandIngressStep
         ServerIngressOptions? options = null,
         IngressMetrics? metrics = null,
         ILogger<ServerIngress>? logger = null,
-        IKeyframeRequestSink? keyframes = null)
+        IKeyframeRequestSink? keyframes = null,
+        IProtocolErrorSink? protocolErrors = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -131,6 +139,7 @@ public sealed class ServerIngress : ICommandIngressStep
         _decoder = decoder ?? throw new ArgumentNullException(nameof(decoder));
         _rejections = rejections ?? throw new ArgumentNullException(nameof(rejections));
         _keyframes = keyframes ?? DiscardingKeyframeRequestSink.Instance;
+        _protocolErrors = protocolErrors ?? DiscardingProtocolErrorSink.Instance;
 
         if (rate.Hertz < TickRate.MinHertz)
         {
@@ -260,7 +269,13 @@ public sealed class ServerIngress : ICommandIngressStep
     {
         if (command.Payload.Length > _options.MaxPayloadBytes)
         {
-            return Reject(actor.Id, EntityHandle.None, command.Sequence, CommandRejectionReason.OutOfRange, tick);
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                command.Sequence,
+                CommandRejectionReason.OutOfRange,
+                tick,
+                protocolCode: ProtocolErrorCode.BadFrame);
         }
 
         var frame = FrameCodec.Read(new ReadOnlySequence<byte>(command.Payload));
@@ -278,7 +293,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 command.Sequence,
                 CommandRejectionReason.InvalidMessage,
                 tick,
-                decoded: false);
+                decoded: false,
+                protocolCode: ProtocolErrorCode.BadFrame);
         }
 
         var header = frame.Header;
@@ -293,7 +309,13 @@ public sealed class ServerIngress : ICommandIngressStep
 
         if (command.Channel != ChannelKind.Commands || header.Channel != MessageChannel.Commands)
         {
-            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.Unauthorized, tick);
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.Unauthorized,
+                tick,
+                protocolCode: ProtocolErrorCode.BadFrame);
         }
 
         // The frame channel is only a transport hint. The schema is the authority on which message a
@@ -307,9 +329,12 @@ public sealed class ServerIngress : ICommandIngressStep
                 EntityHandle.None,
                 header.Sequence,
                 CommandRejectionReason.InvalidMessage,
-                tick);
+                tick,
+                protocolCode: ProtocolErrorCode.UnknownMessage);
         }
 
+        // Rate limiting is deliberately silent: the client is already over its budget, and answering every
+        // over-budget frame would multiply the traffic the budget bounds. The metric still counts it.
         if (!state.TryConsumeToken())
         {
             return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.RateLimited, tick);
@@ -322,7 +347,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 EntityHandle.None,
                 header.Sequence,
                 CommandRejectionReason.InvalidSequence,
-                tick);
+                tick,
+                protocolCode: ProtocolErrorCode.InvalidState);
         }
 
         if (actor.State != SessionState.Active || actor.Character is null)
@@ -345,7 +371,8 @@ public sealed class ServerIngress : ICommandIngressStep
                 EntityHandle.None,
                 header.Sequence,
                 CommandRejectionReason.InvalidState,
-                tick);
+                tick,
+                protocolCode: ProtocolErrorCode.InvalidState);
         }
 
         var decoded = new CommandFrame(
@@ -432,7 +459,13 @@ public sealed class ServerIngress : ICommandIngressStep
     {
         if (command.Channel != ChannelKind.Control || header.Channel != MessageChannel.Control)
         {
-            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.Unauthorized, tick);
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.Unauthorized,
+                tick,
+                protocolCode: ProtocolErrorCode.BadFrame);
         }
 
         if (!state.TryConsumeToken())
@@ -447,12 +480,19 @@ public sealed class ServerIngress : ICommandIngressStep
                 EntityHandle.None,
                 header.Sequence,
                 CommandRejectionReason.InvalidSequence,
-                tick);
+                tick,
+                protocolCode: ProtocolErrorCode.InvalidState);
         }
 
         if (actor.State != SessionState.Active || actor.Character is null || actor.Observer.Zone.IsEmpty)
         {
-            return Reject(actor.Id, EntityHandle.None, header.Sequence, CommandRejectionReason.InvalidState, tick);
+            return Reject(
+                actor.Id,
+                EntityHandle.None,
+                header.Sequence,
+                CommandRejectionReason.InvalidState,
+                tick,
+                protocolCode: ProtocolErrorCode.InvalidState);
         }
 
         // The sink keeps the payload until the zone commits its tick, so the copy must not alias the
@@ -462,15 +502,35 @@ public sealed class ServerIngress : ICommandIngressStep
     }
 
     /// <summary>Emits one rejection fact and records it.</summary>
+    /// <param name="sessionId">The session that sent the rejected frame.</param>
+    /// <param name="actor">The acting handle, or <see cref="EntityHandle.None"/> for a protocol rejection.</param>
+    /// <param name="sequence">The frame sequence the rejection names.</param>
+    /// <param name="reason">The stable game-level reason.</param>
+    /// <param name="tick">The tick being drained.</param>
+    /// <param name="decoded">Whether the frame decoded; a decode failure is counted separately.</param>
+    /// <param name="protocolCode">
+    /// The framed protocol error to send, or <see cref="ProtocolErrorCode.None"/> to stay silent. Only a
+    /// rejection with no acting entity has a protocol code: a game rejection with a live actor travels as a
+    /// typed event instead, and rate limiting is deliberately silent.
+    /// </param>
+    /// <returns>What the rejection produced.</returns>
     private CommandOutcome Reject(
         SessionId sessionId,
         EntityHandle actor,
         uint sequence,
         CommandRejectionReason reason,
         Tick tick,
-        bool decoded = true)
+        bool decoded = true,
+        ProtocolErrorCode protocolCode = ProtocolErrorCode.None)
     {
         _metrics?.Rejected(reason);
+
+        if (actor.IsNone && protocolCode != ProtocolErrorCode.None)
+        {
+            // The rejection names no actor, so it cannot be addressed by alias. A framed error is the only
+            // way the client learns that this frame will never be applied.
+            _protocolErrors.Reject(sessionId, protocolCode, DetailFor(reason));
+        }
 
         var rejection = new CommandRejectedEvent(actor, sequence, reason, tick);
         _rejections.Reject(in rejection);
@@ -483,6 +543,19 @@ public sealed class ServerIngress : ICommandIngressStep
 
         return decoded ? CommandOutcome.Rejected : CommandOutcome.DecodeFailed;
     }
+
+    /// <summary>Returns the deterministic, non-sensitive detail of one protocol rejection.</summary>
+    /// <param name="reason">The stable game-level reason.</param>
+    /// <returns>A fixed sentence; no peer-supplied text is ever echoed.</returns>
+    private static string DetailFor(CommandRejectionReason reason) => reason switch
+    {
+        CommandRejectionReason.InvalidMessage => "The frame is not an accepted command payload.",
+        CommandRejectionReason.InvalidSequence => "The frame sequence is zero, repeated, or regressed.",
+        CommandRejectionReason.InvalidState => "The session or its character cannot accept a command yet.",
+        CommandRejectionReason.Unauthorized => "The frame named a channel or entity this session may not use.",
+        CommandRejectionReason.OutOfRange => "The frame or a field exceeds the accepted bound.",
+        _ => "The frame was rejected.",
+    };
 
     /// <summary>Closes a session through the actor's public abort request.</summary>
     private void CloseSession(SessionActor actor, SessionCloseReason reason, string detail)

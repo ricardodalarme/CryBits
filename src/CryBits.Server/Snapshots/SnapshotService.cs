@@ -4,12 +4,13 @@ using CryBits.Core.Ids;
 namespace CryBits.Server.Snapshots;
 
 /// <summary>
-/// Tracks the zones that have produced a snapshot baseline and drains pending replication work.
+/// Tracks the zones that committed a replication baseline and drains pending replication work.
 /// </summary>
 /// <remarks>
 /// The W7-F replication service replaces the drain body with a real pending-work counter. Until then the
 /// service tracks baselines exactly and reports a completed drain, which keeps the lifecycle and the
-/// entry gate testable without inventing snapshot bytes.
+/// entry gate testable without inventing snapshot bytes. A baseline is marked by the tick pipeline on the
+/// success path only, so it means "a tick committed a journal frame for this zone".
 /// </remarks>
 public sealed class SnapshotService : ISnapshotService
 {

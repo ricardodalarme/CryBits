@@ -43,9 +43,10 @@ public sealed record ServerRuntimeStatus(
 {
     /// <summary>The number of authoritative ticks that faulted since startup.</summary>
     /// <remarks>
-    /// A tick that faults on every iteration must not leave the process reading as healthy. The value is
-    /// additive so existing status construction keeps working; <see cref="IsRunning"/> already folds the
-    /// latch in when the runtime produced the status.
+    /// A faulted tick is an abort-and-resume event, not a dead server (ADR-055): it degrades the health
+    /// verdict and is reported here, but it does not set <see cref="IsRunning"/> or <see cref="Accepting"/>,
+    /// which describe the listener and the session loops only. The value is additive so existing status
+    /// construction keeps working.
     /// </remarks>
     public long TickFaults { get; init; }
 
@@ -134,6 +135,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ICommandMessageDecoder[] _commandDecoders;
     private readonly IServerTickHost? _tick;
     private readonly ISessionCommandIngress? _commandIngress;
+    private readonly TickMetrics? _tickMetrics;
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
@@ -143,6 +145,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private Task? _acceptLoop;
     private Task? _workerLoop;
     private bool _started;
+    private bool _stopped;
     private bool _stopping;
     private bool _persistenceFailed;
 
@@ -176,6 +179,10 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// The command-ingress lifecycle seam, or <see langword="null"/> when the host has no ingress. Shutdown
     /// completes it before the tick stops, so a late transport callback is refused instead of queued.
     /// </param>
+    /// <param name="tickMetrics">
+    /// The tick recorder the runtime disposes with the graph, or <see langword="null"/> when no tick meter is
+    /// composed. Lag, catch-up, and faulted-tick instruments live on it.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -192,7 +199,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         IEnumerable<ITickHealth>? tickHealth = null,
         IEnumerable<ICommandMessageDecoder>? commandDecoders = null,
         IServerTickHost? tick = null,
-        ISessionCommandIngress? commandIngress = null)
+        ISessionCommandIngress? commandIngress = null,
+        TickMetrics? tickMetrics = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -210,6 +218,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _commandDecoders = commandDecoders is null ? [] : [.. commandDecoders];
         _tick = tick;
         _commandIngress = commandIngress;
+        _tickMetrics = tickMetrics;
 
         // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
@@ -281,17 +290,32 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <summary>Starts the content agent, persistence worker, tick loop, transport, and accept loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
     /// <returns>A task that completes when the graph is running.</returns>
+    /// <exception cref="InvalidOperationException">The runtime was already stopped; a runtime is single-use.</exception>
     /// <remarks>
+    /// <para>
     /// The order is the reverse of shutdown where it matters: the content agent publishes before a zone can
     /// be created, the persistence worker accepts snapshots before the tick can produce one, and the tick
     /// loop runs before the listener admits a session. A transport failure stops everything already started,
     /// so a failed startup never leaves a content subscription or a tick loop behind.
+    /// </para>
+    /// <para>
+    /// A stopped runtime cannot start again: its persistence boundary is sealed, its tick host released its
+    /// zones, and the world runtime cleared them. The guard runs before anything is started, so a refused
+    /// restart leaves no half-started agent, worker, or loop behind. A startup that failed to bind the
+    /// listener is terminal for the same reason: the graph it already started was torn down.
+    /// </para>
     /// </remarks>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         if (_started)
         {
             return;
+        }
+
+        if (_stopped)
+        {
+            throw new InvalidOperationException(
+                "The server runtime is single-use: it was stopped, and its persistence boundary, tick host, and zones were released. Compose a fresh runtime to start the server again.");
         }
 
         // A host must not discover at the first client command that the command channel was never bound.
@@ -328,6 +352,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
         catch
         {
+            // The pieces already started are torn down, and the runtime joins the tick host in being
+            // single-use: a half-started graph that lost its listener cannot be restarted safely.
+            _stopped = true;
             await StopStartedGraphAsync().ConfigureAwait(false);
             throw;
         }
@@ -366,6 +393,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
 
         _started = false;
+        _stopped = true;
         _stopping = true;
         var timeout = TimeSpan.FromSeconds(_options.ShutdownTimeoutSeconds);
 
@@ -510,6 +538,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
         _lifetime?.Dispose();
         _workerLifetime?.Dispose();
+        _tickMetrics?.Dispose();
         _metrics.Dispose();
     }
 

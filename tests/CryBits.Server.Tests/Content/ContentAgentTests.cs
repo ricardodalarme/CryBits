@@ -177,6 +177,25 @@ public sealed class ContentAgentTests
         await agent.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>The metric and the health record count one failure exactly once.</summary>
+    [Fact]
+    public async Task A_failure_is_counted_once_by_the_metric_and_the_health_record()
+    {
+        using var metrics = new ContentAgentMetrics();
+        var agent = ContentAgentTestKit.Create(out _, out var source, out _, metrics);
+        var (bytes, _) = ContentAgentTestKit.Bundle(1);
+        source.SetLive(new LiveContentDescriptor(ContentAgentTestKit.RevisionA, ContentHash.Empty), bytes);
+
+        await agent.StartAsync(TestContext.Current.CancellationToken);
+        await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.FailureCount > 0);
+        await agent.StopAsync(TestContext.Current.CancellationToken);
+
+        // The retry loop stopped with the agent, so both counters are frozen and must agree: the metric is
+        // recorded before the health snapshot is published, and exactly once per failure.
+        Assert.Equal(agent.Health.FailureCount, metrics.FailureCount);
+        Assert.Equal(1, metrics.FailureCount);
+    }
+
     /// <summary>A decode failure keeps the previous revision live and records the code.</summary>
     [Fact]
     public async Task Decode_failure_keeps_the_previous_revision()
