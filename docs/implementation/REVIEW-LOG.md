@@ -67,3 +67,5 @@ is [`STATUS.md`](STATUS.md).
 | W10-B | 6 | 4493 | `@oracle` | PASS WITH WARNINGS → PASS | Seed normalization, payload logging, potion/expiry corpus, parser/config tests merged at `8259b447`; fingerprint `2e32c261…`. ADR-059 records the corpus home and coverage limits. |
 | W7-H | 6 | 4606 | `@oracle` | FAIL → PASS | Drain projection cache (thread-safe), single metric, slow-client recovery, single-use lifecycle, framed rejections merged at `a66b1fa5`. W7-J entry conditions recorded. |
 | W9-B | 6 | 4655 | `@oracle` | FAIL ×2 → PASS | Spawn/NPC guards, erase resolution, pan carry, detach subscription, palette cells, sequence rollback, whole-draft scan, attribute-mirror merge merged at `3226c3aa`. |
+| W8-H | 6 | 4690 | `@oracle` | FAIL → PASS | Online login, keyframe bulk recovery, content activation, cache pinning, reconnect, chat sequence merged at `2e46c191`. Residual: online local-player key needs a W8-A amendment. |
+| W9-C | 5 | 4681 | `@oracle` | FAIL → merged | Tab/kind map and bogus palette rule fixed at `1bf0443e`; merged at `af9fb5ec` with a pending re-verification. |

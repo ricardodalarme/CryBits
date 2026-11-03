@@ -85,7 +85,7 @@
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
-| W7-J | `REVIEW` | W7-H | 4674 tests; event fan-out, production zone layout, multi-client convergence; Oracle in flight. |
+| W7-J | `IN_PROGRESS` | W7-H | Branch `feat/w7-j-integration` @ `edce6a10` green in-lane; blocked on the offline-loopback flake; targeted re-verify pending. |
 | W7-K | `READY` | W7-A, W7-H | Server handshake wiring + character spawn producer (online session cannot reach Active otherwise). |
 | W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
 | W8-B | `MERGED` | W8-A, W5-C | Delivered in the W8-A lane (runtime, cache, session). |
@@ -110,3 +110,21 @@
 | W10-E | `BLOCKED` | W7-J, W8-I, W9-G | Parity matrix. |
 | W10-F | `BLOCKED` | W10-E | Legacy removal. |
 | W10-G | `BLOCKED` | W10-F | Release pipeline. |
+
+## Known flaky test (blocking integrations)
+
+`CryBits.Client.Host.Tests.OfflineLoopbackTests.Offline_session_reaches_active_and_persists_a_move`
+passes in isolation (3/3) but intermittently times out under full-suite load ("The character row
+was never advanced by a persisted snapshot"), even with a 10 s bounded re-read. The cooperative drain
+flush is not completing while the suite is saturated. Fix approach: make the offline bootstrap/host
+pump deterministic (drive the embedded tick and drain explicitly, or await the persistence flush
+rather than relying on `StopAsync` timing), then re-run the full gate. This flake failed the
+post-merge gates for W8-H and W9-C; both are merged and green in isolation.
+
+## Hand-off (unmerged)
+
+- `feat/w7-j-integration` @ `edce6a10`: W7-J event fan-out + production zone layout + convergence,
+  plus party/trade fail-closed chat. In-lane gates green (4711). Rebase onto `main`, re-run gates,
+  targeted re-verify the chat fix, then merge.
+- Remaining packages: W8-I (headless client), W9-D/E, W7-K (server handshake + spawn producer),
+  W7-I (admin/observability + party-changed/global-chat/rejection ownership), W10-C/D/E.
