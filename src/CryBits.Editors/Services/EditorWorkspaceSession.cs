@@ -508,6 +508,14 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         }
 
         var rebased = RebaseIfCurrent(input, draftSnapshot, receipt.Revision.Revision);
+        if (rebased)
+        {
+            // A successful publish replaces the base revision and clears the command log. Editors that
+            // render the draft (the map canvas in particular) must rebuild against the new revision
+            // even though no edit was staged.
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         var diagnostics = validation.Diagnostics.AddRange(receipt.Diagnostics);
         var message = rebased
             ? FormattableString.Invariant($"Published validated revision {receipt.Revision.Revision.Value:D}. The workspace was reopened at the published base.")

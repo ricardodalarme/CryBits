@@ -20,14 +20,17 @@ public readonly record struct CanvasPixel(int X, int Y);
 /// and never mutate a draw list.
 /// </para>
 /// <para>
-/// Zoom is a rational number of screen pixels per world unit, anchored at the pointer position. A zoom
-/// step keeps the world tile under the anchor on the same screen pixel, which is the behaviour a paint
-/// tool needs: magnifying a tile never moves the tile out from under the cursor.
+/// Zoom is a rational number of screen pixels per world unit. A zoom step keeps the anchored world
+/// position inside the same screen pixel; because the camera origin is an integer world unit, a
+/// rational zoom quantizes the anchor to the nearest representable world-grid position rather than
+/// pretending to be exact sub-unit arithmetic.
 /// </para>
 /// <para>
-/// The world origin is always snapped to the camera pixel grid, so a tile edge lands on a whole screen
-/// pixel at every zoom step. Hit-testing uses the same integer conversion, so a click and a draw agree
-/// about which tile is under the pointer at a tile boundary.
+/// The origin is snapped to the camera pixel grid for zoom and centring operations, so a tile edge
+/// lands on a whole screen pixel where the zoom allows it. Panning instead accumulates the unconsumed
+/// screen distance, so a slow drag keeps advancing the image even at zoom steps whose scale is not an
+/// integer number of world units per pixel. Hit-testing uses the same integer conversion as drawing,
+/// so a click and a sprite agree about the tile under the pointer.
 /// </para>
 /// </remarks>
 public sealed class MapViewport
@@ -43,6 +46,8 @@ public sealed class MapViewport
     private CameraView _camera;
     private TileRect _bounds;
     private int _zoomIndex;
+    private long _panCarryX;
+    private long _panCarryY;
 
     /// <summary>Creates a viewport over a map's tile bounds.</summary>
     /// <param name="viewportWidth">The viewport width in screen pixels; it is clamped to at least one.</param>
@@ -153,6 +158,7 @@ public sealed class MapViewport
         _camera = _camera.WithOrigin(new WorldPosition(
             checked((int)(centreX - (viewportWidthUnits / 2))),
             checked((int)(centreY - (viewportHeightUnits / 2)))));
+        ResetPanCarry();
         SnapAndClamp();
     }
 
@@ -185,6 +191,7 @@ public sealed class MapViewport
             TilePixels,
             _camera.ViewportWidth,
             _camera.ViewportHeight);
+        ResetPanCarry();
         SnapAndClamp();
         return true;
     }
@@ -201,8 +208,17 @@ public sealed class MapViewport
     /// <param name="deltaX">The horizontal drag distance in screen pixels.</param>
     /// <param name="deltaY">The vertical drag distance in screen pixels.</param>
     /// <remarks>
+    /// <para>
     /// A positive delta moves the content right and down, which moves the world origin left and up.
-    /// The origin stays on the pixel grid, so a drag never samples a tile half a pixel off.
+    /// The origin is an integer world unit, while one screen pixel at a rational zoom may not be an
+    /// integer number of world units. The un-consumed fraction is therefore carried into the next
+    /// call, so three one-pixel calls at a 3:32 zoom still advance the image by three pixels instead of
+    /// three times a rounded-down distance.
+    /// </para>
+    /// <para>
+    /// Panning clamps to the map bounds but does not snap the origin back to the coarser zoom grid;
+    /// snapping would swallow the sub-step movement the carry exists to preserve.
+    /// </para>
     /// </remarks>
     public void PanByScreen(int deltaX, int deltaY)
     {
@@ -211,13 +227,25 @@ public sealed class MapViewport
             return;
         }
 
-        long worldDeltaX = FloorDiv((long)deltaX * _camera.ZoomDenominator, _camera.ZoomNumerator);
-        long worldDeltaY = FloorDiv((long)deltaY * _camera.ZoomDenominator, _camera.ZoomNumerator);
+        _panCarryX += (long)deltaX * _camera.ZoomDenominator;
+        _panCarryY += (long)deltaY * _camera.ZoomDenominator;
+
+        long worldDeltaX = _panCarryX / _camera.ZoomNumerator;
+        long worldDeltaY = _panCarryY / _camera.ZoomNumerator;
+        _panCarryX -= worldDeltaX * _camera.ZoomNumerator;
+        _panCarryY -= worldDeltaY * _camera.ZoomNumerator;
 
         _camera = _camera.WithOrigin(new WorldPosition(
             checked((int)(_camera.OriginX - worldDeltaX)),
             checked((int)(_camera.OriginY - worldDeltaY))));
-        SnapAndClamp();
+        Clamp();
+    }
+
+    /// <summary>Clears the sub-pixel pan distance when the scale or centre changes.</summary>
+    private void ResetPanCarry()
+    {
+        _panCarryX = 0;
+        _panCarryY = 0;
     }
 
     /// <summary>Constrains the viewport to the map bounds without changing the zoom.</summary>

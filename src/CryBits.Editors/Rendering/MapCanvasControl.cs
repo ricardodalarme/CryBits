@@ -28,6 +28,8 @@ public sealed class MapCanvasControl : Control
     public static readonly StyledProperty<IMapCanvasSource?> SourceProperty =
         AvaloniaProperty.Register<MapCanvasControl, IMapCanvasSource?>(nameof(Source));
 
+    private IMapCanvasSource? _subscribed;
+    private bool _attached;
     private bool _panning;
     private Point _panOrigin;
     private bool _toolStroke;
@@ -46,6 +48,9 @@ public sealed class MapCanvasControl : Control
         set => SetValue(SourceProperty, value);
     }
 
+    /// <summary>Whether the control is currently listening to its source for frame invalidations.</summary>
+    public bool IsSourceSubscribed => _subscribed is not null;
+
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -56,17 +61,25 @@ public sealed class MapCanvasControl : Control
             return;
         }
 
-        if (change.OldValue is IMapCanvasSource previous)
-        {
-            previous.FrameInvalidated -= OnFrameInvalidated;
-        }
-
-        if (change.NewValue is IMapCanvasSource current)
-        {
-            current.FrameInvalidated += OnFrameInvalidated;
-        }
-
+        Subscribe(change.NewValue as IMapCanvasSource);
         InvalidateVisual();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        _attached = true;
+        Subscribe(Source);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _attached = false;
+        Unsubscribe();
+        base.OnDetachedFromVisualTree(e);
     }
 
     /// <inheritdoc />
@@ -215,6 +228,40 @@ public sealed class MapCanvasControl : Control
             (int)Math.Floor(position.Y),
             e.Delta.Y > 0 ? 1 : -1);
         e.Handled = true;
+    }
+
+    /// <summary>Subscribes to the source only while the control is in a visual tree.</summary>
+    /// <param name="source">The source to listen to, or <see langword="null"/> to detach.</param>
+    private void Subscribe(IMapCanvasSource? source)
+    {
+        if (!_attached)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_subscribed, source))
+        {
+            return;
+        }
+
+        Unsubscribe();
+        if (source is not null)
+        {
+            source.FrameInvalidated += OnFrameInvalidated;
+            _subscribed = source;
+        }
+    }
+
+    /// <summary>Detaches the invalidation listener.</summary>
+    private void Unsubscribe()
+    {
+        if (_subscribed is null)
+        {
+            return;
+        }
+
+        _subscribed.FrameInvalidated -= OnFrameInvalidated;
+        _subscribed = null;
     }
 
     private void OnFrameInvalidated(object? sender, EventArgs e) => InvalidateVisual();

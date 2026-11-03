@@ -14,6 +14,15 @@ namespace CryBits.Editors.Modules.Maps;
 /// <param name="Descriptor">The asset metadata, or <see langword="null"/> when the catalog lacks it.</param>
 public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? Descriptor)
 {
+    /// <summary>The source X cell the paint tool writes inside the asset.</summary>
+    public int SourceX { get; init; }
+
+    /// <summary>The source Y cell the paint tool writes inside the asset.</summary>
+    public int SourceY { get; init; }
+
+    /// <summary>The tile flags the paint tool writes.</summary>
+    public TileFlags Flags { get; init; }
+
     /// <summary>Whether the slot is an intentional empty tile.</summary>
     public bool IsEmpty => Asset.IsEmpty;
 
@@ -21,8 +30,16 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
     public string DisplayText => IsEmpty
         ? FormattableString.Invariant($"{Index}: empty")
         : Descriptor is { } descriptor
-            ? FormattableString.Invariant($"{Index}: {descriptor.Width}x{descriptor.Height} {Short(Asset)}")
+            ? FormattableString.Invariant($"{Index}: {descriptor.Width}x{descriptor.Height} {Short(Asset)} · @{SourceX},{SourceY} {Flags}")
             : FormattableString.Invariant($"{Index}: {Short(Asset)} (missing)");
+
+    /// <summary>Returns the entry with a different source cell and flags.</summary>
+    /// <param name="sourceX">The source X cell.</param>
+    /// <param name="sourceY">The source Y cell.</param>
+    /// <param name="flags">The tile flags.</param>
+    /// <returns>The palette selection with the requested cell.</returns>
+    public MapPaletteEntry WithCell(int sourceX, int sourceY, TileFlags flags) =>
+        this with { SourceX = sourceX, SourceY = sourceY, Flags = flags };
 
     private static string Short(AssetId asset) =>
         asset.Value.ToString("D")[..8];

@@ -42,17 +42,38 @@ public sealed class MapToolTests
     }
 
     [Fact]
-    public void Erase_ClearsTheCellBackToTheEmptyTile()
+    public void Erase_ClearsTheCellThroughTheEmptyPaletteSlot()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(MapTestData.EraseBase(), gateway, "test-editor");
+        using var module = Module(session);
+        var tile = new TilePosition(2, 2);
+
+        Assert.Equal(0, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
+        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+
+        Assert.True(module.Erase(tile, continueStroke: false));
+        MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        Assert.Equal(MapEditFactory.EmptyTile, erased);
+        Assert.Equal(0, erased.AssetIndex);
+        Assert.True(Map(session).Definition.AssetPalette[erased.AssetIndex].IsEmpty);
+    }
+
+    [Fact]
+    public void Erase_IsRefusedWhenThePaletteHasNoEmptySlot()
     {
         using var session = Session(out _);
         using var module = Module(session);
         var tile = new TilePosition(2, 2);
 
+        Assert.Null(MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Paint(tile, continueStroke: false));
-        Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+        MapTile painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
 
-        Assert.True(module.Erase(tile, continueStroke: false));
-        Assert.Equal(MapEditFactory.EmptyTile, Chunk(session).Ground[TileGeometry.LocalIndex(tile)]);
+        Assert.False(module.Erase(tile, continueStroke: false));
+        Assert.Contains("no empty slot", module.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(painted, Chunk(session).Ground[TileGeometry.LocalIndex(tile)]);
     }
 
     [Fact]
@@ -188,6 +209,190 @@ public sealed class MapToolTests
     }
 
     [Fact]
+    public void Spawn_IsRefusedOnAnNpcTileAndLeavesTheDraftUnchanged()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(6, 6);
+
+        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
+        TileAttribute before = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        int changes = session.Diff().Changes.Length;
+
+        Assert.False(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+
+        Assert.Contains("NPC", module.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(Map(session).Definition.Spawns);
+        Assert.Single(Map(session).Definition.Npcs);
+        Assert.Equal(before, Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile)));
+        Assert.Equal(changes, session.Diff().Changes.Length);
+    }
+
+    [Fact]
+    public void AttributeEditor_WritesBlockedLightAndTrigger()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(3, 3);
+
+        module.SelectTile(tile);
+        module.AttributeBlocked = true;
+        module.AttributeLight = 5;
+        module.AttributeTrigger = "trap";
+
+        Assert.True(module.ApplyAttribute());
+
+        TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
+        Assert.True(attribute.Blocked);
+        Assert.Equal(5, attribute.Light);
+        Assert.Equal("trap", attribute.Trigger);
+        Assert.Contains("light 5", module.AttributeSummary, StringComparison.Ordinal);
+        Assert.Contains("trap", module.AttributeEditorSummary, StringComparison.Ordinal);
+
+        module.AttributeBlocked = false;
+        module.AttributeLight = 2;
+        module.AttributeTrigger = string.Empty;
+        module.ActiveTool = MapToolKind.Attribute;
+
+        Assert.True(module.ApplyToolAt(32 * 4 + 1, 32 * 4 + 1, beginStroke: true));
+        TileAttribute toolAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(new TilePosition(4, 4)));
+        Assert.False(toolAttribute.Blocked);
+        Assert.Equal(2, toolAttribute.Light);
+        Assert.Null(toolAttribute.Trigger);
+    }
+
+    [Fact]
+    public void Paint_WritesTheSelectedSourceCellAndFlags()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(5, 4);
+
+        module.SelectedPaletteIndex = 1;
+        module.PaintSourceX = 64;
+        module.PaintSourceY = 32;
+        module.PaintFlags = TileFlags.FlipX;
+
+        Assert.True(module.Paint(tile, continueStroke: false));
+
+        MapTile painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
+        Assert.Equal((ushort)1, painted.AssetIndex);
+        Assert.Equal((byte)64, painted.SourceX);
+        Assert.Equal((byte)32, painted.SourceY);
+        Assert.Equal(TileFlags.FlipX, painted.Flags);
+        Assert.Equal(64, module.SelectedPaletteEntry!.SourceX);
+        Assert.Equal(32, module.SelectedPaletteEntry.SourceY);
+        Assert.Equal(TileFlags.FlipX, module.SelectedPaletteEntry.Flags);
+    }
+
+    [Fact]
+    public void SpawnAndWarpTools_StageTheInspectorValues()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+
+        module.SpawnKindValue = SpawnKind.Event;
+        module.SpawnFacing = Direction.Left;
+        module.ActiveTool = MapToolKind.Spawn;
+
+        Assert.True(module.ApplyToolAt(32 + 1, 32 + 1, beginStroke: true));
+
+        SpawnPoint spawn = Assert.Single(Map(session).Definition.Spawns);
+        Assert.Equal(new TilePosition(1, 1), spawn.Position);
+        Assert.Equal(SpawnKind.Event, spawn.Kind);
+        Assert.Equal(Direction.Left, spawn.Facing);
+        Assert.Contains("Event", module.SpawnToolSummary, StringComparison.Ordinal);
+
+        module.ActiveTool = MapToolKind.Warp;
+        module.WarpTargetMapId = MapTestData.SecondMapId;
+        module.WarpTargetX = 3;
+        module.WarpTargetY = 4;
+        module.WarpTargetFacing = Direction.Right;
+
+        Assert.True(module.ApplyToolAt(32 * 2 + 1, 32 * 2 + 1, beginStroke: true));
+
+        WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
+        Assert.Equal(new TilePosition(2, 2), warp.From);
+        Assert.Equal(MapTestData.SecondMapId, warp.Target.Map);
+        Assert.Equal(new TilePosition(3, 4), warp.Target.Position);
+        Assert.Equal(Direction.Right, warp.Target.Facing);
+        Assert.Contains("warp target", module.WarpToolSummary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WarpTool_DefaultsToAnotherMapInsteadOfItsOwnOrigin()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+        module.ActiveTool = MapToolKind.Warp;
+
+        Assert.True(module.ApplyToolAt(32 * 5 + 1, 32 * 5 + 1, beginStroke: true));
+
+        WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
+        Assert.Equal(MapTestData.SecondMapId, warp.Target.Map);
+        Assert.Equal(new TilePosition(0, 0), warp.Target.Position);
+        Assert.NotEqual(warp.From, warp.Target.Position);
+    }
+
+    [Fact]
+    public void ApplySequence_RollsBackAStepRejectedAfterAValidOne()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var valid = MapEditFactory.Paint(
+            EditorTestData.MapId,
+            new TilePosition(1, 1),
+            MapTileLayer.Ground,
+            new MapTile(1, 0, 0, TileFlags.None));
+        var invalid = MapEditFactory.Paint(
+            MapId.Empty,
+            new TilePosition(2, 2),
+            MapTileLayer.Ground,
+            new MapTile(1, 0, 0, TileFlags.None));
+
+        Assert.False(module.ApplySequence([valid, invalid]));
+
+        Assert.Empty(session.Diff().Changes);
+        Assert.Equal((byte)7, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(1, 1))].SourceX);
+    }
+
+    [Fact]
+    public void SpawnAndWarpMirrors_PreserveTheExistingAttributePayload()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var spawnTile = new TilePosition(9, 3);
+        var warpTile = new TilePosition(9, 4);
+
+        Assert.True(module.SetTileAttribute(
+            spawnTile,
+            new TileAttribute { Blocked = true, Light = 3, Trigger = "spawn-trigger" }));
+        Assert.True(module.PlaceSpawn(spawnTile, SpawnKind.Player, Direction.Down));
+
+        TileAttribute spawnAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(spawnTile));
+        Assert.NotNull(spawnAttribute.Spawn);
+        Assert.True(spawnAttribute.Blocked);
+        Assert.Equal(3, spawnAttribute.Light);
+        Assert.Equal("spawn-trigger", spawnAttribute.Trigger);
+
+        var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
+        Assert.True(module.SetTileAttribute(
+            warpTile,
+            new TileAttribute { Blocked = true, Light = 4, Trigger = "warp-trigger" }));
+        Assert.True(module.AddWarp(warpTile, target));
+
+        TileAttribute warpAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(warpTile));
+        Assert.Equal(target, warpAttribute.Warp!.Value);
+        Assert.True(warpAttribute.Blocked);
+        Assert.Equal(4, warpAttribute.Light);
+        Assert.Equal("warp-trigger", warpAttribute.Trigger);
+    }
+
+    [Fact]
     public void Inspector_ReflectsTheSelectedTileAndActivePaletteEntry()
     {
         using var session = Session(out _);
@@ -270,6 +475,127 @@ public sealed class MapToolTests
                 FormattableString.Invariant($"map/{EditorTestData.MapId.Value:D}/chunk/0,0"),
                 diagnostic.Source,
                 StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Scanner_TreatsADefaultEmptySlotAtAnyIndexAsIntentional()
+    {
+        ImmutableArray<AssetId> palette = [EditorTestData.TextureId, AssetId.Empty];
+        MapContent intentional = MapWithPalette(
+            palette,
+            MapTestData.ChunkWithTiles(new MapTestData.TileValue(1, 0)));
+        MapContent accidental = MapWithPalette(
+            palette,
+            MapTestData.ChunkWithTiles(new MapTestData.TileValue(1, 4)));
+
+        Assert.DoesNotContain(
+            MapValidationScanner.Scan(intentional, MapTestData.Assets()),
+            diagnostic => diagnostic.Code == MapValidationScanner.EmptyPaletteTile);
+        Assert.Contains(
+            MapValidationScanner.Scan(accidental, MapTestData.Assets()),
+            diagnostic => diagnostic.Code == MapValidationScanner.EmptyPaletteTile);
+    }
+
+    [Fact]
+    public void Scanner_DoesNotRepeatValidatorOwnedRules()
+    {
+        MapChunk chunk = MapTestData.FilledChunk(MapTestData.FirstChunk, assetIndex: 9, source: 0);
+        MapDefinition definition = MapTestData.Definition([EditorTestData.TextureId]) with
+        {
+            Chunks = new ChunkIndex([new ChunkEntry(MapTestData.FirstChunk, chunk.Hash)]),
+            Spawns = [new SpawnPoint(0, new TilePosition(-1, -1), Direction.Down, SpawnKind.Player)],
+        };
+        var map = new MapContent(
+            definition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk));
+
+        Assert.Empty(MapValidationScanner.Scan(map, MapTestData.Assets()));
+    }
+
+    [Fact]
+    public void Diagnostics_ScanEveryDraftMapNotOnlyTheSelectedOne()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+
+        Assert.Equal(EditorTestData.MapId, module.Map!.Definition.Id);
+        Assert.Contains(
+            module.EditorDiagnostics,
+            diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset &&
+                diagnostic.Source is { } source &&
+                source.Contains(
+                    FormattableString.Invariant($"map/{MapTestData.SecondMapId.Value:D}"),
+                    StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Publish_RebaseRefreshesTheMapModuleAndCanvas()
+    {
+        using var session = Session(out var gateway);
+        using var module = Module(session);
+        _ = module.BuildFrame(640, 480);
+        Assert.Equal(1, module.CachedChunkCount);
+        module.Paint(new TilePosition(1, 1), continueStroke: false);
+
+        int invalidations = 0;
+        module.FrameInvalidated += (_, _) => invalidations++;
+        ContentRevision before = module.Revision;
+
+        EditorPublishResult result = await session.PublishAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
+        Assert.NotEqual(before, module.Revision);
+        Assert.Equal(result.Revision!.Revision, module.Revision);
+        Assert.True(invalidations > 0);
+        Assert.Equal(0, module.CachedChunkCount);
+    }
+
+    [Fact]
+    public void DefinitionChangeAndMapSwitch_InvalidateTheCanvasCache()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+
+        _ = module.BuildFrame(640, 480);
+        Assert.Equal(1, module.CachedChunkCount);
+
+        Assert.True(module.PlaceSpawn(new TilePosition(1, 1), SpawnKind.Player, Direction.Down));
+        Assert.Equal(0, module.CachedChunkCount);
+
+        module.SelectMap(MapTestData.SecondMapId);
+        _ = module.BuildFrame(640, 480);
+        Assert.Equal(1, module.CachedChunkCount);
+        module.SelectMap(EditorTestData.MapId);
+        Assert.Equal(0, module.CachedChunkCount);
+    }
+
+    [Fact]
+    public void ApplyToolAt_DispatchesScreenPixelsToTheTile()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        module.ActiveTool = MapToolKind.Paint;
+
+        Assert.True(module.ApplyToolAt(32 * 2 + 17, 32 * 3 + 9, beginStroke: true));
+
+        Assert.Equal(new TilePosition(2, 3), module.SelectedTile);
+        Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(2, 3))].AssetIndex);
+    }
+
+    private static MapContent MapWithPalette(ImmutableArray<AssetId> palette, MapChunk chunk)
+    {
+        MapDefinition definition = MapTestData.Definition(palette) with
+        {
+            Chunks = new ChunkIndex([new ChunkEntry(MapTestData.FirstChunk, chunk.Hash)]),
+        };
+
+        return new MapContent(
+            definition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(MapTestData.FirstChunk, chunk));
     }
 
     private static EditorWorkspaceSession Session(out FakeContentServiceGateway gateway)

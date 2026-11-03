@@ -39,6 +39,59 @@
                         SelectedIndex="{Binding SelectedNpcIndex, Mode=TwoWay}" />
                 </StackPanel>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Source X" FontSize="11" Opacity="0.6" />
+                    <TextBox Width="64" Text="{Binding PaintSourceX, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Source Y" FontSize="11" Opacity="0.6" />
+                    <TextBox Width="64" Text="{Binding PaintSourceY, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Flags" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="120"
+                        ItemsSource="{Binding PaintFlagOptions}"
+                        SelectedIndex="{Binding PaintFlagsIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Spawn kind" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="110"
+                        ItemsSource="{Binding SpawnKindOptions}"
+                        SelectedIndex="{Binding SpawnKindIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Spawn facing" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="110"
+                        ItemsSource="{Binding DirectionOptions}"
+                        SelectedIndex="{Binding SpawnFacingIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Warp map" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="140"
+                        ItemsSource="{Binding MapChoices}"
+                        SelectedIndex="{Binding WarpTargetMapIndex, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Warp X" FontSize="11" Opacity="0.6" />
+                    <TextBox Width="60" Text="{Binding WarpTargetX, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Warp Y" FontSize="11" Opacity="0.6" />
+                    <TextBox Width="60" Text="{Binding WarpTargetY, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Warp facing" FontSize="11" Opacity="0.6" />
+                    <ComboBox
+                        Width="110"
+                        ItemsSource="{Binding DirectionOptions}"
+                        SelectedIndex="{Binding WarpTargetFacingIndex, Mode=TwoWay}" />
+                </StackPanel>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock Text="{Binding MapSummary}" FontSize="11" Opacity="0.7" />
                 <TextBlock Text="{Binding EnvironmentSummary}" FontSize="11" Opacity="0.7" />
@@ -79,10 +132,16 @@
                 BorderBrush="#3A3A44"
                 Background="#17171C"
                 Padding="8">
-                <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
                     <TextBlock Text="Selection" FontWeight="SemiBold" />
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+                        <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
+                        <TextBox Width="60" Text="{Binding AttributeLight, Mode=TwoWay}" />
+                        <TextBox Width="110" Text="{Binding AttributeTrigger, Mode=TwoWay}" />
+                        <Button Content="Apply" Command="{Binding ApplyAttributeCommand}" />
+                    </StackPanel>
                     <ListBox
-                        Grid.Row="1"
+                        Grid.Row="2"
                         ItemsSource="{Binding InspectorLines}"
                         Background="Transparent"
                         BorderThickness="0">

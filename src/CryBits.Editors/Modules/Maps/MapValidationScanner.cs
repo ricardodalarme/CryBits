@@ -43,13 +43,34 @@ public static class MapValidationScanner
     public static ImmutableArray<Diagnostic> Scan(MapContent map, AssetCatalog assets)
     {
         ArgumentNullException.ThrowIfNull(map);
+
+        return Scan([map], assets);
+    }
+
+    /// <summary>Scans every draft map against one asset catalog.</summary>
+    /// <param name="maps">The draft maps, in catalog order.</param>
+    /// <param name="assets">The asset catalog of the same revision.</param>
+    /// <returns>The editor diagnostics for every map in stable map, chunk, layer, and tile order.</returns>
+    /// <remarks>
+    /// The editor scans the whole draft, not only the selected map, so the diagnostics panel counts
+    /// describe the whole draft the author is about to publish.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public static ImmutableArray<Diagnostic> Scan(
+        IEnumerable<MapContent> maps,
+        AssetCatalog assets)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(assets);
 
-        MapDefinition definition = map.Definition;
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
+        foreach (MapContent map in maps)
+        {
+            ArgumentNullException.ThrowIfNull(map);
 
-        ScanPalette(definition, diagnostics);
-        ScanChunks(map, assets, diagnostics);
+            ScanPalette(map.Definition, diagnostics);
+            ScanChunks(map, assets, diagnostics);
+        }
 
         return diagnostics.ToImmutable();
     }
@@ -141,13 +162,13 @@ public static class MapValidationScanner
             AssetId asset = palette[assetIndex];
             if (asset.IsEmpty)
             {
-                bool isDefaultTile = assetIndex == 0
-                    && layer.SourceX[index] == 0
+                bool intentionalEmpty = layer.SourceX[index] == 0
                     && layer.SourceY[index] == 0
                     && layer.Flags[index] == TileFlags.None;
-                if (isDefaultTile)
+                if (intentionalEmpty)
                 {
-                    // The all-default tile is how an unauthored cell is represented.
+                    // A default cell at an empty slot is how an unauthored cell is represented at any
+                    // palette index; the slot itself carries no asset, so nothing is drawn.
                     continue;
                 }
 

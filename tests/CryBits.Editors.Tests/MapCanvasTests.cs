@@ -1,9 +1,13 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using CryBits.Editors.Modules.Maps;
 using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using CryBits.Rendering.Camera;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Skia;
 using Xunit;
 
 namespace CryBits.Editors.Tests;
@@ -89,6 +93,114 @@ public sealed class MapCanvasTests
     }
 
     [Fact]
+    public void Scene_FrameContainsTileSprites()
+    {
+        var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
+
+        MapCanvasFrame frame = scene.Build(
+            MapTestData.MapWithChunks(),
+            EditorTestData.BaseRevision,
+            Camera());
+
+        Assert.True(frame.CommandCount > 0);
+        Assert.Contains(frame.DrawList.Items, static command => command is DrawSprite);
+    }
+
+    [Fact]
+    public void Scene_KeepsMapCacheIdentityWhenSwitchingMaps()
+    {
+        var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
+        MapContent first = MapTestData.MapWithChunks();
+        MapContent second = MapTestData.SecondMap();
+
+        _ = scene.Build(first, EditorTestData.BaseRevision, Camera());
+        _ = scene.Build(second, EditorTestData.BaseRevision, Camera());
+        Assert.Equal(2, scene.Chunks.Misses);
+        Assert.Equal(2, scene.CachedChunkCount);
+
+        _ = scene.Build(first, EditorTestData.BaseRevision, Camera());
+        Assert.Equal(1, scene.Chunks.Hits);
+    }
+
+    [Fact]
+    public void BuildFrame_RebuildsOncePerViewportChange()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway, "test-editor");
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+        var invalidations = 0;
+        module.FrameInvalidated += (_, _) => invalidations++;
+
+        MapCanvasFrame first = module.BuildFrame(640, 480)!;
+        Assert.Same(first, module.BuildFrame(640, 480));
+        Assert.Equal(0, invalidations);
+
+        module.PanByScreen(1, 0);
+        Assert.Equal(1, invalidations);
+
+        MapCanvasFrame second = module.BuildFrame(640, 480)!;
+        Assert.NotSame(first, second);
+        Assert.Same(second, module.BuildFrame(640, 480));
+    }
+
+    [Theory]
+    [InlineData(2, 3)]
+    [InlineData(4, 6)]
+    [InlineData(6, 12)]
+    public void Viewport_PansOnePixelAtATimeAtRationalZooms(int zoomIndex, int steps)
+    {
+        var viewport = new MapViewport(640, 480, TileRect.Zero);
+        Assert.True(viewport.SetZoom(zoomIndex, 0, 0));
+        int origin = viewport.Camera.OriginX;
+
+        for (var step = 0; step < steps; step++)
+        {
+            viewport.PanByScreen(1, 0);
+        }
+
+        Assert.Equal(origin - 32, viewport.Camera.OriginX);
+        Assert.Equal(new CanvasPixel(steps, 0), viewport.TileToScreenPixel(TilePosition.Zero));
+    }
+
+    [Fact]
+    public void Viewport_HitTestsCorrectlyAtANonIntegerZoom()
+    {
+        var viewport = new MapViewport(640, 480, TileRect.Zero);
+        Assert.True(viewport.SetZoom(2, 0, 0));
+
+        Assert.Equal(new TilePosition(0, 0), viewport.ScreenToTile(95, 95));
+        Assert.Equal(new TilePosition(1, 1), viewport.ScreenToTile(96, 96));
+        Assert.Equal(new TilePosition(-1, -1), viewport.ScreenToTile(-96, -96));
+    }
+
+    [Fact]
+    public Task Canvas_SubscribesToTheSourceOnlyWhileAttached() => AvaloniaTestHost.Run(() =>
+    {
+        var source = new CountingCanvasSource();
+        var control = new MapCanvasControl { Source = source };
+        Assert.False(control.IsSourceSubscribed);
+
+        var window = new Window { Content = control, Width = 64, Height = 64 };
+        window.Show();
+        AvaloniaTestHost.Pump();
+        Assert.True(control.IsSourceSubscribed);
+        _ = window.CaptureRenderedFrame();
+        Assert.True(source.BuildCount > 0);
+
+        window.Content = null;
+        AvaloniaTestHost.Pump();
+        Assert.False(control.IsSourceSubscribed);
+
+        int builds = source.BuildCount;
+        source.RaiseInvalidated();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(builds, source.BuildCount);
+
+        window.Close();
+    });
+
+    [Fact]
     public void Viewport_ZoomsAroundTheAnchorWithoutMovingTheWorldUnderIt()
     {
         var viewport = new MapViewport(640, 480, TileRect.Zero);
@@ -140,6 +252,37 @@ public sealed class MapCanvasTests
     }
 
     private static CameraView Camera() => new(0, 0, 1, MapViewport.TilePixels, 640, 480);
+
+    private sealed class CountingCanvasSource : IMapCanvasSource
+    {
+        public int BuildCount { get; private set; }
+
+        public SkiaMapRenderer Renderer => throw new NotSupportedException("The test frame is always null.");
+
+        public event EventHandler? FrameInvalidated;
+
+        public MapCanvasFrame? BuildFrame(int width, int height)
+        {
+            BuildCount++;
+            return null;
+        }
+
+        public void SelectTile(int screenX, int screenY)
+        {
+        }
+
+        public bool ApplyToolAt(int screenX, int screenY, bool beginStroke) => false;
+
+        public void PanByScreen(int deltaX, int deltaY)
+        {
+        }
+
+        public void ZoomAt(int screenX, int screenY, int direction)
+        {
+        }
+
+        public void RaiseInvalidated() => FrameInvalidated?.Invoke(this, EventArgs.Empty);
+    }
 
     private static MapContent CurrentMap(IEditorWorkspaceSession session)
     {

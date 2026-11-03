@@ -28,8 +28,8 @@ public static class MapEditFactory
     /// <summary>The default tile a layer stores when a cell is cleared.</summary>
     /// <remarks>
     /// The content model has no per-cell "absent" value: a complete layer addresses every cell and the
-    /// palette entry decides whether a cell draws. Erasing therefore stores the default tile, and a map
-    /// palette that reserves an <see cref="AssetId.Empty"/> slot can make that cell truly invisible.
+    /// palette entry decides whether a cell draws. Erasing therefore stores the default tile, and the
+    /// map palette must reserve an <see cref="AssetId.Empty"/> slot for that tile to be invisible.
     /// </remarks>
     public static readonly MapTile EmptyTile = new(0, 0, 0, TileFlags.None);
 
@@ -55,26 +55,40 @@ public static class MapEditFactory
     /// <param name="definition">The map whose palette decides the empty tile.</param>
     /// <param name="position">The global tile position.</param>
     /// <param name="layer">The layer slot to clear.</param>
-    /// <returns>The typed tile edit that stores the empty tile.</returns>
-    public static WorkspaceEdit Erase(
+    /// <returns>
+    /// The typed tile edit that stores the empty tile, or <see langword="null"/> when the palette has
+    /// no <see cref="AssetId.Empty"/> slot to clear into.
+    /// </returns>
+    /// <remarks>
+    /// An erasure writes the default tile through the first empty palette slot. Without such a slot the
+    /// default tile would draw a real asset, so the edit is refused instead of silently painting
+    /// palette slot zero over the cell.
+    /// </remarks>
+    public static WorkspaceEdit? Erase(
         MapDefinition definition,
         TilePosition position,
         MapTileLayer layer)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        var emptyIndex = FindEmptyPaletteIndex(definition);
+        if (FindEmptyPaletteIndex(definition) is not { } emptyIndex)
+        {
+            return null;
+        }
+
         return Paint(
             definition.Id,
             position,
             layer,
-            new MapTile(emptyIndex, 0, 0, TileFlags.None));
+            new MapTile(checked((ushort)emptyIndex), 0, 0, TileFlags.None));
     }
 
     /// <summary>Finds the palette slot an erasure should use.</summary>
     /// <param name="definition">The map to inspect.</param>
-    /// <returns>The first <see cref="AssetId.Empty"/> slot, or zero when the palette has none.</returns>
-    public static ushort FindEmptyPaletteIndex(MapDefinition definition)
+    /// <returns>
+    /// The first <see cref="AssetId.Empty"/> slot, or <see langword="null"/> when the palette has none.
+    /// </returns>
+    public static int? FindEmptyPaletteIndex(MapDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
@@ -83,11 +97,11 @@ public static class MapEditFactory
         {
             if (palette[index].IsEmpty)
             {
-                return checked((ushort)index);
+                return index;
             }
         }
 
-        return 0;
+        return null;
     }
 
     /// <summary>Builds a collision mask edit on one tile.</summary>

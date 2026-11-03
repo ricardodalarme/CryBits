@@ -20,6 +20,10 @@ internal static class MapTestData
     /// <summary>The chunk coordinate of the fixture's second authored chunk.</summary>
     public static readonly ChunkCoord SecondChunk = new(1, 0);
 
+    /// <summary>The identity of the fixture's second map.</summary>
+    public static readonly MapId SecondMapId =
+        new(Guid.Parse("77777777-0000-0000-0000-00000000000b"));
+
     /// <summary>A second tileset texture identity.</summary>
     public static readonly AssetId SecondTextureId =
         new(Guid.Parse("66666666-0000-0000-0000-000000000009"));
@@ -54,6 +58,41 @@ internal static class MapTestData
             new MapContent(
                 definition,
                 ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+    }
+
+    /// <summary>A snapshot over a map whose palette reserves an empty slot for erasing.</summary>
+    public static ContentSnapshot EraseBase()
+    {
+        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
+        MapDefinition definition = Definition(
+            [AssetId.Empty, EditorTestData.TextureId, SecondTextureId]) with
+        {
+            Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
+        };
+
+        return Snapshot(
+            new MapContent(
+                definition,
+                ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk)));
+    }
+
+    /// <summary>A snapshot over two maps; the second has a duplicate palette entry.</summary>
+    public static ContentSnapshot TwoMapBase() => Snapshot(new MapCatalog([MapWithChunks(), SecondMap()]));
+
+    /// <summary>The second map of the fixture, with a duplicate palette entry.</summary>
+    public static MapContent SecondMap()
+    {
+        MapChunk chunk = FilledChunk(FirstChunk, assetIndex: 1, source: 7);
+        MapDefinition definition = Definition(
+            SecondMapId,
+            [EditorTestData.TextureId, SecondTextureId, SecondTextureId]) with
+        {
+            Chunks = new ChunkIndex([new ChunkEntry(FirstChunk, chunk.Hash)]),
+        };
+
+        return new MapContent(
+            definition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(FirstChunk, chunk));
     }
 
     /// <summary>A snapshot over a map with two authored chunks on the top row.</summary>
@@ -112,12 +151,17 @@ internal static class MapTestData
     /// <summary>Wraps a map in a revision-bearing snapshot with its asset catalog.</summary>
     /// <param name="map">The map to include.</param>
     /// <returns>The immutable snapshot.</returns>
-    public static ContentSnapshot Snapshot(MapContent map) =>
+    public static ContentSnapshot Snapshot(MapContent map) => Snapshot(new MapCatalog([map]));
+
+    /// <summary>Wraps a map catalog in a revision-bearing snapshot with its asset catalog.</summary>
+    /// <param name="maps">The maps to include.</param>
+    /// <returns>The immutable snapshot.</returns>
+    public static ContentSnapshot Snapshot(MapCatalog maps) =>
         new(
             EditorTestData.BaseRevision,
             ContentSchemaVersion.Current,
             DefinitionSet.Empty,
-            new MapCatalog([map]),
+            maps,
             Assets(),
             GameRules.Default,
             new LocalizationSet(
@@ -185,9 +229,16 @@ internal static class MapTestData
     /// <param name="palette">The map palette.</param>
     /// <returns>The map definition.</returns>
     public static MapDefinition Definition(ImmutableArray<AssetId> palette) =>
+        Definition(EditorTestData.MapId, palette);
+
+    /// <summary>Creates a map definition with the given identity and palette.</summary>
+    /// <param name="id">The map identity.</param>
+    /// <param name="palette">The map palette.</param>
+    /// <returns>The map definition.</returns>
+    public static MapDefinition Definition(MapId id, ImmutableArray<AssetId> palette) =>
         new()
         {
-            Id = EditorTestData.MapId,
+            Id = id,
             Zone = EditorTestData.ZoneId,
             Name = EditorTestData.MapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),

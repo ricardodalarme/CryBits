@@ -10,6 +10,7 @@ using CryBits.Core.Math;
 using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
+using CryBits.Rendering.Assets;
 using CryBits.Rendering.Skia;
 using CryBits.Rendering.Text;
 using System.Collections.Immutable;
@@ -52,9 +53,11 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     ];
     private readonly ImmutableArray<string> _layerNames = ["Ground", "Fringe"];
 
+    private readonly IAssetImageSource _assetImages;
     private IEditorWorkspaceSession? _session;
     private MapCanvasSceneBuilder _scene = new(AssetCatalog.Empty);
     private AssetCatalog _assets = AssetCatalog.Empty;
+    private ImmutableArray<MapContent> _maps = [];
     private MapContent? _map;
     private ContentRevision _revision = ContentRevision.Empty;
     private MapCanvasFrame? _frame;
@@ -70,18 +73,45 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     private MapTileLayer _activeLayer = MapTileLayer.Ground;
     private int _selectedPaletteIndex;
     private int _selectedNpcIndex;
+    private int _paintSourceX;
+    private int _paintSourceY;
+    private TileFlags _paintFlags;
+    private bool _attributeBlocked;
+    private int _attributeLight;
+    private string _attributeTrigger = string.Empty;
+    private SpawnKind _spawnKindValue = SpawnKind.Player;
+    private Direction _spawnFacing = Direction.Down;
+    private MapId _warpTargetMapId = MapId.Empty;
+    private int _warpTargetX = -1;
+    private int _warpTargetY = -1;
+    private Direction _warpTargetFacing = Direction.None;
     private bool _hasSelection;
     private bool _strokeHasEdit;
     private bool _disposed;
 
     /// <summary>Creates the Maps module.</summary>
     public MapEditorViewModel()
+        : this(EditorAssetImageSource.Empty)
+    {
+    }
+
+    /// <summary>Creates the Maps module with an asset image source.</summary>
+    /// <param name="assetImages">
+    /// The decoded asset images the canvas uploads, supplied by the host once W9-C imports asset
+    /// payloads. The default reports every asset as unavailable.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="assetImages"/> is <see langword="null"/>.</exception>
+    public MapEditorViewModel(IAssetImageSource assetImages)
         : base(
             "maps",
             "Maps",
             "Paint tiles, mask collision, author attributes, spawns, NPCs, and warps.")
     {
+        ArgumentNullException.ThrowIfNull(assetImages);
+
+        _assetImages = assetImages;
         Viewport = new MapViewport(800, 600, TileRect.Zero);
+        ApplyAttributeCommand = new RelayCommand(() => ApplyAttribute(), () => _map is not null);
     }
 
     /// <summary>Raised when the editor-only map diagnostics changed.</summary>
@@ -204,7 +234,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     /// <summary>The selected palette entry, or <see langword="null"/> when the palette is empty.</summary>
     public MapPaletteEntry? SelectedPaletteEntry =>
         _selectedPaletteIndex >= 0 && _selectedPaletteIndex < _palette.Count
-            ? _palette[_selectedPaletteIndex]
+            ? _palette[_selectedPaletteIndex].WithCell(PaintSourceX, PaintSourceY, PaintFlags)
             : null;
 
     /// <summary>The selected NPC identity, or <see langword="null"/> when the draft has no NPCs.</summary>
@@ -212,6 +242,270 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         _selectedNpcIndex >= 0 && _selectedNpcIndex < _npcIds.Length
             ? _npcIds[_selectedNpcIndex]
             : null;
+
+    /// <summary>The command that stages the inspector's attribute values on the selected tile.</summary>
+    public RelayCommand ApplyAttributeCommand { get; }
+
+    /// <summary>The number of chunk draw lists currently cached for the selected map.</summary>
+    public int CachedChunkCount => _scene.CachedChunkCount;
+
+    /// <summary>The source X cell the paint tool writes inside the selected palette asset.</summary>
+    public int PaintSourceX
+    {
+        get => _paintSourceX;
+        set
+        {
+            if (SetProperty(ref _paintSourceX, Math.Clamp(value, 0, byte.MaxValue)))
+            {
+                OnPropertyChanged(nameof(SelectedPaletteEntry));
+                OnPropertyChanged(nameof(PaletteSummary));
+            }
+        }
+    }
+
+    /// <summary>The source Y cell the paint tool writes inside the selected palette asset.</summary>
+    public int PaintSourceY
+    {
+        get => _paintSourceY;
+        set
+        {
+            if (SetProperty(ref _paintSourceY, Math.Clamp(value, 0, byte.MaxValue)))
+            {
+                OnPropertyChanged(nameof(SelectedPaletteEntry));
+                OnPropertyChanged(nameof(PaletteSummary));
+            }
+        }
+    }
+
+    /// <summary>The flags the paint tool writes on the tile.</summary>
+    public TileFlags PaintFlags
+    {
+        get => _paintFlags;
+        set
+        {
+            if (SetProperty(ref _paintFlags, value))
+            {
+                OnPropertyChanged(nameof(SelectedPaletteEntry));
+                OnPropertyChanged(nameof(PaletteSummary));
+                OnPropertyChanged(nameof(PaintFlagsIndex));
+            }
+        }
+    }
+
+    /// <summary>The paint flag choices the picker shows.</summary>
+    public static IReadOnlyList<TileFlags> PaintFlagChoices { get; } =
+    [
+        TileFlags.None,
+        TileFlags.FlipX,
+        TileFlags.FlipY,
+        TileFlags.Rotate90,
+        TileFlags.Autotile,
+        TileFlags.Animated,
+    ];
+
+    /// <summary>The paint flag choices exposed to the view.</summary>
+    public IReadOnlyList<TileFlags> PaintFlagOptions => PaintFlagChoices;
+
+    /// <summary>The selected paint flag index.</summary>
+    public int PaintFlagsIndex
+    {
+        get => Math.Max(0, IndexOfChoice(PaintFlagChoices, PaintFlags));
+        set => PaintFlags = PaintFlagChoices[Math.Clamp(value, 0, PaintFlagChoices.Count - 1)];
+    }
+
+    /// <summary>Whether the attribute tool writes the blocked marker.</summary>
+    public bool AttributeBlocked
+    {
+        get => _attributeBlocked;
+        set
+        {
+            if (SetProperty(ref _attributeBlocked, value))
+            {
+                OnPropertyChanged(nameof(AttributeEditorSummary));
+            }
+        }
+    }
+
+    /// <summary>The light the attribute tool writes. Zero emits no light.</summary>
+    public int AttributeLight
+    {
+        get => _attributeLight;
+        set
+        {
+            if (SetProperty(ref _attributeLight, Math.Max(0, value)))
+            {
+                OnPropertyChanged(nameof(AttributeEditorSummary));
+            }
+        }
+    }
+
+    /// <summary>The trigger name the attribute tool writes, or the empty string for none.</summary>
+    public string AttributeTrigger
+    {
+        get => _attributeTrigger;
+        set
+        {
+            if (SetProperty(ref _attributeTrigger, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(AttributeEditorSummary));
+            }
+        }
+    }
+
+    /// <summary>The spawn kind the spawn tool stages.</summary>
+    /// <remarks>
+    /// An NPC spawn is authored through the NPC tool, which also writes the placement the mirror
+    /// validation requires, so the spawn tool exposes only player and event spawns.
+    /// </remarks>
+    public SpawnKind SpawnKindValue
+    {
+        get => _spawnKindValue;
+        set
+        {
+            if (SetProperty(ref _spawnKindValue, value))
+            {
+                OnPropertyChanged(nameof(SpawnToolSummary));
+                OnPropertyChanged(nameof(SpawnKindIndex));
+            }
+        }
+    }
+
+    /// <summary>The spawn facing the spawn tool stages.</summary>
+    public Direction SpawnFacing
+    {
+        get => _spawnFacing;
+        set
+        {
+            if (SetProperty(ref _spawnFacing, value))
+            {
+                OnPropertyChanged(nameof(SpawnToolSummary));
+                OnPropertyChanged(nameof(SpawnFacingIndex));
+            }
+        }
+    }
+
+    /// <summary>The spawn kind choices the picker shows.</summary>
+    public static IReadOnlyList<SpawnKind> SpawnKindChoices { get; } =
+        [SpawnKind.Player, SpawnKind.Event];
+
+    /// <summary>The spawn kind choices exposed to the view.</summary>
+    public IReadOnlyList<SpawnKind> SpawnKindOptions => SpawnKindChoices;
+
+    /// <summary>The selected spawn kind index.</summary>
+    public int SpawnKindIndex
+    {
+        get => Math.Max(0, IndexOfChoice(SpawnKindChoices, SpawnKindValue));
+        set => SpawnKindValue = SpawnKindChoices[Math.Clamp(value, 0, SpawnKindChoices.Count - 1)];
+    }
+
+    /// <summary>The direction choices the pickers show.</summary>
+    public static IReadOnlyList<Direction> DirectionChoices { get; } =
+        [Direction.None, Direction.Up, Direction.Right, Direction.Down, Direction.Left];
+
+    /// <summary>The direction choices exposed to the view.</summary>
+    public IReadOnlyList<Direction> DirectionOptions => DirectionChoices;
+
+    /// <summary>The selected spawn facing index.</summary>
+    public int SpawnFacingIndex
+    {
+        get => Math.Max(0, IndexOfChoice(DirectionChoices, SpawnFacing));
+        set => SpawnFacing = DirectionChoices[Math.Clamp(value, 0, DirectionChoices.Count - 1)];
+    }
+
+    /// <summary>The target map the warp tool stages, or <see cref="MapId.Empty"/> for the default.</summary>
+    public MapId WarpTargetMapId
+    {
+        get => _warpTargetMapId;
+        set
+        {
+            if (SetProperty(ref _warpTargetMapId, value))
+            {
+                OnPropertyChanged(nameof(WarpToolSummary));
+                OnPropertyChanged(nameof(WarpTargetMapIndex));
+            }
+        }
+    }
+
+    /// <summary>The selected warp target map index, or negative when the default target is used.</summary>
+    public int WarpTargetMapIndex
+    {
+        get => WarpTargetMapId.IsEmpty ? -1 : IndexOfMap(WarpTargetMapId);
+        set
+        {
+            if (value >= 0 && value < _mapIds.Length)
+            {
+                WarpTargetMapId = _mapIds[value];
+            }
+        }
+    }
+
+    /// <summary>The warp target tile X, or negative to use the target map origin.</summary>
+    public int WarpTargetX
+    {
+        get => _warpTargetX;
+        set
+        {
+            if (SetProperty(ref _warpTargetX, value))
+            {
+                OnPropertyChanged(nameof(WarpToolSummary));
+            }
+        }
+    }
+
+    /// <summary>The warp target tile Y, or negative to use the target map origin.</summary>
+    public int WarpTargetY
+    {
+        get => _warpTargetY;
+        set
+        {
+            if (SetProperty(ref _warpTargetY, value))
+            {
+                OnPropertyChanged(nameof(WarpToolSummary));
+            }
+        }
+    }
+
+    /// <summary>The warp target position, or <see langword="null"/> to use the target map origin.</summary>
+    public TilePosition? WarpTargetPosition => WarpTargetX >= 0 && WarpTargetY >= 0
+        ? new TilePosition(WarpTargetX, WarpTargetY)
+        : null;
+
+    /// <summary>The facing the warp target applies.</summary>
+    public Direction WarpTargetFacing
+    {
+        get => _warpTargetFacing;
+        set
+        {
+            if (SetProperty(ref _warpTargetFacing, value))
+            {
+                OnPropertyChanged(nameof(WarpToolSummary));
+                OnPropertyChanged(nameof(WarpTargetFacingIndex));
+            }
+        }
+    }
+
+    /// <summary>The selected warp facing index.</summary>
+    public int WarpTargetFacingIndex
+    {
+        get => Math.Max(0, IndexOfChoice(DirectionChoices, WarpTargetFacing));
+        set => WarpTargetFacing = DirectionChoices[Math.Clamp(value, 0, DirectionChoices.Count - 1)];
+    }
+
+    /// <summary>The spawn and facing the spawn tool will stage.</summary>
+    public string SpawnToolSummary =>
+        FormattableString.Invariant($"spawn tool: {SpawnKindValue} · facing {SpawnFacing}");
+
+    /// <summary>The target the warp tool will stage.</summary>
+    public string WarpToolSummary => WarpTargetMapId.IsEmpty
+        ? FormattableString.Invariant(
+            $"warp target: default · facing {WarpTargetFacing}")
+        : FormattableString.Invariant(
+            $"warp target: {Short(WarpTargetMapId.Value)} at {WarpTargetX},{WarpTargetY} · facing {WarpTargetFacing}");
+
+    /// <summary>The attribute values the attribute tool and inspector will stage.</summary>
+    public string AttributeEditorSummary =>
+        FormattableString.Invariant(
+            $"attribute editor: blocked {AttributeBlocked} · light {AttributeLight} · trigger {(AttributeTrigger.Length == 0 ? "—" : AttributeTrigger)}");
 
     /// <summary>A readable map bounds and zone summary.</summary>
     public string MapSummary => _map is { } map
@@ -267,11 +561,14 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         : "no warp";
 
     /// <summary>A readable active palette summary.</summary>
-    public string PaletteSummary => SelectedPaletteEntry?.DisplayText ?? "No palette entry";
+    public string PaletteSummary => SelectedPaletteEntry is { } entry
+        ? FormattableString.Invariant(
+            $"{entry.DisplayText} · cell {PaintSourceX},{PaintSourceY} · {PaintFlags}")
+        : "No palette entry";
 
     /// <inheritdoc />
     public SkiaMapRenderer Renderer => _renderer ??= new SkiaMapRenderer(
-        _images ??= new SkiaImageCache(EditorAssetImageSource.Empty, new SkiaImageFactory()),
+        _images ??= new SkiaImageCache(_assetImages, new SkiaImageFactory()),
         FontAtlasCatalog.Empty);
 
     /// <summary>Attaches a workspace session and reloads the draft.</summary>
@@ -318,8 +615,10 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         _npcChoices.Clear();
         _inspectorLines.Clear();
         _mapIds = [];
+        _maps = [];
         _npcIds = [];
         _diagnostics = [];
+        ApplyAttributeCommand.RaiseCanExecuteChanged();
         FrameInvalidated?.Invoke(this, EventArgs.Empty);
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -349,18 +648,26 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
 
     /// <summary>Selects a tile and refreshes the inspector.</summary>
     /// <param name="tile">The tile to select.</param>
-    public void SelectTile(TilePosition tile)
+    public void SelectTile(TilePosition tile) => SelectTile(tile, loadAttributeEditor: true);
+
+    /// <summary>Selects a tile, optionally keeping the attribute editor values.</summary>
+    /// <param name="tile">The tile to select.</param>
+    /// <param name="loadAttributeEditor">
+    /// Whether to load the tile's authored attribute into the inspector editor. A tool stroke keeps the
+    /// author's configured values instead of overwriting them with each clicked tile.
+    /// </param>
+    public void SelectTile(TilePosition tile, bool loadAttributeEditor)
     {
         _selectedTile = tile;
         _hasSelection = true;
-        RefreshSelection();
+        RefreshSelection(loadAttributeEditor);
     }
 
     /// <inheritdoc />
     public bool ApplyToolAt(int screenX, int screenY, bool beginStroke)
     {
         TilePosition tile = Viewport.ScreenToTile(screenX, screenY);
-        SelectTile(tile);
+        SelectTile(tile, loadAttributeEditor: _activeTool != MapToolKind.Attribute);
 
         if (_map is null)
         {
@@ -386,8 +693,8 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             MapToolKind.Paint => PaintInternal(tile, coalesce),
             MapToolKind.Erase => EraseInternal(tile, coalesce),
             MapToolKind.Collision => ToggleCollisionInternal(tile),
-            MapToolKind.Attribute => ToggleAttributeBlockedInternal(tile),
-            MapToolKind.Spawn => PlaceSpawnInternal(tile, SpawnKind.Player, Direction.Down),
+            MapToolKind.Attribute => ApplyAttributeInternal(tile),
+            MapToolKind.Spawn => PlaceSpawnInternal(tile, SpawnKindValue, SpawnFacing),
             MapToolKind.Npc => TrySelectedNpc(tile),
             MapToolKind.Warp => PlaceDefaultWarpInternal(tile),
             _ => false,
@@ -604,9 +911,9 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
 
         MapTile value = new(
             checked((ushort)Math.Clamp(_selectedPaletteIndex, 0, ushort.MaxValue)),
-            0,
-            0,
-            TileFlags.None);
+            checked((byte)PaintSourceX),
+            checked((byte)PaintSourceY),
+            PaintFlags);
         return Apply(
             MapEditFactory.Paint(_map.Definition.Id, tile, _activeLayer, value),
             continueStroke);
@@ -619,9 +926,13 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             return false;
         }
 
-        return Apply(
-            MapEditFactory.Erase(_map.Definition, tile, _activeLayer),
-            continueStroke);
+        if (MapEditFactory.Erase(_map.Definition, tile, _activeLayer) is not { } edit)
+        {
+            Status = "This map palette has no empty slot; add an empty palette entry before erasing.";
+            return false;
+        }
+
+        return Apply(edit, continueStroke);
     }
 
     private bool ToggleCollisionInternal(TilePosition tile)
@@ -635,21 +946,39 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         return Apply(MapEditFactory.SetCollision(_map.Definition.Id, tile, !blocked), coalesce: false);
     }
 
-    private bool ToggleAttributeBlockedInternal(TilePosition tile)
+    /// <summary>Stages the inspector's attribute values on the selected tile.</summary>
+    /// <returns><see langword="true"/> when an edit was staged.</returns>
+    public bool ApplyAttribute()
+    {
+        if (_selection is not { } selection)
+        {
+            Status = "Select a tile before editing its attribute.";
+            return false;
+        }
+
+        return ApplyAttributeInternal(selection.Position);
+    }
+
+    private bool ApplyAttributeInternal(TilePosition tile)
     {
         if (_map is null)
         {
             return false;
         }
 
-        TileAttribute current = MapEditFactory.ReadAttribute(_map, tile) ?? TileAttribute.Empty;
-        TileAttribute? next = current with { Blocked = !current.Blocked };
-        if (next.IsEmpty)
+        TileAttribute? value = new TileAttribute
         {
-            next = null;
+            Blocked = AttributeBlocked,
+            Light = AttributeLight,
+            Trigger = AttributeTrigger,
+        };
+
+        if (value.IsEmpty)
+        {
+            value = null;
         }
 
-        return Apply(MapEditFactory.SetAttribute(_map.Definition.Id, tile, next), coalesce: false);
+        return Apply(MapEditFactory.SetAttribute(_map.Definition.Id, tile, value), coalesce: false);
     }
 
     private bool PlaceSpawnInternal(TilePosition tile, SpawnKind kind, Direction facing)
@@ -668,6 +997,18 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         if (MapEditFactory.FindSpawn(_map.Definition, tile) is not null)
         {
             Status = "A spawn already exists on that tile.";
+            return false;
+        }
+
+        if (MapEditFactory.FindNpc(_map.Definition, tile) is not null)
+        {
+            Status = "An NPC placement hosts that tile; the spawn mirror would overwrite it.";
+            return false;
+        }
+
+        if (kind == SpawnKind.Npc)
+        {
+            Status = "Use the NPC tool to author an NPC spawn and its placement.";
             return false;
         }
 
@@ -705,16 +1046,76 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
 
     private bool PlaceDefaultWarpInternal(TilePosition tile)
     {
-        if (_map is not { } map)
+        if (_map is null)
         {
             return false;
         }
 
-        WarpTarget target = new(
-            map.Definition.Id,
-            map.Definition.Bounds.IsEmpty ? TilePosition.Zero : new TilePosition(map.Definition.Bounds.X, map.Definition.Bounds.Y),
-            Direction.None);
-        return AddWarp(tile, target);
+        return AddWarp(tile, ResolveWarpTarget(tile));
+    }
+
+    /// <summary>Resolves the warp target the warp tool stages.</summary>
+    /// <param name="from">The tile that triggers the warp.</param>
+    /// <returns>The configured target, or a sensible default that avoids a self-warp to the source tile.</returns>
+    private WarpTarget ResolveWarpTarget(TilePosition from)
+    {
+        MapContent? targetMap = null;
+        if (!WarpTargetMapId.IsEmpty)
+        {
+            foreach (MapContent candidate in _maps)
+            {
+                if (candidate.Definition.Id == WarpTargetMapId)
+                {
+                    targetMap = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (targetMap is null)
+        {
+            foreach (MapContent candidate in _maps)
+            {
+                if (!_map!.Definition.Id.Equals(candidate.Definition.Id))
+                {
+                    targetMap = candidate;
+                    break;
+                }
+            }
+        }
+
+        targetMap ??= _map!;
+        MapId targetId = targetMap.Definition.Id;
+        TilePosition position = WarpTargetPosition ?? OriginOf(targetMap.Definition);
+        if (targetId == _map!.Definition.Id && position == from)
+        {
+            position = NextTile(from, targetMap.Definition.Bounds);
+        }
+
+        return new WarpTarget(targetId, position, WarpTargetFacing);
+    }
+
+    private static TilePosition OriginOf(MapDefinition definition) =>
+        definition.Bounds.IsEmpty ? TilePosition.Zero : new TilePosition(definition.Bounds.X, definition.Bounds.Y);
+
+    private static TilePosition NextTile(TilePosition from, TileRect bounds)
+    {
+        if (bounds.IsEmpty)
+        {
+            return from;
+        }
+
+        if (from.X + 1 < bounds.Right)
+        {
+            return new TilePosition(from.X + 1, from.Y);
+        }
+
+        if (from.Y + 1 < bounds.Bottom)
+        {
+            return new TilePosition(from.X, from.Y + 1);
+        }
+
+        return new TilePosition(bounds.X, bounds.Y);
     }
 
     private bool TrySelectedNpc(TilePosition tile) =>
@@ -730,7 +1131,15 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
 
         try
         {
+            var before = _session.Diff();
             _session.Apply(edit, coalesce);
+            var after = _session.Diff();
+            if (before.Changes.SequenceEqual(after.Changes))
+            {
+                Status = "No change.";
+                return false;
+            }
+
             Status = "Edit staged.";
             return true;
         }
@@ -741,22 +1150,44 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         }
     }
 
-    private bool ApplySequence(ImmutableArray<WorkspaceEdit> edits)
+    /// <summary>Stages a multi-document operation and rolls it back when a step is rejected.</summary>
+    /// <param name="edits">The edits to apply in order.</param>
+    /// <returns><see langword="true"/> when every step was staged.</returns>
+    /// <remarks>
+    /// <para>
+    /// The session groups only tile strokes, so each step of a placement sequence is its own undo
+    /// entry. When a later step is rejected, the already-staged steps are undone one by one, which
+    /// leaves the draft at its pre-sequence state. A single atomic group is a W9-A/W2-G follow-up.
+    /// </para>
+    /// </remarks>
+    public bool ApplySequence(ImmutableArray<WorkspaceEdit> edits)
     {
         if (edits.IsDefaultOrEmpty)
         {
             return false;
         }
 
-        foreach (var edit in edits)
+        var applied = 0;
+        foreach (WorkspaceEdit edit in edits)
         {
             if (!Apply(edit, coalesce: false))
             {
+                RollBack(applied);
                 return false;
             }
+
+            applied++;
         }
 
         return true;
+    }
+
+    private void RollBack(int applied)
+    {
+        for (var index = 0; index < applied; index++)
+        {
+            _session?.Undo();
+        }
     }
 
     private void OnSessionStateChanged(object? sender, EventArgs e) => Reload();
@@ -776,8 +1207,10 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         }
 
         MapId previousMapId = _map?.Definition.Id ?? MapId.Empty;
+        MapDefinition? previousDefinition = _map?.Definition;
         _revision = snapshot.Revision;
-        _mapIds = [.. snapshot.Maps.Items.Select(static map => map.Definition.Id)];
+        _maps = [.. snapshot.Maps.Items];
+        _mapIds = [.. _maps.Select(static map => map.Definition.Id)];
         _npcIds = [.. snapshot.Definitions.Npcs.Items.Select(static npc => npc.Id)];
 
         MapContent? selected = null;
@@ -797,8 +1230,11 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             _scene.Invalidate(previousMapId);
         }
 
-        if (!ReferenceEquals(_assets, snapshot.Assets))
+        if (!ReferenceEquals(_assets, snapshot.Assets)
+            || !ReferenceEquals(previousDefinition, _map?.Definition))
         {
+            // A changed map definition invalidates the chunk cache even when the chunk hashes and the
+            // asset catalog are unchanged, because the palette, bounds, or authored collections moved.
             _assets = snapshot.Assets;
             _scene = new MapCanvasSceneBuilder(_assets);
         }
@@ -816,6 +1252,12 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         RebuildPalette();
         _frame = null;
         RefreshSelection();
+        OnPropertyChanged(nameof(CachedChunkCount));
+        OnPropertyChanged(nameof(SpawnToolSummary));
+        OnPropertyChanged(nameof(WarpToolSummary));
+        OnPropertyChanged(nameof(WarpTargetMapIndex));
+        OnPropertyChanged(nameof(AttributeEditorSummary));
+        ApplyAttributeCommand.RaiseCanExecuteChanged();
         ScanDiagnostics();
         OnPropertyChanged(nameof(Map));
         OnPropertyChanged(nameof(MapSummary));
@@ -865,12 +1307,26 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         OnPropertyChanged(nameof(PaletteSummary));
     }
 
-    private void RefreshSelection()
+    private void RefreshSelection(bool loadAttributeEditor = true)
     {
         _selection = _hasSelection && _map is { } map
             ? MapSelection.Read(map, _selectedTile, _activeLayer)
             : null;
+
+        if (loadAttributeEditor)
+        {
+            LoadAttributeEditor();
+        }
+
         RefreshInspector();
+    }
+
+    private void LoadAttributeEditor()
+    {
+        TileAttribute? attribute = _selection?.Attribute;
+        AttributeBlocked = attribute?.Blocked ?? false;
+        AttributeLight = attribute?.Light ?? 0;
+        AttributeTrigger = attribute?.Trigger ?? string.Empty;
     }
 
     private void RefreshInspector()
@@ -884,6 +1340,9 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         _inspectorLines.Add(SpawnSummary);
         _inspectorLines.Add(NpcSummary);
         _inspectorLines.Add(WarpSummary);
+        _inspectorLines.Add(SpawnToolSummary);
+        _inspectorLines.Add(WarpToolSummary);
+        _inspectorLines.Add(AttributeEditorSummary);
         _inspectorLines.Add(FormattableString.Invariant($"palette: {PaletteSummary}"));
 
         OnPropertyChanged(nameof(Selection));
@@ -895,15 +1354,18 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         OnPropertyChanged(nameof(SpawnSummary));
         OnPropertyChanged(nameof(NpcSummary));
         OnPropertyChanged(nameof(WarpSummary));
+        OnPropertyChanged(nameof(SpawnToolSummary));
+        OnPropertyChanged(nameof(WarpToolSummary));
+        OnPropertyChanged(nameof(AttributeEditorSummary));
         OnPropertyChanged(nameof(SelectedPaletteEntry));
         OnPropertyChanged(nameof(PaletteSummary));
     }
 
     private void ScanDiagnostics()
     {
-        _diagnostics = _map is null
+        _diagnostics = _maps.IsDefaultOrEmpty
             ? []
-            : MapValidationScanner.Scan(_map, _assets);
+            : MapValidationScanner.Scan(_maps, _assets);
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -918,6 +1380,19 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         for (var index = 0; index < _mapIds.Length; index++)
         {
             if (_mapIds[index] == id)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int IndexOfChoice<T>(IReadOnlyList<T> choices, T value)
+    {
+        for (var index = 0; index < choices.Count; index++)
+        {
+            if (EqualityComparer<T>.Default.Equals(choices[index], value))
             {
                 return index;
             }
