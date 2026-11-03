@@ -1,6 +1,9 @@
 using CryBits.Content.Localization;
+using CryBits.Content.Workspace;
+using CryBits.Content.Workspace.Diffs;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Editors.Services;
+using System.Diagnostics;
 using Xunit;
 
 namespace CryBits.Editors.Tests;
@@ -33,6 +36,30 @@ public sealed class WorkspaceRemediationTests
         Assert.True(session.HasChanges);
         Assert.True(session.CanUndo);
         Assert.Single(session.DirtyDocuments);
+        Assert.Single(session.Diff().Changes);
+
+        // The second application is a no-op, so one undo clears the whole log and leaves nothing behind.
+        session.Undo();
+
+        Assert.False(session.HasChanges);
+        Assert.False(session.CanUndo);
+        Assert.True(session.CanRedo);
+        Assert.Empty(session.Diff().Changes);
+    }
+
+    [Fact]
+    public async Task SameEditTwice_PublishesOneCommand()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+
+        session.Apply(EditorTestData.LocalizationEdit());
+        session.Apply(EditorTestData.LocalizationEdit());
+
+        var result = await session.PublishAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
+        Assert.Single(gateway.LastEdits);
     }
 
     [Fact]
@@ -73,31 +100,95 @@ public sealed class WorkspaceRemediationTests
     }
 
     [Fact]
-    public async Task FiveTileStroke_IsOneUndoEntryAndOnePublishCommand()
+    public async Task FiveTileStroke_KeepsEveryEditAndReplaysTheDraft()
     {
         var gateway = new FakeContentServiceGateway();
         using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+        var stroke = Stroke(5);
 
-        session.Apply(EditorTestData.TileEdit(0));
-        for (var index = 1; index < 5; index++)
-        {
-            session.Apply(EditorTestData.TileEdit(index), coalesceWithPrevious: true);
-        }
+        ApplyStroke(session, stroke.Length);
 
         Assert.True(session.CanUndo);
+        AssertReplaysTheDraft(session, stroke);
+
         session.Undo();
 
         Assert.False(session.HasChanges);
         Assert.False(session.CanUndo);
+        Assert.Empty(session.Diff().Changes);
 
         session.Redo();
+
+        Assert.True(session.HasChanges);
+        Assert.True(session.CanUndo);
+        Assert.False(session.CanRedo);
+        AssertReplaysTheDraft(session, stroke);
+
+        var diff = session.Diff();
         var result = await session.PublishAsync(TestContext.Current.CancellationToken);
 
         Assert.True(
             result.Succeeded,
             string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message)));
-        Assert.Single(gateway.LastEdits);
-        Assert.IsType<SetTileEdit>(gateway.LastEdits[0]);
+
+        // The published log replays the whole stroke; it is not truncated to the newest tile.
+        var logged = gateway.LastEdits.Cast<SetTileEdit>().ToArray();
+        Assert.Equal(stroke.Length, logged.Length);
+        Assert.Equal([0, 1, 2, 3, 4], logged.Select(static edit => edit.LocalIndex));
+        Assert.Equal(diff.Changes, Replay(gateway.LastEdits).Changes);
+    }
+
+    [Fact]
+    public void UndoAfterALaterEdit_KeepsTheStrokeVisible()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+        var stroke = Stroke(5);
+        ApplyStroke(session, stroke.Length);
+
+        session.Apply(EditorTestData.TileEdit(32));
+        session.Undo();
+
+        Assert.True(session.CanUndo);
+        AssertReplaysTheDraft(session, stroke);
+    }
+
+    [Fact]
+    public async Task PublishAfterUndoRedo_ReplaysEveryStrokeTile()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+        var stroke = Stroke(5);
+
+        ApplyStroke(session, stroke.Length);
+        session.Undo();
+        session.Redo();
+
+        var diff = session.Diff();
+        var result = await session.PublishAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
+        Assert.Equal(stroke.Length, gateway.LastEdits.Count);
+        Assert.Equal(diff.Changes, Replay(gateway.LastEdits).Changes);
+    }
+
+    [Fact]
+    public void NoOpStrokeTile_IsNotLoggedButKeepsTheGroupOpen()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+
+        session.Apply(EditorTestData.TileEdit(0));
+        session.Apply(EditorTestData.TileEdit(1), coalesceWithPrevious: true);
+        session.Apply(EditorTestData.TileEdit(1), coalesceWithPrevious: true);
+        session.Apply(EditorTestData.TileEdit(2), coalesceWithPrevious: true);
+
+        AssertReplaysTheDraft(session, Stroke(3));
+
+        session.Undo();
+
+        Assert.False(session.HasChanges);
+        Assert.False(session.CanUndo);
     }
 
     [Fact]
@@ -280,4 +371,87 @@ public sealed class WorkspaceRemediationTests
         var edit = Assert.IsType<SetTileEdit>(Assert.Single(gateway.LastEdits));
         Assert.Equal(7, edit.LocalIndex);
     }
+
+    [Fact]
+    public async Task ConcurrentPublish_IsRefusedWhileAnotherIsInFlight()
+    {
+        var gateway = new FakeContentServiceGateway
+        {
+            PublishGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        using var session = new EditorWorkspaceSession(EditorTestData.LocalizationBase(), gateway, "test-editor");
+        var ct = TestContext.Current.CancellationToken;
+        session.Apply(new SetLocalizationEdit("en", EditorTestData.Key, "Sabre"));
+
+        var first = session.PublishAsync(ct);
+        await gateway.PublishEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        var second = await session
+            .PublishAsync(ct)
+            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        Assert.Equal(EditorPublishOutcome.Busy, second.Outcome);
+        Assert.Equal(1, gateway.PublishCalls);
+        Assert.Empty(gateway.Published);
+
+        gateway.PublishGate.TrySetResult();
+        var firstResult = await first;
+
+        Assert.Equal(EditorPublishOutcome.Published, firstResult.Outcome);
+        Assert.Single(gateway.Published);
+
+        var third = await session.PublishAsync(ct);
+
+        Assert.Equal(EditorPublishOutcome.NothingToPublish, third.Outcome);
+        Assert.Single(gateway.Published);
+    }
+
+    [Fact]
+    public async Task EditWhileValidationIsRunning_IsNotBlockedByTheGate()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+        var ct = TestContext.Current.CancellationToken;
+        var stroke = Stroke(16);
+
+        var validation = session.ValidateAsync(ct);
+        var stopwatch = Stopwatch.StartNew();
+        ApplyStroke(session, stroke.Length);
+        stopwatch.Stop();
+
+        var result = await validation.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        Assert.False(result.HasErrors);
+        Assert.True(session.CanUndo);
+        AssertReplaysTheDraft(session, stroke);
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(5),
+            FormattableString.Invariant(
+                $"Editing took {stopwatch.Elapsed.TotalSeconds:F2}s while a validation pass was running."));
+    }
+
+    private static WorkspaceEdit[] Stroke(int count) =>
+        [.. Enumerable.Range(0, count).Select(EditorTestData.TileEdit)];
+
+    private static void ApplyStroke(EditorWorkspaceSession session, int count)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            session.Apply(EditorTestData.TileEdit(index), coalesceWithPrevious: index > 0);
+        }
+    }
+
+    private static WorkspaceDiff Replay(IEnumerable<WorkspaceEdit> edits)
+    {
+        var workspace = ContentWorkspace.Open(EditorTestData.MapBase());
+        foreach (var edit in edits)
+        {
+            workspace.Apply(edit);
+        }
+
+        return workspace.Diff();
+    }
+
+    private static void AssertReplaysTheDraft(EditorWorkspaceSession session, IEnumerable<WorkspaceEdit> edits) =>
+        Assert.Equal(session.Diff().Changes, Replay(edits).Changes);
 }

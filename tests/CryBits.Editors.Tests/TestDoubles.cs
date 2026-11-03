@@ -14,6 +14,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editors.Services;
 using System.Collections.Immutable;
+using Xunit;
 
 namespace CryBits.Editors.Tests;
 
@@ -167,6 +168,13 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
     /// <summary>An optional gate the next publish waits on before completing.</summary>
     public TaskCompletionSource? PublishGate { get; set; }
 
+    /// <summary>Completes when a publish call has entered the gateway, before the gate is awaited.</summary>
+    public TaskCompletionSource PublishEntered { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>The number of publish calls the gateway received.</summary>
+    public int PublishCalls { get; private set; }
+
     /// <summary>Throws from the next promote.</summary>
     public bool FailPromote { get; set; }
 
@@ -191,6 +199,8 @@ internal sealed class FakeContentServiceGateway : IContentServiceGateway
         IReadOnlyList<CryBits.Core.Hashing.ContentHash> assetHashes,
         CancellationToken ct = default)
     {
+        PublishCalls++;
+        PublishEntered.TrySetResult();
         LastEdits = edits;
         LastAssetHashes = assetHashes;
 
@@ -611,4 +621,221 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
 
     /// <inheritdoc />
     public void Dispose() => _inner.Dispose();
+}
+
+/// <summary>
+/// A session whose first validation pass is gated so a test can interleave a newer request.
+/// </summary>
+/// <remarks>
+/// Call one is the open-time pass and delegates straight through. Call two waits for <see cref="Gate"/>
+/// and returns the stale result, call three and later return the current result. The gate is released
+/// by the test, so the stale pass finishes and its result is handed back to the caller before the newer
+/// request starts.
+/// </remarks>
+internal sealed class GatedValidationSession : IEditorWorkspaceSession
+{
+    private readonly EditorWorkspaceSession _inner;
+    private readonly WorkspaceValidationResult _stale;
+    private readonly WorkspaceValidationResult _current;
+    private int _calls;
+
+    /// <summary>Creates the session.</summary>
+    /// <param name="inner">The real session that owns edits and diagnostics.</param>
+    /// <param name="stale">The result of the gated, superseded pass.</param>
+    /// <param name="current">The result of the newest pass.</param>
+    public GatedValidationSession(
+        EditorWorkspaceSession inner,
+        WorkspaceValidationResult stale,
+        WorkspaceValidationResult current)
+    {
+        _inner = inner;
+        _stale = stale;
+        _current = current;
+    }
+
+    /// <summary>Released by the test to let the gated pass finish.</summary>
+    public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>The number of validation calls received.</summary>
+    public int Calls => Volatile.Read(ref _calls);
+
+    /// <inheritdoc />
+    public ContentRevision BaseRevision => _inner.BaseRevision;
+
+    /// <inheritdoc />
+    public ContentRevision DraftRevision => _inner.DraftRevision;
+
+    /// <inheritdoc />
+    public bool HasChanges => _inner.HasChanges;
+
+    /// <inheritdoc />
+    public bool CanUndo => _inner.CanUndo;
+
+    /// <inheritdoc />
+    public bool CanRedo => _inner.CanRedo;
+
+    /// <inheritdoc />
+    public IReadOnlyList<DocumentPath> DirtyDocuments => _inner.DirtyDocuments;
+
+    /// <inheritdoc />
+    public string AuditIdentity => _inner.AuditIdentity;
+
+    /// <inheritdoc />
+    public event EventHandler? StateChanged
+    {
+        add => _inner.StateChanged += value;
+        remove => _inner.StateChanged -= value;
+    }
+
+    /// <inheritdoc />
+    public void Apply(WorkspaceEdit edit, bool coalesceWithPrevious = false) =>
+        _inner.Apply(edit, coalesceWithPrevious);
+
+    /// <inheritdoc />
+    public void Undo() => _inner.Undo();
+
+    /// <inheritdoc />
+    public void Redo() => _inner.Redo();
+
+    /// <inheritdoc />
+    public void RevertAll() => _inner.RevertAll();
+
+    /// <inheritdoc />
+    public WorkspaceDiff Diff() => _inner.Diff();
+
+    /// <inheritdoc />
+    public async Task<WorkspaceValidationResult> ValidateAsync(CancellationToken ct = default)
+    {
+        var call = Interlocked.Increment(ref _calls);
+        if (call == 1)
+        {
+            return await _inner.ValidateAsync(ct).ConfigureAwait(false);
+        }
+
+        if (call == 2)
+        {
+            await Gate.Task.ConfigureAwait(false);
+            return _stale;
+        }
+
+        return _current;
+    }
+
+    /// <inheritdoc />
+    public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path) =>
+        _inner.TryResolveDiagnostic(diagnostic, out path);
+
+    /// <inheritdoc />
+    public Task<EditorPublishResult> PublishAsync(CancellationToken ct = default) =>
+        _inner.PublishAsync(ct);
+
+    /// <inheritdoc />
+    public Task<EditorRevisionActionResult> PromoteAsync(
+        ContentRevision revision,
+        CancellationToken ct = default) =>
+        _inner.PromoteAsync(revision, ct);
+
+    /// <inheritdoc />
+    public Task<EditorRevisionActionResult> RollbackAsync(
+        ContentRevision revision,
+        CancellationToken ct = default) =>
+        _inner.RollbackAsync(revision, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
+        int limit,
+        CancellationToken ct = default) =>
+        _inner.ListRevisionsAsync(limit, ct);
+
+    /// <inheritdoc />
+    public void Dispose() => _inner.Dispose();
+}
+
+/// <summary>
+/// A synchronization context that queues continuations until the test runs them.
+/// </summary>
+/// <remarks>
+/// The shell applies a validation result on the context it captured when the pass started. Queueing the
+/// continuations lets a test start a newer pass before the older one's continuation runs, which is the
+/// exact window a stale result could leak through.
+/// </remarks>
+internal sealed class ManualSynchronizationContext : SynchronizationContext
+{
+    private readonly Queue<(SendOrPostCallback Callback, object? State)> _queue = new();
+
+    /// <summary>The number of queued continuations.</summary>
+    public int Count
+    {
+        get
+        {
+            lock (_queue)
+            {
+                return _queue.Count;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public override void Post(SendOrPostCallback d, object? state)
+    {
+        lock (_queue)
+        {
+            _queue.Enqueue((d, state));
+        }
+    }
+
+    /// <summary>Runs exactly one queued continuation.</summary>
+    /// <returns><see langword="false"/> when the queue was empty.</returns>
+    public bool RunNext()
+    {
+        (SendOrPostCallback Callback, object? State) item;
+        lock (_queue)
+        {
+            if (_queue.Count == 0)
+            {
+                return false;
+            }
+
+            item = _queue.Dequeue();
+        }
+
+        item.Callback(item.State);
+        return true;
+    }
+
+    /// <summary>Runs queued continuations until the condition holds.</summary>
+    /// <param name="condition">The completion condition.</param>
+    /// <param name="timeout">The maximum wait.</param>
+    public void RunUntil(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (!condition())
+        {
+            if (Environment.TickCount64 > deadline)
+            {
+                Assert.Fail("The condition was not satisfied before the timeout.");
+            }
+
+            if (!RunNext())
+            {
+                Thread.Sleep(1);
+            }
+        }
+    }
+
+    /// <summary>Runs queued continuations until the queue is empty.</summary>
+    /// <param name="timeout">The maximum wait.</param>
+    public void Drain(TimeSpan timeout)
+    {
+        var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (Count > 0)
+        {
+            if (Environment.TickCount64 > deadline)
+            {
+                Assert.Fail("The queued continuations did not drain before the timeout.");
+            }
+
+            RunNext();
+        }
+    }
 }

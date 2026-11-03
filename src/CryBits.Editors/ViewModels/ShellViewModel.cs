@@ -22,9 +22,11 @@ namespace CryBits.Editors.ViewModels;
 /// </para>
 /// <para>
 /// Validation runs through <see cref="EditorValidationCoordinator"/>, so a newer edit cancels the older
-/// pass and only the newest diagnostics reach the panel. Publishing is deliberately separate from
-/// promotion: a publish stores a validated revision, and only an explicit promote or rollback changes
-/// what is live.
+/// pass and only the newest diagnostics reach the panel. The shell also records its own validation
+/// generation and applies a result only while it is still the newest request it started, so a pass that
+/// finished just before a newer edit can never overwrite the panel even briefly. Publishing is
+/// deliberately separate from promotion: a publish stores a validated revision, and only an explicit
+/// promote or rollback changes what is live.
 /// </para>
 /// </remarks>
 public sealed class ShellViewModel : ViewModelBase, IDisposable
@@ -55,6 +57,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private int _errorCount;
     private int _warningCount;
     private int _validationInFlight;
+    private int _validationGeneration;
     private bool _isDirty;
     private bool _isValidating;
     private bool _isBusy;
@@ -389,8 +392,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     /// <summary>Stages one typed edit and starts a debounced background validation.</summary>
     /// <param name="edit">The edit to apply.</param>
     /// <param name="coalesceWithPrevious">
-    /// When <see langword="true"/> and the edit continues a tile or collision stroke, the stroke stays
-    /// one undo entry and one publish command.
+    /// When <see langword="true"/> and the edit continues a tile stroke, it joins the previous stroke's
+    /// undo/redo group. Every applied edit is still part of the publish log.
     /// </param>
     public void ApplyEdit(WorkspaceEdit edit, bool coalesceWithPrevious = false)
     {
@@ -469,6 +472,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         }
 
         _validationInFlight++;
+        var generation = Interlocked.Increment(ref _validationGeneration);
         IsValidating = true;
         ValidationSummary = "Validating…";
         try
@@ -478,7 +482,10 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                     ct,
                     debounce)
                 .ConfigureAwait(true);
-            if (result is not null)
+
+            // A newer pass may have started after this one completed but before its continuation ran.
+            // Only the newest request may touch the panel, so a finished stale pass is dropped.
+            if (result is not null && generation == Volatile.Read(ref _validationGeneration))
             {
                 ApplyValidationResult(session, result);
             }
@@ -536,6 +543,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                         .ConfigureAwait(true);
                     break;
                 case EditorPublishOutcome.NothingToPublish:
+                case EditorPublishOutcome.Busy:
                     StatusMessage = result.Message;
                     break;
                 default:

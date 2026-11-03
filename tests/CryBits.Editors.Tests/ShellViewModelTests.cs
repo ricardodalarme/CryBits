@@ -123,6 +123,84 @@ public sealed class ShellViewModelTests
     }
 
     [Fact]
+    public async Task StaleValidationResult_IsNotAppliedAfterANewerRequestStarts()
+    {
+        var gateway = new FakeContentServiceGateway();
+        using var inner = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+        var current = await inner.ValidateAsync(TestContext.Current.CancellationToken);
+        Assert.Empty(current.Diagnostics);
+
+        var staleInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        staleInner.Apply(
+            new CryBits.Content.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
+                new CryBits.Content.Definitions.ItemDefinition
+                {
+                    Id = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
+                        Guid.Parse("22222222-0000-0000-0000-0000000000fd")),
+                    Name = new CryBits.Content.Localization.LocalizationKey("item.stale.name"),
+                    Icon = new CryBits.Core.Ids.AssetId(Guid.Parse("66666666-0000-0000-0000-0000000000fd")),
+                    Kind = CryBits.Content.Definitions.ItemKind.Consumable,
+                    Stackable = true,
+                    MaxStack = 1,
+                    Price = 1,
+                }));
+        var stale = await staleInner.ValidateAsync(TestContext.Current.CancellationToken);
+        Assert.NotEmpty(stale.Diagnostics);
+        staleInner.Dispose();
+
+        using var session = new GatedValidationSession(inner, stale, current);
+        var options = new EditorShellOptions
+        {
+            ServiceAddress = "http://localhost:5180",
+            AuditIdentity = "test-editor",
+            ValidationDebounce = TimeSpan.Zero,
+        };
+        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options);
+
+        // The shell captures the context when a pass starts; queueing the continuations exposes the
+        // window between "this pass finished" and "its result is applied".
+        var context = new ManualSynchronizationContext();
+        var previous = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+            var open = shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+            SynchronizationContext.SetSynchronizationContext(previous);
+            context.RunUntil(() => open.IsCompleted, TimeSpan.FromSeconds(10));
+            await open;
+
+            Assert.Empty(shell.Diagnostics);
+
+            SynchronizationContext.SetSynchronizationContext(context);
+            shell.ApplyEdit(EditorTestData.TileEdit(0));
+            SynchronizationContext.SetSynchronizationContext(previous);
+
+            // The gated pass is now the newest request; let it finish and queue its continuation.
+            session.Gate.TrySetResult();
+            await WaitUntilAsync(() => context.Count > 0, TimeSpan.FromSeconds(10));
+
+            // A newer pass starts before the finished stale result is applied.
+            SynchronizationContext.SetSynchronizationContext(context);
+            var newest = shell.ValidateAsync(TestContext.Current.CancellationToken);
+            SynchronizationContext.SetSynchronizationContext(previous);
+
+            Assert.True(context.RunNext());
+            Assert.Empty(shell.Diagnostics);
+            Assert.Equal(0, shell.ErrorCount);
+
+            context.RunUntil(() => newest.IsCompleted, TimeSpan.FromSeconds(10));
+            await newest;
+
+            Assert.Empty(shell.Diagnostics);
+            Assert.Equal(0, shell.ErrorCount);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [Fact]
     public async Task ApplyThenManualValidate_Completes()
     {
         var gateway = new FakeContentServiceGateway();
@@ -269,6 +347,20 @@ public sealed class ShellViewModelTests
         shell.Dispose();
 
         Assert.False(shell.IsWorkspaceOpen);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (!condition())
+        {
+            if (Environment.TickCount64 > deadline)
+            {
+                Assert.Fail("The condition was not satisfied before the timeout.");
+            }
+
+            await Task.Delay(10).ConfigureAwait(false);
+        }
     }
 
     private static ShellViewModel CreateShell(

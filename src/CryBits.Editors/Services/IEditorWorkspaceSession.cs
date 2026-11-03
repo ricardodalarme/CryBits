@@ -25,6 +25,9 @@ public enum EditorPublishOutcome
 
     /// <summary>The workspace has no changes to publish.</summary>
     NothingToPublish = 4,
+
+    /// <summary>Another publish is already in flight, so this attempt was refused without a service call.</summary>
+    Busy = 5,
 }
 
 /// <summary>
@@ -73,6 +76,12 @@ public sealed record EditorRevisionActionResult(
 /// replay exactly the current draft into a service-side workspace, even after undo or redo.
 /// </para>
 /// <para>
+/// The log keeps every applied edit. A coalesced stroke groups consecutive edits into one undo/redo
+/// unit, but it never replaces an edit: undo removes the whole last group, redo re-applies the whole
+/// group, and the publish log always replays the complete draft. The log therefore agrees with
+/// <see cref="Diff"/> at every point.
+/// </para>
+/// <para>
 /// Validation runs against the draft and never mutates it. Publishing validates locally first, then
 /// delegates compilation and asset materialization to the service; a failure leaves the previous live
 /// revision untouched. Promotion and rollback are always service calls.
@@ -107,23 +116,23 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <summary>Applies one typed edit. A rejected edit leaves the workspace unchanged.</summary>
     /// <param name="edit">The edit to apply.</param>
     /// <param name="coalesceWithPrevious">
-    /// When <see langword="true"/> and the edit continues a tile/collision stroke, it becomes one undo
-    /// entry and one publish command with the previous stroke.
+    /// When <see langword="true"/> and the edit continues a tile stroke, it joins the previous stroke's
+    /// undo/redo group. The edit is still appended to the publish log; grouping never discards an edit.
     /// </param>
     /// <exception cref="ArgumentException">The edit is not applicable to the current draft.</exception>
     void Apply(WorkspaceEdit edit, bool coalesceWithPrevious = false);
 
-    /// <summary>Reverts the most recent edit.</summary>
+    /// <summary>Reverts the most recent edit, or the whole stroke group it belongs to.</summary>
     void Undo();
 
-    /// <summary>Reapplies the most recently undone edit.</summary>
+    /// <summary>Reapplies the most recently undone edit, or the whole stroke group it belongs to.</summary>
     void Redo();
 
     /// <summary>Removes every change and clears the undo and redo history.</summary>
     void RevertAll();
 
     /// <summary>Returns the document diff of the draft against its base.</summary>
-    /// <returns>The stable diff.</returns>
+    /// <returns>The stable diff. It always reflects the same edits the publish log replays.</returns>
     WorkspaceDiff Diff();
 
     /// <summary>Validates the draft without mutating it.</summary>
@@ -141,8 +150,10 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <summary>Validates and publishes the current draft through the content service.</summary>
     /// <param name="ct">The cancellation token.</param>
     /// <returns>
-    /// The publish result. The revision is stored as validated, never promoted. On success the session
-    /// reopens at the published revision and clears its command log.
+    /// The publish result. The revision is stored as validated, never promoted. Local validation and the
+    /// service both replay the full command log. On success the session reopens at the published
+    /// revision and clears its command log. Only one publish may be in flight: a concurrent attempt is
+    /// refused with <see cref="EditorPublishOutcome.Busy"/>.
     /// </returns>
     Task<EditorPublishResult> PublishAsync(CancellationToken ct = default);
 
