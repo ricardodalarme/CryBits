@@ -9,7 +9,8 @@
 //   9..10    snapshot keyframe request/response (events.cbs)
 //   11..29   gameplay commands (this file)
 //   30..45   gameplay server events (events.cbs)
-//   46..999  reserved for future command/event declarations
+//   46       stat allocation command (commands.cbs)
+//   47..999  reserved for future command/event declarations
 //   1000+    reserved for non-gameplay message families
 //
 // A client may never name a durable EntityKey or a server handle. `actor` and
@@ -202,4 +203,20 @@ message TradeCancel(id = 29, channel = commands) {
     1: u32 actor;
     2: u32 sequence;
     3: u32 target;
+}
+
+/// <summary>The primary attribute a stat point is spent on; matches W3-B exactly.</summary>
+enum WireAttribute {
+    Strength = 0;
+    Endurance = 1;
+    Intelligence = 2;
+    Agility = 3;
+    Will = 4;
+}
+
+/// <summary>Spend one unspent stat point on one attribute.</summary>
+message AllocateStat(id = 46, channel = commands) {
+    1: u32 actor;
+    2: u32 sequence;
+    3: WireAttribute attribute;
 }

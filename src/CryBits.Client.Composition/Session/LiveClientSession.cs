@@ -511,6 +511,45 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             return ClientCommandResult.Fail("A message is required.");
         }
 
+        return await SendCommandAsync(
+            (actor, sequence) => new ChatCommand(
+                actor,
+                sequence,
+                CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+                FixedString256.From(message),
+                default),
+            "chat message",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Asks the server to spend one unspent stat point on an attribute of the local player.</summary>
+    /// <param name="attribute">The attribute that receives the point.</param>
+    /// <param name="cancellationToken">A token that cancels the send.</param>
+    /// <returns>
+    /// Success when the request was sent. The server decides whether a point is spent; the next snapshot
+    /// carries the result.
+    /// </returns>
+    public async Task<ClientCommandResult> AllocateStatAsync(
+        AttributeKind attribute,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new AllocateStatCommand(actor, sequence, attribute),
+            "stat allocation",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Frames one command of the local player and sends it on the command channel.</summary>
+    private async Task<ClientCommandResult> SendCommandAsync(
+        Func<EntityHandle, uint, object> create,
+        string name,
+        CancellationToken cancellationToken)
+    {
         if (_localPlayer.Key.IsEmpty)
         {
             return ClientCommandResult.Fail("The session has no placed local player yet.");
@@ -526,28 +565,22 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         uint sequence = _commandSequences.Next(MessageChannel.Commands);
         var actor = new EntityHandle(0, 0);
         var encoder = new ClientCommandEncoder(actor, local.WireId);
-        var chat = new ChatCommand(
-            actor,
-            sequence,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
-            FixedString256.From(message),
-            default);
 
         var payload = new ArrayBufferWriter<byte>(64);
-        if (!encoder.TryEncode(chat, payload, out CommandEncodeError error))
+        if (!encoder.TryEncode(create(actor, sequence), payload, out CommandEncodeError error))
         {
-            return ClientCommandResult.Fail("The chat message could not be encoded: " + error.Detail);
+            return ClientCommandResult.Fail($"The {name} could not be encoded: " + error.Detail);
         }
 
         try
         {
-            await _connection.SendFramedAsync(ChannelKind.Commands, payload.WrittenMemory, cancellationToken)
+            await _connection!.SendFramedAsync(ChannelKind.Commands, payload.WrittenMemory, cancellationToken)
                 .ConfigureAwait(false);
             return ClientCommandResult.Ok();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            return ClientCommandResult.Fail("The message could not be sent: " + exception.Message);
+            return ClientCommandResult.Fail($"The {name} could not be sent: " + exception.Message);
         }
     }
 

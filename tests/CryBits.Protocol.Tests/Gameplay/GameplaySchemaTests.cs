@@ -11,11 +11,11 @@ namespace CryBits.Protocol.Tests.Gameplay;
 public sealed class GameplaySchemaTests
 {
     [Fact]
-    public void CommandIds_AreContiguousFrom11To29()
+    public void CommandIds_Are11To29ThenAllocateStat()
     {
         Assert.Equal(11, GameplayCommandIds.First);
-        Assert.Equal(29, GameplayCommandIds.Last);
-        Assert.Equal(19, Enum.GetValues<GameplayCommandKind>().Length);
+        Assert.Equal(46, GameplayCommandIds.Last);
+        Assert.Equal(20, Enum.GetValues<GameplayCommandKind>().Length);
 
         int expected = GameplayCommandIds.First;
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
@@ -23,7 +23,8 @@ public sealed class GameplaySchemaTests
             Assert.Equal(expected, GameplayCommandIds.MessageId(kind));
             Assert.True(GameplayCommandIds.TryGetKind((ushort)expected, out GameplayCommandKind actual));
             Assert.Equal(kind, actual);
-            expected++;
+            // 30..45 belong to events.
+            expected = expected == 29 ? 46 : expected + 1;
         }
 
         Assert.Equal(GameplayCommandIds.Last + 1, expected);
@@ -61,7 +62,7 @@ public sealed class GameplaySchemaTests
         Assert.Equal(10, GameplayEventIds.KeyframeResponse);
         Assert.Equal(SnapshotChannels.KeyframeRequestMessageId, GameplayEventIds.KeyframeRequest);
         Assert.Equal(SnapshotChannels.KeyframeResponseMessageId, GameplayEventIds.KeyframeResponse);
-        Assert.True(GameplayCommandIds.Last < GameplayEventIds.First);
+        Assert.True(GameplayCommandIds.Last > GameplayEventIds.Last);
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(37, ids.Count);
+        Assert.Equal(38, ids.Count);
     }
 
     [Fact]

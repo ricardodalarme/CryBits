@@ -1,4 +1,6 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
+using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
@@ -10,7 +12,7 @@ using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 namespace CryBits.Simulation.Systems.Progression;
 
 /// <summary>
-/// The deterministic experience and level-up system of a zone.
+/// The deterministic experience, level-up, and stat allocation system of a zone.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -44,6 +46,15 @@ public sealed class LevelingSystem : ISystem
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
+        if (context.Commands is { } commands)
+        {
+            var allocations = commands.Get<AllocateStatCommand>();
+            for (var i = 0; i < allocations.Length; i++)
+            {
+                Allocate(context, allocations[i]);
+            }
+        }
+
         var events = context.Events;
         if (events is null)
         {
@@ -51,14 +62,75 @@ public sealed class LevelingSystem : ISystem
         }
 
         var awards = events.Read<ExperienceAwardedEvent>();
-        if (awards.Length == 0)
-        {
-            return;
-        }
 
         for (var i = 0; i < awards.Length; i++)
         {
             Award(context, awards[i].Entity, awards[i].Amount);
+        }
+    }
+
+    /// <summary>Spends one stat point of a living player and recomputes the derived vitals.</summary>
+    private static void Allocate(in SystemContext context, in AllocateStatCommand command)
+    {
+        var world = context.World;
+        var handle = command.Actor;
+        if (!world.Entities.IsAlive(handle)
+            || !world.Has<ProgressionComponent>(handle)
+            || !world.Has<VitalsComponent>(handle)
+            || !world.Has<PlayerProfile>(handle))
+        {
+            return;
+        }
+
+        var progression = world.Read<ProgressionComponent>(handle);
+        var vitals = world.Read<VitalsComponent>(handle);
+        if (progression.StatPoints <= 0 || vitals.IsDead)
+        {
+            return;
+        }
+
+        var spent = progression with { StatPoints = progression.StatPoints - 1 };
+        spent = command.Attribute switch
+        {
+            AttributeKind.Strength => spent with { Strength = DerivedVitals.SaturatingAdd(spent.Strength, 1) },
+            AttributeKind.Endurance => spent with { Endurance = DerivedVitals.SaturatingAdd(spent.Endurance, 1) },
+            AttributeKind.Intelligence => spent with { Intelligence = DerivedVitals.SaturatingAdd(spent.Intelligence, 1) },
+            AttributeKind.Agility => spent with { Agility = DerivedVitals.SaturatingAdd(spent.Agility, 1) },
+            AttributeKind.Will => spent with { Will = DerivedVitals.SaturatingAdd(spent.Will, 1) },
+            _ => progression,
+        };
+
+        using (var write = world.Write<ProgressionComponent>(handle))
+        {
+            write.Value = spent;
+        }
+
+        Recompute(context, world, handle, spent, vitals);
+    }
+
+    /// <summary>Re-derives the maximum vital pools after the progression of a player changed.</summary>
+    private static void Recompute(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle handle,
+        in ProgressionComponent progression,
+        in VitalsComponent vitals)
+    {
+        var equipment = world.Has<EquipmentState>(handle)
+            ? world.Read<EquipmentState>(handle)
+            : EquipmentState.Empty;
+
+        if (DerivedVitals.TryRecompute(
+                context.Content,
+                world.Read<PlayerProfile>(handle),
+                progression,
+                equipment,
+                vitals,
+                out var updated)
+            && !updated.Equals(vitals))
+        {
+            using var write = world.Write<VitalsComponent>(handle);
+            write.Value = updated;
         }
     }
 
@@ -114,35 +186,14 @@ public sealed class LevelingSystem : ISystem
             StatPoints = statPoints,
         };
 
-        var updatedVitals = vitals;
-        if (leveled)
-        {
-            var profile = world.Read<PlayerProfile>(handle);
-            var equipment = world.Has<EquipmentState>(handle)
-                ? world.Read<EquipmentState>(handle)
-                : EquipmentState.Empty;
-
-            if (DerivedVitals.TryRecompute(
-                    context.Content,
-                    profile,
-                    updatedProgression,
-                    equipment,
-                    vitals,
-                    out var recomputed))
-            {
-                updatedVitals = recomputed;
-            }
-        }
-
         using (var write = world.Write<ProgressionComponent>(handle))
         {
             write.Value = updatedProgression;
         }
 
-        if (!updatedVitals.Equals(vitals))
+        if (leveled)
         {
-            using var write = world.Write<VitalsComponent>(handle);
-            write.Value = updatedVitals;
+            Recompute(context, world, handle, updatedProgression, vitals);
         }
 
         if (!leveled)

@@ -198,6 +198,7 @@ public sealed class ClientCommandEncoder
             TradeOfferCommand offer => EncodeTradeOffer(offer, destination, out error),
             TradeConfirmCommand confirm => EncodeTargetCommand(confirm.Actor, confirm.Sequence, confirm.Target, GameplayCommandKind.TradeConfirm, destination, out error),
             TradeCancelCommand cancel => EncodeTargetCommand(cancel.Actor, cancel.Sequence, cancel.Target, GameplayCommandKind.TradeCancel, destination, out error),
+            AllocateStatCommand allocate => EncodeAllocateStat(allocate, destination, out error),
             _ => Fail(CommandEncodeErrorCode.UnknownCommand, 0, "The value is not a W3-B command contract.", out error),
         };
     }
@@ -379,6 +380,17 @@ public sealed class ClientCommandEncoder
             command.Sequence,
             destination,
             out error);
+    }
+
+    private bool EncodeAllocateStat(AllocateStatCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
+    {
+        if (!Validate(command.Actor, command.Sequence, GameplayCommandKind.AllocateStat, out error))
+        {
+            return false;
+        }
+
+        var message = new AllocateStat(_wireActor.Value, command.Sequence, (WireAttribute)(byte)command.Attribute);
+        return Frame(GameplayCommandKind.AllocateStat, message, command.Sequence, destination, out error);
     }
 
     private bool EncodePartyLeave(PartyLeaveCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
@@ -613,6 +625,10 @@ public sealed class ClientCommandEncoder
             case TradeCancelCommand cancel:
                 kind = GameplayCommandKind.TradeCancel;
                 sequence = cancel.Sequence;
+                return true;
+            case AllocateStatCommand allocate:
+                kind = GameplayCommandKind.AllocateStat;
+                sequence = allocate.Sequence;
                 return true;
             default:
                 kind = default;

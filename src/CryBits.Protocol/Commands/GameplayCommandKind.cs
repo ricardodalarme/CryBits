@@ -66,4 +66,7 @@ public enum GameplayCommandKind : byte
 
     /// <summary>Cancel a trade (<c>TradeCancelCommand</c>).</summary>
     TradeCancel = 18,
+
+    /// <summary>Spend one stat point (<c>AllocateStatCommand</c>).</summary>
+    AllocateStat = 19,
 }

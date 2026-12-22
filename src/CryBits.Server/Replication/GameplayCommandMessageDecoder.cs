@@ -240,6 +240,13 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                     Resolve(observer, accept.Leader)));
                 return true;
 
+            case GameplayCommandKind.AllocateStat when decoded.Payload is AllocateStat allocate:
+                destination.Add(new AllocateStatCommand(
+                    actor,
+                    decoded.Sequence,
+                    (AttributeKind)(int)allocate.Attribute));
+                return true;
+
             case GameplayCommandKind.PartyLeave when decoded.Payload is PartyLeave:
                 destination.Add(new PartyLeaveCommand(actor, decoded.Sequence));
                 return true;

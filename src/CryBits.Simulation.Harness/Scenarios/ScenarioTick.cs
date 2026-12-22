@@ -100,9 +100,16 @@ public sealed class ScenarioTick
     public ScenarioTick UseItem(EntityKey actor, int inventorySlot) =>
         Add(new UseItemAction(_tick, _builder.NextSequence(), actor, inventorySlot));
 
-    /// <summary>Schedules a party invite.</summary>
-    /// <param name="actor">The durable identity of the inviting player.</param>
-    /// <param name="target">The durable identity of the invited player.</param>
+    /// <summary>Queues a stat point allocation.</summary>
+    /// <param name="actor">The key that spends the point.</param>
+    /// <param name="attribute">The attribute that receives it.</param>
+    /// <returns>This tick builder.</returns>
+    public ScenarioTick AllocateStat(EntityKey actor, AttributeKind attribute) =>
+        Add(new AllocateStatAction(_tick, _builder.NextSequence(), actor, attribute));
+
+    /// <summary>Queues a party invitation.</summary>
+    /// <param name="actor">The inviting key.</param>
+    /// <param name="target">The invited key.</param>
     /// <returns>This tick builder.</returns>
     public ScenarioTick PartyInvite(EntityKey actor, EntityKey target) =>
         Add(new PartyInviteAction(_tick, _builder.NextSequence(), actor, target));

@@ -53,10 +53,15 @@ public sealed class GameplayEnumParityTests
     }
 
     [Fact]
+    public void Attribute_MatchesTheContentEnum()
+    {
+        AssertParity<WireAttribute, CryBits.Content.Definitions.AttributeKind>();
+    }
+
+    [Fact]
     public void EveryW3BCommand_HasOneGeneratedMessageId()
     {
-        Assert.Equal(19, Enum.GetValues<GameplayCommandKind>().Length);
-        Assert.Equal(19, GameplayCommandIds.Last - GameplayCommandIds.First + 1);
+        Assert.Equal(20, Enum.GetValues<GameplayCommandKind>().Length);
 
         var ids = new HashSet<ushort>();
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
