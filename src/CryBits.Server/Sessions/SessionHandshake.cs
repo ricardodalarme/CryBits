@@ -512,7 +512,12 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         var error = _registration is null ? AccountError.RegistrationClosed
             : ++_registrations > MaxRegistrationsPerSession ? AccountError.TooManyAttempts
             : await _registration
-                .RegisterAsync(register.Username, register.Password, _remoteAddress, cancellationToken)
+                .RegisterAsync(
+                    register.Username,
+                    register.Password,
+                    _remoteAddress,
+                    register.InviteCode,
+                    cancellationToken)
                 .ConfigureAwait(false);
 
         return new SessionHandshakeOutcome.Send(

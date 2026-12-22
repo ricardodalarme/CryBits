@@ -67,7 +67,11 @@ public interface IClientSessionCommands
     Task<ClientCommandResult> LoginAsync(string username, string password, CancellationToken cancellationToken = default);
 
     /// <summary>Creates an account. A session that cannot do it yet says so.</summary>
-    Task<ClientCommandResult> RegisterAsync(string username, string password, CancellationToken cancellationToken = default) =>
+    Task<ClientCommandResult> RegisterAsync(
+        string username,
+        string password,
+        string? inviteCode = null,
+        CancellationToken cancellationToken = default) =>
         Task.FromResult(ClientCommandResult.Fail("This server cannot create accounts yet."));
 
     /// <summary>Lists the account's characters.</summary>

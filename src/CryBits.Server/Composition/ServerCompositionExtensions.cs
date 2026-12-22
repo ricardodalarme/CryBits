@@ -110,11 +110,17 @@ public static class ServerCompositionExtensions
                     hashing.MaxConcurrentHashes));
         });
         services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
-        services.TryAddSingleton<IRegistrationService>(provider => new RegistrationService(
-            provider.GetRequiredService<IPersistenceStoreFactory>(),
-            provider.GetRequiredService<IPasswordHasher>(),
-            provider.GetRequiredService<IOptions<ServerOptions>>().Value.OpenRegistration,
-            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<IRegistrationService>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            return new RegistrationService(
+                provider.GetRequiredService<IPersistenceStoreFactory>(),
+                provider.GetRequiredService<IPasswordHasher>(),
+                options.ResolveRegistrationMode(),
+                options.ResolveInviteCodes(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<RegistrationService>>());
+        });
         services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton(provider =>
             new CharacterClaims(provider.GetRequiredService<TickCharacterPersistence>().HasPendingSave));
