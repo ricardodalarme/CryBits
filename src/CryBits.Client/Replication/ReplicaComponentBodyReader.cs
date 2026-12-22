@@ -39,6 +39,10 @@ namespace CryBits.Client.Replication;
 /// <c>Inventory</c> (<c>2 + n * 21</c>): <c>u16 slotCount</c>, then per slot <c>u8 present</c> followed,
 /// when present, by <c>16-byte item id, i32 amount</c>.
 /// </description></item>
+/// <item><description>
+/// <c>QuestLog</c> (<c>2 + 32 * 33 = 1058</c>): <c>u16 slotCount</c>, then per slot <c>16-byte quest id,
+/// i32 kills0, i32 kills1, i32 kills2, i32 kills3, u8 done</c>. The slot count must be 32.
+/// </description></item>
 /// </list>
 /// <para>
 /// The canonical body layout is not owned here. Per ADR-034, W7-F owns the replication and
@@ -61,6 +65,10 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int InventoryHeaderSize = 2;
     private const int InventorySlotSize = 1 + 16 + sizeof(int);
     private const int GuidSize = 16;
+    private const int QuestLogHeaderSize = sizeof(ushort);
+    private const int QuestLogCapacity = 32;
+    private const int QuestLogSlotSize = GuidSize + (4 * sizeof(int)) + 1;
+    private const int QuestLogBodySize = QuestLogHeaderSize + (QuestLogCapacity * QuestLogSlotSize);
 
     /// <summary>The default reader.</summary>
     public static ReplicaComponentBodyReader Default { get; } = new();
@@ -78,6 +86,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         ProgressionView? progression = null;
         ContentId<NpcDefinition>? npc = null;
         GroundItemView? groundItem = null;
+        QuestLogView? questLog = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -199,6 +208,15 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                // u16 slot count, then per slot u8[16] quest, i32 kills[4], u8 done.
+                case SnapshotComponentId.QuestLog:
+                    if (TryReadQuestLog(body, out QuestLogView decodedQuestLog))
+                    {
+                        questLog = decodedQuestLog;
+                    }
+
+                    break;
+
                 default:
                     // Unknown component: forward compatible by design.
                     break;
@@ -212,6 +230,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             Progression = progression,
             Npc = npc,
             GroundItem = groundItem,
+            QuestLog = questLog,
         };
     }
 
@@ -307,6 +326,44 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         }
 
         inventory = new InventoryView(builder.MoveToImmutable());
+        return true;
+    }
+
+    private static bool TryReadQuestLog(ReadOnlySpan<byte> body, out QuestLogView questLog)
+    {
+        questLog = QuestLogView.Empty;
+        if (body.Length != QuestLogBodySize)
+        {
+            return false;
+        }
+
+        if (BinaryPrimitives.ReadUInt16LittleEndian(body) != QuestLogCapacity)
+        {
+            return false;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<QuestEntryView>(QuestLogCapacity);
+        var offset = QuestLogHeaderSize;
+        for (var slot = 0; slot < QuestLogCapacity; slot++)
+        {
+            var quest = new ContentId<QuestDefinition>(new Guid(body.Slice(offset, GuidSize)));
+            offset += GuidSize;
+
+            int kills0 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
+            offset += sizeof(int);
+            int kills1 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
+            offset += sizeof(int);
+            int kills2 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
+            offset += sizeof(int);
+            int kills3 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
+            offset += sizeof(int);
+            bool done = body[offset] != 0;
+            offset++;
+
+            builder.Add(new QuestEntryView(quest, kills0, kills1, kills2, kills3, done));
+        }
+
+        questLog = new QuestLogView(builder.MoveToImmutable());
         return true;
     }
 }
