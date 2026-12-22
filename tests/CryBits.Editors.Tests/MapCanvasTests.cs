@@ -49,8 +49,8 @@ public sealed class MapCanvasTests
     [Fact]
     public void Scene_MissesOnASameRevisionEditAndKeepsOneEntryPerChunk()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.ChunkedBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.ChunkedBase(), gateway);
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
 
         MapCanvasFrame before = scene.Build(CurrentMap(session), session.BaseRevision, Camera());
@@ -125,8 +125,8 @@ public sealed class MapCanvasTests
     [Fact]
     public void BuildFrame_RebuildsOncePerViewportChange()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         var invalidations = 0;

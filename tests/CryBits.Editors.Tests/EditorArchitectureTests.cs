@@ -1,4 +1,5 @@
 using CryBits.Editors.Services;
+using CryBits.Editors.ViewModels;
 using System.Xml.Linq;
 using Xunit;
 
@@ -26,8 +27,6 @@ public sealed class EditorArchitectureTests
             "CryBits.Content",
             "CryBits.Content.Format",
             "CryBits.Content.Workspace",
-            "CryBits.Content.Client",
-            "CryBits.Content.Service.Contracts",
             "CryBits.Rendering",
             "CryBits.Rendering.Skia",
         ];
@@ -49,9 +48,7 @@ public sealed class EditorArchitectureTests
         string[] expected =
         [
             "CryBits.Content",
-            "CryBits.Content.Client",
             "CryBits.Content.Format",
-            "CryBits.Content.Service.Contracts",
             "CryBits.Content.Workspace",
             "CryBits.Core",
             "CryBits.Rendering",
@@ -80,9 +77,9 @@ public sealed class EditorArchitectureTests
     }
 
     [Fact]
-    public void EditorsAssembly_DeclaresTheContractEdgeAndNoForbiddenAssembly()
+    public void EditorsAssembly_DeclaresItsEdgesAndNoForbiddenAssembly()
     {
-        var assembly = typeof(ContentServiceGateway).Assembly;
+        var assembly = typeof(ShellViewModel).Assembly;
         var references = assembly.GetReferencedAssemblies()
             .Select(static name => name.Name)
             .Where(static name => name is not null)
@@ -104,7 +101,7 @@ public sealed class EditorArchitectureTests
             .ToArray();
 
         Assert.All(cryBitsReferences, name => Assert.Contains(name, declared));
-        Assert.Contains("CryBits.Content.Service.Contracts", references);
+        Assert.DoesNotContain("CryBits.Content.Service.Contracts", references);
         Assert.DoesNotContain("CryBits.Content.Compiler", references);
 
         string[] forbidden =

@@ -1,0 +1,24 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.AssetsModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:assets="using:CryBits.Editors.Modules.Assets"
+    x:DataType="assets:AssetsViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <StackPanel Spacing="8">
+            <TextBlock Text="Images and sounds" FontSize="24" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Import as" VerticalAlignment="Center" />
+                <ComboBox Width="140" AutomationProperties.Name="Import as" ItemsSource="{Binding Uses}" SelectedItem="{Binding Use, Mode=TwoWay}" />
+                <Button Content="Import file…" Click="Import_Click" />
+                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" />
+            </StackPanel>
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="300,*" ColumnSpacing="12">
+            <ListBox AutomationProperties.Name="Files" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}" />
+            <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto">
+                <Image Source="{Binding Preview}" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

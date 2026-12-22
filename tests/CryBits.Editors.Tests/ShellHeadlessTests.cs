@@ -71,9 +71,9 @@ public sealed class ShellHeadlessTests
         AvaloniaTestHost.Pump();
         Assert.IsType<ValidationModuleView>(FindModuleHost(window)!.Presenter?.Child);
 
-        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "publish");
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "assets");
         AvaloniaTestHost.Pump();
-        Assert.IsType<PublishModuleView>(FindModuleHost(window)!.Presenter?.Child);
+        Assert.IsType<AssetsModuleView>(FindModuleHost(window)!.Presenter?.Child);
 
         window.Close();
         AvaloniaTestHost.Pump();
@@ -85,7 +85,7 @@ public sealed class ShellHeadlessTests
         using var provider = BuildProvider(out var shell);
         var window = provider.GetRequiredService<ShellWindow>();
         window.Show();
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        await shell.ShowAsync(Session(EditorTestData.EmptyBase()), "test", TestContext.Current.CancellationToken);
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "localization");
         AvaloniaTestHost.Pump();
         var module = Assert.IsType<LocalizationEditorViewModel>(shell.SelectedModule);
@@ -125,7 +125,7 @@ public sealed class ShellHeadlessTests
         window.Show();
         AvaloniaTestHost.Pump();
 
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await shell.ShowAsync(Session(EditorTestData.EmptyBase()), "test", TestContext.Current.CancellationToken).ConfigureAwait(true);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
         AvaloniaTestHost.Pump();
 
@@ -183,20 +183,10 @@ public sealed class ShellHeadlessTests
         Assert.IsType<ShellViewModel>(window.DataContext);
     });
 
-    private static ServiceProvider BuildProvider(
-        out ShellViewModel shell,
-        CryBits.Content.Catalogs.ContentSnapshot? baseSnapshot = null)
+    private static ServiceProvider BuildProvider(out ShellViewModel shell)
     {
-        var gateway = new FakeContentServiceGateway
-        {
-            BaseSnapshot = baseSnapshot ?? EditorTestData.EmptyBase(),
-        };
-        var payloads = new EditorAssetPayloadStore();
         var services = new ServiceCollection();
         services.AddSingleton(EditorTestData.Options());
-        services.AddSingleton<IContentServiceGateway>(gateway);
-        services.AddSingleton<IAssetPayloadStore>(payloads);
-        services.AddSingleton<IEditorWorkspaceSessionFactory>(new FakeEditorSessionFactory(gateway, payloads));
         services.AddSingleton<IEditorDialogs, FakeEditorDialogs>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();
@@ -208,11 +198,11 @@ public sealed class ShellHeadlessTests
     [Fact]
     public Task DefinitionModule_TabIndexShowsTheMatchingForm() => AvaloniaTestHost.RunAsync(async () =>
     {
-        using var provider = BuildProvider(out var shell, EditorTestData.DefinitionBase());
+        using var provider = BuildProvider(out var shell);
         var window = provider.GetRequiredService<ShellWindow>();
         window.Show();
         AvaloniaTestHost.Pump();
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        await shell.ShowAsync(Session(EditorTestData.DefinitionBase()), "test", TestContext.Current.CancellationToken);
 
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "definitions");
         AvaloniaTestHost.Pump();
@@ -287,4 +277,7 @@ public sealed class ShellHeadlessTests
             }
         }
     }
+
+    private static EditorWorkspaceSession Session(CryBits.Content.Catalogs.ContentSnapshot snapshot) =>
+        new(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
 }

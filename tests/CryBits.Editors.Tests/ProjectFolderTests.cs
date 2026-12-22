@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -11,6 +12,7 @@ using CryBits.Editors.ViewModels;
 using CryBits.Editors.Views;
 using Avalonia.Headless;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 using System.Collections.Immutable;
 using Xunit;
 
@@ -60,20 +62,78 @@ public sealed class ProjectFolderTests : IDisposable
     });
 
     [Fact]
-    public Task An_unused_image_import_does_not_block_saving() => AvaloniaTestHost.RunAsync(async () =>
+    public Task Imported_files_land_in_the_folder_and_keep_unsaved_edits() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;
         using var provider = Build(out var shell);
         await shell.NewProjectAsync(Game, ct);
-        var tilesets = (TilesetEditorViewModel)shell.Modules.Single(static module => module.Id == "tilesets");
-        Assert.NotNull(tilesets.Import("other.png", AssetImportTests.Png(32, 32)));
-
         SetPrice(shell, 40);
-        await shell.SaveAsync(ct);
+        var picture = Path.Combine(_root, "hero.png");
+        File.WriteAllBytes(picture, Picture(96, 128));
+        var sound = Path.Combine(_root, "hit.wav");
+        File.WriteAllBytes(sound, Wave());
 
+        await shell.ImportAssetAsync(picture, AssetUse.Character);
+        await shell.ImportAssetAsync(picture, AssetUse.Character);
+        await shell.ImportAssetAsync(sound, AssetUse.Sound);
+
+        Assert.Empty(_dialogs.Errors);
+        Assert.True(File.Exists(Path.Combine(Game, "assets", "sprites", "hero-2.png")));
+        Assert.True(File.Exists(Path.Combine(Game, "assets", "sounds", "hit.wav")));
+        Assert.Contains(shell.AssetsModule.Rows, row => row.Path == "sprites/hero.png");
+        Assert.True(shell.IsDirty);
+        await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
         Assert.Contains("\"price\": 40", File.ReadAllText(PotionFile));
+        var assets = ProjectFolder.Open(Game).Snapshot.Assets.Items;
+        Assert.Equal(2, assets.Count(asset => asset.Frames.Length == 12));
+        Assert.Single(assets, asset => asset.Kind == AssetKind.Sound);
     });
+
+    [Fact]
+    public Task An_import_the_game_cannot_use_changes_nothing() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = Build(out var shell);
+        await shell.NewProjectAsync(Game, ct);
+        var picture = Path.Combine(_root, "odd.png");
+        File.WriteAllBytes(picture, Picture(100, 100));
+        var before = Snapshot();
+
+        await shell.ImportAssetAsync(picture, AssetUse.Character);
+
+        Assert.Single(_dialogs.Errors);
+        Assert.Equal(before, Snapshot());
+    });
+
+    private static byte[] Picture(int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(SKColors.Teal);
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private static byte[] Wave()
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + 200);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(8000);
+        writer.Write(16000);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(200);
+        writer.Write(new byte[200]);
+        writer.Flush();
+        return stream.ToArray();
+    }
 
     [Fact]
     public Task Text_split_over_files_is_saved_where_each_key_lives() => AvaloniaTestHost.RunAsync(async () =>
@@ -216,14 +276,9 @@ public sealed class ProjectFolderTests : IDisposable
         var services = new ServiceCollection();
         services.AddSingleton(new EditorShellOptions
         {
-            ServiceAddress = "http://localhost:1",
-            AuditIdentity = "test-editor",
             ValidationDebounce = TimeSpan.Zero,
             RecentProjectsFile = Path.Combine(_root, "recent.txt"),
         });
-        services.AddSingleton<IContentServiceGateway>(new FakeContentServiceGateway());
-        services.AddSingleton<IAssetPayloadStore, EditorAssetPayloadStore>();
-        services.AddSingleton<IEditorWorkspaceSessionFactory, EditorWorkspaceSessionFactory>();
         services.AddSingleton<IEditorDialogs>(_dialogs);
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

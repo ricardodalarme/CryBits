@@ -39,8 +39,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void LocalizationValidation_FlagsMissingKeysAndPlaceholders()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
 
@@ -83,8 +83,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void FallbackPreview_ResolvesFallbackAndReportsMissingKeys()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
 
@@ -124,14 +124,11 @@ public sealed class LocalizationEditorTests
     [Fact]
     public async Task LocalizationDiagnostics_NavigateToTheLocaleAndKey()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        var payloads = new EditorAssetPayloadStore();
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
         using var shell = new ShellViewModel(
-            new FakeEditorSessionFactory(gateway, payloads),
             new FakeEditorDialogs(),
-            EditorTestData.Options(),
-            payloads);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+            EditorTestData.Options());
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         var item = Assert.Single(
             shell.Diagnostics,
@@ -150,16 +147,14 @@ public sealed class LocalizationEditorTests
     }
 
     [Fact]
-    public async Task PublishReplay_IncludesEveryLocaleTheAuthorEdited()
+    public async Task Save_IncludesEveryLocaleTheAuthorEdited()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = EditorTestData.EmptyBase() };
-        var payloads = new EditorAssetPayloadStore();
+        var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.EmptyBase() };
         using var shell = new ShellViewModel(
-            new FakeEditorSessionFactory(gateway, payloads),
             new FakeEditorDialogs(),
-            EditorTestData.Options(),
-            payloads);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+            EditorTestData.Options());
+        var session = new EditorWorkspaceSession(gateway.BaseSnapshot, gateway);
+        await shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
 
         var localization = Assert.IsType<LocalizationEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "localization"));
@@ -180,12 +175,12 @@ public sealed class LocalizationEditorTests
                 DocumentPath.Localization("pt-BR", new LocalizationKey("menu.play")).ToString(),
                 StringComparison.Ordinal));
 
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
+        var edits = session.Edits;
+        await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Single(gateway.Published);
-        Assert.Contains("Published validated revision", shell.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(gateway.Saved);
 
-        SetLocalizationEdit[] localizationEdits = [.. gateway.LastEdits.OfType<SetLocalizationEdit>()];
+        SetLocalizationEdit[] localizationEdits = [.. edits.OfType<SetLocalizationEdit>()];
         Assert.Contains(
             localizationEdits,
             edit => edit.Locale == "en" && edit.Key.Value == "menu.play" && edit.Value == "Play");
@@ -203,8 +198,8 @@ public sealed class LocalizationEditorTests
     [InlineData("")]
     public void AddLocale_RejectsUnsafeCodes(string code)
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         string[] before = [.. module.Locales];
@@ -219,8 +214,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void AddLocale_CanonicalizesAndNeverCreatesASecondSpelling()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
 
@@ -237,8 +232,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void RemovingTheLastDefinitionOfAKey_RemovesItsRow()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.NewKey = "temporary";
@@ -255,8 +250,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void SavingAnEmptyBoxOnAnUntranslatedRow_KeepsTheFallback()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.SelectedLocale = "pt-BR";
@@ -272,8 +267,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void AddingAKeyTheLocaleAlreadyHas_DoesNotOverwriteIt()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.NewKey = "greeting";
@@ -289,8 +284,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void UnsavedText_SurvivesSelectionAndUnrelatedSessionChanges()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
@@ -311,8 +306,8 @@ public sealed class LocalizationEditorTests
     [Fact]
     public void UnsavedText_IsReplacedWhenTheStoredValueChanges()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
-        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway);
         using var module = new LocalizationEditorViewModel();
         module.AttachSession(session);
         module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));

@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Format.Reading;
 using CryBits.Content.Localization;
@@ -7,6 +8,7 @@ using CryBits.Content.Workspace.Publishing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using SkiaSharp;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -158,6 +160,115 @@ public sealed class ProjectFolder
 
         Snapshot = draft;
         return [.. documents.Keys.Concat(maps.Keys).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Copies an image or sound into <c>assets/</c> and lists it in <c>assets.json</c>. The file is written
+    /// at once, without waiting for a save.
+    /// </summary>
+    /// <returns>The assets of the game, the new one included.</returns>
+    /// <exception cref="ProjectFolderException">
+    /// The file is not a kind the game can use, or <c>assets.json</c> changed outside the editor. The folder
+    /// is left as it was.
+    /// </exception>
+    public AssetCatalog Import(string source, AssetUse use)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        const string Manifest = "assets.json";
+        var extension = System.IO.Path.GetExtension(source).ToLowerInvariant();
+        var audio = use is AssetUse.Sound or AssetUse.Music;
+        if (audio ? extension is not (".wav" or ".ogg") : extension is not (".png" or ".jpg" or ".jpeg"))
+        {
+            throw new ProjectFolderException(
+                audio ? "A sound must be a .wav or .ogg file." : "An image must be a .png or .jpg file.");
+        }
+
+        var (directory, kind) = use switch
+        {
+            AssetUse.Character => ("sprites", "spriteSheet"),
+            AssetUse.Icon => ("icons", "texture"),
+            AssetUse.Sound => ("sounds", "sound"),
+            AssetUse.Music => ("music", "music"),
+            _ => ("textures", "texture"),
+        };
+        var entry = new JsonObject { ["id"] = Guid.NewGuid().ToString("D"), ["kind"] = kind };
+        var frames = use == AssetUse.Character ? CharacterFrames(source) : null;
+
+        var name = System.IO.Path.GetFileNameWithoutExtension(source);
+        var path = $"{directory}/{name}{extension}";
+        for (var number = 2; File.Exists(Full($"assets/{path}")); number++)
+        {
+            path = $"{directory}/{name}-{number}{extension}";
+        }
+
+        entry["path"] = path;
+        if (frames is not null)
+        {
+            entry["frames"] = frames;
+        }
+
+        if (!Matches(Manifest))
+        {
+            throw new ProjectFolderException("assets.json changed outside the editor. Open the project again.");
+        }
+
+        var exists = File.Exists(Full(Manifest));
+        var original = exists ? File.ReadAllBytes(Full(Manifest)) : null;
+        var root = exists ? Parse(Manifest) : [];
+        if (root["assets"] is not JsonArray list)
+        {
+            root["assets"] = list = [];
+        }
+
+        list.Add(entry);
+        var bytes = Serialize(root);
+        Write(Full($"assets/{path}"), File.ReadAllBytes(source));
+        Write(Full(Manifest), bytes);
+        try
+        {
+            var assets = Open(Path).Snapshot.Assets;
+            _seen[Manifest] = ContentHash.From(bytes);
+            Snapshot = Snapshot.WithAssets(assets);
+            return assets;
+        }
+        catch (ProjectFolderException)
+        {
+            File.Delete(Full($"assets/{path}"));
+            if (original is null)
+            {
+                File.Delete(Full(Manifest));
+            }
+            else
+            {
+                Write(Full(Manifest), original);
+            }
+
+            throw;
+        }
+    }
+
+    private static JsonArray CharacterFrames(string source)
+    {
+        using var codec = SKCodec.Create(source)
+            ?? throw new ProjectFolderException("The file is not an image that can be read.");
+        var (width, height) = (codec.Info.Width, codec.Info.Height);
+        if (width % 3 != 0 || height % 4 != 0)
+        {
+            throw new ProjectFolderException(
+                $"A character sheet has 3 columns and 4 rows of equal frames. {width}x{height} cannot be cut that way.");
+        }
+
+        return new JsonArray(
+        [
+            .. Enumerable.Range(0, 12).Select(index => (JsonNode)new JsonObject
+            {
+                ["x"] = index % 3 * (width / 3),
+                ["y"] = index / 3 * (height / 4),
+                ["width"] = width / 3,
+                ["height"] = height / 4,
+                ["durationTicks"] = 6,
+            }),
+        ]);
     }
 
     private void RejectUnsupported(ContentSnapshot draft)

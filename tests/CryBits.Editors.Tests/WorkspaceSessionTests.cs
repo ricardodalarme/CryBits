@@ -13,8 +13,8 @@ public sealed class WorkspaceSessionTests
     [Fact]
     public void ApplyEdit_TracksDirtyStateAndUndoRedo()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
 
         session.Apply(EditorTestData.LocalizationEdit());
 
@@ -43,8 +43,8 @@ public sealed class WorkspaceSessionTests
     [Fact]
     public void RevertAll_ReturnsToTheBaseRevision()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
         session.Apply(new CryBits.Content.Workspace.Editing.SetLocalizationEdit("en", new CryBits.Content.Localization.LocalizationKey("item.other"), "Shield"));
 
@@ -60,8 +60,8 @@ public sealed class WorkspaceSessionTests
     [Fact]
     public void RejectedEdit_LeavesTheDraftUnchanged()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
 
         Assert.Throws<ArgumentException>(() =>
             session.Apply(new CryBits.Content.Workspace.Editing.SetTileEdit(
@@ -78,8 +78,8 @@ public sealed class WorkspaceSessionTests
     [Fact]
     public async Task ValidateAsync_ReturnsARevisionAwareResult()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
         var result = await session.ValidateAsync(TestContext.Current.CancellationToken);
@@ -92,8 +92,8 @@ public sealed class WorkspaceSessionTests
     [Fact]
     public void TryResolveDiagnostic_MapsALocalizationKeyToADocument()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
         var diagnostic = new Diagnostic("content.localization.missing", DiagnosticSeverity.Warning, "Missing text.", "item.test.name");
@@ -106,8 +106,8 @@ public sealed class WorkspaceSessionTests
     [Fact]
     public void Dispose_RejectsFurtherUse()
     {
-        var gateway = new FakeContentServiceGateway();
-        var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         session.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => session.Apply(EditorTestData.LocalizationEdit()));
