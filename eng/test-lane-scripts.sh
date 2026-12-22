@@ -47,12 +47,18 @@ git -C "$repo" commit -q -m "integration commit"
 echo work > "$repo/.slim/worktrees/demo/feature.txt"
 git -C "$repo/.slim/worktrees/demo" add feature.txt
 git -C "$repo/.slim/worktrees/demo" commit -q -m "feat: demo change"
-lane_commit="$(git -C "$repo/.slim/worktrees/demo" rev-parse HEAD)"
+
+# The integration branch can advance after the lane was created.
+echo advance > "$repo/advance.txt"
+git -C "$repo" add advance.txt
+git -C "$repo" commit -q -m "advance integration"
+advance_commit="$(git -C "$repo" rev-parse HEAD)"
 
 # 2. lane-finish fast-forwards the integration branch and leaves main alone.
 (cd "$repo" && ./eng/lane-finish.sh demo >/dev/null)
 [[ "$(git -C "$repo" rev-parse main)" == "$main_before" ]]
-git -C "$repo" merge-base --is-ancestor "$lane_commit" "$integration"
+[[ -n "$(git -C "$repo" log --format=%s "$integration" | grep "feat: demo change" || true)" ]]
+git -C "$repo" merge-base --is-ancestor "$advance_commit" "$integration"
 ! git -C "$repo" show-ref --verify --quiet "refs/heads/feat/demo"
 [[ ! -d "$repo/.slim/worktrees/demo" ]]
 [[ "$(git -C "$repo" show "$integration:feature.txt")" == "work" ]]
@@ -77,6 +83,16 @@ if (cd "$repo" && ./eng/lane-finish.sh offbase >/dev/null 2>&1); then
 fi
 [[ "$(git -C "$repo" rev-parse main)" != "$(git -C "$repo" rev-parse "$integration")" ]]
 git -C "$repo" show-ref --verify --quiet "refs/heads/feat/offbase"
+
+# A lane created explicitly from another branch is refused by its recorded base.
+(cd "$repo" && ./eng/lane-new.sh frommain main >/dev/null)
+echo y > "$repo/.slim/worktrees/frommain/y.txt"
+git -C "$repo/.slim/worktrees/frommain" add y.txt
+git -C "$repo/.slim/worktrees/frommain" commit -q -m "chore: from wrong base"
+if (cd "$repo" && ./eng/lane-finish.sh frommain >/dev/null 2>&1); then
+  echo "lane-finish accepted a lane created from another base" >&2
+  exit 1
+fi
 
 # 4. lane-status counts against the integration branch.
 git -C "$repo" checkout -q "$integration"
