@@ -34,7 +34,7 @@ public sealed record UdpTransportOptions
     public TimeSpan CloseDrainTimeout { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>The longest a close waits in total, so a peer that only trickles cannot hold a session.</summary>
-    public TimeSpan CloseDrainLimit { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan CloseDrainLimit { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>How long a silent peer stays connected.</summary>
     public TimeSpan DisconnectTimeout { get; init; } = TimeSpan.FromSeconds(5);
