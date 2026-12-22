@@ -1,7 +1,11 @@
 using CryBits.Networking.Versioning;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Results;
+using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Persistence.Models;
 using CryBits.Networking.Errors;
@@ -30,6 +34,10 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class OnlineHandshakeTests
 {
     private static readonly Guid OtherCharacterId = Guid.Parse("b1000000-0000-4000-8000-000000000002");
+    private static readonly ZoneId SecondZone = new(Guid.Parse("12121212-1212-1212-1212-121212121212"));
+    private static readonly MapId SecondMapId = new(Guid.Parse("a2000000-0000-4000-8000-000000000001"));
+    private static readonly TilePosition WarpTile = new(6, 6);
+    private static readonly TilePosition SecondSpawnTile = new(2, 2);
 
     [Fact]
     public async Task Full_online_handshake_reaches_active_and_spawns_the_character()
@@ -95,6 +103,69 @@ public sealed class OnlineHandshakeTests
         Assert.True(harness.Zone.World.Entities.IsAlive(handle));
         Assert.Equal(TestData.Zone, actor.Observer.Zone);
         Assert.Equal(0, harness.World.FindZone(targetZone)!.World.Entities.AliveCount);
+    }
+
+    [Fact]
+    public async Task A_zone_transfer_without_a_matching_warp_leaves_the_character_in_place()
+    {
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: BuildWarpContent(),
+            withSecondZone: true);
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        EntityHandle handle = actor.SpawnHandle;
+
+        // The warp starts at WarpTile, but the character is still on its spawn tile.
+        using (var write = harness.Zone.World.Write<ZoneTransfer>(handle))
+        {
+            write.Value = new ZoneTransfer(
+                SecondZone,
+                SecondMapId,
+                SecondSpawnTile,
+                TransferState.Requested);
+        }
+
+        _ = harness.Tick();
+
+        Assert.True(harness.Zone.World.Entities.IsAlive(handle));
+        Assert.Equal(TestData.Zone, actor.Observer.Zone);
+        Assert.Equal(0, harness.SecondZone!.World.Entities.AliveCount);
+        Assert.False(harness.Zone.World.Read<ZoneTransfer>(handle).HasTarget);
+    }
+
+    [Fact]
+    public async Task A_failed_zone_transfer_rolls_back_the_target_copy()
+    {
+        await using var harness = new OnlineServerHarness(
+            spawnerFactory: parties => new MissingCombatSpawner(new CharacterSpawner(parties)),
+            contentSnapshot: BuildWarpContent(),
+            withSecondZone: true);
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        EntityHandle handle = actor.SpawnHandle;
+
+        using (var write = harness.Zone.World.Write<Position>(handle))
+        {
+            write.Value = new Position(TestData.Map, WarpTile.ToWorldCenter(), Direction.Right);
+        }
+
+        using (var write = harness.Zone.World.Write<ZoneTransfer>(handle))
+        {
+            write.Value = new ZoneTransfer(
+                SecondZone,
+                SecondMapId,
+                SecondSpawnTile,
+                TransferState.Requested);
+        }
+
+        _ = harness.Tick();
+
+        // The copy succeeded, then preparing the copied player failed because it has no Combat component:
+        // the target copy is removed again and the source character stays in its zone.
+        Assert.True(harness.Zone.World.Entities.IsAlive(handle));
+        Assert.Equal(TestData.Zone, actor.Observer.Zone);
+        Assert.Equal(0, harness.SecondZone!.World.Entities.AliveCount);
+        Assert.Equal(0, harness.SecondZone.Spatial.Count);
+        Assert.Equal(1, harness.Zone.Spatial.Count);
+        Assert.False(harness.Zone.World.Read<ZoneTransfer>(handle).HasTarget);
     }
 
     [Fact]
@@ -1184,6 +1255,59 @@ public sealed class OnlineHandshakeTests
 
         public ICharacterSpawner Create(PartyRegistry parties) =>
             new ThreadRecordingSpawner(new CharacterSpawner(parties), ThreadIds);
+    }
+
+    private static ContentSnapshot BuildWarpContent()
+    {
+        ContentSnapshot basic = OnlineServerHarness.BuildContent();
+        MapContent source = basic.Maps.Get(TestData.Map);
+        MapDefinition sourceDefinition = source.Definition with
+        {
+            Warps =
+            [
+                new WarpEdge(
+                    WarpTile,
+                    new WarpTarget(SecondMapId, SecondSpawnTile, Direction.Right)),
+            ],
+        };
+        MapDefinition secondDefinition = source.Definition with
+        {
+            Id = SecondMapId,
+            Zone = SecondZone,
+            Warps = [],
+        };
+
+        return new ContentSnapshot(
+            basic.Revision,
+            basic.SchemaVersion,
+            basic.Definitions,
+            new MapCatalog(
+            [
+                new MapContent(sourceDefinition, source.Chunks),
+                new MapContent(secondDefinition, source.Chunks),
+            ]),
+            basic.Assets,
+            basic.Rules,
+            basic.Localization);
+    }
+
+    private sealed class MissingCombatSpawner(ICharacterSpawner inner) : ICharacterSpawner
+    {
+        public Result<EntityHandle> Spawn(
+            ZoneState zone,
+            ContentSnapshot content,
+            CharacterSpawnRequest spawn,
+            Tick tick = default)
+        {
+            Result<EntityHandle> result = inner.Spawn(zone, content, spawn, tick);
+
+            if (result.IsSuccess)
+            {
+                _ = zone.World.Remove<Combat>(result.Value);
+            }
+
+            return result;
+        }
     }
 
     private sealed class ThreadRecordingSpawner : ICharacterSpawner

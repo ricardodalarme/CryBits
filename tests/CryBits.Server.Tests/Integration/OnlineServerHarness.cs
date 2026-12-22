@@ -201,6 +201,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     private readonly SessionTimeoutOptions _timeouts;
     private readonly ServerOptions _options;
     private readonly ZoneState _initialZone;
+    private readonly ZoneState? _initialSecondZone;
     private readonly SessionDrainer _drainer;
     private readonly ILoggerFactory _loggerFactory = NullLoggerFactory.Instance;
     private readonly List<SessionActor> _created = [];
@@ -217,15 +218,26 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         SessionTimeoutOptions? timeouts = null,
         PartyRecord? party = null,
         bool startSessionManager = true,
-        Func<PartyRegistry, ICharacterSpawner>? spawnerFactory = null)
+        Func<PartyRegistry, ICharacterSpawner>? spawnerFactory = null,
+        ContentSnapshot? contentSnapshot = null,
+        bool withSecondZone = false)
     {
         Clock = new FakeServerClock();
-        Content = BuildContent();
+        Content = contentSnapshot ?? BuildContent();
         _initialZone = ReplicationTestKit.NewZone(Content, zoneId: TestData.Zone);
+        SecondZoneId = new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212"));
+        _initialSecondZone = withSecondZone
+            ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
+            : null;
         Readiness = new ContentReadinessState();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
         _ = World.AdoptZone(_initialZone);
+        if (_initialSecondZone is not null)
+        {
+            _ = World.AdoptZone(_initialSecondZone);
+        }
+
         Parties = new PartyRegistry(PartyRules.Default);
 
         Accounts = new FakeAccountRepository();
@@ -269,7 +281,13 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             MaxSessions = 8,
             SessionInboxCapacity = 32,
             SessionTimeouts = _timeouts,
-            ZoneIds = [TestData.Zone.Value.ToString("D", CultureInfo.InvariantCulture)],
+            ZoneIds = withSecondZone
+                ?
+                [
+                    TestData.Zone.Value.ToString("D", CultureInfo.InvariantCulture),
+                    SecondZoneId.Value.ToString("D", CultureInfo.InvariantCulture),
+                ]
+                : [TestData.Zone.Value.ToString("D", CultureInfo.InvariantCulture)],
         };
 
         _drainer = new SessionDrainer(
@@ -302,6 +320,17 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                 descriptors,
                 content => World.FindZone(TestData.Zone) ?? ReplicationTestKit.NewZone(content, zoneId: TestData.Zone)),
         };
+
+        if (_initialSecondZone is not null)
+        {
+            definitions.Add(
+                ServerZoneDefinition.Create(
+                    SecondZoneId,
+                    7,
+                    descriptors,
+                    content => World.FindZone(SecondZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: SecondZoneId)));
+        }
+
         Layout = new TestServerZoneLayout(definitions, (definition, _) => definition);
 
         Host = new ServerTickHost(
@@ -332,6 +361,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Snapshots.MarkBaseline(TestData.Zone);
         }
 
+        if (_initialSecondZone is not null)
+        {
+            Snapshots.MarkBaseline(SecondZoneId);
+        }
+
         StartManager = startSessionManager;
     }
 
@@ -340,6 +374,13 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     public ContentSnapshot Content { get; }
 
     public ZoneState Zone => World.FindZone(TestData.Zone) ?? _initialZone;
+
+    public ZoneId SecondZoneId { get; }
+
+    public ZoneState? SecondZone =>
+        _initialSecondZone is null
+            ? null
+            : World.FindZone(SecondZoneId) ?? _initialSecondZone;
 
     public ContentReadinessState Readiness { get; }
 

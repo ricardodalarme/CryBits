@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
@@ -490,6 +491,34 @@ public sealed class ServerTickHost :
         _spawnScratch.Clear();
     }
 
+    /// <summary>Finds the authored warp from the entity's tile to the exact target the component names.</summary>
+    private static bool TryFindWarp(
+        ContentSnapshot content,
+        in Position from,
+        in ZoneTransfer transfer,
+        out Direction facing)
+    {
+        facing = from.Facing;
+
+        if (!content.Maps.TryGet(from.Map, out var sourceMap))
+        {
+            return false;
+        }
+
+        foreach (var warp in sourceMap.Definition.Warps)
+        {
+            if (warp.From == from.Tile
+                && warp.Target.Map == transfer.TargetMap
+                && warp.Target.Position == transfer.TargetPosition)
+            {
+                facing = warp.Target.Facing;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void Transfer(SessionId session, SpawnedCharacter spawned)
     {
         var source = _world.FindZone(spawned.Zone)!;
@@ -525,6 +554,19 @@ public sealed class ServerTickHost :
             return;
         }
 
+        var from = source.World.Read<Position>(spawned.Handle);
+        if (!TryFindWarp(content, from, transfer, out Direction facing))
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; no warp leads from map {SourceMap} tile {Tile} to that destination.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone,
+                from.Map,
+                from.Tile);
+            return;
+        }
+
         if (!FreeMovementKernel.Fits(
                 new MapWalls(new MapCatalogCollision(content.Maps), transfer.TargetMap),
                 transfer.TargetPosition.ToWorldCenter(),
@@ -538,45 +580,65 @@ public sealed class ServerTickHost :
             return;
         }
 
-        var from = source.World.Read<Position>(spawned.Handle);
-        var facing = from.Facing;
-        if (content.Maps.TryGet(from.Map, out var map))
-        {
-            foreach (var warp in map.Definition.Warps)
-            {
-                if (warp.From == from.Tile && warp.Target.Map == transfer.TargetMap)
-                {
-                    facing = warp.Target.Facing;
-                    break;
-                }
-            }
-        }
-
         var position = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
-        var handle = source.World.CopyTo(spawned.Handle, target.World);
-
-        using (var write = target.World.Write<Position>(handle))
+        EntityHandle handle;
+        try
         {
-            write.Value = position;
+            handle = source.World.CopyTo(spawned.Handle, target.World);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogWarning(
+                exception,
+                "Entity {EntityKey} could not be copied to zone {ZoneId}; the character stays in its source zone.",
+                spawned.Key,
+                transfer.TargetZone);
+            return;
         }
 
-        // These name entities and places of the zone that was left.
-        using (var write = target.World.Write<Movement>(handle))
+        var indexed = false;
+        try
         {
-            write.Value = new Movement(0, write.Value.Mode, 0, Moving: false);
+            using (var write = target.World.Write<Position>(handle))
+            {
+                write.Value = position;
+            }
+
+            // These name entities and places of the zone that was left.
+            using (var write = target.World.Write<Movement>(handle))
+            {
+                write.Value = new Movement(0, write.Value.Mode, 0, Moving: false);
+            }
+
+            using (var write = target.World.Write<Combat>(handle))
+            {
+                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks);
+            }
+
+            using (var write = target.World.Write<ShopSession>(handle))
+            {
+                write.Value = default;
+            }
+
+            target.Spatial.Add(handle, position, collidable: false);
+            indexed = true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            if (indexed)
+            {
+                target.Spatial.Remove(handle);
+            }
+
+            _ = target.World.Destroy(handle);
+            _logger.LogWarning(
+                exception,
+                "Entity {EntityKey} could not be prepared in zone {ZoneId}; the target copy was rolled back and the character stays in its source zone.",
+                spawned.Key,
+                transfer.TargetZone);
+            return;
         }
 
-        using (var write = target.World.Write<Combat>(handle))
-        {
-            write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks);
-        }
-
-        using (var write = target.World.Write<ShopSession>(handle))
-        {
-            write.Value = default;
-        }
-
-        target.Spatial.Add(handle, position, collidable: false);
         source.Spatial.Remove(spawned.Handle);
         _ = source.World.Destroy(spawned.Handle);
         _spawned[session] = new SpawnedCharacter(target.Id, spawned.Key, handle);
