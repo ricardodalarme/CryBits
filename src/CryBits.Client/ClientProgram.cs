@@ -1,3 +1,6 @@
+using CryBits.Client.Modules;
+using CryBits.Contracts.Modules;
+
 namespace CryBits.Client;
 
 /// <summary>Runs the game client; the client program only calls this.</summary>
@@ -12,6 +15,11 @@ public static class ClientProgram
         {
             LaunchOptions options = LaunchOptions.Parse(args);
             await using ClientGraph client = ClientGraph.Create(options);
+            foreach (var warning in client.Modules.Warnings)
+            {
+                Console.Error.WriteLine("Module warning: " + warning);
+            }
+
             using var game = new CryBitsGame(client, options);
             game.Run();
             if (game.ScriptFailure is { } failure)
@@ -22,7 +30,7 @@ public static class ClientProgram
 
             return 0;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or FormatException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or FormatException or ModuleException)
         {
             Console.Error.WriteLine(exception.Message);
             return 1;

@@ -40,6 +40,23 @@ if (migrate)
     return;
 }
 
+ServerGameState game;
+try
+{
+    game = app.Services.GetRequiredService<ServerGameState>();
+}
+catch (Exception error) when (error is not OutOfMemoryException)
+{
+    Console.Error.WriteLine("The game could not be loaded: " + error.Message);
+    Environment.ExitCode = 1;
+    return;
+}
+
+foreach (var warning in game.Warnings)
+{
+    Console.Error.WriteLine("Module warning: " + warning);
+}
+
 // A new SQLite file gets its schema. An existing database is never migrated by a running server: a stale
 // schema fails fast, and an operator applies migrations with `--migrate`.
 await PersistenceBootstrapper.CreateIfMissingAsync(startupOptions);

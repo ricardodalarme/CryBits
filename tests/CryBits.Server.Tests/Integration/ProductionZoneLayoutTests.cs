@@ -18,6 +18,8 @@ using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Modules;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Contracts.Components;
@@ -608,6 +610,52 @@ public sealed class ProductionZoneLayoutTests
     /// <summary>Creates the production layout over the shared test zone.</summary>
     private static ProductionServerZoneLayout NewLayout() =>
         new([TestData.Zone], new RecordingSnapshotSink());
+
+    private sealed class ZoneService(int value)
+    {
+        public int Value => value;
+    }
+
+    [System(Name = "test.services")]
+    private sealed class ServiceSystem(ZoneService service) : ISystem
+    {
+        public int Value => service.Value;
+
+        public void Execute(in SystemContext context)
+        {
+        }
+    }
+
+    private sealed class ServiceModule : IServerModule
+    {
+        public void Configure(ServerBuilder server) =>
+            server.AddSystem<ServiceSystem>(
+                services => new ServiceSystem((ZoneService)services.GetService(typeof(ZoneService))!));
+    }
+
+    private sealed class ServiceProvider(ZoneService service) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(ZoneService) ? service : null;
+    }
+
+    [Fact]
+    public void A_module_system_receives_the_zone_service_provider()
+    {
+        GameModel model = new GameBuilder().Add<RpgShared>().AddServer<ServiceModule>().Build();
+
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            modules: model.Server(),
+            services: new ServiceProvider(new ZoneService(4)));
+
+        ServerZoneDefinition definition = Assert.Single(layout.Zones);
+        SystemDescriptor descriptor = Assert.Single(
+            definition.ScheduledSystems,
+            candidate => candidate.SystemType == typeof(ServiceSystem));
+        Assert.Equal(4, Assert.IsType<ServiceSystem>(descriptor.Instance).Value);
+    }
 
     /// <summary>Returns the index of a system type in the plan's flat execution order.</summary>
     private static int IndexOf(ZoneTickPlan plan, Type systemType)

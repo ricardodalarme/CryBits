@@ -1,0 +1,29 @@
+{
+  "npcs": [
+    {
+      "id": "0198f2d4-6c1a-7b3e-9d20-0000000000a1",
+      "name": "npc.ore_node.name",
+      "description": "npc.ore_node.description",
+      "sprite": "8dbab19b-5a0d-507e-a3b6-ff012382e54b",
+      "behavior": "idle",
+      "stats": {
+        "strength": 0,
+        "endurance": 20,
+        "intelligence": 0,
+        "agility": 0,
+        "will": 20
+      },
+      "vitals": {
+        "hp": 1000,
+        "mp": 0,
+        "maxHp": 1000,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 1,
+      "experienceReward": 0,
+      "drops": [],
+      "respawnSeconds": 5
+    }
+  ]
+}

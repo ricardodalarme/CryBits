@@ -4,6 +4,14 @@ using CryBits.Contracts.Modules;
 
 namespace Mining.Shared;
 
+/// <summary>Content identities and shared constants the mining parts use.</summary>
+public static class MiningContent
+{
+    /// <summary>The starter game's NPC definition used for the visible ore node.</summary>
+    public static readonly ContentId<NpcDefinition> NodeDefinition =
+        new(new Guid("0198f2d4-6c1a-7b3e-9d20-0000000000a1"));
+}
+
 /// <summary>A character's mining skill, and the tick from which they may mine again.</summary>
 [Component("mygame.mining")]
 public readonly record struct MiningSkill(int Level, int Experience, long ReadyAt = 0);
@@ -30,11 +38,25 @@ public readonly record struct OreNode(ContentId<OreDefinition> Ore);
 [Command("mygame.mine")]
 public readonly partial record struct Mine(EntityHandle Node);
 
+/// <summary>The server reports that a player mined an ore node.</summary>
+[Event("mygame.mined")]
+public readonly partial record struct Mined(
+    int Level,
+    int Experience,
+    int ExperienceGained,
+    ContentId<OreDefinition> Ore)
+{
+    /// <inheritdoc />
+    public override string ToString() =>
+        $"Mined ore (+{ExperienceGained} experience, mining level {Level}).";
+}
+
 public sealed class MiningShared : IGameModule
 {
     public void Configure(GameBuilder game) => game
         .AddDefinition<OreDefinition>()
         .AddComponent<MiningSkill>()
         .AddComponent<OreNode>()
-        .AddCommand<Mine>();
+        .AddCommand<Mine>()
+        .AddEvent<Mined>();
 }

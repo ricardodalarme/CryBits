@@ -433,6 +433,13 @@
           "Mining.Shared": "[1.0.0, )"
         }
       },
+      "mining.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Simulation": "[1.0.0, )",
+          "Mining.Shared": "[1.0.0, )"
+        }
+      },
       "mining.shared": {
         "type": "Project",
         "dependencies": {

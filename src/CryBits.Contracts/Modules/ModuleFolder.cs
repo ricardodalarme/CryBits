@@ -22,17 +22,55 @@ public static class ModuleFolder
     /// </param>
     /// <returns>The loaded assemblies; empty when the game has no modules.</returns>
     /// <exception cref="ModuleException">A module file is not an assembly or could not be loaded.</exception>
-    public static IReadOnlyList<Assembly> Load(string gameFolder, params string[] skipReferences)
+    public static IReadOnlyList<Assembly> Load(string gameFolder, params string[] skipReferences) =>
+        Load(gameFolder, null, skipReferences);
+
+    /// <summary>
+    /// Loads the assemblies of a game's module folder, reporting each assembly skipped as another side's
+    /// part.
+    /// </summary>
+    /// <param name="gameFolder">The game folder.</param>
+    /// <param name="skipped">
+    /// Receives the file name of every assembly left out because it references one of
+    /// <paramref name="skipReferences"/>, or <see langword="null"/> to ignore them.
+    /// </param>
+    /// <param name="skipReferences">Engine assemblies this program does not have.</param>
+    /// <returns>The loaded assemblies; empty when the game has no modules.</returns>
+    /// <exception cref="ModuleException">
+    /// The modules path is not a readable folder, or a module file is not an assembly or could not be
+    /// loaded.
+    /// </exception>
+    public static IReadOnlyList<Assembly> Load(
+        string gameFolder,
+        Action<string>? skipped,
+        params string[] skipReferences)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
+        ArgumentNullException.ThrowIfNull(skipReferences);
         var folder = Path.GetFullPath(Path.Combine(gameFolder, Name));
-        if (!Directory.Exists(folder))
+        if (File.Exists(folder))
         {
-            return [];
+            throw new ModuleException($"The modules path '{folder}' is a file, not a folder.");
+        }
+
+        string[] files;
+        try
+        {
+            if (!Directory.Exists(folder))
+            {
+                return [];
+            }
+
+            files = Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal).ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new ModuleException(
+                $"The modules folder '{folder}' cannot be read: {exception.Message}", exception);
         }
 
         var loaded = new List<Assembly>();
-        foreach (var file in Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal))
+        foreach (var file in files)
         {
             var fileName = Path.GetFileName(file);
             AssemblyName name;
@@ -51,6 +89,7 @@ public static class ModuleFolder
 
             if (references.Any(r => skipReferences.Contains(r, StringComparer.Ordinal)))
             {
+                skipped?.Invoke(fileName);
                 continue;
             }
 

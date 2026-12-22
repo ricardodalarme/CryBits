@@ -6,6 +6,7 @@ using CryBits.Client.Content;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Commands;
+using CryBits.Client.Modules;
 using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -22,6 +23,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using WireCharacterSummary = CryBits.Networking.Messages.CharacterSummary;
 using ClientChatChannel = CryBits.Client.Events.ChatChannel;
 
@@ -58,7 +60,7 @@ public sealed class ClientProtocolException : Exception
 /// event stream stays single-threaded (ADR-044).
 /// </para>
 /// </remarks>
-public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDisposable
+public sealed partial class LiveClientSession : IClientSessionCommands, ICommandSink, IAsyncDisposable
 {
     private readonly IClientConnectionFactory _connections;
     private readonly IContentSnapshotLoader _content;
@@ -68,6 +70,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     private readonly ClientSession _session;
     private readonly ClientUiLocalPlayer _localPlayer;
     private readonly ClientCompositionOptions _options;
+    private readonly ClientModuleHost? _modules;
     private readonly Func<long> _clock;
     private readonly Queue<ClientInboundFrame> _inbound = new();
     private readonly List<CharacterSummary> _characters = [];
@@ -94,6 +97,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     /// <param name="clock">A monotonic millisecond clock, or <see langword="null"/> for the default.</param>
     /// <param name="cache">The in-memory content cache to stage and activate, or <see langword="null"/> for one.</param>
     /// <param name="activeContent">The active content catalog the UI reads, or <see langword="null"/> for one.</param>
+    /// <param name="modules">The game's loaded modules, or <see langword="null"/> when none were loaded.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public LiveClientSession(
         IClientConnectionFactory connections,
@@ -103,7 +107,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         ClientCompositionOptions options,
         Func<long>? clock = null,
         ContentCache? cache = null,
-        ActiveContent? activeContent = null)
+        ActiveContent? activeContent = null,
+        ClientModuleHost? modules = null)
     {
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -112,6 +117,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _cache = cache ?? new ContentCache();
         _activeContent = activeContent ?? new ActiveContent();
+        _modules = modules;
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         _clock = clock ?? (() => stopwatch.ElapsedMilliseconds);
@@ -141,6 +147,9 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
     /// <summary>The number of control events published.</summary>
     public long EventCount => _eventCount;
+
+    /// <summary>The number of module commands that could not be encoded or sent.</summary>
+    public long ModuleCommandFailures { get; private set; }
 
     /// <summary>The number of older snapshots replaced by a newer one before a pump.</summary>
     public long CoalescedSnapshots => _coalescedSnapshots;
@@ -180,12 +189,14 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         _handshake = new ClientHandshake(
             new ClientHandshakeOptions(
                 new ProtocolVersion(1, 0),
-                NetworkContract.Hash,
+                _modules is { } modules ? NetworkContract.HashFor(modules.Model) : NetworkContract.Hash,
                 _options.Connection.ClientVersion,
                 Guid.Empty,
                 Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                 RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                Contract: NetworkContract.DevelopmentSummary));
+                Contract: _modules is { } summary
+                    ? NetworkContract.SummaryFor(summary.Model)
+                    : NetworkContract.DevelopmentSummary));
 
         HandshakeStep begin = _handshake.Begin();
         EnsureAccepted(begin, "the handshake could not start");
@@ -604,6 +615,97 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             (actor, sequence) => new AllocateStatCommand(actor, sequence, attribute),
             "stat allocation",
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends one module command of the local player.</summary>
+    /// <typeparam name="T">The module command type.</typeparam>
+    /// <param name="command">The command value; entity handles name session aliases.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the command was framed and sent.</returns>
+    public async Task<ClientCommandResult> SendModuleCommandAsync<T>(
+        T command,
+        CancellationToken cancellationToken = default)
+        where T : struct
+    {
+        try
+        {
+            if (!_session.CanSendCommands || _connection is null)
+            {
+                return ClientCommandResult.Fail("The session is not live.");
+            }
+
+            if (_modules is null)
+            {
+                return ClientCommandResult.Fail("This game has no modules.");
+            }
+
+            if (_localPlayer.Key.IsEmpty
+                || !_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
+            {
+                return ClientCommandResult.Fail("The session has no placed local player yet.");
+            }
+
+            if (!_modules.Commands.TryEncode(typeof(T), command, out ushort contract, out byte[] payload))
+            {
+                return ClientCommandResult.Fail("The module command could not be encoded.");
+            }
+
+            uint sequence = _commandSequences.Next(MessageChannel.Commands);
+            var message = new ModuleCommand(local.WireId.Value, sequence, contract, payload);
+            var body = new ArrayBufferWriter<byte>(64);
+            if (!MessageRegistry.TryWrite(MessageIds.ModuleCommand, message, body))
+            {
+                return ClientCommandResult.Fail("The module command could not be written.");
+            }
+
+            if (body.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Commands))
+            {
+                return ClientCommandResult.Fail("The module command is too large to send.");
+            }
+
+            var framed = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + body.WrittenCount);
+            FrameCodec.Write(
+                framed,
+                FrameCodec.CreateHeader(
+                    MessageIds.ModuleCommand,
+                    FrameFlags.None,
+                    MessageChannel.Commands,
+                    sequence,
+                    body.WrittenSpan),
+                body.WrittenSpan);
+
+            await _connection.SendFramedAsync(ChannelKind.Commands, framed.WrittenMemory, cancellationToken)
+                .ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
+        {
+            return ClientCommandResult.Fail("The module command could not be sent: " + exception.Message);
+        }
+    }
+
+    /// <inheritdoc />
+    void ICommandSink.Send<T>(in T command) => _ = SendModuleCommandObservedAsync(command);
+
+    private async Task SendModuleCommandObservedAsync<T>(T command)
+        where T : struct
+    {
+        ClientCommandResult result;
+        try
+        {
+            result = await SendModuleCommandAsync(command).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            result = ClientCommandResult.Fail(exception.Message);
+        }
+
+        if (!result.Succeeded)
+        {
+            ModuleCommandFailures++;
+            System.Diagnostics.Debug.WriteLine(
+                "A module command failed: " + (result.Error ?? "unknown error"));
+        }
     }
 
     /// <summary>Frames one command of the local player and sends it on the command channel.</summary>
@@ -1191,11 +1293,49 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
                 break;
 
+            case MessageIds.ModuleEvent:
+                if (_modules is not null && TryRead<ModuleEvent>(frame, out ModuleEvent module))
+                {
+                    if (module.Audience is not (ModuleEventAudience.Zone or ModuleEventAudience.Player))
+                    {
+                        _decodeFailures++;
+                        break;
+                    }
+
+                    if (_modules.Events.TryDecode(module.Contract, module.Payload.Span, null, out object? decoded)
+                        && decoded is not null)
+                    {
+                        var sink = new ModuleEventSink(
+                            this,
+                            module.Tick,
+                            module.Audience == ModuleEventAudience.Player ? KeyFor(module.Target) : EntityKey.Empty);
+                        if (!_modules.TryHandleEvent(decoded, sink))
+                        {
+                            sink.Log(decoded.ToString() ?? "Module event");
+                        }
+
+                        _eventCount++;
+                    }
+                    else
+                    {
+                        _decodeFailures++;
+                    }
+                }
+
+                break;
+
             default:
                 // Facts the UI does not model yet (item used/equipped/dropped, respawn) are ignored rather than failing the frame. The four social channels the shell
                 // renders (damage, level-up, party, trade, shop) are mapped above.
                 break;
         }
+    }
+
+    private sealed class ModuleEventSink(LiveClientSession session, ulong tick, EntityKey subject) : IClientEventSink
+    {
+        public void Log(string message) =>
+            session._runtime.Publish(
+                ClientEvent.Chat(tick, subject, ClientChatChannel.System, message));
     }
 
     private EntityKey KeyFor(uint wireAlias) =>

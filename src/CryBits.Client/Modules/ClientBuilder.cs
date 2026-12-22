@@ -1,6 +1,8 @@
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Client.Input;
+using CryBits.Content.Definitions;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Modules;
 
@@ -27,9 +29,25 @@ public interface ICommandSink
         where T : struct;
 }
 
+/// <summary>What a client module's event handler can do for the player.</summary>
+public interface IClientEventSink
+{
+    /// <summary>Shows one line to the player.</summary>
+    /// <param name="message">The text to show.</param>
+    void Log(string message);
+}
+
 /// <summary>What a binding can see when its key is pressed.</summary>
 /// <param name="Target">The entity the player is aiming at, or <see cref="EntityHandle.None"/>.</param>
-public readonly record struct InputContext(EntityHandle Target);
+/// <param name="TargetKind">What kind of entity <paramref name="Target"/> is, when one was found.</param>
+/// <param name="TargetNpc">
+/// The definition of the aimed non-player character, when the target is one. A module uses it to decide
+/// whether its key applies to this target or should let the built-in action handle it.
+/// </param>
+public readonly record struct InputContext(
+    EntityHandle Target,
+    EntityKind? TargetKind = null,
+    ContentId<NpcDefinition>? TargetNpc = null);
 
 /// <summary>A value the interface shows by name, such as <c>mining.level</c>.</summary>
 public abstract class NamedValue
@@ -98,18 +116,41 @@ public abstract class CommandBinding
     /// <summary>The command it sends.</summary>
     public abstract Type CommandType { get; }
 
+    /// <summary>Whether this binding applies to the current target, so a built-in key can still run.</summary>
+    /// <param name="input">What the binding can see.</param>
+    /// <returns><see langword="true"/> when the key should run this binding.</returns>
+    public virtual bool CanRun(in InputContext input) => true;
+
     /// <summary>Makes the command and sends it.</summary>
     public abstract void Run(in InputContext input, ICommandSink sink);
+
+    /// <summary>Runs the binding only when it applies to the target.</summary>
+    /// <param name="input">What the binding can see.</param>
+    /// <param name="sink">Where the command is sent.</param>
+    /// <returns><see langword="true"/> when the binding ran and consumed the key.</returns>
+    public bool TryRun(in InputContext input, ICommandSink sink)
+    {
+        if (!CanRun(in input))
+        {
+            return false;
+        }
+
+        Run(in input, sink);
+        return true;
+    }
 }
 
 internal sealed class CommandBinding<TCommand>(
     string name,
     string module,
     InputControl key,
-    Func<InputContext, TCommand> create) : CommandBinding(name, module, key)
+    Func<InputContext, TCommand> create,
+    Func<InputContext, bool>? when) : CommandBinding(name, module, key)
     where TCommand : struct
 {
     public override Type CommandType => typeof(TCommand);
+
+    public override bool CanRun(in InputContext input) => when is null || when(input);
 
     public override void Run(in InputContext input, ICommandSink sink)
     {
@@ -118,11 +159,49 @@ internal sealed class CommandBinding<TCommand>(
     }
 }
 
+/// <summary>A client module's reaction to one server event.</summary>
+public abstract class ModuleEventHandler
+{
+    private protected ModuleEventHandler(string module) => Module = module;
+
+    /// <summary>The module that added the handler.</summary>
+    public string Module { get; }
+
+    /// <summary>The event type the handler reacts to.</summary>
+    public abstract Type EventType { get; }
+
+    /// <summary>Runs the handler when the value has the handler's event type.</summary>
+    /// <param name="value">The decoded module event.</param>
+    /// <param name="sink">What the handler can do for the player.</param>
+    /// <returns><see langword="true"/> when the handler ran.</returns>
+    public abstract bool TryHandle(object value, IClientEventSink sink);
+}
+
+internal sealed class ModuleEventHandler<TEvent>(
+    string module,
+    Action<TEvent, IClientEventSink> handle) : ModuleEventHandler(module)
+    where TEvent : struct
+{
+    public override Type EventType => typeof(TEvent);
+
+    public override bool TryHandle(object value, IClientEventSink sink)
+    {
+        if (value is not TEvent typed)
+        {
+            return false;
+        }
+
+        handle(typed, sink);
+        return true;
+    }
+}
+
 /// <summary>Collects the values and bindings of a game.</summary>
 public sealed class ClientBuilder : GamePartBuilder
 {
     private readonly Dictionary<string, NamedValue> _values = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CommandBinding> _bindings = new(StringComparer.Ordinal);
+    private readonly List<ModuleEventHandler> _eventHandlers = [];
 
     private string Module => Game.CurrentModule?.Name ?? "(program)";
 
@@ -140,15 +219,37 @@ public sealed class ClientBuilder : GamePartBuilder
     }
 
     /// <summary>Adds an action that sends a command when its key is pressed.</summary>
-    public ClientBuilder BindCommand<TCommand>(string action, InputControl key, Func<InputContext, TCommand> create)
+    /// <param name="action">The action name.</param>
+    /// <param name="key">The default key.</param>
+    /// <param name="create">Makes the command from the input context.</param>
+    /// <param name="when">
+    /// Optional target filter. When it returns <see langword="false"/> the key is left for the built-in
+    /// action or another binding instead of sending a command that would be refused.
+    /// </param>
+    public ClientBuilder BindCommand<TCommand>(
+        string action,
+        InputControl key,
+        Func<InputContext, TCommand> create,
+        Func<InputContext, bool>? when = null)
         where TCommand : struct
     {
         ModuleNames.Check("action", action, Game.CurrentModule);
-        if (!_bindings.TryAdd(action, new CommandBinding<TCommand>(action, Module, key, create)))
+        if (!_bindings.TryAdd(action, new CommandBinding<TCommand>(action, Module, key, create, when)))
         {
             throw new ModuleException($"{Module}: action '{action}' is already added by {_bindings[action].Module}.");
         }
 
+        return this;
+    }
+
+    /// <summary>Adds a reaction to a server event the module's shared part declares.</summary>
+    /// <typeparam name="TEvent">The event type the module registered with <c>AddEvent</c>.</typeparam>
+    /// <param name="handle">What the client does when the event arrives.</param>
+    public ClientBuilder HandleEvent<TEvent>(Action<TEvent, IClientEventSink> handle)
+        where TEvent : struct
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+        _eventHandlers.Add(new ModuleEventHandler<TEvent>(Module, handle));
         return this;
     }
 
@@ -158,7 +259,8 @@ public sealed class ClientBuilder : GamePartBuilder
         ArgumentNullException.ThrowIfNull(model);
         var client = new ClientModel(
             [.. _values.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
-            [.. _bindings.Values.OrderBy(b => b.Name, StringComparer.Ordinal)]);
+            [.. _bindings.Values.OrderBy(b => b.Name, StringComparer.Ordinal)],
+            [.. _eventHandlers]);
 
         foreach (var value in client.Values)
         {
@@ -175,6 +277,15 @@ public sealed class ClientBuilder : GamePartBuilder
             {
                 throw new ModuleException(
                     $"{binding.Module}: '{binding.Name}' uses {binding.CommandType.Name}, which no module registers with AddCommand.");
+            }
+        }
+
+        foreach (var handler in client.EventHandlers)
+        {
+            if (!model.Events.Contains(handler.EventType))
+            {
+                throw new ModuleException(
+                    $"{handler.Module}: an event handler uses {handler.EventType.Name}, which no module registers with AddEvent.");
             }
         }
 

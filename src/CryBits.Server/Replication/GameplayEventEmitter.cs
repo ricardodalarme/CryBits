@@ -2,6 +2,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
+using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
@@ -89,6 +90,39 @@ public sealed class GameplayEventEmitter
         _observer = observer ?? throw new ArgumentNullException(nameof(observer));
         _sender = sender ?? GameplayEventSender.Instance;
         _characterKey = characterKey;
+    }
+
+    /// <summary>Emits one module event envelope for this observer.</summary>
+    /// <param name="message">The module event payload.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public async ValueTask<bool> EmitModuleAsync(ModuleEvent message, CancellationToken cancellationToken = default)
+    {
+        var payload = new System.Buffers.ArrayBufferWriter<byte>(64);
+        try
+        {
+            if (!MessageRegistry.TryWrite(MessageIds.ModuleEvent, message, payload)
+                || payload.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Control))
+            {
+                SkippedEventCount++;
+                return false;
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+        {
+            SkippedEventCount++;
+            return false;
+        }
+
+        await _frames.SendAsync(
+                MessageIds.ModuleEvent,
+                MessageChannel.Control,
+                payload.WrittenMemory,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        EmittedEventCount++;
+        return true;
     }
 
     /// <summary>The number of events skipped because the observer cannot resolve their subject.</summary>

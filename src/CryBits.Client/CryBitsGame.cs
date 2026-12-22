@@ -2,10 +2,12 @@ using System.Globalization;
 using CryBits.Client.Commands;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Modules;
 using CryBits.Client.Script;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Contracts.Movement.Free;
@@ -311,11 +313,6 @@ internal sealed partial class CryBitsGame : Game
             _screens.Send(() => _graph.Session.PickUpAsync(loot.Key));
         }
 
-        if (!modal && Pressed(Keys.E))
-        {
-            Talk();
-        }
-
         if (!modal)
         {
             int hotbarKey = PressedHotbarSlot(keyboard);
@@ -332,6 +329,12 @@ internal sealed partial class CryBitsGame : Game
             if (_previousPad.Triggers.Left <= 0.5f && pad.Triggers.Left > 0.5f)
             {
                 _screens.UseHotbar(_screens.SelectedHotbar);
+            }
+
+            bool interactConsumed = RunModuleBindings(keyboard);
+            if (Pressed(Keys.E) && !interactConsumed)
+            {
+                Talk();
             }
         }
 
@@ -534,6 +537,67 @@ internal sealed partial class CryBitsGame : Game
         {
             _screens.Send(() => _graph.Session.InteractAsync(npc.Key));
         }
+    }
+
+    private bool RunModuleBindings(KeyboardState keyboard)
+    {
+        var bindings = _graph.Modules.Client.Bindings;
+        if (bindings.Length == 0)
+        {
+            return false;
+        }
+
+        ReplicaEntity? target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
+        var context = new InputContext(
+            target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None,
+            target?.Kind,
+            target?.Npc);
+        var consumedInteract = false;
+
+        foreach (var binding in bindings)
+        {
+            if (TryKey(binding.Key, out Keys key)
+                && keyboard.IsKeyDown(key)
+                && _previous.IsKeyUp(key)
+                && binding.TryRun(in context, _graph.Session))
+            {
+                consumedInteract |= key == Keys.E;
+            }
+        }
+
+        return consumedInteract;
+    }
+
+    private static bool TryKey(InputControl control, out Keys key)
+    {
+        if (control is >= InputControl.A and <= InputControl.Z)
+        {
+            key = (Keys)((int)'A' + ((int)control - (int)InputControl.A));
+            return true;
+        }
+
+        if (control is >= InputControl.Digit0 and <= InputControl.Digit9)
+        {
+            key = (Keys)((int)'0' + ((int)control - (int)InputControl.Digit0));
+            return true;
+        }
+
+        key = control switch
+        {
+            InputControl.Space => Keys.Space,
+            InputControl.Enter => Keys.Enter,
+            InputControl.Escape => Keys.Escape,
+            InputControl.Tab => Keys.Tab,
+            InputControl.Shift => Keys.LeftShift,
+            InputControl.Control => Keys.LeftControl,
+            InputControl.Alt => Keys.LeftAlt,
+            InputControl.ArrowUp => Keys.Up,
+            InputControl.ArrowDown => Keys.Down,
+            InputControl.ArrowLeft => Keys.Left,
+            InputControl.ArrowRight => Keys.Right,
+            _ => Keys.None,
+        };
+        return key != Keys.None;
     }
 
     private ReplicaEntity? Nearest(params EntityKind[] kinds)

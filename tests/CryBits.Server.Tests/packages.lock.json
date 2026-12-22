@@ -401,6 +401,26 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
+      "mining.client": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Client": "[1.0.0, )",
+          "Mining.Shared": "[1.0.0, )"
+        }
+      },
+      "mining.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Simulation": "[1.0.0, )",
+          "Mining.Shared": "[1.0.0, )"
+        }
+      },
+      "mining.shared": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )"
+        }
+      },
       "Gum.MonoGame": {
         "type": "CentralTransitive",
         "requested": "[2026.12.2.1, )",

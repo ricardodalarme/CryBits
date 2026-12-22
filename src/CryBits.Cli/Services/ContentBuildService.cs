@@ -1,6 +1,7 @@
 using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -70,12 +71,18 @@ public sealed class ContentBuildService
     /// <param name="assetRoot">The asset root.</param>
     /// <param name="outputPath">The bundle output path.</param>
     /// <param name="revision">The revision the bundle declares, or empty to allocate one.</param>
+    /// <param name="modulesDirectory">
+    /// A folder of module assemblies to copy into the game folder's <c>modules</c> folder, or
+    /// <see langword="null"/> to copy none. A <c>definitions</c> folder inside it is copied into the game
+    /// folder's <c>definitions</c> folder.
+    /// </param>
     /// <returns>The outcome.</returns>
     public ContentBuildOutcome Build(
         string authoringRoot,
         string assetRoot,
         string outputPath,
-        ContentRevision revision)
+        ContentRevision revision,
+        string? modulesDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
@@ -86,6 +93,21 @@ public sealed class ContentBuildService
         }
 
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
+        if (modulesDirectory is not null && !Directory.Exists(modulesDirectory))
+        {
+            return new ContentBuildOutcome(
+                false,
+                1,
+                effective,
+                ContentHash.Empty,
+                null,
+                [new Diagnostic(
+                    "cli.modules.missing",
+                    DiagnosticSeverity.Error,
+                    $"The modules folder '{modulesDirectory}' does not exist.",
+                    "modules")]);
+        }
+
         var result = ContentCompiler.Compile(
             new ContentCompileRequest(
                 authoringRoot,
@@ -95,6 +117,20 @@ public sealed class ContentBuildService
                 Strict: true,
                 OutputPath: outputPath));
 
+        if (result.Success && modulesDirectory is not null)
+        {
+            if (CopyModules(modulesDirectory, Path.GetDirectoryName(Path.GetFullPath(outputPath))!) is { } failure)
+            {
+                return new ContentBuildOutcome(
+                    false,
+                    1,
+                    effective,
+                    result.BundleHash,
+                    result.BundlePath,
+                    [.. result.Diagnostics, failure]);
+            }
+        }
+
         return new ContentBuildOutcome(
             result.Success,
             result.Success ? 0 : 1,
@@ -102,6 +138,87 @@ public sealed class ContentBuildService
             result.BundleHash,
             result.BundlePath,
             result.Diagnostics);
+    }
+
+    /// <summary>Replaces a game folder's module outputs from a module source folder.</summary>
+    /// <param name="modulesDirectory">The folder holding the module DLLs and optional <c>definitions</c>.</param>
+    /// <param name="outputDirectory">The game folder that receives <c>modules</c> and <c>definitions</c>.</param>
+    /// <returns>A diagnostic when the copy failed, or <see langword="null"/> on success.</returns>
+    private static Diagnostic? CopyModules(string modulesDirectory, string outputDirectory)
+    {
+        var staging = Path.Combine(outputDirectory, ".modules-staging");
+        try
+        {
+            if (Directory.Exists(staging))
+            {
+                Directory.Delete(staging, recursive: true);
+            }
+
+            var stagedModules = Directory.CreateDirectory(Path.Combine(staging, ModuleFolder.Name)).FullName;
+            foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll").Order(StringComparer.Ordinal))
+            {
+                File.Copy(file, Path.Combine(stagedModules, Path.GetFileName(file)), overwrite: true);
+            }
+
+            var stagedDefinitions = Path.Combine(staging, "definitions");
+            var sourceDefinitions = Path.Combine(modulesDirectory, "definitions");
+            if (Directory.Exists(sourceDefinitions))
+            {
+                foreach (var file in Directory.GetFiles(sourceDefinitions, "*.json", SearchOption.AllDirectories)
+                    .Order(StringComparer.Ordinal))
+                {
+                    var target = Path.Combine(
+                        stagedDefinitions,
+                        Path.GetRelativePath(sourceDefinitions, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target, overwrite: true);
+                }
+            }
+
+            ReplaceDirectory(stagedModules, Path.Combine(outputDirectory, ModuleFolder.Name));
+            ReplaceDirectory(stagedDefinitions, Path.Combine(outputDirectory, "definitions"));
+            return null;
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or ArgumentException)
+        {
+            return new Diagnostic(
+                "cli.modules.copy_failed",
+                DiagnosticSeverity.Error,
+                $"The modules folder '{modulesDirectory}' could not be copied: {exception.Message}",
+                "modules");
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(staging))
+                {
+                    Directory.Delete(staging, recursive: true);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The staging folder is disposable; a failed cleanup must not hide the real outcome.
+            }
+        }
+    }
+
+    private static void ReplaceDirectory(string staged, string target)
+    {
+        if (Directory.Exists(target))
+        {
+            Directory.Delete(target, recursive: true);
+        }
+        else if (File.Exists(target))
+        {
+            File.Delete(target);
+        }
+
+        if (Directory.Exists(staged))
+        {
+            Directory.Move(staged, target);
+        }
     }
 
     /// <summary>Returns the default asset root for an authoring root.</summary>

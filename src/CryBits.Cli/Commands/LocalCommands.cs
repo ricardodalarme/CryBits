@@ -61,7 +61,8 @@ public sealed class BuildCommand : AsyncCommand<BuildSettings>
             settings.Path,
             assetRoot,
             settings.Output,
-            CommandRevisions.Parse(settings.Revision));
+            CommandRevisions.Parse(settings.Revision),
+            settings.Modules);
         _console.WriteLine(CliOutput.Format(outcome, settings.Json));
         return Task.FromResult(outcome.ExitCode);
     }

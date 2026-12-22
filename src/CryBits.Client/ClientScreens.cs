@@ -218,6 +218,9 @@ public sealed partial class ClientScreens
         var self = _player.Key;
         switch (raised.Kind)
         {
+            case ClientEventKind.Chat when raised.Channel == ChatChannel.System:
+                Log(raised.Message ?? string.Empty);
+                break;
             case ClientEventKind.Chat:
                 Log(raised.Subject == self
                     ? $"You: {raised.Message}"

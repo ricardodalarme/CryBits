@@ -73,6 +73,8 @@ public static class MessageRegistry
         Define<DeleteCharacter>(MessageIds.DeleteCharacter, MessageChannel.Control),
         Define<CharacterList>(MessageIds.CharacterList, MessageChannel.Control),
         Define<SnapshotAck>(MessageIds.SnapshotAck, MessageChannel.Control),
+        Define<ModuleCommand>(MessageIds.ModuleCommand, MessageChannel.Commands),
+        Define<ModuleEvent>(MessageIds.ModuleEvent, MessageChannel.Control),
     }.ToFrozenDictionary(entry => entry.Id);
 
     private delegate bool Writer(object message, IBufferWriter<byte> output);

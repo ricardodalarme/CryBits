@@ -4,8 +4,9 @@ A module is one feature: its data, its rules and its screens. Combat, items, spe
 and quests are modules. So is anything a game adds. Both use the same API.
 
 > The API is approved. The `Modules` folders of `CryBits.Contracts`, `CryBits.Simulation` and
-> `CryBits.Client` hold it, and `samples/MiningModule` uses it. **The server, client and editor programs do not load
-> modules yet**, so a module runs in tests only. [Still open](#still-open) lists what else is missing.
+> `CryBits.Client` hold it, and `samples/MiningModule` uses it. The server and client programs load
+> a game folder's `modules` folder at startup and run its module systems and handlers; the editor
+> has no module forms yet. [Still open](#still-open) lists what else is missing.
 
 ## Parts of a feature
 
@@ -67,7 +68,13 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
         var ores = context.Content.Definitions.Get<OreDefinition>();
         foreach (ref readonly var sent in context.Commands!.Get<PlayerCommand<Mine>>())
         {
-            // sent.Actor is the player; sent.Command.Node still has to be checked.
+            // sent.Actor is the player and sent.Sequence is the client sequence; sent.Command.Node
+            // still has to be checked. A refusal is a rejection fact, never a silent skip.
+            if (!context.World.Entities.IsAlive(sent.Actor))
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
+                continue;
+            }
         }
     }
 }
@@ -85,7 +92,12 @@ public sealed class MiningClient : IClientModule
 {
     public void Configure(ClientBuilder client) => client
         .AddValue("mining.level", (MiningSkill skill) => skill.Level)
-        .BindCommand("mygame.mine", InputControl.E, input => new Mine(input.Target));
+        .BindCommand(
+            "mygame.mine",
+            InputControl.E,
+            input => new Mine(input.Target),
+            when: input => input.TargetNpc == MiningContent.NodeDefinition)
+        .HandleEvent<Mined>((mined, events) => events.Log(mined.ToString()));
 }
 ```
 
@@ -110,11 +122,14 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 |---|---|
 | `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddServer`, `AddClient`, `Build` |
 | `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services |
-| `ClientBuilder` | `AddValue(name, Func<TComponent, TValue>)`, `BindCommand(action, InputControl, Func<InputContext, TCommand>)` |
+| `ClientBuilder` | `AddValue(name, Func<TComponent, TValue>)`, `BindCommand(action, InputControl, Func<InputContext, TCommand>, when)`, `HandleEvent<TEvent>(Action<TEvent, IClientEventSink>)` |
 | `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
 
-The interface and input layers only have names, so `ClientModel.Values` and `Bindings` can be
-listed. A value reads from an `IComponentSource`, and a binding sends to an `ICommandSink`.
+The interface and input layers only have names, so `ClientModel.Values`, `Bindings` and
+`EventHandlers` can be listed. A value reads from an `IComponentSource`, a binding sends to an
+`ICommandSink`, and an event handler logs through an `IClientEventSink`. The optional `when`
+filter on a binding lets a module key (such as mining's `E` on an ore node) claim the key only for
+its own target, so the built-in interaction still runs for other targets.
 
 ## Contracts on the wire
 
@@ -133,8 +148,21 @@ declares them references the generator:
 | `ImmutableArray<T>` (1024 entries), inline arrays | `List<T>`, arrays, dictionaries |
 
 A member that cannot travel is a build error on its line. Reading never throws: cut off, extra or
-impossible bytes make `WireContract.TryRead` return false. The network does not carry module
-contracts yet.
+impossible bytes make `WireContract.TryRead` return false.
+
+Module commands and events travel in the shared `ModuleCommand` and `ModuleEvent` envelopes, keyed
+by the command or event number of the game's `GameModel`. The handshake compares the engine
+contract plus the game's module lines (`NetworkContract.HashFor(model)`), so two peers with
+different modules refuse each other with `SchemaMismatch`; a game with no modules still matches the
+engine hash. Commands carry the server-resolved actor and the frame sequence, and an unresolved
+target alias is rejected as `UnknownTarget`, exactly like an engine command. A module event carries
+an audience (`ModuleEventAudience.Zone` or `ModuleEventAudience.Player`), a tick and the encoded
+event; the server skips an event whose entity handle is not visible to that observer and the
+emitter refuses an envelope over the control-channel limit. The client runs the registered
+`HandleEvent` handlers and falls back to a system chat line when none is registered.
+
+Module components are still not replicated or saved (E03-06). A module event that names an entity
+the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
 
 ## Order between modules
 
@@ -170,9 +198,9 @@ points at nothing, also inside nested records, lists and dictionaries, naming ev
 |---|---|---|
 | Definition | JSON loading, validation, references | Bundle, editor form |
 | Component | Storage, number, dirty tracking, state hash | Snapshots, saving |
-| Command | Number, serializer, unknown ones reported | Rate limit, ownership check, routing |
-| Event | Number, serializer | Phase visibility, delivery to the right clients |
-| System | Order, checked writes | Timing metrics |
+| Command | Number, serializer, decoder, ownership check, sequence, target aliases | Rate limit, dead check declaration |
+| Event | Number, serializer, audience, observer alias filtering, client handler | Phase visibility |
+| System | Order, checked writes, zone service factory | Timing metrics |
 | Condition or effect | Nothing | Serialization, editor picker, handler lookup |
 
 ## Startup
@@ -191,7 +219,16 @@ sequenceDiagram
 
 `GameModel` never changes after startup. Two games can run in one process, which
 tests need, so nothing is registered in static state. The order of systems that need zone
-services is checked when the first zone is built.
+services is checked when the first zone is built, with the server's service provider.
+
+At startup the server loads `modules/*.dll` and skips assemblies that reference the client or
+rendering packages; the client loads the same folder and skips assemblies that reference the
+simulation, server or persistence packages. Skipped assemblies and model warnings are printed to
+stderr. A missing `modules` folder is allowed and runs the engine alone; a `modules` path that is a
+file, cannot be read, or contains a bad assembly stops startup with a `ModuleException` naming the
+path or file. `crybits build --modules <folder>` stages the DLLs and only the `*.json` definition
+files, then replaces the game folder's `modules` and `definitions` outputs so a rebuild leaves no
+stale files.
 
 ## Rules
 
@@ -210,17 +247,18 @@ services is checked when the first zone is built.
 
 ## Still open
 
-- **The programs.** Server composition still lists its systems and components by hand. It has to
-  build the game model, call `RegisterComponents` and add `CreateDescriptors`, and register the
-  engine's systems with names and stages. The client has to use `ClientModel`.
 - **Built-in features.** `RpgShared` registers the engine's components only. No built-in system,
-  command or event is a module yet, so there are no `rpg.` names to order against.
-- **Commands and events over the network** (E03-04). Module ones have numbers and serializers,
-  and nothing carries them. The handshake compares the engine's messages and components, not a
-  game's `ContractHash`.
-- **Saving and replication** of module components (E03-06).
-- **Definitions in the bundle** (E03-05). The compiler and `--game` output skip the module
-  folders, and the editor has no forms for them.
+  command or event is a module yet, so there are no `rpg.` names to order against; the server still
+  schedules its built-in systems by hand alongside the module descriptors.
+- **Commands and events over the network** (E03-04). A module command or event crosses the wire
+  and the sample round-trips, but per-command rate limits and a declared works-while-dead flag are
+  not part of the API yet. The handshake now compares the game's module contract; module event
+  visibility is limited to one player or the whole zone.
+- **Saving and replication** of module components (E03-06). `MiningSkill` and `OreNode` are not
+  persisted or replicated; the ore node is visible because the sample gives it the ordinary NPC
+  content definition.
+- **Definitions in the bundle** (E03-05). The compiler and `--game` output skip module definitions;
+  `--modules` copies them beside the bundle instead. The editor has no forms for them.
 - **Access.** Writes and destroys are checked. Reads, creating an empty entity and buffered
   structural commands are not.
 

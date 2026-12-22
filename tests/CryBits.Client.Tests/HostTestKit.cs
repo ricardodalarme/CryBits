@@ -1,6 +1,7 @@
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Modules;
 using CryBits.Client.Session;
 using CryBits.Client.Replication;
 using CryBits.Content.Assets;
@@ -25,7 +26,9 @@ internal static class HostTestKit
         Connection = new ClientConnectionOptions { ZoneId = Zone },
     };
 
-    internal static LiveClientSession Session(ClientCompositionOptions options)
+    internal static LiveClientSession Session(
+        ClientCompositionOptions options,
+        ClientModuleHost? modules = null)
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
         return new LiveClientSession(
@@ -33,7 +36,8 @@ internal static class HostTestKit
             new EmptyContentLoader(),
             runtime,
             new ClientUiLocalPlayer(),
-            options);
+            options,
+            modules: modules);
     }
 
     internal static LiveClientSession Session(
@@ -41,7 +45,8 @@ internal static class HostTestKit
         IClientConnectionFactory factory,
         IContentSnapshotLoader? loader = null,
         ContentCache? cache = null,
-        ActiveContent? activeContent = null)
+        ActiveContent? activeContent = null,
+        ClientModuleHost? modules = null)
     {
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty));
         return new LiveClientSession(
@@ -51,7 +56,8 @@ internal static class HostTestKit
             new ClientUiLocalPlayer(),
             options,
             cache: cache,
-            activeContent: activeContent);
+            activeContent: activeContent,
+            modules: modules);
     }
 
     internal sealed class ThrowingConnectionFactory : IClientConnectionFactory
