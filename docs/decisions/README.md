@@ -35,6 +35,7 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 | 082 | [Accounts and characters are created on the server](0082-accounts-and-characters-are-created-on-the-server.md) | accepted |
 | 083 | [Live games can be updated](0083-live-games-can-be-updated.md) | accepted |
 | 084 | [AI agents use CryBits through one MCP server](0084-ai-agents-use-crybits-through-one-mcp-server.md) | accepted |
+| 085 | [The editor uses Nox, movable panels and a property grid](0085-the-editor-uses-nox.md) | accepted |
 
 ## Earlier decisions
 

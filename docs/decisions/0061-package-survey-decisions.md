@@ -19,7 +19,7 @@
   MemoryPack, Iguina/SFML, BCrypt, ZLogger) are frozen with the legacy tree per
   AGENTS.md; do not churn them. If the legacy CLI is ever touched,
   `System.CommandLine` 3.0.1 is the replacement candidate.
-- **Property grids:** the target editors use hand-authored typed forms and
+- **Property grids** (replaced by [ADR-085](0085-the-editor-uses-nox.md)): the target editors use hand-authored typed forms and
   compiled bindings; no reflection property-grid package is referenced. If one
   is ever needed, choose a single provider (`bodong.Avalonia.PropertyGrid` is
   the active established option; Nox is first-party) rather than referencing

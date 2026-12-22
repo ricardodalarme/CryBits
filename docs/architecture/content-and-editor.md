@@ -60,6 +60,10 @@ flowchart TB
 - **Definition forms are generated** from the definition type: number boxes, reference
   pickers, lists, effect pickers. A module gets an editor for free and can replace the
   form when it wants something better.
+- **Properties** shows a property grid for the map or for what is selected: name, music, light,
+  weather, fog, spawns and warps. Every change can be undone
+  ([ADR-085](../decisions/0085-the-editor-uses-nox.md)).
+- **Panels** can be moved, floated and closed. The editor remembers the layout.
 - **Maps** are painted with tiles, autotiles, areas, spawns, warps and events.
 - **Tiles** have a collision shape: whole, part or one side. Objects can be placed anywhere,
   with snapping to the grid.
