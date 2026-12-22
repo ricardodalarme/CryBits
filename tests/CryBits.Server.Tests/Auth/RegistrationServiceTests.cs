@@ -187,6 +187,45 @@ public sealed class RegistrationServiceTests
     }
 
     [Fact]
+    public async Task Refused_and_limited_attempts_do_not_hash()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var hasher = new CountingPasswordHasher();
+        var accounts = new FakeAccountRepository();
+        var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository());
+        var invite = new RegistrationService(store, hasher, RegistrationMode.InviteOnly, ["one", "two"]);
+
+        Assert.Equal(
+            AccountError.InviteCodeInvalid,
+            (await invite.RegisterAsync("hero", "password-1", inviteCode: "wrong", cancellationToken: ct)).Error);
+        Assert.Equal(
+            AccountError.NameReserved,
+            (await invite.RegisterAsync("admin", "password-1", inviteCode: "one", cancellationToken: ct)).Error);
+        Assert.Equal(0, hasher.HashCount);
+
+        Assert.Equal(
+            AccountError.None,
+            (await invite.RegisterAsync("hero", "password-1", inviteCode: "two", cancellationToken: ct)).Error);
+        Assert.Equal(2, hasher.HashCount);
+
+        var open = new RegistrationService(store, hasher, RegistrationMode.Open);
+        for (var index = 0; index < RegistrationService.AttemptsPerAddressPerMinute; index++)
+        {
+            Assert.Equal(
+                AccountError.None,
+                (await open.RegisterAsync(
+                    $"other{index}", "password-1", address: "10.0.0.1", cancellationToken: ct)).Error);
+        }
+
+        var before = hasher.HashCount;
+        Assert.Equal(
+            AccountError.TooManyAttempts,
+            (await open.RegisterAsync(
+                "blocked", "password-1", address: "10.0.0.1", cancellationToken: ct)).Error);
+        Assert.Equal(before, hasher.HashCount);
+    }
+
+    [Fact]
     public void Invite_only_mode_requires_at_least_one_invite_code()
     {
         Assert.Throws<ArgumentException>(() =>
@@ -232,6 +271,28 @@ public sealed class RegistrationServiceTests
             inviteCode is null ? null : [inviteCode],
             logger: logger);
         return (service, accounts, hasher);
+    }
+
+    private sealed class CountingPasswordHasher : IPasswordHasher
+    {
+        public int HashCount { get; private set; }
+
+        public string Scheme => "counting";
+
+        public Task<string> HashAsync(string password, CancellationToken cancellationToken = default)
+        {
+            HashCount++;
+            return Task.FromResult("hash");
+        }
+
+        public Task<PasswordVerificationResult> VerifyAsync(
+            string encodedHash,
+            string password,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(PasswordVerificationResult.Failed);
+
+        public Task VerifyDummyAsync(string password, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class RecordingLogger : ILogger<RegistrationService>
