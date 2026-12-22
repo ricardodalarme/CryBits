@@ -14,7 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Content.Cli/CryBits.Content.Cli.csproj" />
-    <ProjectReference Include="../../src/CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
-    <ProjectReference Include="../../src/CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
   </ItemGroup>
 </Project>

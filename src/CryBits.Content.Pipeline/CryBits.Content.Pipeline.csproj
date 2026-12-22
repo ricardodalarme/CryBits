@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
-    <RootNamespace>CryBits.Content.Compiler</RootNamespace>
-    <AssemblyName>CryBits.Content.Compiler</AssemblyName>
+    <RootNamespace>CryBits.Content.Pipeline</RootNamespace>
+    <AssemblyName>CryBits.Content.Pipeline</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -10,7 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
   </ItemGroup>
+
 </Project>
