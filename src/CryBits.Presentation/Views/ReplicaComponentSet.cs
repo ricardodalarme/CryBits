@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 namespace CryBits.Presentation.Views;
 
 /// <summary>
@@ -31,7 +33,24 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>A set with no components.</summary>
     public static readonly ReplicaComponentSet Empty = new(null, null, null, null, null);
 
-    /// <summary>Returns whether the set carries at least one known component.</summary>
+
+    /// <summary>A player's name and class.</summary>
+    public ProfileView? Profile { get; init; }
+
+    /// <summary>The owner's experience and attributes.</summary>
+    public ProgressionView? Progression { get; init; }
+
+    /// <summary>The owner's worn items, indexed by equipment slot.</summary>
+    public InventoryView? Equipment { get; init; }
+
+    /// <summary>The definition of a non-player character.</summary>
+    public ContentId<NpcDefinition>? Npc { get; init; }
+
+    /// <summary>The stack a ground item holds.</summary>
+    public GroundItemView? GroundItem { get; init; }
+
+    /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
-        Position is null && Vitals is null && Appearance is null && Inventory is null && Movement is null;
+        Position is null && Vitals is null && Appearance is null && Inventory is null && Movement is null
+        && Profile is null && Progression is null && Equipment is null && Npc is null && GroundItem is null;
 }

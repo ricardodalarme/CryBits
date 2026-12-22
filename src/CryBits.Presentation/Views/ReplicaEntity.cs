@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
 namespace CryBits.Presentation.Views;
@@ -64,6 +65,21 @@ public sealed class ReplicaEntity
 
     /// <summary>The latest replicated in-flight movement, or <see langword="null"/> when none is replicated.</summary>
     public MovementView? Movement { get; private set; }
+
+    /// <summary>A player's name and class, or <see langword="null"/> for other kinds.</summary>
+    public ProfileView? Profile { get; private set; }
+
+    /// <summary>Experience and attributes; only replicated for the owner.</summary>
+    public ProgressionView? Progression { get; private set; }
+
+    /// <summary>Worn items by equipment slot; only replicated for the owner.</summary>
+    public InventoryView? Equipment { get; private set; }
+
+    /// <summary>The definition of a non-player character.</summary>
+    public ContentId<NpcDefinition>? Npc { get; private set; }
+
+    /// <summary>The stack of a ground item.</summary>
+    public GroundItemView? GroundItem { get; private set; }
 
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
@@ -142,5 +158,11 @@ public sealed class ReplicaEntity
         {
             Movement = movement;
         }
+
+        Profile = components.Profile ?? Profile;
+        Progression = components.Progression ?? Progression;
+        Equipment = components.Equipment ?? Equipment;
+        Npc = components.Npc ?? Npc;
+        GroundItem = components.GroundItem ?? GroundItem;
     }
 }

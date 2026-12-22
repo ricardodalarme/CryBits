@@ -76,6 +76,11 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         VitalsView? vitals = null;
         AppearanceView? appearance = null;
         InventoryView? inventory = null;
+        InventoryView? equipment = null;
+        ProfileView? profile = null;
+        ProgressionView? progression = null;
+        ContentId<NpcDefinition>? npc = null;
+        GroundItemView? groundItem = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -141,14 +146,80 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                case SnapshotComponentId.Equipment:
+                    if (TryReadInventory(body, out InventoryView decodedEquipment))
+                    {
+                        equipment = decodedEquipment;
+                    }
+
+                    break;
+
+                // u8[16] class, u8 access level, u8 name length, UTF-8 name.
+                case SnapshotComponentId.PlayerProfile:
+                    if (body.Length >= GuidSize + 2 && body.Length == GuidSize + 2 + body[GuidSize + 1])
+                    {
+                        profile = new ProfileView(
+                            System.Text.Encoding.UTF8.GetString(body[(GuidSize + 2)..]),
+                            new ContentId<ClassDefinition>(new Guid(body[..GuidSize])));
+                    }
+
+                    break;
+
+                // i64 experience, then i32 level, stat points and the five attributes.
+                case SnapshotComponentId.Progression:
+                    if (body.Length == sizeof(long) + (7 * sizeof(int)))
+                    {
+                        progression = new ProgressionView(
+                            BinaryPrimitives.ReadInt64LittleEndian(body),
+                            ReadInt(body, 0),
+                            ReadInt(body, 1),
+                            ReadInt(body, 2),
+                            ReadInt(body, 3),
+                            ReadInt(body, 4),
+                            ReadInt(body, 5),
+                            ReadInt(body, 6));
+                    }
+
+                    break;
+
+                // u8[16] definition, i32 spawn index, i64 respawn tick.
+                case SnapshotComponentId.NpcState:
+                    if (body.Length == GuidSize + sizeof(int) + sizeof(long))
+                    {
+                        npc = new ContentId<NpcDefinition>(new Guid(body[..GuidSize]));
+                    }
+
+                    break;
+
+                // u8[16] item, i32 amount, i64 despawn tick.
+                case SnapshotComponentId.GroundItem:
+                    if (body.Length == GuidSize + sizeof(int) + sizeof(long))
+                    {
+                        groundItem = new GroundItemView(
+                            new ContentId<ItemDefinition>(new Guid(body[..GuidSize])),
+                            BinaryPrimitives.ReadInt32LittleEndian(body[GuidSize..]));
+                    }
+
+                    break;
+
                 default:
                     // Unknown component: forward compatible by design.
                     break;
             }
         }
 
-        return new ReplicaComponentSet(position, vitals, appearance, inventory, movement);
+        return new ReplicaComponentSet(position, vitals, appearance, inventory, movement)
+        {
+            Equipment = equipment,
+            Profile = profile,
+            Progression = progression,
+            Npc = npc,
+            GroundItem = groundItem,
+        };
     }
+
+    private static int ReadInt(ReadOnlySpan<byte> body, int index) =>
+        BinaryPrimitives.ReadInt32LittleEndian(body[(sizeof(long) + (index * sizeof(int)))..]);
 
     private static bool TryReadPosition(ReadOnlySpan<byte> body, out PositionView position)
     {

@@ -74,8 +74,6 @@
     <Project Path="src/CryBits.Rendering.MonoGame/CryBits.Rendering.MonoGame.csproj" />
     <Project Path="src/CryBits.Rendering.Skia/CryBits.Rendering.Skia.csproj" />
     <Project Path="src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
-    <Project Path="src/CryBits.UI/CryBits.UI.csproj" />
-    <Project Path="src/CryBits.Client.UI/CryBits.Client.UI.csproj" />
     <Project Path="src/CryBits.Audio/CryBits.Audio.csproj" />
     <Project Path="src/CryBits.Audio.MonoGame/CryBits.Audio.MonoGame.csproj" />
     <Project Path="src/CryBits.Input/CryBits.Input.csproj" />
@@ -91,7 +89,6 @@
     <Project Path="src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
     <Project Path="src/CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <Project Path="src/CryBits.Client.Host/CryBits.Client.Host.csproj" />
-    <Project Path="src/CryBits.Offline.Host/CryBits.Offline.Host.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/CryBits.Movement.Playground/CryBits.Movement.Playground.csproj" />
@@ -109,7 +106,6 @@
     <Project Path="tests/CryBits.Modules.Tests/CryBits.Modules.Tests.csproj" />
     <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Tests/CryBits.Client.Tests.csproj" />
-    <Project Path="tests/CryBits.Client.UI.Tests/CryBits.Client.UI.Tests.csproj" />
     <Project Path="tests/CryBits.Rendering.Tests/CryBits.Rendering.Tests.csproj" />
     <Project Path="tests/CryBits.Server.Tests/CryBits.Server.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Host.Tests/CryBits.Client.Host.Tests.csproj" />

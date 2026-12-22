@@ -1,5 +1,4 @@
 using System.Buffers;
-using CryBits.Client.Composition.Assets;
 using CryBits.Client.Composition.Connection;
 using CryBits.Client.Composition.Content;
 using CryBits.Client.Runtime;
@@ -8,8 +7,6 @@ using CryBits.Client.Runtime.Content;
 using CryBits.Client.Runtime.Events;
 using CryBits.Client.Runtime.Input;
 using CryBits.Client.Runtime.Replication;
-using CryBits.Client.UI.Adapters;
-using CryBits.Client.UI.Ports;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
@@ -26,7 +23,6 @@ using CryBits.Simulation.Contracts;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using WireCharacterSummary = CryBits.Protocol.Messages.CharacterSummary;
-using UiCharacterSummary = CryBits.Client.UI.Ports.CharacterSummary;
 using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
 
 namespace CryBits.Client.Composition.Session;
@@ -62,7 +58,7 @@ public sealed class ClientProtocolException : Exception
 /// event stream stays single-threaded (ADR-044).
 /// </para>
 /// </remarks>
-public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
+public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDisposable
 {
     private readonly IClientConnectionFactory _connections;
     private readonly IContentSnapshotLoader _content;
@@ -74,7 +70,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     private readonly ClientCompositionOptions _options;
     private readonly Func<long> _clock;
     private readonly Queue<ClientInboundFrame> _inbound = new();
-    private readonly List<UiCharacterSummary> _characters = [];
+    private readonly List<CharacterSummary> _characters = [];
     private readonly SemaphoreSlim _receiveGate = new(1, 1);
     private readonly FrameSequence _commandSequences = new(initialSequence: 1);
 
@@ -186,9 +182,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
                 new ProtocolVersion(1, 0),
                 ProtocolSchema.Hash,
                 _options.Connection.ClientVersion,
-                _options.Content.Revision.Length > 0 && Guid.TryParse(_options.Content.Revision, out Guid revision)
-                    ? revision
-                    : Guid.Empty,
+                Guid.Empty,
                 Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                 RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots));
 
@@ -207,77 +201,6 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         EnsureAccepted(accepted, "the server hello was refused");
 
         _session.Fire(ClientSessionEvent.HandshakeSucceeded, _clock());
-    }
-
-    /// <summary>Connects the transport without running the wire handshake.</summary>
-    /// <param name="ct">Cancels the connect.</param>
-    /// <returns>A task that completes when the transport session is open.</returns>
-    /// <exception cref="ClientProtocolException">The transport failed.</exception>
-    /// <remarks>
-    /// <b>Offline seam.</b> The embedded server does not yet expose the wire control-plane handshake
-    /// (ClientHello/Authenticate/SelectCharacter), so the offline host establishes the transport and then
-    /// drives the trusted local session through <see cref="CompleteOfflineEntryAsync"/>. The session state
-    /// machine and the receive loop are the production ones; only the trust decision is local.
-    /// </remarks>
-    public async Task ConnectTransportAsync(CancellationToken ct)
-    {
-        if (_session.State != ClientSessionState.Disconnected)
-        {
-            return;
-        }
-
-        _ = EnsureLifetime();
-        _session.Fire(ClientSessionEvent.Connect, _clock());
-
-        try
-        {
-            _connection = await _connections.ConnectAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _session.Fire(ClientSessionEvent.ConnectionLost, _clock());
-            throw new ClientProtocolException("The loopback transport is unavailable: " + exception.Message, exception);
-        }
-
-        _session.Fire(ClientSessionEvent.Connected, _clock());
-        _session.Fire(ClientSessionEvent.HandshakeSucceeded, _clock());
-        _session.Fire(ClientSessionEvent.Authenticated, _clock());
-    }
-
-    /// <summary>Completes an offline entry after the embedded server placed the character.</summary>
-    /// <param name="zone">The zone the character entered.</param>
-    /// <param name="revision">The active content revision.</param>
-    /// <param name="playerName">The character display name.</param>
-    /// <param name="level">The character level.</param>
-    /// <param name="localPlayerKey">The durable player identity the replica uses for local lookup.</param>
-    /// <returns>A task that completes when the session is active.</returns>
-    /// <exception cref="InvalidOperationException">The session is not in character select.</exception>
-    public Task CompleteOfflineEntryAsync(
-        Guid zone,
-        ContentRevision revision,
-        string playerName,
-        int level,
-        EntityKey localPlayerKey = default)
-    {
-        if (_session.State != ClientSessionState.CharacterSelect)
-        {
-            throw new InvalidOperationException(
-                "The offline session must authenticate before it can enter a zone.");
-        }
-
-        _zone = zone;
-        ContentRevision = revision;
-        _runtime.Synchronizer.SetZone(new ZoneId(zone));
-        _localPlayer.Name = playerName;
-        _localPlayer.Level = level;
-        _localPlayer.Key = localPlayerKey;
-
-        _session.Fire(ClientSessionEvent.CharacterChosen, _clock());
-        _session.Fire(ClientSessionEvent.ContentLoaded, _clock());
-        _session.Fire(ClientSessionEvent.ZoneEntered, _clock());
-
-        StartReceiveLoop();
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -334,6 +257,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             }
 
             ReadCharacters(result.Characters);
+
 
             return ClientCommandResult.Ok();
         }
@@ -450,11 +374,11 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             if (character.CharacterId != Guid.Empty)
             {
                 _characters.Add(
-                    new UiCharacterSummary(
+                    new CharacterSummary(
                         character.CharacterId.ToString("D"),
                         character.Name,
                         character.Level,
-                        string.Empty));
+                        character.ClassId.ToString("D")));
             }
         }
     }
@@ -567,12 +491,15 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
                 return ClientCommandResult.Fail("The session closed on zone entry.");
             }
 
-            UiCharacterSummary? selected = _characters.Find(character =>
+            // A character's entity key is its character identity, which is how the replica names the player.
+            _localPlayer.Key = new EntityKey(id);
+            CharacterSummary? selected = _characters.Find(character =>
                 string.Equals(character.Id, id.ToString("D"), StringComparison.OrdinalIgnoreCase));
             if (selected is not null)
             {
                 _localPlayer.Name = selected.Name;
                 _localPlayer.Level = selected.Level;
+                _localPlayer.ClassId = selected.ClassId;
             }
 
             // The server keys a character's entity by its identity; commands need to know which one is ours.
@@ -639,7 +566,8 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
     private async Task<ClientCommandResult> SendCommandAsync(
         Func<EntityHandle, uint, object> create,
         string name,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        WireEntityLookup? targets = null)
     {
         if (_localPlayer.Key.IsEmpty)
         {
@@ -655,7 +583,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         // the same allocator, so the server can never see two different numbers for one request.
         uint sequence = _commandSequences.Next(MessageChannel.Commands);
         var actor = new EntityHandle(0, 0);
-        var encoder = new ClientCommandEncoder(actor, local.WireId);
+        var encoder = new ClientCommandEncoder(actor, local.WireId, targets);
 
         var payload = new ArrayBufferWriter<byte>(64);
         if (!encoder.TryEncode(create(actor, sequence), payload, out CommandEncodeError error))

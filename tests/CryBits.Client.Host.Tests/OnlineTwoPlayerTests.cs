@@ -77,7 +77,7 @@ public sealed class OnlineTwoPlayerTests
         AssertOk(await client.SelectCharacterAsync(created.Id, ct));
     }
 
-    private static void AssertOk(CryBits.Client.UI.Ports.ClientCommandResult result) =>
+    private static void AssertOk(ClientCommandResult result) =>
         Assert.True(result.Succeeded, result.Error);
 
     private static async Task WaitUntilAsync(Func<bool> done, Func<int> pump, CancellationToken ct)
