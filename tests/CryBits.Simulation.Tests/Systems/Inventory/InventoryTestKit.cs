@@ -13,6 +13,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Dialogues;
@@ -411,6 +412,7 @@ internal sealed class InventoryZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations),
             new DialogueSystem(reservations),
+            new ChatSystem(),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];

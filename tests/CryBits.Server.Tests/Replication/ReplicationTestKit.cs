@@ -174,6 +174,8 @@ internal static class ReplicationTestKit
         world.Components.Register<HotbarState>(ComponentId.Hotbar);
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
+        world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
+        world.Components.Register<QuestLog>(ComponentId.QuestLog);
     }
 
     /// <summary>Builds an authoritative placement on a tile.</summary>

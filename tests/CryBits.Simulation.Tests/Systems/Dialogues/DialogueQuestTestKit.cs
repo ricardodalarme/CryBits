@@ -16,16 +16,19 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Dialogues;
 using CryBits.Simulation.Systems.Equipment;
+using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
+using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
@@ -506,6 +509,9 @@ internal sealed class DialogueQuestZone
             new ShopSystem(reservations),
             new DialogueSystem(reservations),
             new QuestSystem(Parties),
+            new ChatSystem(),
+            new GroundItemSystem(reservations),
+            new NpcSpawnSystem(),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -707,6 +713,7 @@ internal sealed class DialogueQuestZone
         world.Components.Register<EquipmentState>(ComponentId.Equipment);
         world.Components.Register<HotbarState>(ComponentId.Hotbar);
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
+        world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
         world.Components.Register<QuestLog>(ComponentId.QuestLog);
         return world;
