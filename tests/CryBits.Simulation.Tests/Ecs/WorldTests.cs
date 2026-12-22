@@ -513,6 +513,65 @@ public sealed class WorldTests
         Assert.Equal(8, world.Tick.Value);
     }
 
+    /// <summary>CopyTo copies the key and every component into a matching world.</summary>
+    [Fact]
+    public void CopyTo_copies_the_key_and_every_component()
+    {
+        var source = NewWorld();
+        var target = NewWorld();
+        var key = EntityKey.New();
+        var handle = source.Create(key);
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+        Assert.True(source.Add(handle, new TestHealth(9)));
+
+        var copy = source.CopyTo(handle, target);
+
+        Assert.True(target.Entities.IsAlive(copy));
+        Assert.Equal(key, target.Entities.Key(copy));
+        Assert.Equal(new TestPosition(4, 5), target.Read<TestPosition>(copy));
+        Assert.Equal(new TestHealth(9), target.Read<TestHealth>(copy));
+        Assert.False(target.Has<TestVelocity>(copy));
+        Assert.True(source.Entities.IsAlive(handle));
+    }
+
+    /// <summary>A duplicate key is refused before the target is mutated.</summary>
+    [Fact]
+    public void CopyTo_rejects_a_duplicate_key_without_mutating_the_target()
+    {
+        var source = NewWorld();
+        var target = NewWorld();
+        var key = EntityKey.New();
+        var handle = source.Create(key);
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+        var existing = target.Create(key);
+        int changesBefore = target.Changes.StructuralChanges.Length;
+
+        var error = Assert.Throws<InvalidOperationException>(() => source.CopyTo(handle, target));
+
+        Assert.Contains("already holds an entity", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, target.Entities.AliveCount);
+        Assert.True(target.Entities.IsAlive(existing));
+        Assert.Equal(changesBefore, target.Changes.StructuralChanges.Length);
+    }
+
+    /// <summary>A component registry mismatch is refused before the target is mutated.</summary>
+    [Fact]
+    public void CopyTo_rejects_a_component_registry_mismatch_without_mutating_the_target()
+    {
+        var source = NewWorld();
+        var target = new World();
+        target.Components.Register<TestPosition>(1);
+        target.Components.Register<TestVelocity>(2);
+        var handle = source.Create(EntityKey.New());
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+
+        var error = Assert.Throws<InvalidOperationException>(() => source.CopyTo(handle, target));
+
+        Assert.Contains("component set", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, target.Entities.AliveCount);
+        Assert.Equal(0, target.Changes.StructuralChanges.Length);
+    }
+
     /// <summary>A representative component satisfies the unmanaged constraint of the world API.</summary>
     [Fact]
     public void Component_types_satisfy_the_unmanaged_constraint()

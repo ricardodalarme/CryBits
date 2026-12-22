@@ -74,20 +74,72 @@ public sealed class World
     /// <param name="handle">The live entity to copy.</param>
     /// <param name="target">The world that receives the copy; it must register the same components.</param>
     /// <returns>The handle of the copy. The source is left alone.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="handle"/> is not alive, the target already holds an entity with the same key, or the
+    /// target's component registry does not match this world's. A partial add is rolled back before the
+    /// exception leaves this method.
+    /// </exception>
+    /// <remarks>
+    /// Every check runs before the target is mutated, so a refused copy leaves the target world unchanged.
+    /// The copy is added with its component additions recorded in the target's change set, as any other
+    /// spawn is.
+    /// </remarks>
     public EntityHandle CopyTo(EntityHandle handle, World target)
     {
         ArgumentNullException.ThrowIfNull(target);
 
-        var copy = target.Create(Entities.Key(handle));
-        foreach (var column in Components.All)
+        if (!Entities.IsAlive(handle))
         {
-            if (column.Has(handle))
+            throw new InvalidOperationException($"The entity {handle} is not alive.");
+        }
+
+        var key = Entities.Key(handle);
+
+        foreach (var existing in target.Entities.Alive())
+        {
+            if (target.Entities.Key(existing).Equals(key))
             {
-                ((IComponentColumnMutator)column).CopyTo(handle, target, copy);
+                throw new InvalidOperationException(
+                    $"The target world already holds an entity with key {key}.");
             }
         }
 
-        return copy;
+        if (target.Components.All.Count != Components.All.Count)
+        {
+            throw new InvalidOperationException(
+                "The target world does not register the same component set as this world.");
+        }
+
+        foreach (var column in Components.All)
+        {
+            if (!target.Components.TryGet(column.Id, out var targetColumn)
+                || targetColumn.ComponentType != column.ComponentType)
+            {
+                throw new InvalidOperationException(
+                    $"The target world does not register component {column.ComponentType.Name} with id {column.Id}.");
+            }
+        }
+
+        var copy = target.Create(key);
+        try
+        {
+            foreach (var column in Components.All)
+            {
+                if (column.Has(handle))
+                {
+                    ((IComponentColumnMutator)column).CopyTo(handle, target, copy);
+                }
+            }
+
+            return copy;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Fail cleanly: a copy that could not add every component must not leave a half-built entity.
+            _ = target.Destroy(copy);
+            throw;
+        }
     }
 
     /// <summary>Creates an entity for an ingress that has no deterministic key yet.</summary>
