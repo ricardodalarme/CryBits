@@ -7,7 +7,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>A compiled game, a temporary database and a real server program on a free local port.</summary>
 public sealed class DevServer : IDisposable

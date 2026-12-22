@@ -1,9 +1,10 @@
-using CryBits.Content.Cli.Services;
+using CryBits.Content;
+using CryBits.Cli.Services;
 using CryBits.Core.Ids;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
-namespace CryBits.Content.Cli.Commands;
+namespace CryBits.Cli.Commands;
 
 /// <summary>Validates an authoring root without contacting a server.</summary>
 public sealed class ValidateCommand : AsyncCommand<ValidateSettings>

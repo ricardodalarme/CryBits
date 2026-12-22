@@ -1,7 +1,8 @@
+using CryBits.Cli.Mcp;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
-namespace CryBits.Mcp.Tests;
+namespace CryBits.Cli.Tests;
 
 /// <summary>Drives the program the way an agent does: over MCP, against a real server.</summary>
 public sealed class PlayToolsTests

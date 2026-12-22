@@ -66,6 +66,6 @@ public static class GameContent
             ? bundles[0]
             : throw new InvalidOperationException(
                 $"The game folder '{path}' must hold {BundleName} (found {bundles.Length} bundles). "
-                + $"Build it with: dotnet run --project src/CryBits.Content.Cli -- build <game source> --output {preferred}");
+                + $"Build it with: dotnet run --project src/CryBits.Cli -- build <game source> --output {preferred}");
     }
 }

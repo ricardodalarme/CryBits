@@ -7,7 +7,7 @@ using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>One player without a window: the same session a real client runs.</summary>
 public sealed class Player : IAsyncDisposable

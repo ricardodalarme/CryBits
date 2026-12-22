@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>The engine checkout the tools build and run.</summary>
 /// <param name="Root">The folder that holds <c>CryBits.slnx</c>.</param>

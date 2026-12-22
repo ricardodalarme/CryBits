@@ -1,4 +1,4 @@
-using CryBits.Content.Cli.Services;
+using CryBits.Cli.Services;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Compiler;

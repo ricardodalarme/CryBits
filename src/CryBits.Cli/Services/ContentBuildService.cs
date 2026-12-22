@@ -1,10 +1,11 @@
+using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Cli.Services;
+namespace CryBits.Cli.Services;
 
 /// <summary>The outcome of a local validate or build command.</summary>
 /// <param name="Success">Whether the command succeeded.</param>

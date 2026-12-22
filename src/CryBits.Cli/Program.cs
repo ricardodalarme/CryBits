@@ -1,6 +1,6 @@
-using CryBits.Content.Cli.Commands;
-using CryBits.Content.Cli.Infrastructure;
-using CryBits.Content.Cli.Services;
+using CryBits.Cli.Commands;
+using CryBits.Cli.Infrastructure;
+using CryBits.Cli.Services;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -23,7 +23,7 @@ app.Configure(config =>
         .WithDescription("Validate an authoring workspace ");
     config.AddCommand<BuildCommand>("build")
         .WithDescription("Compile a deterministic content bundle ");
-    config.AddCommand<CryBits.Mcp.McpCommand>("mcp")
+    config.AddCommand<CryBits.Cli.Mcp.McpCommand>("mcp")
         .WithDescription("Serve the play tools to an AI agent over stdio ");
 });
 

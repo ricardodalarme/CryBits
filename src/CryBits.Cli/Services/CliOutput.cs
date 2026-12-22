@@ -1,7 +1,8 @@
+using CryBits.Content;
 using System.Text.Json;
 using CryBits.Core.Diagnostics;
 
-namespace CryBits.Content.Cli.Services;
+namespace CryBits.Cli.Services;
 
 /// <summary>Writes command results as stable JSON or compact human text.</summary>
 /// <remarks>

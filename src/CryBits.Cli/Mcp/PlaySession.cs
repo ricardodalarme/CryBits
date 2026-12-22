@@ -10,7 +10,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>
 /// One running game: the server and its players. The replica is not thread safe, so everything that reads or

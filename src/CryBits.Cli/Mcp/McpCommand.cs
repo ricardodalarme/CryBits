@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Spectre.Console.Cli;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary><c>crybits mcp</c>: serves the play tools to an AI agent over standard input and output.</summary>
 public sealed class McpCommand : AsyncCommand
