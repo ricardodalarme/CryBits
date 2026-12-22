@@ -48,6 +48,7 @@ public sealed class ArchitectureRules
             ["CryBits.Input"] = ["CryBits.Core"],
             ["CryBits.Client.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Protocol", "CryBits.Net", "CryBits.Client.Runtime", "CryBits.Presentation", "CryBits.Rendering", "CryBits.Simulation.Contracts"],
             ["CryBits.Client.Host"] = ["CryBits.Client.Composition", "CryBits.Client.Runtime", "CryBits.Rendering", "CryBits.Rendering.MonoGame", "CryBits.Core", "CryBits.Content", "CryBits.Presentation"],
+            ["CryBits.Mcp"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Compiler", "CryBits.Presentation", "CryBits.Client.Runtime", "CryBits.Client.Composition", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement"],
             ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Content.Client", "CryBits.Content.Service.Contracts", "CryBits.Rendering", "CryBits.Rendering.Skia"],
         };
 

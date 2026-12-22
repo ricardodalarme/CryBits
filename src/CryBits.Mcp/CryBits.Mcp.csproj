@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CryBits.Mcp</RootNamespace>
+    <AssemblyName>CryBits.Mcp</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
+    <ProjectReference Include="../CryBits.Presentation/CryBits.Presentation.csproj" />
+    <ProjectReference Include="../CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
+    <ProjectReference Include="../CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
+  </ItemGroup>
+</Project>

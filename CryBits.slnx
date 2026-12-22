@@ -89,6 +89,7 @@
     <Project Path="src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
     <Project Path="src/CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <Project Path="src/CryBits.Client.Host/CryBits.Client.Host.csproj" />
+    <Project Path="src/CryBits.Mcp/CryBits.Mcp.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/CryBits.Movement.Playground/CryBits.Movement.Playground.csproj" />
@@ -109,5 +110,6 @@
     <Project Path="tests/CryBits.Rendering.Tests/CryBits.Rendering.Tests.csproj" />
     <Project Path="tests/CryBits.Server.Tests/CryBits.Server.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Host.Tests/CryBits.Client.Host.Tests.csproj" />
+    <Project Path="tests/CryBits.Mcp.Tests/CryBits.Mcp.Tests.csproj" />
   </Folder>
 </Solution>
