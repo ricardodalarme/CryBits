@@ -11,12 +11,12 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Persistence.Models;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Handshake;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Handshake;
+using CryBits.Networking.Messages;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Interest;
@@ -715,7 +715,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header[8..], sequence);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
             header[12..],
-            CryBits.Protocol.Framing.Crc32C.Compute(payload));
+            CryBits.Networking.Framing.Crc32C.Compute(payload));
         payload.CopyTo(raw.AsSpan(FrameCodec.StreamHeaderLength));
         return raw;
     }

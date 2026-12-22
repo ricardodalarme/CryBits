@@ -4,15 +4,15 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Contracts.Commands;
 using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using ContractDirection = CryBits.Core.Math.Direction;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using ContractMovementMode = CryBits.Contracts.Components.MovementMode;
-using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
+using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
 
 namespace CryBits.Client.Tests.Gameplay;
 

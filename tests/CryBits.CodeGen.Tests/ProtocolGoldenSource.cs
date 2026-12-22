@@ -19,9 +19,9 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using CryBits.Core.Hashing;
-using CryBits.Protocol.Errors;
+using CryBits.Networking.Errors;
 
-namespace CryBits.Protocol.Errors
+namespace CryBits.Networking.Errors
 {
     /// <summary>Thrown when a protocol payload cannot be decoded.</summary>
     public sealed class ProtocolDecodeException : FormatException
@@ -104,7 +104,7 @@ namespace CryBits.Protocol.Errors
     }
 }
 
-namespace CryBits.Protocol.Messages
+namespace CryBits.Networking.Messages
 {
     /// <summary>Stable wire ids of every generated protocol message.</summary>
     public static class MessageIds
@@ -684,15 +684,8 @@ namespace CryBits.Protocol.Messages
 
 #nullable enable
 
-using System;
-using System.Buffers;
-using System.Buffers.Binary;
-using System.Globalization;
-using System.Text;
-using CryBits.Core.Hashing;
-using CryBits.Protocol.Errors;
 
-namespace CryBits.Protocol.Errors
+namespace CryBits.Networking.Errors
 {
     /// <summary>Thrown when a protocol payload cannot be decoded.</summary>
     public sealed class ProtocolDecodeException : FormatException
@@ -775,7 +768,7 @@ namespace CryBits.Protocol.Errors
     }
 }
 
-namespace CryBits.Protocol.Messages
+namespace CryBits.Networking.Messages
 {
     /// <summary>Stable wire ids of every generated protocol message.</summary>
     public static class MessageIds

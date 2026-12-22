@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Admin;
 using CryBits.Server.Ingress;
 using CryBits.Server.Observability;

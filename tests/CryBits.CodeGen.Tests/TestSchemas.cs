@@ -114,7 +114,7 @@ internal static class TestSchemas
     internal const string KitchenSinkDriver = """
         using System;
         using System.Buffers;
-        using CryBits.Protocol.Messages;
+        using CryBits.Networking.Messages;
 
         namespace CryBits.CodeGen.Tests.Generated;
 
@@ -317,7 +317,7 @@ internal static class TestSchemas
         using System;
         using System.Buffers;
         using CryBits.Core.Hashing;
-        using CryBits.Protocol.Messages;
+        using CryBits.Networking.Messages;
 
         namespace CryBits.CodeGen.Tests.Generated;
 
@@ -478,7 +478,7 @@ internal static class TestSchemas
         using System;
         using System.Buffers;
         using CryBits.Core.Hashing;
-        using CryBits.Protocol.Messages;
+        using CryBits.Networking.Messages;
 
         namespace CryBits.CodeGen.Tests.Generated;
 

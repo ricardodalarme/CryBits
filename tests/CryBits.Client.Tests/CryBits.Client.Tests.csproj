@@ -22,8 +22,7 @@
     <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
-    <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" />
-    <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>

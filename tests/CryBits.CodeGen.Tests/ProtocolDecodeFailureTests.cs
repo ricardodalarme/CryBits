@@ -81,7 +81,7 @@ public sealed class ProtocolDecodeFailureTests
         CompiledProtocol protocol = CompiledProtocol.Create(
             run.Source,
             """
-            using CryBits.Protocol.Messages;
+            using CryBits.Networking.Messages;
 
             namespace CryBits.CodeGen.Tests.Generated;
 
@@ -99,7 +99,7 @@ public sealed class ProtocolDecodeFailureTests
         Exception? captured = Record.Exception(action);
         var invocation = Assert.IsType<TargetInvocationException>(captured);
         Exception inner = Assert.IsType<TargetInvocationException>(invocation).InnerException!;
-        Assert.Equal("CryBits.Protocol.Errors.ProtocolDecodeException", inner.GetType().FullName);
+        Assert.Equal("CryBits.Networking.Errors.ProtocolDecodeException", inner.GetType().FullName);
         Assert.IsAssignableFrom<FormatException>(inner);
     }
 }

@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
 
 namespace CryBits.Server.Tests.Interest;

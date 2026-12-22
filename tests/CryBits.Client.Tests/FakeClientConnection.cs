@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using CryBits.Client.Connection;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Tests;
 

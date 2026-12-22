@@ -1,11 +1,11 @@
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Persistence.Models;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Handshake;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Handshake;
+using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
@@ -17,7 +17,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
-using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
+using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -436,7 +436,7 @@ public sealed class OnlineHandshakeTests
             transport.Sent,
             entry =>
             {
-                var frame = CryBits.Protocol.Framing.FrameCodec.Read(
+                var frame = CryBits.Networking.Framing.FrameCodec.Read(
                     new System.Buffers.ReadOnlySequence<byte>(entry.Payload));
                 return frame.Success && frame.Header.MessageId == MessageIds.ProtocolError;
             });

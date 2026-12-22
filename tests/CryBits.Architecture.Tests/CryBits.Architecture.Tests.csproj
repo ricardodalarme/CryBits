@@ -23,9 +23,9 @@
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Editor/CryBits.Editor.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Persistence/CryBits.Persistence.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" ReferenceOutputAssembly="false" />

@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using System.Buffers;
 using System.Buffers.Binary;
 

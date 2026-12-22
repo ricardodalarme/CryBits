@@ -1,5 +1,5 @@
-using CryBits.Net.Abstractions;
-using CryBits.Net.Udp;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Udp;
 using CryBits.Server.Options;
 
 namespace CryBits.Server.Composition;

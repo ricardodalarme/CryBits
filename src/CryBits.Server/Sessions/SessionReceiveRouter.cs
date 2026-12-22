@@ -1,8 +1,8 @@
 using System.Buffers;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Sessions;

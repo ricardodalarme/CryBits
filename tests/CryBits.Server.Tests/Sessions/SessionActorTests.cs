@@ -1,11 +1,11 @@
 using System.Buffers;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
 using CryBits.Server.Sessions;
-using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
+using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Tests.Sessions;
 

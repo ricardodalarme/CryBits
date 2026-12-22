@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 
 namespace CryBits.Server.Interest;
 

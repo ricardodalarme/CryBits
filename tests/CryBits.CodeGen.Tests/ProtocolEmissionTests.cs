@@ -17,8 +17,8 @@ public sealed class ProtocolEmissionTests
 
         Assert.Empty(run.Diagnostics);
         string source = run.Source;
-        Assert.Contains("namespace CryBits.Protocol.Messages", source, StringComparison.Ordinal);
-        Assert.Contains("namespace CryBits.Protocol.Errors", source, StringComparison.Ordinal);
+        Assert.Contains("namespace CryBits.Networking.Messages", source, StringComparison.Ordinal);
+        Assert.Contains("namespace CryBits.Networking.Errors", source, StringComparison.Ordinal);
         Assert.Contains("public static class MessageChannels", source, StringComparison.Ordinal);
         Assert.Contains("public static class MessageIds", source, StringComparison.Ordinal);
         Assert.Contains("public const ushort Ping = 5;", source, StringComparison.Ordinal);
@@ -203,7 +203,7 @@ public sealed class ProtocolEmissionTests
 
         CompiledProtocol protocol = CompiledProtocol.Create(run.Source);
         AssertNoDiagnostics(protocol);
-        var generated = (ContentHash)protocol.ReadStaticField("CryBits.Protocol.Messages.ProtocolSchema", "Hash")!;
+        var generated = (ContentHash)protocol.ReadStaticField("CryBits.Networking.Messages.ProtocolSchema", "Hash")!;
         Assert.Equal(expected, generated);
     }
 

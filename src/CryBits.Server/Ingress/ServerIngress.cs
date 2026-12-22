@@ -1,10 +1,10 @@
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Contracts.Commands;

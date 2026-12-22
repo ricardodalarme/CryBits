@@ -81,7 +81,7 @@ public sealed class EfCoreArchitectureTests
         Assert.Contains("CryBits.Core", referenced);
         Assert.Contains("CryBits.Content", referenced);
         Assert.DoesNotContain("CryBits.Simulation", referenced);
-        Assert.DoesNotContain("CryBits.Protocol", referenced);
+        Assert.DoesNotContain("CryBits.Networking", referenced);
         Assert.DoesNotContain("CryBits.Net", referenced);
     }
 

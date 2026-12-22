@@ -64,13 +64,13 @@ internal sealed class ProtocolEmitter
         _source.Line("using System.Globalization;");
         _source.Line("using System.Text;");
         _source.Line("using CryBits.Core.Hashing;");
-        _source.Line("using CryBits.Protocol.Errors;");
+        _source.Line("using CryBits.Networking.Errors;");
         _source.Blank();
     }
 
     private void WriteErrorsNamespace()
     {
-        _source.Line("namespace CryBits.Protocol.Errors");
+        _source.Line("namespace CryBits.Networking.Errors");
         _source.Line("{");
         _source.Indent();
 
@@ -176,7 +176,7 @@ internal sealed class ProtocolEmitter
 
     private void WriteMessagesNamespace()
     {
-        _source.Line("namespace CryBits.Protocol.Messages");
+        _source.Line("namespace CryBits.Networking.Messages");
         _source.Line("{");
         _source.Indent();
 

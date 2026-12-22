@@ -1,5 +1,5 @@
 using CryBits.Rendering.Views;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using ViewKind = CryBits.Rendering.Views.EntityKind;
 
 namespace CryBits.Client.Replication;
@@ -91,5 +91,5 @@ public sealed class ReplicaSnapshotMapper
     /// The two enums share numeric values by contract. The codec rejects an undefined kind before it
     /// reaches the mapper, so the cast cannot produce an unhandleable value.
     /// </remarks>
-    public static ViewKind MapKind(CryBits.Protocol.Snapshots.EntityKind kind) => (ViewKind)(byte)kind;
+    public static ViewKind MapKind(CryBits.Networking.Snapshots.EntityKind kind) => (ViewKind)(byte)kind;
 }

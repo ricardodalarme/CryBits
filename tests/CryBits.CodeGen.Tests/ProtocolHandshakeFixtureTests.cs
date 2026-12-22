@@ -8,7 +8,7 @@ namespace CryBits.CodeGen.Tests;
 public sealed class ProtocolHandshakeFixtureTests
 {
     private const string Driver = "CryBits.CodeGen.Tests.Generated.HandshakeDriver";
-    private const string MessagesNamespace = "CryBits.Protocol.Messages.";
+    private const string MessagesNamespace = "CryBits.Networking.Messages.";
 
     private static readonly Lazy<GeneratorRun> LazyRun = new Lazy<GeneratorRun>(
         () => GeneratorHarness.Run(
@@ -38,13 +38,13 @@ public sealed class ProtocolHandshakeFixtureTests
     {
         Type clientHello = Protocol.Payload("ClientHello");
         Assert.Equal("CryBits.Core.Hashing.ContentHash", clientHello.GetProperty("SchemaHash")!.PropertyType.FullName);
-        Assert.Equal("CryBits.Protocol.Messages.ProtocolVersion", clientHello.GetProperty("Version")!.PropertyType.FullName);
+        Assert.Equal("CryBits.Networking.Messages.ProtocolVersion", clientHello.GetProperty("Version")!.PropertyType.FullName);
 
         Type serverHello = Protocol.Payload("ServerHello");
         Assert.Equal("CryBits.Core.Hashing.ContentHash", serverHello.GetProperty("ContentManifestHash")!.PropertyType.FullName);
 
         Type authResult = Protocol.Payload("AuthResult");
-        Assert.Equal("CryBits.Protocol.Messages.CharacterSummary[]", authResult.GetProperty("Characters")!.PropertyType.FullName);
+        Assert.Equal("CryBits.Networking.Messages.CharacterSummary[]", authResult.GetProperty("Characters")!.PropertyType.FullName);
     }
 
     [Fact]

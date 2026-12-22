@@ -1,15 +1,15 @@
 using CryBits.Core.Ids;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
 using CryBits.Contracts.Events;
 using ChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
-using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
-using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;
-using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
-using WirePartyChangeKind = CryBits.Protocol.Messages.WirePartyChangeKind;
+using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
+using WireCommandRejectionReason = CryBits.Networking.Messages.WireCommandRejectionReason;
+using WireEquipmentSlot = CryBits.Networking.Messages.WireEquipmentSlot;
+using WirePartyChangeKind = CryBits.Networking.Messages.WirePartyChangeKind;
 
 namespace CryBits.Server.Replication;
 

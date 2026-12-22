@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Contracts.Components;
 using System.Buffers.Binary;

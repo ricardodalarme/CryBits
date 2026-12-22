@@ -1,6 +1,6 @@
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Errors;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Errors;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Replication;

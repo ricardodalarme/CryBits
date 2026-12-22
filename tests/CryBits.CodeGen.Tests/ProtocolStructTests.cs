@@ -48,7 +48,7 @@ public sealed class ProtocolStructTests
 
         Exception? captured = Record.Exception(() => Protocol.Invoke(Driver, "DecodePoint", payload));
         var invocation = Assert.IsType<TargetInvocationException>(captured);
-        Assert.Equal("CryBits.Protocol.Errors.ProtocolDecodeException", invocation.InnerException!.GetType().FullName);
+        Assert.Equal("CryBits.Networking.Errors.ProtocolDecodeException", invocation.InnerException!.GetType().FullName);
     }
 
     [Fact]

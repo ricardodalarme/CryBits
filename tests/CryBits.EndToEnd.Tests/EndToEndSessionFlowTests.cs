@@ -13,15 +13,15 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Rendering.Views;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Contracts.Components;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using ProtocolEntityKind = CryBits.Protocol.Snapshots.EntityKind;
+using ProtocolEntityKind = CryBits.Networking.Snapshots.EntityKind;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -358,8 +358,8 @@ public sealed class EndToEndSessionFlowTests
 
     private static AuthResult AuthResultValue()
     {
-        var characters = new CryBits.Protocol.Messages.CharacterSummary[8];
-        characters[0] = new CryBits.Protocol.Messages.CharacterSummary(
+        var characters = new CryBits.Networking.Messages.CharacterSummary[8];
+        characters[0] = new CryBits.Networking.Messages.CharacterSummary(
             CharacterId,
             "Hero",
             Guid.Parse("07070707-0707-4707-8707-070707070707"),
@@ -367,7 +367,7 @@ public sealed class EndToEndSessionFlowTests
 
         for (var index = 1; index < characters.Length; index++)
         {
-            characters[index] = new CryBits.Protocol.Messages.CharacterSummary(
+            characters[index] = new CryBits.Networking.Messages.CharacterSummary(
                 Guid.Empty,
                 string.Empty,
                 Guid.Empty,

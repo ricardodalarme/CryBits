@@ -1,11 +1,11 @@
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
@@ -13,8 +13,8 @@ using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
-using GeneratedKeyframeRequest = CryBits.Protocol.Messages.KeyframeRequest;
-using GeneratedKeyframeResponse = CryBits.Protocol.Messages.KeyframeResponse;
+using GeneratedKeyframeRequest = CryBits.Networking.Messages.KeyframeRequest;
+using GeneratedKeyframeResponse = CryBits.Networking.Messages.KeyframeResponse;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -257,7 +257,7 @@ public sealed class ServerTickHostTests
                 out ProtocolDecodeError decodeError),
             decodeError.Detail);
 
-        var error = Assert.IsType<CryBits.Protocol.Messages.ProtocolError>(message);
+        var error = Assert.IsType<CryBits.Networking.Messages.ProtocolError>(message);
         Assert.Equal((ushort)ProtocolErrorCode.BadFrame, error.Code);
         Assert.Equal(SessionState.Active, session.Actor.State);
     }

@@ -1,4 +1,4 @@
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 
 namespace CryBits.Server.Sessions;
 

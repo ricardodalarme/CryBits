@@ -1,6 +1,6 @@
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Integration;
 using CryBits.Contracts.Components;

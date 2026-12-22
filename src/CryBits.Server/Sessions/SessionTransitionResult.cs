@@ -1,4 +1,4 @@
-using CryBits.Protocol.Errors;
+using CryBits.Networking.Errors;
 
 namespace CryBits.Server.Sessions;
 

@@ -1,4 +1,4 @@
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Sessions;
@@ -303,7 +303,7 @@ public sealed class SessionManagerTests
             actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
             actor.TryEnqueue(new SessionMessage.ContentLoaded());
             actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(
-                new CryBits.Protocol.Messages.ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
+                new CryBits.Networking.Messages.ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
 
             await Wait.UntilAsync(() => manager.Count == 0, "the faulted session to be removed");
 

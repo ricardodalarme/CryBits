@@ -1,7 +1,7 @@
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;

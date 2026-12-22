@@ -22,7 +22,7 @@ public sealed class ProtocolCodecEdgeTests
             """;
         const string driver = """
             using System.Buffers;
-            using CryBits.Protocol.Messages;
+            using CryBits.Networking.Messages;
 
             namespace CryBits.CodeGen.Tests.Generated;
 
@@ -140,7 +140,7 @@ public sealed class ProtocolCodecEdgeTests
 
         var invocation = Assert.IsType<TargetInvocationException>(captured);
         var inner = Assert.IsType<TargetInvocationException>(invocation).InnerException!;
-        Assert.Equal("CryBits.Protocol.Errors.ProtocolEncodeException", inner.GetType().FullName);
+        Assert.Equal("CryBits.Networking.Errors.ProtocolEncodeException", inner.GetType().FullName);
     }
 
     [Theory]
@@ -159,7 +159,7 @@ public sealed class ProtocolCodecEdgeTests
             """;
         const string driver = """
             using System.Buffers;
-            using CryBits.Protocol.Messages;
+            using CryBits.Networking.Messages;
 
             namespace CryBits.CodeGen.Tests.Generated;
 
@@ -190,7 +190,7 @@ public sealed class ProtocolCodecEdgeTests
 
         var invocation = Assert.IsType<TargetInvocationException>(captured);
         var encode = invocation.InnerException!;
-        Assert.Equal("CryBits.Protocol.Errors.ProtocolEncodeException", encode.GetType().FullName);
+        Assert.Equal("CryBits.Networking.Errors.ProtocolEncodeException", encode.GetType().FullName);
         Assert.Contains("UTF-8", encode.Message, StringComparison.Ordinal);
     }
 
@@ -208,7 +208,7 @@ public sealed class ProtocolCodecEdgeTests
             """;
         const string driver = """
             using System.Buffers;
-            using CryBits.Protocol.Messages;
+            using CryBits.Networking.Messages;
 
             namespace CryBits.CodeGen.Tests.Generated;
 
@@ -258,7 +258,7 @@ public sealed class ProtocolCodecEdgeTests
             """;
         const string driver = """
             using System.Buffers;
-            using CryBits.Protocol.Messages;
+            using CryBits.Networking.Messages;
 
             namespace CryBits.CodeGen.Tests.Generated;
 

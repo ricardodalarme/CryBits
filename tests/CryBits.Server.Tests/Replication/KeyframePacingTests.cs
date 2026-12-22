@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Contracts.Components;
@@ -214,7 +214,7 @@ public sealed class KeyframePacingTests
         var buffer = new ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(
             MessageIds.KeyframeRequest,
-            new CryBits.Protocol.Messages.KeyframeRequest(
+            new CryBits.Networking.Messages.KeyframeRequest(
                 (zone ?? ReplicationTestKit.ZoneId).Value,
                 lastSequence),
             buffer));

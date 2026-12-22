@@ -3,20 +3,20 @@ using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Handshake;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Handshake;
+using CryBits.Networking.Messages;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Options;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using WireAuthResult = CryBits.Protocol.Messages.AuthResult;
-using WireCharacterSummary = CryBits.Protocol.Messages.CharacterSummary;
-using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
+using WireAuthResult = CryBits.Networking.Messages.AuthResult;
+using WireCharacterSummary = CryBits.Networking.Messages.CharacterSummary;
+using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Sessions;
 

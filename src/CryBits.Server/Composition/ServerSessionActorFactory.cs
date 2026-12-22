@@ -1,4 +1,4 @@
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Observability;

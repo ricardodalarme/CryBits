@@ -1,14 +1,14 @@
 using System.Buffers;
 using CryBits.Core.Ids;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Contracts.Commands;
 using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
-using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
-using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
-using WireMovementMode = CryBits.Protocol.Messages.WireMovementMode;
+using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
+using WireEquipmentSlot = CryBits.Networking.Messages.WireEquipmentSlot;
+using WireMovementMode = CryBits.Networking.Messages.WireMovementMode;
 
 namespace CryBits.Client.Commands;
 

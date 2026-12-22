@@ -1,7 +1,7 @@
 using StatBlock = CryBits.Content.Definitions.StatBlock;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;

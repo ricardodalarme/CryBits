@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Buffers;
@@ -173,7 +173,7 @@ public sealed class GameplayDecodeTests
 
         // The wire decoder and the binding normally agree on the payload type. This pins the binding's own
         // guard for the case where a caller decodes elsewhere and hands over a mismatched payload.
-        var mismatched = new CryBits.Protocol.Commands.DecodedGameplayCommand(
+        var mismatched = new CryBits.Networking.Commands.DecodedGameplayCommand(
             GameplayCommandKind.Move,
             harness.AliasOf(harness.LocalPlayer).Value,
             1,

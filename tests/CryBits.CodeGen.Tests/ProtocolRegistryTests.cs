@@ -17,8 +17,8 @@ public sealed class ProtocolRegistryTests
 
     private const string Driver = """
         using System.Buffers;
-        using CryBits.Protocol.Errors;
-        using CryBits.Protocol.Messages;
+        using CryBits.Networking.Errors;
+        using CryBits.Networking.Messages;
 
         namespace CryBits.CodeGen.Tests.Generated;
 

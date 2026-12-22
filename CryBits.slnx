@@ -15,10 +15,9 @@
     <Project Path="src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
-    <Project Path="src/CryBits.Protocol/CryBits.Protocol.csproj" />
+    <Project Path="src/CryBits.Networking/CryBits.Networking.csproj" />
     <Project Path="src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />
-    <Project Path="src/CryBits.Net/CryBits.Net.csproj" />
     <Project Path="src/CryBits.Persistence/CryBits.Persistence.csproj" />
     <Project Path="src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
@@ -37,10 +36,9 @@
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
     <Project Path="tests/CryBits.Content.Tests/CryBits.Content.Tests.csproj" />
     <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
-    <Project Path="tests/CryBits.Protocol.Tests/CryBits.Protocol.Tests.csproj" />
+    <Project Path="tests/CryBits.Networking.Tests/CryBits.Networking.Tests.csproj" />
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
     <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />
-    <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Tests/CryBits.Client.Tests.csproj" />
     <Project Path="tests/CryBits.Rendering.Tests/CryBits.Rendering.Tests.csproj" />
     <Project Path="tests/CryBits.Server.Tests/CryBits.Server.Tests.csproj" />

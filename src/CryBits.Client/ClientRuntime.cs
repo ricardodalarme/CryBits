@@ -4,7 +4,7 @@ using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 

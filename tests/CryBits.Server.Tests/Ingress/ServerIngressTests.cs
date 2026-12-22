@@ -1,6 +1,6 @@
 using CryBits.Core.Time;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;

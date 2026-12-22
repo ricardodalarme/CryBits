@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests;

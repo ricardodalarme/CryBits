@@ -2,11 +2,11 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Contracts.Commands;
@@ -14,10 +14,10 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using System.Buffers;
 using ChatMessageFact = CryBits.Contracts.Events.ChatMessageEvent;
-using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
-using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;
-using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
-using WirePartyChangeKind = CryBits.Protocol.Messages.WirePartyChangeKind;
+using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
+using WireCommandRejectionReason = CryBits.Networking.Messages.WireCommandRejectionReason;
+using WireEquipmentSlot = CryBits.Networking.Messages.WireEquipmentSlot;
+using WirePartyChangeKind = CryBits.Networking.Messages.WirePartyChangeKind;
 
 #pragma warning disable xUnit1051 // Every send in these tests is synchronous and in-memory; there is no cancellation to observe.
 
@@ -473,7 +473,7 @@ public sealed class GameplayEventEmissionTests
         var buffer = new ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(
             MessageIds.KeyframeRequest,
-            new CryBits.Protocol.Messages.KeyframeRequest(ReplicationTestKit.ZoneId.Value, lastSequence),
+            new CryBits.Networking.Messages.KeyframeRequest(ReplicationTestKit.ZoneId.Value, lastSequence),
             buffer));
         return buffer.WrittenSpan.ToArray();
     }

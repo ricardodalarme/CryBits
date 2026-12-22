@@ -7,8 +7,8 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
 using CryBits.Contracts.Components;
 using CryBits.Content.Assets;
 using CryBits.Content.Localization;
@@ -327,8 +327,8 @@ public sealed class LiveSessionTests
 
     private static AuthResult AuthResultValue()
     {
-        var characters = new CryBits.Protocol.Messages.CharacterSummary[8];
-        characters[0] = new CryBits.Protocol.Messages.CharacterSummary(
+        var characters = new CryBits.Networking.Messages.CharacterSummary[8];
+        characters[0] = new CryBits.Networking.Messages.CharacterSummary(
             CharacterId,
             "Hero",
             Guid.Parse("77777777-7777-7777-7777-777777777777"),
@@ -336,7 +336,7 @@ public sealed class LiveSessionTests
 
         for (var index = 1; index < characters.Length; index++)
         {
-            characters[index] = new CryBits.Protocol.Messages.CharacterSummary(
+            characters[index] = new CryBits.Networking.Messages.CharacterSummary(
                 Guid.Empty,
                 string.Empty,
                 Guid.Empty,

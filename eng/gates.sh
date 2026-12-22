@@ -7,7 +7,7 @@ cd "$root"
 
 # Stop the shared compiler server only when no other lane is active: shutdown stops every
 # checkout's compiler. The one project that needs a fresh analyzer load opts out of the
-# server itself (src/CryBits.Protocol/CryBits.Protocol.csproj).
+# server itself (src/CryBits.Networking/CryBits.Networking.csproj).
 common_root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 other_lanes=0
 if [[ -f "$common_root/.slim/worktrees.json" ]]; then
