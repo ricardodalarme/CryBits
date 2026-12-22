@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>CryBits.Editors</RootNamespace>
-    <AssemblyName>CryBits.Editors</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>CryBits.Editor</RootNamespace>
+    <AssemblyName>CryBits.Editor</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,13 +13,15 @@
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
-    <ProjectReference Include="../CryBits.Rendering.Skia/CryBits.Rendering.Skia.csproj" />
   </ItemGroup>
+
 </Project>
