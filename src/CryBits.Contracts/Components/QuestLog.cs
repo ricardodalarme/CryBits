@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace CryBits.Contracts.Components;
 
@@ -19,23 +20,53 @@ public readonly record struct QuestEntry(
     int Kills3,
     bool Done)
 {
-    /// <summary>The defeats counted for one objective.</summary>
-    public int Kills(int objective) => objective switch
+    /// <summary>Gets the defeats counted for one objective.</summary>
+    /// <param name="objective">The objective index, from zero to three.</param>
+    /// <returns>The number of defeats counted.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="objective"/> is not a valid objective index (0 through 3).
+    /// </exception>
+    public int Kills(int objective)
     {
-        0 => Kills0,
-        1 => Kills1,
-        2 => Kills2,
-        _ => Kills3,
-    };
+        ValidateObjective(objective);
+        return objective switch
+        {
+            0 => Kills0,
+            1 => Kills1,
+            2 => Kills2,
+            _ => Kills3,
+        };
+    }
 
-    /// <summary>A copy with the defeats of one objective replaced.</summary>
-    public QuestEntry WithKills(int objective, int value) => objective switch
+    /// <summary>Returns a copy with the defeats of one objective replaced.</summary>
+    /// <param name="objective">The objective index, from zero to three.</param>
+    /// <param name="value">The new defeat count.</param>
+    /// <returns>The updated entry.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="objective"/> is not a valid objective index (0 through 3).
+    /// </exception>
+    public QuestEntry WithKills(int objective, int value)
     {
-        0 => this with { Kills0 = value },
-        1 => this with { Kills1 = value },
-        2 => this with { Kills2 = value },
-        _ => this with { Kills3 = value },
-    };
+        ValidateObjective(objective);
+        return objective switch
+        {
+            0 => this with { Kills0 = value },
+            1 => this with { Kills1 = value },
+            2 => this with { Kills2 = value },
+            _ => this with { Kills3 = value },
+        };
+    }
+
+    private static void ValidateObjective(int objective)
+    {
+        if ((uint)objective >= QuestLog.MaxObjectives)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(objective),
+                objective,
+                $"A quest objective index must be smaller than {QuestLog.MaxObjectives}.");
+        }
+    }
 }
 
 /// <summary>The quests a character accepted, active and handed in.</summary>
@@ -44,14 +75,31 @@ public readonly struct QuestLog : IEquatable<QuestLog>
     /// <summary>The most quests a character can have accepted, finished ones included.</summary>
     public const int Capacity = 32;
 
+    /// <summary>The most objectives one quest can track.</summary>
+    public const int MaxObjectives = 4;
+
     private readonly QuestEntries _entries;
 
     private QuestLog(QuestEntries entries) => _entries = entries;
 
-    /// <summary>The entry at a slot; a slot without a quest has an empty identity.</summary>
-    public QuestEntry this[int slot] => _entries[slot];
+    /// <summary>Gets the entry at a slot; a slot without a quest has an empty identity.</summary>
+    /// <param name="slot">The zero-based quest slot index.</param>
+    /// <returns>The quest entry stored in the slot.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="slot"/> is negative or not smaller than <see cref="Capacity"/>.
+    /// </exception>
+    public QuestEntry this[int slot]
+    {
+        get
+        {
+            ValidateSlot(slot);
+            return _entries[slot];
+        }
+    }
 
-    /// <summary>The slot that holds a quest, or -1.</summary>
+    /// <summary>Gets the slot that holds a quest, or -1.</summary>
+    /// <param name="quest">The quest identity to find.</param>
+    /// <returns>The slot index, or -1 when the quest is not in the log.</returns>
     public int IndexOf(ContentId<QuestDefinition> quest)
     {
         for (var slot = 0; slot < Capacity; slot++)
@@ -65,9 +113,16 @@ public readonly struct QuestLog : IEquatable<QuestLog>
         return -1;
     }
 
-    /// <summary>A copy with one slot replaced.</summary>
+    /// <summary>Returns a copy with one slot replaced.</summary>
+    /// <param name="slot">The zero-based quest slot index.</param>
+    /// <param name="entry">The entry to store in the slot.</param>
+    /// <returns>A new log; this value is unchanged.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="slot"/> is negative or not smaller than <see cref="Capacity"/>.
+    /// </exception>
     public QuestLog With(int slot, QuestEntry entry)
     {
+        ValidateSlot(slot);
         var entries = _entries;
         entries[slot] = entry;
         return new QuestLog(entries);
@@ -91,17 +146,43 @@ public readonly struct QuestLog : IEquatable<QuestLog>
     public override bool Equals(object? obj) => obj is QuestLog other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => _entries[0].GetHashCode();
+    /// <remarks>
+    /// The hash is a process-stable <c>XxHash64</c> over every slot, so two logs that differ only in a
+    /// later slot are not assumed equal by a hash-based collection.
+    /// </remarks>
+    public override int GetHashCode() => ComponentValueHash.HashQuestEntries(_entries.AsReadOnlySpan());
 
     /// <summary>Compares two logs.</summary>
+    /// <param name="left">The first log.</param>
+    /// <param name="right">The second log.</param>
+    /// <returns><see langword="true"/> when every slot is equal.</returns>
     public static bool operator ==(QuestLog left, QuestLog right) => left.Equals(right);
 
     /// <summary>Compares two logs.</summary>
+    /// <param name="left">The first log.</param>
+    /// <param name="right">The second log.</param>
+    /// <returns><see langword="true"/> when at least one slot differs.</returns>
     public static bool operator !=(QuestLog left, QuestLog right) => !left.Equals(right);
+
+    private static void ValidateSlot(int slot)
+    {
+        if ((uint)slot >= Capacity)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(slot),
+                slot,
+                $"A quest log slot must be smaller than {Capacity}.");
+        }
+    }
 
     [InlineArray(Capacity)]
     private struct QuestEntries
     {
         private QuestEntry _element;
+
+        /// <summary>Gets a read-only span over every quest slot.</summary>
+        /// <returns>A span of <see cref="QuestLog.Capacity"/> entries.</returns>
+        public readonly ReadOnlySpan<QuestEntry> AsReadOnlySpan() =>
+            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element), QuestLog.Capacity);
     }
 }

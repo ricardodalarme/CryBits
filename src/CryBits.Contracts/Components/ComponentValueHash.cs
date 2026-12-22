@@ -23,6 +23,7 @@ internal static class ComponentValueHash
     private const int GuidSize = 16;
     private const int Int32Size = 4;
     private const int EntrySize = GuidSize + Int32Size;
+    private const int QuestEntrySize = GuidSize + (4 * Int32Size) + 1;
 
     /// <summary>Hashes one item stack.</summary>
     /// <param name="stack">The stack to hash.</param>
@@ -72,6 +73,32 @@ internal static class ComponentValueHash
         }
 
         return ToHash(buffer);
+    }
+
+
+    /// <summary>Hashes an ordered sequence of quest log entries.</summary>
+    /// <param name="entries">The entries to hash, in slot order.</param>
+    /// <returns>A process-stable 32-bit hash of every slot.</returns>
+    public static int HashQuestEntries(ReadOnlySpan<QuestEntry> entries)
+    {
+        Span<byte> buffer = stackalloc byte[entries.Length * QuestEntrySize];
+
+        for (var index = 0; index < entries.Length; index++)
+        {
+            WriteQuestEntry(buffer[(index * QuestEntrySize)..], entries[index]);
+        }
+
+        return ToHash(buffer);
+    }
+
+    private static void WriteQuestEntry(Span<byte> destination, QuestEntry entry)
+    {
+        entry.Quest.Value.TryWriteBytes(destination);
+        BinaryPrimitives.WriteInt32LittleEndian(destination[GuidSize..], entry.Kills0);
+        BinaryPrimitives.WriteInt32LittleEndian(destination[(GuidSize + Int32Size)..], entry.Kills1);
+        BinaryPrimitives.WriteInt32LittleEndian(destination[(GuidSize + (2 * Int32Size))..], entry.Kills2);
+        BinaryPrimitives.WriteInt32LittleEndian(destination[(GuidSize + (3 * Int32Size))..], entry.Kills3);
+        destination[GuidSize + (4 * Int32Size)] = entry.Done ? (byte)1 : (byte)0;
     }
 
     private static void WriteItem(Span<byte> destination, ItemStack stack)
