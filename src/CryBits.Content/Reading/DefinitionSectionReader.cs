@@ -34,7 +34,7 @@ internal static class DefinitionSectionReader
     internal static DefinitionSet Read(ReadOnlySpan<byte> payload)
     {
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions");
+        reader.ReadHeader(DefinitionsMagic, "definitions", 2);
 
         var classes = ReadClasses(ref reader);
         var items = ReadItems(ref reader);

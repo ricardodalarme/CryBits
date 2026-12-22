@@ -157,7 +157,7 @@ public sealed class CompilerDiagnosticsTests
     /// <param name="value">The requested schema version.</param>
     [Theory]
     [InlineData(0)]
-    [InlineData(2)]
+    [InlineData(3)]
     public void Compile_rejects_an_unimplemented_schema_version(int value)
     {
         using var workspace = CompilerTestWorkspace.Create();

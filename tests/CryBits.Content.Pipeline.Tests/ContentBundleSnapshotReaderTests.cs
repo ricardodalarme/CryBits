@@ -131,7 +131,7 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         using var workspace = CompilerTestWorkspace.Create();
         var (bytes, _) = workspace.CompileToBytes();
-        var otherSchema = ContentSchemaIdentity.Compute(new ContentSchemaVersion(2));
+        var otherSchema = ContentSchemaIdentity.Compute(new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1));
 
         var decoded = ContentBundleSnapshotReader.Read(bytes, otherSchema);
 
@@ -200,13 +200,33 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Empty(decoded.UiDocuments);
     }
 
+    /// <summary>A bundle with the legacy definitions section layout reports the unsupported version.</summary>
+    [Fact]
+    public void Read_rejects_the_legacy_definitions_section_version()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var (bytes, result) = workspace.CompileToBytes();
+        var corrupted = RewriteSection(
+            bytes,
+            result.SchemaHash,
+            ContentSectionId.Definitions,
+            static payload => Set(payload, 4, 1));
+
+        var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.MalformedSection, decoded.Error!.Value.Code);
+        Assert.Equal(ContentSectionId.Definitions, decoded.Error!.Value.Section);
+        Assert.Contains("definitions section version 1", decoded.Error!.Value.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>The malformed-input matrix.</summary>
     public static TheoryData<ContentSectionId, Func<byte[], byte[]>, ContentSnapshotReadErrorCode> MalformedSections =>
         new()
         {
             {
                 ContentSectionId.Definitions,
-                static payload => Set(payload, 4, 2),
+                static payload => Set(payload, 4, 1),
                 ContentSnapshotReadErrorCode.MalformedSection
             },
             {
