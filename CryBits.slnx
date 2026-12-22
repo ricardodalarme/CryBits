@@ -85,6 +85,9 @@
     <Project Path="src/CryBits.Client.Host/CryBits.Client.Host.csproj" />
     <Project Path="src/CryBits.Offline.Host/CryBits.Offline.Host.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CryBits.Movement.Playground/CryBits.Movement.Playground.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
     <Project Path="tests/CryBits.Tests.Architecture/CryBits.Tests.Architecture.csproj" />
