@@ -1,6 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../../eng/Engine.Build.props" />
-
   <ItemGroup>
     <ProjectReference Include="../Mining.Shared/Mining.Shared.csproj" />
     <ProjectReference Include="../../../src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />

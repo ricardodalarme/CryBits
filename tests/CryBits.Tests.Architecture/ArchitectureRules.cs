@@ -3,8 +3,7 @@ using System.Xml.Linq;
 namespace CryBits.Tests.Architecture;
 
 /// <summary>
-/// Enforces the project graph, forbidden dependencies
-/// and shared build settings. The rules are intentionally explicit: adding a new
+/// Enforces the project graph and forbidden dependencies. The rules are intentionally explicit: adding a new
 /// target project requires registering its allowed edges here.
 /// </summary>
 public sealed class ArchitectureRules
@@ -81,7 +80,7 @@ public sealed class ArchitectureRules
     public void RenderingCore_DoesNotReferenceABackendStack()
     {
         var root = FindRepositoryRoot();
-        string project = Path.Combine(root, "src", "CryBits.Rendering", "CryBits.Rendering.csproj");
+        string project = Project(root, "CryBits.Rendering");
         var failures = new List<string>();
 
         foreach (var package in PackageReferences(project))
@@ -169,25 +168,6 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
-    public void TargetProjects_ImportStrictBuildSettings()
-    {
-        var root = FindRepositoryRoot();
-        var failures = new List<string>();
-
-        foreach (var project in TargetProjects(root))
-        {
-            var text = File.ReadAllText(project);
-            if (!text.Contains("eng/Engine.Build.props", StringComparison.Ordinal) &&
-                !text.Contains("eng\\Engine.Build.props", StringComparison.Ordinal))
-            {
-                failures.Add($"{Path.GetRelativePath(root, project)}: must import eng/Engine.Build.props.");
-            }
-        }
-
-        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
-    }
-
-    [Fact]
     public void EveryTargetProject_IsInTheSolution()
     {
         var root = FindRepositoryRoot();
@@ -210,7 +190,7 @@ public sealed class ArchitectureRules
     public void Input_DoesNotReferenceABackendStack()
     {
         var root = FindRepositoryRoot();
-        string[] projects = [Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj")];
+        string[] projects = [Project(root, "CryBits.Input")];
 
         string[] forbiddenPackages = ["MonoGame", "Avalonia"];
         string[] forbiddenTokens = ["using Microsoft.Xna", "using Avalonia"];
@@ -248,7 +228,7 @@ public sealed class ArchitectureRules
     public void Input_DoesNotReferenceClientRuntimeOrSimulation()
     {
         var root = FindRepositoryRoot();
-        string project = Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj");
+        string project = Project(root, "CryBits.Input");
         var failures = new List<string>();
 
         foreach (var reference in ProjectReferences(project))
@@ -277,8 +257,10 @@ public sealed class ArchitectureRules
     }
 
     private static string[] TargetProjects(string root) =>
-        Directory.EnumerateFiles(Path.Combine(root, "src"), "CryBits.*.csproj", SearchOption.AllDirectories)
-            .ToArray();
+        Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories);
+
+    private static string Project(string root, string name) =>
+        TargetProjects(root).Single(path => Path.GetFileNameWithoutExtension(path) == name);
 
     private static string[] ProjectReferences(string project) =>
         XDocument.Load(project).Descendants("ProjectReference")

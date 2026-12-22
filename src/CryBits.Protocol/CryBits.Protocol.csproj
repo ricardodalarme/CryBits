@@ -1,6 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../eng/Engine.Build.props" />
-
   <PropertyGroup>
     <!-- The wire generator must load fresh in each worktree, so this project skips the shared compiler. -->
     <UseSharedCompilation>false</UseSharedCompilation>

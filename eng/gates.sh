@@ -54,7 +54,7 @@ if [[ "${ENGINE_FORMAT:-0}" == "1" ]]; then
   echo "==> format"
   while IFS= read -r project; do
     dotnet format "$project" --verify-no-changes --no-restore
-  done < <(find src tests -maxdepth 2 -name 'CryBits.*.csproj' | sort)
+  done < <(git ls-files '*.csproj')
 fi
 
 echo "==> lane scripts"

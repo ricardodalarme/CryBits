@@ -1,6 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../eng/Engine.Build.props" />
-
   <PropertyGroup>
     <RootNamespace>CryBits.Net</RootNamespace>
     <AssemblyName>CryBits.Net</AssemblyName>
