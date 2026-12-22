@@ -221,19 +221,45 @@ public sealed class ProjectFolder
                 continue;
             }
 
-            var file = Files("localization").FirstOrDefault(candidate =>
-                (string?)Parse(candidate)["locale"] == locale);
-            if (file is null)
-            {
-                documents[$"localization/{locale}.json"] =
-                    new Document(null, new JsonObject { ["locale"] = locale, ["entries"] = after });
-                continue;
-            }
-
-            var document = Load(documents, file);
-            document.Merge(before, after, (JsonObject)document.Root["entries"]!, ["entries"]);
+            SaveLocale(locale, before, after, documents);
         }
     }
+
+    /// <summary>A locale may be split over several files: each key is written where it lives.</summary>
+    private void SaveLocale(string locale, JsonObject before, JsonObject after, Dictionary<string, Document> documents)
+    {
+        var files = Files("localization")
+            .Where(candidate => ((string?)Parse(candidate)["locale"])?.Trim() == locale)
+            .ToArray();
+        if (files.Length == 0)
+        {
+            var created = $"localization/{locale}.json";
+            for (var number = 2; File.Exists(Full(created)); number++)
+            {
+                created = $"localization/{locale}-{number}.json";
+            }
+
+            documents[created] = new Document(null, new JsonObject { ["locale"] = locale, ["entries"] = after });
+            return;
+        }
+
+        var held = files.Select(file => Parse(file)["entries"] as JsonObject ?? []).ToArray();
+        var keys = before.Select(static entry => entry.Key)
+            .Union(after.Select(static entry => entry.Key))
+            .Where(key => !JsonNode.DeepEquals(before[key], after[key]));
+        foreach (var group in keys.GroupBy(key => Math.Max(0, Array.FindIndex(held, entries => entries.ContainsKey(key)))))
+        {
+            var document = Load(documents, files[group.Key]);
+            document.Merge(
+                Pick(before, group),
+                Pick(after, group),
+                document.Object("entries"),
+                ["entries"]);
+        }
+    }
+
+    private static JsonObject Pick(JsonObject source, IEnumerable<string> keys) =>
+        new(keys.Where(source.ContainsKey).Select(key => KeyValuePair.Create(key, source[key]?.DeepClone())));
 
     private static JsonObject Entries(LocalizationSet set, string locale)
     {
@@ -351,6 +377,18 @@ public sealed class ProjectFolder
         public bool IsEmpty => Root.All(static property => property.Value is JsonArray { Count: 0 });
 
         public void Restructured() => _restructured = true;
+
+        /// <summary>The named object of the root, added when the file has none.</summary>
+        public JsonObject Object(string name)
+        {
+            if (Root[name] is not JsonObject value)
+            {
+                Root[name] = value = [];
+                _restructured = true;
+            }
+
+            return value;
+        }
 
         /// <summary>Applies the difference between two versions of an object to the file's object.</summary>
         public void Merge(JsonObject before, JsonObject after, JsonObject target, object[] path)

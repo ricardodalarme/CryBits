@@ -1,12 +1,17 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Workspace.Folders;
 using CryBits.Core.Ids;
 using CryBits.Editors.Modules.Definitions;
+using CryBits.Editors.Modules.Tilesets;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using CryBits.Editors.Views;
 using Avalonia.Headless;
 using Microsoft.Extensions.DependencyInjection;
+using System.Collections.Immutable;
 using Xunit;
 
 namespace CryBits.Editors.Tests;
@@ -53,6 +58,82 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal(40, Module(shell).ItemForm.Price);
         Assert.Equal([Path.GetFullPath(Game)], shell.RecentProjects);
     });
+
+    [Fact]
+    public Task An_unused_image_import_does_not_block_saving() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = Build(out var shell);
+        await shell.NewProjectAsync(Game, ct);
+        var tilesets = (TilesetEditorViewModel)shell.Modules.Single(static module => module.Id == "tilesets");
+        Assert.NotNull(tilesets.Import("other.png", AssetImportTests.Png(32, 32)));
+
+        SetPrice(shell, 40);
+        await shell.SaveAsync(ct);
+
+        Assert.Equal("Saved.", shell.StatusMessage);
+        Assert.Contains("\"price\": 40", File.ReadAllText(PotionFile));
+    });
+
+    [Fact]
+    public Task Text_split_over_files_is_saved_where_each_key_lives() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = Build(out var shell);
+        await shell.NewProjectAsync(Game, ct);
+        var first = Path.Combine(Game, "localization", "en.json");
+        var second = Path.Combine(Game, "localization", "more.json");
+        File.WriteAllText(second, "{\n  \"locale\": \"en\",\n  \"entries\": { \"a\": \"A\", \"b\": \"B\" }\n}\n");
+        var untouched = File.ReadAllText(first);
+        var folder = ProjectFolder.Open(Game);
+
+        folder.Save(With(folder.Snapshot, "en", ("a", "changed"), ("b", null)));
+
+        Assert.Equal(untouched, File.ReadAllText(first));
+        var reopened = ProjectFolder.Open(Game).Snapshot.Localization;
+        Assert.Equal("changed", reopened.Get(new LocalizationKey("a")));
+        Assert.False(reopened.TryGet(new LocalizationKey("b"), out _));
+    });
+
+    [Fact]
+    public Task A_new_locale_does_not_replace_a_file_of_another() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        using var provider = Build(out var shell);
+        await shell.NewProjectAsync(Game, TestContext.Current.CancellationToken);
+        var taken = Path.Combine(Game, "localization", "fr.json");
+        var german = "{ \"locale\": \"de\", \"entries\": { \"a\": \"A\" } }";
+        File.WriteAllText(taken, german);
+        var folder = ProjectFolder.Open(Game);
+
+        folder.Save(With(folder.Snapshot, "fr", ("a", "Ah")));
+
+        Assert.Equal(german, File.ReadAllText(taken));
+        Assert.Equal("Ah", ProjectFolder.Open(Game).Snapshot.Localization.Get(new LocalizationKey("a"), "fr"));
+    });
+
+    private static ContentSnapshot With(ContentSnapshot snapshot, string locale, params (string Key, string? Text)[] changes)
+    {
+        var entries = snapshot.Localization.Locales.TryGetValue(locale, out var catalog)
+            ? catalog.Entries
+            : ImmutableDictionary<LocalizationKey, string>.Empty;
+        foreach (var (key, text) in changes)
+        {
+            entries = text is null
+                ? entries.Remove(new LocalizationKey(key))
+                : entries.SetItem(new LocalizationKey(key), text);
+        }
+
+        return new ContentSnapshot(
+            snapshot.Revision,
+            snapshot.SchemaVersion,
+            snapshot.Definitions,
+            snapshot.Maps,
+            snapshot.Assets,
+            snapshot.Rules,
+            new LocalizationSet(
+                snapshot.Localization.Locales.SetItem(locale, new LocalizationCatalog(locale, entries)),
+                snapshot.Localization.FallbackLocale));
+    }
 
     [Theory]
     [InlineData(false)]

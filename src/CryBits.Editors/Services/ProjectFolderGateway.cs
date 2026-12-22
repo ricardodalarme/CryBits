@@ -84,8 +84,11 @@ public sealed class ProjectFolderGateway : IContentServiceGateway
     }
 
     /// <inheritdoc />
-    public Task<bool> HasAssetAsync(ContentHash hash, CancellationToken ct = default) =>
-        Task.FromResult(_folder.Snapshot.Assets.Items.Any(asset => asset.ContentHash == hash));
+    /// <remarks>
+    /// A folder has nothing to upload to. Imports no document uses are ignored, and a draft whose assets
+    /// changed is refused by the save itself.
+    /// </remarks>
+    public Task<bool> HasAssetAsync(ContentHash hash, CancellationToken ct = default) => Task.FromResult(true);
 
     /// <inheritdoc />
     public Task UploadAssetAsync(ContentHash hash, Stream content, CancellationToken ct = default) =>
