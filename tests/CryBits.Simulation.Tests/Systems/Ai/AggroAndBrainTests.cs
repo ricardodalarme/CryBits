@@ -156,6 +156,24 @@ public sealed class NpcBrainSystemTests
         Assert.True(zone.World.Read<Position>(npc).World.DistanceSquared(target) < start.DistanceSquared(target));
     }
 
+    /// <summary>A target behind a wall with no way round is searched for only now and then.</summary>
+    [Fact]
+    public void A_failed_path_search_backs_off()
+    {
+        var zone = new AiZone(AiTestKit.NewContent(blocked: tile => tile.X == 3));
+        AiTestKit.AddNpc(zone, 1, new TilePosition(1, 1), AiTestKit.AggressiveNpc);
+        AiTestKit.AddPlayer(zone, 2, new TilePosition(5, 1));
+        var searches = 0;
+
+        for (var tick = 1; tick <= 4 * NpcBrainSystem.FailedPlanRetryInterval; tick++)
+        {
+            zone.RunGameplay(tick);
+            searches += zone.Brain.LastSearchCount;
+        }
+
+        Assert.InRange(searches, 1, 5);
+    }
+
     /// <summary>Wandering is a pure function of the seed, the tick, and the spawn.</summary>
     [Fact]
     public void Wander_is_deterministic()
