@@ -1,0 +1,30 @@
+{
+  "locale": "pt-BR",
+  "entries": {
+    "class.adventurer.name": "Aventureiro",
+    "class.adventurer.description": "Hábil com a lâmina e difícil de assustar.",
+    "item.health_potion.name": "Poção de vida",
+    "item.health_potion.description": "Recupera 40 de vida.",
+    "item.mana_potion.name": "Poção de mana",
+    "item.mana_potion.description": "Recupera 30 de mana.",
+    "item.short_sword.name": "Espada curta",
+    "item.short_sword.description": "Leve e confiável.",
+    "item.iron_shield.name": "Escudo de ferro",
+    "item.iron_shield.description": "Desvia presas e garras.",
+    "item.woodsman_axe.name": "Machado de lenhador",
+    "item.woodsman_axe.description": "Pesado, lento e muito afiado.",
+    "item.spider_fang.name": "Presa de aranha",
+    "item.spider_fang.description": "O comerciante paga por isto.",
+    "npc.spider.name": "Aranha da floresta",
+    "npc.spider.description": "Caça quem sai da estrada.",
+    "npc.shopkeeper.name": "Bruno, o comerciante",
+    "npc.shopkeeper.description": "Vende o necessário para sobreviver à mata.",
+    "npc.shopkeeper.greeting": "Cuidado a leste. As aranhas estão famintas.",
+    "shop.general.name": "Mercadorias do Bruno",
+    "shop.general.description": "Poções, lâminas e escudos.",
+    "map.village.name": "Vila da Clareira",
+    "map.wilds.name": "Mata antiga",
+    "tileset.nature.name": "Natureza",
+    "tileset.buildings.name": "Construções"
+  }
+}

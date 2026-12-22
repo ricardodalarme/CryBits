@@ -1,0 +1,30 @@
+{
+  "locale": "en",
+  "entries": {
+    "class.adventurer.name": "Adventurer",
+    "class.adventurer.description": "Handy with a blade and hard to scare.",
+    "item.health_potion.name": "Health potion",
+    "item.health_potion.description": "Restores 40 health.",
+    "item.mana_potion.name": "Mana potion",
+    "item.mana_potion.description": "Restores 30 mana.",
+    "item.short_sword.name": "Short sword",
+    "item.short_sword.description": "Light and reliable.",
+    "item.iron_shield.name": "Iron shield",
+    "item.iron_shield.description": "Turns aside fangs and claws.",
+    "item.woodsman_axe.name": "Woodsman's axe",
+    "item.woodsman_axe.description": "Heavy, slow and very sharp.",
+    "item.spider_fang.name": "Spider fang",
+    "item.spider_fang.description": "The shopkeeper pays for these.",
+    "npc.spider.name": "Forest spider",
+    "npc.spider.description": "Hunts anyone who leaves the road.",
+    "npc.shopkeeper.name": "Bruno the trader",
+    "npc.shopkeeper.description": "Sells what you need to survive the wilds.",
+    "npc.shopkeeper.greeting": "Careful out east. The spiders are hungry.",
+    "shop.general.name": "Bruno's goods",
+    "shop.general.description": "Potions, blades and shields.",
+    "map.village.name": "Clearing village",
+    "map.wilds.name": "Old wilds",
+    "tileset.nature.name": "Nature",
+    "tileset.buildings.name": "Buildings"
+  }
+}

@@ -1,0 +1,408 @@
+{
+  "assets": [
+    {
+      "id": "8d00be19-4d24-57c3-8712-18ec8ed5a0ea",
+      "kind": "texture",
+      "path": "textures/tiles-nature.png"
+    },
+    {
+      "id": "c5567f19-7249-515c-be16-3a2407e6ec00",
+      "kind": "texture",
+      "path": "textures/tiles-buildings.png"
+    },
+    {
+      "id": "b30e85a7-37d9-5299-8378-522ed3ef3c05",
+      "kind": "texture",
+      "path": "icons/health-potion.png"
+    },
+    {
+      "id": "e42ea141-f958-5464-9dda-433632c20c71",
+      "kind": "texture",
+      "path": "icons/mana-potion.png"
+    },
+    {
+      "id": "f11f083e-0c12-5fdb-9732-8d46a130ce3b",
+      "kind": "texture",
+      "path": "icons/short-sword.png"
+    },
+    {
+      "id": "ac77ab77-5341-54da-9aa9-20b1d10545b4",
+      "kind": "texture",
+      "path": "icons/iron-shield.png"
+    },
+    {
+      "id": "06ffa900-a155-5001-84b9-e38f6d9a41dc",
+      "kind": "texture",
+      "path": "icons/woodsman-axe.png"
+    },
+    {
+      "id": "3d8f6a23-1224-5f12-85ca-c8c397283cb2",
+      "kind": "texture",
+      "path": "icons/spider-fang.png"
+    },
+    {
+      "id": "c8a59fe1-f300-50da-83c0-4c0ff66b3c93",
+      "kind": "spriteSheet",
+      "path": "sprites/hero-male.png",
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "50862fe4-f064-5360-8742-b1cd16515a2e",
+      "kind": "spriteSheet",
+      "path": "sprites/hero-female.png",
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "cec357d6-ccc3-53ae-820b-232681a22b3d",
+      "kind": "spriteSheet",
+      "path": "sprites/shopkeeper.png",
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "2b9453d4-4f9c-53ef-998b-d24224396a95",
+      "kind": "spriteSheet",
+      "path": "sprites/spider.png",
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 64,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        },
+        {
+          "x": 64,
+          "y": 96,
+          "width": 32,
+          "height": 32,
+          "durationTicks": 6
+        }
+      ]
+    }
+  ]
+}

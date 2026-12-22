@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "id": "64492d42-68c4-54ae-8dcf-341458fdc461",
+      "name": "item.woodsman_axe.name",
+      "description": "item.woodsman_axe.description",
+      "icon": "06ffa900-a155-5001-84b9-e38f6d9a41dc",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 150,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 8
+        },
+        {
+          "kind": "agility",
+          "amount": -1
+        }
+      ],
+      "potionEffects": []
+    }
+  ]
+}

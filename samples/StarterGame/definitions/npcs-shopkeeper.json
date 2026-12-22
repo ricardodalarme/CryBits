@@ -1,0 +1,31 @@
+{
+  "npcs": [
+    {
+      "id": "e77052b0-c925-54fd-87be-79aedd54bb49",
+      "name": "npc.shopkeeper.name",
+      "description": "npc.shopkeeper.description",
+      "sprite": "cec357d6-ccc3-53ae-820b-232681a22b3d",
+      "behavior": "idle",
+      "stats": {
+        "strength": 5,
+        "endurance": 20,
+        "intelligence": 10,
+        "agility": 3,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 500,
+        "mp": 0,
+        "maxHp": 500,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 32,
+      "experienceReward": 0,
+      "drops": [],
+      "dialogue": "npc.shopkeeper.greeting",
+      "shop": "6e59382d-8571-5f3e-91b4-c575f9830764",
+      "respawnSeconds": 5
+    }
+  ]
+}

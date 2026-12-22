@@ -1,0 +1,41 @@
+{
+  "classes": [
+    {
+      "id": "e9a5c01d-68bf-5a6c-9a05-60e9654a7ef8",
+      "name": "class.adventurer.name",
+      "description": "class.adventurer.description",
+      "sprite": "c8a59fe1-f300-50da-83c0-4c0ff66b3c93",
+      "femaleSprite": "50862fe4-f064-5360-8742-b1cd16515a2e",
+      "allowedGenders": "unisex",
+      "baseStats": {
+        "strength": 8,
+        "endurance": 6,
+        "intelligence": 3,
+        "agility": 5,
+        "will": 4
+      },
+      "baseVitals": {
+        "hp": 120,
+        "mp": 40,
+        "maxHp": 120,
+        "maxMp": 40
+      },
+      "startingItems": [
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "amount": 3
+        },
+        {
+          "item": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
+          "amount": 1
+        }
+      ],
+      "startMap": "db9435c7-ef10-5a47-90c7-5de774dbf274",
+      "startPosition": {
+        "x": 19,
+        "y": 16
+      },
+      "startDirection": "down"
+    }
+  ]
+}
