@@ -1,0 +1,256 @@
+{
+  "items": [
+    {
+      "id": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
+      "name": "item.short_sword.name",
+      "description": "item.short_sword.description",
+      "icon": "659edf78-a182-54fe-b05c-b23b56f1301e",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 60,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 4
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "370b1b46-ed73-540c-a441-50fc42345aa1",
+      "name": "item.katana.name",
+      "description": "item.katana.description",
+      "icon": "63c77d4d-6fcb-5a79-98a7-ddf0f669408b",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 60,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 3
+        },
+        {
+          "kind": "agility",
+          "amount": 2
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "8952676e-bfd0-52b4-b492-ee14bbba8823",
+      "name": "item.staff.name",
+      "description": "item.staff.description",
+      "icon": "b3e99266-e6b7-5f95-b42e-8ebb021b0da5",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 40,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 3
+        },
+        {
+          "kind": "will",
+          "amount": 2
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "64492d42-68c4-54ae-8dcf-341458fdc461",
+      "name": "item.woodsman_axe.name",
+      "description": "item.woodsman_axe.description",
+      "icon": "3732bc89-e2cd-5f79-813c-d848c966c29f",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 150,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 8
+        },
+        {
+          "kind": "agility",
+          "amount": -1
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "1252967e-5cee-567b-8290-f7091dfaaea2",
+      "name": "item.lance.name",
+      "description": "item.lance.description",
+      "icon": "9d5a479d-661a-529d-b294-dbebd6098a29",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 320,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 11
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "7bf9051f-c3bd-5cb3-b331-d9f9f6fb33e8",
+      "name": "item.demon_blade.name",
+      "description": "item.demon_blade.description",
+      "icon": "b71178c8-caf9-506e-853c-dce290da62d8",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 900,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 16
+        },
+        {
+          "kind": "endurance",
+          "amount": 3
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "b65ed617-5043-5711-bf2a-c1b82e870e4e",
+      "name": "item.leather_armor.name",
+      "description": "item.leather_armor.description",
+      "icon": "f87e4e22-3b05-585f-b6db-6602e043af4f",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "armor",
+      "price": 90,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 5
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "865bd6bf-6fec-5b72-858d-fddb024f3b8e",
+      "name": "item.iron_armor.name",
+      "description": "item.iron_armor.description",
+      "icon": "984ca466-1942-5c73-945a-347122733291",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "armor",
+      "price": 260,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 11
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "d06bf496-4ac8-573d-9ff6-e8b71eee1afc",
+      "name": "item.iron_helmet.name",
+      "description": "item.iron_helmet.description",
+      "icon": "9f6556df-08ec-56af-b207-20f713461f1b",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "helmet",
+      "price": 120,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 4
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "e74dccda-2a29-553f-baeb-8edf5829c9ea",
+      "name": "item.iron_shield.name",
+      "description": "item.iron_shield.description",
+      "icon": "47230cdc-0c80-5572-984a-026c98bd1e06",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "shield",
+      "price": 80,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 4
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "793856f6-632c-5b53-842e-e98c7d1d3803",
+      "name": "item.swift_boots.name",
+      "description": "item.swift_boots.description",
+      "icon": "82761722-0ea5-5d01-85a5-c6a30141c824",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "boots",
+      "price": 110,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "agility",
+          "amount": 4
+        },
+        {
+          "kind": "endurance",
+          "amount": 1
+        }
+      ],
+      "potionEffects": []
+    },
+    {
+      "id": "49a592a2-2d43-5519-b39a-cf071ff6d71d",
+      "name": "item.demon_eye.name",
+      "description": "item.demon_eye.description",
+      "icon": "458544e2-37a8-5662-a906-7f28e93ee7ef",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "accessory",
+      "price": 600,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 4
+        },
+        {
+          "kind": "endurance",
+          "amount": 4
+        }
+      ],
+      "potionEffects": []
+    }
+  ]
+}

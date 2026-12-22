@@ -1,41 +1,71 @@
-# Starter game art
+# Demo game art and sound
 
-All art is by Kenney (https://kenney.nl) under Creative Commons Zero (CC0 1.0,
-http://creativecommons.org/publicdomain/zero/1.0/). It is free for any use and needs no
-credit. The files were made from two packs, downloaded from OpenGameArt:
+Every image and sound comes from the **Ninja Adventure Asset Pack** by Pixel-boy and AAA.
 
-| Pack | Source | SHA-256 of the archive |
-|---|---|---|
-| Tiny Town 1.1 | https://opengameart.org/content/tiny-town (`kenney_tiny-town.zip`) | `9768692dccff1d706408a5aedd6ca4f6cd1409506cbc84cb2f862919764be977` |
-| Tiny Dungeon 1.0 | https://opengameart.org/content/tiny-dungeon (`kenney_tinydungeon.zip`) | `c109438ab06f65fd80f9b2686a4cf9c7c11dc64444b47333ec71d602f8bb5fc7` |
+- Source: https://pixel-boy.itch.io/ninja-adventure-asset-pack
+- Licence: Creative Commons Zero (CC0 1.0); the pack's licence text is in `LICENSE-NinjaAdventure.txt`.
+  It is free for any use, including commercial, and needs no credit.
+- Archive used: `Ninja Adventure - Asset Pack.zip`, SHA-256
+  `ef3c0abcac9f3e124476a8d5ab0a525d69e59f6d2fdef5c621e8260f5c62d1eb`
 
-Changes made: 16 px tiles scaled to 32 px without smoothing, arranged into 8x8 sheets and
-placed over grass or stone. The character sheets add walking, back and side frames drawn from
-each single front-facing tile.
+Only what the demo uses is copied, converted by `tools/convert_assets.py`. The tile sheets hold just
+the cells the maps place, over their ground colour. Character sheets are rearranged into the engine
+layout. Sounds are mono 22 kHz; the music is ADPCM.
+
+To rebuild the files from the unpacked download:
+
+```bash
+python3 -I samples/StarterGame/tools/convert_assets.py "<unpacked pack folder>"
+```
 
 ## Files
 
-Numbers are tile numbers in the pack's `Tilemap/tilemap_packed.png`, counted left to right.
-
 | File | Made from |
 |---|---|
-| `assets/textures/tiles-nature.png` | Tiny Town 0-5, 12-17, 24-29, 36-38, 43-46, 59, 80-83 |
-| `assets/textures/tiles-buildings.png` | Tiny Town 48-55, 60-66, 72, 73, 75-77, 79, 84, 85, 88, 89, 92, 96-98, 104, 107-110, 120-122; Tiny Dungeon 6, 18, 40, 63-66, 74, 89 |
-| `assets/sprites/hero-male.png` | Tiny Dungeon 85 |
-| `assets/sprites/hero-female.png` | Tiny Dungeon 99 |
-| `assets/sprites/shopkeeper.png` | Tiny Dungeon 86 |
-| `assets/sprites/spider.png` | Tiny Dungeon 122 |
-| `assets/icons/gold.png` | Drawn for this repository (CC0) |
-| `assets/icons/health-potion.png` | Tiny Dungeon 115 |
-| `assets/icons/mana-potion.png` | Tiny Dungeon 116 |
-| `assets/icons/short-sword.png` | Tiny Dungeon 104 |
-| `assets/icons/iron-shield.png` | Tiny Dungeon 102 |
-| `assets/icons/woodsman-axe.png` | Tiny Dungeon 118 |
-| `assets/icons/spider-fang.png` | Tiny Dungeon 105 |
+| `assets/textures/tiles-nature.png` | cells of `Backgrounds/Tilesets/TilesetFloor.png`, `Backgrounds/Tilesets/TilesetNature.png` |
+| `assets/textures/tiles-buildings.png` | cells of `Backgrounds/Tilesets/TilesetHouse.png` |
+| `assets/textures/tiles-cave.png` | cells of `Backgrounds/Tilesets/TilesetDungeon.png`, `Backgrounds/Tilesets/TilesetFloor.png`, `Backgrounds/Tilesets/TilesetHouse.png`, `Backgrounds/Tilesets/TilesetNature.png`, `Backgrounds/Tilesets/TilesetRelief.png` |
+| `assets/sprites/knight.png` | `Actor/Character/Knight/SpriteSheet.png` |
+| `assets/sprites/ninja.png` | `Actor/Character/NinjaBlue/SpriteSheet.png` |
+| `assets/sprites/hunter.png` | `Actor/Character/Hunter/SpriteSheet.png` |
+| `assets/sprites/shopkeeper.png` | `Actor/Character/OldMan/SpriteSheet.png` |
+| `assets/sprites/villager.png` | `Actor/Character/Villager2/SpriteSheet.png` |
+| `assets/sprites/woman.png` | `Actor/Character/Woman/SpriteSheet.png` |
+| `assets/sprites/slime.png` | `Actor/Monster/Slime/Slime.png` |
+| `assets/sprites/spider.png` | `Actor/Monster/SpiderRed/SpriteSheet.png` |
+| `assets/sprites/bat.png` | `Actor/Monster/BlueBat/SpriteSheet.png` |
+| `assets/sprites/mushroom.png` | `Actor/Monster/Mushroom/mushroom.png` |
+| `assets/sprites/skull.png` | `Actor/Monster/Skull/SpriteSheet.png` |
+| `assets/sprites/snake.png` | `Actor/Monster/Snake/Snake.png` |
+| `assets/sprites/cyclops.png` | `Actor/Boss/DemonCyclop/Walk.png` |
+| `assets/icons/gold.png` | `Items/Object/MoneyBag.png` |
+| `assets/icons/health-potion.png` | `Items/Potion/LifePot.png` |
+| `assets/icons/greater-health-potion.png` | `Items/Potion/Medipack.png` |
+| `assets/icons/short-sword.png` | `Items/WeaponCharacter/Sword/Sprite.png` |
+| `assets/icons/katana.png` | `Items/WeaponCharacter/Katana/Sprite.png` |
+| `assets/icons/staff.png` | `Items/WeaponCharacter/Stick/Sprite.png` |
+| `assets/icons/woodsman-axe.png` | `Items/WeaponCharacter/Axe/Sprite.png` |
+| `assets/icons/lance.png` | `Items/WeaponCharacter/Lance2/Sprite.png` |
+| `assets/icons/demon-blade.png` | `Items/WeaponCharacter/BigSword/Sprite.png` |
+| `assets/icons/leather-armor.png` | `Items/Equipment/Armor/ArmorCopper.png` |
+| `assets/icons/iron-armor.png` | `Items/Equipment/Armor/ArmorIron.png` |
+| `assets/icons/iron-helmet.png` | `Items/Equipment/Helmet/HelmetKnightIron.png` |
+| `assets/icons/iron-gauntlet.png` | `Items/Equipment/Hand/GauntletKnightIron.png` |
+| `assets/icons/swift-boots.png` | `Items/Equipment/Shoes/BootsLeather.png` |
+| `assets/icons/demon-eye.png` | `Items/Equipment/Jewelry/PendantJewelGold.png` |
+| `assets/icons/spider-fang.png` | `Items/Resource/feather.png` |
+| `assets/icons/slime-jelly.png` | `Items/Resource/GemGreen.png` |
+| `assets/icons/bat-wing.png` | `Items/Resource/GemPurple.png` |
+| `assets/icons/bone.png` | `Items/WeaponCharacter/Bone/Sprite.png` |
+| `audio/click.wav` | `Audio/Sounds/Menu/Accept.wav` |
+| `audio/swing.wav` | `Audio/Sounds/Whoosh & Slash/Slash.wav` |
+| `audio/hit.wav` | `Audio/Sounds/Hit & Impact/Hit1.wav` |
+| `audio/hurt.wav` | `Audio/Sounds/Hit & Impact/Impact.wav` |
+| `audio/kill.wav` | `Audio/Sounds/Hit & Impact/Hit5.wav` |
+| `audio/pickup.wav` | `Audio/Sounds/Bonus/Bonus.wav` |
+| `audio/coin.wav` | `Audio/Sounds/Bonus/Coin.wav` |
+| `audio/levelup.wav` | `Audio/Jingles/LevelUp1.wav` |
+| `audio/death.wav` | `Audio/Jingles/GameOver.wav` |
+| `audio/music.wav` | the first 40 seconds of `Audio/Musics/4 - Village.ogg` |
 
-## Sound and music
-
-Every file in `audio/` is original, written by `audio/make_sounds.py`, and released under CC0 1.0.
-Change a sound by editing the script and running it, or replace the `.wav` file with your own.
-The client plays them by file name: `click`, `swing`, `hit`, `hurt`, `kill`, `pickup`, `coin`,
-`levelup`, `death`, and `music`, which loops. A game folder's own `audio/` replaces these.
+The interface in `ui/` is not from this pack.

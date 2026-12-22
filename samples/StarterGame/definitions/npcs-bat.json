@@ -1,0 +1,42 @@
+{
+  "npcs": [
+    {
+      "id": "a118cb1f-d396-5ce1-81c3-fde29ddccffb",
+      "name": "npc.bat.name",
+      "description": "npc.bat.description",
+      "sprite": "579c909b-0ed6-549b-9f09-c2278498f5e5",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 10,
+        "endurance": 2,
+        "intelligence": 0,
+        "agility": 8,
+        "will": 1
+      },
+      "vitals": {
+        "hp": 45,
+        "mp": 0,
+        "maxHp": 45,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 6,
+      "movementSpeed": 90,
+      "experienceReward": 60,
+      "drops": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 900,
+          "minAmount": 6,
+          "maxAmount": 12
+        },
+        {
+          "item": "999f43ea-f03a-56e1-8edf-df6fa5b226d6",
+          "chancePerMille": 600,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ],
+      "respawnSeconds": 25
+    }
+  ]
+}

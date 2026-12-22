@@ -1,0 +1,48 @@
+{
+  "npcs": [
+    {
+      "id": "951360d8-79c6-517a-afde-fef97672da75",
+      "name": "npc.snake.name",
+      "description": "npc.snake.description",
+      "sprite": "bc02851b-55a6-5921-a271-8af2f0bce999",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 8,
+        "endurance": 3,
+        "intelligence": 0,
+        "agility": 4,
+        "will": 1
+      },
+      "vitals": {
+        "hp": 55,
+        "mp": 0,
+        "maxHp": 55,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 4,
+      "movementSpeed": 64,
+      "experienceReward": 55,
+      "drops": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 800,
+          "minAmount": 5,
+          "maxAmount": 10
+        },
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "chancePerMille": 250,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "793856f6-632c-5b53-842e-e98c7d1d3803",
+          "chancePerMille": 80,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ],
+      "respawnSeconds": 25
+    }
+  ]
+}

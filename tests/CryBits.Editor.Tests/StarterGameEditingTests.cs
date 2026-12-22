@@ -28,6 +28,7 @@ public sealed class StarterGameEditingTests : IDisposable
     [Theory]
     [InlineData("village")]
     [InlineData("wilds")]
+    [InlineData("cave")]
     public void Undoing_a_painted_tile_and_saving_restores_the_map_file(string name)
     {
         var folder = ProjectFolder.Open(_game);
@@ -97,7 +98,7 @@ public sealed class StarterGameEditingTests : IDisposable
         Assert.Empty(dialogs.Errors);
         Assert.Empty(shell.Diagnostics);
         var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
-        Assert.Equal(["Clearing village", "Old wilds"], maps.MapChoices.Order(StringComparer.Ordinal));
+        Assert.Equal(["Clearing village", "Cyclops cave", "Old wilds"], maps.MapChoices.Order(StringComparer.Ordinal));
         Assert.Contains("0: Nature", maps.Palette.Select(static entry => entry.DisplayText));
         Assert.NotNull(maps.SelectedPaletteImage);
         Screenshot(window, "maps");

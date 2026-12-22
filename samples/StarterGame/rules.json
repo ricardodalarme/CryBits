@@ -1,6 +1,6 @@
 {
   "fallbackLocale": "en",
-  "tileSize": 32,
+  "tileSize": 16,
   "movement": {
     "walkUnitsPerTick": 140,
     "runUnitsPerTick": 220,
@@ -9,7 +9,7 @@
   },
   "combat": {
     "baseDamage": 10,
-    "defenseScale": 1,
+    "defenseScale": 500,
     "criticalChancePerMille": 50,
     "criticalMultiplierPerMille": 1500,
     "attackCooldownTicks": 23,

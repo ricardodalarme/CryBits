@@ -4,7 +4,7 @@
       "id": "c9975f13-c050-5439-b633-fe449273a971",
       "name": "npc.spider.name",
       "description": "npc.spider.description",
-      "sprite": "2b9453d4-4f9c-53ef-998b-d24224396a95",
+      "sprite": "e655f8bc-9ca4-5272-a95e-d8bb07d0565e",
       "behavior": "aggressive",
       "stats": {
         "strength": 5,
