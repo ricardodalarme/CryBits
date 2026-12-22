@@ -87,12 +87,12 @@ internal static class ReferenceRules
                     FormattableString.Invariant($"Node '{node.Key}' has more than {DialogueDefinition.MaxChoices} choices."));
             }
 
-            CheckQuest(node.When.Quest);
+            CheckQuest(node.When.Quest, $"node '{node.Key}' field 'when.quest'");
             foreach (var choice in node.Choices)
             {
-                CheckQuest(choice.When.Quest);
-                CheckQuest(choice.StartsQuest);
-                CheckQuest(choice.FinishesQuest);
+                CheckQuest(choice.When.Quest, $"node '{node.Key}' field 'when.quest'");
+                CheckQuest(choice.StartsQuest, $"node '{node.Key}' field 'startsQuest'");
+                CheckQuest(choice.FinishesQuest, $"node '{node.Key}' field 'finishesQuest'");
                 if (choice.Next is { } next && !keys.Contains(next))
                 {
                     Fail(ValidationCodes.InvalidDialogue,
@@ -101,12 +101,13 @@ internal static class ReferenceRules
             }
         }
 
-        void CheckQuest(ContentId<QuestDefinition>? quest)
+        void CheckQuest(ContentId<QuestDefinition>? quest, string field)
         {
             if (quest is { } id && !context.Definitions.Get<QuestDefinition>().TryGet(id, out _))
             {
                 Fail(ValidationCodes.MissingQuest,
-                    FormattableString.Invariant($"The quest '{id.Value:D}' does not exist in the quest catalog."));
+                    FormattableString.Invariant(
+                        $"The dialogue {field} references the quest '{id.Value:D}', which does not exist in the quest catalog."));
             }
         }
     }
@@ -132,13 +133,15 @@ internal static class ReferenceRules
             if (objective.Kill is { } npc && !context.TryGetNpc(npc, out _))
             {
                 Fail(ValidationCodes.MissingNpc,
-                    FormattableString.Invariant($"The NPC '{npc.Value:D}' does not exist in the NPC catalog."));
+                    FormattableString.Invariant(
+                        $"The quest objective field 'kill' references the NPC '{npc.Value:D}', which does not exist in the NPC catalog."));
             }
 
             if (objective.Item is { } item && !context.TryGetItem(item, out _))
             {
                 Fail(ValidationCodes.MissingItem,
-                    FormattableString.Invariant($"The item '{item.Value:D}' does not exist in the item catalog."));
+                    FormattableString.Invariant(
+                        $"The quest objective field 'item' references the item '{item.Value:D}', which does not exist in the item catalog."));
             }
         }
 
@@ -147,14 +150,15 @@ internal static class ReferenceRules
             if (!context.TryGetItem(reward.Item, out _) || reward.Amount <= 0)
             {
                 Fail(ValidationCodes.MissingItem,
-                    FormattableString.Invariant($"The reward '{reward.Item.Value:D}' needs an existing item and an amount above zero."));
+                    FormattableString.Invariant(
+                        $"The reward field 'rewards' needs an existing item '{reward.Item.Value:D}' and an amount above zero."));
             }
         }
 
         if (definition.Requires is { } required
             && (required == definition.Id || !context.Definitions.Get<QuestDefinition>().TryGet(required, out _)))
         {
-            Fail(ValidationCodes.MissingQuest, "The 'requires' quest must be another existing quest.");
+            Fail(ValidationCodes.MissingQuest, "The quest field 'requires' must name another existing quest.");
         }
     }
 
@@ -208,7 +212,7 @@ internal static class ReferenceRules
             context.Error(
                 ValidationCodes.MissingDialogue,
                 FormattableString.Invariant(
-                    $"The conversation '{conversation.Value:D}' does not exist in the dialogue catalog."),
+                    $"The NPC field 'conversation' references the conversation '{conversation.Value:D}', which does not exist in the dialogue catalog."),
                 source);
         }
 

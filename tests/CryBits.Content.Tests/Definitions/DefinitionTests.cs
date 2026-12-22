@@ -21,6 +21,8 @@ public sealed class DefinitionTests
     [InlineData(typeof(ItemDefinition))]
     [InlineData(typeof(NpcDefinition))]
     [InlineData(typeof(ShopDefinition))]
+    [InlineData(typeof(DialogueDefinition))]
+    [InlineData(typeof(QuestDefinition))]
     [InlineData(typeof(TilesetDefinition))]
     [InlineData(typeof(AssetDescriptor))]
     public void Definition_properties_are_init_only(Type definitionType)
@@ -97,6 +99,96 @@ public sealed class DefinitionTests
         Assert.Single(definition.Drops);
         Assert.Equal(500, definition.Drops[0].ChancePerMille);
         Assert.Equal(30, definition.RespawnSeconds);
+    }
+
+    /// <summary>A dialogue definition preserves its nodes, conditions, choices and references.</summary>
+    [Fact]
+    public void Dialogue_definition_preserves_values()
+    {
+        var definition = DefinitionTestData.CreateDialogue();
+
+        Assert.Equal(DefinitionTestData.DialogueId, definition.Id);
+        Assert.Equal(2, definition.Nodes.Length);
+
+        var start = definition.Nodes[0];
+        Assert.Equal("start", start.Key);
+        Assert.Equal("dialogue.shop.greeting", start.Text.Value);
+        Assert.Equal(QuestState.Active, start.When.Is);
+        Assert.Equal(DefinitionTestData.QuestId, start.When.Quest);
+        Assert.Equal(2, start.When.MinLevel);
+        Assert.Equal(2, start.Choices.Length);
+
+        var accept = start.Choices[0];
+        Assert.Equal("dialogue.shop.accept", accept.Text.Value);
+        Assert.Equal("next", accept.Next);
+        Assert.Equal(DefinitionTestData.QuestId, accept.StartsQuest);
+        Assert.False(accept.OpensShop);
+        Assert.Equal(QuestState.Available, accept.When.Is);
+
+        var leave = start.Choices[1];
+        Assert.True(leave.OpensShop);
+        Assert.Equal(DefinitionTestData.QuestId, leave.FinishesQuest);
+        Assert.Null(leave.Next);
+    }
+
+    /// <summary>A quest definition preserves its prerequisites, objectives and rewards.</summary>
+    [Fact]
+    public void Quest_definition_preserves_values()
+    {
+        var definition = DefinitionTestData.CreateQuest();
+
+        Assert.Equal(DefinitionTestData.QuestId, definition.Id);
+        Assert.Equal("quest.wolves.name", definition.Name.Value);
+        Assert.Equal("quest.wolves.description", definition.Description?.Value);
+        Assert.Equal(3, definition.MinLevel);
+        Assert.NotNull(definition.Requires);
+        Assert.Equal(2, definition.Objectives.Length);
+        Assert.Equal(new QuestObjective(DefinitionTestData.NpcId, null, 3), definition.Objectives[0]);
+        Assert.Equal(new QuestObjective(null, DefinitionTestData.ItemId, 2), definition.Objectives[1]);
+        Assert.Equal(75, definition.Experience);
+        Assert.Equal(new ItemStackDefinition(DefinitionTestData.ItemId, 5), Assert.Single(definition.Rewards));
+    }
+
+    /// <summary>Omitted dialogue choices and quest collections normalize to empty arrays.</summary>
+    [Fact]
+    public void Dialogue_and_quest_collection_defaults_are_empty()
+    {
+        var dialogue = new DialogueDefinition
+        {
+            Id = DefinitionTestData.DialogueId,
+            Name = new LocalizationKey("dialogue.empty.name"),
+        };
+        var quest = new QuestDefinition
+        {
+            Id = DefinitionTestData.QuestId,
+            Name = new LocalizationKey("quest.empty.name"),
+        };
+
+        Assert.False(dialogue.Nodes.IsDefault);
+        Assert.Empty(dialogue.Nodes);
+        Assert.False(quest.Objectives.IsDefault);
+        Assert.Empty(quest.Objectives);
+        Assert.False(quest.Rewards.IsDefault);
+        Assert.Empty(quest.Rewards);
+
+        var node = new DialogueNode { Key = "k", Text = new LocalizationKey("dialogue.empty.text") };
+        Assert.False(node.Choices.IsDefault);
+        Assert.Empty(node.Choices);
+
+        var normalized = DefinitionTestData.CreateDialogue() with
+        {
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "k",
+                    Text = new LocalizationKey("dialogue.empty.text"),
+                    Choices = default,
+                },
+            ],
+        };
+        Assert.False(normalized.Nodes[0].Choices.IsDefault);
+        Assert.Empty(normalized.Nodes[0].Choices);
     }
 
     /// <summary>The description is the only optional base member.</summary>
@@ -199,6 +291,8 @@ public sealed class DefinitionTests
     [InlineData(typeof(ItemDefinition))]
     [InlineData(typeof(NpcDefinition))]
     [InlineData(typeof(ShopDefinition))]
+    [InlineData(typeof(DialogueDefinition))]
+    [InlineData(typeof(QuestDefinition))]
     [InlineData(typeof(TilesetDefinition))]
     [InlineData(typeof(AssetDescriptor))]
     public void Definitions_are_sealed(Type definitionType)
@@ -213,6 +307,8 @@ public sealed class DefinitionTests
     [InlineData(typeof(ItemDefinition))]
     [InlineData(typeof(NpcDefinition))]
     [InlineData(typeof(ShopDefinition))]
+    [InlineData(typeof(DialogueDefinition))]
+    [InlineData(typeof(QuestDefinition))]
     [InlineData(typeof(TilesetDefinition))]
     public void Definition_collections_are_immutable_arrays(Type definitionType)
     {
