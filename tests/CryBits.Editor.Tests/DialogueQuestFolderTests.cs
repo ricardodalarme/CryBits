@@ -140,8 +140,18 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 savedFolder.Snapshot.Definitions.Npcs,
                 savedFolder.Snapshot.Definitions.Shops,
                 savedFolder.Snapshot.Definitions.Tilesets)
-                .With(new DefinitionCatalog<DialogueDefinition>([updatedDialogue]))
-                .With(new DefinitionCatalog<QuestDefinition>([updatedQuest])));
+                .With(new DefinitionCatalog<DialogueDefinition>(
+                [
+                    .. savedFolder.Snapshot.Definitions.Get<DialogueDefinition>().Items
+                        .Where(candidate => candidate.Id != DialogueId),
+                    updatedDialogue,
+                ]))
+                .With(new DefinitionCatalog<QuestDefinition>(
+                [
+                    .. savedFolder.Snapshot.Definitions.Get<QuestDefinition>().Items
+                        .Where(candidate => candidate.Id != QuestId),
+                    updatedQuest,
+                ])));
 
         var rewritten = savedFolder.Save(updated);
 
