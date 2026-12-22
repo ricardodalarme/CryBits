@@ -17,7 +17,5 @@
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <ProjectReference Include="../CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
-    <ProjectReference Include="../CryBits.Content.Store/CryBits.Content.Store.csproj" />
-    <ProjectReference Include="../CryBits.Content.Client/CryBits.Content.Client.csproj" />
   </ItemGroup>
 </Project>

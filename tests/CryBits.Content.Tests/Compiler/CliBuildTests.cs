@@ -1,0 +1,51 @@
+using CryBits.Content.Cli.Services;
+using CryBits.Core.Ids;
+
+namespace CryBits.Content.Tests.Compiler;
+
+/// <summary>Verifies the CLI's validate and build paths and exit codes.</summary>
+public sealed class CliBuildTests
+{
+    private static readonly ContentRevision Revision = new(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
+
+    [Fact]
+    public void Validate_and_build_are_deterministic()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var output = Directory.CreateTempSubdirectory("crybits-cli-").FullName;
+        try
+        {
+            var service = new ContentBuildService();
+
+            var valid = service.Validate(workspace.AuthoringRoot, workspace.AssetRoot, Revision);
+            Assert.True(valid.Success);
+            Assert.Equal(0, valid.ExitCode);
+            Assert.Null(valid.BundlePath);
+
+            var first = service.Build(workspace.AuthoringRoot, workspace.AssetRoot, Path.Combine(output, "first.cbz"), Revision);
+            var second = service.Build(workspace.AuthoringRoot, workspace.AssetRoot, Path.Combine(output, "second.cbz"), Revision);
+
+            Assert.Equal(0, first.ExitCode);
+            Assert.Equal(first.BundleHash, second.BundleHash);
+            Assert.Equal(File.ReadAllBytes(first.BundlePath!), File.ReadAllBytes(second.BundlePath!));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Missing_authoring_root_fails_validation_and_build()
+    {
+        var service = new ContentBuildService();
+        var missing = Path.Combine(Path.GetTempPath(), "crybits-missing-" + Path.GetRandomFileName());
+
+        var validate = service.Validate(missing, missing, ContentRevision.Empty);
+        Assert.Equal(1, validate.ExitCode);
+        Assert.True(ContentBuildService.HasErrors(validate.Diagnostics));
+
+        var build = service.Build(missing, missing, Path.Combine(missing, "out.cbz"), ContentRevision.Empty);
+        Assert.Equal(1, build.ExitCode);
+    }
+}
