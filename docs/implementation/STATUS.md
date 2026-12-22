@@ -99,8 +99,8 @@
 | W9-A | `MERGED` | W2-G, W2-H, W8-G | `96e3c216`; editor shell, workspace session, validation, publish. |
 | W9-B | `BLOCKED` | W9-A, W2-B | Map editor/Skia. |
 | W9-C | `BLOCKED` | W9-A, W2-A | Definition/tileset editors. |
-| W9-D | `BLOCKED` | W9-A, W8-G | HUD/theme editors. |
-| W9-E | `BLOCKED` | W9-C | Localization/validation. |
+| W9-D | `IN_PROGRESS` | W9-A, W8-G | `feat/w9-de-hud-theme-localization`; HUD/theme editors. |
+| W9-E | `IN_PROGRESS` | W9-C | Same lane; localization editor + validation workflows. |
 | W9-F | `BLOCKED` | W9-E, W2-H | Publish UI. |
 | W9-G | `BLOCKED` | W9-F | Editor verification. |
 | W10-A | `MERGED` | W1-A | `5ba2372d`; project DAG, forbidden deps, solution membership. |
