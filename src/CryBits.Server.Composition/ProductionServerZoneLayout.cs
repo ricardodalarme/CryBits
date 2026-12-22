@@ -286,6 +286,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
     /// <param name="partyRegistry">The shared world-scoped party registry, or <see langword="null"/> for a fresh one.</param>
     /// <returns>The configured layout.</returns>
+    /// <param name="content">The loaded game, whose maps name the zones when none are configured.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
     /// <remarks>
@@ -299,7 +300,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         IPartyStore? partyStore = null,
         ITradeJournal? tradeJournal = null,
         ILoggerFactory? loggerFactory = null,
-        PartyRegistry? partyRegistry = null)
+        PartyRegistry? partyRegistry = null,
+        ContentSnapshot? content = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -308,7 +310,22 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
         if (configured.Length == 0)
         {
-            zones.Add(DefaultZone);
+            // Without an explicit list, the server simulates every zone the game's maps name.
+            if (content is not null)
+            {
+                foreach (var map in content.Maps.All)
+                {
+                    if (!map.Definition.Zone.IsEmpty && !zones.Contains(map.Definition.Zone))
+                    {
+                        zones.Add(map.Definition.Zone);
+                    }
+                }
+            }
+
+            if (zones.Count == 0)
+            {
+                zones.Add(DefaultZone);
+            }
         }
         else
         {

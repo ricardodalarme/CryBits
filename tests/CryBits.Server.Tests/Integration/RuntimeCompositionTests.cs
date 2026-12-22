@@ -61,7 +61,6 @@ public sealed class RuntimeCompositionTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new ServerMetrics(),
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(
                 new ServerOptions
                 {

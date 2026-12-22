@@ -42,18 +42,27 @@ public sealed class ServerOptionsValidatorTests
     }
 
     [Fact]
-    public void Empty_connection_string_is_rejected()
+    public void Empty_postgres_connection_string_is_rejected()
     {
         var options = Valid() with
         {
             ConnectionString = "",
-            Persistence = new ServerPersistenceOptions { ConnectionString = "" },
+            Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Postgres },
         };
 
         var result = _validator.Validate(null, options);
 
         Assert.False(result.Succeeded);
         Assert.Contains("connection string", result.FailureMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Sqlite_needs_no_configuration()
+    {
+        var options = new ServerOptions();
+
+        Assert.True(_validator.Validate(null, options).Succeeded);
+        Assert.Equal("Data Source=crybits.db", options.ResolveConnectionString());
     }
 
     [Fact]
@@ -88,18 +97,6 @@ public sealed class ServerOptionsValidatorTests
 
         Assert.False(result.Succeeded);
         Assert.Contains("MaxSessions", result.FailureMessage, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("not-a-uri")]
-    [InlineData("ftp://localhost:5000")]
-    [InlineData("/relative")]
-    public void Invalid_content_endpoint_is_rejected(string endpoint)
-    {
-        var result = _validator.Validate(null, Valid() with { ContentServiceEndpoint = endpoint });
-
-        Assert.False(result.Succeeded);
-        Assert.Contains("ContentServiceEndpoint", result.FailureMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -224,7 +221,6 @@ public sealed class ServerOptionsValidatorTests
     private static ServerOptions Valid() => new()
     {
         ConnectionString = "Host=localhost;Database=crybits",
-        ContentServiceEndpoint = "https://content.example.test",
         Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Postgres },
     };
 }

@@ -81,7 +81,6 @@ static void ApplyDefaults(IConfigurationManager configuration, string database)
     {
         [$"{ServerOptions.SectionName}:ConnectionString"] = database,
         [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
-        [$"{ServerOptions.SectionName}:ContentServiceEndpoint"] = "",
         [$"{ServerOptions.SectionName}:Network:ListenPort"] = "0",
         [$"{ServerOptions.SectionName}:TickRate"] = "30",
         [$"{ServerOptions.SectionName}:SnapshotRate"] = "30",

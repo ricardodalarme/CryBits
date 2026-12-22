@@ -1,7 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Admin;
-using CryBits.Server.Content;
 using CryBits.Server.Ingress;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
@@ -62,15 +61,6 @@ public sealed record ServerRuntimeStatus(
 
     /// <summary>The live content revision, or <see cref="ContentRevision.Empty"/> before the first publish.</summary>
     public ContentRevision ContentRevision { get; init; }
-
-    /// <summary>
-    /// Whether the content agent is degraded: the last activation attempt failed and the previous
-    /// revision stays live.
-    /// </summary>
-    public bool ContentDegraded { get; init; }
-
-    /// <summary>The number of failed content activation attempts since startup.</summary>
-    public long ContentActivationFailures { get; init; }
 
     /// <summary>The client commands accepted by ingress since startup.</summary>
     public long CommandsAccepted { get; init; }
@@ -137,8 +127,7 @@ public sealed record ServerRuntimeStatus(
 /// </summary>
 /// <remarks>
 /// <para>
-/// The runtime owns the transport, sessions, world, snapshots, persistence worker, optional content
-/// agent, and admin service. It is the only component that starts and stops them, and it does so in the
+/// The runtime owns the transport, sessions, world, snapshots, persistence worker, and admin service. It is the only component that starts and stops them, and it does so in the
 /// documented order: stop accepting, stop ingress and drain sessions, drain snapshots, stop zones, stop
 /// transport, flush persistence.
 /// </para>
@@ -156,7 +145,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ICharacterPersistenceWorker _persistence;
     private readonly IAdminService _admin;
     private readonly ServerMetrics _metrics;
-    private readonly IReadOnlyList<IContentAgent> _contentAgents;
     private readonly ILogger<ServerRuntime> _logger;
     private readonly ServerOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -168,7 +156,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
-    private IContentAgent? _contentAgent;
     private CancellationTokenSource? _lifetime;
     private CancellationTokenSource? _workerLifetime;
     private Task? _acceptLoop;
@@ -186,7 +173,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="persistence">The character persistence worker.</param>
     /// <param name="admin">The admin command service.</param>
     /// <param name="metrics">The server metrics.</param>
-    /// <param name="contentAgents">The registered content agents; empty until W7-G registers one.</param>
     /// <param name="options">The server options.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
@@ -221,7 +207,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ICharacterPersistenceWorker persistence,
         IAdminService admin,
         ServerMetrics metrics,
-        IEnumerable<IContentAgent> contentAgents,
         IOptions<ServerOptions> options,
         ILogger<ServerRuntime> logger,
         TimeProvider? timeProvider = null,
@@ -238,8 +223,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
-        _contentAgents = (contentAgents ?? throw new ArgumentNullException(nameof(contentAgents))).ToArray();
-        _contentAgent = _contentAgents.FirstOrDefault();
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -255,9 +238,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
     /// <summary>The admin command service.</summary>
     public IAdminService Admin => _admin;
-
-    /// <summary>The optional content agent seam.</summary>
-    public IContentAgent? ContentAgent => _contentAgent;
 
     /// <summary>A point-in-time status view.</summary>
     /// <remarks>
@@ -283,8 +263,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 tickFaults += _tickHealth[index].FaultedTickCount;
             }
 
-            var contentHealth = (_contentAgent as IContentAgentHealth)?.Health;
-
             return new ServerRuntimeStatus(
                 _started && !_stopping && !_sessions.HasFaulted && !_persistenceFailed,
                 _stopping,
@@ -300,8 +278,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 TickFaults = tickFaults,
                 CommandDecoderBound = _commandDecoderBound,
                 ContentRevision = _world.ContentRevision,
-                ContentDegraded = contentHealth?.IsDegraded ?? false,
-                ContentActivationFailures = contentHealth?.FailureCount ?? 0,
                 CommandsAccepted = _metrics.CommandsAcceptedCount,
                 CommandsRejected = _metrics.CommandsRejectedCount,
                 SnapshotsSent = _metrics.SnapshotsSentCount,
@@ -321,21 +297,20 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         }
     }
 
-    /// <summary>Starts the content agent, persistence worker, tick loop, transport, and accept loop.</summary>
+    /// <summary>Starts the persistence worker, tick loop, transport, and accept loop.</summary>
     /// <param name="cancellationToken">Cancels startup.</param>
     /// <returns>A task that completes when the graph is running.</returns>
     /// <exception cref="InvalidOperationException">The runtime was already stopped; a runtime is single-use.</exception>
     /// <remarks>
     /// <para>
-    /// The order is the reverse of shutdown where it matters: the content agent publishes before a zone can
-    /// be created, the persistence worker accepts snapshots before the tick can produce one, and the tick
+    /// The order is the reverse of shutdown where it matters: the persistence worker accepts snapshots before the tick can produce one, and the tick
     /// loop runs before the listener admits a session. A transport failure stops everything already started,
-    /// so a failed startup never leaves a content subscription or a tick loop behind.
+    /// so a failed startup never leaves a tick loop behind.
     /// </para>
     /// <para>
     /// A stopped runtime cannot start again: its persistence boundary is sealed, its tick host released its
     /// zones, and the world runtime cleared them. The guard runs before anything is started, so a refused
-    /// restart leaves no half-started agent, worker, or loop behind. A startup that failed to bind the
+    /// restart leaves no half-started worker or loop behind. A startup that failed to bind the
     /// listener is terminal for the same reason: the graph it already started was torn down.
     /// </para>
     /// </remarks>
@@ -359,17 +334,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         {
             _logger.LogWarning(
                 "No gameplay command decoder is bound; the server will reject every command frame as an unknown message. Compose every frame except authentication and selection as unavailable.");
-        }
-
-        if (_contentAgent is not null)
-        {
-            await _contentAgent.StartAsync(cancellationToken).ConfigureAwait(false);
-        }
-        else if (!string.IsNullOrWhiteSpace(_options.ContentServiceEndpoint))
-        {
-            // A configured endpoint without a registered agent must not read as ready.
-            _logger.LogWarning(
-                "ContentServiceEndpoint is configured but no IContentAgent is registered; zone entry will stay closed.");
         }
 
         _workerLifetime = new CancellationTokenSource();
@@ -411,7 +375,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <item><description>drain the snapshot seam;</description></item>
     /// <item><description>flush character persistence and mark the runtime unhealthy when the flush is incomplete;</description></item>
     /// <item><description>stop the zones;</description></item>
-    /// <item><description>stop the content agent;</description></item>
     /// <item><description>dispose the transport.</description></item>
     /// </list>
     /// <para>
@@ -536,15 +499,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         await RunStepAsync("stop zones", () => _world.StopAsync(cancellationToken).AsTask(), cancellationToken)
             .ConfigureAwait(false);
 
-        if (_contentAgent is not null)
-        {
-            await RunStepAsync(
-                    "stop content agent",
-                    () => _contentAgent.StopAsync(cancellationToken),
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-
         if (_listener is not null)
         {
             await RunStepAsync(
@@ -601,14 +555,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _workerLifetime?.Dispose();
         _workerLifetime = null;
 
-        if (_contentAgent is not null)
-        {
-            await RunStepAsync(
-                    "stop content agent",
-                    () => _contentAgent.StopAsync(CancellationToken.None),
-                    CancellationToken.None)
-                .ConfigureAwait(false);
-        }
     }
 
     private async Task RunStepAsync(string name, Func<Task> step, CancellationToken cancellationToken)

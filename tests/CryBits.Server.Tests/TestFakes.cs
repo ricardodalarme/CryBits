@@ -346,54 +346,6 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
     }
 }
 
-internal sealed class FakeContentAgent : Content.IContentAgent
-{
-    public bool IsReady { get; private set; }
-
-    public ContentRevision LiveRevision => ContentRevision.Empty;
-
-    public List<string> Calls { get; } = [];
-
-    public Task StartAsync(CancellationToken cancellationToken = default)
-    {
-        Calls.Add("start");
-        IsReady = true;
-        return Task.CompletedTask;
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken = default)
-    {
-        Calls.Add("stop");
-        IsReady = false;
-        return Task.CompletedTask;
-    }
-}
-
-internal sealed class RecordingContentAgent : Content.IContentAgent
-{
-    private readonly List<string> _order;
-
-    public RecordingContentAgent(List<string> order) => _order = order;
-
-    public bool IsReady { get; private set; }
-
-    public ContentRevision LiveRevision => ContentRevision.Empty;
-
-    public Task StartAsync(CancellationToken cancellationToken = default)
-    {
-        _order.Add("content-start");
-        IsReady = true;
-        return Task.CompletedTask;
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken = default)
-    {
-        _order.Add("content-stop");
-        IsReady = false;
-        return Task.CompletedTask;
-    }
-}
-
 internal sealed class RecordingTickHost : CryBits.Server.Ticking.IServerTickHost
 {
     private readonly List<string> _order;

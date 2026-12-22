@@ -11,7 +11,6 @@ using CryBits.Protocol.Messages;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Composition;
-using CryBits.Server.Content;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Integration;

@@ -1,7 +1,6 @@
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
-using CryBits.Server.Content;
 using CryBits.Server.Ingress;
 using CryBits.Server.Interest;
 using CryBits.Server.Observability;
@@ -116,43 +115,23 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();
         services.TryAddSingleton<ISessionDrainSteps, SessionDrainer>();
 
-        services.TryAddSingleton<ContentReadinessState>();
+        // The game is loaded when the graph is built, so a broken folder stops startup before anything listens.
+        services.TryAddSingleton(provider =>
+        {
+            var readiness = new ContentReadinessState();
+            var game = provider.GetRequiredService<IOptions<ServerOptions>>().Value.Game;
+            if (!string.IsNullOrWhiteSpace(game))
+            {
+                readiness.Publish(GameContent.Load(game));
+            }
+
+            return readiness;
+        });
         services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentReadinessState>());
         services.TryAddSingleton<ISnapshotService, SnapshotService>();
         services.TryAddSingleton<WorldRuntime>();
         services.TryAddSingleton<IWorldRuntime>(provider => provider.GetRequiredService<WorldRuntime>());
         services.TryAddSingleton<IWorldEntryGate>(provider => provider.GetRequiredService<WorldRuntime>());
-
-        // The live content agent (W7-G) is composed only when a content service is configured, so a host
-        // without one reports no agent instead of a permanently idle seam. The dedicated Content section
-        // wins; an unset endpoint falls back to the server section so an existing deployment keeps working.
-        var contentSection = configuration.GetSection(ContentAgentOptions.SectionName);
-        var contentEndpoint = contentSection[nameof(ContentAgentOptions.Endpoint)];
-        if (string.IsNullOrWhiteSpace(contentEndpoint))
-        {
-            contentEndpoint = configuration[
-                $"{ServerOptions.SectionName}:{nameof(ServerOptions.ContentServiceEndpoint)}"];
-        }
-
-        if (!string.IsNullOrWhiteSpace(contentEndpoint))
-        {
-            services.AddOptions<ContentAgentOptions>()
-                .Bind(contentSection)
-                .PostConfigure(options =>
-                {
-                    if (string.IsNullOrWhiteSpace(options.Endpoint))
-                    {
-                        options.Endpoint = contentEndpoint;
-                    }
-                });
-            services.TryAddSingleton(provider => provider.GetRequiredService<IOptions<ContentAgentOptions>>().Value);
-            services.TryAddSingleton<IContentBundleDecoder, ContentBundleDecoder>();
-            services.TryAddSingleton<ILiveContentSource>(provider =>
-                new ContentServiceLiveSource(provider.GetRequiredService<ContentAgentOptions>()));
-            services.TryAddSingleton<ContentAgentMetrics>();
-            services.TryAddSingleton<ContentAgent>();
-            services.TryAddSingleton<IContentAgent>(provider => provider.GetRequiredService<ContentAgent>());
-        }
 
         services.TryAddSingleton<IServerTransportFactory>(provider =>
         {
@@ -212,7 +191,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IPartyStore>(),
                 provider.GetRequiredService<ITradeJournal>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
-                provider.GetRequiredService<PartyRegistry>()));
+                provider.GetRequiredService<PartyRegistry>(),
+                provider.GetRequiredService<ContentReadinessState>().Snapshot));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 
@@ -275,24 +255,6 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ServerRuntime>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerRuntime>());
 
-        return services;
-    }
-
-    /// <summary>Registers an explicit content agent seam.</summary>
-    /// <typeparam name="TAgent">The agent implementation.</typeparam>
-    /// <param name="services">The service collection.</param>
-    /// <returns>The same collection for chaining.</returns>
-    /// <remarks>
-    /// An explicit registration replaces the composed live content agent, so a host or a test can supply
-    /// its own seam without duplicating the agent. The composed agent is still available as
-    /// <see cref="ContentAgent"/>.
-    /// </remarks>
-    public static IServiceCollection AddContentAgent<TAgent>(this IServiceCollection services)
-        where TAgent : class, IContentAgent
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        services.RemoveAll<IContentAgent>();
-        services.TryAddSingleton<IContentAgent, TAgent>();
         return services;
     }
 }

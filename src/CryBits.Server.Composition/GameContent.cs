@@ -1,0 +1,71 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Format.Reading;
+using CryBits.Content.Validation;
+using CryBits.Core.Diagnostics;
+
+namespace CryBits.Server.Composition;
+
+/// <summary>Loads the game a server runs from the output folder of the content build.</summary>
+public static class GameContent
+{
+    /// <summary>The bundle name the server prefers when a folder holds several.</summary>
+    public const string BundleName = "content.cbz";
+
+    /// <summary>Reads, decodes and validates the bundle at a path.</summary>
+    /// <param name="path">A bundle file, or a folder that holds one <c>*.cbz</c> bundle.</param>
+    /// <returns>The validated snapshot.</returns>
+    /// <exception cref="InvalidOperationException">The bundle is missing or broken; the message names it.</exception>
+    public static ContentSnapshot Load(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var file = Locate(Path.GetFullPath(path));
+        var schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
+        var decoded = ContentBundleSnapshotReader.Read(File.ReadAllBytes(file), schema);
+        if (!decoded.Success || decoded.Snapshot is null)
+        {
+            var error = decoded.Error!.Value;
+            throw new InvalidOperationException($"The game bundle '{file}' cannot be read: {error.Message}");
+        }
+
+        var report = ContentValidator.Validate(decoded.Snapshot);
+        if (report.HasErrors)
+        {
+            var codes = string.Join(
+                ", ",
+                report.Diagnostics
+                    .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .Take(5)
+                    .Select(static diagnostic => $"{diagnostic.Code} {diagnostic.Message}"));
+            throw new InvalidOperationException($"The game bundle '{file}' is invalid: {codes}");
+        }
+
+        return decoded.Snapshot;
+    }
+
+    private static string Locate(string path)
+    {
+        if (File.Exists(path))
+        {
+            return path;
+        }
+
+        if (!Directory.Exists(path))
+        {
+            throw new InvalidOperationException($"The game folder '{path}' does not exist.");
+        }
+
+        var preferred = Path.Combine(path, BundleName);
+        if (File.Exists(preferred))
+        {
+            return preferred;
+        }
+
+        var bundles = Directory.GetFiles(path, "*.cbz");
+        return bundles.Length == 1
+            ? bundles[0]
+            : throw new InvalidOperationException(
+                $"The game folder '{path}' must hold {BundleName} (found {bundles.Length} bundles). "
+                + $"Build it with: dotnet run --project src/CryBits.Content.Cli -- build <game source> --output {preferred}");
+    }
+}

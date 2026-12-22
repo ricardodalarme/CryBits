@@ -41,7 +41,6 @@ public sealed class ServerCompositionTests
         Assert.NotNull(provider.GetRequiredService<ISessionCommandSink>());
         Assert.NotNull(provider.GetRequiredService<IServerClock>());
         Assert.InRange(provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions, 1, int.MaxValue);
-        Assert.Null(provider.GetRequiredService<ServerRuntime>().ContentAgent);
     }
 
     [Fact]
@@ -128,7 +127,6 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -145,12 +143,11 @@ public sealed class ServerRuntimeShutdownTests
     {
         // ADR-055 and the W7-H contract: stop accepting, complete ingress, stop the tick, drain the
         // sessions and release their observers, then the snapshot seam, the persistence flush, the zones,
-        // the content agent, and finally the transport.
+        // and finally the transport.
         var order = new List<string>();
         var tick = new RecordingTickHost(order);
         var ingress = new RecordingCommandIngress(order);
         var persistence = new RecordingPersistenceWorker(order);
-        var content = new RecordingContentAgent(order);
 
         var runtime = new ServerRuntime(
             new FakeTransportFactory(order),
@@ -160,7 +157,6 @@ public sealed class ServerRuntimeShutdownTests
             persistence,
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            [content],
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
             tick: tick,
@@ -171,7 +167,6 @@ public sealed class ServerRuntimeShutdownTests
 
         Assert.Equal(
             [
-                "content-start",
                 "tick-start",
                 "accepting",
                 "ingress-complete",
@@ -181,7 +176,6 @@ public sealed class ServerRuntimeShutdownTests
                 "snapshots",
                 "persistence",
                 "zones",
-                "content-stop",
                 "transport",
             ],
             order);
@@ -205,7 +199,6 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             metrics,
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
             tick: tick);
@@ -230,7 +223,6 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -254,7 +246,6 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -281,39 +272,6 @@ public sealed class ServerRuntimeShutdownTests
 public sealed class ServerHostTests
 {
     [Fact]
-    public async Task Registered_content_agent_is_resolved_and_started()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    [$"{ServerOptions.SectionName}:ConnectionString"] = "Data Source=:memory:",
-                    [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
-                })
-            .Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton<CryBits.Server.Composition.IServerTransportFactory>(new FakeTransportFactory());
-        services.AddSingleton<ISessionManager>(new FakeSessionManager());
-        services.AddSingleton<IWorldRuntime>(new RecordingWorldRuntime());
-        services.AddSingleton<ISnapshotService>(new RecordingSnapshotService());
-        services.AddSingleton<ICharacterPersistenceWorker>(new RecordingPersistenceWorker());
-        services.AddCryBitsServer(configuration);
-        services.AddContentAgent<FakeContentAgent>();
-        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(CryBits.Server.Content.IContentAgent));
-        await using var provider = services.BuildServiceProvider();
-        Assert.NotEmpty(provider.GetServices<CryBits.Server.Content.IContentAgent>());
-
-        var runtime = provider.GetRequiredService<ServerRuntime>();
-        var agent = Assert.IsType<FakeContentAgent>(runtime.ContentAgent);
-        await runtime.StartAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(["start"], agent.Calls);
-        await runtime.StopAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(["start", "stop"], agent.Calls);
-    }
-
-    [Fact]
     public async Task Failed_flush_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { FlushResult = false };
@@ -326,7 +284,6 @@ public sealed class ServerHostTests
             persistence,
             new FakeAdminService(),
             metrics,
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -353,7 +310,6 @@ public sealed class ServerHostTests
             persistence,
             new FakeAdminService(),
             metrics,
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
@@ -366,9 +322,8 @@ public sealed class ServerHostTests
     }
 
     [Fact]
-    public async Task Startup_bind_failure_stops_the_content_agent_and_cancels_the_worker()
+    public async Task Startup_bind_failure_stops_the_started_graph()
     {
-        var agent = new FakeContentAgent();
         var runtime = new ServerRuntime(
             new ThrowingTransportFactory(),
             new FakeSessionManager(),
@@ -377,14 +332,12 @@ public sealed class ServerHostTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            [agent],
             Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance);
 
         await Assert.ThrowsAsync<TransportException>(
             () => runtime.StartAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal(["start", "stop"], agent.Calls);
         Assert.False(runtime.Status.IsRunning);
         await runtime.DisposeAsync();
     }
