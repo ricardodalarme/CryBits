@@ -89,6 +89,9 @@ internal sealed class LoopbackPersistenceWorker : ICharacterPersistenceWorker
     }
 
     /// <inheritdoc />
+    public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
+
+    /// <inheritdoc />
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         var deadline = timeout ?? TimeSpan.FromSeconds(5);

@@ -51,6 +51,7 @@ namespace CryBits.Simulation.Domain.Trade;
 [System(
     Phase = SystemPhase.GlobalDomain,
     Reads = [
+        typeof(EquipmentState),
         typeof(InventoryState),
         typeof(PlayerProfile),
         typeof(Position),
@@ -249,7 +250,9 @@ public sealed class TradeSystem : ISystem
                 inventoryA,
                 inventoryB,
                 out var plan,
-                out var failure))
+                out var failure,
+                world.Has<EquipmentState>(session.HandleA) ? world.Read<EquipmentState>(session.HandleA) : null,
+                world.Has<EquipmentState>(session.HandleB) ? world.Read<EquipmentState>(session.HandleB) : null))
         {
             Reject(context, confirmingActor, sequence, Map(failure), tick);
             return;

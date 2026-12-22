@@ -79,6 +79,19 @@ internal sealed class CharacterSnapshotQueue
         }
     }
 
+    /// <summary>Drops one character's pending snapshot, if there is one.</summary>
+    /// <param name="characterId">The character identity.</param>
+    public void Discard(Guid characterId)
+    {
+        lock (_gate)
+        {
+            if (_pending.TryGetValue(characterId, out var node))
+            {
+                Remove(node);
+            }
+        }
+    }
+
     /// <summary>Takes the highest-priority pending snapshot.</summary>
     /// <param name="item">The dequeued snapshot, or <see langword="null"/> when empty.</param>
     /// <returns><see langword="true"/> when an item was dequeued.</returns>
@@ -121,6 +134,9 @@ internal sealed class CharacterSnapshotQueue
             }
         }
     }
+
+    /// <summary>Ends the current wait so the consumer looks for work again.</summary>
+    public void Wake() => _signal.Release();
 
     /// <summary>Stops accepting new items; queued items can still be drained.</summary>
     public void Complete()

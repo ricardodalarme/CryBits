@@ -102,6 +102,19 @@ public sealed class CharacterSaveQueue
         return TryAppend(new Entry(record, priority, 0), priority);
     }
 
+    /// <summary>Drops one character's pending snapshot, if there is one.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    public void Discard(Guid characterId)
+    {
+        lock (_sync)
+        {
+            if (_pending.TryGetValue(characterId, out var node))
+            {
+                Remove(node);
+            }
+        }
+    }
+
     /// <summary>Collects every snapshot whose debounce deadline has passed.</summary>
     /// <param name="tick">The current tick.</param>
     /// <param name="destination">The buffer the due snapshots are copied to.</param>

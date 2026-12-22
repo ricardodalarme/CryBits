@@ -105,6 +105,9 @@ internal sealed class RepositoryWriteWorker : ICharacterPersistenceWorker
     }
 
     /// <inheritdoc />
+    public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
+
+    /// <inheritdoc />
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         List<(CharacterRecord Record, bool DisconnectPriority)> batch;

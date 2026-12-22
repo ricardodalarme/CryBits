@@ -628,6 +628,8 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <param name="inventoryB">The current inventory of <see cref="TradeSessionView.ParticipantB"/>.</param>
     /// <param name="plan">The validated transfer to apply when the method returns <see langword="true"/>.</param>
     /// <param name="failure"><see cref="TradeFailure.None"/> on success; otherwise the reason the trade cancelled.</param>
+    /// <param name="equipmentA">The current equipment of the first participant, for the journal.</param>
+    /// <param name="equipmentB">The current equipment of the second participant, for the journal.</param>
     /// <returns><see langword="true"/> when the journal accepted the transfer and the plan may be applied.</returns>
     /// <remarks>
     /// <para>
@@ -647,7 +649,9 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         in InventoryState inventoryA,
         in InventoryState inventoryB,
         out TradeCommitPlan plan,
-        out TradeFailure failure)
+        out TradeFailure failure,
+        EquipmentState? equipmentA = null,
+        EquipmentState? equipmentB = null)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -730,7 +734,11 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             session.ParticipantA,
             session.ParticipantB,
             workingA,
-            workingB);
+            workingB)
+        {
+            EquipmentA = equipmentA,
+            EquipmentB = equipmentB,
+        };
 
         if (!_journal.TryRecord(entry))
         {
