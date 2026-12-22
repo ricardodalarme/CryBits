@@ -42,8 +42,9 @@ public sealed record ServerRuntimeStatus(
 {
     /// <summary>The number of authoritative ticks that faulted since startup.</summary>
     /// <remarks>
-    /// A faulted tick is an abort-and-resume event, not a dead server (ADR-055): it degrades the health
-    /// verdict and is reported here, but it does not set <see cref="IsRunning"/> or <see cref="Accepting"/>,
+    /// A faulted tick is recovered by discarding and rebuilding the faulted zone (ADR-069), not a dead
+    /// server (ADR-055): it degrades the health verdict and is reported here, but it does not set
+    /// <see cref="IsRunning"/> or <see cref="Accepting"/>,
     /// which describe the listener and the session loops only. The value is additive so existing status
     /// construction keeps working.
     /// </remarks>

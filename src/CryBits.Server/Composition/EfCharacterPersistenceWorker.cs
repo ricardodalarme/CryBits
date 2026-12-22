@@ -83,6 +83,9 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
     public bool HasPending(Guid characterId) => _worker.HasPending(characterId);
 
     /// <inheritdoc />
+    public bool CanEnqueueTrades(int count) => _worker.CanEnqueueTogether(count);
+
+    /// <inheritdoc />
     public bool TryEnqueueTrade(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,

@@ -73,6 +73,27 @@ public sealed class ContentBundleSnapshotReaderTests
         AssertUiDocuments(decoded.UiDocuments);
     }
 
+    /// <summary>A map without an explicit zone defaults to its own map identity (ADR-073).</summary>
+    [Fact]
+    public void Read_defaults_a_map_without_a_zone_to_the_map_id()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+            files.Authoring[CompilerTestWorkspace.FirstMapPath] =
+                files.Authoring[CompilerTestWorkspace.FirstMapPath].Replace(
+                    $"\"zone\": \"{CompilerTestWorkspace.ZoneId}\",",
+                    string.Empty,
+                    StringComparison.Ordinal));
+        var (bytes, result) = workspace.CompileToBytes();
+
+        var decoded = ContentBundleSnapshotReader.Read(bytes, result.SchemaHash);
+
+        Assert.True(decoded.Success, Describe(decoded.Error));
+        MapContent first = decoded.Snapshot!.Maps.Get(new MapId(CompilerTestWorkspace.FirstMapId));
+        Assert.Equal(new ZoneId(CompilerTestWorkspace.FirstMapId), first.Definition.Zone);
+        MapContent second = decoded.Snapshot.Maps.Get(new MapId(CompilerTestWorkspace.SecondMapId));
+        Assert.Equal(new ZoneId(CompilerTestWorkspace.ZoneId), second.Definition.Zone);
+    }
+
     /// <summary>The decode result reports the bundle digests the caller can verify independently.</summary>
     [Fact]
     public void Read_returns_the_digest_of_the_bundle_bytes()

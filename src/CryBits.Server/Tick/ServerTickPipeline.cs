@@ -23,9 +23,11 @@ namespace CryBits.Server.Ticking;
 /// the zone each character lives in (<see cref="ServerIngress"/>).
 /// </description></item>
 /// <item><description>
-/// Run every zone sequentially, in ascending zone order: begin the tick, execute the zone graph through its
-/// <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, and end the tick. The replication
-/// baseline is marked only after the tick committed its journal frame, outside the abort path.
+/// Run every zone sequentially, in ascending zone order: open the zone's effect scope, begin the tick,
+/// execute the zone graph through its <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, preflight
+/// the staged persistence effects while the tick is still open, and end the tick. The replication
+/// baseline is marked only after the tick committed its journal frame and its staged effects were applied,
+/// outside the abort path.
 /// </description></item>
 /// <item><description>
 /// Build and queue the snapshots of each zone that committed its tick
@@ -41,12 +43,22 @@ namespace CryBits.Server.Ticking;
 /// Pump the character persistence boundary: the snapshots the persistence phase already extracted are
 /// debounced and handed to the worker. No database call happens here.
 /// </description></item>
-/// <item><description>Fingerprint the authoritative state for desync and replay diagnostics.</description></item>
+/// <item><description>
+/// Fingerprint the authoritative state of the zones that committed for desync and replay diagnostics; a
+/// zone that faulted is left out because its half-applied world is discarded by the host.
+/// </description></item>
 /// </list>
 /// <para>
 /// A zone that throws is aborted, not repaired: its journal is invalidated, its buffers are reset, and
 /// the remaining zones still run. The host then discards the zone and rebuilds it (ADR-069), because
 /// writes already made to its world cannot be undone.
+/// </para>
+/// <para>
+/// <b>Durable staging.</b> A zone's persistence and trade effects are staged before the tick and
+/// preflighted after the graph while the tick is still open, so a staged trade that cannot be reserved
+/// aborts the tick with zero durable effects. The staged effects are applied only after <c>EndTick</c>
+/// appends the journal frame; a commit-time refusal discards the zone without marking a baseline,
+/// replicating, or fanning facts out.
 /// </para>
 /// <para>
 /// Snapshot encoding and per-observer sending belong to W7-F, and so does the real replicable baseline.
@@ -57,8 +69,9 @@ namespace CryBits.Server.Ticking;
 /// sessions; a faulted or aborted tick never does. W7-F replaces the mark with a built snapshot baseline.
 /// </para>
 /// <para>
-/// The zone body (<c>BeginTick</c> through <c>EndTick</c>) is the only region whose failure aborts a tick.
-/// A baseline seam that throws afterwards is a host fault: the tick already committed its frame, so it is
+/// The zone body (<c>BeginZoneEffects</c> through <c>EndTick</c>) is the only region whose failure aborts a
+/// tick. A commit-time refusal after <c>EndTick</c> returns the zone as faulted without replicating. A
+/// baseline seam that throws afterwards is a host fault: the tick already committed its frame, so it is
 /// reported through <see cref="TickResult.BaselineFaulted"/> instead of being reset and re-reported as a
 /// simulation fault.
 /// </para>
@@ -75,6 +88,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly ISnapshotService _snapshots;
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
+    private readonly IPersistenceZoneStaging? _staging;
     private readonly IReplicationTickStep _replication;
     private readonly IEventFanOutStep _fanOut;
     private readonly ICharacterSpawnTickStep? _spawnStep;
@@ -83,7 +97,8 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly List<ZoneId> _faultedZones = [];
 
     /// <summary>The zones the last <see cref="Execute"/> aborted; the host restarts them.</summary>
-    public IReadOnlyList<ZoneId> FaultedZones => _faultedZones;
+    /// <remarks>The returned list is a copy; mutating it cannot change the pipeline's state.</remarks>
+    public IReadOnlyList<ZoneId> FaultedZones => [.. _faultedZones];
 
     /// <summary>Creates the pipeline.</summary>
     /// <param name="ingress">The command ingress of the same host.</param>
@@ -130,6 +145,7 @@ public sealed class ServerTickPipeline : ITickStep
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _staging = persistence as IPersistenceZoneStaging;
         _replication = replication ?? NoReplicationTickStep.Instance;
         _fanOut = fanOut ?? NoEventFanOutStep.Instance;
         _spawnStep = spawnStep;
@@ -216,7 +232,10 @@ public sealed class ServerTickPipeline : ITickStep
 
         var globalFaulted = ExecuteGlobalDomain(tick, revision, zonesTicked);
         var pump = _persistence.Pump(tick);
-        var stateHash = ZoneStateHash.Compute(_zones.Zones);
+
+        // A faulted zone's half-applied world is discarded by the host after this tick returns, so it
+        // must not contribute to the fingerprint of the tick that committed.
+        var stateHash = ZoneStateHash.Compute(_zones.Zones, _faultedZones);
 
         return new TickResult(
             tick,
@@ -255,6 +274,10 @@ public sealed class ServerTickPipeline : ITickStep
 
         try
         {
+            // Persistence and trade effects are staged for this zone and prepared before EndTick so a
+            // refusal aborts the still-open tick instead of leaving a save or trade record behind (ADR-069).
+            _staging?.BeginZoneEffects(zone.Id);
+
             zone.BeginTick(tick, content);
             boundary.BeginTick();
 
@@ -272,16 +295,28 @@ public sealed class ServerTickPipeline : ITickStep
                 boundary.Structural);
 
             plan.Graph.Execute(in context);
-            zone.EndTick();
-
-            // The commands of the tick were consumed by the graph; the next tick must not see them again.
             boundary.Commands.Clear();
+
+            // Preflight staged durable effects while the tick is still abortable: a trade refusal here
+            // leaves the worker, the save queue, and the projection table untouched and aborts normally.
+            _staging?.PrepareZoneEffects();
+
+            try
+            {
+                zone.EndTick();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                exception.Data[SystemGraph.FaultedSystemKey] ??= nameof(ZoneState.EndTick);
+                throw;
+            }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // Abort, never repair: a half-run tick must not be replicated, joined from, or used as a
             // baseline. Reset drops the phase buffers (including the unapplied structural commands and
             // the unconsumed commands) and AbortTick invalidates the journal through this tick.
+            _staging?.DiscardZoneEffects();
             boundary.Reset();
 
             if (zone.IsTickOpen)
@@ -299,9 +334,30 @@ public sealed class ServerTickPipeline : ITickStep
             return false;
         }
 
-        // The tick committed its journal frame, so the baseline seam runs outside the abort path. A seam
-        // failure is a host fault, not a simulation fault: the tick is not reset and is not reported as
-        // faulted, but the failure is surfaced so an operator can see the entry gate stays closed.
+        // EndTick succeeded and the journal frame is the irrevocable commit point. The staged effects are
+        // applied now, after the commit. A refusal here cannot abort a framed tick: the zone is discarded
+        // without marking a baseline, replicating, or fanning the tick out.
+        try
+        {
+            _staging?.CommitZoneEffects();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _staging?.DiscardZoneEffects();
+            _logger.LogCritical(
+                exception,
+                "Committing the staged effects of zone {ZoneId} failed at tick {Tick} in system {System} after its tick committed; the zone is discarded and the tick is not replicated.",
+                zone.Id,
+                tick.Value,
+                exception.Data[SystemGraph.FaultedSystemKey] ?? "PersistenceCommit");
+
+            return false;
+        }
+
+        // The tick committed its journal frame and its staged effects, so the baseline seam runs outside
+        // the abort path. A seam failure is a host fault, not a simulation fault: the tick is not reset and
+        // is not reported as faulted, but the failure is surfaced so an operator can see the entry gate
+        // stays closed.
         try
         {
             _snapshots.MarkBaseline(zone.Id);

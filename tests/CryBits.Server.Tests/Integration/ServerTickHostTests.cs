@@ -13,6 +13,7 @@ using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Zones;
 using GeneratedKeyframeRequest = CryBits.Networking.Messages.KeyframeRequest;
 using GeneratedKeyframeResponse = CryBits.Networking.Messages.KeyframeResponse;
 
@@ -359,23 +360,25 @@ public sealed class ServerTickHostTests
     }
 
     [Fact]
-    public async Task A_zone_fault_is_surfaced_and_the_next_tick_still_runs()
+    public async Task A_zone_fault_restarts_the_zone_and_the_next_tick_still_runs()
     {
         var system = new ThrowingProbeSystem();
         using var harness = new RuntimeHarness(systems: [system]);
         _ = harness.SpawnPlayer();
         _ = await harness.JoinAsync();
+        ZoneState broken = harness.LiveZone;
 
         TickResult faulted = harness.Tick();
 
         Assert.True(faulted.IsFaulted);
         Assert.Equal(1, faulted.ZonesFaulted);
+        Assert.NotSame(broken, harness.LiveZone);
 
-        // The fault aborts one tick; the zone and the loop resume on the next one (ADR-055).
-        TickResult recovered = harness.Tick();
+        // ADR-069: the faulted zone is discarded and rebuilt from content; the next tick runs on the new one.
+        TickResult restarted = harness.Tick();
 
-        Assert.False(recovered.IsFaulted);
-        Assert.Equal(1, recovered.ZonesTicked);
+        Assert.False(restarted.IsFaulted);
+        Assert.Equal(1, restarted.ZonesTicked);
         Assert.Equal(2, system.Calls);
     }
 }

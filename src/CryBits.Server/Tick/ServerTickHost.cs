@@ -1,5 +1,8 @@
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
@@ -447,6 +450,7 @@ public sealed class ServerTickHost :
     public void ExecuteSpawnRequests(Tick tick)
     {
         PruneReleasedSpawns(tick);
+        TransferWarped();
 
         _spawnTickets.Clear();
         var count = _spawnRequests.Drain(_spawnTickets);
@@ -457,6 +461,197 @@ public sealed class ServerTickHost :
         }
 
         _spawnTickets.Clear();
+    }
+
+    /// <summary>
+    /// Moves every character that stepped on a warp to its target zone, between ticks, so it is always in
+    /// exactly one place. A target that cannot take it leaves it where it is.
+    /// </summary>
+    private void TransferWarped()
+    {
+        _spawnScratch.Clear();
+        foreach (var pair in _spawned)
+        {
+            if (_world.FindZone(pair.Value.Zone) is { } zone
+                && zone.World.Entities.IsAlive(pair.Value.Handle)
+                && zone.World.Has<ZoneTransfer>(pair.Value.Handle)
+                && zone.World.Read<ZoneTransfer>(pair.Value.Handle).HasTarget)
+            {
+                _spawnScratch.Add(pair.Key);
+            }
+        }
+
+        _spawnScratch.Sort(static (left, right) => left.Value.CompareTo(right.Value));
+
+        foreach (var session in _spawnScratch)
+        {
+            Transfer(session, _spawned[session]);
+        }
+
+        _spawnScratch.Clear();
+    }
+
+    /// <summary>Finds the authored warp from the entity's tile to the exact target the component names.</summary>
+    private static bool TryFindWarp(
+        ContentSnapshot content,
+        in Position from,
+        in ZoneTransfer transfer,
+        out Direction facing)
+    {
+        facing = from.Facing;
+
+        if (!content.Maps.TryGet(from.Map, out var sourceMap))
+        {
+            return false;
+        }
+
+        foreach (var warp in sourceMap.Definition.Warps)
+        {
+            if (warp.From == from.Tile
+                && warp.Target.Map == transfer.TargetMap
+                && warp.Target.Position == transfer.TargetPosition)
+            {
+                facing = warp.Target.Facing;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void Transfer(SessionId session, SpawnedCharacter spawned)
+    {
+        var source = _world.FindZone(spawned.Zone)!;
+        var transfer = source.World.Read<ZoneTransfer>(spawned.Handle);
+        using (var clear = source.World.Write<ZoneTransfer>(spawned.Handle))
+        {
+            clear.Value = default;
+        }
+
+        var content = _content.Snapshot;
+        if (content is null
+            || !_content.IsContentReady
+            || content.Revision != _content.ContentRevision
+            || !_sessions.TryGet(session, out var actor)
+            || _world.FindZone(transfer.TargetZone) is not { } target)
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the target zone or content is not ready.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone);
+            return;
+        }
+
+        if (!content.Maps.TryGet(transfer.TargetMap, out var targetMap)
+            || targetMap.Definition.Zone != transfer.TargetZone)
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the map does not belong to that zone.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone);
+            return;
+        }
+
+        var from = source.World.Read<Position>(spawned.Handle);
+        if (!TryFindWarp(content, from, transfer, out Direction facing))
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; no warp leads from map {SourceMap} tile {Tile} to that destination.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone,
+                from.Map,
+                from.Tile);
+            return;
+        }
+
+        if (!FreeMovementKernel.Fits(
+                new MapWalls(new MapCatalogCollision(content.Maps), transfer.TargetMap),
+                transfer.TargetPosition.ToWorldCenter(),
+                CharacterBody.Box))
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the destination is blocked.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone);
+            return;
+        }
+
+        var position = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
+        var structuralStart = target.World.Changes.StructuralChanges.Length;
+        var revisionStart = target.World.Revision;
+        EntityHandle handle;
+        try
+        {
+            handle = source.World.CopyTo(spawned.Handle, target.World);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogWarning(
+                exception,
+                "Entity {EntityKey} could not be copied to zone {ZoneId}; the character stays in its source zone.",
+                spawned.Key,
+                transfer.TargetZone);
+            return;
+        }
+
+        var indexed = false;
+        try
+        {
+            using (var write = target.World.Write<Position>(handle))
+            {
+                write.Value = position;
+            }
+
+            // These name entities and places of the zone that was left.
+            using (var write = target.World.Write<Movement>(handle))
+            {
+                write.Value = new Movement(0, write.Value.Mode, 0, Moving: false);
+            }
+
+            using (var write = target.World.Write<Combat>(handle))
+            {
+                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks);
+            }
+
+            using (var write = target.World.Write<ShopSession>(handle))
+            {
+                write.Value = default;
+            }
+
+            target.Spatial.Add(handle, position, collidable: false);
+            indexed = true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            if (indexed)
+            {
+                target.Spatial.Remove(handle);
+            }
+
+            target.World.RollbackSpawn(handle, structuralStart, revisionStart);
+            _logger.LogWarning(
+                exception,
+                "Entity {EntityKey} could not be prepared in zone {ZoneId}; the target copy was rolled back and the character stays in its source zone.",
+                spawned.Key,
+                transfer.TargetZone);
+            return;
+        }
+
+        source.Spatial.Remove(spawned.Handle);
+        _ = source.World.Destroy(spawned.Handle);
+        _spawned[session] = new SpawnedCharacter(target.Id, spawned.Key, handle);
+
+        // The observer leaves with its aliases; replication registers it again in the new zone and the
+        // client gets a full snapshot. The persistence binding stays: it is the same character.
+        _ = _observers.Remove(session);
+        _keyframeRequests.Remove(session);
+        _ = _interest.UnregisterObserver(session);
+        ReleaseBuilders(session);
+        actor.Observer.EnterZone(target.Id);
     }
 
     /// <summary>Flushes the character persistence boundary.</summary>
@@ -1092,8 +1287,22 @@ public sealed class ServerTickHost :
     /// </summary>
     private void RestartFaultedZone(ZoneId id, Tick tick)
     {
+        // Visit sessions in ascending identity order so two hosts disconnect the same players in the same
+        // order, and skip a session that is already aborting or gone.
+        _sessionScratch.Clear();
         foreach (var actor in _sessions.Sessions)
         {
+            if (actor.AbortReason == SessionCloseReason.None && !actor.HasDisconnected)
+            {
+                _sessionScratch.Add(actor);
+            }
+        }
+
+        _sessionScratch.Sort(SessionActorOrder.Instance);
+
+        for (var index = 0; index < _sessionScratch.Count; index++)
+        {
+            var actor = _sessionScratch[index];
             var spawnedHere = _spawned.TryGetValue(actor.Id, out var spawned) && spawned.Zone == id;
             if (!spawnedHere && actor.Observer.Zone != id)
             {
@@ -1110,6 +1319,8 @@ public sealed class ServerTickHost :
 
             ReleaseObserver(actor.Id);
         }
+
+        _sessionScratch.Clear();
 
         _ = _interest.UnregisterZone(id);
         _world.DiscardZone(id);

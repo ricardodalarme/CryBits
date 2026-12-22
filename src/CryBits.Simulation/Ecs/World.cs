@@ -70,6 +70,146 @@ public sealed class World
         return CreateCore(key);
     }
 
+    /// <summary>Copies one entity, with its key and every component, into another zone's world.</summary>
+    /// <param name="handle">The live entity to copy.</param>
+    /// <param name="target">The world that receives the copy; it must register the same components.</param>
+    /// <returns>The handle of the copy. The source is left alone.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="handle"/> is not alive, the target already holds an entity with the same key, the
+    /// target's component registry does not match this world's, or a component add failed mid-copy. The
+    /// partial copy, its components, the structural changes it recorded, and any revision it bumped are
+    /// rolled back before the exception leaves this method.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// Every validation runs before the target is mutated, so a dead source, duplicate key, or registry
+    /// mismatch leaves the target world untouched. If an add still fails mid-copy, the copy is removed with
+    /// <see cref="RollbackSpawn"/>: its components and dirty mask are dropped, its structural changes and
+    /// revision are restored, so no live entity, component, change, or revision bump survives the refusal.
+    /// </para>
+    /// <para>
+    /// The target entity table keeps the slot it allocated for the rolled-back copy: a later create may
+    /// reuse that slot with the next generation. That is not observable as live state or as a change record,
+    /// but the rollback is not a time-travel of the slot allocator.
+    /// </para>
+    /// <para>
+    /// A successful copy is added with its spawn and component additions recorded in the target's change
+    /// set, as any other spawn is.
+    /// </para>
+    /// </remarks>
+    public EntityHandle CopyTo(EntityHandle handle, World target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        if (!Entities.IsAlive(handle))
+        {
+            throw new InvalidOperationException($"The entity {handle} is not alive.");
+        }
+
+        var key = Entities.Key(handle);
+
+        foreach (var existing in target.Entities.Alive())
+        {
+            if (target.Entities.Key(existing).Equals(key))
+            {
+                throw new InvalidOperationException(
+                    $"The target world already holds an entity with key {key}.");
+            }
+        }
+
+        if (target.Components.All.Count != Components.All.Count)
+        {
+            throw new InvalidOperationException(
+                "The target world does not register the same component set as this world.");
+        }
+
+        foreach (var column in Components.All)
+        {
+            if (!target.Components.TryGet(column.Id, out var targetColumn)
+                || targetColumn.ComponentType != column.ComponentType)
+            {
+                throw new InvalidOperationException(
+                    $"The target world does not register component {column.ComponentType.Name} with id {column.Id}.");
+            }
+        }
+
+        var structuralStart = target.Changes.StructuralChanges.Length;
+        var revisionStart = target.Revision;
+        var copy = target.Create(key);
+        try
+        {
+            foreach (var column in Components.All)
+            {
+                if (column.Has(handle))
+                {
+                    ((IComponentColumnMutator)column).CopyTo(handle, target, copy);
+                }
+            }
+
+            return copy;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Fail cleanly: a copy that could not add every component must not leave a half-built entity,
+            // a structural journal entry, or a bumped revision for an entity that no longer exists.
+            target.RollbackSpawn(copy, structuralStart, revisionStart);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Reverts an entity spawned earlier in the current change window, restoring the structural change
+    /// count and world revision recorded before the spawn.
+    /// </summary>
+    /// <param name="handle">The handle of the entity to remove; it must still be alive.</param>
+    /// <param name="structuralCount">
+    /// The value of <see cref="ChangeSet.StructuralChanges"/>.Length captured immediately before the spawn.
+    /// </param>
+    /// <param name="revision">The value of <see cref="Revision"/> captured immediately before the spawn.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="handle"/> is not alive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="structuralCount"/> is negative or larger than the current structural change count.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// <b>Precondition:</b> the caller captured <paramref name="structuralCount"/> and
+    /// <paramref name="revision"/> directly before creating the entity, made no other surviving structural
+    /// or component-write changes in between, and is rolling back an entity it still owns. The entity's
+    /// components and dirty mask are removed, structural changes recorded after
+    /// <paramref name="structuralCount"/> are truncated, and the world revision is restored so a failed
+    /// copy or spawn leaves no trace in the change journal or revision.
+    /// </para>
+    /// <para>
+    /// Every component present on the entity is checked against the current write guard exactly like
+    /// <see cref="Destroy"/>; a rollback inside a system must declare the writes the removed copy owns.
+    /// </para>
+    /// </remarks>
+    public void RollbackSpawn(EntityHandle handle, int structuralCount, ulong revision)
+    {
+        if (!Entities.IsAlive(handle))
+        {
+            throw new InvalidOperationException($"The spawned entity {handle} is not alive and cannot be rolled back.");
+        }
+
+        if (Guard is { } guard)
+        {
+            foreach (var column in Components.All)
+            {
+                if (column.Has(handle))
+                {
+                    guard.Check(column);
+                }
+            }
+        }
+
+        Components.RemoveAll(handle);
+        _ = Entities.Destroy(handle);
+        Changes.Forget((int)handle.Index);
+        Changes.TruncateStructural(structuralCount);
+        _revision = revision;
+    }
+
     /// <summary>Creates an entity for an ingress that has no deterministic key yet.</summary>
     /// <returns>The handle of the new entity, with a fresh <see cref="EntityKey.New"/> identity.</returns>
     /// <remarks>

@@ -674,18 +674,11 @@ public sealed class SessionActor : IAsyncDisposable
     private void HandleSnapshotAcknowledged(SessionMessage.SnapshotAcknowledged acknowledged)
     {
         // Sequences restart per zone, so an acknowledgement still in flight from the zone the character just
-        // left must not become the baseline of the new one.
-        if (!acknowledged.Zone.IsEmpty && acknowledged.Zone != _observer.Zone)
-        {
-            return;
-        }
-
-        _ = _observer.AcknowledgeSnapshot(acknowledged.SnapshotSequence);
-
-        if (acknowledged.InputSequence != 0)
-        {
-            _ = _observer.AcknowledgeInput(acknowledged.InputSequence);
-        }
+        // left must not become the baseline of the new one. The zone check and the update are one atomic step.
+        _ = _observer.TryAcknowledge(
+            acknowledged.SnapshotSequence,
+            acknowledged.InputSequence,
+            acknowledged.Zone);
     }
 
     private async ValueTask HandleAuthenticationFailedAsync(CancellationToken cancellationToken)

@@ -70,12 +70,13 @@ namespace CryBits.Server.Composition;
 public sealed class ProductionServerZoneLayout : IServerZoneLayout
 {
     /// <summary>
-    /// The zone identity a server serves when no zone is configured.
+    /// The zone identity a server serves when no zone is configured and the game's maps name none.
     /// </summary>
     /// <remarks>
-    /// A fresh deployment has to admit a player before an operator configures its shard set. Character states
-    /// written against another zone identity stay unroutable until that identity is declared in
-    /// <see cref="ServerOptions.ZoneIds"/>, so a real deployment configures the zones it actually persists.
+    /// A fresh deployment with no game content and no configured zone still has to admit a player. Character
+    /// states written against another zone identity stay unroutable until that identity is declared in
+    /// <see cref="ServerOptions.ZoneIds"/> or a map names it, so a real deployment configures the zones it
+    /// actually persists.
     /// </remarks>
     public static readonly ZoneId DefaultZone = new(Guid.Parse("9f1c2a4e-7b3d-4c5a-8e6f-0a1b2c3d4e5f"));
 
@@ -89,6 +90,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private readonly ServerZoneDefinition[] _zones;
     private readonly TradeRegistry[] _trades;
     private readonly Func<ZoneId, ulong, (ServerZoneDefinition, TradeRegistry)> _build;
+    private readonly ILogger? _logger;
 
     /// <summary>Creates the layout for a fixed set of zones.</summary>
     /// <param name="zones">The zone identities to simulate. An empty sequence is refused.</param>
@@ -166,6 +168,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         }
 
         var logger = loggerFactory?.CreateLogger<ProductionServerZoneLayout>();
+        _logger = logger;
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
@@ -221,14 +224,33 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
 
     /// <inheritdoc />
-    /// <remarks>Systems and the trade registry hold per-zone state, so both are made again.</remarks>
+    /// <remarks>
+    /// Systems and the trade registry hold per-zone state, so both are made again. The replacement is
+    /// validated before either array is touched, so a failed rebuild leaves the layout unchanged.
+    /// </remarks>
     public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(restart);
+
         var index = Array.FindIndex(_zones, zone => zone.Zone == definition.Zone);
-        (_zones[index], _trades[index]) = _build(
+        if (index < 0)
+        {
+            throw new ArgumentException(
+                $"The production zone {definition.Zone} does not belong to this layout.",
+                nameof(definition));
+        }
+
+        var (rebuilt, registry) = _build(
             definition.Zone,
             TradeIdentitySeed(definition.Zone, WorldSeed + ((ulong)restart << 32)));
-        return _zones[index];
+
+        // Validate the replacement before mutating the layout: a rebuild that cannot be ordered must leave
+        // the previous definition and registry in place.
+        Validate(rebuilt, _logger);
+
+        _zones[index] = rebuilt;
+        _trades[index] = registry;
+        return rebuilt;
     }
 
     /// <summary>The world-scoped party registry every zone's party system shares.</summary>
@@ -308,9 +330,11 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
     /// <remarks>
-    /// An unconfigured host serves <see cref="DefaultZone"/>, so a fresh deployment admits a player instead of
-    /// reporting zero zones. A configured list is authoritative: the identity in a character's saved state
-    /// has to match one of these zones, or that character is refused entry until the zone is declared.
+    /// An unconfigured host serves every zone the loaded game's maps name (one map is one zone unless the map
+    /// names another), falling back to <see cref="DefaultZone"/> only when no map names one, so a fresh
+    /// deployment admits a player instead of reporting zero zones. A configured list is authoritative: the
+    /// identity in a character's saved state has to match one of these zones, or that character is refused
+    /// entry until the zone is declared.
     /// </remarks>
     public static ProductionServerZoneLayout Create(
         ServerOptions options,

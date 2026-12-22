@@ -55,4 +55,6 @@ internal interface IComponentColumnMutator
 
     /// <summary>Removes every value from the column.</summary>
     void ClearOwners();
+
+    void CopyTo(EntityHandle from, World target, EntityHandle to);
 }

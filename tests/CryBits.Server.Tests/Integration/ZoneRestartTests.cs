@@ -84,6 +84,7 @@ public sealed class ZoneRestartTests
                 7,
                 [SystemDescriptor.FromInstance(system)],
                 _ => ReplicationTestKit.NewZone(content, zoneId: TestData.Zone)),
-        ]);
+        ],
+        (definition, _) => definition);
     }
 }

@@ -60,6 +60,8 @@ public sealed class CharacterPersistenceBindingTests
 
         public bool HasPending(Guid characterId) => false;
 
+        public bool CanEnqueueTrades(int count) => true;
+
         public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
 
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>

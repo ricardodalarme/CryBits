@@ -156,6 +156,32 @@ public sealed class CharacterPersistenceWorker
         return _queue.TryEnqueue(item);
     }
 
+    /// <summary>Whether a number of joint trade saves would still fit the worker's capacity.</summary>
+    /// <param name="count">The number of joint saves about to be staged.</param>
+    /// <returns>
+    /// <see langword="true"/> when the worker is still accepting snapshots and that many joint saves fit
+    /// within the configured capacity.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+    /// <remarks>
+    /// The server uses this while a zone tick is still abortable so a batch of staged trades that cannot
+    /// all fit is refused before any of them is handed to the worker.
+    /// </remarks>
+    public bool CanEnqueueTogether(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
+        if (count == 0)
+        {
+            return true;
+        }
+
+        lock (_gate)
+        {
+            return !_queue.IsCompleted && _groups.Count + count <= _options.Capacity;
+        }
+    }
+
     /// <summary>Queues two characters that changed together, to be written in one transaction.</summary>
     /// <param name="first">The first character after the change.</param>
     /// <param name="second">The second character after the change.</param>

@@ -65,7 +65,8 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
     /// <param name="failures">The failure list to append to.</param>
     /// <param name="zones">The configured identities, or <see langword="null"/> when unset.</param>
     /// <remarks>
-    /// An empty list is valid: the composed layout then serves its default zone. A non-empty list has to be a
+    /// An empty list is valid: the composed layout then serves the zones the loaded game's maps name, or its
+    /// default zone when no map names one. A non-empty list has to be a
     /// set of distinct non-empty GUIDs, because each entry becomes a simulated zone and its identity is what a
     /// character's saved zone is matched against.
     /// </remarks>

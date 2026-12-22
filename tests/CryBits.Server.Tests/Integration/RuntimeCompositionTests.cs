@@ -50,7 +50,7 @@ public sealed class RuntimeCompositionTests
     [Fact]
     public async Task A_tick_fault_degrades_but_does_not_read_as_not_running()
     {
-        // ADR-055: a recoverable tick fault is an abort-and-resume event. The listener and session loops
+        // ADR-069: a recoverable tick fault restarts the faulted zone. The listener and session loops
         // still run, the tick keeps its cadence, and the health verdict degrades instead of failing.
         var tick = new RecordingTickHost([]) { FaultedTickCount = 3 };
         var runtime = new ServerRuntime(

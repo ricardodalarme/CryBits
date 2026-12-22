@@ -143,8 +143,8 @@ internal sealed class DialogueFactProbeSystem : ISystem
 
 /// <summary>A probe system that throws on its first tick and succeeds afterwards.</summary>
 /// <remarks>
-/// A per-zone fault is an abort-and-resume event (ADR-055): one tick is aborted, the journal frame for it is
-/// invalidated, and the next tick runs normally.
+/// A per-zone fault aborts the tick and discards the zone, which the host rebuilds from content (ADR-069);
+/// the rebuilt zone runs the next tick.
 /// </remarks>
 [System(Phase = SystemPhase.Simulation)]
 internal sealed class ThrowingProbeSystem : ISystem
@@ -247,15 +247,29 @@ internal sealed class SuppressedFactProbeSystem : ISystem
     }
 }
 
-/// <summary>A zone layout that hands the host a zone a test already built.</summary>
+/// <summary>A zone layout that hands the host the zones a test defines.</summary>
 internal sealed class TestServerZoneLayout : IServerZoneLayout
 {
     private readonly IReadOnlyList<ServerZoneDefinition> _zones;
+    private readonly Func<ServerZoneDefinition, int, ServerZoneDefinition>? _rebuild;
 
-    public TestServerZoneLayout(IReadOnlyList<ServerZoneDefinition> zones) => _zones = zones;
+    public TestServerZoneLayout(
+        IReadOnlyList<ServerZoneDefinition> zones,
+        Func<ServerZoneDefinition, int, ServerZoneDefinition>? rebuild = null)
+    {
+        _zones = zones;
+        _rebuild = rebuild;
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
+
+    /// <inheritdoc />
+    public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) =>
+        _rebuild is not null
+            ? _rebuild(definition, restart)
+            : throw new InvalidOperationException(
+                "This test layout declares no rebuild strategy; supply a fresh zone/world factory and a rebuild callback.");
 }
 
 /// <summary>
@@ -269,6 +283,8 @@ internal sealed class TestServerZoneLayout : IServerZoneLayout
 internal sealed class RuntimeHarness : IDisposable
 {
     private readonly bool _usesSubmittedLayout;
+    private readonly ZoneState _initialZone;
+    private readonly ZoneState? _initialSecondZone;
     private long _tick;
 
     public RuntimeHarness(
@@ -288,15 +304,24 @@ internal sealed class RuntimeHarness : IDisposable
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
-        Zone = ReplicationTestKit.NewZone(Content, zoneId: ZoneId);
+        _initialZone = ReplicationTestKit.NewZone(Content, zoneId: ZoneId);
         SecondZoneId = new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212"));
-        SecondZone = withSecondZone
+        _initialSecondZone = withSecondZone
             ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
             : null;
         _usesSubmittedLayout = layout is not null;
         Readiness = new ContentReadinessState();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
+        if (!_usesSubmittedLayout)
+        {
+            _ = World.AdoptZone(_initialZone);
+            if (_initialSecondZone is not null)
+            {
+                _ = World.AdoptZone(_initialSecondZone);
+            }
+        }
+
         Metrics = new ServerMetrics();
         Interest = new InterestManager(new InterestPolicy(radiusChunks, budget: budget));
         Queue = new SessionCommandQueue(256);
@@ -318,16 +343,26 @@ internal sealed class RuntimeHarness : IDisposable
 
         var definitions = new List<ServerZoneDefinition>(2)
         {
-            ServerZoneDefinition.Create(ZoneId, worldSeed, descriptors, _ => Zone),
+            ServerZoneDefinition.Create(
+                ZoneId,
+                worldSeed,
+                descriptors,
+                content => World.FindZone(ZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: ZoneId)),
         };
 
-        if (SecondZone is not null)
+        if (_initialSecondZone is not null)
         {
             definitions.Add(
-                ServerZoneDefinition.Create(SecondZoneId, worldSeed, descriptors, _ => SecondZone));
+                ServerZoneDefinition.Create(
+                    SecondZoneId,
+                    worldSeed,
+                    descriptors,
+                    content => World.FindZone(SecondZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: SecondZoneId)));
         }
 
-        var composed = layout ?? new TestServerZoneLayout([.. definitions]);
+        var composed = layout ?? new TestServerZoneLayout(
+            [.. definitions],
+            (definition, _) => definition);
 
         Host = new ServerTickHost(
             Sessions,
@@ -355,8 +390,8 @@ internal sealed class RuntimeHarness : IDisposable
     /// <summary>The zone the host simulates.</summary>
     public ZoneId ZoneId { get; }
 
-    /// <summary>The zone state the layout supplies.</summary>
-    public ZoneState Zone { get; }
+    /// <summary>The zone state the layout supplies, resolved to the currently adopted instance.</summary>
+    public ZoneState Zone => World.FindZone(ZoneId) ?? _initialZone;
 
     /// <summary>
     /// The zone the host actually ticks: the harness's own zone, or the first zone the submitted layout built.
@@ -389,7 +424,9 @@ internal sealed class RuntimeHarness : IDisposable
     public ZoneId SecondZoneId { get; }
 
     /// <summary>The optional second zone state, or <see langword="null"/> when the harness has one zone.</summary>
-    public ZoneState? SecondZone { get; }
+    public ZoneState? SecondZone => _initialSecondZone is null
+        ? null
+        : World.FindZone(SecondZoneId) ?? _initialSecondZone;
 
     /// <summary>The live content snapshot.</summary>
     public ContentSnapshot Content { get; }

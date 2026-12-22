@@ -31,6 +31,14 @@ public interface ICharacterPersistenceWorker
     /// <returns><see langword="true"/> while a write is waiting or running.</returns>
     bool HasPending(Guid characterId);
 
+    /// <summary>Whether a number of joint trade saves would still fit the worker's queue.</summary>
+    /// <param name="count">The number of joint saves about to be staged.</param>
+    /// <returns>
+    /// <see langword="true"/> when the worker is still accepting snapshots and that many joint saves fit
+    /// within its configured capacity.
+    /// </returns>
+    bool CanEnqueueTrades(int count);
+
     /// <summary>Queues two characters that traded, to be written in one transaction with the trade record.</summary>
     /// <param name="first">The first character after the trade.</param>
     /// <param name="second">The second character after the trade.</param>

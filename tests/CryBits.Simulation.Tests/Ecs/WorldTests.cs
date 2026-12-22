@@ -1,5 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Tests.Scheduling;
 using System.Reflection;
 
 namespace CryBits.Simulation.Tests.Ecs;
@@ -513,6 +515,137 @@ public sealed class WorldTests
         Assert.Equal(8, world.Tick.Value);
     }
 
+    /// <summary>CopyTo copies the key and every component into a matching world.</summary>
+    [Fact]
+    public void CopyTo_copies_the_key_and_every_component()
+    {
+        var source = NewWorld();
+        var target = NewWorld();
+        var key = EntityKey.New();
+        var handle = source.Create(key);
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+        Assert.True(source.Add(handle, new TestHealth(9)));
+
+        var copy = source.CopyTo(handle, target);
+
+        Assert.True(target.Entities.IsAlive(copy));
+        Assert.Equal(key, target.Entities.Key(copy));
+        Assert.Equal(new TestPosition(4, 5), target.Read<TestPosition>(copy));
+        Assert.Equal(new TestHealth(9), target.Read<TestHealth>(copy));
+        Assert.False(target.Has<TestVelocity>(copy));
+        Assert.True(source.Entities.IsAlive(handle));
+    }
+
+    /// <summary>A duplicate key is refused before the target is mutated.</summary>
+    [Fact]
+    public void CopyTo_rejects_a_duplicate_key_without_mutating_the_target()
+    {
+        var source = NewWorld();
+        var target = NewWorld();
+        var key = EntityKey.New();
+        var handle = source.Create(key);
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+        var existing = target.Create(key);
+        int changesBefore = target.Changes.StructuralChanges.Length;
+
+        var error = Assert.Throws<InvalidOperationException>(() => source.CopyTo(handle, target));
+
+        Assert.Contains("already holds an entity", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, target.Entities.AliveCount);
+        Assert.True(target.Entities.IsAlive(existing));
+        Assert.Equal(changesBefore, target.Changes.StructuralChanges.Length);
+    }
+
+    /// <summary>A component registry mismatch is refused before the target is mutated.</summary>
+    [Fact]
+    public void CopyTo_rejects_a_component_registry_mismatch_without_mutating_the_target()
+    {
+        var source = NewWorld();
+        var target = new World();
+        target.Components.Register<TestPosition>(1);
+        target.Components.Register<TestVelocity>(2);
+        var handle = source.Create(EntityKey.New());
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+
+        var error = Assert.Throws<InvalidOperationException>(() => source.CopyTo(handle, target));
+
+        Assert.Contains("component set", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, target.Entities.AliveCount);
+        Assert.Equal(0, target.Changes.StructuralChanges.Length);
+    }
+
+    /// <summary>A mid-copy failure removes the copy and its change-journal entries, preserving earlier changes.</summary>
+    [Fact]
+    public void CopyTo_mid_copy_failure_rolls_back_the_target_and_its_change_journal()
+    {
+        var source = NewWorld();
+        var target = NewWorld();
+        var existing = target.Create(EntityKey.New());
+        int changesBefore = target.Changes.StructuralChanges.Length;
+
+        var handle = source.Create(EntityKey.New());
+        Assert.True(source.Add(handle, new TestPosition(4, 5)));
+        Assert.True(source.Add(handle, new TestVelocity(1, 2)));
+
+        // The target system declares only TestPosition: copying TestVelocity fails its write guard mid-copy.
+        var graph = SystemGraph.Build(
+            target.Components,
+            [SystemDescriptor.FromInstance(new CopyToSystem(source, handle), name: null, stage: null, enforceWrites: true)]);
+        var context = SchedulingTestKit.NewContext(target, tick: 1);
+
+        InvalidOperationException? error = null;
+        try
+        {
+            graph.Execute(in context);
+        }
+        catch (InvalidOperationException exception)
+        {
+            error = exception;
+        }
+
+        Assert.NotNull(error);
+        Assert.Contains(nameof(TestVelocity), error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, target.Entities.AliveCount);
+        Assert.True(target.Entities.IsAlive(existing));
+        Assert.Equal(0, target.Components.Get<TestPosition>().Count);
+        Assert.Equal(0, target.Components.Get<TestVelocity>().Count);
+        Assert.Equal(changesBefore, target.Changes.StructuralChanges.Length);
+        Assert.Equal(0UL, target.Revision);
+    }
+
+    /// <summary>RollbackSpawn removes the entity and restores the change set and revision.</summary>
+    [Fact]
+    public void RollbackSpawn_removes_the_entity_and_restores_the_change_set_and_revision()
+    {
+        var world = NewWorld();
+        var existing = world.Create(EntityKey.New());
+        _ = world.Add(existing, new TestPosition(1, 2));
+        int structuralStart = world.Changes.StructuralChanges.Length;
+        ulong revisionStart = world.Revision;
+
+        var handle = world.Create(EntityKey.New());
+        _ = world.Add(handle, new TestHealth(9));
+        using (var write = world.Write<TestHealth>(handle))
+        {
+            write.Value = new TestHealth(10);
+        }
+
+        Assert.Equal(1UL, world.Revision);
+        Assert.Equal(1, world.Changes.DirtyCount);
+
+        world.RollbackSpawn(handle, structuralStart, revisionStart);
+
+        Assert.False(world.Entities.IsAlive(handle));
+        Assert.True(world.Entities.IsAlive(existing));
+        Assert.Equal(1, world.Entities.AliveCount);
+        Assert.Equal(0, world.Components.Get<TestHealth>().Count);
+        Assert.Equal(new TestPosition(1, 2), world.Read<TestPosition>(existing));
+        Assert.Equal(structuralStart, world.Changes.StructuralChanges.Length);
+        Assert.Equal(revisionStart, world.Revision);
+        Assert.Equal(0, world.Changes.DirtyCount);
+        Assert.True(world.Changes.ComponentMask((int)handle.Index).IsEmpty);
+    }
+
     /// <summary>A representative component satisfies the unmanaged constraint of the world API.</summary>
     [Fact]
     public void Component_types_satisfy_the_unmanaged_constraint()
@@ -540,6 +673,13 @@ public sealed class WorldTests
         }
 
         Assert.True(threw, "The stale write scope was committed instead of rejected.");
+    }
+
+    /// <summary>Calls CopyTo inside a system whose declared writes do not cover every copied component.</summary>
+    [System(Phase = SystemPhase.Simulation, Writes = [typeof(TestPosition)])]
+    private sealed class CopyToSystem(World source, EntityHandle handle) : ISystem
+    {
+        public void Execute(in SystemContext context) => _ = source.CopyTo(handle, context.World);
     }
 
     private readonly record struct UnregisteredComponent(int Value);

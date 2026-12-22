@@ -470,7 +470,34 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _selected = loaded.Value;
         return new SessionHandshakeOutcome.CharacterSelected(
             _selected,
-            _handshake.CreateContentManifest(_selected.State.Zone.Value));
+            _handshake.CreateContentManifest(EntryZone(_selected).Value));
+    }
+
+    /// <summary>
+    /// The zone that runs the character's saved map, or the class start map when content no longer has it.
+    /// </summary>
+    /// <remarks>
+    /// The pinned handshake content is preferred so the entry zone is decided against the revision the client
+    /// was handed; a live content change during the handshake is refused by <see cref="Complete"/>.
+    /// </remarks>
+    private ZoneId EntryZone(CharacterSpawnRequest selected)
+    {
+        var state = selected.State;
+        if ((_handshakeContent ?? _content.Snapshot) is { } content)
+        {
+            if (content.Maps.TryGet(state.Map, out var saved))
+            {
+                return saved.Definition.Zone;
+            }
+
+            if (content.Definitions.Classes.TryGet(state.ClassId, out var definition)
+                && content.Maps.TryGet(definition.StartMap, out var start))
+            {
+                return start.Definition.Zone;
+            }
+        }
+
+        return state.Zone;
     }
 
     private async ValueTask<SessionHandshakeOutcome> AcceptRegisterAsync(
@@ -586,8 +613,26 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.BadFrame, "ZoneReady did not name a zone.");
         }
 
+        var selected = _selected;
+        if (selected is null)
+        {
+            _handshake.Close();
+            return Reject(ProtocolErrorCode.InvalidState, "ZoneReady arrived before a character was selected.");
+        }
+
+        // The client never chooses the zone: the selected character's saved map decides it. Naming another
+        // ready zone must not move the character there or admit a session the character has no place in.
         var zone = new ZoneId(ready.ZoneId);
-        if (!_entryGate.CanEnter(zone) || _content.Snapshot is null)
+        var expected = EntryZone(selected);
+        if (zone != expected)
+        {
+            _handshake.Close();
+            return Reject(
+                ProtocolErrorCode.InvalidState,
+                "ZoneReady named a zone other than the character's entry zone.");
+        }
+
+        if (!_entryGate.CanEnter(expected) || _content.Snapshot is null)
         {
             _handshake.Close();
             return new SessionHandshakeOutcome.LocalClose(SessionCloseReason.NotReady);
@@ -596,7 +641,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         HandshakeStep step = _handshake.AcceptZoneReady(in ready, now);
         return step.Action switch
         {
-            HandshakeAction.Completed => Complete(zone),
+            HandshakeAction.Completed => Complete(expected),
             HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
             HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
                 SessionCloseReason.PeerProtocolError),

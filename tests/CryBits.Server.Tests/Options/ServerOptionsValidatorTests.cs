@@ -151,7 +151,7 @@ public sealed class ServerOptionsValidatorTests
         Assert.Contains("Parallelism", result.FailureMessage, StringComparison.Ordinal);
     }
 
-    /// <summary>An unconfigured zone list is valid: the layout serves its default zone.</summary>
+    /// <summary>An unconfigured zone list is valid: the layout serves the zones the game's maps name, or its default zone.</summary>
     [Fact]
     public void An_empty_zone_list_is_accepted()
     {

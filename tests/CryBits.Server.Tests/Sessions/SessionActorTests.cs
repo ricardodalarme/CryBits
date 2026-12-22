@@ -42,6 +42,30 @@ public sealed class SessionActorTests
     }
 
     [Fact]
+    public async Task A_snapshot_acknowledgement_for_the_zone_left_is_ignored_after_a_handoff()
+    {
+        var actor = TestActorFactory.Create();
+        await ActivateAsync(actor);
+
+        var first = new ZoneId(TestActorFactory.ZoneA);
+        var second = new ZoneId(Guid.CreateVersion7());
+
+        actor.TryEnqueue(new SessionMessage.SnapshotAcknowledged(9, 4, first));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(9u, actor.Observer.LastAckedSnapshot);
+
+        // The tick thread hands the session to its new zone while an old-zone acknowledgement is in flight.
+        actor.Observer.EnterZone(second);
+        actor.TryEnqueue(new SessionMessage.SnapshotAcknowledged(9, 4, first));
+        actor.TryEnqueue(new SessionMessage.SnapshotAcknowledged(3, 2, second));
+        await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(second, actor.Observer.Zone);
+        Assert.Equal(3u, actor.Observer.LastAckedSnapshot);
+        Assert.Equal(2u, actor.Observer.LastAckedInput);
+    }
+
+    [Fact]
     public async Task Illegal_transition_sends_one_protocol_error_and_closes_once()
     {
         var transport = new RecordingTransport();
