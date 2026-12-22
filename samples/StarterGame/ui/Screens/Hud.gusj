@@ -3936,37 +3936,37 @@
         },
         {
           "Name": "InventoryWindowHint.Width",
-          "Type": "int",
+          "Type": "float",
           "SetsValue": true,
-          "ValueAsInt": 300
+          "ValueAsFloat": 300.0
         },
         {
           "Name": "InventoryWindowHint.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "EquipmentWindowHint.Width",
-          "Type": "int",
+          "Type": "float",
           "SetsValue": true,
-          "ValueAsInt": 300
+          "ValueAsFloat": 300.0
         },
         {
           "Name": "EquipmentWindowHint.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "ShopWindowHint.Width",
-          "Type": "int",
+          "Type": "float",
           "SetsValue": true,
-          "ValueAsInt": 300
+          "ValueAsFloat": 300.0
         },
         {
           "Name": "ShopWindowHint.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -3984,25 +3984,25 @@
         },
         {
           "Name": "HotbarWindow.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 6
         },
         {
           "Name": "HotbarWindow.XOrigin",
-          "Type": "int",
+          "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 1
         },
         {
           "Name": "HotbarWindow.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 5
         },
         {
           "Name": "HotbarWindow.YOrigin",
-          "Type": "int",
+          "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 2
         },
@@ -4014,7 +4014,7 @@
         },
         {
           "Name": "HotbarWindow.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4026,7 +4026,7 @@
         },
         {
           "Name": "HotbarWindow.HeightUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4050,13 +4050,13 @@
         },
         {
           "Name": "HotbarWindowBack.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindowBack.XOrigin",
-          "Type": "int",
+          "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4068,13 +4068,13 @@
         },
         {
           "Name": "HotbarWindowBack.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindowBack.YOrigin",
-          "Type": "int",
+          "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4086,7 +4086,7 @@
         },
         {
           "Name": "HotbarWindowBack.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 2
         },
@@ -4098,7 +4098,7 @@
         },
         {
           "Name": "HotbarWindowBack.HeightUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 2
         },
@@ -4170,13 +4170,13 @@
         },
         {
           "Name": "HotbarWindowTitle.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindowTitle.XOrigin",
-          "Type": "int",
+          "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4188,13 +4188,13 @@
         },
         {
           "Name": "HotbarWindowTitle.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindowTitle.YOrigin",
-          "Type": "int",
+          "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4218,13 +4218,13 @@
         },
         {
           "Name": "HotbarSlots.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarSlots.XOrigin",
-          "Type": "int",
+          "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4236,13 +4236,13 @@
         },
         {
           "Name": "HotbarSlots.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarSlots.YOrigin",
-          "Type": "int",
+          "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4254,7 +4254,7 @@
         },
         {
           "Name": "HotbarSlots.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4266,13 +4266,13 @@
         },
         {
           "Name": "HotbarSlots.HeightUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarSlots.ChildrenLayout",
-          "Type": "int",
+          "Type": "ChildrenLayout",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4324,13 +4324,13 @@
         },
         {
           "Name": "HotbarWindowHint.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindowHint.XOrigin",
-          "Type": "int",
+          "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4342,13 +4342,13 @@
         },
         {
           "Name": "HotbarWindowHint.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindowHint.YOrigin",
-          "Type": "int",
+          "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -4360,7 +4360,7 @@
         },
         {
           "Name": "HotbarWindowHint.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
