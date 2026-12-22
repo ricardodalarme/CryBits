@@ -12,7 +12,8 @@
 //   46       stat allocation command (commands.cbs)
 //   47       interact command (commands.cbs)
 //   48..49   shop window events (events.cbs)
-//   50..999  reserved for future command/event declarations
+//   50..51   item move and hotbar commands (commands.cbs)
+//   52..999  reserved for future command/event declarations
 //   1000+    reserved for non-gameplay message families
 //
 // A client may never name a durable EntityKey or a server handle. `actor` and
@@ -219,4 +220,21 @@ message Interact(id = 47, channel = commands) {
     1: u32 actor;
     2: u32 sequence;
     3: u32 target;
+}
+
+/// <summary>Move units between two zero-based inventory slots.</summary>
+message MoveItem(id = 50, channel = commands) {
+    1: u32 actor;
+    2: u32 sequence;
+    3: i32 from_slot;
+    4: i32 to_slot;
+    5: i32 amount;
+}
+
+/// <summary>Bind the item of an inventory slot to a hotbar position; slot -1 clears it.</summary>
+message BindHotbar(id = 51, channel = commands) {
+    1: u32 actor;
+    2: u32 sequence;
+    3: i32 hotbar_slot;
+    4: i32 inventory_slot;
 }

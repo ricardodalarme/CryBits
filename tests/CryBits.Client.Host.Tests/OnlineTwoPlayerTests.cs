@@ -146,6 +146,12 @@ public sealed class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Count(client, potion) == potions + 1, client.Pump, ct);
         await WaitUntilAsync(() => Count(client, gold) == 35, client.Pump, ct);
 
+        // Bind the potion to the hotbar and move its stack to a later slot.
+        var from = SlotOf(client, potion);
+        await client.BindHotbarAsync(0, from, ct);
+        await client.MoveItemAsync(from, 20, int.MaxValue, ct);
+        await WaitUntilAsync(() => SlotOf(client, potion) == 20, client.Pump, ct);
+
         await client.SellAsync(shop, potion, 1, ct);
         await WaitUntilAsync(() => Count(client, potion) == potions, client.Pump, ct);
         await WaitUntilAsync(() => Count(client, gold) == 42, client.Pump, ct);
@@ -164,6 +170,22 @@ public sealed class OnlineTwoPlayerTests
         }
 
         await NextAsync(client, events, ClientEventKind.ShopClosed, ct);
+    }
+
+    private static int SlotOf(LiveClientSession client, ContentId<ItemDefinition> item)
+    {
+        if (Self(client).Inventory is { } bag)
+        {
+            for (var index = 0; index < bag.Slots.Length; index++)
+            {
+                if (!bag[index].IsEmpty && bag[index].Item == item)
+                {
+                    return index;
+                }
+            }
+        }
+
+        return -1;
     }
 
     private static async Task<ClientEvent> NextAsync(

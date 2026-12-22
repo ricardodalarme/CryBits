@@ -40,6 +40,8 @@ internal static class GameplayTestData
             (GameplayCommandKind.TradeCancel, MessageIds.TradeCancel, new TradeCancel(Actor, 19, Target)),
             (GameplayCommandKind.AllocateStat, MessageIds.AllocateStat, new AllocateStat(Actor, 20, WireAttribute.Will)),
             (GameplayCommandKind.Interact, MessageIds.Interact, new Interact(Actor, 21, Actor + 1)),
+            (GameplayCommandKind.MoveItem, MessageIds.MoveItem, new MoveItem(Actor, 22, 0, 1, 2)),
+            (GameplayCommandKind.BindHotbar, MessageIds.BindHotbar, new BindHotbar(Actor, 23, 0, -1)),
         ];
     }
 

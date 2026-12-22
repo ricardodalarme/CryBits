@@ -68,6 +68,12 @@ public sealed class HotbarSystem : ISystem
             return;
         }
 
+        var binds = commands.Get<BindHotbarCommand>();
+        for (var index = 0; index < binds.Length; index++)
+        {
+            Bind(context, binds[index]);
+        }
+
         var uses = commands.Get<UseHotbarCommand>();
         for (var index = 0; index < uses.Length; index++)
         {
@@ -186,6 +192,32 @@ public sealed class HotbarSystem : ISystem
         using var write = world.Write<HotbarState>(actor);
         write.Value = write.Value.With(hotbarSlot, HotbarSlot.Empty);
         return true;
+    }
+
+    /// <summary>Binds or clears one position on the player's request.</summary>
+    private static void Bind(in SystemContext context, in BindHotbarCommand command)
+    {
+        var world = context.World;
+        CommandRejectionReason reason;
+
+        if (command.InventorySlot == BindHotbarCommand.Clear)
+        {
+            if (!TryUnassign(world, command.Actor, command.HotbarSlot, out reason))
+            {
+                Reject(context, command.Actor, command.Sequence, reason);
+            }
+
+            return;
+        }
+
+        var item = world.Entities.IsAlive(command.Actor) && world.Has<InventoryState>(command.Actor)
+            ? world.Read<InventoryState>(command.Actor).GetSlot(command.InventorySlot).Item
+            : default;
+
+        if (!TryAssign(world, command.Actor, command.HotbarSlot, item, SlotType.Inventory, out reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason);
+        }
     }
 
     /// <summary>Resolves one binding and appends the matching use or unequip request.</summary>

@@ -216,6 +216,14 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 destination.Add(new InteractCommand(actor, decoded.Sequence, Resolve(observer, interact.Target)));
                 return true;
 
+            case GameplayCommandKind.MoveItem when decoded.Payload is MoveItem move:
+                destination.Add(new MoveItemCommand(actor, decoded.Sequence, move.FromSlot, move.ToSlot, move.Amount));
+                return true;
+
+            case GameplayCommandKind.BindHotbar when decoded.Payload is BindHotbar bind:
+                destination.Add(new BindHotbarCommand(actor, decoded.Sequence, bind.HotbarSlot, bind.InventorySlot));
+                return true;
+
             case GameplayCommandKind.Chat when decoded.Payload is Chat chat:
                 destination.Add(new ChatCommand(
                     actor,

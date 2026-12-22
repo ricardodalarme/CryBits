@@ -88,6 +88,12 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
+        var moves = commands.Get<MoveItemCommand>();
+        for (var index = 0; index < moves.Length; index++)
+        {
+            MoveItem(context, moves[index]);
+        }
+
         var uses = commands.Get<UseItemCommand>();
         for (var index = 0; index < uses.Length; index++)
         {
@@ -96,6 +102,75 @@ public sealed class InventorySystem : ISystem
             // The forwarded equips were appended to a different typed list, so the span above stays valid.
         }
 
+    }
+
+    /// <summary>Moves, merges, swaps, or splits stacks without ever changing how many units exist.</summary>
+    private void MoveItem(in SystemContext context, in MoveItemCommand command)
+    {
+        if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (!world.Has<InventoryState>(command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var owner = world.Entities.Key(command.Actor);
+        if (InventoryOperations.IsReserved(_reservations, owner, command.From)
+            || InventoryOperations.IsReserved(_reservations, owner, command.To))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.ReservationConflict);
+            return;
+        }
+
+        var inventory = world.Read<InventoryState>(command.Actor);
+        var source = inventory.GetSlot(command.From);
+        if (source.IsEmpty || command.From == command.To)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var target = inventory.GetSlot(command.To);
+        var amount = Math.Min(command.Amount, source.Amount);
+        var room = 0;
+        if (!target.IsEmpty
+            && target.Item == source.Item
+            && context.Content.Definitions.Items.TryGet(source.Item, out var definition)
+            && definition.Stackable)
+        {
+            room = Math.Max(0, definition.MaxStack - target.Amount);
+        }
+
+        InventoryState next;
+        if (target.IsEmpty || room > 0)
+        {
+            var moved = target.IsEmpty ? amount : Math.Min(amount, room);
+            next = inventory.WithSlot(command.To, new ItemStack(source.Item, target.IsEmpty ? moved : target.Amount + moved));
+            next = moved == source.Amount
+                ? next.ClearSlot(command.From)
+                : next.WithAmount(command.From, source.Amount - moved);
+        }
+        else if (amount == source.Amount)
+        {
+            next = inventory.WithSlot(command.To, source).WithSlot(command.From, target);
+        }
+        else
+        {
+            // Part of a stack has nowhere to go.
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InventoryFull);
+            return;
+        }
+
+        if (!next.Equals(inventory))
+        {
+            using var write = world.Write<InventoryState>(command.Actor);
+            write.Value = next;
+        }
     }
 
     /// <summary>Resolves one use request: consume a consumable or route equipment to the equipment system.</summary>

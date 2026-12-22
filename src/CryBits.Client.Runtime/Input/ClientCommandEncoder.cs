@@ -199,6 +199,10 @@ public sealed class ClientCommandEncoder
             TradeCancelCommand cancel => EncodeTargetCommand(cancel.Actor, cancel.Sequence, cancel.Target, GameplayCommandKind.TradeCancel, destination, out error),
             AllocateStatCommand allocate => EncodeAllocateStat(allocate, destination, out error),
             InteractCommand interact => EncodeInteract(interact, destination, out error),
+            MoveItemCommand move => Validate(move.Actor, move.Sequence, GameplayCommandKind.MoveItem, out error)
+                && Frame(GameplayCommandKind.MoveItem, new MoveItem(_wireActor.Value, move.Sequence, move.From, move.To, move.Amount), move.Sequence, destination, out error),
+            BindHotbarCommand bind => Validate(bind.Actor, bind.Sequence, GameplayCommandKind.BindHotbar, out error)
+                && Frame(GameplayCommandKind.BindHotbar, new BindHotbar(_wireActor.Value, bind.Sequence, bind.HotbarSlot, bind.InventorySlot), bind.Sequence, destination, out error),
             _ => Fail(CommandEncodeErrorCode.UnknownCommand, 0, "The value is not a W3-B command contract.", out error),
         };
     }
@@ -640,6 +644,14 @@ public sealed class ClientCommandEncoder
             case InteractCommand interact:
                 kind = GameplayCommandKind.Interact;
                 sequence = interact.Sequence;
+                return true;
+            case MoveItemCommand move:
+                kind = GameplayCommandKind.MoveItem;
+                sequence = move.Sequence;
+                return true;
+            case BindHotbarCommand bind:
+                kind = GameplayCommandKind.BindHotbar;
+                sequence = bind.Sequence;
                 return true;
             case AllocateStatCommand allocate:
                 kind = GameplayCommandKind.AllocateStat;

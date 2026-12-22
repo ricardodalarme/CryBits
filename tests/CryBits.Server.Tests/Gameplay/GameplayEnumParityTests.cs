@@ -54,7 +54,7 @@ public sealed class GameplayEnumParityTests
     [Fact]
     public void EveryW3BCommand_HasOneGeneratedMessageId()
     {
-        Assert.Equal(21, Enum.GetValues<GameplayCommandKind>().Length);
+        Assert.Equal(23, Enum.GetValues<GameplayCommandKind>().Length);
 
         var ids = new HashSet<ushort>();
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())

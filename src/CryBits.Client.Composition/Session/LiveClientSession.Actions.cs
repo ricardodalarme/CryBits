@@ -53,6 +53,14 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, (actor, sequence, handle) => new InteractCommand(actor, sequence, handle), "interaction", cancellationToken);
 
+    /// <summary>Moves, merges, swaps, or splits inventory stacks.</summary>
+    public Task<ClientCommandResult> MoveItemAsync(int from, int to, int amount, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new MoveItemCommand(actor, sequence, from, to, amount), "item move", cancellationToken);
+
+    /// <summary>Binds an inventory slot's item to a hotbar position; slot -1 clears it.</summary>
+    public Task<ClientCommandResult> BindHotbarAsync(int hotbarSlot, int inventorySlot, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new BindHotbarCommand(actor, sequence, hotbarSlot, inventorySlot), "hotbar binding", cancellationToken);
+
     /// <summary>Buys from a shop.</summary>
     public Task<ClientCommandResult> BuyAsync(
         ContentId<ShopDefinition> shop,
