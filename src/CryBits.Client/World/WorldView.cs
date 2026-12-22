@@ -30,7 +30,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly TextureCache _textures;
     private readonly MonoGameRenderer _renderer;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
-    private readonly Dictionary<EntityKey, CharacterAnimationCue> _animationCues = [];
+    private readonly WorldAnimationCues _animationCues = new();
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
     private readonly Func<PredictionQueue?> _prediction;
@@ -93,10 +93,9 @@ internal sealed partial class WorldView : IDisposable
             {
                 _clockStarted = false;
                 _shown.Clear();
-                _animationCues.Clear();
             }
 
-            RecordAnimationCue(raised);
+            _animationCues.Record(raised, _animationTick);
             Feedback.Show(_labels, raised, player);
         }
 
@@ -200,25 +199,7 @@ internal sealed partial class WorldView : IDisposable
             height);
     }
 
-    private void RecordAnimationCue(in ClientEvent raised)
-    {
-        switch (raised.Kind)
-        {
-            case ClientEventKind.Damage:
-                _animationCues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, _animationTick);
-                _animationCues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, _animationTick);
-                break;
-            case ClientEventKind.EntityDied:
-                _animationCues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, _animationTick);
-                break;
-            case ClientEventKind.EntityDespawned:
-                _animationCues.Remove(raised.Subject);
-                break;
-        }
-    }
-
-    private CharacterAnimationCue? CueFor(ReplicaEntity entity) =>
-        _animationCues.TryGetValue(entity.Key, out CharacterAnimationCue cue) ? cue : null;
+    private CharacterAnimationCue? CueFor(ReplicaEntity entity) => _animationCues.CueFor(entity);
 
     public void Dispose()
     {

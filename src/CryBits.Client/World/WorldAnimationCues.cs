@@ -1,0 +1,63 @@
+using CryBits.Client.Events;
+using CryBits.Core.Ids;
+using CryBits.Rendering.Animation;
+using CryBits.Rendering.Views;
+
+namespace CryBits.Client.World;
+
+/// <summary>
+/// Maps replicated client events to the transient one-shot character animations WorldView draws.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Damage starts an attack on the attacker and a hurt reaction on the victim, a death event starts the
+/// death clip, and a despawn drops the entity's cue. A replica reset clears every cue because the live
+/// set was replaced by a keyframe.
+/// </para>
+/// <para>
+/// Cast has no replicated fact yet, so no client event records a cast cue; callers may still pass one
+/// to the animation selector directly.
+/// </para>
+/// </remarks>
+public sealed class WorldAnimationCues
+{
+    private readonly Dictionary<EntityKey, CharacterAnimationCue> _cues = [];
+
+    /// <summary>Records the cue a replicated client event starts at the animation clock tick.</summary>
+    /// <param name="raised">The event to interpret.</param>
+    /// <param name="tick">The shared animation clock tick when the event was observed.</param>
+    public void Record(in ClientEvent raised, ulong tick)
+    {
+        switch (raised.Kind)
+        {
+            case ClientEventKind.Damage:
+                _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
+                _cues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, tick);
+                break;
+            case ClientEventKind.EntityDied:
+                _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, tick);
+                break;
+            case ClientEventKind.EntityDespawned:
+                _cues.Remove(raised.Subject);
+                break;
+            case ClientEventKind.ReplicaReset:
+                _cues.Clear();
+                break;
+        }
+    }
+
+    /// <summary>Gets the cue recorded for an entity.</summary>
+    /// <param name="entity">The durable entity identity.</param>
+    /// <returns>The recorded cue, or <see langword="null"/> when the entity has none.</returns>
+    public CharacterAnimationCue? CueFor(EntityKey entity) =>
+        _cues.TryGetValue(entity, out CharacterAnimationCue cue) ? cue : null;
+
+    /// <summary>Gets the cue recorded for an entity.</summary>
+    /// <param name="entity">The replica entity to look up by its durable identity.</param>
+    /// <returns>The recorded cue, or <see langword="null"/> when the entity has none.</returns>
+    public CharacterAnimationCue? CueFor(ReplicaEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return CueFor(entity.Key);
+    }
+}
