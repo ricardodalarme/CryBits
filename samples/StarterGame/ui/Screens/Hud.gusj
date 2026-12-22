@@ -3698,7 +3698,7 @@
           "Name": "Help.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 M mute"
+          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 M mute \u00b7 I bag \u00b7 G gear \u00b7 C stats"
         },
         {
           "Name": "Notice.X",
@@ -3818,19 +3818,557 @@
           "Name": "ShopWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 170.0
+          "ValueAsFloat": 190
         },
         {
           "Name": "ShopStock.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 90.0
+          "ValueAsFloat": 130
         },
         {
           "Name": "InventoryWindowHint.Text",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "Click to use, equip or sell"
+        },
+        {
+          "Name": "InventorySlots.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "InventorySlots.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "42",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "InventorySlots.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "42",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "InventorySlots.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "EquipmentSlots.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "EquipmentSlots.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "42",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "EquipmentSlots.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "42",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "EquipmentSlots.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "ShopStock.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ShopItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "ShopStock.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "40",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "ShopStock.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "40",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "ShopStock.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "InventoryWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "inventory.status"
+        },
+        {
+          "Name": "EquipmentWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "equipment.status"
+        },
+        {
+          "Name": "ShopWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "shop.status"
+        },
+        {
+          "Name": "InventoryWindowHint.Width",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 300
+        },
+        {
+          "Name": "InventoryWindowHint.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EquipmentWindowHint.Width",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 300
+        },
+        {
+          "Name": "EquipmentWindowHint.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShopWindowHint.Width",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 300
+        },
+        {
+          "Name": "ShopWindowHint.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "HotbarWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -84
+        },
+        {
+          "Name": "HotbarWindow.XUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "HotbarWindow.XOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "HotbarWindow.YUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "HotbarWindow.YOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "HotbarWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 430
+        },
+        {
+          "Name": "HotbarWindow.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80
+        },
+        {
+          "Name": "HotbarWindow.HeightUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "HotbarWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "HotbarWindow"
+        },
+        {
+          "Name": "HotbarWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "HotbarWindowBack.XUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowBack.XOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "HotbarWindowBack.YUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowBack.YOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "HotbarWindowBack.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "HotbarWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0
+        },
+        {
+          "Name": "HotbarWindowBack.HeightUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "HotbarWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "HotbarWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "HotbarWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "HotbarWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "HotbarWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 225
+        },
+        {
+          "Name": "HotbarWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "HotbarWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "HotbarWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "HotbarWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1
+        },
+        {
+          "Name": "HotbarWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "HotbarWindow"
+        },
+        {
+          "Name": "HotbarWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12
+        },
+        {
+          "Name": "HotbarWindowTitle.XUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowTitle.XOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 6
+        },
+        {
+          "Name": "HotbarWindowTitle.YUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowTitle.YOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Hotbar"
+        },
+        {
+          "Name": "HotbarSlots.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "HotbarWindow"
+        },
+        {
+          "Name": "HotbarSlots.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12
+        },
+        {
+          "Name": "HotbarSlots.XUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.XOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30
+        },
+        {
+          "Name": "HotbarSlots.YUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.YOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 406
+        },
+        {
+          "Name": "HotbarSlots.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40
+        },
+        {
+          "Name": "HotbarSlots.HeightUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.ChildrenLayout",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarSlots.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hotbar.items"
+        },
+        {
+          "Name": "HotbarSlots.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "HotbarSlots.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "HotbarSlots.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "HotbarSlots.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "HotbarWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "HotbarWindow"
+        },
+        {
+          "Name": "HotbarWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 70
+        },
+        {
+          "Name": "HotbarWindowHint.XUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowHint.XOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8
+        },
+        {
+          "Name": "HotbarWindowHint.YUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowHint.YOrigin",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 348
+        },
+        {
+          "Name": "HotbarWindowHint.WidthUnits",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "HotbarWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hotbar.status"
         }
       ]
     }
@@ -4046,6 +4584,26 @@
     },
     {
       "Name": "GoldHud",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "HotbarWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "HotbarWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "HotbarWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "HotbarSlots",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "HotbarWindowHint",
       "BaseType": "Controls/Label"
     }
   ]

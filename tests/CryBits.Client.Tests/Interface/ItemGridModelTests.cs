@@ -105,6 +105,27 @@ public sealed class ItemGridModelTests
     }
 
     [Fact]
+    public void Dpad_style_navigation_walks_cells_and_stops_at_edges()
+    {
+        var model = new ItemGridModel(Layout());
+        model.Update(8);
+
+        Assert.True(model.MoveSelection(ItemGridDirection.Right));
+        Assert.Equal(0, model.SelectedIndex);
+        Assert.True(model.MoveSelection(ItemGridDirection.Right));
+        Assert.Equal(1, model.SelectedIndex);
+        Assert.True(model.MoveSelection(ItemGridDirection.Down));
+        Assert.Equal(7, model.SelectedIndex);
+        Assert.False(model.MoveSelection(ItemGridDirection.Right));
+        Assert.True(model.MoveSelection(ItemGridDirection.Left));
+        Assert.Equal(6, model.SelectedIndex);
+        Assert.True(model.MoveSelection(ItemGridDirection.Up));
+        Assert.Equal(0, model.SelectedIndex);
+        Assert.True(model.MoveSelection(ItemGridDirection.Down));
+        Assert.Equal(6, model.SelectedIndex);
+    }
+
+    [Fact]
     public void A_drag_selects_its_source_and_a_busy_grid_refuses_and_ends_drags()
     {
         var model = new ItemGridModel(Layout());

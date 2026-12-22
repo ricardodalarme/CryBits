@@ -176,6 +176,11 @@ public sealed class GumInterface
         return grid.Equip(model.SelectedIndex);
     }
 
+    /// <summary>Equips the selection, or splits a picked-up stack with the gamepad button.</summary>
+    /// <returns><see langword="true"/> when the input was handled.</returns>
+    internal bool EquipOrSplitGrid() =>
+        _drag is { Pointer: false } ? DropPicked(split: true) : EquipGrid();
+
     /// <summary>Picks up the selected non-empty cell for keyboard or gamepad moving.</summary>
     /// <returns><see langword="true"/> when a stack was picked up.</returns>
     internal bool BeginGridMove()
