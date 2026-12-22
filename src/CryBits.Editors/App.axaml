@@ -6,6 +6,7 @@
     xmlns:maps="using:CryBits.Editors.Modules.Maps"
     xmlns:defs="using:CryBits.Editors.Modules.Definitions"
     xmlns:tiles="using:CryBits.Editors.Modules.Tilesets"
+    xmlns:loc="using:CryBits.Editors.Modules.Localization"
     xmlns:vm="using:CryBits.Editors.ViewModels"
     RequestedThemeVariant="Dark">
     <Application.DataTemplates>
@@ -18,14 +19,14 @@
         <DataTemplate DataType="{x:Type tiles:TilesetEditorViewModel}" x:DataType="tiles:TilesetEditorViewModel">
             <views:TilesetModuleView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type loc:LocalizationEditorViewModel}" x:DataType="loc:LocalizationEditorViewModel">
+            <views:LocalizationModuleView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:ValidationModuleViewModel}" x:DataType="vm:ValidationModuleViewModel">
             <views:ValidationModuleView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PublishModuleViewModel}" x:DataType="vm:PublishModuleViewModel">
             <views:PublishModuleView />
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:EditorModuleViewModel}" x:DataType="vm:EditorModuleViewModel">
-            <views:PlaceholderModuleView />
         </DataTemplate>
     </Application.DataTemplates>
     <Application.Styles>

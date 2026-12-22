@@ -4,6 +4,7 @@ using Avalonia.Logging;
 using Avalonia.VisualTree;
 using CryBits.Editors.Composition;
 using CryBits.Editors.Modules.Definitions;
+using CryBits.Editors.Modules.Localization;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using CryBits.Editors.Views;
@@ -69,6 +70,44 @@ public sealed class ShellHeadlessTests
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "publish");
         AvaloniaTestHost.Pump();
         Assert.IsType<PublishModuleView>(FindModuleHost(window)!.Presenter?.Child);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
+
+    [Fact]
+    public Task LocalizationModule_KeepsTheChosenLocaleWhileEditingInTheWindow() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        using var provider = BuildProvider(out var shell);
+        var window = provider.GetRequiredService<ShellWindow>();
+        window.Show();
+        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "localization");
+        AvaloniaTestHost.Pump();
+        var module = Assert.IsType<LocalizationEditorViewModel>(shell.SelectedModule);
+        module.NewKey = "greeting";
+        module.NewValue = "Hello";
+        module.AddEntry();
+        module.NewLocaleCode = "pt-BR";
+        module.AddLocale();
+        AvaloniaTestHost.Pump();
+
+        var view = Assert.IsType<LocalizationModuleView>(FindModuleHost(window)!.Presenter?.Child);
+        var locales = view.GetVisualDescendants().OfType<ListBox>().First();
+        locales.SelectedItem = "en";
+        AvaloniaTestHost.Pump();
+        locales.SelectedItem = "pt-BR";
+        AvaloniaTestHost.Pump();
+        Assert.Equal("pt-BR", module.SelectedLocale);
+
+        module.EntryValue = "Ola";
+        module.SaveEntry();
+        AvaloniaTestHost.Pump();
+
+        Assert.Equal("pt-BR", module.SelectedLocale);
+        Assert.Equal("pt-BR", locales.SelectedItem);
+        Assert.Equal("greeting", module.SelectedEntry?.KeyText);
+        Assert.Equal("Ola", module.EntryValue);
 
         window.Close();
         AvaloniaTestHost.Pump();
