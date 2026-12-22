@@ -35,6 +35,9 @@ public sealed record ContentBuildOutcome(
 /// </remarks>
 public sealed class ContentBuildService
 {
+    /// <summary>The bundle file inside a built game folder.</summary>
+    public const string GameBundleFileName = "content.cbz";
+
     /// <summary>Validates an authoring root.</summary>
     /// <param name="authoringRoot">The directory holding <c>rules.json</c> and the authoring folders.</param>
     /// <param name="assetRoot">The directory source asset paths resolve against.</param>
@@ -75,6 +78,12 @@ public sealed class ContentBuildService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
+        // An output without an extension names the game folder that the server and client load.
+        if (Directory.Exists(outputPath) || !Path.HasExtension(outputPath))
+        {
+            outputPath = Path.Combine(outputPath, GameBundleFileName);
+        }
+
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
         var result = ContentCompiler.Compile(
             new ContentCompileRequest(
@@ -100,6 +109,12 @@ public sealed class ContentBuildService
     public static string DefaultAssetRoot(string authoringRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(authoringRoot);
+        var inside = Path.Combine(authoringRoot, "assets");
+        if (Directory.Exists(inside))
+        {
+            return inside;
+        }
+
         var sibling = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(authoringRoot)) ?? ".", "assets");
         return Directory.Exists(sibling) ? sibling : authoringRoot;
     }
