@@ -32,8 +32,15 @@ public sealed class SessionStateMachine
         Deadline = long.MaxValue;
     }
 
+    // Volatile: other threads read the state and then what was published before it, such as the close reason.
+    private volatile SessionState _state;
+
     /// <summary>The current state.</summary>
-    public SessionState State { get; private set; }
+    public SessionState State
+    {
+        get => _state;
+        private set => _state = value;
+    }
 
     /// <summary>
     /// The monotonic deadline of the current wait in milliseconds, or <see cref="long.MaxValue"/> when no

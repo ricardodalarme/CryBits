@@ -34,6 +34,9 @@ internal sealed class RecordingTransport : ISessionTransport
     /// </summary>
     public Func<ChannelKind, ValueTask>? SendBehavior { get; set; }
 
+    /// <summary>Observes the server at the moment it closes the transport.</summary>
+    public Action? Closing { get; set; }
+
     public ValueTask SendAsync(
         ReadOnlyMemory<byte> payload,
         ChannelKind channel,
@@ -49,6 +52,7 @@ internal sealed class RecordingTransport : ISessionTransport
     {
         Closes.Add(reason);
         _order?.Add("transport");
+        Closing?.Invoke();
         return ValueTask.CompletedTask;
     }
 }
