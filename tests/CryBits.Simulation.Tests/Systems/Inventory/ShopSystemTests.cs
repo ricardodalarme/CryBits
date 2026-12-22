@@ -56,6 +56,49 @@ public sealed class ShopSystemTests
         Assert.False(zone.World.Read<ShopSession>(player).IsOpen);
     }
 
+    /// <summary>Talking to a keeper opens the shop, and walking away closes it.</summary>
+    [Fact]
+    public void Interact_opens_the_shop_and_walking_away_closes_it()
+    {
+        var zone = Zone();
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var npc = zone.AddNpc(2, new TilePosition(2, 1), InventoryTestKit.Merchant);
+
+        zone.AddCommand(new InteractCommand(player, 1, npc));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(InventoryTestKit.Market, Assert.Single(zone.Events<ShopOpenedEvent>().ToArray()).Shop);
+
+        using (var write = zone.World.Write<Position>(player))
+        {
+            write.Value = write.Value with { World = new TilePosition(7, 7).ToWorldCenter() };
+        }
+
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        Assert.False(zone.World.Read<ShopSession>(player).IsOpen);
+        Assert.Equal(player, Assert.Single(zone.Events<ShopClosedEvent>().ToArray()).Entity);
+    }
+
+    /// <summary>A keeper too far away, or a target that keeps no shop, is refused with a reason.</summary>
+    [Fact]
+    public void Interact_refuses_a_far_or_wrong_target()
+    {
+        var zone = Zone();
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var far = zone.AddNpc(2, new TilePosition(6, 6), InventoryTestKit.Merchant);
+        var plain = zone.AddNpc(3, new TilePosition(2, 1), InventoryTestKit.PlainNpc);
+
+        zone.AddCommand(new InteractCommand(player, 1, far));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        AssertRejected(zone, CommandRejectionReason.OutOfRangeTarget);
+
+        zone.AddCommand(new InteractCommand(player, 2, plain));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.False(zone.World.Read<ShopSession>(player).IsOpen);
+    }
+
     /// <summary>A purchase removes currency and adds the item in the same tick.</summary>
     [Fact]
     public void Buy_commits_currency_and_item_in_the_same_tick()

@@ -73,6 +73,8 @@ internal static class CoreSystemTestKit
     /// <param name="classStart">The class spawn tile, or <see langword="null"/> for <see cref="ClassStart"/>.</param>
     /// <param name="classStartMap">The class spawn map, or <see langword="null"/> for <see cref="Map"/>.</param>
     /// <param name="includeWarpMap">Whether the catalog also publishes <see cref="WarpMap"/>.</param>
+    /// <param name="warps">The warps of the primary map.</param>
+    /// <param name="warpsBack">The warps of the second map.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         GameRules? rules = null,
@@ -80,7 +82,9 @@ internal static class CoreSystemTestKit
         Func<TilePosition, TileAttribute?>? attributes = null,
         TilePosition? classStart = null,
         MapId? classStartMap = null,
-        bool includeWarpMap = false)
+        bool includeWarpMap = false,
+        ImmutableArray<WarpEdge> warps = default,
+        ImmutableArray<WarpEdge> warpsBack = default)
     {
         var start = classStart ?? ClassStart;
         var classes = new DefinitionCatalog<ClassDefinition>(
@@ -125,7 +129,7 @@ internal static class CoreSystemTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, attributes, includeWarpMap),
+            NewMapCatalog(blocked, attributes, includeWarpMap, warps, warpsBack),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
             LocalizationSet.Empty);
@@ -135,16 +139,20 @@ internal static class CoreSystemTestKit
     /// <param name="blocked">The statically blocked tiles, or <see langword="null"/>.</param>
     /// <param name="attributes">The authored tile attributes, or <see langword="null"/>.</param>
     /// <param name="includeWarpMap">Whether the catalog also publishes <see cref="WarpMap"/> with no overrides.</param>
+    /// <param name="warps">The warps of the primary map.</param>
+    /// <param name="warpsBack">The warps of the second map.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
         Func<TilePosition, TileAttribute?>? attributes = null,
-        bool includeWarpMap = false)
+        bool includeWarpMap = false,
+        ImmutableArray<WarpEdge> warps = default,
+        ImmutableArray<WarpEdge> warpsBack = default)
     {
-        var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes) };
+        var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes, warps) };
         if (includeWarpMap)
         {
-            maps.Add(CreateMap(WarpMap, "core-system-warp-chunk", blocked: null, attributes: null));
+            maps.Add(CreateMap(WarpMap, "core-system-warp-chunk", blocked: null, attributes: null, warpsBack));
         }
 
         return new MapCatalog(maps);
@@ -155,7 +163,8 @@ internal static class CoreSystemTestKit
         MapId id,
         string hashSeed,
         Func<TilePosition, bool>? blocked,
-        Func<TilePosition, TileAttribute?>? attributes)
+        Func<TilePosition, TileAttribute?>? attributes,
+        ImmutableArray<WarpEdge> warps)
     {
         var bounds = new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -195,6 +204,7 @@ internal static class CoreSystemTestKit
             Zone = Zone,
             Name = new LocalizationKey("map.core.name"),
             Bounds = bounds,
+            Warps = warps.IsDefault ? [] : warps,
             Environment = MapEnvironment.Default,
             AssetPalette = [Asset],
             Chunks = new ChunkIndex([new ChunkEntry(coordinate, chunk.Hash)]),
