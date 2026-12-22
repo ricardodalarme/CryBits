@@ -154,9 +154,9 @@ public sealed class GroundItemSystemTests
         Assert.Equal(1, Total(zone, GroundItemTestKit.Rock));
     }
 
-    /// <summary>An open shop window blocks a drop.</summary>
+    /// <summary>An open shop window blocks neither a drop nor a pickup: closing it is a client matter.</summary>
     [Fact]
-    public void Open_shop_blocks_drop()
+    public void Open_shop_allows_drop_and_pickup()
     {
         var zone = new GroundZone(GroundItemTestKit.NewContent());
         var player = zone.AddPlayer(
@@ -167,9 +167,12 @@ public sealed class GroundItemSystemTests
 
         zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        Assert.Equal(0, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
 
-        AssertRejected(zone, CommandRejectionReason.InvalidState);
-        Assert.Equal(1, Total(zone, GroundItemTestKit.Rock));
+        zone.AddCommand(new PickupItemCommand(player, 2, SingleGround(zone)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
     }
 
     /// <summary>Loot spawns the guaranteed entry at the authored amount and skips a zero chance.</summary>

@@ -40,7 +40,7 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// </para>
 /// <para>
 /// Dropping and picking up are owned by <see cref="GroundItems.GroundItemSystem"/> in the global domain,
-/// not by this system. The ground-item system validates the same actor, shop, and reservation rules,
+/// not by this system. The ground-item system validates the same actor and reservation rules,
 /// performs the inventory write and the ground-entity create/destroy as one tick, and emits
 /// <see cref="ItemDroppedEvent"/> and <see cref="ItemPickedUpEvent"/>. This system never consumes those
 /// two command types, so a drop cannot be applied twice and a rejected command leaves the inventory
@@ -48,8 +48,8 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// </para>
 /// <para>
 /// A mutation is rejected while the acting entity is dead, while a trade offer reserves the addressed
-/// slot (through <see cref="IInventoryReservationQuery"/>, which W4-J implements), and -- for the ground
-/// interactions -- while a shop window is open. A shop transaction itself is a single
+/// slot (through <see cref="IInventoryReservationQuery"/>, which W4-J implements). An open shop window blocks
+/// nothing: a sale rechecks the slot it names. A shop transaction itself is a single
 /// <c>ShopSystem</c> write scope and never re-enters this system, so no inventory mutation
 /// can interleave with it.
 /// </para>
@@ -59,7 +59,6 @@ namespace CryBits.Simulation.Systems.Inventory;
     Reads = [
         typeof(InventoryState),
         typeof(EquipmentState),
-        typeof(ShopSession),
         typeof(Position),
         typeof(VitalsComponent),
     ],
@@ -354,10 +353,6 @@ public sealed class InventorySystem : ISystem
 
         return true;
     }
-
-    /// <summary>Determines whether the entity currently has a shop window open.</summary>
-    private static bool HasOpenShop(World world, EntityHandle actor) =>
-        world.Has<ShopSession>(actor) && world.Read<ShopSession>(actor).IsOpen;
 
     /// <summary>Adds an effect amount to a current vital and clamps the result into the pool.</summary>
     private static int Clamp(int current, int amount, int maximum)
