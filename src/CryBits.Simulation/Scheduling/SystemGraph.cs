@@ -72,6 +72,9 @@ public sealed class SystemGraph
         _boundary = boundary;
     }
 
+    /// <summary>The <see cref="Exception.Data"/> key naming the system that threw.</summary>
+    public const string FaultedSystemKey = "CryBits.System";
+
     /// <summary>Every system in flat plan order: phase order, then each phase's validated plan order.</summary>
     public IReadOnlyList<SystemDescriptor> Systems => _systems;
 

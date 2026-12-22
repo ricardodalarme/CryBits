@@ -72,8 +72,9 @@ stateDiagram-v2
     Closed --> Running: operator reopens
 ```
 
-Decided in [ADR-069](../decisions/0069-a-faulted-zone-restarts.md). Today a faulted
-zone continues from half-applied changes, which can duplicate or lose items.
+Decided in [ADR-069](../decisions/0069-a-faulted-zone-restarts.md). The zone's players
+are disconnected and return to their last good snapshot when they log in again. Three
+faults within five minutes close the zone until the server restarts.
 
 ## Saving
 

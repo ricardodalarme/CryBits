@@ -284,6 +284,10 @@ internal sealed class RecordingWorldRuntime : IWorldRuntime
 
     public Simulation.Zones.ZoneState? FindZone(ZoneId zone) => null;
 
+    public void DiscardZone(ZoneId zone)
+    {
+    }
+
     public Simulation.Zones.ZoneState CreateZone(ZoneId zone, ulong worldSeed = 0) =>
         throw new NotSupportedException("The recording world runtime simulates no zone.");
 

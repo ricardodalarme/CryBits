@@ -92,6 +92,9 @@ public sealed class WorldRuntime : IWorldRuntime, IWorldEntryGate
         !zone.IsEmpty && _zones.TryGetValue(zone, out var state) ? state : null;
 
     /// <inheritdoc />
+    public void DiscardZone(ZoneId zone) => _zones.TryRemove(zone, out _);
+
+    /// <inheritdoc />
     public ValueTask StopAsync(CancellationToken cancellationToken = default)
     {
         _zones.Clear();

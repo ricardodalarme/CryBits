@@ -88,6 +88,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
     private readonly ServerZoneDefinition[] _zones;
     private readonly TradeRegistry[] _trades;
+    private readonly Func<ZoneId, ulong, (ServerZoneDefinition, TradeRegistry)> _build;
 
     /// <summary>Creates the layout for a fixed set of zones.</summary>
     /// <param name="zones">The zone identities to simulate. An empty sequence is refused.</param>
@@ -169,10 +170,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
-        for (var index = 0; index < ids.Count; index++)
+        _build = (zone, identitySeed) =>
         {
-            var zone = ids[index];
-
             // ADR-053: a trade session holds zone-local handles, so the registry that owns them belongs to
             // exactly one zone. The party registry is world-scoped and shared across every definition.
             // The identity seed is derived from the zone and the world seed: two zones that both started at
@@ -181,8 +180,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 TradeRules.Default,
                 zone,
                 tradeJournal ?? new BoundedTradeJournal(),
-                TradeIdentitySeed(zone, worldSeed));
-            trades[index] = registry;
+                identitySeed);
 
             var descriptors = BuildDescriptors(
                 registry,
@@ -191,11 +189,18 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 groundItemDespawnTicks,
                 snapshotOptions);
 
-            definitions[index] = ServerZoneDefinition.Create(
-                zone,
-                worldSeed,
-                descriptors,
-                CreateFactory(zone, worldSeed, journalCapacity));
+            return (
+                ServerZoneDefinition.Create(
+                    zone,
+                    worldSeed,
+                    descriptors,
+                    CreateFactory(zone, worldSeed, journalCapacity)),
+                registry);
+        };
+
+        for (var index = 0; index < ids.Count; index++)
+        {
+            (definitions[index], trades[index]) = _build(ids[index], TradeIdentitySeed(ids[index], worldSeed));
         }
 
         // Every definition is validated, not only the first: a later zone that cannot be ordered must fail at
@@ -214,6 +219,17 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
     /// <inheritdoc />
     public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
+
+    /// <inheritdoc />
+    /// <remarks>Systems and the trade registry hold per-zone state, so both are made again.</remarks>
+    public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart)
+    {
+        var index = Array.FindIndex(_zones, zone => zone.Zone == definition.Zone);
+        (_zones[index], _trades[index]) = _build(
+            definition.Zone,
+            TradeIdentitySeed(definition.Zone, WorldSeed + ((ulong)restart << 32)));
+        return _zones[index];
+    }
 
     /// <summary>The world-scoped party registry every zone's party system shares.</summary>
     /// <remarks>

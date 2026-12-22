@@ -51,6 +51,12 @@ internal sealed class SystemPhasePlan
             {
                 _systems[i].Instance.Execute(in context);
             }
+            catch (Exception exception)
+            {
+                // Named for the host's fault report; the exception itself is unchanged.
+                exception.Data[SystemGraph.FaultedSystemKey] = _systems[i].Name;
+                throw;
+            }
             finally
             {
                 context.World.Guard = null;

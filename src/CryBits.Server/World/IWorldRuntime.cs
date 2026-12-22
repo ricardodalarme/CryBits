@@ -25,6 +25,10 @@ public interface IWorldRuntime
     /// <returns>The zone, or <see langword="null"/> when it is not simulated.</returns>
     ZoneState? FindZone(ZoneId zone);
 
+    /// <summary>Forgets a zone, so it can be rebuilt or stay closed.</summary>
+    /// <param name="zone">The zone identity.</param>
+    void DiscardZone(ZoneId zone);
+
     /// <summary>Creates a zone from the live content snapshot, or returns the existing one.</summary>
     /// <param name="zone">The zone identity.</param>
     /// <param name="worldSeed">The zone's stable world seed; zero is the neutral test value.</param>
