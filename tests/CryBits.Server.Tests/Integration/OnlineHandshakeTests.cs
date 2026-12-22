@@ -12,6 +12,7 @@ using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Server.Tests;
+using CryBits.Server.Tests.Replication;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
@@ -575,13 +576,50 @@ public sealed class OnlineHandshakeTests
             new ZoneReady(Guid.CreateVersion7(), harness.Content.Revision.Value),
             TestContext.Current.CancellationToken);
 
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.InvalidState,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the unknown zone refusal to close once");
-        Assert.Equal(SessionCloseReason.NotReady, client.Actor.CloseReason);
+        Assert.Equal(SessionCloseReason.ProtocolViolation, client.Actor.CloseReason);
         Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
-        Assert.DoesNotContain((ushort)MessageIds.ProtocolError, harness.SentControlMessageIds(client.Channel));
+    }
+
+    [Fact]
+    public async Task Zone_ready_for_another_ready_zone_is_refused_without_entering_that_zone()
+    {
+        await using var harness = new OnlineServerHarness();
+        var otherZone = new ZoneId(Guid.CreateVersion7());
+        _ = harness.World.AdoptZone(ReplicationTestKit.NewZone(harness.Content, zoneId: otherZone));
+        harness.Snapshots.MarkBaseline(otherZone);
+
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await ReachZoneReadyAsync(harness, client);
+
+        // The other zone is simulated and ready, but the character's saved map belongs to TestData.Zone.
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ZoneReady,
+            new ZoneReady(otherZone.Value, harness.Content.Revision.Value),
+            TestContext.Current.CancellationToken);
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.InvalidState,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the other-zone refusal to close once");
+        Assert.Equal(SessionCloseReason.ProtocolViolation, client.Actor.CloseReason);
+        Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.Equal(0, harness.World.FindZone(otherZone)!.World.Entities.AliveCount);
     }
 
     [Theory]
