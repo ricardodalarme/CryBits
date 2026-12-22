@@ -1,0 +1,98 @@
+{
+  "dialogues": [
+    {
+      "id": "d1a10000-0000-4000-8000-000000000002",
+      "nodes": [
+        {
+          "key": "offer",
+          "text": "dialogue.elder.offer",
+          "when": {
+            "quest": "c0de0000-0000-4000-8000-000000000001",
+            "is": "available"
+          },
+          "choices": [
+            {
+              "text": "dialogue.elder.accept",
+              "startsQuest": "c0de0000-0000-4000-8000-000000000001",
+              "next": "accepted"
+            },
+            {
+              "text": "dialogue.elder.decline"
+            }
+          ]
+        },
+        {
+          "key": "active",
+          "text": "dialogue.elder.active",
+          "when": {
+            "quest": "c0de0000-0000-4000-8000-000000000001",
+            "is": "active"
+          },
+          "choices": [
+            {
+              "text": "dialogue.elder.bye"
+            }
+          ]
+        },
+        {
+          "key": "ready",
+          "text": "dialogue.elder.ready",
+          "when": {
+            "quest": "c0de0000-0000-4000-8000-000000000001",
+            "is": "ready"
+          },
+          "choices": [
+            {
+              "text": "dialogue.elder.finish",
+              "finishesQuest": "c0de0000-0000-4000-8000-000000000001",
+              "next": "finished"
+            },
+            {
+              "text": "dialogue.elder.decline"
+            }
+          ]
+        },
+        {
+          "key": "done",
+          "text": "dialogue.elder.done",
+          "when": {
+            "quest": "c0de0000-0000-4000-8000-000000000001",
+            "is": "done"
+          },
+          "choices": [
+            {
+              "text": "dialogue.elder.bye"
+            }
+          ]
+        },
+        {
+          "key": "fallback",
+          "text": "dialogue.elder.fallback",
+          "choices": [
+            {
+              "text": "dialogue.elder.bye"
+            }
+          ]
+        },
+        {
+          "key": "accepted",
+          "text": "dialogue.elder.accepted",
+          "choices": [
+            {
+              "text": "dialogue.elder.bye"
+            }
+          ]
+        },
+        {
+          "key": "finished",
+          "text": "dialogue.elder.finished",
+          "choices": [
+            {
+              "text": "dialogue.elder.bye"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

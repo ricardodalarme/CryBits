@@ -1,0 +1,39 @@
+{
+  "dialogues": [
+    {
+      "id": "d1a10000-0000-4000-8000-000000000001",
+      "nodes": [
+        {
+          "key": "start",
+          "text": "dialogue.shopkeeper.start",
+          "choices": [
+            {
+              "text": "dialogue.shopkeeper.trade",
+              "opensShop": true
+            },
+            {
+              "text": "dialogue.shopkeeper.ring",
+              "next": "ring"
+            },
+            {
+              "text": "dialogue.shopkeeper.bye"
+            }
+          ]
+        },
+        {
+          "key": "ring",
+          "text": "dialogue.shopkeeper.ring.text",
+          "choices": [
+            {
+              "text": "dialogue.shopkeeper.back",
+              "next": "start"
+            },
+            {
+              "text": "dialogue.shopkeeper.bye"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
