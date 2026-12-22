@@ -501,18 +501,40 @@ public sealed class ServerTickHost :
 
         var content = _content.Snapshot;
         if (content is null
+            || !_content.IsContentReady
+            || content.Revision != _content.ContentRevision
             || !_sessions.TryGet(session, out var actor)
-            || _world.FindZone(transfer.TargetZone) is not { } target
-            || !FreeMovementKernel.Fits(
+            || _world.FindZone(transfer.TargetZone) is not { } target)
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the target zone or content is not ready.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone);
+            return;
+        }
+
+        if (!content.Maps.TryGet(transfer.TargetMap, out var targetMap)
+            || targetMap.Definition.Zone != transfer.TargetZone)
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the map does not belong to that zone.",
+                spawned.Key,
+                transfer.TargetMap,
+                transfer.TargetZone);
+            return;
+        }
+
+        if (!FreeMovementKernel.Fits(
                 new MapWalls(new MapCatalogCollision(content.Maps), transfer.TargetMap),
                 transfer.TargetPosition.ToWorldCenter(),
                 CharacterBody.Box))
         {
             _logger.LogWarning(
-                "Entity {EntityKey} cannot enter map {MapId}; it stays in zone {ZoneId}.",
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the destination is blocked.",
                 spawned.Key,
                 transfer.TargetMap,
-                spawned.Zone);
+                transfer.TargetZone);
             return;
         }
 

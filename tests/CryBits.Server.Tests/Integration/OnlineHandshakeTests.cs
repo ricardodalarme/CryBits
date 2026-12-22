@@ -75,6 +75,29 @@ public sealed class OnlineHandshakeTests
     }
 
     [Fact]
+    public async Task A_zone_transfer_to_a_map_of_another_zone_leaves_the_character_in_place()
+    {
+        await using var harness = new OnlineServerHarness();
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        EntityHandle handle = actor.SpawnHandle;
+        var targetZone = new ZoneId(Guid.CreateVersion7());
+        _ = harness.World.AdoptZone(ReplicationTestKit.NewZone(harness.Content, zoneId: targetZone));
+        harness.Snapshots.MarkBaseline(targetZone);
+
+        // The destination map belongs to TestData.Zone, not to the named target zone.
+        using (var write = harness.Zone.World.Write<ZoneTransfer>(handle))
+        {
+            write.Value = new ZoneTransfer(targetZone, TestData.Map, new TilePosition(4, 5), TransferState.Requested);
+        }
+
+        _ = harness.Tick();
+
+        Assert.True(harness.Zone.World.Entities.IsAlive(handle));
+        Assert.Equal(TestData.Zone, actor.Observer.Zone);
+        Assert.Equal(0, harness.World.FindZone(targetZone)!.World.Entities.AliveCount);
+    }
+
+    [Fact]
     public async Task Bad_credentials_are_refused_with_a_framed_auth_result_and_single_close()
     {
         await using var harness = new OnlineServerHarness();
