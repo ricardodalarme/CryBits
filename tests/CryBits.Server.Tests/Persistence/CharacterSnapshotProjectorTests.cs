@@ -65,6 +65,27 @@ public sealed class CharacterSnapshotProjectorTests
     }
 
     [Fact]
+    public void ProjectionWritesTheCurrentSchemaEvenFromALegacyBaseline()
+    {
+        var baseline = PersistenceTestKit.Record().WithState(
+            PersistenceTestKit.Record().State with { SchemaVersion = 1, Quests = [] },
+            PersistenceTestKit.Revision,
+            Written,
+            null);
+        var quest = new ContentId<QuestDefinition>(Guid.Parse("c1000000-0000-4000-8000-000000000002"));
+        var snapshot = PersistenceTestKit.Snapshot(
+            quests: default(QuestLog).With(0, new QuestEntry(quest, 1, 0, 0, 0, Done: false)));
+
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(baseline, in snapshot, Written, out var record, out var error),
+            error);
+
+        Assert.Equal(CharacterState.CurrentSchemaVersion, record.State.SchemaVersion);
+        Assert.Equal(CharacterState.CurrentSchemaVersion, record.StateSchemaVersion);
+        Assert.Single(record.State.Quests);
+    }
+
+    [Fact]
     public void ProjectionRefusesAChangedClass()
     {
         var baseline = PersistenceTestKit.Record();

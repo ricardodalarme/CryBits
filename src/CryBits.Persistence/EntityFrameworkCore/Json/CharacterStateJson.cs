@@ -187,6 +187,16 @@ public static class CharacterStateJson
             return MissingDocument();
         }
 
+        if (document.AllocatedStats is null)
+        {
+            return MissingDocumentPart("allocatedStats");
+        }
+
+        if (document.Vitals is null)
+        {
+            return MissingDocumentPart("vitals");
+        }
+
         if (!ValidateDocumentParts(document.Facing, document.AllocatedStats, document.Vitals, out var facing))
         {
             return Result<CharacterState>.Fail(
