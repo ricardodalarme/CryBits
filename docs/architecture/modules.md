@@ -3,11 +3,9 @@
 A module is one feature: its data, its rules and its screens. Combat, items, spells
 and quests are modules. So is anything a game adds. Both use the same API.
 
-> Target design, waiting for the owner's approval; the engine projects do not have it yet.
-> `prototypes/ModuleSpike` (E03-01) ran the registration model: `GameBuilder`, the module
-> interfaces, commands, systems, scripts and client values and bindings. The examples on this
-> page go further than the prototype: component options such as `Replicate` and `Save`,
-> `LocalizedText`, `CryBitsServer.RunAsync`, `AddRpg()` and editor forms have not been built.
+> The API is approved. `CryBits.Modules`, `CryBits.Modules.Server` and `CryBits.Modules.Client`
+> hold it, and `samples/MiningModule` uses it. **The server, client and editor programs do not load
+> modules yet**, so a module runs in tests only. [Still open](#still-open) lists what else is missing.
 
 ## Parts of a feature
 
@@ -27,17 +25,23 @@ program players download.
 
 ## Example: a mining skill
 
+The whole module is in `samples/MiningModule`, one project for each part.
+
 Shared, referenced by everything:
 
 ```csharp
 [Definition("mygame.ore")]
-public sealed record OreDefinition(LocalizedText Name, ContentId<ItemDefinition> Drop, int Level);
+public sealed record OreDefinition : Definition<OreDefinition>, IValidatedDefinition
+{
+    public required int Experience { get; init; }
+    public ContentId<ItemDefinition>? Drop { get; init; }
 
-[Component("mygame.mining", Replicate = Replicate.Owner, Save = true)]
-public readonly record struct Mining(int Level, int Experience);
+    public IEnumerable<string> Validate() =>
+        Experience > 0 ? [] : ["field 'experience' must be above zero."];
+}
 
-[Component("mygame.ore_node")]
-public readonly record struct OreNode(int Experience);
+[Component("mygame.mining")]
+public readonly record struct MiningSkill(int Level, int Experience);
 
 [Command("mygame.mine")]
 public readonly record struct Mine(EntityHandle Node);
@@ -46,8 +50,7 @@ public sealed class MiningShared : IGameModule
 {
     public void Configure(GameBuilder game) => game
         .AddDefinition<OreDefinition>()
-        .AddComponent<Mining>()
-        .AddComponent<OreNode>()
+        .AddComponent<MiningSkill>()
         .AddCommand<Mine>();
 }
 ```
@@ -55,11 +58,13 @@ public sealed class MiningShared : IGameModule
 Server. The engine says who sent a command, so a system never trusts the client for it:
 
 ```csharp
-[System(Reads = [typeof(Mining), typeof(OreNode)], Writes = [typeof(Mining)])]
-public sealed class MiningSystem : ISystem
+[System(Name = "mygame.mining", Reads = [typeof(OreNode)], Writes = [typeof(MiningSkill)])]
+[Handles(typeof(Mine))]
+public sealed class MiningSystem(MiningOptions options) : ISystem
 {
     public void Execute(in SystemContext context)
     {
+        var ores = context.Content.Definitions.Get<OreDefinition>();
         foreach (ref readonly var sent in context.Commands!.Get<PlayerCommand<Mine>>())
         {
             // sent.Actor is the player; sent.Command.Node still has to be checked.
@@ -67,9 +72,9 @@ public sealed class MiningSystem : ISystem
     }
 }
 
-public sealed class MiningServer : IServerModule
+public sealed class MiningServer(MiningOptions options) : IServerModule
 {
-    public void Configure(ServerBuilder server) => server.AddSystem<MiningSystem>();
+    public void Configure(ServerBuilder server) => server.AddSystem(() => new MiningSystem(options));
 }
 ```
 
@@ -79,58 +84,69 @@ Client:
 public sealed class MiningClient : IClientModule
 {
     public void Configure(ClientBuilder client) => client
-        .AddValue("mining.level", (Mining mining) => mining.Level)
-        .BindCommand("Mine", InputControl.E, input => new Mine(input.Target));
+        .AddValue("mining.level", (MiningSkill skill) => skill.Level)
+        .BindCommand("mygame.mine", InputControl.E, input => new Mine(input.Target));
 }
 ```
 
-The mining window itself is drawn in the Gum tool, and a label shows `mining.level`. No
-interface code is needed.
-
-The game owns its programs:
-
-```csharp
-// MyGame.Server/Program.cs
-return await CryBitsServer.RunAsync(args, game => game
-    .AddRpg()
-    .Add<MiningShared>()
-    .AddServer<MiningServer>());
-```
-
-`Add` comes with the shared package. `AddServer` and `AddClient` are extensions from the server
-and client packages, so a client program cannot reach server code.
-
-Underneath, the same calls give a plain object, which is what tests use:
+A program builds the game once:
 
 ```csharp
 GameModel model = new GameBuilder()
+    .Add<RpgShared>()                      // the engine's components
     .Add<MiningShared>()
-    .AddServer<MiningServer>()
-    .Build();
+    .AddServer(new MiningServer(new MiningOptions()))
+    .Build();                              // print model.Warnings
 
-World world = model.CreateWorld();                        // every component registered
-SystemGraph systems = model.Server().CreateSystems(world); // one set per zone
+World world = model.Server().CreateWorld();
+SystemGraph systems = model.Server().CreateSystems(world, zoneServices); // one set per zone
 ```
+
+`Add` comes with the shared package. `AddServer` and `AddClient` are extensions from the server
+and client packages, so a client program cannot reach server code. A host with systems of its
+own uses `RegisterComponents` and `CreateDescriptors` to build one graph from both.
 
 | Builder | Members |
 |---|---|
-| `GameBuilder` | `Add<TModule>`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddServer<TModule>`, `AddClient<TModule>`, `AddScripts(Assembly)`, `Build` |
-| `ServerBuilder` | `AddSystem<TSystem>` (an `ISystem` with a `[System]` attribute and no constructor arguments), `AddScripts` |
+| `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddServer`, `AddClient`, `Build` |
+| `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services |
 | `ClientBuilder` | `AddValue(name, Func<TComponent, TValue>)`, `BindCommand(action, InputControl, Func<InputContext, TCommand>)` |
-| `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and wire numbers), `ContractHash`, `CreateWorld`, `Server()`, `Client()` |
+| `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
 
-The editor starts the same way, so it knows `OreDefinition` and builds a form for it.
+The interface and input layers only have names, so `ClientModel.Values` and `Bindings` can be
+listed. A value reads from an `IComponentSource`, and a binding sends to an `ICommandSink`.
+
+## Order between modules
+
+Two systems that write the same component must be ordered. A system names what it runs after or
+before, so it never references the other module's server part:
+
+```csharp
+[System(Name = "mygame.bonus", Phase = SystemPhase.PostSimulation,
+        RunsBefore = ["rpg.progression"], Writes = [typeof(Progression)])]
+```
+
+A name is one system or a stage, a group that systems join with `Stage = "..."` or when they are
+added. Both ends must be in the same phase. An unknown name stops startup and lists the known
+ones. A module system that writes a component it did not list in `Writes` throws.
+
+## Definitions
+
+One definition per file, in `definitions/<definition name>/*.json` under the game folder.
+`GameModel.LoadDefinitions` refuses unknown fields, a failed `Validate` and a `ContentId` that
+points at nothing, naming every file and field. Systems read them with
+`context.Content.Definitions.Get<T>()`.
 
 ## What one registration replaces
 
-| Register | The engine then handles |
-|---|---|
-| Definition | JSON loading, validation, bundle, references, editor form |
-| Component | Storage, dirty tracking, snapshots, saving, state hash |
-| Command | Serialization, rate limit, ownership check, routing |
-| Event | Phase visibility, delivery to the right clients |
-| System | Order, declared reads and writes, timing metrics |
-| Condition or effect | Serialization, editor picker, handler lookup |
+| Register | The engine handles today | Still to come |
+|---|---|---|
+| Definition | JSON loading, validation, references | Bundle, editor form |
+| Component | Storage, number, dirty tracking, state hash | Snapshots, saving |
+| Command | Number, unknown ones reported | Serialization, rate limit, ownership check, routing |
+| Event | Number | Phase visibility, delivery to the right clients |
+| System | Order, checked writes | Timing metrics |
+| Condition or effect | Nothing | Serialization, editor picker, handler lookup |
 
 ## Startup
 
@@ -138,44 +154,41 @@ The editor starts the same way, so it knows `OreDefinition` and builds a form fo
 sequenceDiagram
     participant P as Program.cs
     participant B as GameBuilder
-    participant G as Generated code
     participant E as Engine
     P->>B: add modules
-    B->>G: ask for serializers and metadata
-    Note over B,G: not in the spike yet
-    B->>B: sort by name, assign wire numbers
-    B->>B: check duplicates, references, system order
-    B->>E: frozen GameModel and contract hash
+    B->>B: sort by name, assign numbers
+    B->>B: check duplicates, references, commands, system order
+    B->>E: frozen GameModel, contract hash and warnings
     Note over E: Errors stop startup and name the module
 ```
 
 `GameModel` never changes after startup. Two games can run in one process, which
-tests need, so nothing is registered in static state.
+tests need, so nothing is registered in static state. The order of systems that need zone
+services is checked when the first zone is built.
 
 ## Rules
 
-- Names are `module.thing`, lowercase. The `crybits.` and `rpg.` prefixes are
-  reserved.
+- Names are `module.thing`, lowercase. The `crybits.` and `rpg.` prefixes are reserved for
+  assemblies of the engine.
 - A module may depend on another module's shared part, never on its server part.
 - Modules talk through events and components, not by calling each other's systems.
 - Registration order has no effect. Systems declare what they run after.
-- Adding a module twice, or reusing a name or a type, stops startup.
+- Adding a module twice, or reusing a name or a type, stops startup. Two actions on one key are
+  a warning.
 
 ## Still open
 
-- **Order between modules.** Two systems that write the same component must be ordered, and
-  today `[System(After = ...)]` names a system type. A module that writes a built-in component
-  would have to reference another module's server part. E03-03 needs ordering by name or stage.
-- **Contract hash.** The spike hashes names only. E03-04 adds the field layout.
-- **Declared access.** `Reads` and `Writes` order systems but nothing enforces them.
-- **Reserved prefixes.** Built-in modules use the public API, so `rpg.` cannot be refused by it
-  alone. The rule is not enforced.
-- **Interface lookup.** Named values and bindings can only be read when the caller knows their
-  types; the interface and input layers only have the name. They need to be listable.
-- **Clashes.** Two modules can bind the same key without any report.
-- **Settings.** Modules and systems need parameterless constructors, so they cannot take options.
-- **Definitions.** Nothing shows yet how a system reads a definition from content.
-- **Unregistered commands.** A system reading one starts cleanly and never receives anything.
+- **The programs.** Server composition still lists its systems and components by hand. It has to
+  build the game model, call `RegisterComponents` and add `CreateDescriptors`, and register the
+  engine's systems with names and stages. The client has to use `ClientModel`.
+- **Built-in features.** `RpgShared` registers the engine's components only. No built-in system,
+  command or event is a module yet, so there are no `rpg.` names to order against.
+- **Commands and events over the network** (E03-04). Module ones have numbers and nothing
+  carries them.
+- **Saving and replication** of module components (E03-06).
+- **Definitions in the bundle** (E03-05). The compiler and `--game` output skip the module
+  folders, and the editor has no forms for them.
+- **Access.** Writes are checked; reads and buffered structural commands are not.
 
 ## Scripts
 
@@ -212,8 +225,8 @@ flowchart LR
 Changing screens and windows needs neither: that is done in the
 [game interface](client.md#game-interface).
 
-The server loads the compiled assembly with `AddScripts`: every public static method marked
-`[EventScript]` is registered by name, with the same duplicate errors as modules.
+Not built. The spike showed that a compiled assembly can register every public static method
+marked `[EventScript]` through the same builder, with the same duplicate errors as modules.
 
 The API check prevents mistakes, not attacks. Only run projects you trust. Details are in
 [ADR-074](../decisions/0074-three-levels-events-c-scripts-and-modules.md).
