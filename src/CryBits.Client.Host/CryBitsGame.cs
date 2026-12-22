@@ -77,6 +77,8 @@ internal sealed partial class CryBitsGame : Game
             _graph.World,
             _graph.Runtime.Events,
             Path.Combine(Path.GetDirectoryName(_interface.ProjectPath)!, "FontCache"));
+        StartSound();
+        _interface.Clicked = () => _sound.Play("click");
         Show(_screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
         {
@@ -122,6 +124,7 @@ internal sealed partial class CryBitsGame : Game
             _screens.Submit();
         }
 
+        Hear(keyboard);
         _previous = keyboard;
         base.Update(gameTime);
     }

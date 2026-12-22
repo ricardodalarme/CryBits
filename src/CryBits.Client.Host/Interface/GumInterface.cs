@@ -50,6 +50,9 @@ public sealed class GumInterface
         GumService.Default.UseKeyboardDefaults();
     }
 
+    /// <summary>Runs when any button or square is pressed.</summary>
+    public Action? Clicked { get; set; }
+
     /// <summary>The <c>.gumj</c> file that was loaded.</summary>
     public string ProjectPath { get; }
 
@@ -200,7 +203,11 @@ public sealed class GumInterface
         if (Read("ActionName") is { } action)
         {
             Action run = _bindings.Actions[action];
-            Control<Button>(instance.Name).Click += (_, _) => run();
+            Control<Button>(instance.Name).Click += (_, _) =>
+            {
+                Clicked?.Invoke();
+                run();
+            };
         }
 
         if (Read("VisibleName") is { } flag)
@@ -225,7 +232,7 @@ public sealed class GumInterface
         ComponentSave template = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
             ?? throw new InvalidDataException($"The interface needs the component '{ButtonComponent}' for lists.");
         var buttons = new List<(Button Button, Action[] Click)>();
-        var grid = new ItemGrid(container, () => template.ToGraphicalUiElement(), _icons);
+        var grid = new ItemGrid(container, () => template.ToGraphicalUiElement(), _icons, () => Clicked?.Invoke());
         _grids.Add(grid);
 
         _refresh.Add(() =>
@@ -246,7 +253,11 @@ public sealed class GumInterface
                 visual.Height = 28;
                 visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
                 var click = new Action[1];
-                button.Click += (_, _) => click[0]?.Invoke();
+                button.Click += (_, _) =>
+                {
+                    Clicked?.Invoke();
+                    click[0]?.Invoke();
+                };
                 container.Children.Add(visual);
                 buttons.Add((button, click));
             }

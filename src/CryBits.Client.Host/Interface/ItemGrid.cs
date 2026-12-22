@@ -20,10 +20,13 @@ internal sealed class ItemGrid
     private readonly GraphicalUiElement _container;
     private readonly Func<GraphicalUiElement> _createButton;
     private readonly Func<AssetId, Texture2D?> _icons;
+    private readonly Action _clicked;
     private readonly List<Square> _squares = [];
 
-    public ItemGrid(GraphicalUiElement container, Func<GraphicalUiElement> createButton, Func<AssetId, Texture2D?> icons)
+    public ItemGrid(GraphicalUiElement container, Func<GraphicalUiElement> createButton, Func<AssetId, Texture2D?> icons,
+        Action clicked)
     {
+        _clicked = clicked;
         _container = container;
         _createButton = createButton;
         _icons = icons;
@@ -106,7 +109,11 @@ internal sealed class ItemGrid
         _container.Children.Add(visual);
 
         var square = new Square(button, icon, badge);
-        button.Click += (_, _) => square.Entry?.Activate();
+        button.Click += (_, _) =>
+        {
+            _clicked();
+            square.Entry?.Activate();
+        };
         return square;
     }
 
