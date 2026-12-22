@@ -24,7 +24,8 @@ public static class ModuleData
             value = JsonSerializer.Deserialize<T>(json, Options);
             return true;
         }
-        catch (JsonException)
+        catch (Exception exception) when (
+            exception is JsonException or NotSupportedException or ArgumentException)
         {
             value = default;
             return false;
