@@ -352,13 +352,15 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>Opens or selects the locale table typed in <see cref="NewLocaleCode"/>.</summary>
     public void AddLocale()
     {
-        var locale = NewLocaleCode.Trim();
-        if (locale.Length == 0)
+        if (!LocaleCodes.TryCanonicalize(NewLocaleCode.Trim(), out string code))
         {
-            Status = "Type a locale code such as en or pt-BR.";
+            Status = "Type a locale code such as en or pt-BR: letters and digits, with parts separated by '-'.";
             return;
         }
 
+        // An existing table wins over a second spelling of the same code.
+        string locale = _locales.FirstOrDefault(
+            existing => string.Equals(existing, code, StringComparison.OrdinalIgnoreCase)) ?? code;
         _selectedLocale = locale;
         _selectedKey = string.Empty;
         NewLocaleCode = string.Empty;

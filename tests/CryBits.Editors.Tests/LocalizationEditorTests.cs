@@ -194,6 +194,46 @@ public sealed class LocalizationEditorTests
             edit => edit.Locale == "pt-BR" && edit.Key.Value == "menu.play" && edit.Value == "Jogar");
     }
 
+    [Theory]
+    [InlineData("pt_BR")]
+    [InlineData("pt.BR")]
+    [InlineData("pt BR")]
+    [InlineData("../en")]
+    [InlineData("nul")]
+    [InlineData("")]
+    public void AddLocale_RejectsUnsafeCodes(string code)
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+        string[] before = [.. module.Locales];
+
+        module.NewLocaleCode = code;
+        module.AddLocale();
+
+        Assert.Equal(before, module.Locales);
+        Assert.Equal("en", module.SelectedLocale);
+    }
+
+    [Fact]
+    public void AddLocale_CanonicalizesAndNeverCreatesASecondSpelling()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+
+        module.NewLocaleCode = "PT-br";
+        module.AddLocale();
+        Assert.Equal("pt-BR", module.SelectedLocale);
+
+        module.NewLocaleCode = "zh-hant-tw";
+        module.AddLocale();
+        Assert.Equal("zh-Hant-TW", module.SelectedLocale);
+        Assert.Equal(["en", "pt-BR", "zh-Hant-TW"], module.Locales);
+    }
+
     private static ContentSnapshot MultiLocaleBase()
     {
         var localization = new LocalizationSet(
