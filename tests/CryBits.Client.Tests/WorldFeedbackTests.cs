@@ -32,6 +32,18 @@ public sealed class WorldFeedbackTests
     }
 
     [Fact]
+    public void A_critical_hit_is_announced_with_an_exclamation_mark()
+    {
+        var labels = new WorldLabels(default, 16);
+        Feedback.Show(labels, ClientEvent.Damage(1, Self, Spider, 27, critical: true), Self);
+
+        string[] texts = labels.Build([new(Spider, 100, 80, string.Empty, new Rgba(255, 255, 255, 255), null)])
+            .Items.OfType<DrawText>().Select(t => t.Text).ToArray();
+
+        Assert.Contains("27!", texts);
+    }
+
+    [Fact]
     public void Names_close_together_do_not_print_over_each_other()
     {
         var labels = new WorldLabels(default, 16);

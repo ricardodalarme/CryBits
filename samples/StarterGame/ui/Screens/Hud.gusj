@@ -3575,6 +3575,102 @@
           "ValueAsString": "player.gold"
         },
         {
+          "Name": "MapName.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapName.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "MapName.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "MapName.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapName.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapName.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapName.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapName.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.name"
+        },
+        {
+          "Name": "GoldHud.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "GoldHud.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "GoldHud.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "GoldHud.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "GoldHud.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "GoldHud.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "GoldHud.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "GoldHud.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "player.gold"
+        },
+        {
           "Name": "Chat.Width",
           "Type": "float",
           "SetsValue": true,
@@ -3942,6 +4038,14 @@
     },
     {
       "Name": "Notice",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "MapName",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "GoldHud",
       "BaseType": "Controls/Label"
     }
   ]
