@@ -138,7 +138,7 @@ public sealed partial class ClientScreens
 
         var objectives = new List<QuestObjectiveLine>(quest.Objectives.Length);
         var allMet = quest.Objectives.Length > 0;
-        for (var index = 0; index < quest.Objectives.Length; index++)
+        for (var index = 0; index < quest.Objectives.Length && index < QuestEntryView.MaxObjectives; index++)
         {
             QuestObjective objective = quest.Objectives[index];
             int current;
@@ -293,7 +293,7 @@ public sealed partial class ClientScreens
             return false;
         }
 
-        for (var index = 0; index < quest.Objectives.Length; index++)
+        for (var index = 0; index < quest.Objectives.Length && index < QuestEntryView.MaxObjectives; index++)
         {
             QuestObjective objective = quest.Objectives[index];
             int have = objective.Item is { } item ? Carried(item) : entry.Kills(index);
