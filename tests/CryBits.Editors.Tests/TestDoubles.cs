@@ -253,279 +253,54 @@ internal static class EditorTestData
     /// <summary>The shell options used by tests.</summary>
     public static EditorShellOptions Options() => new()
     {
-        ServiceAddress = "http://localhost:5180",
-        AuditIdentity = "test-editor",
     };
 }
 
-/// <summary>A recording content service gateway that never contacts a server.</summary>
-internal sealed class FakeContentServiceGateway : IContentServiceGateway
+/// <summary>A store that keeps every saved draft in memory.</summary>
+internal sealed class FakeContentStore : IContentStore
 {
-    private int _publishedSequence;
-
-    /// <summary>The snapshot returned by <see cref="OpenBaseAsync"/>.</summary>
+    /// <summary>The content a test opens.</summary>
     public ContentSnapshot BaseSnapshot { get; set; } = EditorTestData.EmptyBase();
 
-    /// <summary>The current live revision. Publish never changes it.</summary>
-    public ContentRevision LiveRevision { get; set; } = EditorTestData.BaseRevision;
+    /// <summary>The drafts written, newest last.</summary>
+    public List<ContentSnapshot> Saved { get; } = [];
 
-    /// <summary>The published records, newest last.</summary>
-    public List<EditorRevisionRecord> Published { get; } = [];
+    /// <summary>Refuses the next save as an outside change.</summary>
+    public bool Conflict { get; set; }
 
-    /// <summary>The revision records returned by the list operation.</summary>
-    public List<EditorRevisionRecord> Revisions { get; } = [];
+    /// <summary>Refuses the next save as unwritable.</summary>
+    public bool Fail { get; set; }
 
-    /// <summary>The edits supplied by the last publish.</summary>
-    public IReadOnlyList<WorkspaceEdit> LastEdits { get; private set; } = [];
+    /// <summary>An optional gate the next save waits on.</summary>
+    public TaskCompletionSource? SaveGate { get; set; }
 
-    /// <summary>The asset hashes supplied by the last publish.</summary>
-    public IReadOnlyList<CryBits.Core.Hashing.ContentHash> LastAssetHashes { get; private set; } = [];
+    /// <summary>Completes when a save has started.</summary>
+    public TaskCompletionSource SaveEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>Throws a conflict from the next publish.</summary>
-    public bool ConflictOnPublish { get; set; }
-
-    /// <summary>Throws a compile failure from the next publish.</summary>
-    public bool FailPublish { get; set; }
-
-    /// <summary>Throws a service validation failure from the next publish.</summary>
-    public bool FailPublishValidation { get; set; }
-
-    /// <summary>The service diagnostics returned with a publish or validation failure.</summary>
-    public ImmutableArray<Diagnostic> ServiceDiagnostics { get; set; } = [];
-
-    /// <summary>An optional gate the next publish waits on before completing.</summary>
-    public TaskCompletionSource? PublishGate { get; set; }
-
-    /// <summary>Completes when a publish call has entered the gateway, before the gate is awaited.</summary>
-    public TaskCompletionSource PublishEntered { get; } =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    /// <summary>The number of publish calls the gateway received.</summary>
-    public int PublishCalls { get; private set; }
-
-    /// <summary>The number of asset payloads that had been uploaded when the publish call arrived.</summary>
-    public int UploadsAtPublishCall { get; private set; }
-
-    /// <summary>Throws from the next promote.</summary>
-    public bool FailPromote { get; set; }
-
-    /// <summary>Throws from the next rollback.</summary>
-    public bool FailRollback { get; set; }
-
-    /// <summary>Throws from the next open.</summary>
-    public bool FailOpen { get; set; }
-
-    /// <summary>Whether every asset query reports the payload as stored.</summary>
-    public bool TreatAssetsAsStored { get; set; } = true;
-
-    /// <summary>Content hashes that are explicitly absent from the service.</summary>
-    public HashSet<CryBits.Core.Hashing.ContentHash> MissingAssets { get; } = [];
-
-    /// <summary>The payloads streamed to the service, in upload order.</summary>
-    public List<(CryBits.Core.Hashing.ContentHash Hash, byte[] Bytes)> UploadedAssets { get; } = [];
-
-    /// <summary>The number of asset queries the gateway received.</summary>
-    public int AssetQueryCalls { get; private set; }
-
-    /// <summary>Throws from the next asset upload.</summary>
-    public bool FailAssetUpload { get; set; }
-
-    /// <summary>Throws from the next asset query.</summary>
-    public bool FailAssetQuery { get; set; }
+    /// <summary>The number of saves asked for.</summary>
+    public int SaveCalls { get; private set; }
 
     /// <inheritdoc />
-    public Task<ContentSnapshot> OpenBaseAsync(ContentRevision revision, CancellationToken ct = default) =>
-        FailOpen
-            ? Task.FromException<ContentSnapshot>(
-                new EditorContentServiceException("unavailable", "The service is unavailable."))
-            : Task.FromResult(BaseSnapshot);
-
-    /// <inheritdoc />
-    public async Task<EditorPublishReceipt> PublishDraftAsync(
-        ContentRevision baseRevision,
-        ContentRevision candidateRevision,
-        IReadOnlyList<WorkspaceEdit> edits,
-        IReadOnlyList<CryBits.Core.Hashing.ContentHash> assetHashes,
-        CancellationToken ct = default)
+    public async Task SaveAsync(ContentSnapshot draft, CancellationToken ct = default)
     {
-        PublishCalls++;
-        UploadsAtPublishCall = UploadedAssets.Count;
-        PublishEntered.TrySetResult();
-        LastEdits = edits;
-        LastAssetHashes = assetHashes;
-
-        if (PublishGate is not null)
+        SaveCalls++;
+        SaveEntered.TrySetResult();
+        if (SaveGate is not null)
         {
-            await PublishGate.Task.WaitAsync(ct).ConfigureAwait(false);
+            await SaveGate.Task.WaitAsync(ct).ConfigureAwait(false);
         }
 
-        if (ConflictOnPublish)
+        if (Conflict)
         {
-            throw new EditorContentConflictException("The workspace base is stale.");
+            throw new ContentConflictException("The content changed outside the editor.");
         }
 
-        if (FailPublishValidation)
+        if (Fail)
         {
-            throw new EditorContentValidationException(
-                "The service validation found blocking errors.",
-                ServiceDiagnostics);
+            throw new ContentStoreException("The content cannot be written.");
         }
 
-        if (FailPublish)
-        {
-            throw new EditorContentServiceException("validation_failed", "The candidate failed to compile.");
-        }
-
-        _publishedSequence++;
-        var revision = candidateRevision.IsEmpty
-            ? new ContentRevision(Guid.Parse(FormattableString.Invariant($"aaaaaaaa-0000-0000-0000-{_publishedSequence:D12}")))
-            : candidateRevision;
-        var record = new EditorRevisionRecord(
-            revision,
-            baseRevision,
-            "Validated",
-            FormattableString.Invariant($"report-{_publishedSequence}"),
-            "test-editor",
-            "2026-01-01T00:00:00Z",
-            false);
-        Published.Add(record);
-        return new EditorPublishReceipt(record, ServiceDiagnostics);
-    }
-
-    /// <inheritdoc />
-    public Task<bool> HasAssetAsync(CryBits.Core.Hashing.ContentHash hash, CancellationToken ct = default)
-    {
-        AssetQueryCalls++;
-        if (FailAssetQuery)
-        {
-            return Task.FromException<bool>(
-                new EditorContentServiceException("unavailable", "The asset query failed."));
-        }
-
-        return Task.FromResult(TreatAssetsAsStored && !MissingAssets.Contains(hash));
-    }
-
-    /// <inheritdoc />
-    public async Task UploadAssetAsync(
-        CryBits.Core.Hashing.ContentHash hash,
-        Stream content,
-        CancellationToken ct = default)
-    {
-        if (FailAssetUpload)
-        {
-            throw new EditorContentServiceException("unavailable", "The asset upload failed.");
-        }
-
-        using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer, ct).ConfigureAwait(false);
-        UploadedAssets.Add((hash, buffer.ToArray()));
-        MissingAssets.Remove(hash);
-    }
-
-    /// <inheritdoc />
-    public Task<EditorRevisionRecord> PromoteAsync(ContentRevision revision, CancellationToken ct = default)
-    {
-        if (FailPromote)
-        {
-            return Task.FromException<EditorRevisionRecord>(
-                new EditorContentServiceException("conflict", "The revision is not validated."));
-        }
-
-        LiveRevision = revision;
-        return Task.FromResult(
-            new EditorRevisionRecord(
-                revision,
-                EditorTestData.BaseRevision,
-                "Live",
-                "report-promoted",
-                "test-editor",
-                "2026-01-01T00:00:01Z",
-                true));
-    }
-
-    /// <inheritdoc />
-    public Task<EditorRevisionRecord> RollbackAsync(ContentRevision revision, CancellationToken ct = default)
-    {
-        if (FailRollback)
-        {
-            return Task.FromException<EditorRevisionRecord>(
-                new EditorContentServiceException("not_found", "The revision does not exist."));
-        }
-
-        LiveRevision = revision;
-        return Task.FromResult(
-            new EditorRevisionRecord(
-                revision,
-                EditorTestData.BaseRevision,
-                "Live",
-                "report-rollback",
-                "test-editor",
-                "2026-01-01T00:00:02Z",
-                true));
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
-        int limit,
-        CancellationToken ct = default)
-    {
-        if (Revisions.Count == 0)
-        {
-            Revisions.AddRange(Published);
-            if (Revisions.Count == 0)
-            {
-                Revisions.Add(
-                    new EditorRevisionRecord(
-                        LiveRevision,
-                        ContentRevision.Empty,
-                        "Live",
-                        "report-live",
-                        "test-editor",
-                        "2026-01-01T00:00:00Z",
-                        true));
-            }
-        }
-
-        return Task.FromResult<IReadOnlyList<EditorRevisionRecord>>(Revisions);
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-    }
-}
-
-/// <summary>Opens real sessions over the fake gateway's base snapshot.</summary>
-internal sealed class FakeEditorSessionFactory : IEditorWorkspaceSessionFactory
-{
-    private readonly IContentServiceGateway _gateway;
-    private readonly IAssetPayloadStore _payloads;
-
-    /// <summary>Creates the factory.</summary>
-    /// <param name="gateway">The gateway the session uses for publish operations.</param>
-    /// <param name="payloads">
-    /// The payload store the session uploads from, or <see langword="null"/> for a store owned by the fake.
-    /// </param>
-    public FakeEditorSessionFactory(IContentServiceGateway gateway, IAssetPayloadStore? payloads = null)
-    {
-        _gateway = gateway;
-        _payloads = payloads ?? new EditorAssetPayloadStore();
-    }
-
-    /// <summary>The payload store the opened sessions share.</summary>
-    public IAssetPayloadStore Payloads => _payloads;
-
-    /// <summary>The number of open calls.</summary>
-    public int Opens { get; private set; }
-
-    /// <inheritdoc />
-    public async Task<IEditorWorkspaceSession> OpenAsync(
-        ContentRevision baseRevision,
-        CancellationToken ct = default)
-    {
-        Opens++;
-        var snapshot = await _gateway.OpenBaseAsync(baseRevision, ct).ConfigureAwait(false);
-        return new EditorWorkspaceSession(snapshot, _gateway, "test-editor", _payloads);
+        Saved.Add(draft);
     }
 }
 
@@ -560,180 +335,6 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
 
     /// <inheritdoc />
     public Task<string?> PickFolderAsync(string title, CancellationToken ct = default) => Task.FromResult(Folder);
-}
-
-/// <summary>A recording low-level transport for gateway policy tests.</summary>
-internal sealed class FakeContentServiceTransport : IContentServiceTransport
-{
-    /// <summary>The records returned when the caller asks for the live revision.</summary>
-    public List<EditorRevisionRecord> LiveRecords { get; } = [];
-
-    /// <summary>The records returned by a general list operation.</summary>
-    public List<EditorRevisionRecord> Records { get; } = [];
-
-    /// <summary>The bytes written by <see cref="DownloadBundleAsync"/>.</summary>
-    public byte[] BundleBytes { get; set; } = [];
-
-    /// <summary>The diagnostics returned by <see cref="ValidateDraftAsync"/>.</summary>
-    public ImmutableArray<Diagnostic> Diagnostics { get; set; } = [];
-
-    /// <summary>Queued validation reports; each call dequeues one before falling back to <see cref="Diagnostics"/>.</summary>
-    public Queue<ImmutableArray<Diagnostic>> ValidationReports { get; } = new();
-
-    /// <summary>The workspace identity returned by <see cref="OpenWorkspaceAsync"/>.</summary>
-    public Guid WorkspaceId { get; set; } = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
-
-    /// <summary>The record returned by <see cref="PublishAsync"/>.</summary>
-    public EditorRevisionRecord? PublishRecord { get; set; }
-
-    /// <summary>Whether <see cref="PublishAsync"/> throws a conflict.</summary>
-    public bool ConflictOnPublish { get; set; }
-
-    /// <summary>Whether <see cref="PublishAsync"/> throws a validation failure.</summary>
-    public bool ValidationFailedOnPublish { get; set; }
-
-    /// <summary>An optional gate the next publish waits on.</summary>
-    public TaskCompletionSource? PublishGate { get; set; }
-
-    /// <summary>The number of publish calls.</summary>
-    public int PublishCalls { get; private set; }
-
-    /// <summary>The last base revision opened.</summary>
-    public ContentRevision LastOpenBase { get; private set; }
-
-    /// <summary>The last edits saved.</summary>
-    public IReadOnlyList<WorkspaceEdit> LastEdits { get; private set; } = [];
-
-    /// <summary>The payloads streamed through the transport.</summary>
-    public List<(CryBits.Core.Hashing.ContentHash Hash, byte[] Bytes)> UploadedAssets { get; } = [];
-
-    /// <summary>Whether an asset query reports the payload as stored.</summary>
-    public bool AssetsStored { get; set; }
-
-    /// <summary>Whether an asset upload throws.</summary>
-    public bool FailAssetUpload { get; set; }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
-        int limit,
-        bool liveOnly,
-        CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<EditorRevisionRecord>>(
-            (liveOnly ? LiveRecords : Records).Take(limit).ToArray());
-
-    /// <inheritdoc />
-    public Task DownloadBundleAsync(
-        ContentRevision revision,
-        Stream destination,
-        CancellationToken ct = default) =>
-        destination.WriteAsync(BundleBytes, ct).AsTask();
-
-    /// <inheritdoc />
-    public Task<Guid> OpenWorkspaceAsync(ContentRevision baseRevision, CancellationToken ct = default)
-    {
-        LastOpenBase = baseRevision;
-        return Task.FromResult(WorkspaceId);
-    }
-
-    /// <inheritdoc />
-    public Task SaveDraftAsync(
-        Guid workspaceId,
-        ContentRevision baseRevision,
-        IReadOnlyList<WorkspaceEdit> edits,
-        IReadOnlyList<CryBits.Core.Hashing.ContentHash> assetHashes,
-        CancellationToken ct = default)
-    {
-        LastEdits = edits;
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public Task<ImmutableArray<Diagnostic>> ValidateDraftAsync(
-        Guid workspaceId,
-        CancellationToken ct = default) =>
-        Task.FromResult(ValidationReports.Count > 0 ? ValidationReports.Dequeue() : Diagnostics);
-
-    /// <inheritdoc />
-    public Task<bool> HasAssetAsync(CryBits.Core.Hashing.ContentHash hash, CancellationToken ct = default) =>
-        Task.FromResult(AssetsStored);
-
-    /// <inheritdoc />
-    public async Task UploadAssetAsync(
-        CryBits.Core.Hashing.ContentHash hash,
-        Stream content,
-        CancellationToken ct = default)
-    {
-        if (FailAssetUpload)
-        {
-            throw new EditorTransportException("unavailable", "The asset upload failed.");
-        }
-
-        using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer, ct).ConfigureAwait(false);
-        UploadedAssets.Add((hash, buffer.ToArray()));
-        AssetsStored = true;
-    }
-
-    /// <inheritdoc />
-    public async Task<EditorRevisionRecord> PublishAsync(
-        Guid workspaceId,
-        ContentRevision candidateRevision,
-        CancellationToken ct = default)
-    {
-        PublishCalls++;
-        if (PublishGate is not null)
-        {
-            await PublishGate.Task.WaitAsync(ct).ConfigureAwait(false);
-        }
-
-        if (ConflictOnPublish)
-        {
-            throw new EditorTransportException("conflict", "The workspace base is stale.");
-        }
-
-        if (ValidationFailedOnPublish)
-        {
-            throw new EditorTransportException("validation_failed", "The service rejected the draft.");
-        }
-
-        return PublishRecord ?? new EditorRevisionRecord(
-            candidateRevision.IsEmpty ? EditorTestData.OtherRevision : candidateRevision,
-            EditorTestData.BaseRevision,
-            "Validated",
-            "report-test",
-            "test-editor",
-            "2026-01-01T00:00:00Z",
-            false);
-    }
-
-    /// <inheritdoc />
-    public Task<EditorRevisionRecord> PromoteAsync(ContentRevision revision, CancellationToken ct = default) =>
-        Task.FromResult(new EditorRevisionRecord(revision, ContentRevision.Empty, "Live", "report-test", "test-editor", "2026-01-01T00:00:00Z", true));
-
-    /// <inheritdoc />
-    public Task<EditorRevisionRecord> RollbackAsync(ContentRevision revision, CancellationToken ct = default) =>
-        Task.FromResult(new EditorRevisionRecord(revision, ContentRevision.Empty, "Live", "report-test", "test-editor", "2026-01-01T00:00:00Z", true));
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-    }
-}
-
-/// <summary>A session factory that returns one prepared session.</summary>
-internal sealed class FixedEditorSessionFactory : IEditorWorkspaceSessionFactory
-{
-    private readonly IEditorWorkspaceSession _session;
-
-    /// <summary>Creates the factory.</summary>
-    /// <param name="session">The session to return.</param>
-    public FixedEditorSessionFactory(IEditorWorkspaceSession session) => _session = session;
-
-    /// <inheritdoc />
-    public Task<IEditorWorkspaceSession> OpenAsync(
-        ContentRevision baseRevision,
-        CancellationToken ct = default) =>
-        Task.FromResult(_session);
 }
 
 /// <summary>A session whose validation calls are sequenced for supersede tests.</summary>
@@ -781,9 +382,6 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
     public IReadOnlyList<DocumentPath> DirtyDocuments => _inner.DirtyDocuments;
 
     /// <inheritdoc />
-    public string AuditIdentity => _inner.AuditIdentity;
-
-    /// <inheritdoc />
     public event EventHandler? StateChanged
     {
         add => _inner.StateChanged += value;
@@ -829,26 +427,11 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
         _inner.TryResolveDiagnostic(diagnostic, out path);
 
     /// <inheritdoc />
-    public Task<EditorPublishResult> PublishAsync(CancellationToken ct = default) =>
-        _inner.PublishAsync(ct);
+    public Task<EditorSaveResult> SaveAsync(CancellationToken ct = default) =>
+        _inner.SaveAsync(ct);
 
     /// <inheritdoc />
-    public Task<EditorRevisionActionResult> PromoteAsync(
-        ContentRevision revision,
-        CancellationToken ct = default) =>
-        _inner.PromoteAsync(revision, ct);
-
-    /// <inheritdoc />
-    public Task<EditorRevisionActionResult> RollbackAsync(
-        ContentRevision revision,
-        CancellationToken ct = default) =>
-        _inner.RollbackAsync(revision, ct);
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
-        int limit,
-        CancellationToken ct = default) =>
-        _inner.ListRevisionsAsync(limit, ct);
+    public void ReplaceAssets(AssetCatalog assets) => _inner.ReplaceAssets(assets);
 
     /// <inheritdoc />
     public void Dispose() => _inner.Dispose();
@@ -909,9 +492,6 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
     public IReadOnlyList<DocumentPath> DirtyDocuments => _inner.DirtyDocuments;
 
     /// <inheritdoc />
-    public string AuditIdentity => _inner.AuditIdentity;
-
-    /// <inheritdoc />
     public event EventHandler? StateChanged
     {
         add => _inner.StateChanged += value;
@@ -961,26 +541,11 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
         _inner.TryResolveDiagnostic(diagnostic, out path);
 
     /// <inheritdoc />
-    public Task<EditorPublishResult> PublishAsync(CancellationToken ct = default) =>
-        _inner.PublishAsync(ct);
+    public Task<EditorSaveResult> SaveAsync(CancellationToken ct = default) =>
+        _inner.SaveAsync(ct);
 
     /// <inheritdoc />
-    public Task<EditorRevisionActionResult> PromoteAsync(
-        ContentRevision revision,
-        CancellationToken ct = default) =>
-        _inner.PromoteAsync(revision, ct);
-
-    /// <inheritdoc />
-    public Task<EditorRevisionActionResult> RollbackAsync(
-        ContentRevision revision,
-        CancellationToken ct = default) =>
-        _inner.RollbackAsync(revision, ct);
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
-        int limit,
-        CancellationToken ct = default) =>
-        _inner.ListRevisionsAsync(limit, ct);
+    public void ReplaceAssets(AssetCatalog assets) => _inner.ReplaceAssets(assets);
 
     /// <inheritdoc />
     public void Dispose() => _inner.Dispose();

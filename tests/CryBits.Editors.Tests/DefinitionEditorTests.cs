@@ -45,7 +45,7 @@ public sealed class DefinitionEditorTests
         Assert.Single(built.Modifiers);
         Assert.Single(built.PotionEffects);
         Assert.False(session.HasChanges);
-        Assert.Empty(gateway.UploadedAssets);
+        Assert.Empty(gateway.Saved);
     }
 
     [Fact]
@@ -198,11 +198,12 @@ public sealed class DefinitionEditorTests
         module.SelectedKind = DefinitionEditorKind.Npc;
         module.Delete();
 
-        EditorPublishResult result = await session.PublishAsync(TestContext.Current.CancellationToken);
+        var edits = session.Edits;
+        EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
+        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
         Assert.Collection(
-            gateway.LastEdits,
+            edits,
             edit =>
             {
                 var add = Assert.IsType<AddDefinitionEdit<ItemDefinition>>(edit);
@@ -369,10 +370,10 @@ public sealed class DefinitionEditorTests
         Assert.False(module.Select(DocumentPath.Rules()));
     }
 
-    private static EditorWorkspaceSession CreateSession(out FakeContentServiceGateway gateway)
+    private static EditorWorkspaceSession CreateSession(out FakeContentStore gateway)
     {
         var snapshot = EditorTestData.DefinitionBase();
-        gateway = new FakeContentServiceGateway { BaseSnapshot = snapshot };
-        return new EditorWorkspaceSession(snapshot, gateway, "test-editor");
+        gateway = new FakeContentStore { BaseSnapshot = snapshot };
+        return new EditorWorkspaceSession(snapshot, gateway);
     }
 }

@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Workspace.Diffs;
 using CryBits.Content.Workspace.Documents;
@@ -10,98 +11,45 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Editors.Services;
 
-/// <summary>The outcome of one publish attempt.</summary>
-public enum EditorPublishOutcome
+/// <summary>The outcome of one save attempt.</summary>
+public enum EditorSaveOutcome
 {
-    /// <summary>The service stored a validated revision. It is not live until promoted.</summary>
-    Published = 0,
+    /// <summary>The draft was written.</summary>
+    Saved = 0,
 
-    /// <summary>Local validation found at least one error, so no service call was made.</summary>
+    /// <summary>Validation found at least one error, so nothing was written.</summary>
     ValidationBlocked = 1,
 
-    /// <summary>The base revision was stale. The live revision was not touched.</summary>
+    /// <summary>The stored content changed outside the editor.</summary>
     Conflict = 2,
 
-    /// <summary>The service rejected or failed the publish. The live revision was not touched.</summary>
+    /// <summary>The store could not write the draft.</summary>
     Failed = 3,
 
-    /// <summary>The workspace has no changes to publish.</summary>
-    NothingToPublish = 4,
+    /// <summary>The draft has no changes.</summary>
+    NothingToSave = 4,
 
-    /// <summary>Another publish is already in flight, so this attempt was refused without a service call.</summary>
+    /// <summary>Another save is already running.</summary>
     Busy = 5,
-
-    /// <summary>A referenced asset payload could not be streamed to the service, so nothing was published.</summary>
-    AssetUploadFailed = 6,
 }
 
-/// <summary>
-/// The result of one workspace publish attempt.
-/// </summary>
+/// <summary>The result of one save attempt.</summary>
 /// <param name="Outcome">The outcome category.</param>
-/// <param name="Revision">The stored revision when the publish succeeded.</param>
-/// <param name="Diagnostics">The local and service diagnostics associated with the attempt.</param>
+/// <param name="Diagnostics">What validation found.</param>
 /// <param name="Message">A human-readable summary.</param>
-public sealed record EditorPublishResult(
-    EditorPublishOutcome Outcome,
-    EditorRevisionRecord? Revision,
+public sealed record EditorSaveResult(
+    EditorSaveOutcome Outcome,
     ImmutableArray<Diagnostic> Diagnostics,
-    string Message)
-{
-    /// <summary>The per-asset upload outcomes of the pre-publish upload step.</summary>
-    /// <remarks>
-    /// Empty when the publish never reached the upload step, for example when local validation blocked
-    /// it. Every referenced payload contributes one outcome when the step ran.
-    /// </remarks>
-    public ImmutableArray<AssetUploadOutcome> AssetUploads { get; init; } = [];
-
-    /// <summary>Returns <see langword="true"/> when a validated revision was stored.</summary>
-    public bool Succeeded => Outcome == EditorPublishOutcome.Published;
-}
-
-/// <summary>
-/// A published revision together with the service validation report that was current at publish time.
-/// </summary>
-/// <param name="Revision">The stored validated revision.</param>
-/// <param name="Diagnostics">The diagnostics reported by the content service.</param>
-public sealed record EditorPublishReceipt(
-    EditorRevisionRecord Revision,
-    ImmutableArray<Diagnostic> Diagnostics);
-
-/// <summary>The outcome of one promote or rollback call.</summary>
-/// <param name="Success">Whether the service accepted the operation.</param>
-/// <param name="Revision">The affected revision.</param>
-/// <param name="Message">A human-readable summary.</param>
-public sealed record EditorRevisionActionResult(
-    bool Success,
-    EditorRevisionRecord? Revision,
     string Message);
 
-/// <summary>
-/// One editable workspace session, opened at an immutable base revision.
-/// </summary>
+/// <summary>One editable draft of a game.</summary>
 /// <remarks>
-/// <para>
-/// The session is the only object a view model uses to stage content. Every change is a typed
-/// <see cref="WorkspaceEdit"/> applied through <see cref="CryBits.Content.Workspace.ContentWorkspace"/>;
-/// there is no direct catalog mutation. The session tracks the effective edit sequence so a publish can
-/// replay exactly the current draft into a service-side workspace, even after undo or redo.
-/// </para>
-/// <para>
-/// The log keeps every applied edit. A coalesced stroke groups consecutive edits into one undo/redo
-/// unit, but it never replaces an edit: undo removes the whole last group, redo re-applies the whole
-/// group, and the publish log always replays the complete draft. The log therefore agrees with
-/// <see cref="Diff"/> at every point.
-/// </para>
-/// <para>
-/// Validation runs against the draft and never mutates it. Publishing validates locally first, then
-/// delegates compilation and asset materialization to the service; a failure leaves the previous live
-/// revision untouched. Promotion and rollback are always service calls.
-/// </para>
+/// Every change is a typed <see cref="WorkspaceEdit"/>. A coalesced stroke groups consecutive edits into
+/// one undo step.
 /// </remarks>
 public interface IEditorWorkspaceSession : IDisposable
 {
-    /// <summary>The published revision the workspace was opened against.</summary>
+    /// <summary>The revision of the content the draft is edited against.</summary>
     ContentRevision BaseRevision { get; }
 
     /// <summary>The revision the current draft materializes under.</summary>
@@ -118,9 +66,6 @@ public interface IEditorWorkspaceSession : IDisposable
 
     /// <summary>The dirty documents in stable path order.</summary>
     IReadOnlyList<DocumentPath> DirtyDocuments { get; }
-
-    /// <summary>The audit identity attributed to this editing session.</summary>
-    string AuditIdentity { get; }
 
     /// <summary>Raised after a staged change, undo, redo, or revert.</summary>
     event EventHandler? StateChanged;
@@ -171,34 +116,11 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <returns><see langword="true"/> when the source names an editable document.</returns>
     bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path);
 
-    /// <summary>Validates and publishes the current draft through the content service.</summary>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>
-    /// The publish result. The revision is stored as validated, never promoted. Local validation and the
-    /// service both replay the full command log. Referenced asset payloads the service does not already
-    /// store are streamed and hash-verified before the draft is stored; a failed upload returns
-    /// <see cref="EditorPublishOutcome.AssetUploadFailed"/> and leaves the live revision untouched. On
-    /// success the session reopens at the published revision and clears its command log. Only one
-    /// publish may be in flight: a concurrent attempt is refused with
-    /// <see cref="EditorPublishOutcome.Busy"/>.
-    /// </returns>
-    Task<EditorPublishResult> PublishAsync(CancellationToken ct = default);
+    /// <summary>Validates the draft and writes it to the store. A save clears the undo history.</summary>
+    Task<EditorSaveResult> SaveAsync(CancellationToken ct = default);
 
-    /// <summary>Promotes a validated revision to live through the content service.</summary>
-    /// <param name="revision">The validated revision.</param>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>The operation result.</returns>
-    Task<EditorRevisionActionResult> PromoteAsync(ContentRevision revision, CancellationToken ct = default);
-
-    /// <summary>Rolls back to a previous revision through the content service.</summary>
-    /// <param name="revision">The revision to make live.</param>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>The operation result.</returns>
-    Task<EditorRevisionActionResult> RollbackAsync(ContentRevision revision, CancellationToken ct = default);
-
-    /// <summary>Lists recent revisions newest first.</summary>
-    /// <param name="limit">The maximum number of records.</param>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>The revision records.</returns>
-    Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(int limit, CancellationToken ct = default);
+    /// <summary>
+    /// Adopts assets that were added to the store outside the edit log, keeping the staged edits.
+    /// </summary>
+    void ReplaceAssets(AssetCatalog assets);
 }

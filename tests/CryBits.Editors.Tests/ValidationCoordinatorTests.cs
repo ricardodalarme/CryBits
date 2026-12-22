@@ -131,8 +131,8 @@ public sealed class ValidationCoordinatorTests
 
     private static async Task<WorkspaceValidationResult> ValidationResultAsync()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         return await session.ValidateAsync(TestContext.Current.CancellationToken);
     }
 }

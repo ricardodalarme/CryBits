@@ -8,6 +8,7 @@ using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using System.Collections.Immutable;
@@ -24,17 +25,6 @@ public sealed record TilesetListEntry(Guid Id, string Label)
     /// <inheritdoc />
     public override string ToString() => Label;
 }
-
-/// <summary>One imported asset candidate held by the editor.</summary>
-/// <param name="Descriptor">The content-addressed descriptor.</param>
-/// <param name="Format">The detected container format.</param>
-/// <param name="Size">The decoded pixel dimensions.</param>
-/// <param name="Status">The manifest status of the candidate.</param>
-public sealed record ImportedAssetEntry(
-    AssetDescriptor Descriptor,
-    ImageFileFormat Format,
-    ImageSize Size,
-    string Status);
 
 /// <summary>One tile in the atlas preview grid.</summary>
 /// <param name="Index">The tile index.</param>
@@ -69,15 +59,7 @@ public sealed record AtlasTileRow(int Index, int X, int Y, int Width, int Height
 /// </remarks>
 public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 {
-    /// <summary>The status line shown for an imported descriptor the manifest cannot accept yet.</summary>
-    public const string ManifestGapStatus =
-        "Payload registered for upload. The asset manifest has no workspace edit type (W2-G gap), so the descriptor stays read-only until that edit is added.";
-
-    private readonly IAssetPayloadStore _payloads;
-    private readonly ImmutableArray<AssetKind> _importKinds =
-        [AssetKind.Texture, AssetKind.SpriteSheet, AssetKind.Animation, AssetKind.UiAtlas];
-
-    private readonly ObservableCollection<ImportedAssetEntry> _imported = [];
+    private readonly EditorAssetImageSource _images;
     private readonly ObservableCollection<TilesetListEntry> _tilesets = [];
     private readonly ObservableCollection<AtlasTileRow> _atlasTiles = [];
     private readonly ObservableCollection<AssetUsage> _usages = [];
@@ -93,32 +75,20 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private ImageSize _pageSize = ImageSize.Empty;
     private Bitmap? _pageBitmap;
-    private ContentHash _pageHash = ContentHash.Empty;
     private string _previewStatus = "Select an asset or a tileset to preview its page.";
-    private string _importFileName = "import.png";
-    private AssetKind _importKind = AssetKind.Texture;
-    private int _pivotX;
-    private int _pivotY;
-    private int _atlasPage;
     private int _tileWidth = 32;
     private int _tileHeight = 32;
-    private int _frameColumns;
-    private int _frameRows;
-    private int _frameDurationTicks = 8;
-    private bool _generateFrames;
     private bool _disposed;
 
-    /// <summary>Creates the Tilesets module.</summary>
-    /// <param name="payloads">The editor payload store that receives imported bytes.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="payloads"/> is <see langword="null"/>.</exception>
-    public TilesetEditorViewModel(IAssetPayloadStore payloads)
+    /// <summary>Creates the module.</summary>
+    public TilesetEditorViewModel(EditorAssetImageSource images)
         : base(
             "tilesets",
             "Tilesets",
-            "Import image assets, preview atlases, author tile grids, and review asset usage.")
+            "Cut images into tiles and see where each asset is used.")
     {
-        ArgumentNullException.ThrowIfNull(payloads);
-        _payloads = payloads;
+        ArgumentNullException.ThrowIfNull(images);
+        _images = images;
 
         GenerateGridCommand = new RelayCommand(GenerateGrid, () => _pageSize.Width > 0 && _pageSize.Height > 0);
         ApplyGridCommand = new RelayCommand(ApplyGrid, () => _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0);
@@ -130,12 +100,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     /// <summary>Raised after the module staged a typed edit, so the shell can start validation.</summary>
     public event EventHandler? EditStaged;
-
-    /// <summary>The asset kinds an image import can describe.</summary>
-    public IReadOnlyList<AssetKind> ImportKinds => _importKinds;
-
-    /// <summary>The imported asset candidates.</summary>
-    public IReadOnlyList<ImportedAssetEntry> ImportedAssets => _imported;
 
     /// <summary>The tilesets in the draft.</summary>
     public IReadOnlyList<TilesetListEntry> Tilesets => _tilesets;
@@ -155,45 +119,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>The atlas diagnostics of the selected tileset.</summary>
     public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
-    /// <summary>The manifest gap note shown by the module.</summary>
-    public string ManifestGapNote => ManifestGapStatus;
-
-    /// <summary>The file name hint of the import, used only for display.</summary>
-    /// <remarks>The name is never an identity and never a lookup key.</remarks>
-    public string ImportFileName
-    {
-        get => _importFileName;
-        set => SetProperty(ref _importFileName, value);
-    }
-
-    /// <summary>The asset kind the next import describes.</summary>
-    public AssetKind ImportKind
-    {
-        get => _importKind;
-        set => SetProperty(ref _importKind, value);
-    }
-
-    /// <summary>The pivot X of the next import.</summary>
-    public int PivotX
-    {
-        get => _pivotX;
-        set => SetProperty(ref _pivotX, value);
-    }
-
-    /// <summary>The pivot Y of the next import.</summary>
-    public int PivotY
-    {
-        get => _pivotY;
-        set => SetProperty(ref _pivotY, value);
-    }
-
-    /// <summary>The atlas page of the next import.</summary>
-    public int AtlasPage
-    {
-        get => _atlasPage;
-        set => SetProperty(ref _atlasPage, value);
-    }
-
     /// <summary>The tile width used by the grid builder.</summary>
     public int TileWidth
     {
@@ -206,34 +131,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     {
         get => _tileHeight;
         set => SetProperty(ref _tileHeight, value);
-    }
-
-    /// <summary>Whether the next import derives animation frames from a grid.</summary>
-    public bool GenerateFrames
-    {
-        get => _generateFrames;
-        set => SetProperty(ref _generateFrames, value);
-    }
-
-    /// <summary>The frame grid column count.</summary>
-    public int FrameColumns
-    {
-        get => _frameColumns;
-        set => SetProperty(ref _frameColumns, value);
-    }
-
-    /// <summary>The frame grid row count.</summary>
-    public int FrameRows
-    {
-        get => _frameRows;
-        set => SetProperty(ref _frameRows, value);
-    }
-
-    /// <summary>The duration in ticks of every derived frame.</summary>
-    public int FrameDurationTicks
-    {
-        get => _frameDurationTicks;
-        set => SetProperty(ref _frameDurationTicks, value);
     }
 
     /// <summary>The selected tileset, or <see langword="null"/> when none is selected.</summary>
@@ -341,74 +238,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         OnPropertyChanged(nameof(SelectedAsset));
         RaiseCommandStates();
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>Reports a view-level status, such as an unreadable file.</summary>
-    /// <param name="message">The message to show.</param>
-    public void ReportStatus(string message)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(message);
-        Status = message;
-    }
-
-    /// <summary>Imports image bytes as a content-addressed asset candidate.</summary>
-    /// <param name="fileNameHint">The display name hint; it is never used as identity.</param>
-    /// <param name="bytes">The image bytes.</param>
-    /// <returns>The imported candidate, or <see langword="null"/> when the import was rejected.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is <see langword="null"/>.</exception>
-    public ImportedAssetEntry? Import(string fileNameHint, byte[] bytes)
-    {
-        ArgumentNullException.ThrowIfNull(bytes);
-
-        ImportFileName = string.IsNullOrWhiteSpace(fileNameHint) ? "import" : fileNameHint;
-        var frames = GenerateFrames ? DeriveFrames(bytes) : default;
-        var result = AssetImporter.Import(new AssetImportRequest(
-            bytes,
-            ImportKind,
-            PivotX,
-            PivotY,
-            AtlasPage,
-            frames));
-
-        foreach (var issue in result.Issues)
-        {
-            Status = issue;
-        }
-
-        if (!result.Succeeded)
-        {
-            RefreshDiagnostics();
-            return null;
-        }
-
-        var descriptor = result.Descriptor!;
-        _payloads.Register(bytes);
-
-        var existing = _imported.FirstOrDefault(entry => entry.Descriptor.Id == descriptor.Id);
-        if (existing is not null)
-        {
-            Status = FormattableString.Invariant(
-                $"The payload already has asset identity {descriptor.Id.Value:D}; identical bytes never fork identity.");
-            SelectAsset(descriptor.Id);
-            return existing;
-        }
-
-        if (_draft is not null && _draft.Assets.TryGet(descriptor.Id, out var published))
-        {
-            Status = FormattableString.Invariant(
-                $"Asset {published.Id.Value:D} already exists in the draft manifest; the import is not needed.");
-            SelectAsset(published.Id);
-            return null;
-        }
-
-        var entry = new ImportedAssetEntry(descriptor, result.Format, result.Size, ManifestGapStatus);
-        _imported.Add(entry);
-        Status = FormattableString.Invariant(
-            $"Imported {result.Format} {result.Size.Width}×{result.Size.Height} as {descriptor.Id.Value:D}. {ManifestGapStatus}");
-        RefreshAssets();
-        SelectAsset(descriptor.Id);
-        RefreshDiagnostics();
-        return entry;
     }
 
     /// <summary>Selects an asset for the usage view and makes its page the atlas page.</summary>
@@ -601,42 +430,34 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private void RefreshPage()
     {
         var size = ImageSize.Empty;
-        var hash = ContentHash.Empty;
-        if (SelectedAsset is { } asset)
+        var asset = default(AssetId);
+        if (SelectedAsset is { } choice)
         {
-            size = asset.Size;
-            hash = asset.Hash;
+            (size, asset) = (choice.Size, choice.Id);
         }
         else if (TryGetSelectedTileset(out var tileset) &&
                  _draft is not null &&
                  _draft.Assets.TryGet(tileset.Texture, out var descriptor))
         {
-            size = new ImageSize(descriptor.Width, descriptor.Height);
-            hash = descriptor.ContentHash;
+            (size, asset) = (new ImageSize(descriptor.Width, descriptor.Height), descriptor.Id);
         }
 
         PageSize = size;
+        var file = asset.IsEmpty ? null : _images.FileOf(asset);
         if (size.Width <= 0 || size.Height <= 0)
         {
             SetPageBitmap(null);
-            PreviewStatus = "Select an asset or a tileset to preview its page.";
+            PreviewStatus = "Select an image or a tileset to preview it.";
         }
-        else if (hash == ContentHash.Empty)
+        else if (file is not null && File.Exists(file))
         {
-            SetPageBitmap(null);
-            PreviewStatus = "The page has no content hash; preview unavailable.";
-        }
-        else if (LoadPreview(hash))
-        {
+            SetPageBitmap(new Bitmap(file));
             PreviewStatus = FormattableString.Invariant($"Preview {size.Width}×{size.Height}.");
-        }
-        else if (_payloads.Contains(hash))
-        {
-            PreviewStatus = "The payload could not be decoded; preview unavailable.";
         }
         else
         {
-            PreviewStatus = "Payload not downloaded; preview unavailable.";
+            SetPageBitmap(null);
+            PreviewStatus = "The image file is missing.";
         }
 
         RaiseCommandStates();
@@ -681,22 +502,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
                     asset.Id,
                     asset.ContentHash,
                     new ImageSize(asset.Width, asset.Height),
-                    FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")));
+                    Path.GetFileName(_images.FileOf(asset.Id)) ?? FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")));
             }
-        }
-
-        foreach (var imported in _imported)
-        {
-            if (imported.Descriptor.Id.IsEmpty || !seen.Add(imported.Descriptor.Id))
-            {
-                continue;
-            }
-
-            _assets.Add(new AssetChoice(
-                imported.Descriptor.Id,
-                imported.Descriptor.ContentHash,
-                imported.Size,
-                FormattableString.Invariant($"imported {imported.Format} · {imported.Descriptor.Id.Value:D}")));
         }
 
         _selectedAsset = previous is { } id
@@ -752,80 +559,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private bool LoadPreview(ContentHash hash)
-    {
-        if (hash == ContentHash.Empty)
-        {
-            SetPageBitmap(null);
-            return false;
-        }
-
-        if (hash == _pageHash && _pageBitmap is not null)
-        {
-            return true;
-        }
-
-        _pageHash = hash;
-        if (!_payloads.TryOpen(hash, out var content))
-        {
-            SetPageBitmap(null);
-            return false;
-        }
-
-        using (content)
-        {
-            try
-            {
-                SetPageBitmap(new Bitmap(content));
-                return true;
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                // A payload the local renderer cannot decode, or a headless host without a rendering
-                // platform, simply has no preview. The preview is a convenience, never a source of truth.
-                SetPageBitmap(null);
-                return false;
-            }
-        }
-    }
-
-    private ImmutableArray<AnimationFrame> DeriveFrames(byte[] bytes)
-    {
-        if (!ImageHeaderReader.TryRead(bytes, out _, out var size))
-        {
-            return [];
-        }
-
-        if (FrameColumns <= 0 || FrameRows <= 0 || FrameDurationTicks <= 0)
-        {
-            Status = "Animation frames need a positive column count, row count, and duration.";
-            return [];
-        }
-
-        var width = size.Width / FrameColumns;
-        var height = size.Height / FrameRows;
-        if (width <= 0 || height <= 0)
-        {
-            return [];
-        }
-
-        var frames = ImmutableArray.CreateBuilder<AnimationFrame>(FrameColumns * FrameRows);
-        for (var row = 0; row < FrameRows; row++)
-        {
-            for (var column = 0; column < FrameColumns; column++)
-            {
-                frames.Add(new AnimationFrame(
-                    column * width,
-                    row * height,
-                    width,
-                    height,
-                    FrameDurationTicks));
-            }
-        }
-
-        return frames.ToImmutable();
-    }
-
     private void RaiseCommandStates()
     {
         GenerateGridCommand.RaiseCanExecuteChanged();
@@ -839,7 +572,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         PageBitmap = bitmap;
         if (bitmap is null)
         {
-            _pageHash = ContentHash.Empty;
         }
     }
 }

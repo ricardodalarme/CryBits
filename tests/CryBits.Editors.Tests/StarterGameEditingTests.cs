@@ -82,8 +82,6 @@ public sealed class StarterGameEditingTests : IDisposable
         var services = new ServiceCollection();
         services.AddEditors(new EditorShellOptions
         {
-            ServiceAddress = "http://localhost:1",
-            AuditIdentity = "test-editor",
             ValidationDebounce = TimeSpan.Zero,
             RecentProjectsFile = Path.Combine(_game, ".recent"),
         });

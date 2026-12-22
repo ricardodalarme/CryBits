@@ -17,57 +17,21 @@ public sealed class ShellViewModelTests
     [Fact]
     public void Modules_ContainEveryEditorInShellOrder()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out _);
+        var gateway = new FakeContentStore();
+        using var shell = CreateShell(gateway);
 
         Assert.Equal(7, shell.Modules.Count);
         Assert.Equal(
-            ["maps", "definitions", "tilesets", "localization", "rules", "validation", "publish"],
+            ["maps", "definitions", "tilesets", "assets", "localization", "rules", "validation"],
             shell.Modules.Select(static module => module.Id));
-    }
-
-    [Fact]
-    public async Task PublishAssetUploadFailure_ShowsPerAssetStatusAndKeepsTheDraft()
-    {
-        var gateway = new FakeContentServiceGateway
-        {
-            BaseSnapshot = EditorTestData.DefinitionBase(),
-            TreatAssetsAsStored = false,
-        };
-        using var shell = CreateShell(gateway, out _, out var dialogs);
-
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-        shell.ApplyEdit(EditorTestData.LocalizationEdit());
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains("MissingPayload", shell.AssetUploadSummary, StringComparison.Ordinal);
-        Assert.Contains(dialogs.Errors, error => string.Equals(error.Title, "Asset upload failed", StringComparison.Ordinal));
-        Assert.True(shell.IsDirty);
-        Assert.Equal(0, gateway.PublishCalls);
-    }
-
-    [Fact]
-    public async Task OpenAsync_LoadsTheBaseRevisionAndShowsTheAuditIdentity()
-    {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out var factory);
-
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-
-        Assert.True(shell.IsWorkspaceOpen);
-        Assert.Equal(1, factory.Opens);
-        Assert.Equal("test-editor", shell.AuditIdentity);
-        Assert.Contains("c0c0c0c0", shell.BaseRevisionText, StringComparison.OrdinalIgnoreCase);
-        Assert.False(shell.IsDirty);
-        Assert.Equal("Clean", shell.DirtySummary);
     }
 
     [Fact]
     public async Task ApplyUndoRedo_UpdatesDirtyDiffAndCommands()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out _);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        var gateway = new FakeContentStore();
+        using var shell = CreateShell(gateway);
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
@@ -97,8 +61,8 @@ public sealed class ShellViewModelTests
     [Fact]
     public async Task SupersededValidation_DoesNotReachTheDiagnosticsPanel()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var invalidSession = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var invalidSession = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         invalidSession.Apply(
             new CryBits.Content.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 new CryBits.Content.Definitions.ItemDefinition
@@ -115,19 +79,17 @@ public sealed class ShellViewModelTests
         var invalid = await invalidSession.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.NotEmpty(invalid.Diagnostics);
 
-        using var validInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        using var validInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         var valid = await validInner.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.Empty(valid.Diagnostics);
 
         using var session = new SequencedValidationSession(validInner, invalid, valid);
         var options = new EditorShellOptions
         {
-            ServiceAddress = "http://localhost:5180",
-            AuditIdentity = "test-editor",
             ValidationDebounce = TimeSpan.Zero,
         };
-        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options, new EditorAssetPayloadStore());
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        using var shell = new ShellViewModel(new FakeEditorDialogs(), options);
+        await shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
         await session.FirstSlowValidationStarted.Task.WaitAsync(
             TimeSpan.FromSeconds(5),
@@ -142,12 +104,12 @@ public sealed class ShellViewModelTests
     [Fact]
     public async Task StaleValidationResult_IsNotAppliedAfterANewerRequestStarts()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var inner = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var inner = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
         var current = await inner.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.Empty(current.Diagnostics);
 
-        var staleInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway, "test-editor");
+        var staleInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         staleInner.Apply(
             new CryBits.Content.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 new CryBits.Content.Definitions.ItemDefinition
@@ -168,11 +130,9 @@ public sealed class ShellViewModelTests
         using var session = new GatedValidationSession(inner, stale, current);
         var options = new EditorShellOptions
         {
-            ServiceAddress = "http://localhost:5180",
-            AuditIdentity = "test-editor",
             ValidationDebounce = TimeSpan.Zero,
         };
-        using var shell = new ShellViewModel(new FixedEditorSessionFactory(session), new FakeEditorDialogs(), options, new EditorAssetPayloadStore());
+        using var shell = new ShellViewModel(new FakeEditorDialogs(), options);
 
         // The shell captures the context when a pass starts; queueing the continuations exposes the
         // window between "this pass finished" and "its result is applied".
@@ -181,7 +141,7 @@ public sealed class ShellViewModelTests
         try
         {
             SynchronizationContext.SetSynchronizationContext(context);
-            var open = shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+            var open = shell.ShowAsync(session, "test", TestContext.Current.CancellationToken);
             SynchronizationContext.SetSynchronizationContext(previous);
             context.RunUntil(() => open.IsCompleted, TimeSpan.FromSeconds(10));
             await open;
@@ -220,9 +180,9 @@ public sealed class ShellViewModelTests
     [Fact]
     public async Task ApplyThenManualValidate_Completes()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out _);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        var gateway = new FakeContentStore();
+        using var shell = CreateShell(gateway);
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
         await shell.ValidateAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -231,9 +191,9 @@ public sealed class ShellViewModelTests
     [Fact]
     public async Task NavigateDiagnostic_SelectsTheOwningModuleAndDocument()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out _);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        var gateway = new FakeContentStore();
+        using var shell = CreateShell(gateway);
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
         var path = DocumentPath.Localization("en", EditorTestData.Key);
         shell.SelectedDiagnostic = new DiagnosticItemViewModel(
             new CryBits.Core.Diagnostics.Diagnostic(
@@ -252,9 +212,9 @@ public sealed class ShellViewModelTests
     [Fact]
     public async Task NavigateDiagnostic_RevealsTheDefinitionAndTheTileset()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = EditorTestData.DefinitionBase() };
-        using var shell = CreateShell(gateway, out _);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.DefinitionBase() };
+        using var shell = CreateShell(gateway);
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         var definitionPath = DocumentPath.Definition(EditorTestData.NpcId);
         shell.SelectedDiagnostic = new DiagnosticItemViewModel(
@@ -289,144 +249,11 @@ public sealed class ShellViewModelTests
     }
 
     [Fact]
-    public async Task ImportedPayloadReachesTheServiceThroughTheSharedStoreOnPublish()
-    {
-        var snapshot = EditorTestData.DefinitionBase();
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = snapshot };
-        var payloads = new EditorAssetPayloadStore();
-        var options = EditorTestData.Options();
-        using var shell = new ShellViewModel(
-            new EditorWorkspaceSessionFactory(gateway, options, payloads),
-            new FakeEditorDialogs(),
-            options,
-            payloads);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-
-        var tilesets = Assert.IsType<TilesetEditorViewModel>(
-            shell.Modules.Single(static module => module.Id == "tilesets"));
-        ImportedAssetEntry entry = tilesets.Import("page.png", AssetImportTests.Png(32, 32))!;
-        var importedHash = entry.Descriptor.ContentHash;
-        gateway.MissingAssets.Add(importedHash);
-
-        shell.ApplyEdit(EditorTestData.LocalizationEdit());
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains(gateway.UploadedAssets, uploaded => uploaded.Hash == importedHash);
-        Assert.Contains("1 uploaded", shell.AssetUploadSummary, StringComparison.Ordinal);
-        Assert.DoesNotContain(importedHash, gateway.LastAssetHashes);
-    }
-
-    [Fact]
-    public async Task PublishConflict_ShowsABlockingDialogAndKeepsLiveUntouched()
-    {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out var _, out var dialogs);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-        shell.ApplyEdit(EditorTestData.LocalizationEdit());
-        gateway.ConflictOnPublish = true;
-
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains(dialogs.Errors, entry => entry.Title == "Stale workspace");
-        Assert.Equal(EditorTestData.BaseRevision, gateway.LiveRevision);
-    }
-
-    [Fact]
-    public async Task ServiceValidationBlocked_RefreshesDiagnosticsAndStoresNoRevision()
-    {
-        var gateway = new FakeContentServiceGateway
-        {
-            FailPublishValidation = true,
-            ServiceDiagnostics =
-            [
-                new CryBits.Core.Diagnostics.Diagnostic(
-                    "content.test.blocked",
-                    CryBits.Core.Diagnostics.DiagnosticSeverity.Error,
-                    "The service rejected the draft.",
-                    "map/test"),
-            ],
-        };
-        using var shell = CreateShell(gateway, out var _, out var _);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-        shell.ApplyEdit(EditorTestData.LocalizationEdit());
-
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(1, shell.ErrorCount);
-        Assert.Single(shell.Diagnostics);
-        Assert.Contains("Publish blocked", shell.StatusMessage, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(gateway.Published);
-    }
-
-    [Fact]
-    public async Task PublishFailure_ShowsABlockingDialogAndKeepsLiveUntouched()
-    {
-        var gateway = new FakeContentServiceGateway { FailPublish = true };
-        using var shell = CreateShell(gateway, out var _, out var dialogs);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-        shell.ApplyEdit(EditorTestData.LocalizationEdit());
-
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains(dialogs.Errors, entry => entry.Title == "Publish failed");
-        Assert.Equal(EditorTestData.BaseRevision, gateway.LiveRevision);
-    }
-
-    [Fact]
-    public async Task PublishThenPromoteAndRollback_GoesThroughTheService()
-    {
-        var gateway = new FakeContentServiceGateway();
-        using var shell = CreateShell(gateway, out var _, out var dialogs);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-        shell.ApplyEdit(EditorTestData.LocalizationEdit());
-
-        await shell.PublishAsync(TestContext.Current.CancellationToken);
-
-        Assert.NotEqual("—", shell.LastPublishedRevision);
-        Assert.NotEqual("—", shell.ValidationReportIdentity);
-        Assert.Equal(EditorTestData.BaseRevision, gateway.LiveRevision);
-        Assert.NotEmpty(shell.Revisions);
-        Assert.False(shell.IsDirty);
-        Assert.Equal(gateway.Published[0].Revision.Value.ToString("D"), shell.BaseRevisionText);
-        Assert.Equal(gateway.Published[0].Revision.Value.ToString("D"), shell.DraftRevisionText);
-
-        shell.SelectedRevision = shell.Revisions[0];
-        await shell.PromoteAsync(TestContext.Current.CancellationToken);
-
-        Assert.NotEmpty(dialogs.Confirmations);
-        Assert.Equal(shell.Revisions[0].Revision, gateway.LiveRevision);
-
-        shell.SelectedRevision = new EditorRevisionRecord(
-            EditorTestData.BaseRevision,
-            ContentRevision.Empty,
-            "Live",
-            "report-live",
-            "test-editor",
-            "2026-01-01T00:00:00Z",
-            true);
-        await shell.RollbackAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(EditorTestData.BaseRevision, gateway.LiveRevision);
-    }
-
-    [Fact]
-    public async Task OpenFailure_ShowsABlockingDialog()
-    {
-        var gateway = new FakeContentServiceGateway { FailOpen = true };
-        using var shell = CreateShell(gateway, out var _, out var dialogs);
-
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
-
-        Assert.False(shell.IsWorkspaceOpen);
-        Assert.Contains(dialogs.Errors, entry => entry.Title == "Cannot open workspace");
-    }
-
-    [Fact]
     public async Task Dispose_ReleasesTheOpenSession()
     {
-        var gateway = new FakeContentServiceGateway();
-        var shell = CreateShell(gateway, out _);
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        var gateway = new FakeContentStore();
+        var shell = CreateShell(gateway);
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         shell.Dispose();
 
@@ -447,21 +274,11 @@ public sealed class ShellViewModelTests
         }
     }
 
-    private static ShellViewModel CreateShell(
-        FakeContentServiceGateway gateway,
-        out FakeEditorSessionFactory factory)
-    {
-        return CreateShell(gateway, out factory, out _);
-    }
+    private static ShellViewModel CreateShell(FakeContentStore gateway) => CreateShell(gateway, out _);
 
-    private static ShellViewModel CreateShell(
-        FakeContentServiceGateway gateway,
-        out FakeEditorSessionFactory factory,
-        out FakeEditorDialogs dialogs)
+    private static ShellViewModel CreateShell(FakeContentStore gateway, out FakeEditorDialogs dialogs)
     {
-        var payloads = new EditorAssetPayloadStore();
-        factory = new FakeEditorSessionFactory(gateway, payloads);
         dialogs = new FakeEditorDialogs();
-        return new ShellViewModel(factory, dialogs, EditorTestData.Options(), payloads);
+        return new ShellViewModel(dialogs, EditorTestData.Options());
     }
 }

@@ -134,6 +134,10 @@ public sealed class ContentSnapshot
     public ContentSnapshot WithDefinitions(DefinitionSet definitions) =>
         new(Revision, SchemaVersion, definitions, Maps, Assets, Rules, Localization);
 
+    /// <summary>Returns the same content with other assets.</summary>
+    public ContentSnapshot WithAssets(AssetCatalog assets) =>
+        new(Revision, SchemaVersion, Definitions, Maps, assets, Rules, Localization);
+
     private static bool HasContent(
         DefinitionSet definitions,
         MapCatalog maps,

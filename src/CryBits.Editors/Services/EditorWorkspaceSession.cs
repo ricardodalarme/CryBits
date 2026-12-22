@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Workspace;
 using CryBits.Content.Workspace.Diffs;
@@ -5,56 +6,24 @@ using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Content.Workspace.Validation;
 using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Editors.Services;
 
-/// <summary>
-/// The content workspace session shared by the editor modules.
-/// </summary>
+/// <summary>The draft session shared by the editor modules.</summary>
 /// <remarks>
-/// <para>
-/// The session keeps the effective edit sequence itself because <see cref="ContentWorkspace"/> does not
-/// expose its undo stack. <b>Every</b> applied edit stays in the log: a coalesced stroke is a group of
-/// log entries, never a replacement. Undo drops the whole last group and rebuilds the draft from the
-/// base plus the remaining entries; redo re-applies the whole group. The publish log is therefore always
-/// the complete replay of the draft and agrees with <see cref="Diff"/>.
-/// </para>
-/// <para>
-/// The session caches the current <see cref="WorkspaceDiff"/> after each mutation. A staged edit is
-/// ignored only when the edited document's fingerprint is unchanged, so a no-op never desynchronizes the
-/// publish log from the visible draft, and a single diff pass per mutation replaces the two full passes
-/// that an edit used to build.
-/// </para>
-/// <para>
-/// Validation never runs against the live session workspace and never holds the mutation gate. It
-/// rebuilds a throwaway workspace from the base snapshot plus the captured command prefix on a worker
-/// thread, so the UI can keep editing while a pass is running. Public state properties are cached
-/// under mutation and never acquire the gate.
-/// </para>
-/// <para>
-/// One publish at a time: a second concurrent <see cref="PublishAsync"/> is refused with
-/// <see cref="EditorPublishOutcome.Busy"/> instead of sending a base revision that the first attempt is
-/// about to replace.
-/// </para>
-/// <para>
-/// Publishing uploads referenced and editor-held asset payloads the content service does not already
-/// store, streaming and hash-verifying each one, before it asks the service to store the draft. A
-/// failed upload returns <see cref="EditorPublishOutcome.AssetUploadFailed"/> with a per-asset outcome
-/// list and never reaches the service, so the live revision is untouched.
-/// </para>
+/// The session keeps its own log of applied edits. Undo drops the last group and replays the rest over the
+/// base. Validation and saving rebuild a throwaway workspace from that log on a worker thread, so the
+/// interface can keep editing while they run.
 /// </remarks>
 public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly List<LogEntry> _commands = [];
     private readonly List<LogEntry> _undone = [];
-    private readonly IContentServiceGateway _gateway;
-    private readonly AssetUploadService _assetUploads;
-    private readonly IAssetPayloadStore _assetPayloads;
+    private readonly IContentStore _store;
     private ContentSnapshot _baseSnapshot;
     private ContentRevision _draftRevision;
     private ContentWorkspace _workspace;
@@ -68,37 +37,24 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     private int _mutationVersion;
     private int _nextGroupId;
     private int _openGroupId;
-    private int _publishInFlight;
+    private int _saveInFlight;
     private bool _disposed;
 
-    /// <summary>Creates a session over an opened base snapshot.</summary>
-    /// <param name="baseSnapshot">The immutable base snapshot.</param>
-    /// <param name="gateway">The content service gateway.</param>
-    /// <param name="auditIdentity">The audit identity attributed to the session.</param>
-    /// <param name="assetPayloads">
-    /// The editor-owned payload store used to upload imported assets before publishing, or
-    /// <see langword="null"/> for a session that holds no payloads.
-    /// </param>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public EditorWorkspaceSession(
-        ContentSnapshot baseSnapshot,
-        IContentServiceGateway gateway,
-        string auditIdentity,
-        IAssetPayloadStore? assetPayloads = null)
+    /// <summary>Creates a session over opened content.</summary>
+    public EditorWorkspaceSession(ContentSnapshot baseSnapshot, IContentStore store)
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
-        ArgumentNullException.ThrowIfNull(gateway);
-        ArgumentException.ThrowIfNullOrWhiteSpace(auditIdentity);
+        ArgumentNullException.ThrowIfNull(store);
 
         _baseSnapshot = baseSnapshot;
-        _gateway = gateway;
-        _assetPayloads = assetPayloads ?? EmptyAssetPayloadStore.Instance;
-        _assetUploads = new AssetUploadService(gateway, _assetPayloads);
-        AuditIdentity = auditIdentity;
+        _store = store;
         _draftRevision = baseSnapshot.Revision.IsEmpty ? ContentRevision.New() : baseSnapshot.Revision;
         _workspace = OpenWorkspace(_baseSnapshot, _draftRevision);
         UpdateCachedState();
     }
+
+    /// <summary>The applied edits, oldest first.</summary>
+    public IReadOnlyList<WorkspaceEdit> Edits => CaptureInput().Commands;
 
     /// <inheritdoc />
     public ContentRevision BaseRevision => _baseSnapshot.Revision;
@@ -117,9 +73,6 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
     /// <inheritdoc />
     public IReadOnlyList<DocumentPath> DirtyDocuments => _dirtyDocuments;
-
-    /// <inheritdoc />
-    public string AuditIdentity { get; }
 
     /// <inheritdoc />
     public event EventHandler? StateChanged;
@@ -347,91 +300,45 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     }
 
     /// <inheritdoc />
-    public async Task<EditorPublishResult> PublishAsync(CancellationToken ct = default)
+    public async Task<EditorSaveResult> SaveAsync(CancellationToken ct = default)
     {
         ThrowIfDisposed();
-        if (Interlocked.CompareExchange(ref _publishInFlight, 1, 0) != 0)
+        if (Interlocked.CompareExchange(ref _saveInFlight, 1, 0) != 0)
         {
-            return new EditorPublishResult(
-                EditorPublishOutcome.Busy,
-                null,
-                [],
-                "A publish is already in progress; this attempt was refused.");
+            return new EditorSaveResult(EditorSaveOutcome.Busy, [], "A save is already in progress.");
         }
 
         try
         {
-            return await PublishCoreAsync(ct).ConfigureAwait(false);
+            return await SaveCoreAsync(ct).ConfigureAwait(false);
         }
         finally
         {
-            Volatile.Write(ref _publishInFlight, 0);
+            Volatile.Write(ref _saveInFlight, 0);
         }
     }
 
     /// <inheritdoc />
-    public async Task<EditorRevisionActionResult> PromoteAsync(
-        ContentRevision revision,
-        CancellationToken ct = default)
+    public void ReplaceAssets(AssetCatalog assets)
     {
+        ArgumentNullException.ThrowIfNull(assets);
         ThrowIfDisposed();
 
+        _gate.Wait();
         try
         {
-            var record = await _gateway.PromoteAsync(revision, ct).ConfigureAwait(false);
-            return new EditorRevisionActionResult(
-                true,
-                record,
-                FormattableString.Invariant($"Revision {record.Revision.Value:D} is live."));
+            _baseSnapshot = _baseSnapshot.WithAssets(assets);
+            _workspace = Rebuild();
+            _diff = _workspace.Diff();
+            _mutationVersion++;
+            UpdateCachedState();
         }
-        catch (EditorContentServiceException exception)
+        finally
         {
-            return new EditorRevisionActionResult(
-                false,
-                null,
-                FormattableString.Invariant($"Promotion failed ({exception.ErrorCode}): {exception.Message}"));
+            _gate.Release();
         }
-        catch (EditorContentConflictException exception)
-        {
-            return new EditorRevisionActionResult(false, null, exception.Message);
-        }
-    }
 
-    /// <inheritdoc />
-    public async Task<EditorRevisionActionResult> RollbackAsync(
-        ContentRevision revision,
-        CancellationToken ct = default)
-    {
-        ThrowIfDisposed();
-
-        try
-        {
-            var record = await _gateway.RollbackAsync(revision, ct).ConfigureAwait(false);
-            return new EditorRevisionActionResult(
-                true,
-                record,
-                FormattableString.Invariant($"Rolled back to revision {record.Revision.Value:D}."));
-        }
-        catch (EditorContentServiceException exception)
-        {
-            return new EditorRevisionActionResult(
-                false,
-                null,
-                FormattableString.Invariant($"Rollback failed ({exception.ErrorCode}): {exception.Message}"));
-        }
-        catch (EditorContentConflictException exception)
-        {
-            return new EditorRevisionActionResult(false, null, exception.Message);
-        }
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<EditorRevisionRecord>> ListRevisionsAsync(
-        int limit,
-        CancellationToken ct = default)
-    {
-        ThrowIfDisposed();
-        return _gateway.ListRevisionsAsync(limit, ct);
+        StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
@@ -444,127 +351,46 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         _disposed = true;
     }
 
-    private async Task<EditorPublishResult> PublishCoreAsync(CancellationToken ct)
+    private async Task<EditorSaveResult> SaveCoreAsync(CancellationToken ct)
     {
         // Every await resumes on the caller: StateChanged below reaches buttons and views.
         var input = CaptureInput();
         if (!input.HasChanges)
         {
-            return new EditorPublishResult(
-                EditorPublishOutcome.NothingToPublish,
-                null,
-                [],
-                "The workspace has no changes to publish.");
+            return new EditorSaveResult(EditorSaveOutcome.NothingToSave, [], "There is nothing to save.");
         }
 
         var validation = await Task.Run(() => Validate(input, ct), ct).ConfigureAwait(true);
         if (validation.HasErrors)
         {
-            return new EditorPublishResult(
-                EditorPublishOutcome.ValidationBlocked,
-                null,
+            return new EditorSaveResult(
+                EditorSaveOutcome.ValidationBlocked,
                 validation.Diagnostics,
-                FormattableString.Invariant(
-                    $"Publish blocked: {validation.ErrorCount} validation error(s)."));
+                FormattableString.Invariant($"Not saved: {validation.ErrorCount} validation error(s)."));
         }
 
-        ContentSnapshot draftSnapshot;
+        var revision = ContentRevision.New();
+        ContentSnapshot draft;
         try
         {
-            draftSnapshot = await Task.Run(
-                    () => BuildWorkspace(input).BuildDraftSnapshot(),
-                    ct)
-                .ConfigureAwait(true);
+            draft = await Task.Run(() => BuildWorkspace(input).BuildDraftSnapshot(), ct).ConfigureAwait(true);
+            await _store.SaveAsync(draft, ct).ConfigureAwait(true);
         }
-        catch (InvalidOperationException exception)
+        catch (ContentConflictException exception)
         {
-            return new EditorPublishResult(
-                EditorPublishOutcome.Failed,
-                null,
-                [],
-                exception.Message);
+            return new EditorSaveResult(EditorSaveOutcome.Conflict, [], exception.Message);
+        }
+        catch (Exception exception) when (exception is ContentStoreException or InvalidOperationException)
+        {
+            return new EditorSaveResult(EditorSaveOutcome.Failed, [], exception.Message);
         }
 
-        // Only the draft's own assets are revision assets. Editor-held payloads that no document declares
-        // yet still have to reach the service, but they must not be reported as part of the revision.
-        var referencedHashes = draftSnapshot.Assets.Items
-            .Select(static asset => asset.ContentHash)
-            .Where(static hash => hash != ContentHash.Empty)
-            .Distinct()
-            .ToArray();
-        var uploadHashes = referencedHashes
-            .Concat(_assetPayloads.Hashes)
-            .Distinct()
-            .ToArray();
-
-        var uploads = await _assetUploads.UploadMissingAsync(uploadHashes, ct).ConfigureAwait(true);
-        if (!uploads.Succeeded)
+        if (RebaseIfCurrent(input, draft, revision))
         {
-            return new EditorPublishResult(
-                EditorPublishOutcome.AssetUploadFailed,
-                null,
-                [],
-                FormattableString.Invariant(
-                    $"Publish blocked: {uploads.Failures.Length} asset payload(s) could not be stored. The live revision was not touched."))
-            {
-                AssetUploads = uploads.Assets,
-            };
-        }
-
-        EditorPublishReceipt receipt;
-        try
-        {
-            receipt = await _gateway
-                .PublishDraftAsync(input.BaseRevision, ContentRevision.Empty, input.Commands, referencedHashes, ct)
-                .ConfigureAwait(true);
-        }
-        catch (EditorContentConflictException exception)
-        {
-            return new EditorPublishResult(
-                EditorPublishOutcome.Conflict,
-                null,
-                [],
-                exception.Message);
-        }
-        catch (EditorContentValidationException exception)
-        {
-            return new EditorPublishResult(
-                EditorPublishOutcome.ValidationBlocked,
-                null,
-                exception.Diagnostics,
-                FormattableString.Invariant($"Publish blocked: {exception.Message}"));
-        }
-        catch (EditorContentServiceException exception)
-        {
-            return new EditorPublishResult(
-                EditorPublishOutcome.Failed,
-                null,
-                [],
-                FormattableString.Invariant($"Publish failed ({exception.ErrorCode}): {exception.Message}"));
-        }
-
-        var rebased = RebaseIfCurrent(input, draftSnapshot, receipt.Revision.Revision);
-        if (rebased)
-        {
-            // A successful publish replaces the base revision and clears the command log. Editors that
-            // render the draft (the map canvas in particular) must rebuild against the new revision
-            // even though no edit was staged.
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        var diagnostics = validation.Diagnostics.AddRange(receipt.Diagnostics);
-        var message = rebased
-            ? FormattableString.Invariant($"Published validated revision {receipt.Revision.Revision.Value:D}. The workspace was reopened at the published base.")
-            : FormattableString.Invariant($"Published validated revision {receipt.Revision.Revision.Value:D}. The draft changed during publication and was left open.");
-
-        return new EditorPublishResult(
-            EditorPublishOutcome.Published,
-            receipt.Revision,
-            diagnostics,
-            message)
-        {
-            AssetUploads = uploads.Assets,
-        };
+        return new EditorSaveResult(EditorSaveOutcome.Saved, validation.Diagnostics, "Saved.");
     }
 
     private static ContentWorkspace OpenWorkspace(ContentSnapshot baseSnapshot, ContentRevision draftRevision)
@@ -574,7 +400,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         return workspace;
     }
 
-    private static ContentWorkspace BuildWorkspace(PublishInput input)
+    private static ContentWorkspace BuildWorkspace(SaveInput input)
     {
         var workspace = OpenWorkspace(input.BaseSnapshot, input.DraftRevision);
         foreach (var command in input.Commands)
@@ -585,7 +411,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         return workspace;
     }
 
-    private static WorkspaceValidationResult Validate(PublishInput input, CancellationToken ct)
+    private static WorkspaceValidationResult Validate(SaveInput input, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return BuildWorkspace(input).Validate(input.DraftRevision, ct);
@@ -623,7 +449,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         return workspace;
     }
 
-    private bool RebaseIfCurrent(PublishInput input, ContentSnapshot draftSnapshot, ContentRevision publishedRevision)
+    private bool RebaseIfCurrent(SaveInput input, ContentSnapshot draftSnapshot, ContentRevision publishedRevision)
     {
         _gate.Wait();
         try
@@ -650,12 +476,12 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         }
     }
 
-    private PublishInput CaptureInput()
+    private SaveInput CaptureInput()
     {
         _gate.Wait();
         try
         {
-            return new PublishInput(
+            return new SaveInput(
                 _baseSnapshot,
                 _draftRevision,
                 ImmutableArray.CreateRange(_commands.Select(static entry => entry.Edit)),
@@ -719,7 +545,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
-    private readonly record struct PublishInput(
+    private readonly record struct SaveInput(
         ContentSnapshot BaseSnapshot,
         ContentRevision DraftRevision,
         ImmutableArray<WorkspaceEdit> Commands,
@@ -729,6 +555,6 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         internal ContentRevision BaseRevision => BaseSnapshot.Revision;
     }
 
-    /// <summary>One command in the publish log with the undo/redo group it belongs to.</summary>
+    /// <summary>One command in the edit log with the undo/redo group it belongs to.</summary>
     private readonly record struct LogEntry(WorkspaceEdit Edit, int GroupId);
 }

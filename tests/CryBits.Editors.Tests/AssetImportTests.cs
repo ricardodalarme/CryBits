@@ -19,89 +19,6 @@ namespace CryBits.Editors.Tests;
 public sealed class AssetImportTests
 {
     [Fact]
-    public void IdentityFor_IsStableForIdenticalBytesAndDistinctForDifferentBytes()
-    {
-        byte[] first = Png(32, 32);
-        byte[] second = Png(32, 32);
-        byte[] different = Png(64, 16);
-
-        AssetId firstId = AssetImporter.IdentityFor(first);
-        AssetId secondId = AssetImporter.IdentityFor(second);
-        AssetId differentId = AssetImporter.IdentityFor(different);
-
-        Assert.False(firstId.IsEmpty);
-        Assert.Equal(firstId, secondId);
-        Assert.NotEqual(firstId, differentId);
-        Assert.Equal(ContentHash.From(first), ContentHash.From(second));
-    }
-
-    [Fact]
-    public void Import_ReadsPngDimensionsAndKeepsTheBytesAsTheIdentity()
-    {
-        byte[] bytes = Png(48, 24);
-
-        AssetImportResult result = AssetImporter.Import(new AssetImportRequest(bytes, AssetKind.Texture, 4, 6));
-
-        Assert.True(result.Succeeded);
-        Assert.Equal(ImageFileFormat.Png, result.Format);
-        Assert.Equal(new ImageSize(48, 24), result.Size);
-        Assert.Equal(ContentHash.From(bytes), result.Hash);
-        Assert.Equal(AssetImporter.IdentityFor(bytes), result.Descriptor!.Id);
-        Assert.Equal(48, result.Descriptor.Width);
-        Assert.Equal(24, result.Descriptor.Height);
-        Assert.Equal(4, result.Descriptor.PivotX);
-        Assert.Equal(6, result.Descriptor.PivotY);
-        Assert.Empty(result.Issues);
-    }
-
-    [Fact]
-    public void Import_ReadsJpegDimensions()
-    {
-        byte[] bytes = Jpeg(32, 16);
-
-        AssetImportResult result = AssetImporter.Import(new AssetImportRequest(bytes, AssetKind.SpriteSheet));
-
-        Assert.True(result.Succeeded);
-        Assert.Equal(ImageFileFormat.Jpeg, result.Format);
-        Assert.Equal(new ImageSize(32, 16), result.Size);
-    }
-
-    [Fact]
-    public void Import_RejectsAnUnsupportedPayload()
-    {
-        byte[] bytes = "this is not an image"u8.ToArray();
-
-        AssetImportResult result = AssetImporter.Import(new AssetImportRequest(bytes));
-
-        Assert.False(result.Succeeded);
-        Assert.Null(result.Descriptor);
-        Assert.Single(result.Issues);
-        Assert.Contains("PNG or JPEG", result.Issues[0], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Import_RejectsAPivotOutsideThePage()
-    {
-        AssetImportResult result = AssetImporter.Import(
-            new AssetImportRequest(Png(32, 32), PivotX: 40));
-
-        Assert.False(result.Succeeded);
-        Assert.Contains(result.Issues, issue => issue.Contains("pivot", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public void Import_RejectsAFrameOutsideTheSheet()
-    {
-        AssetImportResult result = AssetImporter.Import(new AssetImportRequest(
-            Png(32, 32),
-            AssetKind.Animation,
-            Frames: [new AnimationFrame(24, 0, 16, 16, 4)]));
-
-        Assert.False(result.Succeeded);
-        Assert.Contains(result.Issues, issue => issue.Contains("does not fit", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void TileGridBuilder_BuildsARowMajorGrid()
     {
         var tiles = TileGridBuilder.Build(new ImageSize(256, 64), 32, 32);
@@ -187,32 +104,6 @@ public sealed class AssetImportTests
         Diagnostic warning = Assert.Single(diagnostics);
         Assert.Equal(TilesetAtlasValidator.TextureMissingFromPalette, warning.Code);
         Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
-    }
-
-    [Fact]
-    public void Import_RejectsATruncatedPngPayload()
-    {
-        byte[] complete = Png(32, 32);
-
-        AssetImportResult result = AssetImporter.Import(
-            new AssetImportRequest(complete[..40]));
-
-        Assert.False(result.Succeeded);
-        Assert.Null(result.Descriptor);
-        Assert.NotEmpty(result.Issues);
-    }
-
-    [Fact]
-    public void Import_RejectsATruncatedJpegPayload()
-    {
-        byte[] complete = Jpeg(32, 16);
-
-        AssetImportResult result = AssetImporter.Import(
-            new AssetImportRequest(complete[..^2]));
-
-        Assert.False(result.Succeeded);
-        Assert.Null(result.Descriptor);
-        Assert.NotEmpty(result.Issues);
     }
 
     internal static byte[] Png(int width, int height)

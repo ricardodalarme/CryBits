@@ -46,8 +46,8 @@ public sealed class MapToolTests
     [Fact]
     public void Erase_ClearsTheCellThroughTheEmptyPaletteSlot()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.EraseBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.EraseBase(), gateway);
         using var module = Module(session);
         var tile = new TilePosition(2, 2);
 
@@ -130,10 +130,11 @@ public sealed class MapToolTests
         module.Paint(new TilePosition(1, 0), continueStroke: true);
         module.Paint(new TilePosition(2, 0), continueStroke: true);
 
-        EditorPublishResult result = await session.PublishAsync(TestContext.Current.CancellationToken);
+        var edits = session.Edits;
+        EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
-        SetTileEdit[] tiles = gateway.LastEdits.OfType<SetTileEdit>().ToArray();
+        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        SetTileEdit[] tiles = edits.OfType<SetTileEdit>().ToArray();
         Assert.Equal(3, tiles.Length);
         Assert.Equal([0, 1, 2], tiles.Select(static edit => edit.LocalIndex).Order().ToArray());
     }
@@ -290,8 +291,8 @@ public sealed class MapToolTests
     [Fact]
     public void SpawnAndWarpTools_StageTheInspectorValues()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -326,8 +327,8 @@ public sealed class MapToolTests
     [Fact]
     public void WarpTool_DefaultsToAnotherMapInsteadOfItsOwnOrigin()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         module.ActiveTool = MapToolKind.Warp;
@@ -429,15 +430,12 @@ public sealed class MapToolTests
     [Fact]
     public async Task Shell_MergesMapEditorDiagnosticsIntoTheDiagnosticsPanel()
     {
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = MapTestData.ValidationBase() };
-        var payloads = new EditorAssetPayloadStore();
+        var gateway = new FakeContentStore { BaseSnapshot = MapTestData.ValidationBase() };
         using var shell = new ShellViewModel(
-            new FakeEditorSessionFactory(gateway, payloads),
             new FakeEditorDialogs(),
-            EditorTestData.Options(),
-            payloads);
+            EditorTestData.Options());
 
-        await shell.OpenAsync(EditorTestData.BaseRevision, TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         Assert.Contains(
             shell.Diagnostics,
@@ -519,8 +517,8 @@ public sealed class MapToolTests
     [Fact]
     public void Diagnostics_ScanEveryDraftMapNotOnlyTheSelectedOne()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -547,11 +545,11 @@ public sealed class MapToolTests
         module.FrameInvalidated += (_, _) => invalidations++;
         ContentRevision before = module.Revision;
 
-        EditorPublishResult result = await session.PublishAsync(TestContext.Current.CancellationToken);
+        EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorPublishOutcome.Published, result.Outcome);
+        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
         Assert.NotEqual(before, module.Revision);
-        Assert.Equal(result.Revision!.Revision, module.Revision);
+        Assert.Equal(session.DraftRevision, module.Revision);
         Assert.Equal(1, invalidations);
         Assert.Equal(0, module.CachedChunkCount);
     }
@@ -559,8 +557,8 @@ public sealed class MapToolTests
     [Fact]
     public void DefinitionChangeAndMapSwitch_InvalidateTheCanvasCache()
     {
-        var gateway = new FakeContentServiceGateway();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway, "test-editor");
+        var gateway = new FakeContentStore();
+        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -605,11 +603,10 @@ public sealed class MapToolTests
     [Fact]
     public void Erase_UsesAnEmptyPaletteSlotAtAnyIndex()
     {
-        var gateway = new FakeContentServiceGateway();
+        var gateway = new FakeContentStore();
         using var session = new EditorWorkspaceSession(
             MapTestData.EraseBaseWithEmptyAtOne(),
-            gateway,
-            "test-editor");
+            gateway);
         using var module = Module(session);
         module.SelectedPaletteIndex = 2;
         var tile = new TilePosition(2, 2);
@@ -773,10 +770,10 @@ public sealed class MapToolTests
             diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute);
     }
 
-    private static EditorWorkspaceSession Session(out FakeContentServiceGateway gateway)
+    private static EditorWorkspaceSession Session(out FakeContentStore gateway)
     {
-        gateway = new FakeContentServiceGateway();
-        return new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway, "test-editor");
+        gateway = new FakeContentStore();
+        return new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway);
     }
 
     private static MapEditorViewModel Module(EditorWorkspaceSession session)

@@ -6,6 +6,7 @@ using CryBits.Content.Workspace.Documents;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editors.Modules.Tilesets;
+using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using Xunit;
 
@@ -18,82 +19,10 @@ namespace CryBits.Editors.Tests;
 public sealed class TilesetEditorTests
 {
     [Fact]
-    public void Import_RegistersThePayloadAndReportsTheManifestGap()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        byte[] bytes = AssetImportTests.Png(64, 32);
-
-        ImportedAssetEntry? entry = module.Import("tiles.png", bytes);
-
-        Assert.NotNull(entry);
-        Assert.Equal(new ImageSize(64, 32), entry!.Size);
-        Assert.Equal(ImageFileFormat.Png, entry.Format);
-        Assert.True(store.Contains(entry.Descriptor.ContentHash));
-        Assert.Equal(AssetImporter.IdentityFor(bytes), entry.Descriptor.Id);
-        Assert.Contains("W2-G", entry.Status, StringComparison.Ordinal);
-        Assert.Contains(module.Assets, asset => asset.Id == entry.Descriptor.Id);
-        Assert.Contains("W2-G", module.ManifestGapNote, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Import_IdenticalBytesProduceOneCandidate()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        byte[] bytes = AssetImportTests.Png(32, 32);
-
-        ImportedAssetEntry? first = module.Import("first.png", bytes);
-        ImportedAssetEntry? second = module.Import("second.png", bytes);
-
-        Assert.NotNull(first);
-        Assert.Equal(first, second);
-        Assert.Single(module.ImportedAssets);
-        Assert.Equal(AssetImporter.IdentityFor(bytes), first!.Descriptor.Id);
-    }
-
-    [Fact]
-    public void Import_RejectsAPivotOutsideTheImportedPage()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        module.PivotX = 999;
-
-        ImportedAssetEntry? entry = module.Import("bad.png", AssetImportTests.Png(32, 32));
-
-        Assert.Null(entry);
-        Assert.Empty(module.ImportedAssets);
-        Assert.Contains("pivot", module.Status, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void Import_DerivesAnimationFramesFromTheAuthoredGrid()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        module.ImportKind = AssetKind.Animation;
-        module.GenerateFrames = true;
-        module.FrameColumns = 2;
-        module.FrameRows = 2;
-        module.FrameDurationTicks = 4;
-
-        ImportedAssetEntry? entry = module.Import("walk.png", AssetImportTests.Png(64, 64));
-
-        Assert.NotNull(entry);
-        Assert.Equal(4, entry!.Descriptor.Frames.Length);
-        Assert.Equal(new AnimationFrame(0, 0, 32, 32, 4), entry.Descriptor.Frames[0]);
-        Assert.Equal(new AnimationFrame(32, 32, 32, 32, 4), entry.Descriptor.Frames[3]);
-    }
-
-    [Fact]
     public void GenerateGrid_ThenApplyGrid_StagesATypedTilesetUpdate()
     {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
+        using var session = CreateSession(out _);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(
             entry => entry.Id == EditorTestData.TilesetId.Value);
@@ -117,29 +46,6 @@ public sealed class TilesetEditorTests
         Assert.Equal(64, tileset.Tiles.Length);
         Assert.Equal(32, tileset.TileWidth);
         Assert.Empty(module.EditorDiagnostics);
-    }
-
-    [Fact]
-    public void SelectingAnImportedAsset_MovesThePreviewPageToThatAsset()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        module.SelectedTileset = module.Tilesets.Single(
-            entry => entry.Id == EditorTestData.TilesetId.Value);
-        Assert.Equal(new ImageSize(256, 256), module.PageSize);
-
-        ImportedAssetEntry entry = module.Import("page.png", AssetImportTests.Png(64, 32))!;
-
-        Assert.Equal(entry.Descriptor.Id, module.SelectedAsset!.Id);
-        Assert.Equal(new ImageSize(64, 32), module.PageSize);
-
-        module.TileWidth = 32;
-        module.TileHeight = 32;
-        module.GenerateGrid();
-
-        Assert.Equal(2, module.AtlasTiles.Count);
-        Assert.Equal(new ImageSize(64, 32), module.PageSize);
     }
 
     [Fact]
@@ -168,38 +74,23 @@ public sealed class TilesetEditorTests
             assets,
             snapshot.Rules,
             snapshot.Localization);
-        var store = new EditorAssetPayloadStore();
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = withSound };
-        using var session = new EditorWorkspaceSession(withSound, gateway, "test-editor", store);
-        using var module = new TilesetEditorViewModel(store);
+        var gateway = new FakeContentStore { BaseSnapshot = withSound };
+        using var session = new EditorWorkspaceSession(withSound, gateway);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
         module.SelectAsset(soundId);
 
         Assert.Equal(ImageSize.Empty, module.PageSize);
         Assert.False(module.GenerateGridCommand.CanExecute(null));
-        Assert.Equal("Select an asset or a tileset to preview its page.", module.PreviewStatus);
-    }
-
-    [Fact]
-    public void Preview_ExplainsThatABaseRevisionPayloadIsNotDownloaded()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        module.SelectedTileset = module.Tilesets.Single(
-            entry => entry.Id == EditorTestData.TilesetId.Value);
-
-        Assert.Equal(new ImageSize(256, 256), module.PageSize);
-        Assert.Null(module.PageBitmap);
-        Assert.Contains("not downloaded", module.PreviewStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Select an image or a tileset to preview it.", module.PreviewStatus);
     }
 
     [Fact]
     public void Select_RevealsTheTilesetDocument()
     {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
+        using var session = CreateSession(out _);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
         bool selected = module.Select(
@@ -212,8 +103,8 @@ public sealed class TilesetEditorTests
     [Fact]
     public void Usage_ShowsTheReferencingDocumentsAndBlocksRemoval()
     {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
+        using var session = CreateSession(out _);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
         module.SelectAsset(EditorTestData.TextureId);
@@ -227,22 +118,6 @@ public sealed class TilesetEditorTests
         Assert.Contains("blocked", module.Status, StringComparison.OrdinalIgnoreCase);
         Assert.False(session.HasChanges);
         Assert.Empty(session.Diff().Changes);
-    }
-
-    [Fact]
-    public void Usage_ReportsTheManifestGapForAnUnreferencedOrphan()
-    {
-        using var session = CreateSession(out var store, out _);
-        using var module = new TilesetEditorViewModel(store);
-        module.AttachSession(session);
-        var orphan = new AssetId(Guid.Parse("99999999-0000-0000-0000-000000000001"));
-
-        var index = AssetUsageIndex.Build(EditorTestData.DefinitionBase());
-        AssetRemovalDecision decision = AssetRemovalPolicy.Evaluate(orphan, index);
-
-        Assert.False(decision.CanRemove);
-        Assert.False(decision.IsReferenced);
-        Assert.Contains("W2-G", decision.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -273,10 +148,9 @@ public sealed class TilesetEditorTests
             snapshot.Rules,
             snapshot.Localization);
 
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = broken };
-        var store = new EditorAssetPayloadStore();
-        using var session = new EditorWorkspaceSession(broken, gateway, "test-editor", store);
-        using var module = new TilesetEditorViewModel(store);
+        var gateway = new FakeContentStore { BaseSnapshot = broken };
+        using var session = new EditorWorkspaceSession(broken, gateway);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(
             entry => entry.Id == EditorTestData.TilesetId.Value);
@@ -315,10 +189,9 @@ public sealed class TilesetEditorTests
             snapshot.Rules,
             snapshot.Localization);
 
-        var gateway = new FakeContentServiceGateway { BaseSnapshot = broken };
-        var store = new EditorAssetPayloadStore();
-        using var session = new EditorWorkspaceSession(broken, gateway, "test-editor", store);
-        using var module = new TilesetEditorViewModel(store);
+        var gateway = new FakeContentStore { BaseSnapshot = broken };
+        using var session = new EditorWorkspaceSession(broken, gateway);
+        using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(
             entry => entry.Id == EditorTestData.TilesetId.Value);
@@ -333,12 +206,10 @@ public sealed class TilesetEditorTests
     }
 
     private static EditorWorkspaceSession CreateSession(
-        out EditorAssetPayloadStore store,
-        out FakeContentServiceGateway gateway)
+        out FakeContentStore gateway)
     {
         ContentSnapshot snapshot = EditorTestData.DefinitionBase();
-        store = new EditorAssetPayloadStore();
-        gateway = new FakeContentServiceGateway { BaseSnapshot = snapshot };
-        return new EditorWorkspaceSession(snapshot, gateway, "test-editor", store);
+        gateway = new FakeContentStore { BaseSnapshot = snapshot };
+        return new EditorWorkspaceSession(snapshot, gateway);
     }
 }

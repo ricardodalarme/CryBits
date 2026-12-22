@@ -10,7 +10,7 @@
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="280,300,*" ColumnSpacing="12">
+        <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="12">
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
                 <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8">
                     <TextBlock Text="Tilesets" FontWeight="SemiBold" />
@@ -36,46 +36,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="1" Padding="10" CornerRadius="6" Background="#1E1E25">
-                <ScrollViewer>
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="Import image" FontWeight="SemiBold" />
-                        <TextBlock Text="File name (display only)" FontSize="11" />
-                        <TextBox Text="{Binding ImportFileName, Mode=TwoWay}" />
-                        <TextBlock Text="Asset kind" FontSize="11" />
-                        <ComboBox ItemsSource="{Binding ImportKinds}" SelectedItem="{Binding ImportKind, Mode=TwoWay}" />
-                        <TextBlock Text="Pivot X / Y" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding PivotX, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding PivotY, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock Text="Atlas page" FontSize="11" />
-                        <TextBox Text="{Binding AtlasPage, Mode=TwoWay}" />
-                        <CheckBox Content="Derive animation frames from a grid" IsChecked="{Binding GenerateFrames, Mode=TwoWay}" />
-                        <TextBlock Text="Frame columns / rows / duration" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding FrameColumns, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding FrameRows, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding FrameDurationTicks, Mode=TwoWay}" />
-                        </Grid>
-                        <Button Content="Import image…" Click="ImportImage_Click" />
-                        <TextBlock Text="Imported candidates" FontWeight="SemiBold" Margin="0,8,0,0" />
-                        <ListBox ItemsSource="{Binding ImportedAssets}" Background="Transparent" BorderThickness="0">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="ts:ImportedAssetEntry">
-                                    <StackPanel Spacing="2" Margin="0,4">
-                                        <TextBlock Text="{Binding Descriptor.Id.Value}" FontFamily="monospace" FontSize="11" />
-                                        <TextBlock Text="{Binding Status}" FontSize="10" Opacity="0.6" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <TextBlock Text="{Binding ManifestGapNote}" FontSize="10" Opacity="0.6" TextWrapping="Wrap" />
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-
-            <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
                 <StackPanel Grid.Row="0" Spacing="2">
                     <TextBlock Text="Atlas preview" FontWeight="SemiBold" />
                     <TextBlock

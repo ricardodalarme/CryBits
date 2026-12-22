@@ -1,4 +1,3 @@
-using CryBits.Content.Client;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using CryBits.Editors.Views;
@@ -29,15 +28,6 @@ public static class EditorComposition
         ArgumentNullException.ThrowIfNull(options);
 
         services.AddSingleton(options);
-        services.AddSingleton<IContentServiceGateway>(
-            _ => new ContentServiceGateway(
-                new ContentClientOptions
-                {
-                    Address = options.ServiceAddress,
-                    Token = options.Token,
-                }));
-        services.AddSingleton<IEditorWorkspaceSessionFactory, EditorWorkspaceSessionFactory>();
-        services.AddSingleton<IAssetPayloadStore, EditorAssetPayloadStore>();
         services.AddSingleton<IEditorDialogs, AvaloniaEditorDialogs>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

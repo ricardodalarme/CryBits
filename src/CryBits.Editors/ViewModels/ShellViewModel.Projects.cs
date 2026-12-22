@@ -5,7 +5,7 @@ namespace CryBits.Editors.ViewModels;
 
 public sealed partial class ShellViewModel
 {
-    private ProjectFolderGateway? _folder;
+    private ProjectFolderStore? _folder;
     private IReadOnlyList<string> _recentProjects = [];
 
     /// <summary>The command that picks an empty folder and writes a starter game into it.</summary>
@@ -38,7 +38,7 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The open project folder, or <see langword="null"/>.</summary>
-    public string? ProjectPath => _folder?.Path;
+    public string? ProjectPath => _folder?.Folder.Path;
 
     /// <summary>Opens a project folder.</summary>
     public Task OpenProjectAsync(string path, CancellationToken ct = default) =>
@@ -64,8 +64,8 @@ public sealed partial class ShellViewModel
         IsBusy = true;
         try
         {
-            var result = await session.PublishAsync(ct).ConfigureAwait(true);
-            if (result.Outcome == EditorPublishOutcome.Conflict &&
+            var result = await session.SaveAsync(ct).ConfigureAwait(true);
+            if (result.Outcome == EditorSaveOutcome.Conflict &&
                 folder.ChangedFiles.Count > 0 &&
                 await _dialogs
                     .ConfirmAsync(
@@ -75,24 +75,24 @@ public sealed partial class ShellViewModel
                     .ConfigureAwait(true))
             {
                 folder.OverwriteExternalChanges = true;
-                result = await session.PublishAsync(ct).ConfigureAwait(true);
+                result = await session.SaveAsync(ct).ConfigureAwait(true);
             }
 
             RefreshFromSession();
             switch (result.Outcome)
             {
-                case EditorPublishOutcome.Published:
+                case EditorSaveOutcome.Saved:
                     ApplyDiagnostics(result.Diagnostics);
                     StatusMessage = "Saved.";
                     break;
-                case EditorPublishOutcome.NothingToPublish:
+                case EditorSaveOutcome.NothingToSave:
                     StatusMessage = "Nothing to save.";
                     break;
-                case EditorPublishOutcome.ValidationBlocked:
+                case EditorSaveOutcome.ValidationBlocked:
                     ApplyDiagnostics(result.Diagnostics);
                     StatusMessage = "Not saved: fix the errors listed under Validation.";
                     break;
-                case EditorPublishOutcome.Conflict:
+                case EditorSaveOutcome.Conflict:
                     StatusMessage = $"Not saved. {result.Message}";
                     break;
                 default:
@@ -105,6 +105,45 @@ public sealed partial class ShellViewModel
         {
             IsBusy = false;
             RaiseCommandStates();
+        }
+    }
+
+    /// <summary>Whether the window may close: there is nothing unsaved, or the author gives it up.</summary>
+    public async Task<bool> ConfirmCloseAsync(CancellationToken ct = default) =>
+        _session?.HasChanges != true ||
+        await _dialogs
+            .ConfirmAsync("Unsaved changes", "Close the editor and lose the unsaved changes?", ct)
+            .ConfigureAwait(true);
+
+    /// <summary>Copies an image or sound into the open folder and lists it in the game.</summary>
+    public async Task ImportAssetAsync(string file, AssetUse use)
+    {
+        var session = _session;
+        var store = _folder;
+        if (session is null || store is null)
+        {
+            StatusMessage = "Open a project before importing.";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var assets = await Task.Run(() => store.Folder.Import(file, use)).ConfigureAwait(true);
+            _images.Open(store.Folder.Path);
+            session.ReplaceAssets(assets);
+            AssetsModule.Show(store.Folder, session);
+            StatusMessage = $"Imported {Path.GetFileName(file)}.";
+            _ = ValidateAfterEditAsync();
+        }
+        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = "Not imported.";
+            await _dialogs.ShowBlockingErrorAsync("Cannot import", exception.Message).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
@@ -148,13 +187,12 @@ public sealed partial class ShellViewModel
         StatusMessage = "Opening project…";
         try
         {
-            var folder = new ProjectFolderGateway(await Task.Run(() => load(path), ct).ConfigureAwait(true));
-            var snapshot = await folder.OpenBaseAsync(default, ct).ConfigureAwait(true);
+            var folder = new ProjectFolderStore(await Task.Run(() => load(path), ct).ConfigureAwait(true));
             _folder = folder;
-            _images.Open(folder.Path);
-            Attach(new EditorWorkspaceSession(snapshot, folder, _options.AuditIdentity, _assetPayloads));
-            WorkspaceTitle = folder.Path;
-            RecentProjects = Services.RecentProjects.Add(_options.RecentProjectsFile, RecentProjects, folder.Path);
+            _images.Open(folder.Folder.Path);
+            Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder));
+            WorkspaceTitle = folder.Folder.Path;
+            RecentProjects = Services.RecentProjects.Add(_options.RecentProjectsFile, RecentProjects, folder.Folder.Path);
             StatusMessage = "Project opened.";
             await ValidateAsync(ct).ConfigureAwait(true);
         }
