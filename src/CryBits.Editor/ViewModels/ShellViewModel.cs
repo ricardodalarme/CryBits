@@ -82,7 +82,9 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             AssetName = id => Path.GetFileName(_images.FileOf(id)),
         };
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        _definitionModule = new DefinitionEditorViewModel(id => Path.GetFileName(_images.FileOf(id)));
+        _definitionModule = new DefinitionEditorViewModel(
+            id => Path.GetFileName(_images.FileOf(id)),
+            assetThumbnail: id => _images.FileOf(id));
         _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule.EditStaged += OnModuleEditStaged;
         _tilesetModule = new TilesetEditorViewModel(_images);

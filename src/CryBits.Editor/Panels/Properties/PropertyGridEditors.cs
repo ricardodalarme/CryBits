@@ -11,6 +11,7 @@ public static class PropertyGridEditors
     public static void Install(PropertyGrid grid)
     {
         ArgumentNullException.ThrowIfNull(grid);
+        grid.Factories.AddFactory(new DefinitionListCellEditFactory());
         grid.Factories.AddFactory(new ReferencePickerCellEditFactory());
         grid.Factories.AddFactory(new CommitTextCellEditFactory());
         grid.Factories.AddFactory(new CommitIntegerCellEditFactory());
