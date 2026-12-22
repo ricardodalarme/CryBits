@@ -38,6 +38,14 @@ namespace CryBits.Persistence.EntityFrameworkCore.Migrations.Sqlite
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("RecoveryCodeHash")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RecoveryCodeScheme")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<short>("Status")
                         .HasColumnType("INTEGER");
 

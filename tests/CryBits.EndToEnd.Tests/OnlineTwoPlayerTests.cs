@@ -311,6 +311,85 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_new_player_signs_up_with_a_one_time_recovery_code_and_logs_in()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession client = server.Client();
+        await using LiveClientSession other = server.Client();
+
+        ClientCommandResult created = await client.RegisterAsync("new_hero", "password-1", ct);
+
+        AssertOk(created);
+        Assert.False(string.IsNullOrWhiteSpace(created.RecoveryCode));
+        Assert.Contains("-", created.RecoveryCode, StringComparison.Ordinal);
+        var duplicate = await other.RegisterAsync("NEW_HERO", "password-2", ct);
+        Assert.Contains("taken", duplicate.Error, StringComparison.Ordinal);
+        Assert.Null(duplicate.RecoveryCode);
+        AssertOk(await client.LoginAsync("new_hero", "password-1", ct));
+    }
+
+    [Fact]
+    public async Task Bad_names_are_refused_with_an_explicit_reason()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession client = server.Client();
+
+        Assert.Contains("too short", (await client.RegisterAsync("ab", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("reserved", (await client.RegisterAsync("admin", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("look like", (await client.RegisterAsync("adm1n", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("letters, digits", (await client.RegisterAsync("bad name", "password-1", ct)).Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Invite_only_server_requires_the_right_invite_code()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct, RegistrationMode.InviteOnly, "join-us");
+        await using LiveClientSession client = server.Client();
+
+        Assert.Contains("invite", (await client.RegisterAsync("hero", "password-1", ct)).Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "not valid",
+            (await client.RegisterAsync("hero", "password-1", "wrong", ct)).Error,
+            StringComparison.Ordinal);
+        AssertOk(await client.RegisterAsync("hero", "password-1", "join-us", ct));
+        AssertOk(await client.LoginAsync("hero", "password-1", ct));
+    }
+
+    [Fact]
+    public async Task Closed_server_refuses_new_accounts()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct, RegistrationMode.Closed);
+        await using LiveClientSession client = server.Client();
+
+        var result = await client.RegisterAsync("hero", "password-1", ct);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("does not accept", result.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task One_address_is_limited_after_ten_sign_up_attempts()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession client = server.Client();
+
+        for (var index = 0; index < 10; index++)
+        {
+            AssertOk(await client.RegisterAsync($"hero{index}", "password-1", ct));
+        }
+
+        var limited = await client.RegisterAsync("hero_extra", "password-1", ct);
+
+        Assert.False(limited.Succeeded);
+        Assert.Contains("Too many attempts", limited.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Accounts_and_characters_are_refused_with_a_reason_and_can_be_deleted()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -399,19 +478,29 @@ public sealed class OnlineTwoPlayerTests
             _address = address;
         }
 
-        public static async Task<Server> StartAsync(CancellationToken ct)
+        public static async Task<Server> StartAsync(
+            CancellationToken ct,
+            RegistrationMode registrationMode = RegistrationMode.Open,
+            string? inviteCode = null)
         {
             DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-online-");
+            var settings = new Dictionary<string, string?>
+            {
+                ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
+                ["Server:Game"] = folder.FullName,
+                ["Server:Network:ListenPort"] = "0",
+                ["Server:PasswordHashing:MemorySizeKb"] = "8",
+                ["Server:PasswordHashing:Iterations"] = "1",
+                ["Server:PasswordHashing:Parallelism"] = "1",
+                ["Server:RegistrationMode"] = registrationMode.ToString(),
+            };
+            if (inviteCode is not null)
+            {
+                settings["Server:InviteCode"] = inviteCode;
+            }
+
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
-                    ["Server:Game"] = folder.FullName,
-                    ["Server:Network:ListenPort"] = "0",
-                    ["Server:PasswordHashing:MemorySizeKb"] = "8",
-                    ["Server:PasswordHashing:Iterations"] = "1",
-                    ["Server:PasswordHashing:Parallelism"] = "1",
-                })
+                .AddInMemoryCollection(settings)
                 .Build();
 
             BuildStarterGame(folder.FullName);

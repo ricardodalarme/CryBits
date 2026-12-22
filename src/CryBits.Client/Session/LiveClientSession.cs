@@ -285,13 +285,27 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     /// </summary>
     /// <param name="username">The account name: letters, digits and underscores.</param>
     /// <param name="password">The password, at least eight characters.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the server refused.</returns>
+    public Task<ClientCommandResult> RegisterAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken = default) =>
+        RegisterAsync(username, password, inviteCode: null, cancellationToken);
+
+    /// <summary>
+    /// Creates an account with an invite code. The session is disconnected afterwards, so the next login
+    /// starts clean.
+    /// </summary>
+    /// <param name="username">The account name: letters, digits and underscores.</param>
+    /// <param name="password">The password, at least eight characters.</param>
     /// <param name="inviteCode">The invite code on an invite-only server, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the server refused.</returns>
     public async Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
-        string? inviteCode = null,
+        string? inviteCode,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
@@ -316,7 +330,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             RegisterResult result = await ReadAsync<RegisterResult>(MessageIds.RegisterResult, deadline.Token)
                 .ConfigureAwait(false);
             return result.ErrorCode == 0
-                ? ClientCommandResult.Ok()
+                ? ClientCommandResult.Ok(
+                    string.IsNullOrEmpty(result.RecoveryCode) ? null : result.RecoveryCode)
                 : ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
         }
         catch (ClientProtocolException exception)

@@ -509,20 +509,22 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.InvalidState, "Register is only accepted before login.");
         }
 
-        var error = _registration is null ? AccountError.RegistrationClosed
-            : ++_registrations > MaxRegistrationsPerSession ? AccountError.TooManyAttempts
-            : await _registration
-                .RegisterAsync(
-                    register.Username,
-                    register.Password,
-                    _remoteAddress,
-                    register.InviteCode,
-                    cancellationToken)
-                .ConfigureAwait(false);
+        var result = _registration is null
+            ? RegistrationResult.Failed(AccountError.RegistrationClosed)
+            : ++_registrations > MaxRegistrationsPerSession
+                ? RegistrationResult.Failed(AccountError.TooManyAttempts)
+                : await _registration
+                    .RegisterAsync(
+                        register.Username,
+                        register.Password,
+                        _remoteAddress,
+                        register.InviteCode,
+                        cancellationToken)
+                    .ConfigureAwait(false);
 
         return new SessionHandshakeOutcome.Send(
             MessageIds.RegisterResult,
-            new RegisterResult((ushort)error),
+            new RegisterResult((ushort)result.Error, result.RecoveryCode ?? string.Empty),
             CloseAfterSend: false,
             SessionCloseReason.None);
     }

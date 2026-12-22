@@ -213,6 +213,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     private long _tick;
     private uint _handshakeSequence;
     private readonly Dictionary<SessionId, int> _controlCursors = [];
+    private IRegistrationService? _registration;
 
     public OnlineServerHarness(
         bool publishContent = true,
@@ -250,6 +251,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         var hasher = new Argon2IdPasswordHasher(
             new Argon2Parameters(MemorySizeKb: 8, Iterations: 1, Parallelism: 1));
+        PasswordHasher = hasher;
         var account = TestData.Account(username: Username, passwordHash: hasher.HashAsync(Password).GetAwaiter().GetResult());
         Accounts.Accounts[account.Id] = account;
         Account = account;
@@ -402,6 +404,14 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     public FakePersistenceStoreFactory StoreFactory { get; }
 
     public AccountRecord Account { get; }
+
+    public Argon2IdPasswordHasher PasswordHasher { get; }
+
+    public IRegistrationService? Registration
+    {
+        get => _registration;
+        set => _registration = value;
+    }
 
     public CharacterRecord Character { get; }
 
@@ -899,7 +909,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             World,
             Readiness,
             NullLogger<SessionHandshakePipeline>.Instance,
-            claims: Claims);
+            _registration,
+            Claims);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

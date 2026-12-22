@@ -38,4 +38,14 @@ internal static class ModelValidation
         string.IsNullOrWhiteSpace(value)
             ? throw new ArgumentException("A durable text value must not be empty.", parameterName)
             : value;
+
+    /// <summary>Requires absent or non-blank optional text.</summary>
+    /// <param name="value">The text to check.</param>
+    /// <param name="parameterName">The constructor parameter name.</param>
+    /// <returns>The unchanged optional text.</returns>
+    /// <exception cref="ArgumentException"><paramref name="value"/> is empty or whitespace.</exception>
+    public static string? OptionalText(string? value, string parameterName) =>
+        value is not null && string.IsNullOrWhiteSpace(value)
+            ? throw new ArgumentException("A durable optional text value must be null or non-empty.", parameterName)
+            : value;
 }

@@ -64,6 +64,24 @@ public sealed class AccountRecordTests
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.Account() with { Version = -1 });
     }
 
+    /// <summary>The recovery-code hash is optional, validated, and redacted from the record text.</summary>
+    [Fact]
+    public void Recovery_code_material_is_optional_validated_and_redacted()
+    {
+        var account = TestData.Account() with
+        {
+            RecoveryCodeHash = "recovery-hash-value",
+            RecoveryCodeScheme = "argon2id",
+        };
+
+        Assert.Equal("recovery-hash-value", account.RecoveryCodeHash);
+        Assert.Equal("argon2id", account.RecoveryCodeScheme);
+        Assert.DoesNotContain("recovery-hash-value", account.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("argon2id", account.ToString(), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeHash = " " });
+        Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeScheme = " " });
+    }
+
     /// <summary>Accounts compare by durable value, not by reference.</summary>
     [Fact]
     public void Equality_is_by_value()

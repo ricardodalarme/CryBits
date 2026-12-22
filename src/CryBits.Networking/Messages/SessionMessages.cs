@@ -99,9 +99,13 @@ public readonly partial record struct Register(string Username, string Password,
     public override string ToString() => nameof(Register);
 }
 
-/// <summary>Outcome of Register.</summary>
+/// <summary>Outcome of Register. The recovery code is returned only on success.</summary>
 [Message("net.register_result")]
-public readonly partial record struct RegisterResult(ushort ErrorCode);
+public readonly partial record struct RegisterResult(ushort ErrorCode, string RecoveryCode = "")
+{
+    /// <summary>Names the error only, so a recovery code never reaches a log.</summary>
+    public override string ToString() => $"{nameof(RegisterResult)}({nameof(ErrorCode)}={ErrorCode})";
+}
 
 /// <summary>Creates a character. An empty class takes the game's first.</summary>
 [Message("net.create_character")]

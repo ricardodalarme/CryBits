@@ -36,6 +36,8 @@ internal static class RecordMapping
             Version = record.Version,
             CreatedAt = record.CreatedAt.ToUniversalTime(),
             UpdatedAt = record.UpdatedAt.ToUniversalTime(),
+            RecoveryCodeHash = record.RecoveryCodeHash,
+            RecoveryCodeScheme = record.RecoveryCodeScheme,
         };
     }
 
@@ -55,7 +57,9 @@ internal static class RecordMapping
             entity.Status,
             entity.Version,
             entity.CreatedAt,
-            entity.UpdatedAt);
+            entity.UpdatedAt,
+            entity.RecoveryCodeHash,
+            entity.RecoveryCodeScheme);
     }
 
     /// <summary>Maps a character record to its stored row, including the serialized document.</summary>

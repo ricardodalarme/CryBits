@@ -38,4 +38,10 @@ public sealed class AccountEntity
 
     /// <summary>When the account was last changed.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>The hash of the one-time recovery code, or <see langword="null"/>.</summary>
+    public string? RecoveryCodeHash { get; set; }
+
+    /// <summary>The stable name of the recovery-code hashing scheme, or <see langword="null"/>.</summary>
+    public string? RecoveryCodeScheme { get; set; }
 }

@@ -8,10 +8,11 @@ namespace CryBits.Client.Session;
 /// </summary>
 public sealed class ClientCommandResult
 {
-    private ClientCommandResult(bool succeeded, string? error)
+    private ClientCommandResult(bool succeeded, string? error, string? recoveryCode)
     {
         Succeeded = succeeded;
         Error = error;
+        RecoveryCode = recoveryCode;
     }
 
     /// <summary>Returns <see langword="true"/> when the command completed.</summary>
@@ -20,9 +21,13 @@ public sealed class ClientCommandResult
     /// <summary>The player-safe failure message, or <see langword="null"/> on success.</summary>
     public string? Error { get; }
 
+    /// <summary>The one-time recovery code returned by account creation, or <see langword="null"/>.</summary>
+    public string? RecoveryCode { get; }
+
     /// <summary>Creates a successful result.</summary>
+    /// <param name="recoveryCode">The one-time recovery code, when the command returns one.</param>
     /// <returns>The result.</returns>
-    public static ClientCommandResult Ok() => new(true, null);
+    public static ClientCommandResult Ok(string? recoveryCode = null) => new(true, null, recoveryCode);
 
     /// <summary>Creates a failed result.</summary>
     /// <param name="error">The player-safe message.</param>
@@ -30,7 +35,7 @@ public sealed class ClientCommandResult
     public static ClientCommandResult Fail(string error)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(error);
-        return new ClientCommandResult(false, error);
+        return new ClientCommandResult(false, error, null);
     }
 }
 
@@ -70,7 +75,14 @@ public interface IClientSessionCommands
     Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
-        string? inviteCode = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(ClientCommandResult.Fail("This server cannot create accounts yet."));
+
+    /// <summary>Creates an account with an invite code on an invite-only server.</summary>
+    Task<ClientCommandResult> RegisterAsync(
+        string username,
+        string password,
+        string? inviteCode,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(ClientCommandResult.Fail("This server cannot create accounts yet."));
 
