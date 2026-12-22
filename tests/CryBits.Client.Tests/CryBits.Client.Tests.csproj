@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
@@ -12,12 +13,25 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
-    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
-    <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" />
-    <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" />
-    <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
-    <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
-    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
+    <None Include="../../samples/StarterGame/scripts/register-and-play.txt" Link="register-and-play.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
+    <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" />
+    <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
+    <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+    <ProjectReference Include="../../samples/MiningModule/Mining.Client/Mining.Client.csproj" />
+    <Compile Include="../CryBits.Rendering.Tests/Assets/FakeImageSource.cs;../CryBits.Rendering.Tests/Scenes/SceneFixture.cs" Link="MonoGame/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

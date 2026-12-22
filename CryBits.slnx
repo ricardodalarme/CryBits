@@ -28,20 +28,21 @@
     <Project Path="tools/CryBits.Movement.Playground/CryBits.Movement.Playground.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/CryBits.EndToEnd.Tests/CryBits.EndToEnd.Tests.csproj" />
+    <Project Path="tests/CryBits.Contracts.Tests/CryBits.Contracts.Tests.csproj" />
+    <Project Path="tests/CryBits.Content.Pipeline.Tests/CryBits.Content.Pipeline.Tests.csproj" />
+    <Project Path="tests/CryBits.Architecture.Tests/CryBits.Architecture.Tests.csproj" />
+    <Project Path="tests/CryBits.Cli.Tests/CryBits.Cli.Tests.csproj" />
+    <Project Path="tests/CryBits.Editor.Tests/CryBits.Editor.Tests.csproj" />
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
-    <Project Path="tests/CryBits.Tests.Architecture/CryBits.Tests.Architecture.csproj" />
     <Project Path="tests/CryBits.Content.Tests/CryBits.Content.Tests.csproj" />
-    <Project Path="tests/CryBits.Editors.Tests/CryBits.Editors.Tests.csproj" />
     <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
     <Project Path="tests/CryBits.Protocol.Tests/CryBits.Protocol.Tests.csproj" />
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
     <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />
-    <Project Path="tests/CryBits.Modules.Tests/CryBits.Modules.Tests.csproj" />
     <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Tests/CryBits.Client.Tests.csproj" />
     <Project Path="tests/CryBits.Rendering.Tests/CryBits.Rendering.Tests.csproj" />
     <Project Path="tests/CryBits.Server.Tests/CryBits.Server.Tests.csproj" />
-    <Project Path="tests/CryBits.Client.Host.Tests/CryBits.Client.Host.Tests.csproj" />
-    <Project Path="tests/CryBits.Mcp.Tests/CryBits.Mcp.Tests.csproj" />
   </Folder>
 </Solution>

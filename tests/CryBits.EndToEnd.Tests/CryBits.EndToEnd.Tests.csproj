@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.EndToEnd.Tests</RootNamespace>
+    <AssemblyName>CryBits.EndToEnd.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
+    <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" />
+    <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
+    <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../CryBits.Client.Tests/HostTestKit.cs;../CryBits.Client.Tests/FakeClientConnection.cs" Link="Client/%(Filename)%(Extension)" />
+    <None Include="../../samples/StarterGame/scripts/register-and-play.txt" Link="register-and-play.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

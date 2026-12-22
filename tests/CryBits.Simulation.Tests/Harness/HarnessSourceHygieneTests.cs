@@ -52,7 +52,7 @@ public sealed class HarnessSourceHygieneTests
     [Fact]
     public void Harness_sources_do_not_read_the_wall_clock_or_process_randomness()
     {
-        foreach (var file in SourceFiles(Path.Combine("src", "CryBits.Simulation.Harness")))
+        foreach (var file in SourceFiles(Path.Combine("src", "CryBits.Testing")))
         {
             var text = File.ReadAllText(file);
 
@@ -69,8 +69,8 @@ public sealed class HarnessSourceHygieneTests
     [Fact]
     public void Hashing_and_replay_sources_do_not_iterate_unordered_collections()
     {
-        var files = SourceFiles(Path.Combine("src", "CryBits.Simulation.Harness", "Hashing"))
-            .Concat(SourceFiles(Path.Combine("src", "CryBits.Simulation.Harness", "Replay")))
+        var files = SourceFiles(Path.Combine("src", "CryBits.Testing", "Hashing"))
+            .Concat(SourceFiles(Path.Combine("src", "CryBits.Testing", "Replay")))
             .ToArray();
 
         Assert.NotEmpty(files);

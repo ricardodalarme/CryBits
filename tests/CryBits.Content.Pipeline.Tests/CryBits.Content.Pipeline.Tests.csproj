@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.Content.Pipeline.Tests</RootNamespace>
+    <AssemblyName>CryBits.Content.Pipeline.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Test data shared with the Content tests. -->
+    <Compile Include="../CryBits.Content.Tests/Validation/ValidationTestData.cs;../CryBits.Content.Tests/Validation/ValidationAssertions.cs;../CryBits.Content.Tests/Definitions/DefinitionTestData.cs;../CryBits.Content.Tests/Maps/MapTestData.cs" Link="Shared/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
