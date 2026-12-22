@@ -1,47 +1,69 @@
 #!/usr/bin/env python3
 """Print the test projects a change can affect. Usage: affected-tests.py <base-ref>
 
-A test project is affected when it, or any project it references, has a changed file.
-Changes to the shared build settings affect every test project.
+Projects come from CryBits.slnx, so moving or renaming one needs no change here. A project is
+dirty when a changed file is in its folder or matches an item it includes from outside it.
+A changed file that no project owns dirties the tests whose sources name its top folder.
+A test project is affected when it, or any project it references, is dirty. A test project
+with no references checks the repository itself and always runs. Changes to the shared build
+settings affect every test project.
 """
-import os, pathlib, re, subprocess, sys
+import fnmatch, os, pathlib, re, subprocess, sys
+import xml.etree.ElementTree as xml
 
 root = pathlib.Path(__file__).resolve().parent.parent
 base = sys.argv[1]
-changed = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{base}...HEAD"],
-                         check=True, capture_output=True, text=True).stdout.split()
+changed = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "--no-renames", f"{base}...HEAD"],
+                         check=True, capture_output=True, text=True).stdout.splitlines()
 
-projects = {}
-for top in ("src", "tests", "tools", "prototypes"):
-    for file in (root / top).rglob("*.csproj"):
-        references = re.findall(r'<ProjectReference\s+Include="([^"]+)"', file.read_text(encoding="utf-8-sig"))
-        projects[file.resolve()] = {(file.parent / r.replace("\\", "/")).resolve() for r in references}
 
-tests = sorted(p for p in projects if p.parent.parent == root / "tests")
-everything = any(re.match(r"(Directory\.[^/]+|global\.json|eng/.*\.props)$", c) for c in changed)
+def resolve(folder, include):
+    return pathlib.Path(os.path.normpath(folder / include.replace("\\", "/")))
+
+
+references, outside, tests = {}, {}, []
+for entry in xml.parse(root / "CryBits.slnx").iter("Project"):
+    project = root / entry.get("Path")
+    document = xml.parse(project)
+    references[project] = {resolve(project.parent, r.get("Include")) for r in document.iter("ProjectReference")}
+    outside[project] = [
+        resolve(project.parent, item.get("Include")).as_posix().replace("**/", "*")
+        for item in document.iter()
+        if item.tag != "ProjectReference" and item.get("Include", "").startswith("..")
+    ]
+    if any(p.get("Include", "").startswith("xunit") for p in document.iter("PackageReference")):
+        tests.append(project)
+
+
+def sources_name(project, folder):
+    pattern = re.compile(rf'"{re.escape(folder)}["/]')
+    return any(pattern.search(source.read_text(encoding="utf-8-sig"))
+               for source in project.parent.rglob("*.cs"))
+
 
 dirty = set()
-for path in changed:
-    if path.startswith("protocol/"):
-        path = "src/CryBits.Protocol/schema"
-    elif path.startswith("samples/"):
-        dirty.update(p for p in projects if p.stem in ("CryBits.Editors.Tests", "CryBits.Client.Host.Tests"))
-        path = "tests/CryBits.Content.Tests/samples"
-    parent = (root / path).parent
-    while parent != root:
-        owned = [p for p in projects if p.parent == parent]
-        if owned:
-            dirty.update(owned)
-            break
-        parent = parent.parent
+for name in changed:
+    path = root / name
+    inside = {p for p in references if path.is_relative_to(p.parent)}
+    dirty.update(inside)
+    if inside:
+        continue
+    # fnmatch's * crosses folders, so it stands in for MSBuild's **.
+    dirty.update(p for p in references
+                 if any(fnmatch.fnmatch(path.as_posix(), pattern) for pattern in outside[p]))
+    if "/" in name:
+        dirty.update(t for t in tests if sources_name(t, name.split("/")[0]))
+
 
 def reaches(project, seen):
     if project in dirty:
         return True
     seen.add(project)
-    return any(r in projects and r not in seen and reaches(r, seen) for r in projects[project])
+    return any(r in references and r not in seen and reaches(r, seen) for r in references[project])
 
-# The architecture tests read the whole repository.
-for test in tests:
-    if everything or test.stem == "CryBits.Tests.Architecture" or reaches(test, set()):
+
+everything = any(re.match(r"(Directory\.[^/]+|global\.json)$", c) for c in changed)
+
+for test in sorted(tests):
+    if everything or not references[test] or reaches(test, set()):
         print(test.relative_to(root).as_posix())

@@ -1,6 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../../eng/Engine.Build.props" />
-
   <ItemGroup>
     <ProjectReference Include="../../../src/CryBits.Modules/CryBits.Modules.csproj" />
   </ItemGroup>
