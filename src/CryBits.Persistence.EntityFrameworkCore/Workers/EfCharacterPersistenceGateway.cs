@@ -91,7 +91,8 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
         foreach (var change in changes)
         {
             var appended = await store.Outbox.EnqueueAsync(change, cancellationToken).ConfigureAwait(false);
-            if (appended.IsFailure)
+            // Already stored means an earlier attempt committed and its answer was lost.
+            if (appended.IsFailure && appended.Error.Code != PersistenceErrors.Duplicate)
             {
                 return Result<ImmutableArray<CharacterRecord>>.Fail(appended.Error);
             }

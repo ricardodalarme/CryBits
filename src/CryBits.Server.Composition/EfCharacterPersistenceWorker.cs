@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
@@ -22,8 +23,12 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
     /// <summary>Creates the adapter.</summary>
     /// <param name="options">The server options.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="logger">Receives failed saves, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
-    public EfCharacterPersistenceWorker(ServerOptions options, TimeProvider? timeProvider = null)
+    public EfCharacterPersistenceWorker(
+        ServerOptions options,
+        TimeProvider? timeProvider = null,
+        ILogger<EfCharacterPersistenceWorker>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -42,7 +47,21 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
         };
 
         _timeProvider = timeProvider ?? TimeProvider.System;
-        _worker = new CharacterPersistenceWorker(gateway, workerOptions, timeProvider);
+        _worker = new CharacterPersistenceWorker(
+            gateway,
+            workerOptions,
+            timeProvider,
+            outcome =>
+            {
+                if (outcome.Disposition == CharacterPersistenceDisposition.Failed)
+                {
+                    logger?.LogError(
+                        "Saving character {CharacterId} failed: {Code} {Detail}",
+                        outcome.CharacterId,
+                        outcome.Error?.Code,
+                        outcome.Error?.Message);
+                }
+            });
     }
 
     /// <inheritdoc />

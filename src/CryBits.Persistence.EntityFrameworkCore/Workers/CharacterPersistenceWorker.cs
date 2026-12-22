@@ -389,19 +389,51 @@ public sealed class CharacterPersistenceWorker
             ];
         }
 
-        Result<ImmutableArray<CharacterRecord>> result;
+        var result = Result<ImmutableArray<CharacterRecord>>.Fail(
+            PersistenceErrors.UnavailableError("The joint save did not finish."));
+        Dictionary<Guid, Result<CharacterRecord>> reloaded = [];
         try
         {
             result = await _gateway
                 .SaveTogetherAsync(records, [group.Change], CancellationToken.None)
                 .ConfigureAwait(false);
+
+            // A lost acknowledgement or a deleted character would otherwise fail the same way forever.
+            if (result.IsFailure
+                && (result.Error.Code == PersistenceErrors.Conflict || result.Error.Code == PersistenceErrors.NotFound))
+            {
+                foreach (var record in records)
+                {
+                    reloaded[record.Id] = await _gateway
+                        .LoadAsync(record.Id, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+            }
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception)
         {
             result = Result<ImmutableArray<CharacterRecord>>.Fail(
                 PersistenceErrors.UnavailableError($"Writing a joint save failed: {exception.Message}"));
         }
+        finally
+        {
+            CompleteGroup(group, result, reloaded);
+        }
 
+        foreach (var record in records)
+        {
+            _observer?.Invoke(new CharacterPersistenceOutcome(
+                record.Id,
+                result.IsSuccess ? CharacterPersistenceDisposition.Saved : CharacterPersistenceDisposition.Failed,
+                result.IsSuccess ? null : result.Error));
+        }
+    }
+
+    private void CompleteGroup(
+        Group group,
+        Result<ImmutableArray<CharacterRecord>> result,
+        Dictionary<Guid, Result<CharacterRecord>> reloaded)
+    {
         lock (_gate)
         {
             group.IsWriting = false;
@@ -435,20 +467,33 @@ public sealed class CharacterPersistenceWorker
             }
             else
             {
+                foreach (var (characterId, loaded) in reloaded)
+                {
+                    if (loaded.IsSuccess)
+                    {
+                        var version = loaded.Value.Version;
+                        _savedVersions[characterId] = version;
+                        group.Members[characterId] = group.Members[characterId] with { Version = version };
+                    }
+                    else if (loaded.Error.Code == PersistenceErrors.NotFound)
+                    {
+                        // Nothing left to store for it; the other side must still be saved.
+                        group.Members.Remove(characterId);
+                        _savedVersions.Remove(characterId);
+                    }
+                }
+
+                if (group.Members.Count == 0)
+                {
+                    _groups.Remove(group);
+                }
+
                 group.DueAt = _timeProvider.GetUtcNow() + _options.IdlePollInterval;
                 _failed++;
             }
         }
 
         _saveSlots.Release();
-
-        foreach (var record in records)
-        {
-            _observer?.Invoke(new CharacterPersistenceOutcome(
-                record.Id,
-                result.IsSuccess ? CharacterPersistenceDisposition.Saved : CharacterPersistenceDisposition.Failed,
-                result.IsSuccess ? null : result.Error));
-        }
     }
 
     private Group? NewestGroupOf(Guid characterId) =>

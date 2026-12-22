@@ -159,6 +159,9 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
     /// <summary>The number of joint saves that still fail before one succeeds.</summary>
     public int FailJointSaves { get; set; }
 
+    /// <summary>The number of joint saves that are cancelled before one succeeds.</summary>
+    public int CancelJointSaves { get; set; }
+
     /// <summary>The joint saves that were applied.</summary>
     public List<ImmutableArray<CharacterRecord>> JointSaves { get; } = [];
 
@@ -175,6 +178,28 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
                 FailJointSaves--;
                 return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
                     PersistenceErrors.UnavailableError("Injected outage.")));
+            }
+
+            if (CancelJointSaves > 0)
+            {
+                CancelJointSaves--;
+                throw new OperationCanceledException();
+            }
+
+            // Unseeded characters are accepted, so most tests need no setup.
+            foreach (var record in records)
+            {
+                if (_stored.Count > 0 && !_stored.ContainsKey(record.Id))
+                {
+                    return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
+                        PersistenceErrors.NotFoundError("Injected missing character.")));
+                }
+
+                if (_stored.TryGetValue(record.Id, out var current) && current.Version != record.Version)
+                {
+                    return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
+                        PersistenceErrors.ConflictError("Injected stale version.")));
+                }
             }
 
             ImmutableArray<CharacterRecord> stored =

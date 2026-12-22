@@ -561,8 +561,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         lock (_stateGate)
         {
             if (Volatile.Read(ref _sealed) != 0
-                || !TryApplyTrade(entry.ParticipantA, entry.InventoryA, out var first)
-                || !TryApplyTrade(entry.ParticipantB, entry.InventoryB, out var second))
+                || !TryApplyTrade(entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out var first)
+                || !TryApplyTrade(entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out var second))
             {
                 return false;
             }
@@ -586,7 +586,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
     }
 
-    private bool TryApplyTrade(EntityKey key, InventoryState inventory, out CharacterRecord record)
+    private bool TryApplyTrade(EntityKey key, InventoryState inventory, EquipmentState? equipment, out CharacterRecord record)
     {
         if (!_projected.TryGetValue(key, out var current) && !_bindings.TryGetValue(key, out current))
         {
@@ -595,7 +595,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
         }
 
         record = current.WithState(
-            current.State with { Inventory = CharacterSnapshotProjector.ProjectInventory(inventory) },
+            current.State with
+            {
+                Inventory = CharacterSnapshotProjector.ProjectInventory(inventory),
+                Equipment = equipment is { } worn
+                    ? CharacterSnapshotProjector.ProjectEquipment(worn)
+                    : current.State.Equipment,
+            },
             current.ContentRevision,
             _timeProvider.GetUtcNow(),
             current.LastSeenAt);

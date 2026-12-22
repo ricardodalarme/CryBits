@@ -72,7 +72,8 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ICharacterPersistenceWorker>(provider =>
             new EfCharacterPersistenceWorker(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value,
-                provider.GetRequiredService<TimeProvider>()));
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<EfCharacterPersistenceWorker>>()));
 
         // The tick boundary debounces in authoritative ticks and never touches a database. The drain path
         // goes through the same boundary so played time and priority are decided in one place.

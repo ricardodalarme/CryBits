@@ -43,6 +43,48 @@ public sealed class TradeSaveTests
         Assert.Equal(7, saved.Single(record => record.Id == taker.Id).State.Level);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_pair_that_cannot_be_written_as_is_recovers(bool takerDeleted)
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var (giver, taker) = Pair();
+        // The store moved on: an earlier commit of the pair was never acknowledged.
+        gateway.Seed(giver with { Version = 4 });
+        if (!takerDeleted)
+        {
+            gateway.Seed(taker with { Version = 2 });
+        }
+
+        var worker = new CharacterPersistenceWorker(
+            gateway,
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+        Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
+
+        var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(flush.IsComplete);
+        Assert.Equal(takerDeleted ? 1 : 2, Assert.Single(gateway.JointSaves).Length);
+        Assert.Equal(0, Count(gateway.Stored(giver.Id)));
+    }
+
+    [Fact]
+    public async Task A_cancelled_write_releases_the_pair_for_a_retry()
+    {
+        var gateway = new FakeCharacterPersistenceGateway { CancelJointSaves = 1 };
+        var (giver, taker) = Pair();
+        var worker = new CharacterPersistenceWorker(
+            gateway,
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+        Assert.True(worker.TryEnqueueTogether(giver, taker, Trade()));
+
+        var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(flush.IsComplete);
+        Assert.Single(gateway.JointSaves);
+    }
+
     internal static async Task StopAtEveryStepAsync(ProviderTestDatabase database)
     {
         var (giver, taker) = Pair();
@@ -59,19 +101,28 @@ public sealed class TradeSaveTests
         await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: Items, takerItems: 0);
 
         // Stops after both characters: the trade record cannot be written.
-        var trade = Trade();
-        await using (var store = database.CreateStore())
+        await database.ExecuteSqlAsync("ALTER TABLE outbox_messages RENAME TO outbox_hidden");
+        try
         {
-            Assert.True((await store.Outbox.EnqueueAsync(trade)).IsSuccess);
+            var recordFails = await gateway.SaveTogetherAsync(after, [Trade()], CancellationToken.None);
+            Assert.True(recordFails.IsFailure);
+        }
+        finally
+        {
+            await database.ExecuteSqlAsync("ALTER TABLE outbox_hidden RENAME TO outbox_messages");
         }
 
-        var recordFails = await gateway.SaveTogetherAsync(after, [trade], CancellationToken.None);
-        Assert.True(recordFails.IsFailure);
         await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: Items, takerItems: 0);
 
         // Nothing stops it.
-        var committed = await gateway.SaveTogetherAsync(after, [Trade()], CancellationToken.None);
+        var trade = Trade();
+        var committed = await gateway.SaveTogetherAsync(after, [trade], CancellationToken.None);
         Assert.True(committed.IsSuccess, committed.IsFailure ? committed.Error.Message : null);
+        await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: 0, takerItems: Items);
+
+        // The answer to that commit was lost: the retry finds the record already stored and still succeeds.
+        var retried = await gateway.SaveTogetherAsync([.. committed.Value], [trade], CancellationToken.None);
+        Assert.True(retried.IsSuccess, retried.IsFailure ? retried.Error.Message : null);
         await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: 0, takerItems: Items);
     }
 

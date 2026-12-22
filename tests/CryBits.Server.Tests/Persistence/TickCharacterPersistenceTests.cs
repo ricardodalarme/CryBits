@@ -349,12 +349,17 @@ public sealed class TickCharacterPersistenceTests
             PersistenceTestKit.Key,
             secondKey,
             CryBits.Simulation.Contracts.Components.InventoryState.Empty,
-            CryBits.Simulation.Contracts.Components.InventoryState.Empty.WithSlot(0, item));
+            CryBits.Simulation.Contracts.Components.InventoryState.Empty.WithSlot(0, item))
+        {
+            // Unequipped everything earlier in the same tick.
+            EquipmentA = default(CryBits.Simulation.Contracts.Components.EquipmentState),
+        };
 
         Assert.True(persistence.TryRecord(in entry));
 
         var trade = Assert.Single(worker.Trades);
         Assert.Empty(trade.First.State.Inventory);
+        Assert.Empty(trade.First.State.Equipment);
         Assert.Equal(17, trade.First.State.Vitals.Hp);
         Assert.Equal(3, Assert.Single(trade.Second.State.Inventory).Amount);
         Assert.Equal(0, persistence.Queue.Count);

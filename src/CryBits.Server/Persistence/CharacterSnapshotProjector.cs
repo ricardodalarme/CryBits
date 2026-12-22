@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
+using EquipmentState = CryBits.Simulation.Contracts.Components.EquipmentState;
 using InventoryState = CryBits.Simulation.Contracts.Components.InventoryState;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
@@ -152,7 +153,7 @@ public static class CharacterSnapshotProjector
                     progression.Will),
                 new Vitals(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
                 ProjectInventory(snapshot.Inventory),
-                ProjectEquipment(in snapshot),
+                ProjectEquipment(snapshot.Equipment),
                 ProjectHotbar(in snapshot),
                 baseline.State.PartyId,
                 playedTicks ?? baseline.State.PlayedTicks,
@@ -186,9 +187,8 @@ public static class CharacterSnapshotProjector
     }
 
     /// <summary>Copies the worn equipment slots into the durable sparse form.</summary>
-    private static ImmutableArray<EquipmentSlotState> ProjectEquipment(in SimulationSnapshot snapshot)
+    internal static ImmutableArray<EquipmentSlotState> ProjectEquipment(EquipmentState equipment)
     {
-        var equipment = snapshot.Equipment;
         var slots = equipment.Slots;
         var builder = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipment.UsedSlotCount);
 

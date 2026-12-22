@@ -30,4 +30,12 @@ public readonly record struct TradeJournalEntry(
     EntityKey ParticipantA,
     EntityKey ParticipantB,
     InventoryState InventoryA,
-    InventoryState InventoryB);
+    InventoryState InventoryB)
+{
+    /// <summary>The first participant's equipment at the commit, or <see langword="null"/> when it has none.</summary>
+    /// <remarks>Saved with the inventory, so an item equipped earlier in the tick is neither lost nor doubled.</remarks>
+    public EquipmentState? EquipmentA { get; init; }
+
+    /// <summary>The second participant's equipment at the commit, or <see langword="null"/> when it has none.</summary>
+    public EquipmentState? EquipmentB { get; init; }
+}
