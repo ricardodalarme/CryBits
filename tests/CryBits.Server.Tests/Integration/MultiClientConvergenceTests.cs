@@ -1,4 +1,7 @@
 using System.Buffers;
+using CryBits.Net.Abstractions;
+using CryBits.Protocol.Framing;
+using Microsoft.Extensions.Logging.Abstractions;
 using CryBits.Core.Ids;
 using CryBits.Protocol.Commands;
 using CryBits.Protocol.Messages;
@@ -123,6 +126,44 @@ public sealed class MultiClientConvergenceTests
 
         SnapshotReadResult converged = Decode(firstSession);
         Assert.True(converged.Header.BaselineSequence >= delta.Header.SnapshotSequence);
+    }
+
+    /// <summary>
+    /// A client whose acknowledgements take several ticks leaves keyframes behind as soon as the first one
+    /// arrives over the wire.
+    /// </summary>
+    [Fact]
+    public async Task A_client_a_round_trip_behind_still_gets_deltas()
+    {
+        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        using var harness = new RuntimeHarness(layout: layout);
+        harness.Tick();
+        _ = harness.SpawnPlayer(10, 10, FirstKey);
+        JoinedSession session = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+
+        harness.Tick();
+        uint first = Decode(session).Header.SnapshotSequence;
+        harness.Tick();
+        harness.Tick();
+        Assert.True((Decode(session).Header.Flags & SnapshotFlags.Keyframe) != 0);
+
+        var payload = new ArrayBufferWriter<byte>();
+        Assert.True(MessageRegistry.TryWrite(
+            MessageIds.SnapshotAck, new SnapshotAck(TestData.Zone.Value, first), payload));
+        var frame = new ArrayBufferWriter<byte>();
+        FrameCodec.Write(
+            frame,
+            FrameCodec.CreateHeader(
+                MessageIds.SnapshotAck, FrameFlags.None, MessageChannel.Control, 1, payload.WrittenSpan),
+            payload.WrittenSpan);
+        new SessionReceiveRouter(NullLogger.Instance).OnReceived(
+            session.Actor, TransportReceiveResult.Ok(ChannelKind.Control, frame.WrittenMemory));
+        await session.Actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+        harness.Tick();
+
+        SnapshotReadResult delta = Decode(session);
+        Assert.Equal(SnapshotFlags.None, delta.Header.Flags & SnapshotFlags.Keyframe);
+        Assert.Equal(first, delta.Header.BaselineSequence);
     }
 
     /// <summary>A disconnect releases the observer, the builder ledger, and the character binding.</summary>

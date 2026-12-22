@@ -5,9 +5,9 @@ namespace CryBits.Protocol.Snapshots;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A delta is applicable only when its <see cref="SnapshotHeader.BaselineSequence"/>
-/// equals the applied baseline. A first delta, a gap, or a snapshot encoded
-/// against a different baseline requires a keyframe. A keyframe is applied
+/// A delta is applicable when its <see cref="SnapshotHeader.BaselineSequence"/>
+/// is the applied baseline or an older one, because it repeats every change since
+/// that baseline. A first delta or a gap requires a keyframe. A keyframe is applied
 /// atomically and replaces the baseline, which is how a client recovers from a
 /// journal gap.
 /// </para>
@@ -57,7 +57,9 @@ public sealed class SnapshotBaselineTracker
             return new SnapshotApplyResult(SnapshotApplyStatus.Superseded, Baseline);
         }
 
-        if (!HasBaseline || header.BaselineSequence != Baseline)
+        // A delta carries everything changed since the baseline the client confirmed, which trails the
+        // one it applied by a round trip. Only a baseline newer than ours leaves a gap.
+        if (!HasBaseline || header.BaselineSequence == 0 || IsNewer(header.BaselineSequence, Baseline))
         {
             return new SnapshotApplyResult(SnapshotApplyStatus.RequiresKeyframe, Baseline);
         }

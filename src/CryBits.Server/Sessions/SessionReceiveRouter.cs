@@ -1,4 +1,8 @@
+using System.Buffers;
+using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
+using CryBits.Protocol.Framing;
+using CryBits.Protocol.Messages;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Sessions;
@@ -43,10 +47,36 @@ public sealed class SessionReceiveRouter
             return;
         }
 
+        if (received.Channel == ChannelKind.Control && TryReadSnapshotAck(received.Payload, out var acknowledged))
+        {
+            // Not a command: it costs no command budget and never reaches the simulation.
+            EnqueueOrAbort(actor, acknowledged, SessionCloseReason.InternalError);
+            return;
+        }
+
         EnqueueOrAbort(
             actor,
             SessionMessage.CommandPayload.CopyOf(received.Channel, received.Payload),
             SessionCloseReason.InternalError);
+    }
+
+    private static bool TryReadSnapshotAck(
+        ReadOnlyMemory<byte> payload,
+        out SessionMessage.SnapshotAcknowledged acknowledged)
+    {
+        acknowledged = null!;
+
+        var frame = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
+        if (!frame.Success
+            || frame.Header.MessageId != MessageIds.SnapshotAck
+            || !MessageRegistry.TryRead(MessageIds.SnapshotAck, frame.Payload.ToArray(), out object? decoded)
+            || decoded is not SnapshotAck ack)
+        {
+            return false;
+        }
+
+        acknowledged = new SessionMessage.SnapshotAcknowledged(ack.SnapshotSequence, 0, new ZoneId(ack.ZoneId));
+        return true;
     }
 
     private void EnqueueOrAbort(SessionActor actor, SessionMessage message, SessionCloseReason overloadReason)
