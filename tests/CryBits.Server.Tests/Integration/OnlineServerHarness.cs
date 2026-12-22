@@ -568,7 +568,10 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         await Wait.UntilAsync(
             () => actor.State is SessionState.EnteringZone or SessionState.Active or SessionState.Closed,
             "the session to await the tick-boundary spawn");
-        if (!tickAfterReady && waitForSpawnTicket)
+
+        // The actor reads EnteringZone before it queues the ticket, so a tick run on the state alone can
+        // find nothing to spawn.
+        if (waitForSpawnTicket)
         {
             await Wait.UntilAsync(
                 () => actor.State is SessionState.Active or SessionState.Closed
