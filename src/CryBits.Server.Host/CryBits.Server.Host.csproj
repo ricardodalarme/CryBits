@@ -6,6 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
+    <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
 </Project>

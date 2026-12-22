@@ -26,7 +26,6 @@
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <Project Path="src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
-    <Project Path="src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
     <Project Path="src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
     <Project Path="src/CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <Project Path="src/CryBits.Client.Host/CryBits.Client.Host.csproj" />

@@ -19,7 +19,7 @@
     <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Host/CryBits.Client.Host.csproj" />
-    <ProjectReference Include="../../src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
+    <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../samples/StarterGame/scripts/register-and-play.txt" Link="register-and-play.txt" CopyToOutputDirectory="PreserveNewest" />

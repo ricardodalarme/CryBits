@@ -27,7 +27,6 @@
       client reader instead of a hand-copied layout.
     -->
     <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
-    <ProjectReference Include="../../src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
     <ProjectReference Include="../../src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
   </ItemGroup>
 </Project>
