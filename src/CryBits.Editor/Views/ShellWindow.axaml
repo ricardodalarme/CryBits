@@ -14,7 +14,7 @@
         <KeyBinding Gesture="Meta+S" Command="{Binding SaveCommand}" />
     </Window.KeyBindings>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
-        <Border Grid.Row="0" Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="#2A2A31" Background="#1B1B21">
+        <Border Grid.Row="0" Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="10">
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
                     <Button Content="New project…" Command="{Binding NewProjectCommand}" />
@@ -30,7 +30,7 @@
                 <StackPanel Spacing="4">
                     <TextBlock Text="CryBits Editor" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding WorkspaceTitle}" Opacity="0.8" />
-                    <TextBlock Text="{Binding DirtySummary}" Foreground="#E6B450" FontSize="11" />
+                    <TextBlock Text="{Binding DirtySummary}" Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}" FontSize="11" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
                     <Button Content="Undo" Command="{Binding UndoCommand}" />
@@ -42,17 +42,22 @@
         </Border>
 
         <Grid Grid.Row="1" ColumnDefinitions="180,*,260" ColumnSpacing="0">
-            <Border Grid.Column="0" Padding="12" BorderThickness="0,0,1,0" BorderBrush="#2A2A31" Background="#17171C">
+            <Border Grid.Column="0" Padding="12" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
                 <StackPanel Spacing="12">
                     <TextBlock Text="Modules" FontWeight="SemiBold" Opacity="0.7" />
                     <ListBox
+                        AutomationProperties.Name="Modules"
                         ItemsSource="{Binding Modules}"
                         SelectedItem="{Binding SelectedModule, Mode=TwoWay}"
                         Background="Transparent"
-                        BorderThickness="0">
+                        BorderThickness="0"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:EditorModuleViewModel">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,4" />
+                                <StackPanel Spacing="2" Margin="0,4">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Description}" FontSize="11" Opacity="0.65" TextWrapping="Wrap" />
+                                </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
@@ -67,8 +72,8 @@
                 Grid.Column="2"
                 Padding="12"
                 BorderThickness="1,0,0,0"
-                BorderBrush="#2A2A31"
-                Background="#17171C">
+                BorderBrush="{DynamicResource PanelBorderBrush}"
+                Background="{DynamicResource PanelBackground1}">
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Validation" FontWeight="SemiBold" />
@@ -109,7 +114,7 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Padding="16,8" BorderThickness="0,1,0,0" BorderBrush="#2A2A31" Background="#1B1B21">
+        <Border Grid.Row="2" Padding="16,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
             <Grid>
                 <TextBlock Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis" />
             </Grid>

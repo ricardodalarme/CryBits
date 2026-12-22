@@ -11,7 +11,7 @@
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="12">
-            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
+            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                     <TextBlock Text="Tilesets" FontWeight="SemiBold" />
                     <ListBox
@@ -56,7 +56,7 @@
                         Opacity="0.7" />
                     <TextBlock Text="{Binding PreviewStatus}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                 </StackPanel>
-                <Border Grid.Row="1" Background="#12121A" CornerRadius="4" ClipToBounds="True">
+                <Border Grid.Row="1" Background="{DynamicResource PanelBackground0}" CornerRadius="4" ClipToBounds="True">
                     <ScrollViewer>
                         <Image Source="{Binding PageBitmap}" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" />
                     </ScrollViewer>

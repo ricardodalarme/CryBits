@@ -10,6 +10,8 @@
     xmlns:vm="using:CryBits.Editor.ViewModels"
     xmlns:rules="using:CryBits.Editor.Panels.Rules"
     xmlns:assets="using:CryBits.Editor.Panels.Assets"
+    xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
+    xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
     RequestedThemeVariant="Dark">
     <Application.DataTemplates>
         <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
@@ -35,6 +37,26 @@
         </DataTemplate>
     </Application.DataTemplates>
     <Application.Styles>
-        <FluentTheme />
+        <nox:NoxTheme />
+        <noxpg:NoxPropertyGridTheme />
+        <!-- Nox 1.1.1 leaves the window layer manager unnamed, so TopLevel never enables its
+             overlay layer and popups cannot open without a native popup implementation. -->
+        <Style Selector="Window">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Border IsHitTestVisible="False" />
+                        <VisualLayerManager x:Name="PART_VisualLayerManager">
+                            <ContentPresenter
+                                x:Name="PART_ContentPresenter"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </VisualLayerManager>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
     </Application.Styles>
 </Application>
