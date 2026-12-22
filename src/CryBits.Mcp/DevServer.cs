@@ -72,6 +72,69 @@ public sealed class DevServer : IDisposable
         return server;
     }
 
+    /// <summary>
+    /// Runs a real client window logged in as an account, which writes one picture and closes.
+    /// </summary>
+    /// <param name="repository">The engine checkout.</param>
+    /// <param name="account">The account to log in with.</param>
+    /// <param name="character">The character to enter with.</param>
+    /// <param name="open">Windows to open, comma separated.</param>
+    /// <param name="cancellationToken">Cancels and stops the client.</param>
+    /// <returns>The PNG.</returns>
+    public async Task<byte[]> PictureAsync(
+        Repository repository,
+        string account,
+        string character,
+        string open,
+        CancellationToken cancellationToken)
+    {
+        string program = await repository.BuildAsync("CryBits.Client.Host", cancellationToken).ConfigureAwait(false);
+        string picture = Path.Combine(Folder, "picture.png");
+        File.Delete(picture);
+
+        var start = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = Folder,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        string[] arguments =
+        [
+            program,
+            "--game", Folder,
+            "--server", string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{Port}"),
+            "--user", account,
+            "--password", Player.Password,
+            "--character", character,
+            "--screenshot", picture,
+            "--after", "4",
+        ];
+        foreach (string argument in open.Length == 0 ? arguments : [.. arguments, "--open", open])
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using Process client = Process.Start(start) ?? throw new InvalidOperationException("The client did not start.");
+        Task<string> output = client.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<string> error = client.StandardError.ReadToEndAsync(cancellationToken);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(40));
+        try
+        {
+            await client.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            client.Kill(entireProcessTree: true);
+            throw new InvalidOperationException("The client did not write a picture within 40 seconds.");
+        }
+
+        return File.Exists(picture)
+            ? await File.ReadAllBytesAsync(picture, cancellationToken).ConfigureAwait(false)
+            : throw new InvalidOperationException($"The client wrote no picture.\n{await output}{await error}");
+    }
+
     /// <summary>The newest lines the server wrote.</summary>
     /// <param name="lines">How many.</param>
     /// <returns>The text.</returns>

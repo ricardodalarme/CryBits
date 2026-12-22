@@ -4,6 +4,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Presentation.Views;
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace CryBits.Mcp;
@@ -198,6 +199,27 @@ public sealed class PlayTools(PlaySession game)
     {
         Player who = await game.JoinAsync(player, register: false, cancellationToken).ConfigureAwait(false);
         return game.With(() => game.Observe(who));
+    });
+
+    [McpServerTool(Name = "screenshot"), Description("Picture of a real client window for one player. The player logs out, the window logs in, then the player returns.")]
+    public Task<ImageContentBlock> Screenshot(
+        string player,
+        [Description("Windows to open: inventory, character, equipment (comma separated)")] string open = "",
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        string name = game.Find(player).Name;
+        string account = game.Find(player).Account;
+        await game.LeaveAsync(name).ConfigureAwait(false);
+        try
+        {
+            await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+            byte[] picture = await game.Server.PictureAsync(game.Repository, account, name, open, cancellationToken).ConfigureAwait(false);
+            return ImageContentBlock.FromBytes(picture, "image/png");
+        }
+        finally
+        {
+            await game.JoinAsync(name, register: false, cancellationToken).ConfigureAwait(false);
+        }
     });
 
     [McpServerTool(Name = "server_log"), Description("The newest lines the server wrote.")]
