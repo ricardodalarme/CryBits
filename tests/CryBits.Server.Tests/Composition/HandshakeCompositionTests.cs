@@ -135,9 +135,10 @@ public sealed class HandshakeCompositionTests
                 MessageIds.ZoneReady,
                 new ZoneReady(TestData.Zone.Value, content.Revision.Value));
 
+            var spawnRequests = provider.GetRequiredService<CharacterSpawnQueue>();
             await Wait.UntilAsync(
-                () => actor.State == SessionState.EnteringZone,
-                "the composed session to await the tick-boundary spawn");
+                () => actor.State == SessionState.EnteringZone && spawnRequests.Count > 0,
+                "the composed session to queue its tick-boundary spawn");
             host.Execute(new Tick(2));
             await Wait.UntilAsync(
                 () => actor.State == SessionState.Active,
