@@ -31,6 +31,32 @@ window and the same frame.
 The editor executes the same draw list with Skia, plus grids and selections on top. Image
 tests keep both renderers equal.
 
+## Characters and animation
+
+A character is a stack of layers, such as body, hair, clothes and weapon. Each layer's sheet
+has named animations in 1, 4 or 8 directions
+([ADR-080](../decisions/0080-characters-are-layers-with-named-animations.md)).
+
+```mermaid
+flowchart LR
+    state["Replica<br/>walking, facing left,<br/>iron sword"] --> pick["Choose animation,<br/>direction and frame"]
+    look["Look: layers and colours"] --> pick
+    pick --> list["Draw list"]
+```
+
+The server sends what a character is doing. It never sends frames.
+
+## Effects and atmosphere
+
+- **Visual effects** combine sprites, particles, light, shake, flash and sound. A spell, hit,
+  event or script starts one by name
+  ([ADR-081](../decisions/0081-visual-effects-are-content.md)).
+- **Maps** have music, ambient light, light sources, weather and fog.
+- **Day and night** follow a clock owned by the server. Events and NPCs can use it.
+- Effects have a budget, and players can reduce flashing and shaking.
+
+None of this changes the game's state, so it may use ordinary random numbers and time.
+
 ## Game interface
 
 Every screen a player sees is a file in the game folder that a game maker can edit: login,

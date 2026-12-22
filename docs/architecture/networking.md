@@ -7,6 +7,9 @@ sequenceDiagram
     participant C as Client
     participant L as Login endpoint, TLS
     participant G as Game server, UDP
+    opt new player
+        C->>L: sign up
+    end
     C->>L: name and password
     L->>L: check password hash, rate limit
     L-->>C: connect token, session keys, server address
@@ -19,9 +22,12 @@ sequenceDiagram
     else content missing
         G-->>C: missing content files
     end
-    C->>G: choose character, ready
+    C->>G: create or choose character, ready
     G-->>C: full view of the map
 ```
+
+Sign-up and password recovery also use the login endpoint
+([ADR-082](../decisions/0082-accounts-and-characters-are-created-on-the-server.md)).
 
 The login endpoint may run inside the server program. It is separate because
 passwords belong on TLS and game traffic belongs on UDP.
@@ -75,12 +81,14 @@ sequenceDiagram
     C->>C: move now, remember input 42
     C->>S: input 42
     S->>S: same movement rules
-    S-->>C: at (11,10), processed 42
+    S-->>C: position, processed 42
     C->>C: drop 42, replay newer inputs
     Note over C: Positions differ only if something blocked the move
 ```
 
-Client and server run the same movement kernel. Other players are drawn slightly in
+Client and server run the same movement kernel, with one input per tick. The server uses at
+most one input per tick. If one is late it repeats the last for a moment, then stops. The
+owner receives their exact position; others receive a rounded one. Other players are drawn slightly in
 the past, between two snapshots.
 
 ## Contracts
