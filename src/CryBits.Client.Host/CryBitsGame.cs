@@ -1,5 +1,6 @@
 using CryBits.Client.Host.Interface;
 using CryBits.Client.Host.World;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -158,8 +159,9 @@ internal sealed class CryBitsGame : Game
     {
         // Snapshots name no map yet, so the client assumes the class's starting map.
         var content = _graph.Game.Snapshot;
-        if (Guid.TryParse(_graph.Player.ClassId, out var id)
-            && content.Definitions.Classes.TryGet(new(id), out var definition))
+        var replicated = _screens.Player?.Profile?.Class;
+        var chosen = Guid.TryParse(_graph.Player.ClassId, out var id) ? new ContentId<ClassDefinition>(id) : default;
+        if (content.Definitions.Classes.TryGet(replicated ?? chosen, out var definition))
         {
             foreach (MapContent map in content.Maps.All)
             {

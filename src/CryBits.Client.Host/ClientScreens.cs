@@ -27,7 +27,6 @@ public sealed class ClientScreens
     private Task _running = Task.CompletedTask;
     private IReadOnlyList<CharacterSummary> _characters = [];
     private int _character;
-    private int _class;
 
     /// <summary>Creates the model.</summary>
     /// <param name="session">The session the actions use.</param>
@@ -251,7 +250,6 @@ public sealed class ClientScreens
     private void BindMenus(InterfaceBindings b)
     {
         b.Values["client.status"] = () => Status;
-        b.Values["client.class"] = () => SelectedClass() is { } c ? "Class: " + Text(c.Name) : "No classes";
         b.Actions["client.login"] = () =>
         {
             var (user, password) = Credentials();
@@ -279,7 +277,6 @@ public sealed class ClientScreens
                 await RefreshCharactersAsync();
             }
         });
-        b.Actions["client.next_class"] = () => _class++;
         b.Actions["client.play"] = () => Play();
         b.Actions["client.logout"] = () => Run(async () =>
         {
@@ -290,12 +287,6 @@ public sealed class ClientScreens
         b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
             $"{(index == _character ? "> " : string.Empty)}{c.Name}  (level {c.Level})",
             () => _character = index))];
-    }
-
-    private ClassDefinition? SelectedClass()
-    {
-        var classes = Content.Definitions.Classes.All;
-        return classes.Length == 0 ? null : classes[_class % classes.Length];
     }
 
     private void BindPlayer(InterfaceBindings b)

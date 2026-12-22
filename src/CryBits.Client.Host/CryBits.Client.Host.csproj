@@ -17,8 +17,8 @@
     <ProjectReference Include="../CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
     <ProjectReference Include="../CryBits.Rendering.MonoGame/CryBits.Rendering.MonoGame.csproj" />
   </ItemGroup>
-  <!-- The default interface; a game folder's own ui/ replaces it. -->
+  <!-- The starter game's interface is the default; a game folder's own ui/ replaces it. -->
   <ItemGroup>
-    <None Include="ui/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/StarterGame/ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
