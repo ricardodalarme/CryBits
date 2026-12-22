@@ -199,8 +199,8 @@ public sealed class EventFanOutTests
 
         TickResult result = harness.Tick();
 
-        // Only the death and the respawn are in the batch. Both name no entity, so neither is framed.
-        Assert.Equal(2, result.EventsConsumed);
+        // The death, the respawn and the rejection name no entity, so nothing is framed.
+        Assert.Equal(3, result.EventsConsumed);
         Assert.Equal(0, harness.Metrics.EventsEmittedCount);
         Assert.Equal(4, harness.Metrics.EventsSkippedCount);
         Assert.Empty(session.ControlFrames);

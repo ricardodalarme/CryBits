@@ -589,6 +589,16 @@ public sealed class ServerTickHost :
     /// </remarks>
     private void EmitBatch(ServerObserverReplication entry, TickEventAccumulator batch)
     {
+        // A rejection is not a broadcast: only the player whose command was refused hears of it.
+        var rejections = batch.Read<CommandRejectedEvent>();
+        for (var index = 0; index < rejections.Length; index++)
+        {
+            if (rejections[index].Actor == entry.LocalPlayer)
+            {
+                SendEvent(entry, entry.Emitter.EmitAsync(rejections[index]));
+            }
+        }
+
         var chat = batch.Read<ChatMessageEvent>();
         for (var index = 0; index < chat.Length; index++)
         {
@@ -880,11 +890,6 @@ public sealed class ServerTickHost :
     /// This is the ingress rejection path: a frame is refused before the graph runs, so the fact is not part of
     /// the zone's event batch and is never fanned out. It is delivered to the acting session's observer only,
     /// because a rejection names the actor that must learn about it.
-    /// </para>
-    /// <para>
-    /// The simulation also rejects commands from inside its systems (an out-of-range step, a cooldown, a
-    /// silenced chat line). Those facts are still undelivered: W7-I owns folding them into the fan-out, and
-    /// when it does, the delivery must keep the same rule — the acting observer only, never a broadcast.
     /// </para>
     /// </remarks>
     public void Reject(in CryBits.Simulation.Contracts.Events.CommandRejectedEvent rejection)

@@ -34,7 +34,7 @@ namespace CryBits.Simulation.Buffers;
 /// </para>
 /// <para>
 /// <b>Only facts with a consumer.</b> The batch carries the events the replication layer can frame:
-/// chat, damage, death, respawn, experience, level-up, item use/equip/unequip/drop/pickup, and shop
+/// chat, command rejections, damage, death, respawn, experience, level-up, item use/equip/unequip/drop/pickup, and shop
 /// purchase/sale. It deliberately carries neither the snapshot-sourced facts (movement, warp, spawn, despawn)
 /// nor a party change:
 /// </para>
@@ -48,12 +48,6 @@ namespace CryBits.Simulation.Buffers;
 /// <c>PartyRegistry.PendingChanges</c> after the global phase and emits the per-member fact there. That
 /// coordinator is W7-I, and this batch runs before it, so a party fact here would have no producer and no
 /// viable emission order. The type is re-added when the coordinator lands.
-/// </description></item>
-/// <item><description>
-/// A command rejection is not carried either: ingress rejects a frame before the graph runs and delivers that
-/// fact on its own path (W7-I owns the system-emitted rejections the simulation produces). If a later package
-/// folds those into the fan-out, the delivery must target the acting observer only — a rejection is not a
-/// broadcast.
 /// </description></item>
 /// </list>
 /// </remarks>
@@ -131,6 +125,7 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         _lastCapturedPhase = phase;
 
         Append(events.Read<ChatMessageEvent>());
+        Append(events.Read<CommandRejectedEvent>());
         Append(events.Read<DamageDealtEvent>());
         Append(events.Read<EntityDiedEvent>());
         Append(events.Read<EntityRespawnedEvent>());
