@@ -214,6 +214,13 @@ internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
             SnapshotFactory.Set((SnapshotComponentId.Inventory, SnapshotFactory.Inventory(slots))));
     }
 
+    public static ReplicaComponentMask Equipment(params (Guid? Item, int Amount)[] slots)
+    {
+        return new ReplicaComponentMask(
+            SnapshotComponentId.Mask(SnapshotComponentId.Equipment),
+            SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Inventory(slots))));
+    }
+
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)
     {
         return new ReplicaComponentMask(0, SnapshotFactory.Set((id, body)));

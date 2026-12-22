@@ -1,16 +1,34 @@
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Interface;
+using CryBits.Client.Session;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client;
 
-/// <summary>The inventory, equipment and shop grids.</summary>
+/// <summary>The inventory, equipment, hotbar and shop grids.</summary>
 public sealed partial class ClientScreens
 {
-    // Shorter than the slot names, so they fit inside a square.
-    private static readonly string[] EmptyPlaces = ["Hand", "Body", "Head", "Off", "Feet", "Ring"];
+    /// <summary>The list names the default screen files use for the item grids.</summary>
+    public const string InventoryGrid = "inventory.items";
+
+    /// <summary>The list name of the equipment grid.</summary>
+    public const string EquipmentGrid = "equipment.items";
+
+    /// <summary>The list name of the hotbar grid.</summary>
+    public const string HotbarGrid = "hotbar.items";
+
+    /// <summary>The list name of the shop stock grid.</summary>
+    public const string ShopGrid = "shop.stock";
+
+    private static readonly string[] EmptyPlaces = ["Wpn", "Armor", "Helm", "Shld", "Boot", "Acc"];
+    private readonly ContentId<ItemDefinition>[] _hotbar = CreateEmptyHotbar();
+    private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
+    private Action? _pendingRevert;
 
     private IReadOnlyList<ListEntry> InventoryRows()
     {
@@ -27,20 +45,22 @@ public sealed partial class ClientScreens
             var at = index;
             if (slot.IsEmpty || !Content.Definitions.Items.TryGet(slot.Item, out var item))
             {
-                rows.Add(new ListEntry(string.Empty, () => { }, new ItemSlot(null)));
+                rows.Add(new ListEntry(string.Empty, () => { }, new ItemSlot(null, IsEmpty: true)));
                 continue;
             }
 
             var hint = Shop is not null ? "Click to sell one"
                 : item.EquipSlot is not null ? "Click to equip"
                 : "Click to use";
+            Action activate = () => UseSlot(at, slot);
             rows.Add(new ListEntry(
                 $"{Text(item.Name)} x{slot.Amount}",
-                () => UseSlot(at, slot),
+                activate,
                 new ItemSlot(
                     item.Icon,
                     slot.Amount > 1 ? slot.Amount.ToString(CultureInfo.InvariantCulture) : string.Empty,
-                    Describe(item, hint))));
+                    Describe(item, hint + "\nDrag to move, Shift-drag to split")),
+                item.EquipSlot is not null && Shop is null ? () => EquipSlot(at) : null));
         }
 
         return rows;
@@ -59,12 +79,14 @@ public sealed partial class ClientScreens
             InventorySlotView slot = equipment[index];
             var place = (EquipmentSlot)index;
             var worn = !slot.IsEmpty && Content.Definitions.Items.TryGet(slot.Item, out var item) ? item : null;
+            Action unequip = () => UnequipSlot(place);
             rows.Add(new ListEntry(
                 $"{place}: {(worn is null ? "-" : Text(worn.Name))}",
-                () => Send(() => _session.UnequipAsync(place)),
+                unequip,
                 worn is null
-                    ? new ItemSlot(null, EmptyPlaces.ElementAtOrDefault(index) ?? string.Empty, $"{place} (empty)")
-                    : new ItemSlot(worn.Icon, string.Empty, Describe(worn, "Click to take off"))));
+                    ? new ItemSlot(null, EmptyPlaces.ElementAtOrDefault(index) ?? string.Empty, $"{place} (empty)", IsEmpty: true)
+                    : new ItemSlot(worn.Icon, string.Empty, Describe(worn, "Click to take off")),
+                worn is null ? null : unequip));
         }
 
         return rows;
@@ -76,18 +98,57 @@ public sealed partial class ClientScreens
             {
                 var price = stock.BuyPrice.ToString(CultureInfo.InvariantCulture);
                 var known = Content.Definitions.Items.TryGet(stock.Item, out var item);
+                var at = stock;
                 return new ListEntry(
                     $"{ItemName(stock.Item)}  -  {price} gold",
-                    () => Send(() => _session.BuyAsync(id, stock.Item, 1)),
+                    () => BuyStock(id, at),
                     known
                         ? new ItemSlot(item!.Icon, price, Describe(item, $"Click to buy for {price} gold"))
-                        : null);
+                        : new ItemSlot(null, price, "Unknown item", IsEmpty: true));
             })]
             : [];
+
+    private IReadOnlyList<ListEntry> HotbarRows()
+    {
+        var rows = new List<ListEntry>(_hotbar.Length);
+        for (var index = 0; index < _hotbar.Length; index++)
+        {
+            var at = index;
+            var badge = (index + 1).ToString(CultureInfo.InvariantCulture);
+            ContentId<ItemDefinition> bound = _hotbar[index];
+            if (bound.IsEmpty || !Content.Definitions.Items.TryGet(bound, out var item))
+            {
+                rows.Add(new ListEntry(
+                    string.Empty,
+                    () => { },
+                    new ItemSlot(null, badge, $"Hotbar {index + 1} (empty)", IsEmpty: true)));
+                continue;
+            }
+
+            rows.Add(new ListEntry(
+                Text(item.Name),
+                () => ClearHotbar(at),
+                new ItemSlot(item.Icon, badge, $"{Text(item.Name)}\nHotbar {index + 1}\nClick to clear")));
+        }
+
+        return rows;
+    }
+
+    private static ContentId<ItemDefinition>[] CreateEmptyHotbar()
+    {
+        var slots = new ContentId<ItemDefinition>[HotbarState.Capacity];
+        Array.Fill(slots, ContentId<ItemDefinition>.Empty);
+        return slots;
+    }
 
     private string Describe(ItemDefinition item, string hint)
     {
         var text = new StringBuilder(Text(item.Name));
+        if (item.Description is { } description)
+        {
+            text.Append('\n').Append(Text(description));
+        }
+
         if (item.EquipSlot is { } place)
         {
             text.Append(CultureInfo.InvariantCulture, $"\n{place}");
@@ -104,5 +165,486 @@ public sealed partial class ClientScreens
         }
 
         return text.Append('\n').Append(hint).ToString();
+    }
+
+    /// <summary>Applies one drag-and-drop between grid cells.</summary>
+    /// <param name="drop">The source and target cells.</param>
+    /// <returns><see langword="true"/> when a request or local change was started.</returns>
+    public bool ApplyGridDrop(ItemGridDrop drop)
+    {
+        ArgumentNullException.ThrowIfNull(drop);
+        if (IsAnyWaiting() || !TryGrid(drop.SourceGrid, out ItemGridKind source) || !TryGrid(drop.TargetGrid, out ItemGridKind target))
+        {
+            return false;
+        }
+
+        return (source, target) switch
+        {
+            (ItemGridKind.Inventory, ItemGridKind.Inventory) => MoveInventory(drop),
+            (ItemGridKind.Inventory, ItemGridKind.Equipment) => EquipFromInventory(drop),
+            (ItemGridKind.Equipment, ItemGridKind.Inventory) => UnequipToInventory(drop),
+            (ItemGridKind.Inventory, ItemGridKind.Hotbar) => BindFromInventory(drop),
+            (ItemGridKind.Hotbar, ItemGridKind.Inventory) => UnbindFromHotbar(drop),
+            (ItemGridKind.Inventory, ItemGridKind.Shop) => SellByDrop(drop),
+            (ItemGridKind.Shop, ItemGridKind.Inventory) => BuyByDrop(drop),
+            (ItemGridKind.Equipment, ItemGridKind.Hotbar) => Refuse(
+                ItemGridKind.Hotbar, "Only bag items can be bound to the hotbar."),
+            _ => false,
+        };
+    }
+
+    private bool MoveInventory(ItemGridDrop drop)
+    {
+        if (Player?.Inventory is not { } inventory
+            || !TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+            || slot.IsEmpty)
+        {
+            return false;
+        }
+
+        if (drop.FromIndex == drop.ToIndex)
+        {
+            return false;
+        }
+
+        int amount = drop.Split ? Math.Max(1, slot.Amount / 2) : slot.Amount;
+        return SendGrid(
+            [ItemGridKind.Inventory],
+            () => _session.MoveItemAsync(drop.FromIndex, drop.ToIndex, amount));
+    }
+
+    private bool EquipFromInventory(ItemGridDrop drop)
+    {
+        if (Player?.Inventory is not { } inventory
+            || !TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+            || slot.IsEmpty
+            || !Content.Definitions.Items.TryGet(slot.Item, out var item))
+        {
+            return false;
+        }
+
+        if (item.EquipSlot != (EquipmentSlot)drop.ToIndex)
+        {
+            return Refuse(ItemGridKind.Equipment, $"{Text(item.Name)} does not fit that slot.");
+        }
+
+        return EquipSlot(drop.FromIndex);
+    }
+
+    private bool UnequipToInventory(ItemGridDrop drop)
+    {
+        if (Player?.Equipment is not { } equipment
+            || drop.FromIndex < 0
+            || drop.FromIndex >= equipment.Slots.Length
+            || equipment[drop.FromIndex].IsEmpty
+            || Player?.Inventory is not { } inventory
+            || drop.ToIndex < 0
+            || drop.ToIndex >= inventory.Slots.Length)
+        {
+            return false;
+        }
+
+        return UnequipSlot((EquipmentSlot)drop.FromIndex);
+    }
+
+    private bool BindFromInventory(ItemGridDrop drop)
+    {
+        if (Player?.Inventory is not { } inventory
+            || !TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+            || slot.IsEmpty
+            || drop.ToIndex < 0
+            || drop.ToIndex >= _hotbar.Length)
+        {
+            return false;
+        }
+
+        return BindHotbar(drop.ToIndex, drop.FromIndex, slot.Item);
+    }
+
+    private bool UnbindFromHotbar(ItemGridDrop drop)
+    {
+        if (drop.FromIndex < 0 || drop.FromIndex >= _hotbar.Length || _hotbar[drop.FromIndex].IsEmpty)
+        {
+            return false;
+        }
+
+        return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, ContentId<ItemDefinition>.Empty);
+    }
+
+    private bool SellByDrop(ItemGridDrop drop)
+    {
+        if (Shop is not { } shop
+            || Player?.Inventory is not { } inventory
+            || !TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+            || slot.IsEmpty)
+        {
+            return false;
+        }
+
+        return SendGrid(
+            [ItemGridKind.Inventory, ItemGridKind.Shop],
+            () => _session.SellAsync(shop, slot.Item, 1));
+    }
+
+    private bool BuyByDrop(ItemGridDrop drop)
+    {
+        if (Shop is not { } id
+            || !Content.Definitions.Shops.TryGet(id, out var shop)
+            || drop.FromIndex < 0
+            || drop.FromIndex >= shop.Items.Length
+            || drop.ToIndex < 0
+            || Player?.Inventory is not { } inventory
+            || drop.ToIndex >= inventory.Slots.Length)
+        {
+            return false;
+        }
+
+        ContentId<ItemDefinition> item = shop.Items[drop.FromIndex].Item;
+        return SendGrid(
+            [ItemGridKind.Shop, ItemGridKind.Inventory],
+            () => _session.BuyAsync(id, item, 1));
+    }
+
+    private void UseSlot(int index, InventorySlotView slot)
+    {
+        if (Shop is { } shop)
+        {
+            SendGrid(
+                [ItemGridKind.Inventory, ItemGridKind.Shop],
+                () => _session.SellAsync(shop, slot.Item, 1));
+        }
+        else if (Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
+        {
+            EquipSlot(index);
+        }
+        else
+        {
+            SendGrid(
+                [ItemGridKind.Inventory],
+                () => _session.UseItemAsync(index));
+        }
+    }
+
+    private bool EquipSlot(int index)
+    {
+        if (Player?.Inventory is not { } inventory
+            || !TrySlot(inventory, index, out InventorySlotView slot)
+            || slot.IsEmpty
+            || !Content.Definitions.Items.TryGet(slot.Item, out var item)
+            || item.EquipSlot is null)
+        {
+            return false;
+        }
+
+        return SendGrid(
+            [ItemGridKind.Inventory, ItemGridKind.Equipment],
+            () => _session.EquipAsync(index));
+    }
+
+    private bool UnequipSlot(EquipmentSlot place)
+    {
+        if (Player?.Equipment is not { } equipment
+            || equipment[(int)place].IsEmpty)
+        {
+            return false;
+        }
+
+        return SendGrid(
+            [ItemGridKind.Equipment, ItemGridKind.Inventory],
+            () => _session.UnequipAsync(place));
+    }
+
+    private bool BuyStock(ContentId<ShopDefinition> shop, ShopItem stock)
+    {
+        if (IsAnyWaiting())
+        {
+            return false;
+        }
+
+        return SendGrid(
+            [ItemGridKind.Shop, ItemGridKind.Inventory],
+            () => _session.BuyAsync(shop, stock.Item, 1));
+    }
+
+    private bool BindHotbar(int hotbarSlot, int inventorySlot, ContentId<ItemDefinition> bound)
+    {
+        if (hotbarSlot < 0 || hotbarSlot >= _hotbar.Length)
+        {
+            return false;
+        }
+
+        ContentId<ItemDefinition> previous = _hotbar[hotbarSlot];
+        return SendGrid(
+            [ItemGridKind.Hotbar],
+            () => _session.BindHotbarAsync(hotbarSlot, inventorySlot),
+            waitForSnapshot: false,
+            onSent: () => _hotbar[hotbarSlot] = bound,
+            onRejected: () => _hotbar[hotbarSlot] = previous);
+    }
+
+    private bool ClearHotbar(int hotbarSlot)
+    {
+        if (hotbarSlot < 0 || hotbarSlot >= _hotbar.Length || _hotbar[hotbarSlot].IsEmpty)
+        {
+            return false;
+        }
+
+        return BindHotbar(hotbarSlot, BindHotbarCommand.Clear, ContentId<ItemDefinition>.Empty);
+    }
+
+    private bool Refuse(ItemGridKind grid, string message)
+    {
+        if (RefuseWaiting(message))
+        {
+            Log(message);
+        }
+        else
+        {
+            GridState state = State(grid);
+            state.Message = message;
+        }
+
+        return false;
+    }
+
+    private bool SendGrid(
+        IReadOnlyList<ItemGridKind> grids,
+        Func<Task<ClientCommandResult>> request,
+        bool waitForSnapshot = true,
+        Action? onSent = null,
+        Action? onRejected = null)
+    {
+        if (IsAnyWaiting())
+        {
+            return false;
+        }
+
+        (object? Inventory, object? Equipment) stamp = (Player?.Inventory, Player?.Equipment);
+        long now = Environment.TickCount64;
+        foreach (ItemGridKind grid in grids)
+        {
+            GridState state = State(grid);
+            state.Waiting = true;
+            state.Pending = "Waiting for the server...";
+            state.Message = string.Empty;
+            state.WaitForSnapshot = waitForSnapshot;
+            state.ClearAfter = 0;
+            state.Since = now;
+            state.Stamp = stamp;
+        }
+
+        _pendingRevert = onRejected;
+        _ = CompleteGridRequestAsync(grids, request, onSent);
+        return true;
+    }
+
+    private async Task CompleteGridRequestAsync(
+        IReadOnlyList<ItemGridKind> grids,
+        Func<Task<ClientCommandResult>> request,
+        Action? onSent)
+    {
+        ClientCommandResult result;
+        try
+        {
+            result = await request();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            result = ClientCommandResult.Fail(exception.Message);
+        }
+
+        if (!result.Succeeded)
+        {
+            RefuseGrids(grids, Friendly(result.Error!), log: true);
+            return;
+        }
+
+        onSent?.Invoke();
+        foreach (ItemGridKind grid in grids)
+        {
+            GridState state = State(grid);
+            if (state.Waiting && !state.WaitForSnapshot)
+            {
+                state.ClearAfter = Environment.TickCount64 + 250;
+            }
+        }
+    }
+
+    private void UpdateGridWaiting()
+    {
+        if (!IsAnyWaiting())
+        {
+            return;
+        }
+
+        (object? Inventory, object? Equipment) stamp = (Player?.Inventory, Player?.Equipment);
+        long now = Environment.TickCount64;
+        foreach (GridState state in _gridStates.Values)
+        {
+            if (!state.Waiting)
+            {
+                continue;
+            }
+
+            if (state.ClearAfter != 0)
+            {
+                if (now < state.ClearAfter)
+                {
+                    continue;
+                }
+
+                state.Waiting = false;
+                state.Pending = string.Empty;
+                state.ClearAfter = 0;
+                _pendingRevert = null;
+                continue;
+            }
+
+            if (!state.WaitForSnapshot)
+            {
+                continue;
+            }
+
+            if (!Equals(state.Stamp, stamp))
+            {
+                state.Waiting = false;
+                state.Pending = string.Empty;
+                _pendingRevert = null;
+            }
+            else if (now - state.Since > 5000)
+            {
+                state.Waiting = false;
+                state.Pending = string.Empty;
+                state.Message = "The server did not answer.";
+                _pendingRevert = null;
+            }
+        }
+    }
+
+    private bool RefuseWaiting(string message)
+    {
+        bool refused = false;
+        foreach (GridState state in _gridStates.Values)
+        {
+            if (!state.Waiting)
+            {
+                continue;
+            }
+
+            refused = true;
+            state.Waiting = false;
+            state.Pending = string.Empty;
+            state.ClearAfter = 0;
+            state.Message = message;
+        }
+
+        if (refused || _pendingRevert is not null)
+        {
+            Action? revert = _pendingRevert;
+            _pendingRevert = null;
+            revert?.Invoke();
+        }
+
+        return refused;
+    }
+
+    private void RefuseGrids(IReadOnlyList<ItemGridKind> grids, string message, bool log)
+    {
+        Action? revert = _pendingRevert;
+        _pendingRevert = null;
+        revert?.Invoke();
+        foreach (ItemGridKind grid in grids)
+        {
+            GridState state = State(grid);
+            state.Waiting = false;
+            state.Pending = string.Empty;
+            state.ClearAfter = 0;
+            state.Message = message;
+        }
+
+        if (log && message.Length > 0)
+        {
+            Log(message);
+        }
+    }
+
+    private bool IsAnyWaiting()
+    {
+        foreach (GridState state in _gridStates.Values)
+        {
+            if (state.Waiting)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsGridWaiting(ItemGridKind grid) => State(grid).Waiting;
+
+    private string GridStatusText(ItemGridKind grid)
+    {
+        GridState state = State(grid);
+        return state.Waiting ? state.Pending
+            : state.Message.Length > 0 ? state.Message
+            : Hint(grid);
+    }
+
+    private string Hint(ItemGridKind grid) => grid switch
+    {
+        ItemGridKind.Inventory when Shop is not null => "Click to sell. Drag to move, Shift-drag splits.",
+        ItemGridKind.Inventory => "Drag to move, Shift-drag splits. E equips.",
+        ItemGridKind.Equipment => "Click to take off. Drop here to equip.",
+        ItemGridKind.Shop => "Click to buy. Drop bag items here to sell.",
+        ItemGridKind.Hotbar => "Drag bag items here to bind. Click to clear.",
+        _ => string.Empty,
+    };
+
+    private GridState State(ItemGridKind grid)
+    {
+        if (!_gridStates.TryGetValue(grid, out GridState? state))
+        {
+            state = new GridState();
+            _gridStates.Add(grid, state);
+        }
+
+        return state;
+    }
+
+    private static bool TryGrid(string name, out ItemGridKind kind)
+    {
+        (kind, bool found) = name switch
+        {
+            InventoryGrid => (ItemGridKind.Inventory, true),
+            EquipmentGrid => (ItemGridKind.Equipment, true),
+            HotbarGrid => (ItemGridKind.Hotbar, true),
+            ShopGrid => (ItemGridKind.Shop, true),
+            _ => (default, false),
+        };
+        return found;
+    }
+
+    private static bool TrySlot(InventoryView inventory, int index, out InventorySlotView slot)
+    {
+        if (index < 0 || index >= inventory.Slots.Length)
+        {
+            slot = InventorySlotView.Empty;
+            return false;
+        }
+
+        slot = inventory[index];
+        return true;
+    }
+
+    private sealed class GridState
+    {
+        public bool Waiting;
+        public string Pending = string.Empty;
+        public string Message = string.Empty;
+        public bool WaitForSnapshot;
+        public long ClearAfter;
+        public long Since;
+        public (object? Inventory, object? Equipment) Stamp;
     }
 }

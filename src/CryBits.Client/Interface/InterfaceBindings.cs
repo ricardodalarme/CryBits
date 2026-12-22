@@ -21,6 +21,22 @@ public enum ItemRarity : byte
     Legendary,
 }
 
+/// <summary>The item grids the default interface shows.</summary>
+public enum ItemGridKind : byte
+{
+    /// <summary>The player's bag.</summary>
+    Inventory,
+
+    /// <summary>The player's worn equipment.</summary>
+    Equipment,
+
+    /// <summary>The quick-access bindings.</summary>
+    Hotbar,
+
+    /// <summary>The open shop's stock.</summary>
+    Shop,
+}
+
 /// <summary>One row of a list the interface fills.</summary>
 /// <param name="Text">What the row shows.</param>
 /// <param name="Activate">What clicking, or confirming with keyboard or gamepad, does.</param>

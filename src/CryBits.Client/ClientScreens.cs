@@ -111,6 +111,8 @@ public sealed partial class ClientScreens
         {
             Record(raised);
         }
+
+        UpdateGridWaiting();
     }
 
     /// <summary>Signs in and moves to the character screen.</summary>
@@ -235,8 +237,18 @@ public sealed partial class ClientScreens
                 Log($"You reached level {raised.Amount}!");
                 Announce($"Level {raised.Amount}!");
                 break;
-            case ClientEventKind.CommandRejected when Refusal((CommandRejectionReason)raised.Detail) is { } why:
-                Log(why);
+            case ClientEventKind.CommandRejected:
+                var reason = (CommandRejectionReason)raised.Detail;
+                if (Refusal(reason) is { } why)
+                {
+                    RefuseWaiting(why);
+                    Log(why);
+                }
+                else if (RefuseWaiting("The server refused that."))
+                {
+                    Log("The server refused that.");
+                }
+
                 break;
             case ClientEventKind.Experience when raised.Subject == self:
                 Log($"You gain {raised.Amount} experience.");
@@ -256,6 +268,12 @@ public sealed partial class ClientScreens
         CommandRejectionReason.NotVisible => "You cannot see that.",
         CommandRejectionReason.NotEnoughCurrency => "Not enough gold.",
         CommandRejectionReason.InventoryFull => "Your bag is full.",
+        CommandRejectionReason.OutOfRange => "That slot is not there.",
+        CommandRejectionReason.InvalidState => "You cannot do that now.",
+        CommandRejectionReason.ReservationConflict => "That slot is reserved by a trade.",
+        CommandRejectionReason.RateLimited => "Too fast. Wait a moment.",
+        CommandRejectionReason.Unauthorized => "You cannot do that.",
+        CommandRejectionReason.UnknownTarget => "That is no longer there.",
         _ => null,
     };
 
@@ -391,24 +409,25 @@ public sealed partial class ClientScreens
         b.Actions["rpg.close_inventory"] = () => InventoryOpen = false;
         b.Actions["rpg.close_equipment"] = () => EquipmentOpen = false;
         b.Actions["rpg.close_shop"] = () => Shop = null;
-        b.Lists["inventory.items"] = InventoryRows;
-        b.Lists["equipment.items"] = EquipmentRows;
-        b.Lists["shop.stock"] = ShopRows;
-    }
-
-    private void UseSlot(int index, InventorySlotView slot)
-    {
-        if (Shop is { } shop)
-        {
-            Send(() => _session.SellAsync(shop, slot.Item, 1));
-        }
-        else if (Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
-        {
-            Send(() => _session.EquipAsync(index));
-        }
-        else
-        {
-            Send(() => _session.UseItemAsync(index));
-        }
+        b.Values["inventory.status"] = () => GridStatusText(ItemGridKind.Inventory);
+        b.Values["equipment.status"] = () => GridStatusText(ItemGridKind.Equipment);
+        b.Values["hotbar.status"] = () => GridStatusText(ItemGridKind.Hotbar);
+        b.Values["shop.status"] = () => GridStatusText(ItemGridKind.Shop);
+        b.Flags["inventory.waiting"] = () => IsGridWaiting(ItemGridKind.Inventory);
+        b.Flags["equipment.waiting"] = () => IsGridWaiting(ItemGridKind.Equipment);
+        b.Flags["hotbar.waiting"] = () => IsGridWaiting(ItemGridKind.Hotbar);
+        b.Flags["shop.waiting"] = () => IsGridWaiting(ItemGridKind.Shop);
+        b.Lists[InventoryGrid] = InventoryRows;
+        b.Lists[EquipmentGrid] = EquipmentRows;
+        b.Lists[HotbarGrid] = HotbarRows;
+        b.Lists[ShopGrid] = ShopRows;
+        b.GridDrops[InventoryGrid] = drop => ApplyGridDrop(drop);
+        b.GridDrops[EquipmentGrid] = drop => ApplyGridDrop(drop);
+        b.GridDrops[HotbarGrid] = drop => ApplyGridDrop(drop);
+        b.GridDrops[ShopGrid] = drop => ApplyGridDrop(drop);
+        b.GridWaiting[InventoryGrid] = () => IsGridWaiting(ItemGridKind.Inventory);
+        b.GridWaiting[EquipmentGrid] = () => IsGridWaiting(ItemGridKind.Equipment);
+        b.GridWaiting[HotbarGrid] = () => IsGridWaiting(ItemGridKind.Hotbar);
+        b.GridWaiting[ShopGrid] = () => IsGridWaiting(ItemGridKind.Shop);
     }
 }
