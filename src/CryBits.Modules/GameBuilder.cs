@@ -1,5 +1,6 @@
 using System.Reflection;
 using CryBits.Content.Definitions;
+using CryBits.Modules.Wire;
 using CryBits.Simulation.Contracts.Components;
 
 namespace CryBits.Modules;
@@ -75,19 +76,19 @@ public sealed class GameBuilder
 
     /// <summary>Adds a command named by its <see cref="CommandAttribute"/>.</summary>
     public GameBuilder AddCommand<T>()
-        where T : struct => AddCommand<T>(NameOf<T, CommandAttribute>(a => a.Name));
+        where T : struct, IWireContract<T> => AddCommand<T>(NameOf<T, CommandAttribute>(a => a.Name));
 
     /// <summary>Adds a command that cannot carry the attribute.</summary>
     public GameBuilder AddCommand<T>(string name)
-        where T : struct => Add(_commands, name, typeof(T));
+        where T : struct, IWireContract<T> => Add(_commands, name, typeof(T));
 
     /// <summary>Adds an event named by its <see cref="EventAttribute"/>.</summary>
     public GameBuilder AddEvent<T>()
-        where T : struct => AddEvent<T>(NameOf<T, EventAttribute>(a => a.Name));
+        where T : struct, IWireContract<T> => AddEvent<T>(NameOf<T, EventAttribute>(a => a.Name));
 
     /// <summary>Adds an event that cannot carry the attribute.</summary>
     public GameBuilder AddEvent<T>(string name)
-        where T : struct => Add(_events, name, typeof(T));
+        where T : struct, IWireContract<T> => Add(_events, name, typeof(T));
 
     /// <summary>Adds a content definition named by its <see cref="DefinitionAttribute"/>.</summary>
     public GameBuilder AddDefinition<T>()

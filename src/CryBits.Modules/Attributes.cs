@@ -24,6 +24,14 @@ public sealed class EventAttribute(string name) : Attribute
     public string Name => name;
 }
 
+/// <summary>Marks a struct that travels between programs and is neither a command nor an event.</summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class MessageAttribute(string name) : Attribute
+{
+    /// <summary>The <c>module.thing</c> name.</summary>
+    public string Name => name;
+}
+
 /// <summary>Names a content definition. The name is also its folder under <c>definitions/</c>.</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class DefinitionAttribute(string name) : Attribute

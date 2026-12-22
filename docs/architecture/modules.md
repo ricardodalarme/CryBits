@@ -44,7 +44,7 @@ public sealed record OreDefinition : Definition<OreDefinition>, IValidatedDefini
 public readonly record struct MiningSkill(int Level, int Experience);
 
 [Command("mygame.mine")]
-public readonly record struct Mine(EntityHandle Node);
+public readonly partial record struct Mine(EntityHandle Node);
 
 public sealed class MiningShared : IGameModule
 {
@@ -116,6 +116,26 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 The interface and input layers only have names, so `ClientModel.Values` and `Bindings` can be
 listed. A value reads from an `IComponentSource`, and a binding sends to an `ICommandSink`.
 
+## Contracts on the wire
+
+A struct marked `[Command]`, `[Event]`, `[Message]` or `[Component]` and declared `partial` gets
+its serializer generated. Commands, events and messages must be `partial`. A project that
+declares them references the generator:
+
+```xml
+<ProjectReference Include=".../CryBits.CodeGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+```
+
+| Travels | Does not |
+|---|---|
+| `bool`, integers, `char`, `string` (4096 bytes), `Guid`, enums | `float`, `double`, `object`, classes |
+| Structs of these, such as `EntityHandle` and `ContentId<T>`, and `T?` | Structs with private state |
+| `ImmutableArray<T>` (1024 entries), inline arrays | `List<T>`, arrays, dictionaries |
+
+A member that cannot travel is a build error on its line. Reading never throws: cut off, extra or
+impossible bytes make `WireContract.TryRead` return false. The network does not carry module
+contracts yet.
+
 ## Order between modules
 
 Two systems that write the same component must be ordered. A system names what it runs after or
@@ -150,8 +170,8 @@ points at nothing, also inside nested records, lists and dictionaries, naming ev
 |---|---|---|
 | Definition | JSON loading, validation, references | Bundle, editor form |
 | Component | Storage, number, dirty tracking, state hash | Snapshots, saving |
-| Command | Number, unknown ones reported | Serialization, rate limit, ownership check, routing |
-| Event | Number | Phase visibility, delivery to the right clients |
+| Command | Number, serializer, unknown ones reported | Rate limit, ownership check, routing |
+| Event | Number, serializer | Phase visibility, delivery to the right clients |
 | System | Order, checked writes | Timing metrics |
 | Condition or effect | Nothing | Serialization, editor picker, handler lookup |
 
@@ -195,8 +215,9 @@ services is checked when the first zone is built.
   engine's systems with names and stages. The client has to use `ClientModel`.
 - **Built-in features.** `RpgShared` registers the engine's components only. No built-in system,
   command or event is a module yet, so there are no `rpg.` names to order against.
-- **Commands and events over the network** (E03-04). Module ones have numbers and nothing
-  carries them.
+- **Commands and events over the network** (E03-04). Module ones have numbers and serializers,
+  and nothing carries them. The handshake does not compare `ContractHash` yet. The engine's own
+  messages still come from `protocol/*.cbs`.
 - **Saving and replication** of module components (E03-06).
 - **Definitions in the bundle** (E03-05). The compiler and `--game` output skip the module
   folders, and the editor has no forms for them.
