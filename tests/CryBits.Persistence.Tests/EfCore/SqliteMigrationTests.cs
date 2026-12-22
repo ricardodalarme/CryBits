@@ -2,6 +2,8 @@ using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
@@ -144,6 +146,46 @@ public sealed class SqliteMigrationTests
 
         Assert.Contains("RecoveryCodeHash", columns);
         Assert.Contains("RecoveryCodeScheme", columns);
+    }
+
+    [Fact]
+    public async Task TheRecoveryCodeMigrationKeepsExistingAccountsWithNullRecoveryColumns()
+    {
+        await using var database = SqliteTestDatabase.CreateEmpty();
+        await using (var context = database.CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261023214336_Initial");
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "accounts"
+                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
+                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt")
+                VALUES
+                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
+                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
+                """,
+                TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync();
+        }
+
+        await using var store = database.CreateStore();
+        var loaded = await store.Accounts.GetAsync(TestData.AccountId);
+        var byName = await store.Accounts.FindByNormalizedUsernameAsync("ALICE");
+
+        Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
+        Assert.True(byName.IsSuccess, byName.IsFailure ? byName.Error.Message : null);
+        Assert.Equal("Alice", loaded.Value.UsernameDisplay);
+        Assert.Null(loaded.Value.RecoveryCodeHash);
+        Assert.Null(loaded.Value.RecoveryCodeScheme);
+        Assert.Equal(TestData.AccountId, byName.Value.Id);
     }
 
     [Fact]

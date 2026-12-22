@@ -68,11 +68,9 @@ public sealed class AccountRecordTests
     [Fact]
     public void Recovery_code_material_is_optional_validated_and_redacted()
     {
-        var account = TestData.Account() with
-        {
-            RecoveryCodeHash = "recovery-hash-value",
-            RecoveryCodeScheme = "argon2id",
-        };
+        var account = TestData.Account(
+            recoveryCodeHash: "recovery-hash-value",
+            recoveryCodeScheme: "argon2id");
 
         Assert.Equal("recovery-hash-value", account.RecoveryCodeHash);
         Assert.Equal("argon2id", account.RecoveryCodeScheme);
@@ -80,6 +78,43 @@ public sealed class AccountRecordTests
         Assert.DoesNotContain("argon2id", account.ToString(), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeHash = " " });
         Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeScheme = " " });
+    }
+
+    /// <summary>The recovery hash and scheme must be both present or both absent.</summary>
+    [Fact]
+    public void Recovery_code_hash_and_scheme_are_a_pair()
+    {
+        Assert.Null(TestData.Account().RecoveryCodeHash);
+        Assert.Null(TestData.Account().RecoveryCodeScheme);
+        Assert.Throws<ArgumentException>(() => TestData.Account(recoveryCodeHash: "hash-only"));
+        Assert.Throws<ArgumentException>(() => TestData.Account(recoveryCodeScheme: "argon2id-only"));
+        Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeHash = "hash-only" });
+        Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeScheme = "argon2id-only" });
+
+        var paired = TestData.Account(recoveryCodeHash: "hash", recoveryCodeScheme: "argon2id");
+        var updated = paired with { RecoveryCodeHash = "new-hash", RecoveryCodeScheme = "new-scheme" };
+        Assert.Equal("new-hash", updated.RecoveryCodeHash);
+        Assert.Equal("new-scheme", updated.RecoveryCodeScheme);
+        Assert.Throws<ArgumentException>(() => paired with { RecoveryCodeHash = null });
+        Assert.Throws<ArgumentException>(() => paired with { RecoveryCodeScheme = null });
+    }
+
+    /// <summary>The recovery hash and scheme enforce the durable column lengths.</summary>
+    [Fact]
+    public void Recovery_code_fields_reject_values_over_the_column_length()
+    {
+        Assert.Throws<ArgumentException>(() => TestData.Account(
+            recoveryCodeHash: new string('h', 257),
+            recoveryCodeScheme: "argon2id"));
+        Assert.Throws<ArgumentException>(() => TestData.Account(
+            recoveryCodeHash: "hash",
+            recoveryCodeScheme: new string('s', 65)));
+
+        var maximum = TestData.Account(
+            recoveryCodeHash: new string('h', 256),
+            recoveryCodeScheme: new string('s', 64));
+        Assert.Equal(256, maximum.RecoveryCodeHash!.Length);
+        Assert.Equal(64, maximum.RecoveryCodeScheme!.Length);
     }
 
     /// <summary>Accounts compare by durable value, not by reference.</summary>

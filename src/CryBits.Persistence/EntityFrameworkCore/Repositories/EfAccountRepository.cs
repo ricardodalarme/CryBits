@@ -1,4 +1,5 @@
 using CryBits.Core.Results;
+using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Mapping;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
@@ -45,7 +46,7 @@ public sealed class EfAccountRepository : IAccountRepository
                 ? Result<AccountRecord>.Fail(
                     PersistenceErrors.NotFoundError(
                         $"No account has the normalized username '{usernameNormalized}'."))
-                : Result<AccountRecord>.Ok(RecordMapping.ToRecord(entity));
+                : Map(entity);
         }
         catch (OperationCanceledException)
         {
@@ -73,7 +74,7 @@ public sealed class EfAccountRepository : IAccountRepository
             return entity is null
                 ? Result<AccountRecord>.Fail(
                     PersistenceErrors.NotFoundError($"Account {accountId} does not exist."))
-                : Result<AccountRecord>.Ok(RecordMapping.ToRecord(entity));
+                : Map(entity);
         }
         catch (OperationCanceledException)
         {
@@ -99,7 +100,7 @@ public sealed class EfAccountRepository : IAccountRepository
             _context.Accounts.Add(entity);
             await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             _context.Entry(entity).State = EntityState.Detached;
-            return Result<AccountRecord>.Ok(RecordMapping.ToRecord(entity));
+            return Map(entity);
         }
         catch (OperationCanceledException)
         {
@@ -157,7 +158,7 @@ public sealed class EfAccountRepository : IAccountRepository
                 .AsNoTracking()
                 .SingleAsync(value => value.Id == account.Id, cancellationToken)
                 .ConfigureAwait(false);
-            return Result<AccountRecord>.Ok(RecordMapping.ToRecord(stored));
+            return Map(stored);
         }
         catch (OperationCanceledException)
         {
@@ -167,6 +168,20 @@ public sealed class EfAccountRepository : IAccountRepository
         {
             return Result<AccountRecord>.Fail(
                 Infrastructure.StorageErrors.Map(exception, "Updating an account"));
+        }
+    }
+
+    private static Result<AccountRecord> Map(AccountEntity entity)
+    {
+        try
+        {
+            return Result<AccountRecord>.Ok(RecordMapping.ToRecord(entity));
+        }
+        catch (ArgumentException exception)
+        {
+            return Result<AccountRecord>.Fail(
+                PersistenceErrors.InvalidStateError(
+                    $"Account {entity.Id} violates a durable invariant: {exception.Message}"));
         }
     }
 
