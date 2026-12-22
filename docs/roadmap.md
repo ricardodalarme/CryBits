@@ -38,6 +38,7 @@ Last checked against the code on 2026-12-22.
 |---|---|---|
 | Edit items, NPCs, classes, shops | Parts | Needs a running content service |
 | Edit maps and tilesets | Parts | Same |
+| Change a map's music, light and weather | None | Shown as text only |
 | Change the game's screens and windows | None | Built-in layout only; moving to Gum |
 | Choose the tile size | None | Fixed at 32 pixels |
 | Create animations and effects | None | |
@@ -48,7 +49,7 @@ Last checked against the code on 2026-12-22.
 | Download and run without the .NET SDK | None | |
 | Export a game for players | None | |
 | Update a game that people already play | None | |
-| Template and sample game | None | |
+| Template and a finished demo game | None | |
 | NuGet packages | None | |
 
 ## Order

@@ -134,7 +134,7 @@ boundary. Everything else is a folder. See
 | Simulation | Own sparse-set ECS | Already built and tested; needs dirty tracking and replay |
 | Game drawing and sound | MonoGame | Proven, with shaders, sound and gamepads |
 | Game interface | Gum | Visual editor for game makers; runs inside MonoGame |
-| Editor interface | Avalonia | Mature desktop controls |
+| Editor interface | Avalonia with Nox | Mature desktop controls, a theme made for editors, movable panels |
 | Editor map drawing | SkiaSharp | Already part of Avalonia; runs the same draw list |
 | Transport | LiteNetLib over UDP | Unreliable delivery, no native install |
 | Login | TLS | Standard and well reviewed |
