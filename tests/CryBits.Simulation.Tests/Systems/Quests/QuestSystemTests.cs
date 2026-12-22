@@ -1,0 +1,328 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Tests.Systems.Core;
+using CryBits.Simulation.Tests.Systems.Dialogues;
+using CryBits.Simulation.Tests.Systems.Inventory;
+using CryBits.Testing.Hashing;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+
+namespace CryBits.Simulation.Tests.Systems.Quests;
+
+/// <summary>Verifies quest kill counting, party sharing, and atomic hand-in.</summary>
+public sealed class QuestSystemTests
+{
+    /// <summary>Kills count for the killer only up to the objective count.</summary>
+    [Fact]
+    public void Kill_counts_for_the_killer_up_to_the_objective_count()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
+        zone.AcceptQuest(player, DialogueQuestTestKit.KillQuest);
+
+        Kill(zone, wolf, player, tick: 1);
+        Assert.Equal(1, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(
+            QuestState.Active,
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+
+        Kill(zone, wolf, player, tick: 2);
+        Assert.Equal(2, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(
+            QuestState.Ready,
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+
+        Kill(zone, wolf, player, tick: 3);
+        Assert.Equal(2, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
+    }
+
+    /// <summary>A death with no killer, a non-NPC victim, or an unresolvable killer is ignored.</summary>
+    [Fact]
+    public void Kill_without_a_resolvable_killer_or_npc_victim_is_ignored()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var otherPlayer = zone.AddPlayer(2, new TilePosition(2, 1));
+        var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
+        zone.AcceptQuest(player, DialogueQuestTestKit.KillQuest);
+
+        Kill(zone, wolf, killer: null, tick: 1);
+        Kill(zone, otherPlayer, player, tick: 2);
+        Kill(zone, wolf, new EntityHandle(99, 1), tick: 3);
+
+        Assert.Equal(0, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
+
+        Kill(zone, wolf, player, tick: 4);
+        Assert.Equal(1, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
+    }
+
+    /// <summary>Same-map party members share the kill; another map or another player does not.</summary>
+    [Fact]
+    public void Party_members_on_the_same_map_share_the_kill()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var killer = zone.AddPlayer(1, new TilePosition(1, 1));
+        var sameMapMember = zone.AddPlayer(2, new TilePosition(2, 1));
+        var otherMapMember = zone.AddPlayer(3, new TilePosition(1, 1), map: CoreSystemTestKit.WarpMap);
+        var bystander = zone.AddPlayer(4, new TilePosition(3, 1));
+        var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
+
+        zone.AcceptQuest(killer, DialogueQuestTestKit.KillQuest);
+        zone.AcceptQuest(sameMapMember, DialogueQuestTestKit.KillQuest);
+        zone.AcceptQuest(otherMapMember, DialogueQuestTestKit.KillQuest);
+        zone.AcceptQuest(bystander, DialogueQuestTestKit.KillQuest);
+
+        Assert.True(zone.Parties.TryInvite(new Tick(0), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(2), out _));
+        Assert.True(zone.Parties.TryAccept(new Tick(1), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(2), out _));
+        Assert.True(zone.Parties.TryInvite(new Tick(2), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(3), out _));
+        Assert.True(zone.Parties.TryAccept(new Tick(3), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(3), out _));
+
+        Kill(zone, wolf, killer, tick: 10);
+
+        Assert.Equal(1, Kills(zone, killer, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(1, Kills(zone, sameMapMember, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(0, Kills(zone, otherMapMember, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(0, Kills(zone, bystander, DialogueQuestTestKit.KillQuest, objective: 0));
+    }
+
+    /// <summary>A handed-in quest no longer counts kills.</summary>
+    [Fact]
+    public void Done_quest_stops_counting()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
+        zone.AcceptQuest(player, DialogueQuestTestKit.KillQuest);
+        Kill(zone, wolf, player, tick: 1);
+        Kill(zone, wolf, player, tick: 2);
+
+        MarkDone(zone, player, DialogueQuestTestKit.KillQuest);
+        Kill(zone, wolf, player, tick: 3);
+
+        Assert.Equal(2, Kills(zone, player, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(
+            QuestState.Done,
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+    }
+
+    /// <summary>Handing in takes the items, pays the reward and experience, and marks the quest done once.</summary>
+    [Fact]
+    public void Handing_in_removes_items_pays_rewards_and_marks_done()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
+
+        Interact(zone, player, speaker, tick: 1);
+        var greeting = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.Equal(DialogueQuestTestKit.ReadyItemChoices, greeting.Choices);
+
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 2);
+
+        var shown = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.Equal(DialogueQuestTestKit.FinishedItemNode, shown.Node);
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+
+        Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Pelt));
+        Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
+        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.True(zone.World.Read<QuestLog>(player)[zone.World.Read<QuestLog>(player).IndexOf(DialogueQuestTestKit.ItemQuest)].Done);
+        Assert.Equal(
+            QuestState.Done,
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
+
+        // The now-done quest is not offered again, and repeating the choice changes nothing.
+        Interact(zone, player, speaker, tick: 3);
+        var repeatedGreeting = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.Equal(DialogueQuestTestKit.GreetingChoices, repeatedGreeting.Choices);
+
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 4);
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
+        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
+    }
+
+    /// <summary>Handing in without enough items is rejected and leaves everything unchanged.</summary>
+    [Fact]
+    public void Handing_in_without_the_items_changes_nothing()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 1)));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
+        var inventoryBefore = zone.World.Read<InventoryState>(player);
+        var logBefore = zone.World.Read<QuestLog>(player);
+
+        Interact(zone, player, speaker, tick: 1);
+        var greeting = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.Equal(DialogueQuestTestKit.GreetingChoices, greeting.Choices);
+
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 2);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
+        Assert.Equal(0, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(
+            QuestState.Active,
+            QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
+    }
+
+    /// <summary>A hand-in whose reward cannot fit rolls back the item removal and quest progress.</summary>
+    [Fact]
+    public void Handing_in_is_atomic_when_the_reward_cannot_fit()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.FullExcept((DialogueQuestTestKit.Pelt, 1)));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AcceptQuest(player, DialogueQuestTestKit.AtomicQuest);
+
+        const int readyAtomicChoices =
+            (1 << DialogueQuestTestKit.AcceptKillChoice)
+            | (1 << DialogueQuestTestKit.FinishAtomicChoice)
+            | (1 << DialogueQuestTestKit.OpenShopChoice)
+            | (1 << DialogueQuestTestKit.LeaveChoice);
+
+        var inventoryBefore = zone.World.Read<InventoryState>(player);
+        var logBefore = zone.World.Read<QuestLog>(player);
+        var progressionBefore = zone.World.Read<ProgressionComponent>(player);
+
+        Interact(zone, player, speaker, tick: 1);
+        var greeting = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.Equal(readyAtomicChoices, greeting.Choices);
+
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishAtomicChoice, tick: 2);
+
+        AssertRejected(zone, CommandRejectionReason.InventoryFull);
+        Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
+        Assert.True(progressionBefore.Equals(zone.World.Read<ProgressionComponent>(player)));
+        Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Blade));
+        Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Buckler));
+        Assert.Equal(DialogueQuestTestKit.GreetNode, zone.World.Read<DialogueSession>(player).Node);
+    }
+
+    /// <summary>A reserved item slot blocks the hand-in without changing anything.</summary>
+    [Fact]
+    public void Handing_in_respects_a_reserved_item_slot()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent(), new StubReservations(0));
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
+        var inventoryBefore = zone.World.Read<InventoryState>(player);
+        var logBefore = zone.World.Read<QuestLog>(player);
+
+        Interact(zone, player, speaker, tick: 1);
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 2);
+
+        AssertRejected(zone, CommandRejectionReason.ReservationConflict);
+        Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
+    }
+
+    /// <summary>Repeating the same fixed-seed command sequence produces the same state hash.</summary>
+    [Fact]
+    public void Repeated_runs_of_the_same_commands_produce_the_same_state_hash()
+    {
+        var first = RunScripted();
+        var second = RunScripted();
+
+        Assert.Equal(first.Hash, second.Hash);
+        Assert.Equal(first.State, second.State);
+    }
+
+    private static (ulong Hash, string State) RunScripted()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
+
+        zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
+        Interact(zone, player, speaker, tick: 1);
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 2);
+        zone.AcceptQuest(player, DialogueQuestTestKit.KillQuest);
+        Kill(zone, wolf, player, tick: 3);
+        Kill(zone, wolf, player, tick: 4);
+
+        var log = zone.World.Read<QuestLog>(player);
+        var kills = log[log.IndexOf(DialogueQuestTestKit.KillQuest)].Kills(0);
+        var done = log[log.IndexOf(DialogueQuestTestKit.ItemQuest)].Done;
+        var state = $"{kills}:{done}:"
+            + DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold) + ":"
+            + zone.World.Read<ProgressionComponent>(player).Experience;
+
+        return (CanonicalStateHasher.Hash(zone.World), state);
+    }
+
+    private static void Interact(DialogueQuestZone zone, EntityHandle actor, EntityHandle target, long tick)
+    {
+        zone.AddCommand(new InteractCommand(actor, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, tick);
+    }
+
+    private static void Choose(DialogueQuestZone zone, EntityHandle actor, int node, int choice, long tick)
+    {
+        zone.AddCommand(new DialogueChooseCommand(actor, (uint)tick, node, choice));
+        zone.RunPhase(SystemPhase.Simulation, tick);
+    }
+
+    private static void Kill(DialogueQuestZone zone, EntityHandle victim, EntityHandle? killer, long tick)
+    {
+        zone.StageEvent(new EntityDiedEvent(victim, killer, new Tick(tick)));
+        zone.RunPhase(SystemPhase.GlobalDomain, tick);
+    }
+
+    private static int Kills(
+        DialogueQuestZone zone,
+        EntityHandle player,
+        ContentId<QuestDefinition> quest,
+        int objective)
+    {
+        var log = zone.World.Read<QuestLog>(player);
+        var slot = log.IndexOf(quest);
+        return slot < 0 ? 0 : log[slot].Kills(objective);
+    }
+
+    private static void MarkDone(DialogueQuestZone zone, EntityHandle player, ContentId<QuestDefinition> quest)
+    {
+        var log = zone.World.Read<QuestLog>(player);
+        var slot = log.IndexOf(quest);
+        using var write = zone.World.Write<QuestLog>(player);
+        write.Value = log.With(slot, log[slot] with { Done = true });
+    }
+
+    private static void AssertRejected(DialogueQuestZone zone, CommandRejectionReason expected)
+    {
+        var rejections = zone.Events<CommandRejectedEvent>();
+        Assert.Equal(1, rejections.Length);
+        Assert.Equal(expected, rejections[0].Reason);
+    }
+}
