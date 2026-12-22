@@ -646,6 +646,8 @@ public sealed class TickCharacterPersistenceTests
 
         public bool HasPending(Guid characterId) => false;
 
+        public bool CanEnqueueTrades(int count) => Accept;
+
         public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson)
         {
             if (!Accept)
@@ -682,6 +684,8 @@ public sealed class TickCharacterPersistenceTests
                 disconnectPriority ? CharacterSnapshotPriority.Disconnect : CharacterSnapshotPriority.Dirty);
 
         public bool HasPending(Guid characterId) => false;
+
+        public bool CanEnqueueTrades(int count) => _worker.CanEnqueueTogether(count);
 
         public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
 

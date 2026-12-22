@@ -121,15 +121,16 @@ internal static class DomainTestKit
     /// <param name="world">The world the system mutates.</param>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="tick">The tick number.</param>
+    /// <param name="zone">The zone the context represents, or the fixture zone when omitted.</param>
     /// <returns>The context.</returns>
-    internal static SystemContext Context(World world, ContentSnapshot content, long tick) =>
+    internal static SystemContext Context(World world, ContentSnapshot content, long tick, ZoneId? zone = null) =>
         new(
             world,
             content,
             TickContext(tick),
             new ZoneSpatialIndex(),
             new ReplicationJournal(8),
-            new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone));
+            new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, zone ?? CoreSystemTestKit.Zone));
 
     /// <summary>Adds a player entity with the complete character component set.</summary>
     /// <param name="world">The world to add to.</param>
@@ -215,10 +216,10 @@ internal sealed class RecordingTradeJournal : ITradeJournal
     }
 }
 
-/// <summary>A snapshot sink that records every accepted snapshot and can refuse enqueues.</summary>
+/// <summary>A snapshot sink that records every accepted snapshot and can refuse enqueues by zone.</summary>
 internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource
 {
-    private readonly Queue<(EntityKey Key, EntityHandle Handle, ZoneId Zone)> _refusals = new();
+    private readonly Dictionary<ZoneId, Queue<(EntityKey Key, EntityHandle Handle)>> _refusals = [];
 
     /// <summary>Gets or sets a value indicating whether the sink accepts snapshots.</summary>
     internal bool Accept { get; set; } = true;
@@ -232,12 +233,20 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacter
     /// <summary>Gets the number of enqueue attempts, accepted or refused.</summary>
     internal int Attempts { get; private set; }
 
-    /// <summary>Records a deferred refusal of a snapshot the sink already reported as accepted.</summary>
+    /// <summary>Records a deferred refusal for one zone of a snapshot the sink already reported as accepted.</summary>
     /// <param name="key">The durable character identity.</param>
     /// <param name="handle">The zone-local handle.</param>
-    /// <param name="zone">The zone.</param>
-    internal void Refuse(EntityKey key, EntityHandle handle, ZoneId zone) =>
-        _refusals.Enqueue((key, handle, zone));
+    /// <param name="zone">The zone whose commit refused the snapshot.</param>
+    internal void Refuse(EntityKey key, EntityHandle handle, ZoneId zone)
+    {
+        if (!_refusals.TryGetValue(zone, out var queue))
+        {
+            queue = new Queue<(EntityKey Key, EntityHandle Handle)>();
+            _refusals.Add(zone, queue);
+        }
+
+        queue.Enqueue((key, handle));
+    }
 
     /// <inheritdoc />
     public bool TryEnqueue(in CharacterSnapshot snapshot)
@@ -255,17 +264,26 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacter
     }
 
     /// <inheritdoc />
-    public bool TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone)
+    public bool TryTakeRefusal(ZoneId zone, out EntityKey key, out EntityHandle handle)
     {
-        if (_refusals.Count == 0)
+        if (!_refusals.TryGetValue(zone, out var queue) || queue.Count == 0)
         {
+            if (queue is not null)
+            {
+                _refusals.Remove(zone);
+            }
+
             key = EntityKey.Empty;
             handle = EntityHandle.None;
-            zone = ZoneId.Empty;
             return false;
         }
 
-        (key, handle, zone) = _refusals.Dequeue();
+        (key, handle) = queue.Dequeue();
+        if (queue.Count == 0)
+        {
+            _refusals.Remove(zone);
+        }
+
         return true;
     }
 }

@@ -4,6 +4,7 @@ using CryBits.Core.Time;
 using CryBits.Persistence.Models;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Scheduling;
 using CryBits.Server.Observability;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Snapshots;
@@ -165,13 +166,22 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private readonly CharacterSaveRequest[] _flushBuffer;
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
     private readonly List<StagedTrade> _stagedTrades = [];
-    private readonly Queue<StagedSnapshotRefusal> _refusedSnapshots = new();
+
+    /// <summary>
+    /// Deferred snapshot refusals, grouped by the zone whose commit refused them. Tick-thread only.
+    /// </summary>
+    /// <remarks>
+    /// A snapshot refusal is reported only to the zone that produced the snapshot, so one zone's snapshot
+    /// system can never drain or apply another zone's refusal. Both the commit and the snapshot system run
+    /// on the authoritative tick thread, so no gate is needed.
+    /// </remarks>
+    private readonly Dictionary<ZoneId, Queue<StagedSnapshotRefusal>> _refusedSnapshots = [];
 
     private Tick _tick;
     private int _tickStarted;
     private int _sealed;
     private int _degraded;
-    private bool _stagingZone;
+    private ZoneId _stagingZone = ZoneId.Empty;
 
     /// <summary>Creates the boundary.</summary>
     /// <param name="worker">The debounced persistence worker.</param>
@@ -502,8 +512,18 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return false;
         }
 
-        if (_stagingZone)
+        if (!_stagingZone.IsEmpty)
         {
+            if (!snapshot.Zone.Equals(_stagingZone))
+            {
+                _metrics?.Rejected();
+                _logger.LogError(
+                    "A character snapshot for zone {SnapshotZone} was offered while zone {StagingZone} had an open effect scope; the snapshot was refused instead of staged for another zone.",
+                    snapshot.Zone,
+                    _stagingZone);
+                return false;
+            }
+
             _stagedSnapshots.Add(new StagedSnapshot(snapshot.Key, snapshot.Handle, snapshot.Zone, tick, record));
             return true;
         }
@@ -611,8 +631,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <inheritdoc />
     /// <remarks>
     /// Refuses, which cancels the trade, when either character cannot be saved. An accepted trade is written
-    /// as one transaction with both characters. Inside a zone effect scope the record is staged and applied
-    /// only when the zone tick commits (ADR-069).
+    /// as one transaction with both characters. Inside a zone effect scope the record is staged, preflighted
+    /// before <c>EndTick</c>, and applied only after the zone tick commits (ADR-069).
     /// </remarks>
     public bool TryRecord(in TradeJournalEntry entry)
     {
@@ -639,7 +659,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}""");
         }
 
-        if (_stagingZone)
+        if (!_stagingZone.IsEmpty)
         {
             _stagedTrades.Add(new StagedTrade(entry, first, second, json));
             return true;
@@ -673,27 +693,64 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     }
 
     /// <inheritdoc />
-    public void BeginZoneEffects()
+    public void BeginZoneEffects(ZoneId zone)
     {
-        if (_stagingZone)
+        if (zone.IsEmpty)
+        {
+            throw new ArgumentException("A zone effect scope must name a real zone.", nameof(zone));
+        }
+
+        if (!_stagingZone.IsEmpty)
         {
             throw new InvalidOperationException("A zone effect scope is already open.");
         }
 
         _stagedSnapshots.Clear();
         _stagedTrades.Clear();
-        _stagingZone = true;
+        _stagingZone = zone;
+    }
+
+    /// <inheritdoc />
+    public void PrepareZoneEffects()
+    {
+        if (_stagingZone.IsEmpty)
+        {
+            return;
+        }
+
+        if (Volatile.Read(ref _sealed) != 0)
+        {
+            throw CommitRefusal(
+                $"The staged effects of zone {_stagingZone} cannot be prepared because the persistence boundary is sealed.");
+        }
+
+        for (var index = 0; index < _stagedTrades.Count; index++)
+        {
+            StagedTrade trade = _stagedTrades[index];
+            if (trade.First.Id == trade.Second.Id)
+            {
+                throw CommitRefusal(
+                    $"The staged trade {trade.Entry.Trade} of zone {_stagingZone} names character {trade.First.Id} on both sides and cannot be committed.");
+            }
+        }
+
+        if (_stagedTrades.Count > 0 && !_worker.CanEnqueueTrades(_stagedTrades.Count))
+        {
+            throw CommitRefusal(
+                $"The persistence worker cannot accept {_stagedTrades.Count} staged trade(s) from zone {_stagingZone}; the tick is refused before any durable effect is applied.");
+        }
     }
 
     /// <inheritdoc />
     public void CommitZoneEffects()
     {
-        if (!_stagingZone)
+        if (_stagingZone.IsEmpty)
         {
             return;
         }
 
-        _stagingZone = false;
+        var zone = _stagingZone;
+        _stagingZone = ZoneId.Empty;
 
         try
         {
@@ -706,10 +763,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 if (!CommitTrade(in entry, trade.First, trade.Second, trade.Json))
                 {
                     _logger.LogError(
-                        "The staged trade of {TradeId} was refused when its zone committed; the tick is aborted so the applied trade is discarded.",
-                        entry.Trade);
-                    throw new InvalidOperationException(
-                        $"The staged trade {entry.Trade} was refused when its zone committed; the zone tick must not commit.");
+                        "The staged trade of {TradeId} in zone {ZoneId} was refused when its zone committed; the tick is aborted so the applied trade is discarded.",
+                        entry.Trade,
+                        zone);
+                    throw CommitRefusal(
+                        $"The staged trade {entry.Trade} of zone {zone} was refused when its zone committed; the zone tick must not commit.");
                 }
             }
 
@@ -719,12 +777,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 if (!CommitSnapshot(snapshot.Key, snapshot.Tick, snapshot.Record))
                 {
                     // The snapshot system already marked this row clean when the staged enqueue returned
-                    // true, so the refusal is reported back to it for a degraded retry on a later tick.
-                    _refusedSnapshots.Enqueue(
-                        new StagedSnapshotRefusal(snapshot.Key, snapshot.Handle, snapshot.Zone));
+                    // true, so the refusal is reported back to its own zone's snapshot system for a degraded
+                    // retry on a later tick.
+                    RecordRefusal(snapshot.Zone, snapshot.Key, snapshot.Handle);
                     _logger.LogWarning(
-                        "The staged snapshot of entity {EntityKey} was refused when its zone committed; the snapshot system is told so it retries and reports the character degraded.",
-                        snapshot.Key);
+                        "The staged snapshot of entity {EntityKey} in zone {ZoneId} was refused when its zone committed; the snapshot system is told so it retries and reports the character degraded.",
+                        snapshot.Key,
+                        snapshot.Zone);
                 }
             }
         }
@@ -736,20 +795,28 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     }
 
     /// <inheritdoc />
-    public bool TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone)
+    public bool TryTakeRefusal(ZoneId zone, out EntityKey key, out EntityHandle handle)
     {
-        if (_refusedSnapshots.Count == 0)
+        if (!_refusedSnapshots.TryGetValue(zone, out var queue) || queue.Count == 0)
         {
+            if (queue is not null)
+            {
+                _refusedSnapshots.Remove(zone);
+            }
+
             key = EntityKey.Empty;
             handle = EntityHandle.None;
-            zone = ZoneId.Empty;
             return false;
         }
 
-        StagedSnapshotRefusal refusal = _refusedSnapshots.Dequeue();
+        StagedSnapshotRefusal refusal = queue.Dequeue();
+        if (queue.Count == 0)
+        {
+            _refusedSnapshots.Remove(zone);
+        }
+
         key = refusal.Key;
         handle = refusal.Handle;
-        zone = refusal.Zone;
         return true;
     }
 
@@ -758,7 +825,27 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         _stagedTrades.Clear();
         _stagedSnapshots.Clear();
-        _stagingZone = false;
+        _stagingZone = ZoneId.Empty;
+    }
+
+    /// <summary>Queues one deferred refusal for the zone whose snapshot system must retry it.</summary>
+    private void RecordRefusal(ZoneId zone, EntityKey key, EntityHandle handle)
+    {
+        if (!_refusedSnapshots.TryGetValue(zone, out var queue))
+        {
+            queue = new Queue<StagedSnapshotRefusal>();
+            _refusedSnapshots.Add(zone, queue);
+        }
+
+        queue.Enqueue(new StagedSnapshotRefusal(key, handle));
+    }
+
+    /// <summary>Creates a commit refusal tagged with the owning boundary for the pipeline's fault report.</summary>
+    private static InvalidOperationException CommitRefusal(string message)
+    {
+        var exception = new InvalidOperationException(message);
+        exception.Data[SystemGraph.FaultedSystemKey] = "PersistenceCommit";
+        return exception;
     }
 
     private bool TryApplyTrade(EntityKey key, InventoryState inventory, EquipmentState? equipment, out CharacterRecord record)
@@ -975,8 +1062,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         Tick Tick,
         CharacterRecord Record);
 
-    /// <summary>A staged snapshot whose commit was refused and must be retried by the snapshot system.</summary>
-    private readonly record struct StagedSnapshotRefusal(EntityKey Key, EntityHandle Handle, ZoneId Zone);
+    /// <summary>A staged snapshot whose commit was refused and must be retried by its zone's snapshot system.</summary>
+    private readonly record struct StagedSnapshotRefusal(EntityKey Key, EntityHandle Handle);
 
     /// <summary>A validated trade record waiting for its zone tick to commit.</summary>
     private readonly record struct StagedTrade(

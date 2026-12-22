@@ -385,6 +385,84 @@ public sealed class CharacterSnapshotSystemTests
         Assert.Equal(0, system.DegradedCount);
     }
 
+    /// <summary>A deferred refusal is drained only by the snapshot system of the zone that recorded it.</summary>
+    [Fact]
+    public void A_deferred_refusal_is_only_taken_by_the_snapshot_system_of_its_zone()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var system = new CharacterSnapshotSystem(sink, diagnostics: diagnostics);
+        var handle = DomainTestKit.AddPlayer(world, 1);
+        var key = world.Entities.Key(handle);
+        var zoneA = CoreSystemTestKit.Zone;
+        var zoneB = new ZoneId(Guid.Parse("b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2"));
+
+        var first = DomainTestKit.Context(world, content, 1, zoneA);
+        system.Execute(in first);
+        Assert.Single(sink.Snapshots);
+
+        sink.Refuse(key, handle, zoneB);
+
+        var otherZone = DomainTestKit.Context(world, content, 2, zoneA);
+        system.Execute(in otherZone);
+        Assert.Equal(0, system.RejectedSnapshotCount);
+        Assert.Equal(0, diagnostics.Rejected);
+
+        var ownZone = DomainTestKit.Context(world, content, 3, zoneB);
+        system.Execute(in ownZone);
+        Assert.Equal(1, system.RejectedSnapshotCount);
+        Assert.Equal(1, diagnostics.Rejected);
+    }
+
+    /// <summary>A stale or foreign deferred refusal never marks a live replacement row degraded.</summary>
+    [Fact]
+    public void A_deferred_refusal_for_a_dead_or_reused_entity_does_not_mark_a_live_row_degraded()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var system = new CharacterSnapshotSystem(
+            sink,
+            options: new CharacterSnapshotOptions(saveCadenceTicks: 100),
+            diagnostics: diagnostics);
+        var zone = CoreSystemTestKit.Zone;
+        var original = DomainTestKit.AddPlayer(world, 1);
+        var originalKey = world.Entities.Key(original);
+
+        var first = DomainTestKit.Context(world, content, 1, zone);
+        system.Execute(in first);
+        Assert.Single(sink.Snapshots);
+
+        Assert.True(world.Destroy(original));
+
+        // The replacement reuses the slot index with a new generation and key.
+        var replacement = DomainTestKit.AddPlayer(world, 2);
+        Assert.Equal(original.Index, replacement.Index);
+        var replacementKey = world.Entities.Key(replacement);
+
+        var second = DomainTestKit.Context(world, content, 2, zone);
+        system.Execute(in second);
+        Assert.False(system.IsDegraded(replacementKey));
+
+        // A refusal for the destroyed original must not degrade or overwrite the live row.
+        sink.Refuse(originalKey, original, zone);
+        var third = DomainTestKit.Context(world, content, 3, zone);
+        system.Execute(in third);
+        Assert.False(system.IsDegraded(replacementKey));
+        Assert.Single(sink.Snapshots);
+
+        // A refusal whose key does not match the live handle must not touch the row either.
+        sink.Refuse(DomainTestKit.Key(99), replacement, zone);
+        var fourth = DomainTestKit.Context(world, content, 4, zone);
+        system.Execute(in fourth);
+        Assert.False(system.IsDegraded(replacementKey));
+        Assert.Single(sink.Snapshots);
+        Assert.Equal(0, system.DegradedCount);
+    }
+
     /// <summary>The save cadence suppresses an unchanged save but a dirty snapshot is saved immediately.</summary>
     [Fact]
     public void The_save_cadence_suppresses_unchanged_saves()

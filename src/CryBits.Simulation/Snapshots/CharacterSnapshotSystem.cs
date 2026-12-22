@@ -191,9 +191,10 @@ public interface ICharacterSnapshotSink
 /// The server stages a zone's snapshots until its tick commits (ADR-069). The staged enqueue therefore
 /// returns <see langword="true"/> before the sink knows whether the commit will be accepted, and the commit
 /// can still be refused by queue capacity or a sealed boundary. A sink that implements this interface
-/// reports each refused character here so <see cref="CharacterSnapshotSystem"/> can mark the row degraded,
-/// count the rejection, report it through the diagnostics port, and retry on the next tick exactly as it
-/// does for an immediate refusal.
+/// reports each refused character here, scoped to the zone whose commit refused it, so that zone's
+/// <see cref="CharacterSnapshotSystem"/> can validate the entity is still the same live character, mark
+/// the row degraded, count the rejection, report it through the diagnostics port, and retry on the next
+/// tick exactly as it does for an immediate refusal.
 /// </para>
 /// <para>
 /// Implementations run on the authoritative tick thread and must not block.
@@ -201,12 +202,12 @@ public interface ICharacterSnapshotSink
 /// </remarks>
 public interface ICharacterSnapshotRefusalSource
 {
-    /// <summary>Removes one deferred snapshot refusal, if any is recorded.</summary>
+    /// <summary>Removes one deferred snapshot refusal recorded for a zone, if any is queued.</summary>
+    /// <param name="zone">The zone whose snapshot system is asking.</param>
     /// <param name="key">The durable identity of the refused character.</param>
     /// <param name="handle">The zone-local handle the snapshot was taken from, for diagnostics only.</param>
-    /// <param name="zone">The zone the snapshot was taken in.</param>
     /// <returns><see langword="true"/> when a refusal was removed; otherwise <see langword="false"/>.</returns>
-    bool TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone);
+    bool TryTakeRefusal(ZoneId zone, out EntityKey key, out EntityHandle handle);
 }
 
 /// <summary>
@@ -356,10 +357,12 @@ public readonly record struct CharacterSnapshotOptions
 /// no wall clock, uses no random stream, and keeps no authoritative state in a field. Only the diagnostic
 /// message of an invariant violation formats a string, and only when a trace listener is attached.
 /// <para>
-/// A sink that implements <see cref="ICharacterSnapshotRefusalSource"/> can report a snapshot refused after a
-/// staged enqueue already returned <see langword="true"/>. The system drains those reports at the start of
-/// its next run: the refused character's row is marked degraded, the rejection is counted and reported
-/// through <see cref="ICharacterSnapshotDiagnostics.SnapshotRejected"/>, and the same run retries the save.
+/// A sink that implements <see cref="ICharacterSnapshotRefusalSource"/> can report a snapshot refused after
+/// a staged enqueue already returned <see langword="true"/>. The system drains only the reports recorded for
+/// its own zone at the start of its next run; each refusal is validated against the world so a stale,
+/// destroyed, or reused entity slot cannot mark a live character degraded. A valid refused character's row
+/// is marked degraded, the rejection is counted and reported through
+/// <see cref="ICharacterSnapshotDiagnostics.SnapshotRejected"/>, and the same run retries the save.
 /// </para>
 /// </para>
 /// </remarks>
@@ -528,7 +531,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         var zone = context.Random.Zone;
         var tick = context.Tick.Tick.Value;
 
-        ReportDeferredRefusals();
+        ReportDeferredRefusals(world, zone);
         foreach (var handle in world.Query<PlayerProfile>())
         {
             var key = world.Entities.Key(handle);
@@ -549,32 +552,48 @@ public sealed class CharacterSnapshotSystem : ISystem
         EvictOrphans(world);
     }
 
-    /// <summary>Reports every deferred refusal recorded by the sink since the last run.</summary>
+    /// <summary>Reports every deferred refusal recorded for this zone by the sink since the last run.</summary>
+    /// <param name="world">The zone world the refusals belong to.</param>
+    /// <param name="zone">The zone whose snapshot system is running.</param>
     /// <remarks>
+    /// <para>
     /// The refusal means the snapshot the system marked clean was actually not accepted at commit time. The
     /// row is degraded, the rejection is counted and reported, and the normal save path in this same run
     /// retries it because a degraded row is always due.
+    /// </para>
+    /// <para>
+    /// A refusal is applied only when its handle still names a live entity with the same durable key and the
+    /// tracking row belongs to that same key. A destroyed or reused slot and a foreign row are counted but
+    /// never touched, so a late refusal cannot degrade or overwrite a live character's tracking row.
+    /// </para>
     /// </remarks>
-    private void ReportDeferredRefusals()
+    private void ReportDeferredRefusals(World world, ZoneId zone)
     {
         if (_sink is not ICharacterSnapshotRefusalSource refusals)
         {
             return;
         }
 
-        while (refusals.TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone))
+        while (refusals.TryTakeRefusal(zone, out EntityKey key, out EntityHandle handle))
         {
             _rejectedSnapshotCount++;
             _diagnostics?.SnapshotRejected(key, handle, zone);
 
-            if (handle.Index >= (uint)_tracked.Length)
+            if (handle.Index >= (uint)_tracked.Length
+                || !world.Entities.IsAlive(handle)
+                || !world.Entities.Key(handle).Equals(key))
             {
                 continue;
             }
 
             ref var row = ref _tracked[(int)handle.Index];
 
-            if (!row.Tracked || !row.Key.Equals(key))
+            if (row.Tracked && !row.Key.Equals(key))
+            {
+                continue;
+            }
+
+            if (!row.Tracked)
             {
                 row = default;
                 row.Key = key;

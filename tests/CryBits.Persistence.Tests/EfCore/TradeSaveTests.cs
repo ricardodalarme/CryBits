@@ -85,6 +85,29 @@ public sealed class TradeSaveTests
         Assert.Single(gateway.JointSaves);
     }
 
+    [Fact]
+    public async Task Reservation_refuses_negative_counts_and_accounts_for_staged_pairs()
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var (giver, taker) = Pair();
+        var worker = new CharacterPersistenceWorker(
+            gateway,
+            new CharacterPersistenceWorkerOptions { Capacity = 1 });
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => worker.CanEnqueueTogether(-1));
+        Assert.True(worker.CanEnqueueTogether(0));
+        Assert.True(worker.CanEnqueueTogether(1));
+        Assert.False(worker.CanEnqueueTogether(2));
+
+        Assert.True(worker.TryEnqueueTogether(giver, taker, Trade()));
+        Assert.False(worker.CanEnqueueTogether(1));
+
+        // The pair stays reserved until it is written; a completed queue refuses new pairs.
+        var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
+        Assert.True(flush.IsComplete);
+        Assert.False(worker.CanEnqueueTogether(1));
+    }
+
     internal static async Task StopAtEveryStepAsync(ProviderTestDatabase database)
     {
         var (giver, taker) = Pair();

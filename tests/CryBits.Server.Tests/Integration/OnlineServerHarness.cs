@@ -107,6 +107,9 @@ internal sealed class RepositoryWriteWorker : ICharacterPersistenceWorker
 
     public bool HasPending(Guid characterId) => false;
 
+    /// <summary>Whether the worker could accept the supplied number of joint trade saves.</summary>
+    public bool CanEnqueueTrades(int count) => true;
+
     /// <inheritdoc />
     public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
 
