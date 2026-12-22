@@ -17,6 +17,8 @@ internal sealed class UdpSession : ISessionChannel
     private const int ChannelCount = 4;
     private const int Open = -1;
 
+    private static readonly TimeSpan DrainPoll = TimeSpan.FromMilliseconds(20);
+
     private static readonly object[] ChannelTags = [0, 1, 2, 3];
     private static int _sessionOrdinal;
 
@@ -286,31 +288,62 @@ internal sealed class UdpSession : ISessionChannel
 
         if (reason is TransportCloseReason.Normal or TransportCloseReason.ServerShutdown)
         {
-            using var deadline = new CancellationTokenSource(_options.CloseDrainTimeout);
-
-            try
-            {
-                while (true)
-                {
-                    var progress = _progress.WaitAsync(deadline.Token);
-
-                    if (CloseReason is not null || !HasPending())
-                    {
-                        break;
-                    }
-
-                    await progress.ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                // The peer stopped acknowledging. Close anyway.
-            }
+            await DrainAsync().ConfigureAwait(false);
         }
 
         Complete(reason);
         _peer.Disconnect([(byte)reason]);
         Release?.Invoke();
+    }
+
+    /// <summary>Waits for acknowledgements until none are missing, they stop coming, or the limit passes.</summary>
+    private async Task DrainAsync()
+    {
+        var time = TimeProvider.System;
+        var started = time.GetTimestamp();
+        var advanced = started;
+        var fewest = int.MaxValue;
+
+        while (true)
+        {
+            var progress = _progress.WaitAsync(CancellationToken.None);
+
+            if (CloseReason is not null || !HasPending())
+            {
+                return;
+            }
+
+            var outstanding = Outstanding();
+            if (outstanding < fewest)
+            {
+                fewest = outstanding;
+                advanced = time.GetTimestamp();
+            }
+
+            if (time.GetElapsedTime(advanced) >= _options.CloseDrainTimeout
+                || time.GetElapsedTime(started) >= _options.CloseDrainLimit)
+            {
+                return;
+            }
+
+            // A fragmented message raises no event until all of it arrived, so look again regularly.
+            await progress.WaitAsync(DrainPoll, time)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    /// <summary>Unacknowledged messages plus the fragments still waiting to enter the send window.</summary>
+    private int Outstanding()
+    {
+        var count = 0;
+        for (var slot = 0; slot < ChannelCount; slot++)
+        {
+            count += Volatile.Read(ref _pending[slot])
+                + _peer.GetPacketsCountInReliableQueue((byte)slot, ordered: true)
+                + _peer.GetPacketsCountInReliableQueue((byte)slot, ordered: false);
+        }
+
+        return count;
     }
 
     private bool HasPending()
