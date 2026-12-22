@@ -114,9 +114,13 @@ An ADR marked **proposed** is not permission to build it.
 
 ### Process
 
-- The integration branch is always green.
+- Ship whole features. The integration branch may be red for a short time: landing runs the
+  fast gate (`eng/gates-fast.sh`: build, and the tests the change can affect), the full gate
+  runs behind it, and a red full gate is fixed before anything else.
+- A flaky test is fixed by the lane that owns it. It does not hold unrelated work.
+- Do not push or open pull requests until the owner says so.
 - Integrate by rebase and `git merge --ff-only`. No merge commits.
-- One ticket per lane and worktree.
+- One area per lane and worktree; a lane may carry several tickets of that area.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
   `.github/**`, `eng/**`, `docs/**`, `.agents/**`, `AGENTS.md`) unless your ticket lists them.
 - The integration branch is read from `eng/integration-branch` (currently
@@ -131,15 +135,16 @@ An ADR marked **proposed** is not permission to build it.
 2. Work only in your worktree under `.slim/worktrees/<slug>`.
 3. Read the ticket, the architecture page and the skill before editing.
 4. Implement only the declared scope.
-5. Build and test what you changed. `./eng/gates.sh` runs once per batch, at landing
-   (`./eng/lane-finish.sh`); run it yourself when you work without an orchestrator.
+5. Build and test what you changed. Landing (`./eng/lane-finish.sh`) runs the fast gate and
+   the orchestrator runs `./eng/gates-full.sh` behind it; without an orchestrator, run
+   `./eng/gates.sh` yourself.
 6. Commit with Angular conventional commits, one logical change per commit.
 7. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
 
 ## Definition of done
 
 - Acceptance criteria met, including the one describing what a user can now do.
-- `eng/gates.sh` passes.
+- The fast gate passes, and the next full gate (`eng/gates-full.sh`) is not broken by it.
 - New public APIs are XML-documented.
 - Behaviour has tests; deterministic behaviour has a fixed-seed test.
 - No forbidden dependency or legacy reference.

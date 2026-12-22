@@ -20,39 +20,40 @@ python3 .work/work.py ready
 Finish lanes that already exist before opening new ones. Never delete a worktree with
 uncommitted or unmerged work: read it, then finish it or ask its owner.
 
-## Ship in batches
+## Ship features
 
-The goal is working commits on the integration branch every 20 to 30 minutes.
+Ship big, visible features and major refactors, not a stream of small tickets. First a game
+two people can play on a real server with the MonoGame and Gum client (free movement, fight,
+loot, shop, level up); then the editor and the module system.
 
-1. **Choose** two or three ready tickets in different projects on the path to the current
-   milestone ([references/milestones.md](references/milestones.md)). Split anything that
-   cannot land in about 30 minutes.
-2. **Open a lane each:** `python3 .work/work.py claim <id> <name>`, then
-   `./eng/lane-new.sh <slug>`.
-3. **Delegate** with [references/implementer-brief.md](references/implementer-brief.md).
-   An implementer commits as it goes, builds and tests only the projects it touched, never
-   runs `eng/gates.sh`, and never runs long stress loops.
-4. **Refill** a free lane as soon as its agent reports. Never wait for the whole batch.
-5. **Review** everything that is ready with one reviewer in a fresh context
-   (`reviewing-changes`). Read the diff yourself. Only blockers hold a lane back; warnings
-   become tickets unless the fix takes minutes. One fix round, then check the blockers.
-6. **Land** the ready lanes together: `./eng/lane-finish.sh <slug> <slug>...`. It stacks
-   them, runs the gates once on the tip and fast-forwards. A lane that is not ready waits
-   for the next batch. If the gates fail, drop the lane at fault and land the rest.
-7. **Record:** `python3 .work/work.py set <id> done`, commits in the ticket log, and
-   `docs/roadmap.md` when someone can now do something new.
-8. Go to 1.
+Five lanes, each owning one area:
 
-Proof that takes long, such as 50 runs under load, runs in the background after landing;
-the ticket stays in `review` until it passes.
+| Lane | Owns |
+|---|---|
+| client | `Client.*`, `Rendering.MonoGame`, `Input`, `Audio*`, the game's interface |
+| server | `Server*`, `Net`, `Persistence*`, `Protocol*`, `protocol/` |
+| simulation | `Simulation*`, `Core` |
+| content | `Content*`, `Editors`, `samples/` |
+| modules | the module API and built-in modules |
 
-## Parallel work
+1. Give an agent a whole feature or refactor, one to two hours of work, using
+   [references/implementer-brief.md](references/implementer-brief.md). It commits after every
+   working step and builds and tests only what it touches.
+2. **Decide shared contracts first** (messages, module API, shared files) when two lanes need
+   them, write them down, then let both build against them.
+3. Plan the lane's next item while it works. When it reports, give it that item at once.
+4. **Review.** A fresh reviewer for saves, networking, security, determinism and public API.
+   For everything else, read the diff yourself.
+5. **Land** ready lanes together: `./eng/lane-finish.sh <slug> <slug>...`. It runs the fast
+   gate once on the stacked tip.
+6. After every few landings run `./eng/gates-full.sh` in the background. A red result is the
+   next thing to fix.
+7. **Report** whenever something new works in the running game or editor, in three lines: what
+   to try, the command, and what is still broken.
 
-- Three lanes at most, and only when they touch different projects.
-- Run one `eng/gates.sh` at a time. Two at once make timing tests fail.
-- Shared files (`CryBits.slnx`, `Directory.*.props`, `eng/`, `.github/`, `docs/`,
-  `AGENTS.md`) belong to one lane at a time. Give them to the ticket that needs them.
-- After landing, rebase the other open lanes with `git rebase --no-update-refs`.
+Replace old code outright when that is simpler than migrating it. Do not stop to ask the owner
+unless something costs money, publishes something or destroys work; record other decisions in
+`.work` and continue.
 
 ## Milestone check
 

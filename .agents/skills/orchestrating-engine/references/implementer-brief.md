@@ -3,7 +3,7 @@
 Fill in every line. An agent that has to guess will guess.
 
 ```text
-You implement one CryBits ticket.
+You implement one CryBits feature.
 
 Ticket:    <id> <title>   (<absolute path of the ticket file>)
 Worktree:  <absolute path>   branch feat/<slug>
@@ -14,7 +14,7 @@ Shared files you may edit: <list, or none>
 Do not touch: everything else, the main checkout, other worktrees
 Already decided: <ADR numbers and anything learned from earlier tickets>
 Show that it works by: <command, test or picture>
-Speed: land-ready in about 30 minutes. Commit each working step. Build and test only the
+Speed: one to two hours. Commit after every working step. Build and test only the
        projects you touch; do not run eng/gates.sh or stress loops.
 
 Stop and report instead of guessing when an API, a design decision or a shared file is
