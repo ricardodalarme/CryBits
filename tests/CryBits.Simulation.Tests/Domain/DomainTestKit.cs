@@ -107,6 +107,7 @@ internal static class DomainTestKit
         world.Components.Register<HotbarState>(ComponentId.Hotbar);
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
+        world.Components.Register<QuestLog>(ComponentId.QuestLog);
         return world;
     }
 
@@ -155,6 +156,7 @@ internal static class DomainTestKit
         world.Add(handle, inventory ?? InventoryState.Empty);
         world.Add(handle, equipment ?? EquipmentState.Empty);
         world.Add(handle, hotbar ?? HotbarState.Empty);
+        world.Add(handle, default(QuestLog));
         world.Add(handle, default(ZoneTransfer));
         return handle;
     }

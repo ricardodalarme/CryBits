@@ -34,20 +34,25 @@ public sealed class CharacterStateTests
         Assert.Single(state.Inventory);
         Assert.Single(state.Equipment);
         Assert.Single(state.Hotbar);
+        Assert.Empty(state.Quests);
     }
 
-    /// <summary>The schema version is durable data, so a future migration can distinguish v1.</summary>
+    /// <summary>The schema version is durable data, so a migration can distinguish v1 from v2.</summary>
     [Fact]
     public void Schema_version_is_preserved_and_bounded()
     {
-        Assert.Equal(1, CharacterState.CurrentSchemaVersion);
+        Assert.Equal(2, CharacterState.CurrentSchemaVersion);
 
         var current = TestData.State();
-        Assert.Equal(1, current.SchemaVersion);
+        Assert.Equal(2, current.SchemaVersion);
         Assert.True(current.IsCurrentSchemaVersion);
 
+        var legacy = TestData.State(schemaVersion: 1);
+        Assert.Equal(1, legacy.SchemaVersion);
+        Assert.False(legacy.IsCurrentSchemaVersion);
+
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 3));
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = CharacterState.CurrentSchemaVersion + 1 });
     }
@@ -64,6 +69,7 @@ public sealed class CharacterStateTests
             Inventory = default,
             Equipment = default,
             Hotbar = default,
+            Quests = default,
         };
 
         Assert.False(state.Inventory.IsDefault);
@@ -72,6 +78,35 @@ public sealed class CharacterStateTests
         Assert.Empty(state.Equipment);
         Assert.False(state.Hotbar.IsDefault);
         Assert.Empty(state.Hotbar);
+        Assert.False(state.Quests.IsDefault);
+        Assert.Empty(state.Quests);
+    }
+
+    /// <summary>Quest slots are bounded, non-negative, unique, and drop empty identities.</summary>
+    [Fact]
+    public void Quest_slots_are_validated()
+    {
+        var quest = new ContentId<QuestDefinition>(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"));
+        var entry = new QuestSlotState(0, quest, 2, 1, 0, 0, Done: true);
+        Assert.True(entry.IsValid);
+        Assert.Equal(2, entry.Kills(0));
+        Assert.Equal(1, entry.Kills(1));
+        Assert.False(new QuestSlotState(QuestSlotState.Capacity, quest, 0, 0, 0, 0, false).IsValid);
+        Assert.False(new QuestSlotState(0, quest, -1, 0, 0, 0, false).IsValid);
+
+        var withQuests = TestData.State(quests: [entry]);
+        Assert.Single(withQuests.Quests);
+        Assert.Equal(entry, withQuests.Quests[0]);
+
+        var hole = TestData.State(quests: [new QuestSlotState(0, ContentId<QuestDefinition>.Empty, 0, 0, 0, 0, false)]);
+        Assert.Empty(hole.Quests);
+
+        Assert.Throws<ArgumentException>(() =>
+            TestData.State(quests: [new QuestSlotState(QuestSlotState.Capacity, quest, 0, 0, 0, 0, false)]));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.State(quests: [new QuestSlotState(0, quest, -1, 0, 0, 0, false)]));
+        Assert.Throws<ArgumentException>(() =>
+            TestData.State(quests: [entry, entry]));
     }
 
     /// <summary>Inventory slots must be inside the capacity, consistent, and unique.</summary>
@@ -158,8 +193,10 @@ public sealed class CharacterStateTests
         Assert.False(state.Inventory.IsDefault);
         Assert.False(state.Equipment.IsDefault);
         Assert.False(state.Hotbar.IsDefault);
+        Assert.False(state.Quests.IsDefault);
         Assert.Equal(InventorySlotState.Capacity, 30);
         Assert.Equal(HotbarSlotState.Capacity, 10);
+        Assert.Equal(QuestSlotState.Capacity, 32);
     }
 
     /// <summary>Zone, map, level, progression counters, and vitals are bounded durable data.</summary>
@@ -198,6 +235,11 @@ public sealed class CharacterStateTests
 
         Assert.False(first.ContentEquals(changed));
         Assert.False(first.ContentEquals(null));
+
+        var quest = new ContentId<QuestDefinition>(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"));
+        var withQuest = second with { Quests = [new QuestSlotState(0, quest, 0, 0, 0, 0, Done: false)] };
+        Assert.False(first.ContentEquals(withQuest));
+        Assert.True(withQuest.ContentEquals(withQuest with { }));
     }
 
     /// <summary>The document round-trips through System.Text.Json with the pinned enum and slot shape.</summary>
@@ -213,6 +255,17 @@ public sealed class CharacterStateTests
             ],
             Equipment = [new EquipmentSlotState(EquipmentSlot.Armor, TestData.ItemId)],
             Hotbar = [new HotbarSlotState(2, TestData.ItemId)],
+            Quests =
+            [
+                new QuestSlotState(
+                    1,
+                    new ContentId<QuestDefinition>(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd")),
+                    2,
+                    1,
+                    0,
+                    0,
+                    Done: true),
+            ],
         };
         var options = new JsonSerializerOptions
         {
@@ -229,8 +282,10 @@ public sealed class CharacterStateTests
         Assert.Equal(4, restored.Inventory[1].Slot);
         Assert.Equal(EquipmentSlot.Armor, restored.Equipment[0].Slot);
         Assert.Equal(2, restored.Hotbar[0].Slot);
+        Assert.Equal(2, restored.Quests[0].Kills0);
+        Assert.True(restored.Quests[0].Done);
         Assert.Contains("\"Facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"Slot\":\"Armor\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"SchemaVersion\":1", json, StringComparison.Ordinal);
+        Assert.Contains("\"SchemaVersion\":2", json, StringComparison.Ordinal);
     }
 }

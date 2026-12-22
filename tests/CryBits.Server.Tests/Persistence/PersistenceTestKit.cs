@@ -28,7 +28,8 @@ internal static class PersistenceTestKit
         int level = 8,
         long experience = 4321,
         int inventorySlot = 3,
-        ContentId<ClassDefinition>? classId = null)
+        ContentId<ClassDefinition>? classId = null,
+        QuestLog? quests = null)
     {
         var record = Record();
         var inventory = InventoryState.Empty.WithSlot(
@@ -59,6 +60,7 @@ internal static class PersistenceTestKit
             inventory,
             equipment,
             hotbar,
+            quests ?? default,
             PartyId.Empty,
             hasPendingTransfer: false,
             transfer: default);

@@ -131,6 +131,7 @@ public sealed class CharacterService : ICharacterService
             request.Inventory.IsDefault ? ImmutableArray<InventorySlotState>.Empty : request.Inventory,
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,
+            ImmutableArray<QuestSlotState>.Empty,
             null,
             0,
             now);

@@ -32,7 +32,17 @@ public sealed class CharacterSnapshotSystemTests
         var inventory = DomainTestKit.Inventory((InventoryTestKit.Gold, 7), (InventoryTestKit.Sword, 1));
         var equipment = EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1));
         var hotbar = HotbarState.Empty.With(0, new HotbarSlot(InventoryTestKit.Elixir, SlotType.Inventory));
+        var quests = default(QuestLog).With(
+            0,
+            new QuestEntry(
+                new ContentId<QuestDefinition>(Guid.Parse("77777777-1111-4111-8111-111111111111")),
+                2,
+                1,
+                0,
+                0,
+                Done: true));
         var handle = DomainTestKit.AddPlayer(world, 1, inventory, equipment, hotbar);
+        Overwrite(world, handle, quests);
 
         var tile = new TilePosition(3, 4);
         var position = new Position(DomainTestKit.Map, tile.ToWorldCenter(), Direction.Left);
@@ -75,6 +85,7 @@ public sealed class CharacterSnapshotSystemTests
         Assert.Equal(inventory, snapshot.Inventory);
         Assert.Equal(equipment, snapshot.Equipment);
         Assert.Equal(hotbar, snapshot.Hotbar);
+        Assert.Equal(quests, snapshot.Quests);
         Assert.True(snapshot.HasPendingTransfer);
         Assert.Equal(transfer, snapshot.Transfer);
         Assert.Equal(PartyId.Empty, snapshot.Party);
@@ -196,6 +207,7 @@ public sealed class CharacterSnapshotSystemTests
     [InlineData(ComponentId.Inventory)]
     [InlineData(ComponentId.Equipment)]
     [InlineData(ComponentId.Hotbar)]
+    [InlineData(ComponentId.QuestLog)]
     [InlineData(ComponentId.Appearance)]
     public void Each_required_component_is_an_invariant_failure(int componentId)
     {
@@ -263,6 +275,7 @@ public sealed class CharacterSnapshotSystemTests
         Assert.Equal(first.Inventory, second.Inventory);
         Assert.Equal(first.Equipment, second.Equipment);
         Assert.Equal(first.Hotbar, second.Hotbar);
+        Assert.Equal(first.Quests, second.Quests);
         Assert.Equal(first.Party, second.Party);
         Assert.Equal(first.Transfer, second.Transfer);
     }
@@ -430,6 +443,7 @@ public sealed class CharacterSnapshotSystemTests
             ComponentId.Inventory => world.Remove<InventoryState>(handle),
             ComponentId.Equipment => world.Remove<EquipmentState>(handle),
             ComponentId.Hotbar => world.Remove<HotbarState>(handle),
+            ComponentId.QuestLog => world.Remove<QuestLog>(handle),
             _ => throw new ArgumentOutOfRangeException(nameof(componentId), componentId, "Unknown component."),
         };
 

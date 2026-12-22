@@ -2,6 +2,8 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Server.Persistence;
+using CryBits.Contracts.Components;
+using CryBits.Persistence.Models;
 
 namespace CryBits.Server.Tests.Durability;
 
@@ -99,5 +101,33 @@ public sealed class CharacterSnapshotProjectorTests
 
         Assert.Equal(baseline.State.DisplayName, record.State.DisplayName);
         Assert.False(FixedString64.From(record.State.DisplayName).IsEmpty);
+    }
+
+    [Fact]
+    public void ProjectionCarriesQuestEntriesIncludingUnknownIds()
+    {
+        var baseline = PersistenceTestKit.Record();
+        var known = new ContentId<QuestDefinition>(Guid.Parse("c1000000-0000-4000-8000-000000000001"));
+        var unknown = new ContentId<QuestDefinition>(Guid.Parse("c1000000-0000-4000-8000-0000000000ff"));
+        var quests = default(QuestLog)
+            .With(0, new QuestEntry(known, 2, 1, 0, 0, Done: false))
+            .With(20, new QuestEntry(unknown, 0, 0, 3, 0, Done: true));
+        var snapshot = PersistenceTestKit.Snapshot(quests: quests);
+
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(baseline, in snapshot, Written, out var record, out var error),
+            error);
+
+        Assert.Equal(CharacterState.CurrentSchemaVersion, record.State.SchemaVersion);
+        Assert.Equal(2, record.State.Quests.Length);
+        var first = Assert.Single(record.State.Quests, slot => slot.Slot == 0);
+        Assert.Equal(known, first.Quest);
+        Assert.Equal(2, first.Kills(0));
+        Assert.Equal(1, first.Kills(1));
+        Assert.False(first.Done);
+        var second = Assert.Single(record.State.Quests, slot => slot.Slot == 20);
+        Assert.Equal(unknown, second.Quest);
+        Assert.Equal(3, second.Kills(2));
+        Assert.True(second.Done);
     }
 }

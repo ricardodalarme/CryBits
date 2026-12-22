@@ -99,12 +99,16 @@ internal static class RecordMapping
             return Result<CharacterRecord>.Fail(state.Error);
         }
 
-        if (state.Value.SchemaVersion != entity.StateSchemaVersion)
+        if (!CharacterStateJson.TryReadSchemaVersion(entity.StateJson, out var storedSchemaVersion) ||
+            storedSchemaVersion != entity.StateSchemaVersion)
         {
             return Result<CharacterRecord>.Fail(
                 PersistenceErrors.InvalidStateError(
-                    $"Character {entity.Id} claims state schema version {entity.StateSchemaVersion} but stores version {state.Value.SchemaVersion}."));
+                    $"Character {entity.Id} claims state schema version {entity.StateSchemaVersion} but stores version {storedSchemaVersion}."));
         }
+
+        // A legacy document is migrated to the current schema by the JSON reader; the returned record
+        // advertises the upgraded document so the next update writes the current schema and version.
 
         try
         {
@@ -116,7 +120,7 @@ internal static class RecordMapping
                     entity.NameDisplay,
                     new ContentId<ClassDefinition>(entity.ClassId),
                     state.Value,
-                    entity.StateSchemaVersion,
+                    state.Value.SchemaVersion,
                     new ContentRevision(entity.ContentRevision),
                     entity.Version,
                     entity.CreatedAt,

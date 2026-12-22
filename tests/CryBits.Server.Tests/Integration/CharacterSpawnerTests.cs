@@ -33,6 +33,35 @@ public sealed class CharacterSpawnerTests
     private static readonly Guid MemberId = Guid.Parse("d1000000-0000-4000-8000-000000000006");
 
     [Fact]
+    public void Spawn_restores_the_durable_quest_log()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var quest = new ContentId<QuestDefinition>(Guid.Parse("d1000000-0000-4000-8000-0000000000aa"));
+        var record = TestData.Character(characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000aa"));
+        record = record.WithState(
+            record.State with
+            {
+                Quests = [new QuestSlotState(2, quest, 1, 2, 0, 0, Done: true)],
+            },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+        var spawner = new CharacterSpawner();
+
+        var result = spawner.Spawn(zone, content, SpawnRequest(record));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
+        var log = zone.World.Read<QuestLog>(result.Value);
+        Assert.Equal(2, log.IndexOf(quest));
+        var entry = log[2];
+        Assert.Equal(quest, entry.Quest);
+        Assert.Equal(1, entry.Kills(0));
+        Assert.Equal(2, entry.Kills(1));
+        Assert.True(entry.Done);
+    }
+
+    [Fact]
     public void Spawn_treats_a_static_blocked_tile_as_occupied()
     {
         var content = OnlineServerHarness.BuildContent([new TilePosition(4, 5)]);

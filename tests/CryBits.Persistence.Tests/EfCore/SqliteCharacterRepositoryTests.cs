@@ -184,6 +184,41 @@ public sealed class SqliteCharacterRepositoryTests
     }
 
     [Fact]
+    public async Task LegacyVersion1Document_LoadsWithAnEmptyQuestLogAndUpgradesOnSave()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var legacyState = TestData.State(schemaVersion: 1);
+        var character = TestData.Character(state: legacyState);
+        await database.SeedAsync(character);
+
+        await using var store = database.CreateStore();
+        var loaded = await store.Characters.GetAsync(character.Id);
+
+        Assert.True(loaded.IsSuccess, Failure(loaded));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, loaded.Value.StateSchemaVersion);
+        Assert.Equal(CharacterState.CurrentSchemaVersion, loaded.Value.State.SchemaVersion);
+        Assert.Empty(loaded.Value.State.Quests);
+        Assert.True(
+            (legacyState with { SchemaVersion = CharacterState.CurrentSchemaVersion })
+                .ContentEquals(loaded.Value.State));
+
+        var saved = await store.Characters.UpdateAsync(
+            loaded.Value.WithState(
+                loaded.Value.State with { Level = 6 },
+                loaded.Value.ContentRevision,
+                TestData.Updated,
+                TestData.Updated),
+            loaded.Value.Version);
+        Assert.True(saved.IsSuccess, Failure(saved));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, saved.Value.StateSchemaVersion);
+
+        var reloaded = await store.Characters.GetAsync(character.Id);
+        Assert.True(reloaded.IsSuccess, Failure(reloaded));
+        Assert.Equal(6, reloaded.Value.State.Level);
+        Assert.Equal(CharacterState.CurrentSchemaVersion, reloaded.Value.StateSchemaVersion);
+    }
+
+    [Fact]
     public async Task CorruptStateDocument_MapsToInvalidState()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
