@@ -1,6 +1,7 @@
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Animation;
 using CryBits.Rendering.Views;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
@@ -37,6 +38,18 @@ public sealed record SceneBuildRequest
 
     /// <summary>The replica to draw entities from, or <see langword="null"/> for map-only frames.</summary>
     public ReplicaWorld? Replica { get; init; }
+
+    /// <summary>
+    /// The shared animation clock tick used for character and animated tile frames. Hosts advance it
+    /// from the same simulation timeline they use for interpolation and input.
+    /// </summary>
+    public ulong AnimationTick { get; init; }
+
+    /// <summary>
+    /// Returns the transient one-shot animation cue for an entity, such as an attack or hurt reaction,
+    /// or <see langword="null"/> when none is active. The builder never reads an event stream itself.
+    /// </summary>
+    public Func<ReplicaEntity, CharacterAnimationCue?>? AnimationCue { get; init; }
 
     /// <summary>Resolves a render position for an entity, or <see langword="null"/> for the replicated one.</summary>
     public Func<ReplicaEntity, WorldPosition>? Placement { get; init; }

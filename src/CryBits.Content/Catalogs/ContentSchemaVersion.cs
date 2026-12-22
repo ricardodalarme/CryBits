@@ -8,7 +8,9 @@ namespace CryBits.Content.Catalogs;
 /// The version is compared for equality and ordering only. It identifies the shape of the content
 /// model, not the data itself; a change to the data is a new
 /// <see cref="CryBits.Core.Ids.ContentRevision"/>, while a change to the shape of the model bumps
-/// this value.
+/// this value. Adding named sprite sheet definitions to asset descriptors bumped it to version 2;
+/// the asset section version was bumped with it, while the bundle container format stayed at
+/// version 1 because its envelope did not change.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this

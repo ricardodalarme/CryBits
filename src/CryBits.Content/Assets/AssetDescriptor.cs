@@ -27,9 +27,14 @@ public sealed record AssetDescriptor
     /// empty array. Every frame must have positive dimensions and duration, a non-negative origin, and
     /// must fit inside the sheet when <paramref name="width"/> and <paramref name="height"/> are known.
     /// </param>
+    /// <param name="spriteSheet">
+    /// The named animation definition of a sprite sheet, or <see langword="null"/> for a legacy sheet.
+    /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty, <paramref name="contentHash"/> is
-    /// <see cref="ContentHash.Empty"/>, or a frame is invalid.
+    /// <see cref="ContentHash.Empty"/>, a frame is invalid, a sprite sheet animation references a
+    /// missing frame, or <paramref name="spriteSheet"/> is supplied for a kind other than
+    /// <see cref="AssetKind.SpriteSheet"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// A dimension, pivot, or atlas page is negative.
@@ -43,7 +48,8 @@ public sealed record AssetDescriptor
         int pivotX,
         int pivotY,
         int atlasPage,
-        ImmutableArray<AnimationFrame> frames = default)
+        ImmutableArray<AnimationFrame> frames = default,
+        SpriteSheetDefinition? spriteSheet = null)
     {
         if (id.IsEmpty)
         {
@@ -62,7 +68,17 @@ public sealed record AssetDescriptor
         ArgumentOutOfRangeException.ThrowIfNegative(pivotX);
         ArgumentOutOfRangeException.ThrowIfNegative(pivotY);
         ArgumentOutOfRangeException.ThrowIfNegative(atlasPage);
-        ValidateFrames(frames, width, height);
+        if (spriteSheet is not null && kind != AssetKind.SpriteSheet)
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"Only a {AssetKind.SpriteSheet} asset may carry a sprite sheet definition; kind {kind} cannot."),
+                nameof(spriteSheet));
+        }
+
+        var normalizedFrames = ContentArrays.Normalize(frames);
+        ValidateFrames(normalizedFrames, width, height);
+        spriteSheet?.ValidateFrames(normalizedFrames.Length);
 
         Id = id;
         Kind = kind;
@@ -72,7 +88,8 @@ public sealed record AssetDescriptor
         PivotX = pivotX;
         PivotY = pivotY;
         AtlasPage = atlasPage;
-        Frames = ContentArrays.Normalize(frames);
+        Frames = normalizedFrames;
+        SpriteSheet = spriteSheet;
     }
 
     /// <summary>The stable asset identity.</summary>
@@ -102,9 +119,14 @@ public sealed record AssetDescriptor
     /// <summary>The animation frames, empty for a single-frame asset.</summary>
     public ImmutableArray<AnimationFrame> Frames { get; }
 
+    /// <summary>
+    /// The named animation definition of a sprite sheet, or <see langword="null"/> for a legacy sheet.
+    /// </summary>
+    public SpriteSheetDefinition? SpriteSheet { get; }
+
     private static void ValidateFrames(ImmutableArray<AnimationFrame> frames, int width, int height)
     {
-        if (frames.IsDefault)
+        if (frames.IsDefaultOrEmpty)
         {
             return;
         }

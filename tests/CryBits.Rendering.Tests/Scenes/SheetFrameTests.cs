@@ -48,4 +48,47 @@ public sealed class SheetFrameTests
         Assert.Equal(new RectF(0, row, 32, 32), draw.Source);
         Assert.Equal(1024, draw.Destination.Width);
     }
+
+    [Fact]
+    public void An_unresolvable_sheet_is_not_drawn_as_the_whole_sheet()
+    {
+        var sprite = AssetId.New();
+        var assets = new AssetCatalog(
+        [
+            new AssetDescriptor(
+                sprite,
+                AssetKind.SpriteSheet,
+                ContentHash.FromUtf8("bad-sheet"),
+                100,
+                100,
+                0,
+                0,
+                0,
+                []),
+        ]);
+        var replica = new ReplicaWorld();
+        replica.Apply(new ReplicaSnapshot(
+            serverTick: 1,
+            snapshotSequence: 1,
+            baselineSequence: 0,
+            ackInputSequence: 0,
+            keyframe: true,
+            [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, new ReplicaComponentSet(
+                new PositionView(default, new WorldPosition(1024, 1024), Direction.Down),
+                null,
+                new AppearanceView(sprite, 0, 0, 0, 0),
+                null))],
+            updates: [],
+            despawns: []));
+
+        SceneFrame frame = new SceneBuilder(new MapSceneBuilder(assets), assets).Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(new MapId(Guid.NewGuid()), new ChunkCoord(0, 0)),
+            Revision = default,
+            Camera = new CameraView(0, 0, 1, 32, 320, 320),
+            Replica = replica,
+        });
+
+        Assert.DoesNotContain(frame.DrawList.Commands.OfType<DrawSprite>(), command => command.Asset == sprite);
+    }
 }

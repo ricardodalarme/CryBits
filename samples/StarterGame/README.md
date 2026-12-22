@@ -40,6 +40,12 @@ order of the `Direction` values. Column 0 stands; columns 1 and 2 are steps. So 
 direction and step is `(direction - 1) * 3 + column`. Frames are 16x16, and 50x50 for the cave
 master; `pivotX` and `pivotY` in `assets.json` put the middle of the body on its position.
 
+The `sheet` block in `assets.json` names the animations (`idle`, `walk`, `run`, `attack`, `cast`,
+`hurt`, `death`) with 4 directions, direction-major frame indices, frame times and looping. The
+demo art reuses its three columns for those clips; the engine falls back to `idle` and the nearest
+direction when a clip or direction is missing, and legacy sheets without a `sheet` block still
+draw.
+
 ## Tilesets
 
 Tiles are 16x16 (`tileSize` in `rules.json`). The first cell of the first tileset of a map is its

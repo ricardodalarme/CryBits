@@ -21,12 +21,12 @@ internal static class GoldenData
     internal const int Length = 26214;
 
     /// <summary>The expected bundle hash as lowercase hexadecimal.</summary>
-    internal const string Hash = "bb2c72e420879c8980cb24e62c373030fb215975cace45562c21f76ea6654d85";
+    internal const string Hash = "c7b56e625e51c249c71b72c730673cbea205d765ee33940c9d55a83dba3edcff";
 
     /// <summary>The base64 form of the expected bundle bytes.</summary>
     internal const string Base64 =
         "Q0JORAEAAAAFp4+bnvwkBjQlDqx7Ijzv++r5+SoefCOuocPhwrYCkaqqqqoAAAAAAAAAAAAAAA4HAAAAQAAAAAEAAQABAAAAyAEA" +
-        "AAAAAAAYXQAABjFIANVvFUKPqqM1DqEym8gyhhGq+mTebn+xUmlnKhyUXNwNAgACAAAAAADgXgAAAAAAACMDAAAjAwAAJcJwyxdw" +
+        "AAAAAAAYXQAABjFIADLklYT+BQN1cxLfJLg04VxmbOTp+TH50pYl6+qnOqgAAgACAAAAAADgXgAAAAAAACMDAAAjAwAAJcJwyxdw" +
         "cCliUPRWsNkAllPZGx/nmbPlaKZwWrFFiZoDAAEAAQAAAANiAAAAAAAA/wAAAC47AAA2e/KFZdob0SV5y6WtiQl/PvEzr6uBhLxY" +
         "TgdnxX7wOQQAAQAAAAAAAmMAAAAAAABgAAAAYAAAAMyOWJdM3L2fpDj0Esc79+OZukQt343mK9fvIeINMZSvBQABAAAAAABiYwAA" +
         "AAAAAOEBAADhAQAAw2H2QbeBRlqWN57N7YI2kepl973K64ix8AJgG6RrtEkGAAEAAAAAAENlAAAAAAAAoQAAAKEAAAD533+REohj" +
@@ -98,7 +98,7 @@ internal static class GoldenData
         "hfkJgMwNDjZIgVpzY2XumHnxmLmiwZM0ZCRKybtBCiSLG4wAY0KGGzzACtnMyQOsyQOsOTnoIMpKBQsfX3hswEcJpABh4eKtGAIL" +
         "WnAUV/p0OKEFPJABjgnMCQABVKAICmCDgRZeDiNWsPSAsSlCnBcsEJciA2lTbHMoAAMCMzrwXInNSYXClSw9BGh19dBACRoU0aDS" +
         "gTA/I25A4wFbyNZoaCEMlJQoFXJgwgrfnCcEYM75ggkvgEakfBCGAEIgzLBZacJCqEqSJinIWZ4YM9+bDpDhIUckTQxEmAuYc64w" +
-        "53xhzkk1vwkGYHbo0KHD/Oac4ZzzhDnn1+tVXQVZi0SWFokoLRJJWiSCtEjkaJGI0SKRokUiRItEhhaJCC0SCVokArRI5GeRiM8i" +
+        "53xhzkk1vwkGYHbo0KHD/Oac4ZzzhDkn2OtVXQVZi0SWFokoLRJJWiSCtEjkaJGI0SKRokUiRItEhhaJCC0SCVokArRI5GeRiM8i" +
         "kZ5FIroS3VmJ7KxEdVYiOivRnJVIzkoUZyWCsxK9WYncrERtViI2K9GalUjNSpRmJUKzEp1ZicysRGVWIjIr0ZiVSMxKFGYlArMS" +
         "fVmJvKxEXVYiLivRlpVIy0qUZSXCshJdWYmsrERVViIqK9GUlUjKShRlJYKyEj1ZiZysRE1WIiYr0ZKVSMlKlGQlQrISHVmJ7lYi" +
         "IyuR3UpUtxLRrURFViIiK9GQlUjIShRkJQKyEs2tRD9WIh8r0ReP92vH+6Xj/crxfuF4v268XzberxrvF433a8b7JeP9ivF+wXi/" +
@@ -374,7 +374,7 @@ internal static class GoldenData
         "DYEAAAB7ImlkIjoiOTk5OTk5OTktMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDBkIiwic2NyZWVucyI6W3siaWQiOiJodWQiLCJs" +
         "YWJlbHMiOlt7ImtleSI6ImhpbnQiLCJ0ZXh0IjoiQ2FmXHUwMEU5In1dLCJ0aXRsZSI6IkhVRCJ9XX1DTUVUAQAAAAIAAAABAAAA" +
         "GABjcnliaXRzLWNvbnRlbnQtY29tcGlsZXIBAAAAAQAAAAEAAAABAAAAAQAAAAIAAAAHAAAAAwAAAAEAAAABAAAAAQAAAAAAAAAA" +
-        "AAAAyt0cRDDBqJvJ/kVaR8HdHvff4AVIYolNIv9T14zKE7JDQk5E";
+        "AAAAQ7klzafIw4IP7aoOjY/wv2NP/KrErbX2ZIlsSxppHOZDQk5E";
 
     /// <summary>The expected bundle bytes.</summary>
     internal static byte[] Bytes => Convert.FromBase64String(Base64);

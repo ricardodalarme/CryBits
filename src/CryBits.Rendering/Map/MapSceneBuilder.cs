@@ -224,9 +224,18 @@ public sealed class MapSceneBuilder
     /// <returns>The immutable chunk draw lists.</returns>
     private MapChunkDrawList Build(MapContent map, MapChunkKey key, MapChunk chunk)
     {
-        DrawList ground = BuildLayer(map, key, chunk.Ground, SceneLayers.Ground);
-        DrawList fringe = BuildLayer(map, key, chunk.Fringe, SceneLayers.Fringe);
-        return new MapChunkDrawList(key, ground, fringe);
+        DrawList ground = BuildLayer(map, key, chunk.Ground, SceneLayers.Ground, out DrawList staticGround, out var groundTiles);
+        DrawList fringe = BuildLayer(map, key, chunk.Fringe, SceneLayers.Fringe, out DrawList staticFringe, out var fringeTiles);
+        var animated = new List<AnimatedTileTemplate>(groundTiles.Count + fringeTiles.Count);
+        animated.AddRange(groundTiles);
+        animated.AddRange(fringeTiles);
+
+        return new MapChunkDrawList(key, ground, fringe)
+        {
+            GroundWithoutAnimated = groundTiles.Count == 0 ? ground : staticGround,
+            FringeWithoutAnimated = fringeTiles.Count == 0 ? fringe : staticFringe,
+            AnimatedTiles = [.. animated],
+        };
     }
 
     /// <summary>Builds one tile layer of a chunk.</summary>
@@ -234,17 +243,28 @@ public sealed class MapSceneBuilder
     /// <param name="key">The cache identity of the chunk.</param>
     /// <param name="layer">The authored tile layer.</param>
     /// <param name="renderLayer">The render layer the tiles belong to.</param>
-    /// <returns>The immutable layer draw list.</returns>
-    private DrawList BuildLayer(MapContent map, MapChunkKey key, TileLayer layer, int renderLayer)
+    /// <param name="staticList">The list without animated tiles.</param>
+    /// <param name="animated">The animated tile templates separated from the static list.</param>
+    /// <returns>The immutable layer draw list including animated tile base frames.</returns>
+    private DrawList BuildLayer(
+        MapContent map,
+        MapChunkKey key,
+        TileLayer layer,
+        int renderLayer,
+        out DrawList staticList,
+        out List<AnimatedTileTemplate> animated)
     {
+        animated = [];
         if (layer.IsEmpty)
         {
+            staticList = DrawList.Empty;
             return DrawList.Empty;
         }
 
         var palette = map.Definition.AssetPalette;
         var tiles = key.Coord.ToTileRect();
         var builder = new DrawListBuilder();
+        var staticBuilder = new DrawListBuilder();
 
         for (var index = 0; index < TileLayer.Length; index++)
         {
@@ -255,7 +275,7 @@ public sealed class MapSceneBuilder
             }
 
             AssetId asset = palette[assetIndex];
-            if (asset.IsEmpty || !_assets.TryGet(asset, out _))
+            if (asset.IsEmpty || !_assets.TryGet(asset, out AssetDescriptor? descriptor))
             {
                 continue;
             }
@@ -265,17 +285,29 @@ public sealed class MapSceneBuilder
             int localY = index / ChunkCoord.SizeInTiles;
             int worldX = checked((tiles.X + localX) * WorldUnits.PerTile);
             int worldY = checked((tiles.Y + localY) * WorldUnits.PerTile);
+            var destination = RectF.FromWorld(worldX, worldY, WorldUnits.PerTile, WorldUnits.PerTile);
 
-            builder.Add(new DrawSprite(
+            var command = new DrawSprite(
                 asset,
-                RectF.FromWorld(worldX, worldY, WorldUnits.PerTile, WorldUnits.PerTile),
+                destination,
                 new RectF(layer.SourceX[index], layer.SourceY[index], TileSize, TileSize),
                 renderLayer,
                 worldY,
                 Rgba.White,
-                FlipOf(flags)));
+                FlipOf(flags));
+
+            builder.Add(command);
+            if ((flags & TileFlags.Animated) != 0 && !descriptor.Frames.IsDefaultOrEmpty)
+            {
+                animated.Add(new AnimatedTileTemplate(asset, destination, renderLayer, worldY, command.Flip));
+            }
+            else
+            {
+                staticBuilder.Add(command);
+            }
         }
 
+        staticList = staticBuilder.Build();
         return builder.Build();
     }
 
