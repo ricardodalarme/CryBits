@@ -148,9 +148,10 @@ public sealed class GameplayDecodeTests
             (MessageIds.TradeOffer, new TradeOffer(actor, 17, target, 0, 1), b => b.Get<TradeOfferCommand>().Length),
             (MessageIds.TradeConfirm, new TradeConfirm(actor, 18, target), b => b.Get<TradeConfirmCommand>().Length),
             (MessageIds.TradeCancel, new TradeCancel(actor, 19, target), b => b.Get<TradeCancelCommand>().Length),
+            (MessageIds.AllocateStat, new AllocateStat(actor, 20, WireAttribute.Will), b => b.Get<AllocateStatCommand>().Length),
         };
 
-        Assert.Equal(GameplayCommandIds.Last - GameplayCommandIds.First + 1, cases.Length);
+        Assert.Equal(Enum.GetValues<GameplayCommandKind>().Length, cases.Length);
 
         foreach ((ushort id, object payload, Func<CommandBuffer, int> count) in cases)
         {
@@ -348,6 +349,7 @@ public sealed class GameplayDecodeTests
         Attack attack => attack.Sequence,
         UseItem useItem => useItem.Sequence,
         UseHotbar useHotbar => useHotbar.Sequence,
+        AllocateStat allocate => allocate.Sequence,
         Equip equip => equip.Sequence,
         Unequip unequip => unequip.Sequence,
         DropItem drop => drop.Sequence,

@@ -46,6 +46,7 @@ public sealed class CommandValidationTests
         new(nameof(TradeOfferCommand), (actor, sequence) => new TradeOfferCommand(actor, sequence, Target, 0, 1)),
         new(nameof(TradeConfirmCommand), (actor, sequence) => new TradeConfirmCommand(actor, sequence, Target)),
         new(nameof(TradeCancelCommand), (actor, sequence) => new TradeCancelCommand(actor, sequence, Target)),
+        new(nameof(AllocateStatCommand), (actor, sequence) => new AllocateStatCommand(actor, sequence, AttributeKind.Will)),
     ];
 
     /// <summary>Every command must reject the sequence zero reserved for system commands.</summary>

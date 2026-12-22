@@ -9,7 +9,7 @@ namespace CryBits.Protocol.Commands;
 /// The ids are sourced from the generated <see cref="MessageIds"/> table, so a
 /// schema change that renumbers a command fails to compile here instead of
 /// silently moving a wire identity. Ranges are append-only:
-/// <c>11..29</c> commands, <c>30..45</c> events, <c>9..10</c> keyframes.
+/// <c>11..29</c> and <c>46</c> commands, <c>30..45</c> events, <c>9..10</c> keyframes.
 /// </remarks>
 public static class GameplayCommandIds
 {
@@ -17,7 +17,7 @@ public static class GameplayCommandIds
     public const ushort First = MessageIds.Move;
 
     /// <summary>Wire id of the last gameplay command.</summary>
-    public const ushort Last = MessageIds.TradeCancel;
+    public const ushort Last = MessageIds.AllocateStat;
 
     /// <summary>Wire id of a command.</summary>
     /// <param name="kind">Command kind.</param>
@@ -44,13 +44,14 @@ public static class GameplayCommandIds
         GameplayCommandKind.TradeOffer => MessageIds.TradeOffer,
         GameplayCommandKind.TradeConfirm => MessageIds.TradeConfirm,
         GameplayCommandKind.TradeCancel => MessageIds.TradeCancel,
+        GameplayCommandKind.AllocateStat => MessageIds.AllocateStat,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The command kind is not declared by the gameplay schema."),
     };
 
     /// <summary>Returns whether an id is a gameplay command.</summary>
     /// <param name="messageId">Stable wire id.</param>
-    /// <returns><see langword="true"/> when <paramref name="messageId"/> is in <c>11..29</c>.</returns>
-    public static bool IsCommand(ushort messageId) => messageId >= First && messageId <= Last;
+    /// <returns><see langword="true"/> when <paramref name="messageId"/> is a declared command.</returns>
+    public static bool IsCommand(ushort messageId) => TryGetKind(messageId, out _);
 
     /// <summary>Maps a command id onto its kind.</summary>
     /// <param name="messageId">Stable wire id.</param>
@@ -116,6 +117,9 @@ public static class GameplayCommandIds
                 return true;
             case MessageIds.TradeCancel:
                 kind = GameplayCommandKind.TradeCancel;
+                return true;
+            case MessageIds.AllocateStat:
+                kind = GameplayCommandKind.AllocateStat;
                 return true;
             default:
                 kind = default;

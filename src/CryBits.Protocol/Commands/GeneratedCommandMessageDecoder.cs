@@ -139,6 +139,7 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.TradeOffer => ValidateTradeOffer(decoded, expectedActor, out command, out error),
             GameplayCommandKind.TradeConfirm => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.TradeCancel => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
+            GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
             _ => Fail(
                 GameplayCommandDecodeErrorCode.UnknownMessageId,
                 "The command kind is not declared by the gameplay schema.",
@@ -464,6 +465,35 @@ public sealed class GeneratedCommandMessageDecoder
         }
 
         return Succeed(GameplayCommandKind.PartyLeave, leave.Actor, leave.Sequence, leave, out command, out error);
+    }
+
+    private static bool ValidateAllocateStat(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not AllocateStat allocate)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(allocate.Actor, allocate.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (!Enum.IsDefined(allocate.Attribute))
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.OutOfRange,
+                "The attribute is not declared.",
+                out command,
+                out error);
+        }
+
+        return Succeed(GameplayCommandKind.AllocateStat, allocate.Actor, allocate.Sequence, allocate, out command, out error);
     }
 
     private static bool ValidateTradeOffer(

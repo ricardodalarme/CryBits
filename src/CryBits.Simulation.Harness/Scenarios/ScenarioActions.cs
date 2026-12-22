@@ -415,6 +415,29 @@ internal sealed class PartyLeaveAction : ScenarioCommandAction
         world.Enqueue(new PartyLeaveCommand(world.FindHandle(_actor), _sequence));
 }
 
+/// <summary>Enqueues a <see cref="AllocateStatCommand"/> for a scenario key.</summary>
+internal sealed class AllocateStatAction : ScenarioCommandAction
+{
+    private readonly EntityKey _actor;
+    private readonly uint _sequence;
+    private readonly AttributeKind _attribute;
+
+    /// <summary>Initializes the action.</summary>
+    internal AllocateStatAction(Tick tick, uint sequence, EntityKey actor, AttributeKind attribute)
+        : base(tick, string.Create(
+            CultureInfo.InvariantCulture,
+            $"allocate-stat seq={sequence} actor={actor.Value} attribute={attribute}"))
+    {
+        _sequence = sequence;
+        _actor = actor;
+        _attribute = attribute;
+    }
+
+    /// <inheritdoc />
+    protected override void Append(HarnessWorld world) =>
+        world.Enqueue(new AllocateStatCommand(world.FindHandle(_actor), _sequence, _attribute));
+}
+
 /// <summary>Enqueues a <see cref="TradeInviteCommand"/> for scenario keys.</summary>
 internal sealed class TradeInviteAction : ScenarioCommandAction
 {

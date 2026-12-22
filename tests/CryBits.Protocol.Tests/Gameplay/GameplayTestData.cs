@@ -38,6 +38,7 @@ internal static class GameplayTestData
             (GameplayCommandKind.TradeOffer, MessageIds.TradeOffer, new TradeOffer(Actor, 17, Target, 9, 4)),
             (GameplayCommandKind.TradeConfirm, MessageIds.TradeConfirm, new TradeConfirm(Actor, 18, Target)),
             (GameplayCommandKind.TradeCancel, MessageIds.TradeCancel, new TradeCancel(Actor, 19, Target)),
+            (GameplayCommandKind.AllocateStat, MessageIds.AllocateStat, new AllocateStat(Actor, 20, WireAttribute.Will)),
         ];
     }
 

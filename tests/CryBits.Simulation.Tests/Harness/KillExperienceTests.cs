@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Harness.Scenarios;
@@ -42,6 +43,40 @@ public sealed class KillExperienceTests
     }
 
     [Fact]
+    public void A_point_earned_by_killing_is_spent_on_endurance_and_saved()
+    {
+        var builder = Builder(withParty: false);
+        builder.At(380).AllocateStat(HarnessFixtures.Alice, AttributeKind.Endurance);
+        var world = builder.Build().CreateWorld();
+        world.Run(379);
+
+        var alice = world.FindHandle(HarnessFixtures.Alice);
+        var before = world.World.Read<Progression>(alice);
+        var maxHp = world.World.Read<CryBits.Simulation.Contracts.Components.Vitals>(alice).MaxHp;
+
+        world.Run(21);
+
+        var after = world.World.Read<Progression>(alice);
+        Assert.Equal(before.StatPoints - 1, after.StatPoints);
+        Assert.Equal(before.Endurance + 1, after.Endurance);
+        // The recompute adds the class base endurance on top of the point.
+        Assert.True(world.World.Read<CryBits.Simulation.Contracts.Components.Vitals>(alice).MaxHp > maxHp);
+    }
+
+    [Fact]
+    public void A_player_without_points_cannot_spend_one()
+    {
+        var builder = Builder(withParty: false);
+        builder.At(2).AllocateStat(HarnessFixtures.Bob, AttributeKind.Strength);
+        var world = builder.Build().CreateWorld();
+        world.Run(4);
+
+        var bob = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Bob));
+        Assert.Equal(0, bob.Strength);
+        Assert.Equal(0, bob.StatPoints);
+    }
+
+    [Fact]
     public void Kill_experience_is_deterministic() =>
         Assert.Equal(Run(), Run());
 
@@ -52,7 +87,9 @@ public sealed class KillExperienceTests
         return world.ComputeStateHash();
     }
 
-    private static HarnessScenario Scenario(bool withParty)
+    private static HarnessScenario Scenario(bool withParty) => Builder(withParty).Build();
+
+    private static HarnessScenarioBuilder Builder(bool withParty)
     {
         var builder = new HarnessScenarioBuilder(
                 HarnessFixtures.Content(), HarnessFixtures.WorldSeed, HarnessFixtures.Zone, HarnessFixtures.Map)
@@ -73,6 +110,6 @@ public sealed class KillExperienceTests
             builder.At(tick).Attack(HarnessFixtures.Alice, HarnessFixtures.DummyKey);
         }
 
-        return builder.Build();
+        return builder;
     }
 }
