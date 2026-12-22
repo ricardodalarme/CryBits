@@ -44,6 +44,7 @@ public sealed partial class ClientScreens
         Func<ContentSnapshot> content)
     {
         ArgumentNullException.ThrowIfNull(runtime);
+        _runtime = runtime;
         _session = session;
         _world = world;
         _player = player;
@@ -106,6 +107,7 @@ public sealed partial class ClientScreens
             }
         }
 
+        NoticeDeaths();
         while (_events.TryRead(out ClientEvent raised))
         {
             Record(raised);
@@ -221,6 +223,9 @@ public sealed partial class ClientScreens
                 Log($"You reached level {raised.Amount}!");
                 Announce($"Level {raised.Amount}!");
                 break;
+            case ClientEventKind.CommandRejected when Refusal((CommandRejectionReason)raised.Detail) is { } why:
+                Log(why);
+                break;
             case ClientEventKind.Experience when raised.Subject == self:
                 Log($"You gain {raised.Amount} experience.");
                 break;
@@ -301,7 +306,7 @@ public sealed partial class ClientScreens
             }
         };
 
-        b.Values["player.gold"] = () => Gold().ToString(CultureInfo.InvariantCulture);
+        b.Values["player.gold"] = () => string.Create(CultureInfo.InvariantCulture, $"{Gold()} gold");
         b.Values["game.hint"] = () => string.Empty;
         b.Values["game.notice"] = () => Environment.TickCount64 < _noticeUntil ? _notice : string.Empty;
     }

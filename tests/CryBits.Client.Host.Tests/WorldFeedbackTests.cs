@@ -1,4 +1,5 @@
 using CryBits.Client.Host.World;
+using CryBits.Client.Runtime;
 using CryBits.Client.Runtime.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
@@ -28,6 +29,25 @@ public sealed class WorldFeedbackTests
         Assert.Equal(2, labels.Build(subjects).Items.OfType<DrawQuad>().Count());
         labels.Update(2);
         Assert.Equal(0, labels.Floating);
+    }
+
+    [Fact]
+    public void Names_close_together_do_not_print_over_each_other()
+    {
+        var labels = new WorldLabels(default, 16);
+        var white = new Rgba(255, 255, 255, 255);
+
+        var rows = labels.Build([new(Self, 100, 80, "Fang", white, null), new(Spider, 110, 80, "Potion", white, null)])
+            .Items.OfType<DrawText>().GroupBy(t => t.Text).Select(g => g.Min(t => t.Position.Y)).ToArray();
+
+        Assert.True(Math.Abs(rows[0] - rows[1]) >= 16);
+    }
+
+    [Fact]
+    public void A_refusal_the_player_can_act_on_is_explained()
+    {
+        Assert.Equal("Too far away.", ClientScreens.Refusal(CommandRejectionReason.OutOfRangeTarget));
+        Assert.Null(ClientScreens.Refusal(CommandRejectionReason.OnCooldown));
     }
 
     [Fact]

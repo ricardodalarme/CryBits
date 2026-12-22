@@ -21,6 +21,7 @@ public sealed class WorldLabels
 {
     private const double FloatSeconds = 1.1;
     private const int BarWidth = 30;
+    private const int NameRoom = 80;
     private const int Rise = 28;
 
     private readonly AssetId _font;
@@ -60,6 +61,7 @@ public sealed class WorldLabels
         ArgumentNullException.ThrowIfNull(subjects);
 
         var list = new DrawListBuilder();
+        var named = new List<(int X, int Y)>();
         foreach (LabelSubject subject in subjects)
         {
             _places[subject.Key] = (subject.X, subject.Top);
@@ -78,7 +80,15 @@ public sealed class WorldLabels
 
             if (subject.Name.Length > 0)
             {
-                Text(list, subject.Name, subject.X, y - _lineHeight - 1, subject.Color);
+                // Names that would print over each other stack upwards instead.
+                var line = y - _lineHeight - 1;
+                while (named.Any(other => Math.Abs(other.X - subject.X) < NameRoom && Math.Abs(other.Y - line) < _lineHeight))
+                {
+                    line -= _lineHeight;
+                }
+
+                named.Add((subject.X, line));
+                Text(list, subject.Name, subject.X, line, subject.Color);
             }
         }
 
@@ -93,7 +103,7 @@ public sealed class WorldLabels
                     list,
                     text,
                     at.X + (column * 14),
-                    at.Top - _lineHeight - (int)(Rise * age),
+                    at.Top - (2 * _lineHeight) - 6 - (int)(Rise * age),
                     new Rgba(color.R, color.G, color.B, (byte)(255 * Math.Clamp(alpha, 0, 1))));
             }
         }

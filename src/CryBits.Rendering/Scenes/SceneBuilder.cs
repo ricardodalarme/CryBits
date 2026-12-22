@@ -148,7 +148,10 @@ public sealed class SceneBuilder
         var draws = new List<EntityDraw>(request.Replica.Count);
         foreach (ReplicaEntity entity in request.Replica.Entities)
         {
-            if (!entity.Appearance.HasSprite
+            // A slain creature stays in the snapshot until it respawns, but it is not there to be seen.
+            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
+            if (corpse
+                || !entity.Appearance.HasSprite
                 || !_assets.TryGet(entity.Appearance.Sprite, out AssetDescriptor? descriptor)
                 || descriptor.Width <= 0
                 || descriptor.Height <= 0)

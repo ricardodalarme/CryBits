@@ -43,7 +43,7 @@ internal sealed partial class WorldView
             var above = entity.Appearance.HasSprite && _content.Assets.TryGet(entity.Appearance.Sprite, out var sprite)
                 ? sprite.PivotY
                 : 12;
-            var top = (screen.Y - (above * camera.ZoomNumerator)) / ui;
+            var top = (screen.Y - (above * camera.ZoomNumerator / _content.Rules.TileSize)) / ui;
             if (Describe(entity, player, screen.X / ui, top) is { } subject)
             {
                 subjects.Add(subject);
