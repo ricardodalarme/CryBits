@@ -17,7 +17,6 @@
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />
     <Project Path="src/CryBits.Net/CryBits.Net.csproj" />
     <Project Path="src/CryBits.Persistence/CryBits.Persistence.csproj" />
-    <Project Path="src/CryBits.Persistence.EntityFrameworkCore/CryBits.Persistence.EntityFrameworkCore.csproj" />
     <Project Path="src/CryBits.Presentation/CryBits.Presentation.csproj" />
     <Project Path="src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <Project Path="src/CryBits.Rendering.MonoGame/CryBits.Rendering.MonoGame.csproj" />

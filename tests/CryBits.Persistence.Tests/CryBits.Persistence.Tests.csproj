@@ -16,6 +16,5 @@
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Persistence/CryBits.Persistence.csproj" />
-    <ProjectReference Include="../../src/CryBits.Persistence.EntityFrameworkCore/CryBits.Persistence.EntityFrameworkCore.csproj" />
   </ItemGroup>
 </Project>
