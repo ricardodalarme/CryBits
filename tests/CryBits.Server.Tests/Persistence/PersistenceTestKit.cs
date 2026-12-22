@@ -29,7 +29,8 @@ internal static class PersistenceTestKit
         long experience = 4321,
         int inventorySlot = 3,
         ContentId<ClassDefinition>? classId = null,
-        QuestLog? quests = null)
+        QuestLog? quests = null,
+        long tick = 12)
     {
         var record = Record();
         var inventory = InventoryState.Empty.WithSlot(
@@ -48,7 +49,7 @@ internal static class PersistenceTestKit
             key ?? Key,
             new EntityHandle(1, 1),
             record.State.Zone,
-            new Tick(12),
+            new Tick(tick),
             Revision,
             ContentSchemaVersion.Current,
             SimulationSnapshot.CurrentSchemaVersion,
