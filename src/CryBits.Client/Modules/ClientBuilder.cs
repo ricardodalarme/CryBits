@@ -1,7 +1,8 @@
+using CryBits.Modules;
 using CryBits.Core.Ids;
-using CryBits.Input;
+using CryBits.Client.Input;
 
-namespace CryBits.Modules.Client;
+namespace CryBits.Client.Modules;
 
 /// <summary>The client part of a feature: the values its screens show and the keys it binds.</summary>
 public interface IClientModule

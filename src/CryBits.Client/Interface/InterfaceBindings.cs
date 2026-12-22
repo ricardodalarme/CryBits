@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Host.Interface;
+namespace CryBits.Client.Interface;
 
 /// <summary>One row of a list the interface fills.</summary>
 /// <param name="Text">What the row shows.</param>

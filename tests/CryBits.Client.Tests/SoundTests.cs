@@ -1,7 +1,7 @@
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Events;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 public sealed class SoundTests
 {

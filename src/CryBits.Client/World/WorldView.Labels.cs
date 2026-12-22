@@ -10,7 +10,7 @@ using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Text;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Client.Host.World;
+namespace CryBits.Client.World;
 
 /// <summary>Name plates, health bars and floating numbers over the drawn world.</summary>
 internal sealed partial class WorldView
@@ -86,7 +86,7 @@ internal sealed partial class WorldView
             : null;
     }
 
-    private string Localized(Content.Localization.LocalizationKey key) =>
+    private string Localized(CryBits.Content.Localization.LocalizationKey key) =>
         _content.Localization.TryGet(key, out var text) ? text : key.Value;
 
     private sealed class WithFontPage(IAssetImageSource inner, AssetImage page) : IAssetImageSource

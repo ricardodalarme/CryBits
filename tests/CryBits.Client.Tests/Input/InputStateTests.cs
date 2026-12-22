@@ -1,4 +1,4 @@
-using CryBits.Input;
+using CryBits.Client.Input;
 
 namespace CryBits.Client.Tests.Input;
 

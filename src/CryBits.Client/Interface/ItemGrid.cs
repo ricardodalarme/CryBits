@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
 
-namespace CryBits.Client.Host.Interface;
+namespace CryBits.Client.Interface;
 
 /// <summary>Fills a container with item squares and shows the tooltip of the one under the pointer.</summary>
 internal sealed class ItemGrid

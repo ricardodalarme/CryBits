@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// A gameplay intent the player can express, independent of the device that expressed it.

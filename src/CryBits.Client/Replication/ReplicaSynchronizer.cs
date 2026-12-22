@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 
-namespace CryBits.Client.Runtime.Replication;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// Drives one decoded snapshot through the baseline, the alias table, and the presentation replica.

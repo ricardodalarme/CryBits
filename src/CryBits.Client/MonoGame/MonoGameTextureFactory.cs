@@ -1,7 +1,7 @@
 using CryBits.Rendering.Assets;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// Uploads decoded asset images into <see cref="Texture2D"/> instances.

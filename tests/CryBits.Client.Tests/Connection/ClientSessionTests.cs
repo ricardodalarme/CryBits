@@ -1,4 +1,4 @@
-using CryBits.Client.Runtime.Connection;
+using CryBits.Client.Connection;
 
 namespace CryBits.Client.Tests.Connection;
 

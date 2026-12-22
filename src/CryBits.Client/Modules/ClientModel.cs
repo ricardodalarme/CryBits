@@ -1,6 +1,7 @@
+using CryBits.Modules;
 using System.Collections.Immutable;
 
-namespace CryBits.Modules.Client;
+namespace CryBits.Client.Modules;
 
 /// <summary>The frozen client part of a game. The interface and input layers look things up here by name.</summary>
 public sealed class ClientModel

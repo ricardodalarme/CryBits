@@ -1,4 +1,4 @@
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;

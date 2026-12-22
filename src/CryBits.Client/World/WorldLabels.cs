@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
 
-namespace CryBits.Client.Host.World;
+namespace CryBits.Client.World;
 
 /// <summary>One character or item that may carry a name and a health bar.</summary>
 /// <param name="Key">Who it is.</param>

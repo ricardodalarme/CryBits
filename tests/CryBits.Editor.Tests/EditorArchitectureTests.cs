@@ -30,7 +30,7 @@ public sealed class EditorArchitectureTests
             "CryBits.Simulation.Contracts",
             "CryBits.Testing",
             "CryBits.Persistence",
-            "CryBits.Client.Runtime",
+            "CryBits.Client",
             "CryBits.Client.UI",
         ];
 

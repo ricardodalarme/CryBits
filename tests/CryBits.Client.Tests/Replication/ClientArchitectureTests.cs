@@ -1,5 +1,5 @@
-using CryBits.Client.Runtime.Events;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Events;
+using CryBits.Client.Replication;
 using System.Reflection;
 
 namespace CryBits.Client.Tests.Replication;

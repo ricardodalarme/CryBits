@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Composition.Content;
+namespace CryBits.Client.Content;
 
 /// <summary>The content the client currently shows. It is replaced as a whole, never patched.</summary>
 public sealed class ActiveContent

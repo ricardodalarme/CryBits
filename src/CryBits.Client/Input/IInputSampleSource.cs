@@ -1,4 +1,4 @@
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// The device sampler a host provides once per frame.

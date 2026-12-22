@@ -1,15 +1,15 @@
 using CryBits.Core.Math;
-using CryBits.Input;
+using CryBits.Client.Input;
 using CryBits.Simulation.Contracts.Components;
 
-namespace CryBits.Client.Runtime.Input;
+namespace CryBits.Client.Commands;
 
 /// <summary>
 /// Feeds neutral action state into the focus-aware <see cref="InputRouter"/>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// ADR-041 splits input into two layers: <c>CryBits.Input</c> samples a device and resolves action
+/// ADR-041 splits input into two layers: <c>CryBits.Client.Input</c> samples a device and resolves action
 /// state, and this runtime owns the only focus-aware merging router. This adapter is the seam between
 /// them — it translates held and pressed actions into the router's setters and adds no state of its own.
 /// </para>

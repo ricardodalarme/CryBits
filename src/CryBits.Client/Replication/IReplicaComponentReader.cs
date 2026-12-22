@@ -1,6 +1,6 @@
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Runtime.Replication;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// Decodes the opaque snapshot component set into presentation view values.

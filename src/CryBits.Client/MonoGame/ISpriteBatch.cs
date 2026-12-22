@@ -1,7 +1,7 @@
 using CryBits.Rendering.DrawLists;
 using Microsoft.Xna.Framework;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// The settings a sprite batch begins with.

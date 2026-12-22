@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace CryBits.Client.Runtime.Connection;
+namespace CryBits.Client.Connection;
 
 /// <summary>
 /// The client session lifecycle as an explicit, clock-free state machine.

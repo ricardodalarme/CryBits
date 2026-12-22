@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Runtime.Events;
+namespace CryBits.Client.Events;
 
 /// <summary>
 /// What happened, from the point of view of the user interface and the audio layer.

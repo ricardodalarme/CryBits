@@ -10,7 +10,7 @@ using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
 using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
 using WireMovementMode = CryBits.Protocol.Messages.WireMovementMode;
 
-namespace CryBits.Client.Runtime.Input;
+namespace CryBits.Client.Commands;
 
 /// <summary>Resolves a local entity handle to its session-scoped wire alias.</summary>
 /// <param name="handle">Local generational handle.</param>

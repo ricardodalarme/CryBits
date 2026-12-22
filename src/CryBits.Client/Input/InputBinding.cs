@@ -1,4 +1,4 @@
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// One control bound to one action.

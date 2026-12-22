@@ -1,8 +1,8 @@
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Events;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Audio;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>Plays the game's <c>.wav</c> files by name, and its music in a loop.</summary>
 public sealed class SoundBoard : IDisposable

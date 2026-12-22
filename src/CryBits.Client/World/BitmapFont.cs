@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Text;
 
-namespace CryBits.Client.Host.World;
+namespace CryBits.Client.World;
 
 /// <summary>Reads a text BMFont file, the kind Gum writes to its font cache, for world text.</summary>
 public static class BitmapFont

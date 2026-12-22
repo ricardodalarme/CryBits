@@ -3,7 +3,7 @@ using CryBits.Net.Abstractions;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 
-namespace CryBits.Client.Composition.Connection;
+namespace CryBits.Client.Connection;
 
 /// <summary>
 /// One framed message received from the server.

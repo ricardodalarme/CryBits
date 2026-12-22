@@ -1,14 +1,12 @@
-using CryBits.Client.Composition;
-using CryBits.Client.Composition.Connection;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client;
+using CryBits.Client.Connection;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>Everything one running client holds apart from its window.</summary>
 public sealed class ClientGraph : IAsyncDisposable
@@ -70,7 +68,7 @@ public sealed class ClientGraph : IAsyncDisposable
 
     private void Start(ContentCache cache)
     {
-        var events = new CryBits.Client.Runtime.Events.ClientEventStream();
+        var events = new CryBits.Client.Events.ClientEventStream();
         Runtime = new ClientRuntime(new ReplicaSynchronizer(World, ZoneId.Empty), prediction: null, events);
         Session = new LiveClientSession(_connections, Game, Runtime, Player, _options, cache: cache, activeContent: Content);
     }

@@ -1,4 +1,4 @@
-using CryBits.Client.Runtime.Input;
+using CryBits.Client.Commands;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -6,7 +6,7 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Movement.Free;
 
-namespace CryBits.Client.Runtime.Prediction;
+namespace CryBits.Client.Prediction;
 
 /// <summary>
 /// Predicts the local character: each move input is applied at once, and replayed on top of every

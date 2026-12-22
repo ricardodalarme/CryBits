@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
-using CryBits.Client.Host.Interface;
+using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>The inventory, equipment and shop grids.</summary>
 public sealed partial class ClientScreens

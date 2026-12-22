@@ -1,7 +1,7 @@
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 
-namespace CryBits.Client.Runtime.Input;
+namespace CryBits.Client.Commands;
 
 /// <summary>
 /// What the player is asking the character to do, sampled on one input tick.

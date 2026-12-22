@@ -1,5 +1,5 @@
 using System.Buffers;
-using CryBits.Client.Runtime.Input;
+using CryBits.Client.Commands;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

@@ -1,8 +1,7 @@
-using CryBits.Client.Composition;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Collections;
@@ -15,7 +14,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 /// <summary>Regressions for the online session flow.</summary>
 public sealed class LiveSessionTests
@@ -59,7 +58,7 @@ public sealed class LiveSessionTests
             TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded, result.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.CharacterSelect, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
 
         CharacterListResult characters = await session.ListCharactersAsync(TestContext.Current.CancellationToken);
         Assert.True(characters.Succeeded);
@@ -159,7 +158,7 @@ public sealed class LiveSessionTests
             "secret",
             TestContext.Current.CancellationToken);
         Assert.True(loggedInAgain.Succeeded, loggedInAgain.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.CharacterSelect, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
 
         Assert.True((await session.DisconnectAsync(TestContext.Current.CancellationToken)).Succeeded);
 
@@ -168,7 +167,7 @@ public sealed class LiveSessionTests
 
         ClientCommandResult reconnected = await session.ReconnectAsync(TestContext.Current.CancellationToken);
         Assert.True(reconnected.Succeeded, reconnected.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.Authenticating, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Authenticating, session.Session.State);
     }
 
     [Fact]

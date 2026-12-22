@@ -1,7 +1,7 @@
 using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 
-namespace CryBits.Client.Runtime.Replication;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// The authoritative state of the local player at one snapshot's acknowledgement.

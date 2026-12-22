@@ -11,7 +11,7 @@ namespace CryBits.Rendering.Interpolation;
 /// Remote entities never extrapolate: the render time is clamped to the sample window, so a stalled
 /// snapshot stream freezes the entity on its newest authoritative position instead of predicting a
 /// step the server never committed. The local player is not interpolated; it is drawn from the
-/// predicted state in <c>CryBits.Client.Runtime.Prediction</c>.
+/// predicted state in <c>CryBits.Client.Prediction</c>.
 /// </para>
 /// <para>
 /// Render time is expressed in <see cref="UnitsPerTick"/> units of a simulation tick, so the whole

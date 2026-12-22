@@ -1,4 +1,4 @@
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// Pulls one neutral sample per frame and feeds the action state.

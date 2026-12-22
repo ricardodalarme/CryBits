@@ -247,7 +247,7 @@ public sealed class PlayTools(PlaySession game)
 
     private Task<string> Act(
         string player,
-        Func<Player, Task<CryBits.Client.Composition.Session.ClientCommandResult>> send,
+        Func<Player, Task<CryBits.Client.Session.ClientCommandResult>> send,
         CancellationToken cancellationToken) => Run(async () =>
     {
         Player who = game.Find(player);

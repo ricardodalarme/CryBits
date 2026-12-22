@@ -1,5 +1,5 @@
-using CryBits.Input;
-using CryBits.Modules.Client;
+using CryBits.Client.Input;
+using CryBits.Client.Modules;
 using Mining.Shared;
 
 namespace Mining.Client;

@@ -1,9 +1,8 @@
-using CryBits.Client.Composition;
-using CryBits.Client.Composition.Connection;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client;
+using CryBits.Client.Connection;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
@@ -19,7 +18,7 @@ using CryBits.Server.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 /// <summary>Two real clients join a real server over UDP on this computer.</summary>
 public sealed class OnlineTwoPlayerTests

@@ -1,4 +1,4 @@
-using CryBits.Client.Host.Script;
+using CryBits.Client.Script;
 using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -11,7 +11,7 @@ using CryBits.Core.Ids;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Client.Host.Interface;
+namespace CryBits.Client.Interface;
 
 /// <summary>Shows the screens of a Gum project and keeps their named widgets up to date.</summary>
 public sealed class GumInterface

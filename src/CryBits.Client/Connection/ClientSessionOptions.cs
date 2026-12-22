@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Connection;
+namespace CryBits.Client.Connection;
 
 /// <summary>
 /// Configuration of the client session state machine.

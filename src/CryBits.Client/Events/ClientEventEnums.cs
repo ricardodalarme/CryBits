@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Events;
+namespace CryBits.Client.Events;
 
 /// <summary>
 /// The audience a chat message is addressed to, as the user interface sees it.

@@ -1,9 +1,9 @@
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Diagnostics;
-using CryBits.Client.Runtime.Events;
-using CryBits.Client.Runtime.Input;
-using CryBits.Client.Runtime.Prediction;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client;
+using CryBits.Client.Diagnostics;
+using CryBits.Client.Events;
+using CryBits.Client.Commands;
+using CryBits.Client.Prediction;
+using CryBits.Client.Replication;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
@@ -13,9 +13,9 @@ using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
-using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
-using ClientPartyChange = CryBits.Client.Runtime.Events.PartyChangeKind;
-using ClientRejectionReason = CryBits.Client.Runtime.Events.CommandRejectionReason;
+using ClientChatChannel = CryBits.Client.Events.ChatChannel;
+using ClientPartyChange = CryBits.Client.Events.PartyChangeKind;
+using ClientRejectionReason = CryBits.Client.Events.CommandRejectionReason;
 using SimCommandRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
 
 namespace CryBits.Client.Tests.Events;

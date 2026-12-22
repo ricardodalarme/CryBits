@@ -1,14 +1,14 @@
-using CryBits.Client.Runtime.Diagnostics;
-using CryBits.Client.Runtime.Events;
-using CryBits.Client.Runtime.Prediction;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Diagnostics;
+using CryBits.Client.Events;
+using CryBits.Client.Prediction;
+using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 
-namespace CryBits.Client.Runtime;
+namespace CryBits.Client;
 
 /// <summary>
 /// The client runtime façade: one object the host composes the zone loop around.

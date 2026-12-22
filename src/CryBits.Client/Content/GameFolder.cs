@@ -1,4 +1,4 @@
-using CryBits.Client.Runtime.Content;
+using CryBits.Client.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
 using CryBits.Content.Bundles;
@@ -8,7 +8,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Client.Composition.Content;
+namespace CryBits.Client.Content;
 
 /// <summary>
 /// A compiled game on disk: the content bundle the server also runs, its images, and the optional

@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Events;
+namespace CryBits.Client.Events;
 
 /// <summary>
 /// One subscriber's cursor over a <see cref="ClientEventStream"/>.

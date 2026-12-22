@@ -1,4 +1,4 @@
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 public sealed class DisplayTests
 {

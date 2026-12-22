@@ -1,5 +1,5 @@
 using CryBits.Rendering.Assets;
-using CryBits.Rendering.MonoGame;
+using CryBits.Client.MonoGame;
 
 namespace CryBits.Rendering.Tests.MonoGame;
 

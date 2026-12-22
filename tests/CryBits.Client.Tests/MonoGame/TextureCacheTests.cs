@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
-using CryBits.Rendering.MonoGame;
+using CryBits.Client.MonoGame;
 using CryBits.Rendering.Tests.Assets;
 
 namespace CryBits.Rendering.Tests.MonoGame;

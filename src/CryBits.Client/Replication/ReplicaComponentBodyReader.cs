@@ -6,7 +6,7 @@ using CryBits.Protocol.Snapshots;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 
-namespace CryBits.Client.Runtime.Replication;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// The default projection from snapshot component bodies to presentation views.

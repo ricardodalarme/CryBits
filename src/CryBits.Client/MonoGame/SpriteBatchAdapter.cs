@@ -2,7 +2,7 @@ using CryBits.Rendering.DrawLists;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// Forwards a draw-list frame to a real <see cref="SpriteBatch"/>.

@@ -1,4 +1,4 @@
-using CryBits.Client.Runtime.Input;
+using CryBits.Client.Commands;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 

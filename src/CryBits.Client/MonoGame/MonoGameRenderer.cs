@@ -6,7 +6,7 @@ using CryBits.Rendering.Sprites;
 using CryBits.Rendering.Text;
 using Microsoft.Xna.Framework;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// Executes a renderer-agnostic draw list with a MonoGame <see cref="ISpriteBatch"/>.

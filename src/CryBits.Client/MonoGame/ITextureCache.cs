@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// The <see cref="ITextureHandle"/> view a renderer draws from.

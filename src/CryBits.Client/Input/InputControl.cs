@@ -1,4 +1,4 @@
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// One physical control a binding may name, across keyboard, mouse, and gamepad.

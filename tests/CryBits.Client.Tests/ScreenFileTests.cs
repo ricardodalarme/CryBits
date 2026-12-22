@@ -1,12 +1,12 @@
 using System.Text.Json;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Session;
+using CryBits.Client;
+using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 public sealed class ScreenFileTests
 {

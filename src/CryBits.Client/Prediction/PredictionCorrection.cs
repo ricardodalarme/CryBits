@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Client.Runtime.Prediction;
+namespace CryBits.Client.Prediction;
 
 /// <summary>
 /// A purely visual correction from a rendered position to the new predicted position.

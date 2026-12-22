@@ -1,5 +1,5 @@
 using CryBits.Rendering.Assets;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -8,12 +8,12 @@ using CryBits.Rendering.Views;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;
-using CryBits.Rendering.MonoGame;
+using CryBits.Client.MonoGame;
 using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Client.Host.World;
+namespace CryBits.Client.World;
 
 /// <summary>Draws the map and the replicated entities with a camera that follows the player.</summary>
 internal sealed partial class WorldView : IDisposable

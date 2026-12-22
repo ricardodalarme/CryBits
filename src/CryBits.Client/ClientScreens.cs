@@ -1,15 +1,15 @@
 using System.Globalization;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Host.Interface;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Session;
+using CryBits.Client.Interface;
+using CryBits.Client;
+using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>
 /// What the screens show and do. It reads the session and the replica and provides every name the

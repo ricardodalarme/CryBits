@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Connection;
+namespace CryBits.Client.Connection;
 
 /// <summary>
 /// The nine lifecycle states of a client session.

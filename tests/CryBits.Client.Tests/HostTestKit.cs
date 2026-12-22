@@ -1,10 +1,8 @@
-using CryBits.Client.Composition;
-using CryBits.Client.Composition.Connection;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client;
+using CryBits.Client.Connection;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.Replication;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
@@ -13,7 +11,7 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 /// <summary>
 /// The shared fakes and builders for the client host tests.

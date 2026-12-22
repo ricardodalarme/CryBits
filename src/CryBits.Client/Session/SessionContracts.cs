@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Composition.Session;
+namespace CryBits.Client.Session;
 
 /// <summary>
 /// The outcome of one client command. Expected failures, such as a wrong password or a lost connection,

@@ -1,4 +1,4 @@
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>Runs the game client; the client program only calls this.</summary>
 public static class ClientProgram

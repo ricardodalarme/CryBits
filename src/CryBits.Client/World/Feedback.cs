@@ -1,9 +1,9 @@
 using System.Globalization;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 
-namespace CryBits.Client.Host.World;
+namespace CryBits.Client.World;
 
 /// <summary>Turns what happened into floating text over the world.</summary>
 public static class Feedback
