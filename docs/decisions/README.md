@@ -27,6 +27,7 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 | 074 | [Three levels: events, C# scripts and modules](0074-three-levels-events-c-scripts-and-modules.md) | accepted |
 | 075 | [Snapshots fit one packet and are prioritised](0075-snapshots-fit-one-packet-and-are-prioritised.md) | proposed |
 | 076 | [Zero-setup development, SQLite first](0076-zero-setup-development-sqlite-first.md) | proposed |
+| 077 | [Gum draws the game's interface](0077-gum-draws-the-game-interface.md) | accepted |
 
 ## Earlier decisions
 

@@ -164,8 +164,9 @@ public Result<ItemDefinition> FindItem(ContentId<ItemDefinition> id) =>
 
 ## UI and rendering
 
-- Avalonia owns all UI, text, focus, DPI, and accessibility.
-- MonoGame owns the game viewport and audio.
+- In the client, MonoGame owns the window, input and audio, and Gum draws the interface
+  (ADR-077). In the editor, Avalonia owns all of these.
+- Interface code reads named values and sends commands. It never changes game state.
 - `Rendering` emits a renderer-agnostic draw list; `Rendering.MonoGame` executes
   it. No MonoGame types leak into presentation/gameplay.
 - Editors use Avalonia + SkiaSharp, not MonoGame.

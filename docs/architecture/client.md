@@ -7,9 +7,10 @@ flowchart TB
     predict -->|commands| net
     predict --> replica
     replica --> scene["Scene builder"]
-    scene -->|draw list| mg["MonoGame renderer"]
-    replica --> hud["HUD view models"] --> ui["Avalonia HUD"]
-    mg --> window["Window"]
+    scene -->|draw list| mg["MonoGame world"]
+    replica --> values["Named values<br/>player.health"] --> ui["Gum interface"]
+    ui -->|"named actions"| net
+    mg --> window["MonoGame window"]
     ui --> window
 ```
 
@@ -17,39 +18,54 @@ The client holds a view, not a game. Restarting it loses nothing.
 
 ## Drawing
 
-MonoGame draws the world. Avalonia owns the window and draws the HUD over it.
+MonoGame owns the window and draws the world. Gum draws the interface on top, in the same
+window and the same frame.
 
 - The scene builder turns the replica into an immutable draw list. MonoGame executes it
   and never reads the replica.
 - Sprites are ordered so that neighbours share an atlas, which keeps draw calls low.
 - Ground layers are cached per map chunk and redrawn only when they change.
 - The camera snaps to whole pixels at integer zoom, so tiles have no seams.
-- Text and the HUD belong to Avalonia, except name plates and damage numbers.
-
-How a MonoGame frame reaches the Avalonia window is still open. The first attempt draws
-offscreen and copies the frame into an image, which fits the existing
-`IRendererSurfaceSource`. The alternatives are in
-[ADR-062](../decisions/0062-monogame-draws-the-game-skia-draws-the-editor.md).
+- Name plates and damage numbers are part of the world. All other text belongs to Gum.
 
 The editor executes the same draw list with Skia, plus grids and selections on top. Image
 tests keep both renderers equal.
 
-## HUD
+## Game interface
 
-Panels are Avalonia controls provided by modules. A game changes colours and images
-with a theme, moves or hides panels with a layout file, and replaces a panel by
-registering its own.
+Every screen a player sees is a file in the game folder that a game maker can edit: login,
+character selection, HUD, inventory, shop and dialogs.
 
-View models read the replica and send commands. They never change game state directly,
-so a button shows "waiting" until the server answers.
+```mermaid
+flowchart LR
+    tool["Gum tool<br/>drag, resize, restyle"] <--> files[("ui/ in the game folder")]
+    editor["CryBits editor"] -->|Edit interface| tool
+    files --> pack["Content bundle"] --> client["Client"]
+    modules["Modules"] -->|values, actions, widgets| client
+```
+
+- **Start from a default.** A new game gets a complete interface and changes what it wants.
+- **Values by name.** A widget shows a value such as `player.health` or `target.name`.
+- **Actions by name.** A button runs an action such as `rpg.open_inventory`.
+- **Own look.** Frames, buttons and bars use the game's images, with borders that stretch
+  without blurring.
+- **Lists.** Inventory, shop and party repeat one item design. CryBits supplies the item
+  grid with icons, stack counts, tooltips and drag and drop.
+- **Custom widgets.** A module can add a C# widget for something unusual, such as a skill
+  tree.
+
+An unknown value, action or image is a content problem, reported before the game starts.
+
+Values are read-only and actions send commands, so a button shows "waiting" until the
+server answers. How names are written in a Gum file is decided in the first prototype.
 
 ## Input
 
 Keys, mouse and gamepad map to named actions, and actions map to commands. Players can
 rebind them. A focused text box always wins over game keys.
 
-Keyboard and mouse come from Avalonia, because it owns the window. Gamepads and sound come
-from MonoGame.
+Keyboard, mouse, gamepad and sound all come from MonoGame. The interface gets input first and
+the game gets what is left.
 
 ## Single-player
 

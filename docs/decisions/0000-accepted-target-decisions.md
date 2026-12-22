@@ -16,7 +16,8 @@ D1–D20 from the target specification are accepted as written. In particular:
 - 30 Hz fixed authoritative tick;
 - zone-partitioned world;
 - staged, immutable, revisioned content;
-- Avalonia for all UI, MonoGame for the game viewport;
+- Avalonia for all UI, MonoGame for the game viewport (the game's own interface now uses
+  Gum, see ADR-077);
 - typed options instead of static globals;
 - integer-only deterministic simulation;
 - named deterministic RNG streams;
