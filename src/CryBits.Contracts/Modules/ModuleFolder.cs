@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 
 namespace CryBits.Contracts.Modules;
@@ -19,6 +21,7 @@ public static class ModuleFolder
     /// references one is the other side's part and is left alone.
     /// </param>
     /// <returns>The loaded assemblies; empty when the game has no modules.</returns>
+    /// <exception cref="ModuleException">A module file is not an assembly or could not be loaded.</exception>
     public static IReadOnlyList<Assembly> Load(string gameFolder, params string[] skipReferences)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
@@ -31,10 +34,37 @@ public static class ModuleFolder
         var loaded = new List<Assembly>();
         foreach (var file in Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal))
         {
-            var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
-            if (!assembly.GetReferencedAssemblies().Any(r => skipReferences.Contains(r.Name)))
+            var fileName = Path.GetFileName(file);
+            AssemblyName name;
+            string[] references;
+            try
             {
-                loaded.Add(assembly);
+                name = AssemblyName.GetAssemblyName(file);
+                references = References(file);
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or BadImageFormatException or ArgumentException)
+            {
+                throw new ModuleException(
+                    $"Module '{fileName}' is not a readable assembly: {exception.Message}", exception);
+            }
+
+            if (references.Any(r => skipReferences.Contains(r, StringComparer.Ordinal)))
+            {
+                continue;
+            }
+
+            try
+            {
+                loaded.Add(AssemblyLoadContext.Default.LoadFromAssemblyPath(file));
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or BadImageFormatException
+                    or ArgumentException or TypeLoadException)
+            {
+                throw new ModuleException(
+                    $"Module '{name.Name ?? fileName}' ({fileName}) could not be loaded: {exception.Message}",
+                    exception);
             }
         }
 
@@ -42,15 +72,74 @@ public static class ModuleFolder
     }
 
     /// <summary>One of each public class that implements <typeparamref name="T"/> and needs no settings.</summary>
+    /// <exception cref="ModuleException">A module assembly or type could not be read or created.</exception>
     public static IEnumerable<T> Create<T>(IEnumerable<Assembly> assemblies)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(assemblies);
-        return assemblies
-            .SelectMany(a => a.GetExportedTypes())
-            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(T).IsAssignableFrom(t)
-                && t.GetConstructor(Type.EmptyTypes) is not null)
-            .OrderBy(t => t.FullName, StringComparer.Ordinal)
-            .Select(t => (T)Activator.CreateInstance(t)!);
+        var created = new List<T>();
+        foreach (var assembly in assemblies)
+        {
+            var module = AssemblyFile(assembly);
+            Type[] types;
+            try
+            {
+                types = assembly.GetExportedTypes();
+            }
+            catch (Exception exception) when (
+                exception is ReflectionTypeLoadException or FileNotFoundException or FileLoadException
+                    or BadImageFormatException or TypeLoadException)
+            {
+                throw new ModuleException($"Module '{module}' could not be read: {exception.Message}", exception);
+            }
+
+            foreach (var type in types
+                .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(T).IsAssignableFrom(t)
+                    && t.GetConstructor(Type.EmptyTypes) is not null)
+                .OrderBy(t => t.FullName, StringComparer.Ordinal))
+            {
+                try
+                {
+                    created.Add((T)Activator.CreateInstance(type)!);
+                }
+                catch (Exception exception) when (
+                    exception is TargetInvocationException or MissingMethodException or MemberAccessException
+                        or ArgumentException or InvalidCastException)
+                {
+                    var reason = exception is TargetInvocationException { InnerException: { } inner }
+                        ? inner.Message
+                        : exception.Message;
+                    throw new ModuleException(
+                        $"Module '{module}': {type.FullName} could not be created: {reason}", exception);
+                }
+            }
+        }
+
+        return created;
+    }
+
+    private static string[] References(string file)
+    {
+        using var stream = File.OpenRead(file);
+        using var pe = new PEReader(stream);
+        if (!pe.HasMetadata)
+        {
+            throw new BadImageFormatException($"'{file}' has no assembly metadata.");
+        }
+
+        var metadata = pe.GetMetadataReader();
+        var references = new List<string>();
+        foreach (var handle in metadata.AssemblyReferences)
+        {
+            references.Add(metadata.GetString(metadata.GetAssemblyReference(handle).Name));
+        }
+
+        return [.. references];
+    }
+
+    private static string AssemblyFile(Assembly assembly)
+    {
+        var name = assembly.GetName().Name ?? "(unnamed)";
+        return string.IsNullOrEmpty(assembly.Location) ? name : $"{name} ({Path.GetFileName(assembly.Location)})";
     }
 }
