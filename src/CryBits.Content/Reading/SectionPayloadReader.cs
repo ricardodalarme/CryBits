@@ -214,7 +214,8 @@ internal ref struct SectionPayloadReader
     /// <summary>Reads and validates a section magic and version.</summary>
     /// <param name="magic">The expected section magic.</param>
     /// <param name="sectionName">The section name used in the failure message.</param>
-    internal void ReadHeader(uint magic, string sectionName)
+    /// <param name="expectedVersion">The section payload version this reader implements.</param>
+    internal void ReadHeader(uint magic, string sectionName, ushort expectedVersion = 1)
     {
         if (ReadUInt32() != magic)
         {
@@ -222,7 +223,7 @@ internal ref struct SectionPayloadReader
         }
 
         var version = ReadUInt16();
-        if (version != 1)
+        if (version != expectedVersion)
         {
             throw new SectionDecodeException(
                 $"The {sectionName} section version {version} is not supported.",

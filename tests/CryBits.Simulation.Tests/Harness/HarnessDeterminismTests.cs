@@ -93,7 +93,7 @@ public sealed class HarnessDeterminismTests
             ticks: 30).Run().FinalHash;
         var reseeded = HarnessFixtures.Scenario(seed: HarnessFixtures.WorldSeed + 1, ticks: 30).Run().FinalHash;
         var reschema = HarnessFixtures.Scenario(
-            content: HarnessFixtures.Content(schemaVersion: new ContentSchemaVersion(2)),
+            content: HarnessFixtures.Content(schemaVersion: new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1)),
             ticks: 30).Run().FinalHash;
 
         Assert.NotEqual(baseline, revised);

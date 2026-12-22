@@ -96,7 +96,7 @@ internal static class ContentBundleAssembler
                 false),
             new ContentSection(
                 ContentSectionId.Definitions,
-                1,
+                2,
                 ContentSectionWriters.WriteDefinitions(snapshot.Definitions),
                 false),
             new ContentSection(

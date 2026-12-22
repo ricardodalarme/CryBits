@@ -75,7 +75,8 @@ public sealed class CanonicalStateHasherTests
 
         var current = HarnessSchemaHashes.Capture(HarnessFixtures.Content());
         var next = HarnessSchemaHashes.Capture(HarnessFixtures.Content(
-            schemaVersion: new CryBits.Content.Catalogs.ContentSchemaVersion(2)));
+            schemaVersion: new CryBits.Content.Catalogs.ContentSchemaVersion(
+                CryBits.Content.Catalogs.ContentSchemaVersion.Current.Value + 1)));
 
         Assert.Equal(current.ComponentSchema, next.ComponentSchema);
         Assert.NotEqual(current.ContentSchema, next.ContentSchema);
