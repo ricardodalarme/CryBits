@@ -15,7 +15,7 @@ namespace CryBits.Editors.Tests;
 public sealed class ShellViewModelTests
 {
     [Fact]
-    public void Modules_ContainEveryRequiredEntryAndDoNotFakeDeferredWork()
+    public void Modules_ContainEveryEditorInShellOrder()
     {
         var gateway = new FakeContentServiceGateway();
         using var shell = CreateShell(gateway, out _);
@@ -24,15 +24,6 @@ public sealed class ShellViewModelTests
         Assert.Equal(
             ["maps", "definitions", "tilesets", "localization", "validation", "publish"],
             shell.Modules.Select(static module => module.Id));
-        Assert.Equal(1, shell.Modules.Count(static module => module.IsDeferred));
-        Assert.All(
-            shell.Modules.Where(static module => module.IsDeferred),
-            module => Assert.Contains("later package", module.PlaceholderLabel, StringComparison.OrdinalIgnoreCase));
-        Assert.False(shell.Modules.Single(static module => module.Id == "maps").IsDeferred);
-        Assert.False(shell.Modules.Single(static module => module.Id == "definitions").IsDeferred);
-        Assert.False(shell.Modules.Single(static module => module.Id == "tilesets").IsDeferred);
-        Assert.False(shell.Modules.Single(static module => module.Id == "validation").IsDeferred);
-        Assert.False(shell.Modules.Single(static module => module.Id == "publish").IsDeferred);
     }
 
     [Fact]

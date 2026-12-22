@@ -122,6 +122,12 @@ public static class AuthoringMaterializer
         ArgumentNullException.ThrowIfNull(compiledAssets);
         ArgumentOutOfRangeException.ThrowIfNegative(pageAssetCount);
 
+        if (FindLocaleFileCollision(snapshot.Localization) is { } collision)
+        {
+            return Result<MaterializedAuthoringWorkspace>.Fail(
+                new Error(ContentServiceErrorCodes.ValidationFailed, collision));
+        }
+
         var root = Path.Combine(
             Path.GetTempPath(),
             "crybits-content-publish-" + Path.GetRandomFileName());
@@ -540,6 +546,22 @@ public static class AuthoringMaterializer
                 }
             }
         }
+    }
+
+    // Each locale becomes one file. Windows and macOS ignore case, so the later catalog would replace the earlier.
+    private static string? FindLocaleFileCollision(LocalizationSet localization)
+    {
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var locale in localization.SortedLocales)
+        {
+            var file = SafeFile(locale);
+            if (!files.TryAdd(file, locale))
+            {
+                return $"The locales '{files[file]}' and '{locale}' would be written to the same file. Rename or remove one.";
+            }
+        }
+
+        return null;
     }
 
     private static void WriteLocalization(string root, LocalizationSet localization)

@@ -6,6 +6,7 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editors.Modules.Definitions;
+using CryBits.Editors.Modules.Localization;
 using CryBits.Editors.Modules.Maps;
 using CryBits.Editors.Modules.Tilesets;
 using CryBits.Editors.Services;
@@ -45,6 +46,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
     private readonly MapEditorViewModel _mapModule;
     private readonly DefinitionEditorViewModel _definitionModule;
     private readonly TilesetEditorViewModel _tilesetModule;
+    private readonly LocalizationEditorViewModel _localizationModule;
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private IEditorWorkspaceSession? _session;
     private EditorModuleViewModel? _selectedModule;
@@ -104,6 +106,9 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         _tilesetModule = new TilesetEditorViewModel(payloads);
         _tilesetModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _tilesetModule.EditStaged += OnModuleEditStaged;
+        _localizationModule = new LocalizationEditorViewModel();
+        _localizationModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+        _localizationModule.EditStaged += OnModuleEditStaged;
         RevisionInput = options.InitialBaseRevision.IsEmpty
             ? string.Empty
             : options.InitialBaseRevision.Value.ToString("D", CultureInfo.InvariantCulture);
@@ -113,7 +118,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             _mapModule,
             _definitionModule,
             _tilesetModule,
-            Deferred("localization", "Localization", "Edit locale tables and review missing keys.", "W9-E"),
+            _localizationModule,
             new ValidationModuleViewModel(this),
             new PublishModuleViewModel(this),
         ];
@@ -382,6 +387,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             _mapModule.AttachSession(session);
             _definitionModule.AttachSession(session);
             _tilesetModule.AttachSession(session);
+            _localizationModule.AttachSession(session);
 
             RevisionInput = baseRevision.IsEmpty
                 ? string.Empty
@@ -743,6 +749,9 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         _tilesetModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
         _tilesetModule.EditStaged -= OnModuleEditStaged;
         _tilesetModule.Dispose();
+        _localizationModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+        _localizationModule.EditStaged -= OnModuleEditStaged;
+        _localizationModule.Dispose();
         if (_session is not null)
         {
             _session.StateChanged -= OnSessionStateChanged;
@@ -750,19 +759,6 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             _session = null;
         }
     }
-
-    private static EditorModuleViewModel Deferred(
-        string id,
-        string title,
-        string description,
-        string package) =>
-        new(
-            id,
-            title,
-            description,
-            isDeferred: true,
-            deferredMessage: FormattableString.Invariant(
-                $"The {title} editor arrives in package {package}; it is not implemented in W9-A."));
 
     private static string Short(ContentRevision revision) =>
         revision.IsEmpty ? "live" : revision.Value.ToString("D", CultureInfo.InvariantCulture)[..8];
@@ -867,7 +863,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         ImmutableArray<Diagnostic> combined = _workspaceDiagnostics
             .AddRange(_mapModule.EditorDiagnostics)
             .AddRange(_definitionModule.EditorDiagnostics)
-            .AddRange(_tilesetModule.EditorDiagnostics);
+            .AddRange(_tilesetModule.EditorDiagnostics)
+            .AddRange(_localizationModule.EditorDiagnostics);
         ShowDiagnostics(combined);
         ErrorCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         WarningCount = combined.Count(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
@@ -884,10 +881,11 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         foreach (var diagnostic in diagnostics)
         {
             var session = _session;
-            DocumentPath? target = session is not null &&
-                session.TryResolveDiagnostic(diagnostic, out var path)
-                    ? path
-                    : null;
+            // The session does not know the localization editor's own sources, so ask that editor first.
+            DocumentPath? target =
+                _localizationModule.TryResolveDiagnostic(diagnostic, out var localizationPath) ? localizationPath
+                : session is not null && session.TryResolveDiagnostic(diagnostic, out var sessionPath) ? sessionPath
+                : null;
             _diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, NavigateToDiagnostic));
         }
     }
@@ -915,6 +913,9 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                 break;
             case DocumentKind.Definition:
                 _definitionModule.Select(path);
+                break;
+            case DocumentKind.Localization:
+                _localizationModule.Select(path);
                 break;
         }
 

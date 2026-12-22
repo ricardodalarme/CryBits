@@ -1,0 +1,99 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.LocalizationModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="using:CryBits.Editors.Modules.Localization"
+    x:DataType="loc:LocalizationEditorViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+            <Button Content="Add entry" Command="{Binding AddEntryCommand}" />
+            <Button Content="Save entry" Command="{Binding SaveEntryCommand}" />
+            <Button Content="Remove entry" Command="{Binding RemoveEntryCommand}" />
+            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.85" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="220,*,320" ColumnSpacing="12">
+            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Locales" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding FallbackLocale, StringFormat='Fallback: {0}'}" FontSize="10" Opacity="0.6" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Spacing="4">
+                        <TextBox Text="{Binding NewLocaleCode, Mode=TwoWay}" PlaceholderText="locale code (e.g. pt-BR)" />
+                        <Button Content="Open locale" Command="{Binding AddLocaleCommand}" />
+                    </StackPanel>
+                    <ListBox
+                        Grid.Row="2"
+                        ItemsSource="{Binding Locales}"
+                        SelectedItem="{Binding SelectedLocale, Mode=TwoWay}"
+                        Background="Transparent"
+                        BorderThickness="0" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Padding="10" CornerRadius="6" Background="#1E1E25">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <TextBlock Text="Keys in the selected locale" FontWeight="SemiBold" />
+                    <ListBox
+                        Grid.Row="1"
+                        ItemsSource="{Binding Entries}"
+                        SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                        Background="Transparent"
+                        BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="loc:LocalizationEntryRow">
+                                <StackPanel Spacing="1" Margin="0,4">
+                                    <TextBlock Text="{Binding KeyText}" FontFamily="monospace" FontSize="12" />
+                                    <TextBlock Text="{Binding DisplayValue}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Padding="10" CornerRadius="6" Background="#1E1E25">
+                <ScrollViewer>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Selected entry" FontWeight="SemiBold" />
+                        <TextBlock
+                            Text="{Binding SelectedKeyText, StringFormat='Key: {0}'}"
+                            FontFamily="monospace"
+                            FontSize="11"
+                            Opacity="0.75" />
+                        <TextBox Text="{Binding EntryValue, Mode=TwoWay}" AcceptsReturn="True" MinHeight="70" />
+
+                        <TextBlock Text="New entry" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="Key" FontSize="11" />
+                        <TextBox Text="{Binding NewKey, Mode=TwoWay}" FontFamily="monospace" />
+                        <TextBlock Text="Value" FontSize="11" />
+                        <TextBox Text="{Binding NewValue, Mode=TwoWay}" AcceptsReturn="True" MinHeight="60" />
+
+                        <TextBlock Text="Fallback preview" FontWeight="SemiBold" Margin="0,8,0,0" />
+                        <TextBlock Text="Preview key" FontSize="11" />
+                        <TextBox Text="{Binding PreviewKey, Mode=TwoWay}" FontFamily="monospace" />
+                        <TextBlock Text="Resolved text" FontSize="11" />
+                        <Border Padding="8" CornerRadius="4" Background="#14141A">
+                            <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" />
+                        </Border>
+                        <TextBlock
+                            Text="{Binding PreviewSource, StringFormat='Resolved from: {0}'}"
+                            FontSize="11"
+                            Opacity="0.7" />
+                        <TextBlock
+                            Text="Using fallback locale"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            IsVisible="{Binding PreviewUsesFallback}" />
+                        <TextBlock
+                            Text="Key is missing from both locales"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            IsVisible="{Binding PreviewMissing}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

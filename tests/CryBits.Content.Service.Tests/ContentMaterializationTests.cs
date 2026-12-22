@@ -69,6 +69,46 @@ public sealed class ContentMaterializationTests
         }
     }
 
+    [Theory]
+    [InlineData("pt-BR", "pt-br")]
+    [InlineData("pt.BR", "pt_BR")]
+    [InlineData("pt BR", "pt_br")]
+    public async Task Materializer_refuses_locales_that_share_a_file_name(string first, string second)
+    {
+        var decoded = BundleSnapshotReader.Read(ContentFixture.CreateBundle(), ContentFixture.SeedRevision);
+        var locales = ImmutableDictionary<string, CryBits.Content.Localization.LocalizationCatalog>.Empty;
+        foreach (var locale in new[] { "en", first, second })
+        {
+            locales = locales.Add(
+                locale,
+                new CryBits.Content.Localization.LocalizationCatalog(
+                    locale,
+                    ImmutableDictionary<CryBits.Content.Localization.LocalizationKey, string>.Empty));
+        }
+
+        var snapshot = new ContentSnapshot(
+            decoded.Snapshot.Revision,
+            decoded.Snapshot.SchemaVersion,
+            decoded.Snapshot.Definitions,
+            decoded.Snapshot.Maps,
+            decoded.Snapshot.Assets,
+            decoded.Snapshot.Rules,
+            new CryBits.Content.Localization.LocalizationSet(locales, "en"));
+
+        var materialized = await AuthoringMaterializer.MaterializeAsync(
+            snapshot,
+            decoded.UiDocuments,
+            new EmptyAssetStore(),
+            decoded.Assets,
+            pageAssetCount: snapshot.Assets.Count,
+            CancellationToken.None);
+
+        Assert.True(materialized.IsFailure);
+        Assert.Equal(ContentServiceErrorCodes.ValidationFailed, materialized.Error.Code);
+        Assert.Contains(first, materialized.Error.Message, StringComparison.Ordinal);
+        Assert.Contains(second, materialized.Error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Edit_codec_round_trips_rules_localization_definitions_and_chunks()
     {
