@@ -21,14 +21,14 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// one write scope per touched component and never settles across ticks.
 /// </para>
 /// <para>
-/// A consumable applies its instant <see cref="ItemDefinition.PotionEffects"/> and consumes exactly one
-/// unit in the same tick. The W3-A contract has no persistent-effect component, so a timed effect
-/// (`DurationTicks &gt; 0`) is unsupported (ADR-047): content validation rejects such content, and this
-/// system defensively rejects the use without consuming the item so an unvalidated catalog cannot apply
-/// a duration instantly and silently change balance. <see cref="ItemDefinition.PotionExperience"/> is
-/// awarded by emitting <see cref="ExperienceAwardedEvent"/>;
-/// <see cref="CryBits.Simulation.Systems.Progression.LevelingSystem"/> consumes the fact in the
-/// PostSimulation phase of the same tick, which keeps this system from writing
+/// A consumable consumes exactly one unit and forwards its <see cref="ItemDefinition.Effects"/> to
+/// <see cref="Effects.EffectSystem"/> as <see cref="Effects.EffectRequest"/> values in the same tick.
+/// The item is removed even when a later effect is refused (for example a full inventory), because the
+/// item was already used; each effect is applied atomically by the effect system. A timed status is an
+/// ordinary effect handled there rather than a special potion duration.
+/// <see cref="ItemDefinition.PotionExperience"/> is awarded by emitting
+/// <see cref="ExperienceAwardedEvent"/>; <see cref="CryBits.Simulation.Systems.Progression.LevelingSystem"/>
+/// consumes the fact in the PostSimulation phase of the same tick, which keeps this system from writing
 /// <see cref="Progression"/> directly.
 /// </para>
 /// <para>
@@ -62,7 +62,7 @@ namespace CryBits.Simulation.Systems.Inventory;
         typeof(Position),
         typeof(VitalsComponent),
     ],
-    Writes = [typeof(InventoryState), typeof(VitalsComponent)],
+    Writes = [typeof(InventoryState)],
     After = [typeof(Vitals.VitalsRegenSystem)],
     Cadence = 1)]
 public sealed class InventorySystem : ISystem
@@ -210,12 +210,6 @@ public sealed class InventorySystem : ISystem
         switch (definition.Kind)
         {
             case ItemKind.Consumable:
-                if (!HasOnlyInstantEffects(definition.PotionEffects))
-                {
-                    Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-                    return;
-                }
-
                 Consume(context, world, command, inventory, stack, definition);
                 return;
 
@@ -229,21 +223,7 @@ public sealed class InventorySystem : ISystem
         }
     }
 
-    /// <summary>Determines whether every authored effect applies immediately.</summary>
-    private static bool HasOnlyInstantEffects(ImmutableArray<PotionEffect> effects)
-    {
-        for (var index = 0; index < effects.Length; index++)
-        {
-            if (effects[index].DurationTicks != 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Consumes one unit, applies its effects, and awards its experience.</summary>
+    /// <summary>Consumes one unit, forwards its effects, and awards its experience.</summary>
     private void Consume(
         in SystemContext context,
         World world,
@@ -252,12 +232,6 @@ public sealed class InventorySystem : ISystem
         in ItemStack stack,
         ItemDefinition definition)
     {
-        if (!world.Has<VitalsComponent>(command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
         var owner = world.Entities.Key(command.Actor);
         var reserved = InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot);
 
@@ -272,35 +246,19 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
-        var vitals = world.Read<VitalsComponent>(command.Actor);
-        var hp = vitals.Hp;
-        var mp = vitals.Mp;
-        var effects = definition.PotionEffects;
-
-        for (var index = 0; index < effects.Length; index++)
-        {
-            var effect = effects[index];
-            if (effect.Vital == VitalKind.Hp)
-            {
-                hp = Clamp(hp, effect.Amount, vitals.MaxHp);
-            }
-            else
-            {
-                mp = Clamp(mp, effect.Amount, vitals.MaxMp);
-            }
-        }
-
-        var updatedVitals = vitals with { Hp = hp, Mp = mp };
-
         using (var write = world.Write<InventoryState>(command.Actor))
         {
             write.Value = updatedInventory;
         }
 
-        if (!updatedVitals.Equals(vitals))
+        var commands = context.Commands;
+        var effects = definition.Effects;
+        if (commands is not null)
         {
-            using var write = world.Write<VitalsComponent>(command.Actor);
-            write.Value = updatedVitals;
+            for (var index = 0; index < effects.Length; index++)
+            {
+                commands.Add(new Effects.EffectRequest(command.Actor, command.Actor, effects[index], 0));
+            }
         }
 
         var events = context.Events;
@@ -352,18 +310,6 @@ public sealed class InventorySystem : ISystem
         }
 
         return true;
-    }
-
-    /// <summary>Adds an effect amount to a current vital and clamps the result into the pool.</summary>
-    private static int Clamp(int current, int amount, int maximum)
-    {
-        var next = (long)current + amount;
-        if (next < 0)
-        {
-            return 0;
-        }
-
-        return next > maximum ? maximum : (int)next;
     }
 
     /// <summary>Emits the structured rejection fact of a command.</summary>

@@ -42,7 +42,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
-        writer.WriteUInt16(2);
+        writer.WriteUInt16(3);
         writer.WriteUInt16(0);
 
         writer.WriteUInt32(checked((uint)definitions.Classes.Count));
@@ -86,12 +86,10 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(modifier.Amount);
             }
 
-            writer.WriteUInt32(checked((uint)definition.PotionEffects.Length));
-            foreach (var effect in definition.PotionEffects)
+            writer.WriteUInt32(checked((uint)definition.Effects.Length));
+            foreach (var effect in definition.Effects)
             {
-                writer.WriteByte((byte)effect.Vital);
-                writer.WriteInt32(effect.Amount);
-                writer.WriteInt32(effect.DurationTicks);
+                WriteEffect(writer, effect);
             }
         }
 
@@ -425,6 +423,68 @@ internal static class ContentSectionWriters
                 writer.WriteGuid(reward.Item.Value);
                 writer.WriteInt32(reward.Amount);
             }
+        }
+    }
+
+    private static void WriteEffect(SectionWriter writer, Effect effect)
+    {
+        if (!EffectRegistry.BuiltIn.TryGetName(effect.GetType(), out var typeName))
+        {
+            throw new InvalidOperationException(
+                FormattableString.Invariant(
+                    $"The effect type {effect.GetType().Name} is not registered and cannot be written to a bundle."));
+        }
+
+        writer.WriteString(typeName);
+
+        switch (effect)
+        {
+            case DamageEffect damage:
+                writer.WriteInt32(damage.Amount);
+                break;
+
+            case HealEffect heal:
+                writer.WriteInt32(heal.Amount);
+                break;
+
+            case ChangeVitalEffect change:
+                writer.WriteByte((byte)change.Vital);
+                writer.WriteInt32(change.Amount);
+                break;
+
+            case GiveItemEffect give:
+                writer.WriteGuid(give.Item.Value);
+                writer.WriteInt32(give.Amount);
+                break;
+
+            case TakeItemEffect take:
+                writer.WriteGuid(take.Item.Value);
+                writer.WriteInt32(take.Amount);
+                break;
+
+            case GiveExperienceEffect experience:
+                writer.WriteUInt64(checked((ulong)experience.Amount));
+                break;
+
+            case WarpEffect warp:
+                writer.WriteGuid(warp.Map.Value);
+                writer.WriteInt32(warp.Position.X);
+                writer.WriteInt32(warp.Position.Y);
+                break;
+
+            case ApplyStatusEffect apply:
+                writer.WriteString(apply.Status);
+                writer.WriteInt32(apply.DurationTicks);
+                break;
+
+            case RemoveStatusEffect remove:
+                writer.WriteString(remove.Status);
+                break;
+
+            default:
+                throw new InvalidOperationException(
+                    FormattableString.Invariant(
+                        $"The effect type {effect.GetType().Name} has no bundle writer."));
         }
     }
 

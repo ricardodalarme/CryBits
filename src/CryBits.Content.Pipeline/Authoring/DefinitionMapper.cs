@@ -227,7 +227,7 @@ internal static class DefinitionMapper
             Price = AuthoringValues.Int(diagnostics, dto.Price, source, "price"),
             PotionExperience = dto.PotionExperience ?? 0,
             Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
-            PotionEffects = MapPotionEffects(diagnostics, dto.PotionEffects, source),
+            Effects = MapEffects(diagnostics, dto.Effects, source),
         };
     }
 
@@ -563,9 +563,9 @@ internal static class DefinitionMapper
         return [.. modifiers];
     }
 
-    private static System.Collections.Immutable.ImmutableArray<PotionEffect> MapPotionEffects(
+    private static System.Collections.Immutable.ImmutableArray<Effect> MapEffects(
         CompileDiagnosticBag diagnostics,
-        List<PotionEffectDto>? dtos,
+        List<EffectDto>? dtos,
         string source)
     {
         if (dtos is null || dtos.Count == 0)
@@ -573,17 +573,144 @@ internal static class DefinitionMapper
             return [];
         }
 
-        var effects = new List<PotionEffect>(dtos.Count);
+        var effects = System.Collections.Immutable.ImmutableArray.CreateBuilder<Effect>(dtos.Count);
         for (var i = 0; i < dtos.Count; i++)
         {
-            var effectSource = CompileSources.Entry(source, FormattableString.Invariant($"potionEffects[{i}]"));
-            effects.Add(new PotionEffect(
-                AuthoringValues.Enum<VitalKind>(diagnostics, dtos[i]?.Vital, effectSource, "vital"),
-                AuthoringValues.Int(diagnostics, dtos[i]?.Amount, effectSource, "amount"),
-                AuthoringValues.Int(diagnostics, dtos[i]?.DurationTicks, effectSource, "durationTicks")));
+            var effectSource = FormattableString.Invariant($"{source}#effects[{i}]");
+            var effect = MapEffect(diagnostics, dtos[i], effectSource);
+            if (effect is not null)
+            {
+                effects.Add(effect);
+            }
         }
 
-        return [.. effects];
+        return effects.ToImmutable();
+    }
+
+    private static Effect? MapEffect(
+        CompileDiagnosticBag diagnostics,
+        EffectDto? dto,
+        string source)
+    {
+        if (dto is null)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The effect entry is null.",
+                source,
+                "Write an effect object with a 'type' field.");
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Type))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The field 'type' is required for every effect.",
+                source,
+                FormattableString.Invariant(
+                    $"Set 'type' to one of: {string.Join(", ", EffectRegistry.BuiltIn.Names)}."));
+            return null;
+        }
+
+        if (!EffectRegistry.BuiltIn.TryGetType(dto.Type, out var effectType))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.UnknownEffectType,
+                FormattableString.Invariant(
+                    $"The effect type '{dto.Type}' is not registered by the content model."),
+                source,
+                FormattableString.Invariant(
+                    $"Use one of: {string.Join(", ", EffectRegistry.BuiltIn.Names)}."));
+            return null;
+        }
+
+        if (effectType == typeof(DamageEffect))
+        {
+            return new DamageEffect(Int32(diagnostics, dto.Amount, source, "amount"));
+        }
+
+        if (effectType == typeof(HealEffect))
+        {
+            return new HealEffect(Int32(diagnostics, dto.Amount, source, "amount"));
+        }
+
+        if (effectType == typeof(ChangeVitalEffect))
+        {
+            return new ChangeVitalEffect(
+                AuthoringValues.Enum<VitalKind>(diagnostics, dto.Vital, source, "vital"),
+                Int32(diagnostics, dto.Amount, source, "amount"));
+        }
+
+        if (effectType == typeof(GiveItemEffect))
+        {
+            return new GiveItemEffect(
+                new CryBits.Core.Ids.ContentId<ItemDefinition>(
+                    AuthoringValues.RequiredGuid(diagnostics, dto.Item, source, "item")),
+                Int32(diagnostics, dto.Amount, source, "amount"));
+        }
+
+        if (effectType == typeof(TakeItemEffect))
+        {
+            return new TakeItemEffect(
+                new CryBits.Core.Ids.ContentId<ItemDefinition>(
+                    AuthoringValues.RequiredGuid(diagnostics, dto.Item, source, "item")),
+                Int32(diagnostics, dto.Amount, source, "amount"));
+        }
+
+        if (effectType == typeof(GiveExperienceEffect))
+        {
+            return new GiveExperienceEffect(
+                AuthoringValues.Long(diagnostics, dto.Amount, source, "amount"));
+        }
+
+        if (effectType == typeof(WarpEffect))
+        {
+            return new WarpEffect(
+                new CryBits.Core.Ids.MapId(AuthoringValues.RequiredGuid(diagnostics, dto.Map, source, "map")),
+                MapPosition(diagnostics, dto.Position, source, "position"));
+        }
+
+        if (effectType == typeof(ApplyStatusEffect))
+        {
+            return new ApplyStatusEffect(
+                AuthoringValues.Text(diagnostics, dto.Status, source, "status"),
+                AuthoringValues.Int(diagnostics, dto.DurationTicks, source, "durationTicks"));
+        }
+
+        if (effectType == typeof(RemoveStatusEffect))
+        {
+            return new RemoveStatusEffect(AuthoringValues.Text(diagnostics, dto.Status, source, "status"));
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.UnknownEffectType,
+            FormattableString.Invariant(
+                $"The effect type '{dto.Type}' has no authoring mapper."),
+            source,
+            "Register the effect with its JSON shape or use a built-in effect.");
+        return null;
+    }
+
+    private static int Int32(
+        CompileDiagnosticBag diagnostics,
+        long? value,
+        string source,
+        string field)
+    {
+        var amount = AuthoringValues.Long(diagnostics, value, source, field);
+        if (amount is < int.MinValue or > int.MaxValue)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant(
+                    $"The field '{field}' integer is outside the 32-bit range."),
+                source,
+                "Use a value between -2147483648 and 2147483647.");
+            return 0;
+        }
+
+        return (int)amount;
     }
 
     private static System.Collections.Immutable.ImmutableArray<LootEntry> MapDrops(

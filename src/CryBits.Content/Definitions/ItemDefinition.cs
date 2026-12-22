@@ -11,7 +11,7 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     private readonly ContentId<ClassDefinition>? _requiredClass;
     private readonly long _potionExperience;
     private readonly ImmutableArray<AttributeModifier> _modifiers = [];
-    private readonly ImmutableArray<PotionEffect> _potionEffects = [];
+    private readonly ImmutableArray<Effect> _effects = [];
 
     /// <summary>The asset used to draw the item icon.</summary>
     public required AssetId Icon { get; init; }
@@ -72,10 +72,10 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
         init => _modifiers = ContentArrays.Normalize(value);
     }
 
-    /// <summary>The timed vital changes applied when the item is consumed.</summary>
-    public ImmutableArray<PotionEffect> PotionEffects
+    /// <summary>The shared effects applied when the item is consumed.</summary>
+    public ImmutableArray<Effect> Effects
     {
-        get => _potionEffects;
-        init => _potionEffects = ContentArrays.Normalize(value);
+        get => _effects;
+        init => _effects = ContentArrays.Normalize(value);
     }
 }

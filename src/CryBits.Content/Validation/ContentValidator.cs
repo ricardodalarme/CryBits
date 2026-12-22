@@ -39,6 +39,7 @@ public static class ContentValidator
 
         IdentityRules.Validate(context);
         ReferenceRules.Validate(context);
+        EffectRules.Validate(context);
         SpatialRules.Validate(context);
         GameplayRules.Validate(context);
         AssetRules.Validate(context);

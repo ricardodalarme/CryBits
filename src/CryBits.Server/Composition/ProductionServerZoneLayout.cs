@@ -9,6 +9,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Combat;
@@ -467,6 +468,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new VitalsRegenSystem(),
             new HotbarSystem(),
             new InventorySystem(trades),
+            new EffectSystem(trades),
             new EquipmentSystem(trades),
             new ShopSystem(trades),
             new DialogueSystem(trades),

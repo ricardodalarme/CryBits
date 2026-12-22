@@ -124,6 +124,31 @@ internal static class AuthoringValues
         return 0;
     }
 
+    /// <summary>Reads a required 64-bit integer.</summary>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="value">The authored value.</param>
+    /// <param name="source">The diagnostic source.</param>
+    /// <param name="field">The field name.</param>
+    /// <returns>The value, or zero when absent.</returns>
+    internal static long Long(
+        CompileDiagnosticBag diagnostics,
+        long? value,
+        string source,
+        string field)
+    {
+        if (value is { } present)
+        {
+            return present;
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidValue,
+            FormattableString.Invariant($"The field '{field}' requires an integer."),
+            source,
+            FormattableString.Invariant($"Set '{field}' to an integer."));
+        return 0;
+    }
+
     /// <summary>Reads a required boolean.</summary>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <param name="value">The authored value.</param>

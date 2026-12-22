@@ -37,6 +37,14 @@ public sealed class StarterGameTests
             Assert.Single(game.Definitions.Shops.Items);
             Assert.Equal(7, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);
+
+            // The sample potions are authored through the shared effect registry, not a special type.
+            var healthPotion = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d")));
+            var greaterPotion = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("32e02faa-524d-5750-9661-d9718adeb94f")));
+            Assert.Equal(new HealEffect(40), Assert.Single(healthPotion.Effects));
+            Assert.Equal(new HealEffect(120), Assert.Single(greaterPotion.Effects));
             Assert.Equal(["en", "pt-BR"], game.Localization.SortedLocales);
             Assert.All(
                 game.Localization.SortedLocales,

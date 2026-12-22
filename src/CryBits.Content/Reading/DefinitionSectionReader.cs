@@ -34,7 +34,7 @@ internal static class DefinitionSectionReader
     internal static DefinitionSet Read(ReadOnlySpan<byte> payload)
     {
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions", 2);
+        reader.ReadHeader(DefinitionsMagic, "definitions", 3);
 
         var classes = ReadClasses(ref reader);
         var items = ReadItems(ref reader);
@@ -175,26 +175,11 @@ internal static class DefinitionSectionReader
             }
 
             var effectCount = reader.ReadUInt32();
-            reader.EnsureCount(effectCount, 9);
-            var effects = ImmutableArray.CreateBuilder<PotionEffect>(checked((int)effectCount));
+            reader.EnsureCount(effectCount, 3);
+            var effects = ImmutableArray.CreateBuilder<Effect>(checked((int)effectCount));
             for (var effect = 0; effect < effectCount; effect++)
             {
-                var vital = reader.ReadByte();
-                if (!Enum.IsDefined(typeof(VitalKind), (int)vital))
-                {
-                    throw new SectionDecodeException(
-                        FormattableString.Invariant($"The potion vital {vital} is not defined."),
-                        reader.Offset);
-                }
-
-                var amount = reader.ReadInt32();
-                var duration = reader.ReadInt32();
-                if (duration < 0)
-                {
-                    throw new SectionDecodeException("A potion effect duration is negative.", reader.Offset);
-                }
-
-                effects.Add(new PotionEffect((VitalKind)vital, amount, duration));
+                effects.Add(ReadEffect(ref reader));
             }
 
             builder.Add(
@@ -212,11 +197,148 @@ internal static class DefinitionSectionReader
                     Price = price,
                     PotionExperience = potionExperience,
                     Modifiers = modifiers.MoveToImmutable(),
-                    PotionEffects = effects.MoveToImmutable(),
+                    Effects = effects.MoveToImmutable(),
                 });
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static Effect ReadEffect(ref SectionPayloadReader reader)
+    {
+        var offset = reader.Offset;
+        var typeName = reader.ReadString();
+        if (!EffectRegistry.BuiltIn.TryGetType(typeName, out var effectType))
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The effect type '{typeName}' is not registered."),
+                offset);
+        }
+
+        if (effectType == typeof(DamageEffect))
+        {
+            var amount = reader.ReadInt32();
+            RequirePositive(amount, "damage amount", reader.Offset);
+            return new DamageEffect(amount);
+        }
+
+        if (effectType == typeof(HealEffect))
+        {
+            var amount = reader.ReadInt32();
+            RequirePositive(amount, "heal amount", reader.Offset);
+            return new HealEffect(amount);
+        }
+
+        if (effectType == typeof(ChangeVitalEffect))
+        {
+            var vitalOffset = reader.Offset;
+            var vital = reader.ReadByte();
+            if (!Enum.IsDefined(typeof(VitalKind), (int)vital))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The change vital kind {vital} is not defined."),
+                    vitalOffset);
+            }
+
+            var amount = reader.ReadInt32();
+            if (amount == 0)
+            {
+                throw new SectionDecodeException("A change vital effect amount must not be zero.", reader.Offset);
+            }
+
+            return new ChangeVitalEffect((VitalKind)vital, amount);
+        }
+
+        if (effectType == typeof(GiveItemEffect))
+        {
+            var itemOffset = reader.Offset;
+            var item = RequireNonEmptyGuid(reader.ReadGuid(), "give item", itemOffset);
+            var amount = reader.ReadInt32();
+            RequirePositive(amount, "give item amount", reader.Offset);
+            return new GiveItemEffect(new ContentId<ItemDefinition>(item), amount);
+        }
+
+        if (effectType == typeof(TakeItemEffect))
+        {
+            var itemOffset = reader.Offset;
+            var item = RequireNonEmptyGuid(reader.ReadGuid(), "take item", itemOffset);
+            var amount = reader.ReadInt32();
+            RequirePositive(amount, "take item amount", reader.Offset);
+            return new TakeItemEffect(new ContentId<ItemDefinition>(item), amount);
+        }
+
+        if (effectType == typeof(GiveExperienceEffect))
+        {
+            var offsetAfter = reader.Offset;
+            var raw = reader.ReadUInt64();
+            if (raw is 0 or > long.MaxValue)
+            {
+                throw new SectionDecodeException(
+                    "A give experience amount must be between 1 and the signed 64-bit maximum.",
+                    offsetAfter);
+            }
+
+            return new GiveExperienceEffect(checked((long)raw));
+        }
+
+        if (effectType == typeof(WarpEffect))
+        {
+            var mapOffset = reader.Offset;
+            var map = RequireNonEmptyGuid(reader.ReadGuid(), "warp map", mapOffset);
+            var x = reader.ReadInt32();
+            var y = reader.ReadInt32();
+            return new WarpEffect(new MapId(map), new TilePosition(x, y));
+        }
+
+        if (effectType == typeof(ApplyStatusEffect))
+        {
+            var status = reader.ReadString();
+            if (string.IsNullOrWhiteSpace(status))
+            {
+                throw new SectionDecodeException("An apply status effect needs a non-empty status name.", reader.Offset);
+            }
+
+            var duration = reader.ReadInt32();
+            RequirePositive(duration, "apply status duration", reader.Offset);
+            return new ApplyStatusEffect(status, duration);
+        }
+
+        if (effectType == typeof(RemoveStatusEffect))
+        {
+            var status = reader.ReadString();
+            if (string.IsNullOrWhiteSpace(status))
+            {
+                throw new SectionDecodeException("A remove status effect needs a non-empty status name.", reader.Offset);
+            }
+
+            return new RemoveStatusEffect(status);
+        }
+
+        throw new SectionDecodeException(
+            FormattableString.Invariant($"The effect type '{typeName}' has no bundle reader."),
+            offset);
+    }
+
+    private static void RequirePositive(int value, string field, int offset)
+    {
+        if (value <= 0)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The {field} must be positive, but it is {value}."),
+                offset);
+        }
+    }
+
+    private static Guid RequireNonEmptyGuid(Guid value, string field, int offset)
+    {
+        if (value == Guid.Empty)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The {field} identity is empty."),
+                offset);
+        }
+
+        return value;
     }
 
     private static ImmutableArray<NpcDefinition> ReadNpcs(ref SectionPayloadReader reader)

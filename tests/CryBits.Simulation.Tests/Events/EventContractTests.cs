@@ -293,5 +293,6 @@ public sealed class EventContractTests
         new ShopSaleEvent(Entity, Item, 1, 5, Tick),
         new PartyChangedEvent(Entity, PartyChangeKind.Joined, Tick),
         new TradeCommittedEvent(Entity, Other, Tick),
+        new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
     ];
 }

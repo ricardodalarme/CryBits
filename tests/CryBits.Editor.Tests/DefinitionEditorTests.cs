@@ -41,7 +41,7 @@ public sealed class DefinitionEditorTests
         Assert.Single(form.ChoicesOf("RequiredClass"), choice => choice.Id == EditorTestData.ClassId.Value.ToString("D"));
         var modifiers = Assert.IsType<PropertyGridListValue>(form.GetValue("Modifiers"));
         Assert.Single(modifiers.Rows);
-        var effects = Assert.IsType<PropertyGridListValue>(form.GetValue("PotionEffects"));
+        var effects = Assert.IsType<PropertyGridListValue>(form.GetValue("Effects"));
         Assert.Single(effects.Rows);
         Assert.False(session.HasChanges);
         Assert.Empty(gateway.Saved);
@@ -53,7 +53,7 @@ public sealed class DefinitionEditorTests
         Assert.Equal(EditorTestData.ClassId, edited.RequiredClass);
         Assert.Equal(EditorTestData.IconId, edited.Icon);
         Assert.Single(edited.Modifiers);
-        Assert.Single(edited.PotionEffects);
+        Assert.Single(edited.Effects);
 
         session.Undo();
         Assert.False(session.HasChanges);

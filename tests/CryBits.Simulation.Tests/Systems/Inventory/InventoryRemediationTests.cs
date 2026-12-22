@@ -508,25 +508,6 @@ public sealed class InventoryRemediationTests
         Assert.Equal(opened, zone.World.Revision);
     }
 
-    /// <summary>A timed potion effect is unsupported and is rejected without consuming the item (ADR-047).</summary>
-    [Fact]
-    public void Timed_potion_effect_is_rejected()
-    {
-        var zone = Zone(content: InventoryTestKit.NewContent(elixirEffectDurationTicks: 5));
-        var player = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            hp: 50,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
-
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
-        zone.RunPhase(SystemPhase.Simulation, 1);
-
-        AssertRejected(zone, CommandRejectionReason.InvalidState);
-        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
-        Assert.Equal(50, zone.World.Read<VitalsComponent>(player).Hp);
-    }
-
     /// <summary>Two runs of the same command log produce the same authoritative state hash.</summary>
     [Fact]
     public void Command_log_replay_is_deterministic()

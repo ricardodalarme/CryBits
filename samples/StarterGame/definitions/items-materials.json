@@ -11,7 +11,7 @@
       "price": 4,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
@@ -24,7 +24,7 @@
       "price": 8,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "999f43ea-f03a-56e1-8edf-df6fa5b226d6",
@@ -37,7 +37,7 @@
       "price": 12,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "550d0047-dcc8-5699-b697-30affb9a9f62",
@@ -50,7 +50,7 @@
       "price": 18,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": []
+      "effects": []
     }
   ]
 }

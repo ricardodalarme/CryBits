@@ -72,8 +72,8 @@ internal static class ProjectTemplate
                   "price": 25,
                   "potionExperience": 0,
                   "modifiers": [],
-                  "potionEffects": [
-                    { "vital": "hp", "amount": 30, "durationTicks": 0 }
+                  "effects": [
+                    { "type": "heal", "amount": 30 }
                   ]
                 }
               ]

@@ -105,14 +105,57 @@ internal static class DefinitionJson
             ["kind"] = Name(modifier.Kind),
             ["amount"] = modifier.Amount,
         });
-        json["potionEffects"] = Array(value.PotionEffects, static effect => new JsonObject
-        {
-            ["vital"] = Name(effect.Vital),
-            ["amount"] = effect.Amount,
-            ["durationTicks"] = effect.DurationTicks,
-        });
+        json["effects"] = Array(value.Effects, WriteEffect);
         return json;
     }
+
+    private static JsonObject WriteEffect(Effect effect) => effect switch
+    {
+        DamageEffect damage => new JsonObject { ["type"] = EffectTypes.Damage, ["amount"] = damage.Amount },
+        HealEffect heal => new JsonObject { ["type"] = EffectTypes.Heal, ["amount"] = heal.Amount },
+        ChangeVitalEffect change => new JsonObject
+        {
+            ["type"] = EffectTypes.ChangeVital,
+            ["vital"] = Name(change.Vital),
+            ["amount"] = change.Amount,
+        },
+        GiveItemEffect give => new JsonObject
+        {
+            ["type"] = EffectTypes.GiveItem,
+            ["item"] = give.Item.Value.ToString("D"),
+            ["amount"] = give.Amount,
+        },
+        TakeItemEffect take => new JsonObject
+        {
+            ["type"] = EffectTypes.TakeItem,
+            ["item"] = take.Item.Value.ToString("D"),
+            ["amount"] = take.Amount,
+        },
+        GiveExperienceEffect experience => new JsonObject
+        {
+            ["type"] = EffectTypes.GiveExperience,
+            ["amount"] = experience.Amount,
+        },
+        WarpEffect warp => new JsonObject
+        {
+            ["type"] = EffectTypes.Warp,
+            ["map"] = warp.Map.Value.ToString("D"),
+            ["position"] = new JsonObject { ["x"] = warp.Position.X, ["y"] = warp.Position.Y },
+        },
+        ApplyStatusEffect apply => new JsonObject
+        {
+            ["type"] = EffectTypes.ApplyStatus,
+            ["status"] = apply.Status,
+            ["durationTicks"] = apply.DurationTicks,
+        },
+        RemoveStatusEffect remove => new JsonObject
+        {
+            ["type"] = EffectTypes.RemoveStatus,
+            ["status"] = remove.Status,
+        },
+        _ => throw new InvalidOperationException(
+            FormattableString.Invariant($"The effect type {effect.GetType().Name} has no editor JSON writer.")),
+    };
 
     private static JsonObject Write(NpcDefinition value)
     {

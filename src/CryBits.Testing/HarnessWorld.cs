@@ -10,6 +10,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Effects;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Hashing;
 using CryBits.Testing.Invariants;
@@ -548,6 +549,7 @@ public sealed class HarnessWorld
             new VitalsRegenSystem(),
             new HotbarSystem(),
             new InventorySystem(trades),
+            new EffectSystem(trades),
             new EquipmentSystem(trades),
             new ShopSystem(trades),
             new DialogueSystem(trades),

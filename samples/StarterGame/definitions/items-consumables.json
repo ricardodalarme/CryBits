@@ -11,11 +11,10 @@
       "price": 15,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": [
+      "effects": [
         {
-          "vital": "hp",
-          "amount": 40,
-          "durationTicks": 0
+          "type": "heal",
+          "amount": 40
         }
       ]
     },
@@ -30,11 +29,10 @@
       "price": 45,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": [
+      "effects": [
         {
-          "vital": "hp",
-          "amount": 120,
-          "durationTicks": 0
+          "type": "heal",
+          "amount": 120
         }
       ]
     }

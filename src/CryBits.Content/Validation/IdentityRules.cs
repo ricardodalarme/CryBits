@@ -61,11 +61,6 @@ internal static class IdentityRules
                 ValidateEnum(context, modifier.Kind, source, "attribute modifier");
             }
 
-            foreach (var effect in definition.PotionEffects)
-            {
-                ValidateEnum(context, effect.Vital, source, "potion effect vital");
-            }
-
             if (definition.Price < 0)
             {
                 context.Error(

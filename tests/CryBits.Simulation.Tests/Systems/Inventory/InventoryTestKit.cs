@@ -13,6 +13,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
@@ -101,9 +102,6 @@ internal static class InventoryTestKit
     /// <param name="elixirInCatalog">Whether the elixir definition exists while the shop may still list it.</param>
     /// <param name="elixirBuyPrice">The authored elixir buy price, including a negative boundary value.</param>
     /// <param name="elixirSellPrice">The authored elixir sell price, including zero and negative values.</param>
-    /// <param name="elixirEffectDurationTicks">
-    /// The authored elixir effect duration; non-zero exercises the unsupported timed-effect rejection.
-    /// </param>
     /// <param name="withShopDefinition">Whether the shop definition is published at all.</param>
     /// <param name="includeWarpMap">Whether the second map is published, for cross-map interactions.</param>
     /// <param name="rules">The game rules, or <see langword="null"/> for the fixture rules.</param>
@@ -115,7 +113,6 @@ internal static class InventoryTestKit
         bool elixirInCatalog = true,
         int elixirBuyPrice = 10,
         int elixirSellPrice = 4,
-        int elixirEffectDurationTicks = 0,
         bool withShopDefinition = true,
         bool includeWarpMap = false,
         GameRules? rules = null)
@@ -170,10 +167,10 @@ internal static class InventoryTestKit
                 MaxStack = 10,
                 Price = 10,
                 PotionExperience = 25,
-                PotionEffects =
+                Effects =
                 [
-                    new PotionEffect(VitalKind.Hp, 20, elixirEffectDurationTicks),
-                    new PotionEffect(VitalKind.Mp, 10, elixirEffectDurationTicks),
+                    new HealEffect(20),
+                    new ChangeVitalEffect(VitalKind.Mp, 10),
                 ],
             },
             new()
@@ -380,9 +377,17 @@ internal static class InventoryTestKit
     /// <summary>Creates the zone fixture around a content snapshot.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
+    /// <param name="handlers">The effect handlers to install, or <see langword="null"/> for the built-ins.</param>
+    /// <param name="maxChainDepth">The maximum effect chain depth.</param>
+    /// <param name="maxApplicationsPerTick">The maximum effect applications per tick.</param>
     /// <returns>The zone fixture.</returns>
-    internal static InventoryZone NewZone(ContentSnapshot content, IInventoryReservationQuery? reservations = null) =>
-        new(content, reservations);
+    internal static InventoryZone NewZone(
+        ContentSnapshot content,
+        IInventoryReservationQuery? reservations = null,
+        EffectHandlerRegistry? handlers = null,
+        int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
+        int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick) =>
+        new(content, reservations, handlers, maxChainDepth, maxApplicationsPerTick);
 }
 
 /// <summary>One W4-H zone fixture: the complete core graph plus the inventory domain systems.</summary>
@@ -391,7 +396,15 @@ internal sealed class InventoryZone
     /// <summary>Initializes the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
-    internal InventoryZone(ContentSnapshot content, IInventoryReservationQuery? reservations)
+    /// <param name="handlers">The effect handlers to install, or <see langword="null"/> for the built-ins.</param>
+    /// <param name="maxChainDepth">The maximum effect chain depth.</param>
+    /// <param name="maxApplicationsPerTick">The maximum effect applications per tick.</param>
+    internal InventoryZone(
+        ContentSnapshot content,
+        IInventoryReservationQuery? reservations,
+        EffectHandlerRegistry? handlers = null,
+        int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
+        int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick)
     {
         Content = content;
         World = NewWorld();
@@ -409,6 +422,7 @@ internal sealed class InventoryZone
             new DeathSystem(),
             new HotbarSystem(),
             new InventorySystem(reservations),
+            new EffectSystem(reservations, handlers, maxChainDepth, maxApplicationsPerTick),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations),
             new DialogueSystem(reservations),

@@ -461,7 +461,17 @@ internal sealed class WorkspaceFiles
               "price": 25,
               "potionExperience": 15,
               "modifiers": [ { "kind": "intelligence", "amount": 2 } ],
-              "potionEffects": [ { "vital": "hp", "amount": 30, "durationTicks": 0 } ]
+              "effects": [
+                { "type": "damage", "amount": 10 },
+                { "type": "heal", "amount": 30 },
+                { "type": "change_vital", "vital": "mp", "amount": -5 },
+                { "type": "give_item", "item": "{{CompilerTestWorkspace.ItemId}}", "amount": 1 },
+                { "type": "take_item", "item": "{{CompilerTestWorkspace.ItemId}}", "amount": 1 },
+                { "type": "give_experience", "amount": 25 },
+                { "type": "warp", "map": "{{CompilerTestWorkspace.FirstMapId}}", "position": { "x": 5, "y": 5 } },
+                { "type": "apply_status", "status": "burning", "durationTicks": 10 },
+                { "type": "remove_status", "status": "burning" }
+              ]
             }
           ],
           "npcs": [

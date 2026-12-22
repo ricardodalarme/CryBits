@@ -11,7 +11,7 @@
       "price": 1,
       "potionExperience": 0,
       "modifiers": [],
-      "potionEffects": []
+      "effects": []
     }
   ]
 }

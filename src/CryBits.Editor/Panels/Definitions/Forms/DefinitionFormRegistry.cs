@@ -359,36 +359,7 @@ internal static class BuiltInSchemas
                     Kind = DefinitionFieldKind.Integer,
                     Optional = false,
                 })
-            .List(
-                "PotionEffects", "When used", "Use",
-                "The timed vital changes applied when the item is consumed.",
-                static definition => definition.PotionEffects,
-                static (definition, value) => definition with { PotionEffects = value },
-                new DefinitionListColumn
-                {
-                    Name = "Vital",
-                    DisplayName = "Restores",
-                    ValueType = typeof(VitalKind),
-                    Kind = DefinitionFieldKind.Enum,
-                    Optional = false,
-                },
-                new DefinitionListColumn
-                {
-                    Name = "Amount",
-                    DisplayName = "Amount",
-                    ValueType = typeof(int),
-                    Kind = DefinitionFieldKind.Integer,
-                    Optional = false,
-                },
-                new DefinitionListColumn
-                {
-                    Name = "DurationTicks",
-                    DisplayName = "Duration (ticks)",
-                    ValueType = typeof(int),
-                    Kind = DefinitionFieldKind.Integer,
-                    Optional = false,
-                    Minimum = 0,
-                });
+            .Custom(ItemEffectField.Create());
         return builder.Build();
     }
 

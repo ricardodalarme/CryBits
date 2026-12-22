@@ -89,7 +89,7 @@ internal sealed class ItemDto
 
     public List<ModifierDto>? Modifiers { get; set; }
 
-    public List<PotionEffectDto>? PotionEffects { get; set; }
+    public List<EffectDto>? Effects { get; set; }
 }
 
 internal sealed class NpcDto
@@ -296,11 +296,21 @@ internal sealed class ModifierDto
     public int? Amount { get; set; }
 }
 
-internal sealed class PotionEffectDto
+internal sealed class EffectDto
 {
+    public string? Type { get; set; }
+
     public string? Vital { get; set; }
 
-    public int? Amount { get; set; }
+    public long? Amount { get; set; }
+
+    public string? Item { get; set; }
+
+    public string? Map { get; set; }
+
+    public PositionDto? Position { get; set; }
+
+    public string? Status { get; set; }
 
     public int? DurationTicks { get; set; }
 }

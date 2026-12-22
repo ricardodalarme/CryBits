@@ -47,6 +47,9 @@ public static class CompileDiagnosticCodes
     /// <summary>A named enum value is not defined by the content model.</summary>
     public const string UnknownEnum = "content.compile.unknown-enum";
 
+    /// <summary>An effect names a JSON <c>type</c> the content model has not registered.</summary>
+    public const string UnknownEffectType = "content.compile.unknown-effect-type";
+
     /// <summary>A referenced asset has no entry in the asset manifest.</summary>
     public const string MissingAsset = "content.compile.missing-asset";
 

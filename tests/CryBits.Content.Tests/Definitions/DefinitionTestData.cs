@@ -87,7 +87,7 @@ internal static class DefinitionTestData
             Price = 25,
             PotionExperience = 15,
             Modifiers = [new AttributeModifier(AttributeKind.Intelligence, 2)],
-            PotionEffects = [new PotionEffect(VitalKind.Hp, 30, 0)],
+            Effects = [new HealEffect(30)],
         };
 
     /// <summary>Creates an NPC definition.</summary>
