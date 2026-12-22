@@ -1,5 +1,5 @@
 using CryBits.Server.Composition;
-using CryBits.Server.Host;
+using CryBits.Server.App;
 using CryBits.Server.Sessions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;

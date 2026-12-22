@@ -1,5 +1,5 @@
 using CryBits.Server.Composition;
-using CryBits.Server.Host;
+using CryBits.Server.App;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace CryBits.Server.Host;
+namespace CryBits.Server.App;
 
 /// <summary>
 /// The host's HTTP surface: liveness and scrape endpoints only.
