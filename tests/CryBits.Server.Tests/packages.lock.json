@@ -343,22 +343,10 @@
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )"
         }
       },
-      "crybits.server.composition": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Net": "[1.0.0, )",
-          "CryBits.Persistence": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Server": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )"
-        }
-      },
       "crybits.server.host": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Server.Composition": "[1.0.0, )"
+          "CryBits.Server": "[1.0.0, )"
         }
       },
       "crybits.simulation": {
