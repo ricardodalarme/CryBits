@@ -4,6 +4,8 @@ using CryBits.Client.Content;
 using CryBits.Client.Session;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -28,6 +30,9 @@ public sealed class Player : IAsyncDisposable
     /// <summary>The live session.</summary>
     public LiveClientSession Session { get; private set; } = null!;
 
+    /// <summary>The headless client screen model: the dialogue, shop and quest views of this player.</summary>
+    public ClientScreens Screens { get; private set; } = null!;
+
     /// <summary>The content the server announced.</summary>
     public ActiveContent Content { get; } = new();
 
@@ -39,6 +44,18 @@ public sealed class Player : IAsyncDisposable
 
     /// <summary>How many of <see cref="Messages"/> a tool already returned.</summary>
     public int Reported { get; set; }
+
+    /// <summary>The definition of the open conversation, or empty for a single line or no dialogue.</summary>
+    public ContentId<DialogueDefinition> DialogueId { get; private set; }
+
+    /// <summary>The node index of the open conversation, or zero.</summary>
+    public int DialogueNode { get; private set; }
+
+    /// <summary>A counter that changes whenever a dialogue or shop event arrives for this player.</summary>
+    public int InteractionChanges { get; private set; }
+
+    /// <summary>How many commands the server rejected for this player.</summary>
+    public int Rejections { get; private set; }
 
     /// <summary>The replicated world, holding only what this player may see.</summary>
     public ReplicaWorld World => Session.Runtime.Synchronizer.World;
@@ -69,6 +86,12 @@ public sealed class Player : IAsyncDisposable
             options,
             cache: cache,
             activeContent: player.Content);
+        player.Screens = new ClientScreens(
+            player.Session,
+            runtime,
+            runtime.Synchronizer.World,
+            player.Session.LocalPlayer,
+            () => player.Content.Snapshot ?? ContentSnapshot.Empty);
         player._events = runtime.Events.Subscribe();
 
         try
@@ -101,8 +124,10 @@ public sealed class Player : IAsyncDisposable
     public void Pump(Func<Player, ClientEvent, string?> describe)
     {
         Session.Pump();
+        Screens.Update();
         while (_events.TryRead(out ClientEvent happened))
         {
+            Track(happened);
             if (describe(this, happened) is { } line)
             {
                 Messages.Add(line);
@@ -129,6 +154,42 @@ public sealed class Player : IAsyncDisposable
         if (!result.Succeeded)
         {
             throw new InvalidOperationException(result.Error);
+        }
+    }
+
+    private void Track(in ClientEvent happened)
+    {
+        if (happened.Kind == ClientEventKind.ReplicaReset)
+        {
+            DialogueId = default;
+            DialogueNode = 0;
+            return;
+        }
+
+        if (happened.Subject != Session.LocalPlayer.Key)
+        {
+            return;
+        }
+
+        switch (happened.Kind)
+        {
+            case ClientEventKind.DialogueShown:
+                DialogueId = happened.DialogueId;
+                DialogueNode = happened.Amount;
+                InteractionChanges++;
+                break;
+            case ClientEventKind.DialogueClosed:
+                DialogueId = default;
+                DialogueNode = 0;
+                InteractionChanges++;
+                break;
+            case ClientEventKind.ShopOpened:
+            case ClientEventKind.ShopClosed:
+                InteractionChanges++;
+                break;
+            case ClientEventKind.CommandRejected:
+                Rejections++;
+                break;
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using CryBits.Client;
 using CryBits.Client.Session;
 using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
@@ -188,7 +189,138 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.Append(CultureInfo.InvariantCulture, $", level {progress.Level} xp {progress.Experience} stat points {progress.StatPoints}");
         }
 
+        if (QuestSummary(player) is { Length: > 0 } quests)
+        {
+            text.Append(", ").Append(quests);
+        }
+
         return text.ToString();
+    }
+
+    /// <summary>The open dialogue and shop as this player's client sees them. Call inside <see cref="With{T}"/>.</summary>
+    public string Dialogue(Player player)
+    {
+        var text = new StringBuilder();
+        ClientScreens screens = player.Screens;
+        if (screens.DialogueOpen)
+        {
+            text.AppendLine($"dialogue: {screens.DialogueSpeaker}: {screens.DialogueText}");
+            if (screens.DialogueSingleLine)
+            {
+                text.AppendLine("  (single line; no choices)");
+            }
+            else if (screens.DialogueChoices.Count == 0)
+            {
+                text.AppendLine("  (no choices)");
+            }
+            else
+            {
+                for (var index = 0; index < screens.DialogueChoices.Count; index++)
+                {
+                    DialogueChoiceOption choice = screens.DialogueChoices[index];
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice})");
+                }
+            }
+        }
+        else
+        {
+            text.AppendLine("dialogue: (none)");
+        }
+
+        if (screens.Shop is { } shop)
+        {
+            text.AppendLine($"shop: {ShopName(shop)}");
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    /// <summary>The player's accepted quests with progress, readiness and rewards. Call inside <see cref="With{T}"/>.</summary>
+    public string Quests(Player player)
+    {
+        IReadOnlyList<QuestLine> lines = player.Screens.Quests();
+        if (lines.Count == 0)
+        {
+            return "(none)";
+        }
+
+        var text = new StringBuilder();
+        foreach (QuestLine quest in lines)
+        {
+            string status = quest.Done ? "done" : quest.Ready ? "ready to hand in" : "active";
+            text.AppendLine(CultureInfo.InvariantCulture, $"{quest.Name} [{status}]");
+            foreach (QuestObjectiveLine objective in quest.Objectives)
+            {
+                text.AppendLine($"  {(objective.Met ? "[x]" : "[ ]")} {objective.Text}");
+            }
+
+            text.AppendLine($"  rewards: {quest.Rewards}");
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    /// <summary>The detailed quest log window text. Call inside <see cref="With{T}"/>.</summary>
+    public string QuestLog(Player player) => player.Screens.QuestLogText();
+
+    /// <summary>The offered choice index that opens a shop in the open dialogue, or <see langword="null"/>.</summary>
+    public int? OpenShopChoice(Player player)
+    {
+        if (player.DialogueId.IsEmpty
+            || !Content.Definitions.Get<DialogueDefinition>().TryGet(player.DialogueId, out DialogueDefinition? dialogue)
+            || (uint)player.DialogueNode >= (uint)dialogue.Nodes.Length)
+        {
+            return null;
+        }
+
+        DialogueNode node = dialogue.Nodes[player.DialogueNode];
+        foreach (DialogueChoiceOption choice in player.Screens.DialogueChoices)
+        {
+            if ((uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
+            {
+                return choice.Choice;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The nearest visible shopkeeper whose shop matches, or else the nearest trader.</summary>
+    public ReplicaEntity Shopkeeper(Player player, ContentId<ShopDefinition> shop)
+    {
+        ReplicaEntity self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
+        ReplicaEntity? exact = null;
+        ReplicaEntity? any = null;
+        var exactDistance = int.MaxValue;
+        var anyDistance = int.MaxValue;
+        foreach (ReplicaEntity entity in player.World.Entities)
+        {
+            if (entity.Kind != EntityKind.Npc
+                || entity.Npc is not { } npc
+                || !Content.Definitions.Npcs.TryGet(npc, out NpcDefinition? definition)
+                || definition.Shop is not { } keeperShop)
+            {
+                continue;
+            }
+
+            int distance = Distance(entity, self);
+            if (keeperShop == shop && distance < exactDistance)
+            {
+                exact = entity;
+                exactDistance = distance;
+            }
+
+            if (distance < anyDistance)
+            {
+                any = entity;
+                anyDistance = distance;
+            }
+        }
+
+        return exact
+            ?? any
+            ?? throw new InvalidOperationException(
+                $"No trader is in sight for {player.Name}. Move closer to a shopkeeper first.");
     }
 
     /// <summary>Everything the player can see. Call inside <see cref="With{T}"/>.</summary>
@@ -209,6 +341,13 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         text.Append("inventory: ").AppendLine(Slots(self.Inventory));
         text.Append("equipped: ").AppendLine(Slots(self.Equipment));
+        text.AppendLine(Dialogue(player));
+        text.AppendLine("quests:");
+        foreach (string line in Quests(player).Split('\n'))
+        {
+            text.Append("  ").AppendLine(line);
+        }
+
         text.AppendLine("nearby (tiles away):");
         foreach (ReplicaEntity entity in player.World.Entities
             .Where(entity => entity.Key != self.Key)
@@ -236,6 +375,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             ? player.World.Entities.FirstOrDefault(entity => entity.WireId.Value == id)
             : player.World.Entities
                 .Where(entity => entity.Key != self.Key && (kind is null || entity.Kind == kind)
+                    && (entity.Vitals.MaxHp <= 0 || entity.Vitals.Hp > 0)
                     && Label(entity).Contains(target, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(entity => Distance(entity, self))
                 .FirstOrDefault();
@@ -290,6 +430,23 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private string ItemName(ContentId<ItemDefinition> id) =>
         Content.Definitions.Items.TryGet(id, out ItemDefinition? item) ? Text(item.Name) : "unknown item";
+
+    private string ShopName(ContentId<ShopDefinition> id) =>
+        Content.Definitions.Shops.TryGet(id, out ShopDefinition? shop) ? Text(shop.Name) : "unknown shop";
+
+    private string QuestSummary(Player player)
+    {
+        var active = new List<string>();
+        foreach (QuestLine quest in player.Screens.Quests())
+        {
+            if (!quest.Done)
+            {
+                active.Add($"{quest.Name} ({(quest.Ready ? "ready" : "active")})");
+            }
+        }
+
+        return active.Count == 0 ? string.Empty : "quests " + string.Join(", ", active);
+    }
 
     private string Label(ReplicaEntity entity)
     {

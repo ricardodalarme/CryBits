@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
+using CryBits.Client;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using ModelContextProtocol;
@@ -40,11 +43,21 @@ public sealed class PlayTools(PlaySession game)
         return game.With(() => game.Observe(player));
     });
 
-    [McpServerTool(Name = "observe"), Description("What one player sees: own state, inventory, nearby characters and items, new messages.")]
+    [McpServerTool(Name = "observe"), Description("What one player sees: own state, inventory, dialogue, shop, quests, nearby characters and items, new messages.")]
     public Task<string> Observe(string player) => Run(() =>
     {
         Player who = game.Find(player);
         return Task.FromResult(game.With(() => game.Observe(who)));
+    });
+
+    /// <summary>Reports the accepted quests with objectives and progress.</summary>
+    /// <param name="player">The character name.</param>
+    /// <returns>The quest log text.</returns>
+    [McpServerTool(Name = "quests"), Description("The player's accepted quests with active, ready and done state, objectives and kills.")]
+    public Task<string> Quests(string player) => Run(() =>
+    {
+        Player who = game.Find(player);
+        return Task.FromResult(game.With(() => game.QuestLog(who)));
     });
 
     [McpServerTool(Name = "move"), Description("Walk to a tile (x and y) or next to a target (#id or part of its name). Walks around walls.")]
@@ -80,6 +93,123 @@ public sealed class PlayTools(PlaySession game)
     [McpServerTool(Name = "say"), Description("Say something to nearby players.")]
     public Task<string> Say(string player, string text, CancellationToken cancellationToken = default) =>
         Act(player, who => who.Session.SendChatAsync(text, cancellationToken), cancellationToken);
+
+    /// <summary>Walks to an NPC and starts a conversation with it.</summary>
+    /// <param name="player">The character name.</param>
+    /// <param name="target">An entity id or part of the NPC name.</param>
+    /// <param name="cancellationToken">Cancels the walk or the command.</param>
+    /// <returns>The dialogue or shop the client shows.</returns>
+    [McpServerTool(Name = "talk"), Description("Walk next to an NPC (#id or part of its name) and talk to it. Returns the shown speaker, text, offered choices and any open shop.")]
+    public Task<string> Talk(
+        string player,
+        [Description("#id or part of an NPC name")] string target,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        ReplicaEntity npc = game.With(() => game.Target(who, target, EntityKind.Npc));
+        string walked = await Walking.ToAsync(game, who, () => npc.Position.World, Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+        if (walked != "arrived")
+        {
+            return game.With(() => $"{walked}, could not reach {target}\n{game.Status(who)}\n{game.Dialogue(who)}\n{PlaySession.News(who)}");
+        }
+
+        int before = game.With(() => who.InteractionChanges);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
+        bool answered = await PlaySession.UntilAsync(
+            () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        await Task.Delay(150, cancellationToken).ConfigureAwait(false);
+        return game.With(() =>
+        {
+            bool shown = answered && (who.Screens.DialogueOpen || who.Screens.Shop is not null);
+            string lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
+            return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";
+        });
+    });
+
+    /// <summary>Answers or leaves the open dialogue.</summary>
+    /// <param name="player">The character name.</param>
+    /// <param name="choice">The offered position or definition choice index.</param>
+    /// <param name="ordinal">Whether <paramref name="choice"/> is a 1-based offered position.</param>
+    /// <param name="leave">Whether to close the conversation instead of choosing.</param>
+    /// <param name="cancellationToken">Cancels the send or the wait.</param>
+    /// <returns>The new dialogue state, quests and messages.</returns>
+    [McpServerTool(Name = "choose"), Description("Answer the open dialogue: 1-based position from talk when ordinal is true (default), or the definition choice index when false. Set leave to close it. Returns the new dialogue state, quests and messages.")]
+    public Task<string> Choose(
+        string player,
+        [Description("The answer to pick: 1-based offered position by default, or the definition choice index with ordinal=false")] int choice = 1,
+        [Description("Pick by the 1-based position in the offered list (default); false picks by definition choice index")] bool ordinal = true,
+        [Description("Close the conversation instead of picking a choice")] bool leave = false,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        (int Node, int Choice)? picked = game.With<(int Node, int Choice)?>(() =>
+        {
+            if (!who.Screens.DialogueOpen)
+            {
+                throw new InvalidOperationException($"{who.Name} has no open dialogue to answer. Use talk first.");
+            }
+
+            if (who.Screens.DialogueSingleLine)
+            {
+                if (!leave)
+                {
+                    throw new InvalidOperationException($"{who.Name} has a single-line message with no choices. Use leave to close it.");
+                }
+
+                who.Screens.CancelDialogue();
+                return null;
+            }
+
+            if (leave)
+            {
+                return (who.DialogueNode, DialogueChooseCommand.Leave);
+            }
+
+            IReadOnlyList<DialogueChoiceOption> choices = who.Screens.DialogueChoices;
+            if (choices.Count == 0)
+            {
+                throw new InvalidOperationException($"{who.Name} has no choices in this dialogue. Use leave to close it.");
+            }
+
+            if (ordinal)
+            {
+                if (choice < 1 || choice > choices.Count)
+                {
+                    throw new InvalidOperationException($"{who.Name} has no choice {choice}. Choices: {DescribeChoices(choices)}.");
+                }
+
+                return (who.DialogueNode, choices[choice - 1].Choice);
+            }
+
+            foreach (DialogueChoiceOption option in choices)
+            {
+                if (option.Choice == choice)
+                {
+                    return (who.DialogueNode, choice);
+                }
+            }
+
+            throw new InvalidOperationException($"{who.Name} has no choice index {choice}. Choices: {DescribeChoices(choices)}.");
+        });
+
+        if (picked is not { } send)
+        {
+            return game.With(() => $"dialogue: (closed)\nquests:\n{game.Quests(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
+        }
+
+        int before = game.With(() => who.InteractionChanges);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.ChooseDialogueAsync(send.Node, send.Choice, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{game.Dialogue(who)}\nquests:\n{game.Quests(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
+    });
 
     [McpServerTool(Name = "attack"), Description("Walk next to a target and attack it until it dies, you die or the swings run out.")]
     public Task<string> Attack(
@@ -133,20 +263,26 @@ public sealed class PlayTools(PlaySession game)
         return game.With(() => $"{walked}, {(gone ? "picked up" : "the item is still there")}\n{Inventory(who)}");
     });
 
-    [McpServerTool(Name = "buy"), Description("Buy an item from the shop that sells it. Stand next to the trader first.")]
+    [McpServerTool(Name = "buy"), Description("Buy an item from the shop that sells it. When no shop is open, walks to the trader, talks and chooses the trade answer first.")]
     public Task<string> Buy(string player, string item, int amount = 1, CancellationToken cancellationToken = default) => Run(async () =>
     {
+        Player who = game.Find(player);
         ItemDefinition wanted = game.With(() => game.Item(item));
         ShopDefinition shop = game.With(() => game.ShopSelling(wanted));
-        return await Act(player, who => who.Session.BuyAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken).ConfigureAwait(false);
+        RequireOffer(shop, wanted, selling: false, item);
+        await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
+        return await Act(player, w => w.Session.BuyAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken).ConfigureAwait(false);
     });
 
-    [McpServerTool(Name = "sell"), Description("Sell an item from the inventory to a shop.")]
+    [McpServerTool(Name = "sell"), Description("Sell an item from the inventory to a shop. When no shop is open, walks to the trader, talks and chooses the trade answer first.")]
     public Task<string> Sell(string player, string item, int amount = 1, CancellationToken cancellationToken = default) => Run(async () =>
     {
+        Player who = game.Find(player);
         ItemDefinition wanted = game.With(() => game.Item(item));
         ShopDefinition shop = game.With(() => game.ShopSelling(wanted));
-        return await Act(player, who => who.Session.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken).ConfigureAwait(false);
+        RequireOffer(shop, wanted, selling: true, item);
+        await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
+        return await Act(player, w => w.Session.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken).ConfigureAwait(false);
     });
 
     [McpServerTool(Name = "use_item"), Description("Use an inventory item, such as a potion.")]
@@ -257,4 +393,98 @@ public sealed class PlayTools(PlaySession game)
     });
 
     private string Inventory(Player player) => "inventory: " + game.Slots(player.Self?.Inventory);
+
+    private static void RequireOffer(ShopDefinition shop, ItemDefinition item, bool selling, string name)
+    {
+        foreach (ShopItem entry in shop.Items)
+        {
+            if (entry.Item == item.Id)
+            {
+                if (selling ? entry.SellPrice > 0 : entry.BuyPrice >= 0)
+                {
+                    return;
+                }
+
+                throw new InvalidOperationException($"'{name}' cannot be {(selling ? "sold" : "bought")} at this shop.");
+            }
+        }
+
+        throw new InvalidOperationException($"No shop {(selling ? "buys" : "sells")} '{name}'.");
+    }
+
+    private async Task EnsureShopOpenAsync(Player who, ShopDefinition shop, CancellationToken cancellationToken)
+    {
+        if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
+        {
+            return;
+        }
+
+        ReplicaEntity keeper = game.With(() => game.Shopkeeper(who, shop.Id));
+        string walked = await Walking.ToAsync(game, who, () => keeper.Position.World, Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+        if (walked != "arrived")
+        {
+            throw new InvalidOperationException($"{who.Name} could not reach the trader: {walked}.");
+        }
+
+        int before = game.With(() => who.InteractionChanges);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.InteractAsync(keeper.Key, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+
+        if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
+        {
+            return;
+        }
+
+        if (game.With(() => who.Rejections > rejections))
+        {
+            throw new InvalidOperationException($"The trader refused to talk: {game.With(() => PlaySession.News(who))}");
+        }
+
+        if (!game.With(() => who.Screens.DialogueOpen))
+        {
+            throw new InvalidOperationException($"The trader did not open a shop or dialogue.\n{game.With(() => game.Dialogue(who))}");
+        }
+
+        int? opensShop = game.With(() => game.OpenShopChoice(who));
+        if (opensShop is null)
+        {
+            throw new InvalidOperationException($"The trader does not offer to open a shop.\n{game.With(() => game.Dialogue(who))}");
+        }
+
+        int node = game.With(() => who.DialogueNode);
+        int shopBefore = game.With(() => who.InteractionChanges);
+        int rejectBefore = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.ChooseDialogueAsync(node, opensShop.Value, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.Screens.Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        await Task.Delay(150, cancellationToken).ConfigureAwait(false);
+
+        ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Shop);
+        if (opened is { } actual && actual == shop.Id)
+        {
+            return;
+        }
+
+        if (opened is not null)
+        {
+            throw new InvalidOperationException($"The nearest trader runs a different shop.\n{game.With(() => game.Dialogue(who))}");
+        }
+
+        if (game.With(() => who.Rejections > rejectBefore))
+        {
+            throw new InvalidOperationException($"The server refused the shop choice: {game.With(() => PlaySession.News(who))}");
+        }
+
+        throw new InvalidOperationException($"The shop did not open.\n{game.With(() => game.Dialogue(who))}");
+    }
+
+    private static string DescribeChoices(IReadOnlyList<DialogueChoiceOption> choices) =>
+        string.Join(", ", choices.Select((option, index) => $"{index + 1}. {option.Text} (choice {option.Choice})"));
 }
