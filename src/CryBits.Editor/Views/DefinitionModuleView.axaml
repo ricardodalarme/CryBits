@@ -40,15 +40,12 @@
 
             <ScrollViewer Grid.Column="1">
                 <StackPanel Spacing="8" Margin="0,0,16,0">
-                    <TextBlock Text="Identity" FontWeight="SemiBold" FontSize="16" />
-
                     <StackPanel Spacing="6" IsVisible="{Binding IsItemKind}">
                         <TextBlock Text="Item" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding ItemForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
-                        <TextBlock Text="Name key" FontSize="11" />
-                        <TextBox Text="{Binding ItemForm.NameKey, Mode=TwoWay}" />
-                        <TextBlock Text="Description key" FontSize="11" />
-                        <TextBox Text="{Binding ItemForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Name" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Name" Text="{Binding ItemForm.Name, Mode=TwoWay}" />
+                        <TextBlock Text="Description" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Description" Text="{Binding ItemForm.Description, Mode=TwoWay}" />
                         <TextBlock Text="Icon asset" FontSize="11" />
                         <ComboBox
                             ItemsSource="{Binding ItemForm.Icon.Options}"
@@ -70,23 +67,46 @@
                         <TextBox Text="{Binding ItemForm.Price, Mode=TwoWay}" />
                         <TextBlock Text="Potion experience" FontSize="11" />
                         <TextBox Text="{Binding ItemForm.PotionExperience, Mode=TwoWay}" />
-                        <TextBlock
-                            Text="{Binding ItemForm.ModifierCount, StringFormat='Authored attribute modifiers preserved: {0}'}"
-                            FontSize="11"
-                            Opacity="0.6" />
-                        <TextBlock
-                            Text="{Binding ItemForm.PotionEffectCount, StringFormat='Authored potion effects preserved: {0}'}"
-                            FontSize="11"
-                            Opacity="0.6" />
+                        <TextBlock Text="Changes while equipped" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding ItemForm.Modifiers.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="def:ModifierRow">
+                                    <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="6" Margin="0,2">
+                                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Attribute" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="1" AutomationProperties.Name="Bonus" Text="{Binding Amount, Mode=TwoWay}" />
+                                        <Button Grid.Column="2" Content="✕" AutomationProperties.Name="Remove attribute" Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Add attribute bonus" Command="{Binding ItemForm.Modifiers.AddCommand}" />
+                        <TextBlock Text="When used" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,120,120,40" ColumnSpacing="6">
+                            <TextBlock Text="Restores" FontSize="11" />
+                            <TextBlock Grid.Column="1" Text="Amount" FontSize="11" />
+                            <TextBlock Grid.Column="2" Text="Duration (ticks)" FontSize="11" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ItemForm.PotionEffects.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="def:EffectRow">
+                                    <Grid ColumnDefinitions="*,120,120,40" ColumnSpacing="6" Margin="0,2">
+                                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Vital" ItemsSource="{Binding Vitals}" SelectedItem="{Binding Vital, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="1" AutomationProperties.Name="Restored amount" Text="{Binding Amount, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="2" AutomationProperties.Name="Duration ticks" Text="{Binding DurationTicks, Mode=TwoWay}" />
+                                        <Button Grid.Column="3" Content="✕" AutomationProperties.Name="Remove effect" Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Add effect" Command="{Binding ItemForm.PotionEffects.AddCommand}" />
                     </StackPanel>
 
                     <StackPanel Spacing="6" IsVisible="{Binding IsNpcKind}">
                         <TextBlock Text="NPC" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding NpcForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
-                        <TextBlock Text="Name key" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.NameKey, Mode=TwoWay}" />
-                        <TextBlock Text="Description key" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Name" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Name" Text="{Binding NpcForm.Name, Mode=TwoWay}" />
+                        <TextBlock Text="Description" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Description" Text="{Binding NpcForm.Description, Mode=TwoWay}" />
                         <TextBlock Text="Sprite asset" FontSize="11" />
                         <ComboBox
                             ItemsSource="{Binding NpcForm.Sprite.Options}"
@@ -114,8 +134,8 @@
                         <TextBox Text="{Binding NpcForm.MovementSpeed, Mode=TwoWay}" />
                         <TextBlock Text="Experience reward" FontSize="11" />
                         <TextBox Text="{Binding NpcForm.ExperienceReward, Mode=TwoWay}" />
-                        <TextBlock Text="Dialogue key" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.DialogueKey, Mode=TwoWay}" />
+                        <TextBlock Text="What the NPC says" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Dialogue" Text="{Binding NpcForm.Dialogue, Mode=TwoWay}" TextWrapping="Wrap" />
                         <TextBlock Text="Shop" FontSize="11" />
                         <ComboBox
                             ItemsSource="{Binding NpcForm.Shop.Options}"
@@ -147,11 +167,10 @@
 
                     <StackPanel Spacing="6" IsVisible="{Binding IsShopKind}">
                         <TextBlock Text="Shop" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding ShopForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
-                        <TextBlock Text="Name key" FontSize="11" />
-                        <TextBox Text="{Binding ShopForm.NameKey, Mode=TwoWay}" />
-                        <TextBlock Text="Description key" FontSize="11" />
-                        <TextBox Text="{Binding ShopForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Name" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Name" Text="{Binding ShopForm.Name, Mode=TwoWay}" />
+                        <TextBlock Text="Description" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Description" Text="{Binding ShopForm.Description, Mode=TwoWay}" />
                         <TextBlock Text="Stock" FontWeight="SemiBold" />
                         <Grid ColumnDefinitions="*,90,90,Auto" ColumnSpacing="6">
                             <TextBlock Text="Item" FontSize="11" />
@@ -175,11 +194,10 @@
 
                     <StackPanel Spacing="6" IsVisible="{Binding IsClassKind}">
                         <TextBlock Text="Class" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding ClassForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
-                        <TextBlock Text="Name key" FontSize="11" />
-                        <TextBox Text="{Binding ClassForm.NameKey, Mode=TwoWay}" />
-                        <TextBlock Text="Description key" FontSize="11" />
-                        <TextBox Text="{Binding ClassForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Name" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Name" Text="{Binding ClassForm.Name, Mode=TwoWay}" />
+                        <TextBlock Text="Description" FontSize="11" />
+                        <TextBox AutomationProperties.Name="Description" Text="{Binding ClassForm.Description, Mode=TwoWay}" />
                         <TextBlock Text="Sprite asset" FontSize="11" />
                         <ComboBox
                             ItemsSource="{Binding ClassForm.Sprite.Options}"

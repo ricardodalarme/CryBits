@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 
@@ -17,17 +18,14 @@ namespace CryBits.Editor.Panels.Definitions;
 /// restriction is a phantom-typed <see cref="ContentId{T}"/> picker. No field is addressed by a string
 /// key.
 /// </para>
-/// <para>
-/// Authoring an array field (attribute modifiers, potion effects) has no inline editor yet, so the form
-/// preserves the value of the loaded definition. Replacing the whole definition through
-/// <c>UpdateDefinitionEdit</c> would otherwise silently drop authored effects.
-/// </para>
 /// </remarks>
 public sealed class ItemDefinitionFormViewModel : ViewModelBase
 {
     private ContentId<ItemDefinition> _id = ContentId<ItemDefinition>.Empty;
-    private string _nameKey = string.Empty;
-    private string _descriptionKey = string.Empty;
+    private string _name = string.Empty;
+    private LocalizationKey? _nameKey;
+    private string _description = string.Empty;
+    private LocalizationKey? _descriptionKey;
     private ItemKind _kind = ItemKind.Consumable;
     private bool _stackable;
     private int _maxStack = 1;
@@ -35,8 +33,6 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
     private int _price;
     private long _potionExperience;
     private bool _isNew = true;
-    private ImmutableArray<AttributeModifier> _modifiers = [];
-    private ImmutableArray<PotionEffect> _potionEffects = [];
     private ImmutableArray<DefinitionFormIssue> _issues = [];
     private static readonly ImmutableArray<ItemKind> KindChoices =
         [ItemKind.Consumable, ItemKind.Equipment, ItemKind.Currency, ItemKind.Material, ItemKind.Quest];
@@ -65,18 +61,21 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
     /// <summary>The identity text.</summary>
     public string IdText => _id.Value.ToString("D");
 
-    /// <summary>The localization key of the display name.</summary>
-    public string NameKey
+    /// <summary>The texts of the form.</summary>
+    public FormText Text { get; } = new();
+
+    /// <summary>The display name.</summary>
+    public string Name
     {
-        get => _nameKey;
-        set => SetProperty(ref _nameKey, value);
+        get => _name;
+        set => SetProperty(ref _name, value);
     }
 
-    /// <summary>The localization key of the description, or empty when absent.</summary>
-    public string DescriptionKey
+    /// <summary>The description, or empty.</summary>
+    public string Description
     {
-        get => _descriptionKey;
-        set => SetProperty(ref _descriptionKey, value);
+        get => _description;
+        set => SetProperty(ref _description, value);
     }
 
     /// <summary>The item icon picker.</summary>
@@ -127,11 +126,11 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
         set => SetProperty(ref _potionExperience, value);
     }
 
-    /// <summary>The number of authored attribute modifiers, preserved while the array editor is absent.</summary>
-    public int ModifierCount => _modifiers.Length;
+    /// <summary>The attributes the item changes while equipped.</summary>
+    public RowList<ModifierRow> Modifiers { get; } = new(static remove => new ModifierRow(remove));
 
-    /// <summary>The number of authored potion effects, preserved while the array editor is absent.</summary>
-    public int PotionEffectCount => _potionEffects.Length;
+    /// <summary>What using the item restores.</summary>
+    public RowList<EffectRow> PotionEffects { get; } = new(static remove => new EffectRow(remove));
 
     /// <summary>The form issues of the last load or build attempt.</summary>
     public ImmutableArray<DefinitionFormIssue> Issues => _issues;
@@ -148,12 +147,15 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
         RequiredClass.Load(draft.Definitions.Classes, draft.Localization);
         RequiredClass.Select(definition?.RequiredClass);
 
+        Text.Load(draft.Localization);
+        _nameKey = definition?.Name;
+        _descriptionKey = definition?.Description;
         if (definition is null)
         {
             _id = ContentId<ItemDefinition>.New();
             _isNew = true;
-            NameKey = string.Empty;
-            DescriptionKey = string.Empty;
+            Name = string.Empty;
+            Description = string.Empty;
             Icon.Select(null);
             Kind = ItemKind.Consumable;
             Stackable = false;
@@ -161,15 +163,13 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
             EquipSlot = null;
             Price = 0;
             PotionExperience = 0;
-            _modifiers = [];
-            _potionEffects = [];
         }
         else
         {
             _id = definition.Id;
             _isNew = false;
-            NameKey = definition.Name.Value;
-            DescriptionKey = definition.Description?.Value ?? string.Empty;
+            Name = Text.Read(definition.Name);
+            Description = Text.Read(definition.Description);
             Icon.Select(definition.Icon);
             Kind = definition.Kind;
             Stackable = definition.Stackable;
@@ -177,15 +177,25 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
             EquipSlot = definition.EquipSlot;
             Price = definition.Price;
             PotionExperience = definition.PotionExperience;
-            _modifiers = definition.Modifiers;
-            _potionEffects = definition.PotionEffects;
         }
 
         OnPropertyChanged(nameof(Id));
         OnPropertyChanged(nameof(IdText));
         OnPropertyChanged(nameof(IsNew));
-        OnPropertyChanged(nameof(ModifierCount));
-        OnPropertyChanged(nameof(PotionEffectCount));
+        Modifiers.Clear();
+        foreach (var modifier in definition?.Modifiers ?? [])
+        {
+            var row = Modifiers.Add();
+            (row.Kind, row.Amount) = (modifier.Kind, modifier.Amount);
+        }
+
+        PotionEffects.Clear();
+        foreach (var effect in definition?.PotionEffects ?? [])
+        {
+            var row = PotionEffects.Add();
+            (row.Vital, row.Amount, row.DurationTicks) = (effect.Vital, effect.Amount, effect.DurationTicks);
+        }
+
         ClearIssues();
     }
 
@@ -204,13 +214,12 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
 
         try
         {
+            Text.Begin();
             definition = new ItemDefinition
             {
                 Id = _id,
-                Name = new LocalizationKey(NameKey.Trim()),
-                Description = DescriptionKey.Trim().Length == 0
-                    ? null
-                    : new LocalizationKey(DescriptionKey.Trim()),
+                Name = Text.Write(_nameKey, Name, "item", "name")!.Value,
+                Description = Text.Write(_descriptionKey, Description, "item", "description"),
                 Icon = Icon.SelectedId!.Value,
                 Kind = Kind,
                 Stackable = Stackable,
@@ -219,8 +228,8 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
                 RequiredClass = RequiredClass.SelectedId,
                 Price = Price,
                 PotionExperience = PotionExperience,
-                Modifiers = _modifiers,
-                PotionEffects = _potionEffects,
+                Modifiers = [.. Modifiers.Rows.Select(static row => new AttributeModifier(row.Kind, row.Amount))],
+                PotionEffects = [.. PotionEffects.Rows.Select(static row => new PotionEffect(row.Vital, row.Amount, row.DurationTicks))],
             };
             return true;
         }
@@ -257,11 +266,11 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
     private ImmutableArray<DefinitionFormIssue>.Builder CollectIssues()
     {
         var builder = ImmutableArray.CreateBuilder<DefinitionFormIssue>();
-        if (NameKey.Trim().Length == 0)
+        if (Name.Trim().Length == 0)
         {
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.RequiredName,
-                "An item requires a non-empty name localization key."));
+                "An item requires a non-empty name."));
         }
 
         if (Icon.SelectedId is not { IsEmpty: false })

@@ -373,7 +373,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         try
         {
-            _session.Apply(edit);
+            var text = _kind switch
+            {
+                DefinitionEditorKind.Class => ClassForm.Text,
+                DefinitionEditorKind.Npc => NpcForm.Text,
+                DefinitionEditorKind.Shop => ShopForm.Text,
+                _ => ItemForm.Text,
+            };
+            _session.ApplyAll([.. text.Edits, edit!]);
             SelectById(id);
             Status = FormattableString.Invariant($"Staged {SourcePrefix} edit for {id:D}.");
             EditStaged?.Invoke(this, EventArgs.Empty);

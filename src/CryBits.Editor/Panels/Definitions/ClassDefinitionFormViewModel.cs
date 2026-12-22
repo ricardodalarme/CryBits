@@ -3,6 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 
@@ -19,8 +20,10 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed class ClassDefinitionFormViewModel : ViewModelBase
 {
     private ContentId<ClassDefinition> _id = ContentId<ClassDefinition>.Empty;
-    private string _nameKey = string.Empty;
-    private string _descriptionKey = string.Empty;
+    private string _name = string.Empty;
+    private LocalizationKey? _nameKey;
+    private string _description = string.Empty;
+    private LocalizationKey? _descriptionKey;
     private Gender _allowedGenders = Gender.Unisex;
     private int _strength;
     private int _endurance;
@@ -73,18 +76,21 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
     /// <summary>The identity text.</summary>
     public string IdText => _id.Value.ToString("D");
 
-    /// <summary>The localization key of the display name.</summary>
-    public string NameKey
+    /// <summary>The texts of the form.</summary>
+    public FormText Text { get; } = new();
+
+    /// <summary>The display name.</summary>
+    public string Name
     {
-        get => _nameKey;
-        set => SetProperty(ref _nameKey, value);
+        get => _name;
+        set => SetProperty(ref _name, value);
     }
 
-    /// <summary>The localization key of the description, or empty when absent.</summary>
-    public string DescriptionKey
+    /// <summary>The description, or empty.</summary>
+    public string Description
     {
-        get => _descriptionKey;
-        set => SetProperty(ref _descriptionKey, value);
+        get => _description;
+        set => SetProperty(ref _description, value);
     }
 
     /// <summary>The male avatar sprite picker.</summary>
@@ -218,12 +224,15 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
             draft,
             (definition?.StartingItems ?? []).Select(static stack => (stack.Item, stack.Amount, 0, 0)));
 
+        Text.Load(draft.Localization);
+        _nameKey = definition?.Name;
+        _descriptionKey = definition?.Description;
         if (definition is null)
         {
             _id = ContentId<ClassDefinition>.New();
             _isNew = true;
-            NameKey = string.Empty;
-            DescriptionKey = string.Empty;
+            Name = string.Empty;
+            Description = string.Empty;
             Sprite.Select(null);
             FemaleSprite.Select(null);
             AllowedGenders = Gender.Unisex;
@@ -244,8 +253,8 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
         {
             _id = definition.Id;
             _isNew = false;
-            NameKey = definition.Name.Value;
-            DescriptionKey = definition.Description?.Value ?? string.Empty;
+            Name = Text.Read(definition.Name);
+            Description = Text.Read(definition.Description);
             Sprite.Select(definition.Sprite);
             FemaleSprite.Select(definition.FemaleSprite);
             AllowedGenders = definition.AllowedGenders;
@@ -286,13 +295,12 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
 
         try
         {
+            Text.Begin();
             definition = new ClassDefinition
             {
                 Id = _id,
-                Name = new LocalizationKey(NameKey.Trim()),
-                Description = DescriptionKey.Trim().Length == 0
-                    ? null
-                    : new LocalizationKey(DescriptionKey.Trim()),
+                Name = Text.Write(_nameKey, Name, "class", "name")!.Value,
+                Description = Text.Write(_descriptionKey, Description, "class", "description"),
                 Sprite = Sprite.SelectedId!.Value,
                 FemaleSprite = FemaleSprite.SelectedId,
                 AllowedGenders = AllowedGenders,
@@ -338,11 +346,11 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
     private ImmutableArray<DefinitionFormIssue>.Builder CollectIssues()
     {
         var builder = ImmutableArray.CreateBuilder<DefinitionFormIssue>();
-        if (NameKey.Trim().Length == 0)
+        if (Name.Trim().Length == 0)
         {
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.RequiredName,
-                "A class requires a non-empty name localization key."));
+                "A class requires a non-empty name."));
         }
 
         if (Sprite.SelectedId is not { IsEmpty: false })

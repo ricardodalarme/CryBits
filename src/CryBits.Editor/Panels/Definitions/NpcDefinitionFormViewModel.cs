@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Text;
 using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 
@@ -18,9 +19,12 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed class NpcDefinitionFormViewModel : ViewModelBase
 {
     private ContentId<NpcDefinition> _id = ContentId<NpcDefinition>.Empty;
-    private string _nameKey = string.Empty;
-    private string _descriptionKey = string.Empty;
-    private string _dialogueKey = string.Empty;
+    private string _name = string.Empty;
+    private LocalizationKey? _nameKey;
+    private string _description = string.Empty;
+    private LocalizationKey? _descriptionKey;
+    private string _dialogue = string.Empty;
+    private LocalizationKey? _dialogueKey;
     private NpcBehavior _behavior = NpcBehavior.Idle;
     private int _strength;
     private int _endurance;
@@ -59,18 +63,21 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
     /// <summary>The identity text.</summary>
     public string IdText => _id.Value.ToString("D");
 
-    /// <summary>The localization key of the display name.</summary>
-    public string NameKey
+    /// <summary>The texts of the form.</summary>
+    public FormText Text { get; } = new();
+
+    /// <summary>The display name.</summary>
+    public string Name
     {
-        get => _nameKey;
-        set => SetProperty(ref _nameKey, value);
+        get => _name;
+        set => SetProperty(ref _name, value);
     }
 
-    /// <summary>The localization key of the description, or empty when absent.</summary>
-    public string DescriptionKey
+    /// <summary>The description, or empty.</summary>
+    public string Description
     {
-        get => _descriptionKey;
-        set => SetProperty(ref _descriptionKey, value);
+        get => _description;
+        set => SetProperty(ref _description, value);
     }
 
     /// <summary>The NPC sprite picker.</summary>
@@ -168,10 +175,10 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
     }
 
     /// <summary>The dialogue localization key, or empty when the NPC has no dialogue.</summary>
-    public string DialogueKey
+    public string Dialogue
     {
-        get => _dialogueKey;
-        set => SetProperty(ref _dialogueKey, value);
+        get => _dialogue;
+        set => SetProperty(ref _dialogue, value);
     }
 
     /// <summary>The shop picker.</summary>
@@ -208,13 +215,17 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
         Shop.Load(draft.Definitions.Shops, draft.Localization);
         Shop.Select(definition?.Shop);
 
+        Text.Load(draft.Localization);
+        _nameKey = definition?.Name;
+        _descriptionKey = definition?.Description;
+        _dialogueKey = definition?.Dialogue;
         if (definition is null)
         {
             _id = ContentId<NpcDefinition>.New();
             _isNew = true;
-            NameKey = string.Empty;
-            DescriptionKey = string.Empty;
-            DialogueKey = string.Empty;
+            Name = string.Empty;
+            Description = string.Empty;
+            Dialogue = string.Empty;
             Sprite.Select(null);
             Behavior = NpcBehavior.Idle;
             Strength = 0;
@@ -235,9 +246,9 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
         {
             _id = definition.Id;
             _isNew = false;
-            NameKey = definition.Name.Value;
-            DescriptionKey = definition.Description?.Value ?? string.Empty;
-            DialogueKey = definition.Dialogue?.Value ?? string.Empty;
+            Name = Text.Read(definition.Name);
+            Description = Text.Read(definition.Description);
+            Dialogue = Text.Read(definition.Dialogue);
             Sprite.Select(definition.Sprite);
             Behavior = definition.Behavior;
             Strength = definition.Stats.Strength;
@@ -277,13 +288,12 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
 
         try
         {
+            Text.Begin();
             definition = new NpcDefinition
             {
                 Id = _id,
-                Name = new LocalizationKey(NameKey.Trim()),
-                Description = DescriptionKey.Trim().Length == 0
-                    ? null
-                    : new LocalizationKey(DescriptionKey.Trim()),
+                Name = Text.Write(_nameKey, Name, "npc", "name")!.Value,
+                Description = Text.Write(_descriptionKey, Description, "npc", "description"),
                 Sprite = Sprite.SelectedId!.Value,
                 Behavior = Behavior,
                 Stats = new StatBlock(Strength, Endurance, Intelligence, Agility, Will),
@@ -292,9 +302,7 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
                 MovementSpeed = MovementSpeed,
                 ExperienceReward = ExperienceReward,
                 Drops = [.. Loot.Rows.Select(static row => new LootEntry(row.Item.SelectedId!.Value, row.First, row.Second, row.Third))],
-                Dialogue = DialogueKey.Trim().Length == 0
-                    ? null
-                    : new LocalizationKey(DialogueKey.Trim()),
+                Dialogue = Text.Write(_dialogueKey, Dialogue, "npc", "dialogue"),
                 Shop = Shop.SelectedId,
                 RespawnSeconds = RespawnSeconds,
             };
@@ -333,11 +341,11 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
     private ImmutableArray<DefinitionFormIssue>.Builder CollectIssues()
     {
         var builder = ImmutableArray.CreateBuilder<DefinitionFormIssue>();
-        if (NameKey.Trim().Length == 0)
+        if (Name.Trim().Length == 0)
         {
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.RequiredName,
-                "An NPC requires a non-empty name localization key."));
+                "An NPC requires a non-empty name."));
         }
 
         if (Sprite.SelectedId is not { IsEmpty: false })
