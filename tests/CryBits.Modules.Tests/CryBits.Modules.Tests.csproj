@@ -18,7 +18,7 @@
     <ProjectReference Include="../../src/CryBits.CodeGen/CryBits.CodeGen.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/CryBits.Simulation.Harness/CryBits.Simulation.Harness.csproj" />
+    <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <ProjectReference Include="../../src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />
