@@ -8,6 +8,7 @@ cd "$root"
 
 integration="$(tr -d '[:space:]' < "$root/eng/integration-branch" 2>/dev/null || true)"
 integration="${integration:-new-architecture}"
+[[ "$integration" != "main" ]] || { echo "integration branch must not be main" >&2; exit 1; }
 
 git show-ref --verify --quiet "refs/heads/$integration" || {
   echo "integration branch not found: $integration" >&2
@@ -18,6 +19,12 @@ branch="feat/$slug"
 path="$root/.slim/worktrees/$slug"
 
 [[ -d "$path" ]] || { echo "worktree not found: $path" >&2; exit 1; }
+
+head_ref="$(git -C "$path" symbolic-ref --quiet HEAD || true)"
+if [[ "$head_ref" != "refs/heads/$branch" ]]; then
+  echo "worktree $path does not have $branch checked out (HEAD: ${head_ref:-detached})" >&2
+  exit 1
+fi
 
 if [[ -n "$(git -C "$path" status --porcelain)" ]]; then
   echo "lane has uncommitted changes; commit or discard them first" >&2
@@ -31,7 +38,7 @@ if [[ -n "$(git status --porcelain)" ]]; then
   exit 1
 fi
 
-recorded_base="$(python3 - "$root/.slim/worktrees.json" "$slug" <<'PY'
+base_sha="$(python3 - "$root/.slim/worktrees.json" "$slug" <<'PY'
 import json, sys
 meta, slug = sys.argv[1], sys.argv[2]
 try:
@@ -41,20 +48,35 @@ except Exception:
     raise SystemExit
 for lane in lanes:
     if lane.get('slug') == slug:
-        print(lane.get('base') or '')
+        print(lane.get('baseSha') or '')
         break
 PY
 )"
-if [[ -n "$recorded_base" ]]; then
-  if [[ "$recorded_base" != "$integration" ]]; then
-    echo "lane $branch was based on $recorded_base, not the integration branch $integration" >&2
-    exit 1
-  fi
+if [[ -n "$base_sha" ]]; then
+  # The integration branch may have advanced since, so the lane only has to share its base.
+  for ref in "$branch" "$integration"; do
+    git merge-base --is-ancestor "$base_sha" "refs/heads/$ref" || {
+      echo "lane base $base_sha is not an ancestor of $ref" >&2
+      echo "recreate the lane from $integration or rebase the branch onto it first" >&2
+      exit 1
+    }
+  done
 elif ! git merge-base --is-ancestor "$integration" "$branch"; then
-  echo "lane $branch is not based on the integration branch $integration" >&2
+  echo "lane $branch has no recorded base and is not on top of the integration branch $integration" >&2
   echo "recreate the lane from $integration or rebase the branch onto it first" >&2
   exit 1
 fi
+
+# Checked before the rebase, which would give these commits new identities.
+for ref in refs/heads/main refs/remotes/origin/main; do
+  git show-ref --verify --quiet "$ref" || continue
+  all="$(git rev-list --count "$integration..$branch")"
+  without="$(git rev-list --count "$integration..$branch" "^$ref")"
+  if [[ "$all" != "$without" ]]; then
+    echo "lane $branch carries commits from ${ref#refs/*/} that are not on $integration" >&2
+    exit 1
+  fi
+done
 
 if [[ "$(git rev-list --count "$integration..$branch")" == "0" ]]; then
   echo "lane has no commits ahead of $integration" >&2
@@ -62,7 +84,8 @@ if [[ "$(git rev-list --count "$integration..$branch")" == "0" ]]; then
 fi
 
 echo "==> rebase $branch onto $integration"
-git -C "$path" rebase "$integration"
+# rebase.updateRefs would move other local branches that point into the lane.
+git -C "$path" rebase --no-update-refs "$integration"
 
 echo "==> lane gates"
 (cd "$path" && ./eng/gates.sh)

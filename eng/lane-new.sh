@@ -9,6 +9,7 @@ cd "$root"
 
 integration="$(tr -d '[:space:]' < "$root/eng/integration-branch" 2>/dev/null || true)"
 integration="${integration:-new-architecture}"
+[[ "$integration" != "main" ]] || { echo "integration branch must not be main" >&2; exit 1; }
 base="${2:-$integration}"
 
 [[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "invalid slug: $slug" >&2; exit 1; }
@@ -28,6 +29,8 @@ if [[ -e "$path" ]]; then
 fi
 
 git worktree add -b "$branch" "$path" "$base"
+# lane-finish checks the commit, not the branch name: a lane can be reset onto another one.
+base_sha="$(git rev-parse --verify "refs/heads/$branch")"
 mkdir -p "$root/.slim"
 
 # Tools that read .claude/skills need the untracked link in every worktree.
@@ -36,11 +39,11 @@ if [[ -L "$root/.claude/skills" && ! -e "$path/.claude" ]]; then
   ln -s ../.agents/skills "$path/.claude/skills"
 fi
 
-python3 - "$root" "$slug" "$branch" "$path" "$base" <<'PY'
+python3 - "$root" "$slug" "$branch" "$path" "$base" "$base_sha" <<'PY'
 import json, sys
 from datetime import datetime, timezone
 from pathlib import Path
-root, slug, branch, path, base = sys.argv[1:]
+root, slug, branch, path, base, base_sha = sys.argv[1:]
 meta = Path(root) / '.slim' / 'worktrees.json'
 data = {'version': '1.0.0', 'updatedAt': datetime.now(timezone.utc).isoformat(), 'lanes': []}
 if meta.exists():
@@ -52,6 +55,7 @@ data['lanes'].append({
     'branch': branch,
     'path': path,
     'base': base,
+    'baseSha': base_sha,
     'purpose': '',
     'owner': 'orchestrator',
     'status': 'active',

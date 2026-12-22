@@ -4,6 +4,7 @@ root="$(git rev-parse --show-toplevel)"
 cd "$root"
 integration="$(tr -d '[:space:]' < "$root/eng/integration-branch" 2>/dev/null || true)"
 integration="${integration:-new-architecture}"
+[[ "$integration" != "main" ]] || { echo "integration branch must not be main" >&2; exit 1; }
 git worktree list
 echo
 for dir in "$root"/.slim/worktrees/*/; do
