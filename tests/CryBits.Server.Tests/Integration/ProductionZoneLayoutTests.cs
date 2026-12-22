@@ -282,6 +282,69 @@ public sealed class ProductionZoneLayoutTests
         Assert.Equal(expected, registry.Zones.Select(plan => plan.Zone.Id));
     }
 
+    /// <summary>A rebuild replaces the zone's systems and trade registry, leaving other zones alone.</summary>
+    [Fact]
+    public void Rebuild_replaces_the_systems_and_trade_registry()
+    {
+        var second = new ZoneId(Guid.Parse("9f1c2a4e-0000-4000-8000-eeeeeeeeeeee"));
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone, second],
+            new RecordingSnapshotSink(),
+            worldSeed: 42);
+
+        ServerZoneDefinition original = layout.Zones[0];
+        TradeRegistry originalTrades = layout.Trades[0];
+        TradeSystem originalTradeSystem = Assert.IsType<TradeSystem>(
+            original.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance);
+        TradeRegistry secondTrades = layout.Trades[1];
+
+        ServerZoneDefinition rebuilt = layout.Rebuild(original, 1);
+
+        Assert.Equal(TestData.Zone, rebuilt.Zone);
+        Assert.Equal(layout.WorldSeed, rebuilt.WorldSeed);
+        Assert.Equal(rebuilt, layout.Zones[0]);
+        Assert.NotSame(original.ScheduledSystems, rebuilt.ScheduledSystems);
+        Assert.NotSame(originalTrades, layout.Trades[0]);
+
+        TradeSystem rebuiltTradeSystem = Assert.IsType<TradeSystem>(
+            rebuilt.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance);
+        Assert.NotSame(originalTradeSystem, rebuiltTradeSystem);
+
+        // The other zone's registry is untouched.
+        Assert.Same(secondTrades, layout.Trades[1]);
+
+        // The rebuilt registry starts from the restart's derived seed, not the original one.
+        var tick = new Tick(1);
+        var first = new EntityKey(Guid.Parse("7b000000-0000-4000-8000-000000000001"));
+        var counterpart = new EntityKey(Guid.Parse("7b000000-0000-4000-8000-000000000002"));
+        Assert.True(
+            layout.Trades[0].TryInvite(tick, first, new EntityHandle(1, 1), counterpart, new EntityHandle(2, 1), out var failure),
+            failure.ToString());
+        Assert.True(layout.Trades[0].TryGetSession(first, out TradeSessionView session));
+        Assert.Equal(
+            ProductionServerZoneLayout.TradeIdentitySeed(TestData.Zone, layout.WorldSeed + (1UL << 32)),
+            session.Id.Value);
+    }
+
+    /// <summary>A rebuild of a zone the layout does not declare leaves the layout unchanged.</summary>
+    [Fact]
+    public void Rebuild_of_an_unknown_zone_is_refused_without_mutating_the_layout()
+    {
+        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
+        ServerZoneDefinition original = layout.Zones[0];
+        TradeRegistry trades = layout.Trades[0];
+        ServerZoneDefinition unknown = ServerZoneDefinition.Create(
+            new ZoneId(Guid.CreateVersion7()),
+            1,
+            systems: null,
+            _ => ReplicationTestKit.NewZone(ReplicationTestKit.NewContent()));
+
+        _ = Assert.Throws<ArgumentException>(() => layout.Rebuild(unknown, 1));
+
+        Assert.Equal(original, layout.Zones[0]);
+        Assert.Same(trades, layout.Trades[0]);
+    }
+
     /// <summary>A zone the layout does not declare is refused by the entry gate.</summary>
     [Fact]
     public void An_undeclared_zone_is_refused()
@@ -416,6 +479,38 @@ public sealed class ProductionZoneLayoutTests
             1,
             layout.Parties.Advance(new Tick(harness.CurrentTick.Value + PartyRules.DefaultLeaderOfflineGraceTicks)));
         Assert.Equal(0, layout.Parties.ActivePartyCount);
+    }
+
+    /// <summary>
+    /// A production zone that faults during its persistence phase is discarded and rebuilt with fresh
+    /// systems and trades, and the change the failed tick applied is gone (ADR-069).
+    /// </summary>
+    [Fact]
+    public void A_production_zone_faults_during_persistence_and_restarts_without_the_half_applied_change()
+    {
+        var sink = new ThrowingSnapshotSink();
+        var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
+        using var harness = new RuntimeHarness(layout: layout);
+
+        // The first tick creates the production zone; the sink only fails once a character exists.
+        harness.Tick();
+        sink.Armed = true;
+
+        EntityHandle player = harness.SpawnPlayer(10, 10, MoverKey);
+        ZoneState broken = harness.LiveZone;
+        TradeRegistry tradesBefore = layout.Trades[0];
+        Movement before = broken.World.Read<Movement>(player);
+        harness.Host.Zones[0].Boundary.Commands.Add(new MoveCommand(player, 1, 16, MovementMode.Walk));
+
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.NotSame(broken, harness.LiveZone);
+        Assert.NotSame(tradesBefore, layout.Trades[0]);
+
+        // The movement the failed tick applied stayed in the discarded world, never in the rebuilt one.
+        Assert.NotEqual(before, broken.World.Read<Movement>(player));
+        Assert.Equal(0, harness.LiveZone.World.Entities.AliveCount);
     }
 
     /// <summary>Runs the chat system for one command and returns the chat facts it emitted.</summary>
@@ -627,6 +722,24 @@ public sealed class ProductionZoneLayoutTests
         public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
         {
             Accepted++;
+            return true;
+        }
+    }
+
+    /// <summary>A snapshot sink that fails the zone's persistence phase while armed.</summary>
+    private sealed class ThrowingSnapshotSink : ICharacterSnapshotSink
+    {
+        /// <summary>Whether the next snapshot throws instead of being accepted.</summary>
+        public bool Armed { get; set; }
+
+        /// <inheritdoc />
+        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        {
+            if (Armed)
+            {
+                throw new InvalidOperationException("The production snapshot sink failed on purpose.");
+            }
+
             return true;
         }
     }

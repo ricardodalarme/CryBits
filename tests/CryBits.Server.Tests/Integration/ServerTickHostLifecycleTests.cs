@@ -26,8 +26,8 @@ public sealed class ServerTickHostLifecycleTests
     [Fact]
     public async Task Restarting_a_stopped_host_is_refused()
     {
-        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
-        var host = NewHost(new TestServerZoneLayout([ValidDefinition(zone.Id, zone)]));
+        var zoneId = new ZoneId(TickTestKit.ZoneA);
+        var host = NewHost(new TestServerZoneLayout([ValidDefinition(zoneId)]));
 
         await host.StartAsync(TestContext.Current.CancellationToken);
         Assert.True(host.IsRunning);
@@ -97,8 +97,8 @@ public sealed class ServerTickHostLifecycleTests
         Assert.Contains("declares no factory", error.Message, StringComparison.Ordinal);
     }
 
-    private static ServerZoneDefinition ValidDefinition(ZoneId zone, ZoneState state) =>
-        ServerZoneDefinition.Create(zone, 0, systems: null, _ => state);
+    private static ServerZoneDefinition ValidDefinition(ZoneId zone) =>
+        ServerZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
 
     private static ServerTickHost NewHost(IServerZoneLayout layout)
     {

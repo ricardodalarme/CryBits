@@ -89,6 +89,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private readonly ServerZoneDefinition[] _zones;
     private readonly TradeRegistry[] _trades;
     private readonly Func<ZoneId, ulong, (ServerZoneDefinition, TradeRegistry)> _build;
+    private readonly ILogger? _logger;
 
     /// <summary>Creates the layout for a fixed set of zones.</summary>
     /// <param name="zones">The zone identities to simulate. An empty sequence is refused.</param>
@@ -166,6 +167,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         }
 
         var logger = loggerFactory?.CreateLogger<ProductionServerZoneLayout>();
+        _logger = logger;
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
@@ -221,14 +223,33 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
 
     /// <inheritdoc />
-    /// <remarks>Systems and the trade registry hold per-zone state, so both are made again.</remarks>
+    /// <remarks>
+    /// Systems and the trade registry hold per-zone state, so both are made again. The replacement is
+    /// validated before either array is touched, so a failed rebuild leaves the layout unchanged.
+    /// </remarks>
     public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(restart);
+
         var index = Array.FindIndex(_zones, zone => zone.Zone == definition.Zone);
-        (_zones[index], _trades[index]) = _build(
+        if (index < 0)
+        {
+            throw new ArgumentException(
+                $"The production zone {definition.Zone} does not belong to this layout.",
+                nameof(definition));
+        }
+
+        var (rebuilt, registry) = _build(
             definition.Zone,
             TradeIdentitySeed(definition.Zone, WorldSeed + ((ulong)restart << 32)));
-        return _zones[index];
+
+        // Validate the replacement before mutating the layout: a rebuild that cannot be ordered must leave
+        // the previous definition and registry in place.
+        Validate(rebuilt, _logger);
+
+        _zones[index] = rebuilt;
+        _trades[index] = registry;
+        return rebuilt;
     }
 
     /// <summary>The world-scoped party registry every zone's party system shares.</summary>

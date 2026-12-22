@@ -100,9 +100,12 @@ public interface IServerZoneLayout
     /// <param name="restart">How many times this zone has been restarted, starting at one.</param>
     /// <returns>
     /// A definition whose factory builds a fresh world. A layout whose systems hold per-zone state must
-    /// also return fresh systems.
+    /// also return fresh systems; the old world and systems were discarded with the faulted zone.
     /// </returns>
-    ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) => definition;
+    /// <exception cref="ArgumentException">
+    /// <paramref name="definition"/> does not belong to this layout.
+    /// </exception>
+    ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart);
 }
 
 /// <summary>
@@ -119,4 +122,9 @@ public sealed class EmptyServerZoneLayout : IServerZoneLayout
 
     /// <inheritdoc />
     public IReadOnlyList<ServerZoneDefinition> Zones => [];
+
+    /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">The empty layout simulates no zone to rebuild.</exception>
+    public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) =>
+        throw new InvalidOperationException("The empty layout simulates no zone to rebuild.");
 }

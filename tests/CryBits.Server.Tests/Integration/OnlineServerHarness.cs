@@ -200,6 +200,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SessionTimeoutOptions _timeouts;
     private readonly ServerOptions _options;
+    private readonly ZoneState _initialZone;
     private readonly SessionDrainer _drainer;
     private readonly ILoggerFactory _loggerFactory = NullLoggerFactory.Instance;
     private readonly List<SessionActor> _created = [];
@@ -220,11 +221,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     {
         Clock = new FakeServerClock();
         Content = BuildContent();
-        Zone = ReplicationTestKit.NewZone(Content, zoneId: TestData.Zone);
+        _initialZone = ReplicationTestKit.NewZone(Content, zoneId: TestData.Zone);
         Readiness = new ContentReadinessState();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
-        _ = World.AdoptZone(Zone);
+        _ = World.AdoptZone(_initialZone);
         Parties = new PartyRegistry(PartyRules.Default);
 
         Accounts = new FakeAccountRepository();
@@ -295,9 +296,13 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         };
         var definitions = new List<ServerZoneDefinition>
         {
-            ServerZoneDefinition.Create(TestData.Zone, 7, descriptors, _ => Zone),
+            ServerZoneDefinition.Create(
+                TestData.Zone,
+                7,
+                descriptors,
+                content => World.FindZone(TestData.Zone) ?? ReplicationTestKit.NewZone(content, zoneId: TestData.Zone)),
         };
-        Layout = new TestServerZoneLayout(definitions);
+        Layout = new TestServerZoneLayout(definitions, (definition, _) => definition);
 
         Host = new ServerTickHost(
             Manager,
@@ -334,7 +339,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public ContentSnapshot Content { get; }
 
-    public ZoneState Zone { get; }
+    public ZoneState Zone => World.FindZone(TestData.Zone) ?? _initialZone;
 
     public ContentReadinessState Readiness { get; }
 
