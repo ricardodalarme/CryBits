@@ -1,6 +1,6 @@
 ---
 name: building-game-client
-description: Builds the CryBits game window with MonoGame and the game interface with Gum, covering the game loop, draw lists, cameras, animation, visual effects, audio, input, prediction and interpolation. Use when changing src/CryBits.Client*, src/CryBits.Rendering*, src/CryBits.Audio*, src/CryBits.Input, HUD, screens or a game's ui folder.
+description: Builds the CryBits game window with MonoGame and the game interface with Gum, covering the game loop, draw lists, cameras, animation, visual effects, audio, input, prediction and interpolation. Use when changing src/CryBits.Client*, src/CryBits.Rendering*, src/CryBits.Input, HUD, screens or a game's ui folder.
 ---
 
 # Building the game client

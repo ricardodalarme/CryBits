@@ -2,6 +2,8 @@
 
 **Status:** accepted · 2026-10-24
 
+> The content service is deleted ([ADR-064](0064-content-is-a-local-folder-first.md)); read its mentions as history.
+
 ADR-052 routes live content access through `CryBits.Content.Client`. That client
 references `Content.Workspace` (draft editing) which references
 `Content.Compiler`, so `CryBits.Server.Composition` transitively ships

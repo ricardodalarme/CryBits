@@ -9,6 +9,9 @@ The demo is the engine's proof. Build it as a customer would: editor, MCP Make t
 and modules. Never edit `src/` to make the demo work. A missing feature or a confusing step
 becomes a ticket. Those tickets are half of the value.
 
+The engine ships as binaries and game makers bring their own assets. Keep the demo small, with
+few assets: it shows what the engine does and is not a full game.
+
 ## Grow it in steps
 
 1. **Slice** (E02-01): two maps, one class, two NPC kinds, six items, one shop.

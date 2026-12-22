@@ -1,10 +1,12 @@
-# ADR-012: Legacy cutover is explicit and gated
+# ADR-012: The legacy engine is deleted before parity
 
-**Status:** accepted · 2026-10-23
+**Status:** accepted · 2026-10-23, amended 2026-12-22
 
-The legacy projects are deleted only after the target engine passes the
-parity matrix in `WORK-BREAKDOWN.md` (E10). Until then they remain the reference
-for behavior and the only runnable product.
+The legacy engine is deleted now. The last tree that holds it is tagged
+`legacy-final`. It is history, not a reference to copy from: missing features are
+specified in [the roadmap](../roadmap.md) and built in the new engine.
 
-**Why:** deleting the reference before parity would make behavioral regressions
-undetectable and remove the fallback.
+This replaces the earlier rule that legacy stays until the parity matrix (E10) passes.
+
+**Why.** It was not on the path to a playable game, nothing referenced it, and it
+cost build time, package pins and guard rules.

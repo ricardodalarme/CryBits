@@ -57,7 +57,7 @@ flowchart LR
 Players use Windows, macOS or Linux. Phones stay possible because MonoGame supports them, but
 nothing is tested there. Browsers are not planned: they cannot use UDP directly.
 
-Single-player runs the same server inside the client process. There is no separate
+Single-player is the client starting a local server program. There is no separate
 offline game.
 
 ## Projects
@@ -71,10 +71,13 @@ flowchart BT
     net["Networking<br/>transport, snapshots"]
     pers["Persistence"]
     server["Server"]
-    render["Rendering<br/>draw lists, camera, Skia backend"]
+    render["Rendering<br/>draw lists, camera"]
     client["Client<br/>replica, prediction,<br/>MonoGame and Gum"]
     pipeline["Content.Pipeline<br/>load, validate, compile"]
-    editor["Editor"]
+    editor["Editor<br/>Avalonia, Skia backend"]
+    serverapp["Server.App"]
+    clientapp["Client.App"]
+    cli["Cli"]
     content --> core
     contracts --> content
     sim --> contracts
@@ -90,23 +93,30 @@ flowchart BT
     pipeline --> content
     editor --> pipeline
     editor --> render
+    serverapp --> server
+    clientapp --> client
+    cli --> pipeline
 ```
 
-Arrows mean "depends on". Editor and client share scene building, camera and
-draw lists. The editor never loads MonoGame and never reaches networking, the server or the database.
+Arrows mean "depends on". Editor and client share scene building, camera and draw lists.
+The editor never loads MonoGame and never reaches networking, the server or the database.
 
 ```text
-src/engine/    Core  Content  Content.Pipeline  Contracts  Simulation  Networking
-               Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
-src/modules/   Rpg.Shared  Rpg.Server  Rpg.Client
-src/apps/      Cli
-samples/       StarterGame
-templates/     dotnet new crybits-game
+src/       Core  Content  Content.Pipeline  Contracts  Simulation  Networking
+           Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
+           Server.App  Client.App  Cli
+tests/     one folder per test project
+samples/   a small demo game and a sample module
 ```
 
+`Server.App` and `Client.App` only start `Server` and `Client`. The code still has more
+projects than this; [ADR-068](../decisions/0068-from-37-projects-to-about-17.md) says how it
+gets here.
+
 A project exists when it ships separately or when the compiler must enforce a
-boundary. Everything else is a folder. See
-[ADR-068](../decisions/0068-from-37-projects-to-about-17.md).
+boundary. Everything else is a folder.
+
+The engine ships as binaries. Game makers bring their own assets and game folder.
 
 ## Rules that do not change
 

@@ -36,7 +36,7 @@ Last checked against the code on 2026-12-22.
 
 | Feature | Status | What is missing |
 |---|---|---|
-| Edit items, NPCs, classes, shops | Parts | Needs a running content service |
+| Edit items, NPCs, classes, shops | Parts | Works on a game folder; not every field can be edited |
 | Edit maps and tilesets | Parts | Same |
 | Change a map's music, light and weather | None | Shown as text only |
 | Change the game's screens and windows | None | Built-in layout only; moving to Gum |
@@ -60,7 +60,6 @@ flowchart LR
     b --> c["3. Modules<br/>port existing features"]
     c --> d["4. RPG depth<br/>spells, effects, events, quests"]
     d --> e["5. For everyone<br/>scripts, download, template, guides"]
-    e --> f["6. Delete legacy"]
 ```
 
 **The slice is done when** two people on two computers sign up, create characters, see

@@ -12,7 +12,7 @@ are ready.
 | 5 | RPG depth | E07, E15, E08-03, E08-07, E08-08 | Spells, effects, events, dialogue and quests can be made in the editor |
 | 6 | For everyone | E08, E11, E12, E16, E17 | Someone without the .NET SDK makes and exports a game |
 | 7 | Demo game | E18 | Two new players finish thirty minutes without a blocking problem |
-| 8 | Clean up | E10 | About 17 projects, no legacy |
+| 8 | Clean up | E10 | 16 projects ([ADR-068](../../../../docs/decisions/0068-from-37-projects-to-about-17.md)) |
 
 Rules of preference:
 
@@ -21,4 +21,4 @@ Rules of preference:
 2. Risk first. If an ADR could be wrong, find out in milestone 2.
 3. Use the engine's own tools as soon as they exist. After E17-04, play through the MCP
    server at every milestone.
-4. Legacy is the reference for old behaviour until E10-03. Delete it there, after pushing the tag.
+4. The legacy engine is deleted (ADR-012). Do not bring its code back.

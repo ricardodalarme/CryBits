@@ -14,11 +14,11 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 |---|---|---|
 | 062 | [MonoGame draws the game, Skia draws the editor](0062-monogame-draws-the-game-skia-draws-the-editor.md) | accepted |
 | 063 | [UDP through LiteNetLib is the default transport](0063-udp-through-litenetlib-is-the-default-transport.md) | accepted |
-| 064 | [Content is a local folder first](0064-content-is-a-local-folder-first.md) | accepted |
+| 064 | [Content is a local folder](0064-content-is-a-local-folder-first.md) | accepted |
 | 065 | [Games and features are modules composed in C#](0065-games-and-features-are-modules-composed-in-c.md) | accepted |
 | 066 | [Contracts are declared once, in C#](0066-contracts-are-declared-once-in-c.md) | accepted |
 | 067 | [One vocabulary for conditions, effects and commands](0067-one-vocabulary-for-conditions-effects-and-commands.md) | accepted |
-| 068 | [From 37 projects to about 17](0068-from-37-projects-to-about-17.md) | accepted |
+| 068 | [From 37 projects to 16](0068-from-37-projects-to-about-17.md) | accepted |
 | 069 | [A faulted zone restarts](0069-a-faulted-zone-restarts.md) | accepted |
 | 070 | [Stats, equipment slots and item categories are data](0070-stats-equipment-slots-and-item-categories-are-data.md) | accepted |
 | 071 | [Names are identity, numbers are derived](0071-names-are-identity-numbers-are-derived.md) | accepted |
@@ -55,7 +55,7 @@ All accepted unless the file says superseded.
 | 009 | [EF Core with provider parity](0009-ef-core-with-provider-parity.md) |
 | 010 | [Content bundles are the runtime source of truth](0010-content-bundles-are-the-runtime-source-of-truth.md) |
 | 011 | [No product `InternalsVisibleTo`](0011-no-product-internalsvisibleto.md) |
-| 012 | [Legacy cutover is explicit and gated](0012-legacy-cutover-is-explicit-and-gated.md) |
+| 012 | [The legacy engine is deleted before parity](0012-legacy-cutover-is-explicit-and-gated.md) |
 | 013 | [Entity keys are created at authority boundaries, never inside a tick](0013-entity-keys-are-created-at-authority-boundaries-never-inside.md) |
 | 014 | [Content revisions are equality tokens, not ordering tokens](0014-content-revisions-are-equality-tokens-not-ordering-tokens.md) |
 | 015 | [`TickContext` carries `ContentRevision`, not `ContentSnapshot`](0015-tickcontext-carries-contentrevision-not-contentsnapshot.md) |
@@ -97,7 +97,7 @@ All accepted unless the file says superseded.
 | 049 | [Runtime tie-breaks use handle index, never EntityKey order](0049-runtime-tie-breaks-use-handle-index-never-entitykey-order.md) |
 | 050 | [Spawn-policy masks follow the simulation archetype](0050-spawn-policy-masks-follow-the-simulation-archetype.md) |
 | 051 | [Session actors own lifecycle; ingress consumes a command sink](0051-session-actors-own-lifecycle-ingress-consumes-a-command-sink.md) |
-| 052 | [W7-G content access goes through the content client](0052-w7-g-content-access-goes-through-the-content-client.md) |
+| 052 | [W7-G content access goes through the content client](0052-w7-g-content-access-goes-through-the-content-client.md) (superseded) |
 | 053 | [Trade registries are zone-scoped; parties are world-scoped](0053-trade-registries-are-zone-scoped-parties-are-world-scoped.md) |
 | 054 | [Gameplay commands and events need a generated wire schema](0054-gameplay-commands-and-events-need-a-generated-wire-schema.md) |
 | 055 | [Tick faults degrade health; they do not falsify "running"](0055-tick-faults-degrade-health-they-do-not-falsify-running.md) |

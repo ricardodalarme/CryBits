@@ -98,5 +98,5 @@ the game gets what is left.
 
 ## Single-player
 
-The client starts the real server in-process and connects over loopback. Same rules,
-same save format, SQLite file.
+The client starts the server program as a local process and connects over loopback.
+Same rules, same save format, SQLite file. The client never contains server code.
