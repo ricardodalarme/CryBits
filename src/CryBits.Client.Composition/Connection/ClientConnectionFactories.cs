@@ -1,53 +1,41 @@
 using CryBits.Net.Abstractions;
 using CryBits.Net.Loopback;
-using CryBits.Net.Quic;
+using CryBits.Net.Udp;
 
 namespace CryBits.Client.Composition.Connection;
 
 /// <summary>
-/// Opens QUIC client connections from typed options.
+/// Opens UDP client connections from typed options.
 /// </summary>
 /// <remarks>
-/// A new <see cref="QuicTransportClient"/> is created per connection attempt so a failed attempt never
-/// leaves a half-open channel behind. The trust decision is taken from the options and validated by the
-/// transport: an unpinned, untrusted chain is rejected before the protocol handshake starts.
+/// A new <see cref="UdpTransportClient"/> is created per connection attempt so a failed attempt never
+/// leaves a half-open channel behind. Traffic is not encrypted: localhost and LAN only.
 /// </remarks>
-public sealed class QuicClientConnectionFactory : IClientConnectionFactory, IDisposable
+public sealed class UdpClientConnectionFactory : IClientConnectionFactory
 {
     private readonly ClientConnectionOptions _options;
-    private readonly QuicTransportOptions _transport;
-    private readonly TransportAddress _address;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="options">The client connection options.</param>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
-    public QuicClientConnectionFactory(ClientConnectionOptions options)
+    public UdpClientConnectionFactory(ClientConnectionOptions options)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
-
-        _address = new TransportAddress(options.Host, options.Port);
-        _transport = new QuicTransportOptions
-        {
-            PinnedServerFingerprint = options.ServerCertificateFingerprint,
-            CertificatePath = options.ServerCertificatePath,
-            CertificatePassword = options.ServerCertificatePassword,
-            HandshakeTimeoutSeconds = options.HandshakeTimeoutSeconds,
-        };
+        Address = new TransportAddress(options.Host, options.Port);
     }
 
     /// <summary>The endpoint the factory dials.</summary>
-    public TransportAddress Address => _address;
-
-    /// <summary>The transport options the factory applies.</summary>
-    public QuicTransportOptions TransportOptions => _transport;
+    public TransportAddress Address { get; }
 
     /// <inheritdoc />
     public async ValueTask<IClientConnection> ConnectAsync(CancellationToken ct)
     {
-        var client = new QuicTransportClient(_transport);
+        var client = new UdpTransportClient();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds));
         try
         {
-            ISessionChannel channel = await client.ConnectAsync(_address, ct).ConfigureAwait(false);
+            ISessionChannel channel = await client.ConnectAsync(Address, deadline.Token).ConfigureAwait(false);
             return new OwnedTransportClientConnection(channel, client);
         }
         catch
@@ -55,13 +43,6 @@ public sealed class QuicClientConnectionFactory : IClientConnectionFactory, IDis
             await client.DisposeAsync().ConfigureAwait(false);
             throw;
         }
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        // The factory owns no session; each connection owns its client. Disposal exists so the container
-        // can release the factory without a special case.
     }
 
     private sealed class OwnedTransportClientConnection : IClientConnection

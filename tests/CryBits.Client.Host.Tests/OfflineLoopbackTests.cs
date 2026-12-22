@@ -47,7 +47,7 @@ public sealed class OfflineLoopbackTests
             ["Server:Persistence:Provider"] = "Sqlite",
             ["Server:Persistence:SnapshotDebounceSeconds"] = "1",
             ["Server:ContentServiceEndpoint"] = "",
-            ["Server:Quic:ListenPort"] = "0",
+            ["Server:Network:ListenPort"] = "0",
             ["Server:TickRate"] = "30",
             ["Server:SnapshotRate"] = "30",
             ["Client:Offline"] = "true",

@@ -68,12 +68,7 @@ public sealed partial class DeterminismGuardTests
 
             var text = File.ReadAllText(file);
 
-            // Quic/ is the one place allowed to touch the platform socket stack. Every entry point
-            // probes QuicListener.IsSupported/QuicConnection.IsSupported before calling MsQuic.
-            var isQuicImplementation =
-                file.Contains($"{Path.DirectorySeparatorChar}Quic{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
-
-            if (!isQuicImplementation && socketPattern.IsMatch(text))
+            if (socketPattern.IsMatch(text))
             {
                 failures.Add($"{Path.GetRelativePath(root, file)}: uses a platform socket type.");
             }
@@ -82,7 +77,7 @@ public sealed partial class DeterminismGuardTests
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
-    [GeneratedRegex(@"\b(Socket|UdpClient|TcpClient|TcpListener|NetworkStream|QuicConnection)\b")]
+    [GeneratedRegex(@"\b(Socket|UdpClient|TcpClient|TcpListener|NetworkStream)\b")]
     private static partial Regex SocketTypes();
 
     private static string FindRepositoryRoot()

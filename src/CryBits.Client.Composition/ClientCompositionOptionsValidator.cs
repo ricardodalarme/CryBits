@@ -140,19 +140,6 @@ public sealed class ClientCompositionOptionsValidator : IValidateOptions<ClientC
                 "Client:Connection:ZoneId is required until protocol v1 announces the zone before ZoneReady.");
         }
 
-        if (!connection.HasTrustDecision)
-        {
-            failures.Add(
-                "Client:Connection requires a server certificate pin or a certificate path; an untrusted server is never accepted.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(connection.ServerCertificateFingerprint)
-            && !string.IsNullOrWhiteSpace(connection.ServerCertificatePath))
-        {
-            failures.Add(
-                "Client:Connection must configure exactly one of ServerCertificateFingerprint and ServerCertificatePath.");
-        }
-
         if (connection.ProtocolHandshakeTimeoutMilliseconds <= 0)
         {
             failures.Add("Client:Connection:ProtocolHandshakeTimeoutMilliseconds must be positive.");

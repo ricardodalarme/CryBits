@@ -48,7 +48,7 @@ public readonly record struct ClientReceiveResult(
 /// <remarks>
 /// <para>
 /// The seam keeps the transport and framing out of the session flow: the host sends a declared message by
-/// id and payload, receives a decoded frame, and never sees a channel queue, a stream, or a socket. A QUIC
+/// id and payload, receives a decoded frame, and never sees a channel queue, a stream, or a socket. A UDP
 /// implementation and the offline loopback implementation differ only in the transport they wrap.
 /// </para>
 /// <para>
@@ -113,7 +113,7 @@ public interface IClientConnection : IAsyncDisposable
 /// Opens client connections.
 /// </summary>
 /// <remarks>
-/// The factory is the one place that knows whether the client speaks QUIC or loopback. Nothing above it
+/// The factory is the one place that knows whether the client speaks UDP or loopback. Nothing above it
 /// branches on offline mode: the host composes a different factory and the session flow is identical.
 /// </remarks>
 public interface IClientConnectionFactory

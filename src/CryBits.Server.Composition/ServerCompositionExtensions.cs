@@ -33,7 +33,7 @@ namespace CryBits.Server.Composition;
 /// internals.
 /// </para>
 /// <para>
-/// The graph is lazy: resolving it never binds a socket, loads a certificate, or opens a database. The
+/// The graph is lazy: resolving it never binds a socket or opens a database. The
 /// transport binds in <see cref="ServerRuntime.StartAsync"/> and a scope opens per operation.
 /// </para>
 /// </remarks>
@@ -155,8 +155,10 @@ public static class ServerCompositionExtensions
         }
 
         services.TryAddSingleton<IServerTransportFactory>(provider =>
-            new QuicServerTransportFactory(
-                provider.GetRequiredService<IOptions<ServerOptions>>().Value.Quic));
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            return new UdpServerTransportFactory(options.Network, options.MaxSessions);
+        });
         services.TryAddSingleton<ISessionActorFactory, ServerSessionActorFactory>();
         services.TryAddSingleton(provider =>
         {

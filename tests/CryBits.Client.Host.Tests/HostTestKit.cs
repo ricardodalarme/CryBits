@@ -35,7 +35,6 @@ internal static class HostTestKit
             Host = "127.0.0.1",
             Port = 7777,
             ZoneId = Zone,
-            ServerCertificateFingerprint = new string('a', 64),
         },
         Content = new ClientContentOptions
         {
@@ -67,7 +66,6 @@ internal static class HostTestKit
             ["Client:Connection:Host"] = options.Connection.Host,
             ["Client:Connection:Port"] = options.Connection.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["Client:Connection:ZoneId"] = options.Connection.ZoneId.ToString("D"),
-            ["Client:Connection:ServerCertificateFingerprint"] = options.Connection.ServerCertificateFingerprint,
             ["Client:Content:Address"] = options.Content.Address,
             ["Client:Content:Token"] = options.Content.Token,
             ["Client:Content:CacheDirectory"] = options.Content.CacheDirectory,

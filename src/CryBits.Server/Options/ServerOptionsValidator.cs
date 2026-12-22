@@ -56,7 +56,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add($"{nameof(ServerOptions.ContentServiceEndpoint)} must be an absolute HTTP or HTTPS URI.");
         }
 
-        ValidateQuic(failures, options.Quic);
+        ValidateNetwork(failures, options.Network);
         ValidatePersistence(failures, options.Persistence);
         ValidateTimeouts(failures, options.SessionTimeouts);
         ValidatePasswordHashing(failures, options.PasswordHashing);
@@ -107,38 +107,18 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         }
     }
 
-    private static void ValidateQuic(List<string> failures, QuicServerOptions quic)
+    private static void ValidateNetwork(List<string> failures, ServerNetworkOptions network)
     {
-        ArgumentNullException.ThrowIfNull(quic);
+        ArgumentNullException.ThrowIfNull(network);
 
-        if (string.IsNullOrWhiteSpace(quic.ListenHost))
+        if (string.IsNullOrWhiteSpace(network.ListenHost))
         {
-            failures.Add($"{nameof(QuicServerOptions.ListenHost)} must not be blank.");
+            failures.Add($"{nameof(ServerNetworkOptions.ListenHost)} must not be blank.");
         }
 
-        if (quic.ListenPort is < 0 or > 65_535)
+        if (network.ListenPort is < 0 or > 65_535)
         {
-            failures.Add($"{nameof(QuicServerOptions.ListenPort)} must be between 0 and 65535.");
-        }
-
-        if (string.IsNullOrWhiteSpace(quic.Alpn))
-        {
-            failures.Add($"{nameof(QuicServerOptions.Alpn)} must not be blank.");
-        }
-
-        if (quic.IdleTimeoutSeconds <= 0)
-        {
-            failures.Add($"{nameof(QuicServerOptions.IdleTimeoutSeconds)} must be greater than zero.");
-        }
-
-        if (quic.MaxBidirectionalStreams <= 0)
-        {
-            failures.Add($"{nameof(QuicServerOptions.MaxBidirectionalStreams)} must be greater than zero.");
-        }
-
-        if (quic.ShutdownDrainSeconds < 0)
-        {
-            failures.Add($"{nameof(QuicServerOptions.ShutdownDrainSeconds)} must not be negative.");
+            failures.Add($"{nameof(ServerNetworkOptions.ListenPort)} must be between 0 and 65535.");
         }
     }
 

@@ -50,7 +50,7 @@ public sealed class ClientCompositionTests
         Assert.NotNull(provider.GetRequiredService<IClientShell>());
         Assert.NotNull(provider.GetRequiredService<IItemLabelResolver>());
         Assert.NotNull(provider.GetRequiredService<IClientConnectionFactory>());
-        Assert.IsType<QuicClientConnectionFactory>(provider.GetRequiredService<IClientConnectionFactory>());
+        Assert.IsType<UdpClientConnectionFactory>(provider.GetRequiredService<IClientConnectionFactory>());
 
         // Resolving the session proves the graph is lazy: no handshake ran and the state machine is still
         // disconnected.
@@ -103,27 +103,6 @@ public sealed class ClientCompositionTests
     }
 
     [Fact]
-    public void Online_validation_names_the_missing_certificate_trust_decision()
-    {
-        ClientCompositionOptions options = HostTestKit.OnlineOptions() with
-        {
-            Connection = new ClientConnectionOptions
-            {
-                Host = "127.0.0.1",
-                Port = 7777,
-                ServerCertificateFingerprint = null,
-            },
-        };
-
-        var result = new ClientCompositionOptionsValidator().Validate(null, options);
-
-        Assert.True(result.Failed);
-        Assert.Contains(
-            result.Failures!,
-            failure => failure.Contains("certificate", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
     public void Online_validation_requires_a_zone_id_until_the_protocol_derives_it()
     {
         ClientCompositionOptions options = HostTestKit.OnlineOptions() with
@@ -132,7 +111,6 @@ public sealed class ClientCompositionTests
             {
                 Host = "127.0.0.1",
                 Port = 7777,
-                ServerCertificateFingerprint = new string('a', 64),
                 ZoneId = Guid.Empty,
             },
         };

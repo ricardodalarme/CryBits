@@ -34,7 +34,7 @@ namespace CryBits.Client.Composition;
 /// <remarks>
 /// <para>
 /// This is the only place the client layers are connected. It composes the Avalonia shell, the client
-/// runtime, the QUIC connection, the content cache and revision service, the renderer viewport seam, the
+/// runtime, the UDP connection, the content cache and revision service, the renderer viewport seam, the
 /// audio owner, the input router, and the typed session ports. It never references the server, the
 /// simulation, or persistence; the offline host is the one project that composes both sides.
 /// </para>
@@ -143,7 +143,7 @@ public static class ClientCompositionExtensions
                 provider.GetRequiredService<ContentCache>(),
                 provider.GetRequiredService<ContentFileStore>(),
                 ResolveSchemaHash(options.Content)));
-            services.AddSingleton<IClientConnectionFactory>(_ => new QuicClientConnectionFactory(options.Connection));
+            services.AddSingleton<IClientConnectionFactory>(_ => new UdpClientConnectionFactory(options.Connection));
         }
         else
         {
