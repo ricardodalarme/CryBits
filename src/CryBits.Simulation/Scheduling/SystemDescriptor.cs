@@ -53,10 +53,16 @@ public sealed class SystemDescriptor
     /// <param name="name">The name, or <see langword="null"/> to take the attribute's.</param>
     /// <param name="stage">The stage, or <see langword="null"/> to take the attribute's.</param>
     /// <param name="enforceWrites">Whether a write to an undeclared component throws.</param>
+    /// <param name="alsoRunsAfter">Names to run after that the program adds to the attribute's.</param>
     /// <returns>The immutable descriptor of the instance.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="instance"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The system type does not declare a single [System] attribute.</exception>
-    public static SystemDescriptor FromInstance(ISystem instance, string? name, string? stage, bool enforceWrites)
+    public static SystemDescriptor FromInstance(
+        ISystem instance,
+        string? name,
+        string? stage,
+        bool enforceWrites,
+        IReadOnlyList<string>? alsoRunsAfter = null)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
@@ -78,7 +84,7 @@ public sealed class SystemDescriptor
             attribute.Cadence,
             name ?? attribute.Name,
             stage ?? attribute.Stage,
-            attribute.RunsAfter,
+            [.. attribute.RunsAfter, .. alsoRunsAfter ?? []],
             attribute.RunsBefore,
             enforceWrites);
     }

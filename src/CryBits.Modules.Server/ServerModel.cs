@@ -44,7 +44,8 @@ public sealed class ServerModel
                 : s.Create(null!),
             s.Name,
             s.Stage,
-            enforceWrites: true)),
+            enforceWrites: true,
+            s.After)),
     ];
 
     /// <summary>The systems of one zone, ordered and checked.</summary>
@@ -88,6 +89,17 @@ public static class ServerExtensions
         ArgumentNullException.ThrowIfNull(module);
         var server = game.Part<ServerBuilder>();
         return game.Run(module.GetType(), () => module.Configure(server));
+    }
+
+    /// <summary>
+    /// Orders the systems of two modules that do not know each other: <paramref name="first"/> runs before
+    /// <paramref name="then"/>.
+    /// </summary>
+    public static GameBuilder OrderSystems(this GameBuilder game, string first, string then)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        game.Part<ServerBuilder>().Order(first, then);
+        return game;
     }
 
     /// <summary>The server part of a built game.</summary>

@@ -1,14 +1,16 @@
+using CryBits.Core.Math;
 using CryBits.Modules;
 using CryBits.Modules.Server;
+using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Scheduling;
 using Mining.Shared;
 
 namespace Mining.Server;
 
 /// <summary>What a game can tune without changing the module.</summary>
-public sealed record MiningOptions(int ExperiencePerLevel = 100);
+public sealed record MiningOptions(int ExperiencePerLevel = 100, int ReachInTiles = 1, int CooldownTicks = 20);
 
-[System(Name = "mygame.mining", Reads = [typeof(MiningSkill), typeof(OreNode)], Writes = [typeof(MiningSkill)])]
+[System(Name = "mygame.mining", Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position)], Writes = [typeof(MiningSkill)])]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
 {
@@ -23,11 +25,16 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
         var ores = context.Content.Definitions.Get<OreDefinition>();
         foreach (ref readonly var sent in commands.Get<PlayerCommand<Mine>>())
         {
+            // Everything in the command came from a client: check that it exists, that the player is close
+            // enough, and that they are not mining faster than the game allows.
             var node = sent.Command.Node;
             if (!world.Entities.IsAlive(sent.Actor) || !world.Entities.IsAlive(node)
                 || !world.Has<MiningSkill>(sent.Actor) || !world.Has<OreNode>(node)
+                || !world.Has<Position>(sent.Actor) || !world.Has<Position>(node)
+                || !InReach(world.Read<Position>(sent.Actor), world.Read<Position>(node))
                 || !ores.TryGet(world.Read<OreNode>(node).Ore, out var ore)
-                || world.Read<MiningSkill>(sent.Actor).Level < ore.RequiredLevel)
+                || world.Read<MiningSkill>(sent.Actor).Level < ore.RequiredLevel
+                || world.Read<MiningSkill>(sent.Actor).ReadyAt > context.Tick.Tick.Value)
             {
                 continue;
             }
@@ -36,8 +43,18 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             var experience = skill.Value.Experience + ore.Experience;
             skill.Value = new MiningSkill(
                 skill.Value.Level + (experience / options.ExperiencePerLevel),
-                experience % options.ExperiencePerLevel);
+                experience % options.ExperiencePerLevel,
+                context.Tick.Tick.Value + options.CooldownTicks);
         }
+    }
+
+    // World units are integers, so server and replay agree. Long keeps the subtraction from overflowing.
+    private bool InReach(in Position from, in Position to)
+    {
+        long reach = (long)options.ReachInTiles * WorldUnits.PerTile;
+        return from.Map == to.Map
+            && Math.Abs((long)from.World.X - to.World.X) <= reach
+            && Math.Abs((long)from.World.Y - to.World.Y) <= reach;
     }
 }
 

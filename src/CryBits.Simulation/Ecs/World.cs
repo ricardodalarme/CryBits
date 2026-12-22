@@ -88,6 +88,18 @@ public sealed class World
             return false;
         }
 
+        // Destroying changes every component the entity has, so each must be a declared write.
+        if (Guard is { } guard)
+        {
+            foreach (var column in Components.All)
+            {
+                if (column.Has(handle))
+                {
+                    guard.Check(column);
+                }
+            }
+        }
+
         var key = Entities.Key(handle);
         Components.RemoveAll(handle);
         _ = Entities.Destroy(handle);
