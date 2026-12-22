@@ -1,0 +1,208 @@
+using System.Buffers;
+using CryBits.Client;
+using CryBits.Client.Replication;
+using CryBits.Client.Session;
+using CryBits.Client.Tests.Replication;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
+using CryBits.Core.Ids;
+using CryBits.Networking.Snapshots;
+using CryBits.Rendering.Views;
+using CryBits.Server.Replication;
+
+namespace CryBits.Client.Tests;
+
+/// <summary>The quest tracker and log read the replicated QuestLog and localize its content.</summary>
+public sealed class QuestScreenTests
+{
+    private static readonly EntityKey Local = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
+    [Fact]
+    public void Quest_tracker_shows_active_quest_progress_from_the_replica()
+    {
+        QuestLog log = default(QuestLog)
+            .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 1, 0, 0, 0, Done: false));
+        (ClientScreens screens, _) = ScreensWithLog(log);
+
+        Assert.NotNull(screens.QuestLog);
+        QuestLine quest = Assert.Single(screens.Quests());
+        Assert.Equal(ClientContentFixture.SpiderQuest, quest.Quest);
+        Assert.Equal("Spider patrol", quest.Name);
+        Assert.Equal("Clear the road east.", quest.Description);
+        Assert.False(quest.Done);
+        Assert.False(quest.Ready);
+        QuestObjectiveLine objective = Assert.Single(quest.Objectives);
+        Assert.Equal("Forest spider 1/2", objective.Text);
+        Assert.Equal(1, objective.Current);
+        Assert.Equal(2, objective.Count);
+        Assert.False(objective.Met);
+        Assert.Equal("50 experience, Gold x25", quest.Rewards);
+
+        Assert.Equal("Spider patrol (active)\n  [ ] Forest spider 1/2", screens.QuestTrackerText());
+        Assert.Equal("Spider patrol (active)\n  [ ] Forest spider 1/2", screens.Bindings.Values["quest.tracker"]());
+        Assert.True(screens.Bindings.Flags["quest.tracker.visible"]());
+        string journal = screens.Bindings.Values["quest.log"]();
+        Assert.Contains("[Active] Spider patrol", journal, StringComparison.Ordinal);
+        Assert.Contains("Clear the road east.", journal, StringComparison.Ordinal);
+        Assert.Contains("[ ] Forest spider 1/2", journal, StringComparison.Ordinal);
+        Assert.Contains("Rewards: 50 experience, Gold x25", journal, StringComparison.Ordinal);
+        Assert.False(screens.Bindings.Flags["window.quest_log"]());
+    }
+
+    [Fact]
+    public void Quest_log_window_toggles_through_its_actions()
+    {
+        (ClientScreens screens, _) = ScreensWithLog(default(QuestLog));
+
+        Assert.False(screens.QuestLogOpen);
+        screens.Bindings.Actions["rpg.toggle_quest_log"]();
+        Assert.True(screens.QuestLogOpen);
+        Assert.True(screens.Bindings.Flags["window.quest_log"]());
+        screens.Bindings.Actions["rpg.close_quest_log"]();
+        Assert.False(screens.QuestLogOpen);
+        Assert.False(screens.Bindings.Flags["window.quest_log"]());
+        Assert.Equal("No quests yet.", screens.QuestLogText());
+        Assert.Equal(string.Empty, screens.QuestTrackerText());
+        Assert.False(screens.Bindings.Flags["quest.tracker.visible"]());
+    }
+
+    [Fact]
+    public void Quest_acceptance_readiness_and_hand_in_are_logged_live()
+    {
+        (ClientScreens screens, ReplicaSynchronizer sync) = ScreensWithLog(default(QuestLog));
+        screens.Update();
+        Assert.Empty(screens.Quests());
+
+        QuestLog accepted = default(QuestLog)
+            .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 0, 0, 0, 0, Done: false));
+        ApplyQuestLogUpdate(sync, 2, accepted);
+        screens.Update();
+
+        Assert.Contains("Quest accepted: Spider patrol", screens.Bindings.Values["chat.log"](), StringComparison.Ordinal);
+        Assert.True(screens.Bindings.Flags["quest.tracker.visible"]());
+        Assert.False(screens.Quests()[0].Ready);
+
+        QuestLog ready = default(QuestLog)
+            .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 2, 0, 0, 0, Done: false));
+        ApplyQuestLogUpdate(sync, 3, ready);
+        screens.Update();
+
+        QuestLine readyLine = screens.Quests()[0];
+        Assert.True(readyLine.Ready);
+        Assert.True(readyLine.Objectives[0].Met);
+        Assert.Equal("Spider patrol (ready to hand in)\n  [x] Forest spider 2/2", screens.QuestTrackerText());
+        Assert.Contains(
+            "Quest ready to hand in: Spider patrol",
+            screens.Bindings.Values["chat.log"](),
+            StringComparison.Ordinal);
+
+        QuestLog done = default(QuestLog)
+            .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 2, 0, 0, 0, Done: true));
+        ApplyQuestLogUpdate(sync, 4, done);
+        screens.Update();
+
+        Assert.True(screens.Quests()[0].Done);
+        Assert.Empty(screens.ActiveQuests());
+        Assert.Equal(string.Empty, screens.QuestTrackerText());
+        Assert.False(screens.Bindings.Flags["quest.tracker.visible"]());
+        Assert.Contains("[Done] Spider patrol", screens.QuestLogText(), StringComparison.Ordinal);
+        Assert.Contains(
+            "Quest complete: Spider patrol",
+            screens.Bindings.Values["chat.log"](),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Quest_objective_item_count_comes_from_the_carried_inventory()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        QuestDefinition itemQuest = new()
+        {
+            Id = new ContentId<QuestDefinition>(Guid.Parse("f3333333-3333-4333-8333-333333333333")),
+            Name = new CryBits.Content.Localization.LocalizationKey("quest.spiders.name"),
+            Objectives = [new QuestObjective(null, ClientContentFixture.Potion, 3)],
+        };
+        content = content.WithDefinitions(
+            content.Definitions.With(
+                new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>(
+                [
+                    content.Definitions.Get<QuestDefinition>().Items[0],
+                    itemQuest,
+                ])));
+        QuestLog log = default(QuestLog)
+            .With(0, new QuestEntry(itemQuest.Id, 0, 0, 0, 0, Done: false));
+        (ClientScreens screens, _) = ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 2)]);
+
+        QuestObjectiveLine objective = Assert.Single(screens.Quests()[0].Objectives);
+        Assert.Equal("Potion 2/3", objective.Text);
+        Assert.False(objective.Met);
+        Assert.False(screens.Quests()[0].Ready);
+    }
+
+    private static (ClientScreens Screens, ReplicaSynchronizer Sync) ScreensWithLog(
+        QuestLog log,
+        ContentSnapshot? content = null,
+        (Guid? Item, int Amount)[]? inventory = null)
+    {
+        content ??= ClientContentFixture.StorySnapshot();
+        inventory ??= [];
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        var player = new ClientUiLocalPlayer { Key = Local };
+        var screens = new ClientScreens(
+            HostTestKit.Session(HostTestKit.OnlineOptions()),
+            runtime,
+            world,
+            player,
+            () => content);
+
+        var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];
+        byte[] components = SnapshotFactory.Set(
+            (SnapshotComponentId.Position, SnapshotFactory.Position(
+                4,
+                6,
+                (4 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
+                (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
+                CryBits.Core.Math.Direction.Down)),
+            (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+            (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
+                Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+            (SnapshotComponentId.PlayerProfile, profile),
+            (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
+            (SnapshotComponentId.QuestLog, QuestLogBody(log)));
+        SnapshotSyncResult applied = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            serverTick: 100,
+            spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Events.EntityKind.Player, components)],
+            map: ClientContentFixture.Map)));
+        Assert.True(applied.Applied);
+        return (screens, sync);
+    }
+
+    private static void ApplyQuestLogUpdate(ReplicaSynchronizer sync, uint sequence, QuestLog log)
+    {
+        var update = new EntityUpdateSnapshot(
+            new WireEntityId(7),
+            SnapshotComponentId.Mask(SnapshotComponentId.QuestLog),
+            SnapshotFactory.Set((SnapshotComponentId.QuestLog, QuestLogBody(log))));
+        SnapshotSyncResult result = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            sequence,
+            baselineSequence: sequence - 1,
+            serverTick: 100 + sequence,
+            updates: [update],
+            map: ClientContentFixture.Map)));
+        Assert.True(result.Applied);
+    }
+
+    private static byte[] QuestLogBody(QuestLog log)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        SnapshotComponentBodyCodec.WriteQuestLog(buffer, log);
+        return buffer.WrittenSpan.ToArray();
+    }
+}

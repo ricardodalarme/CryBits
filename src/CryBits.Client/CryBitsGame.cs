@@ -258,7 +258,13 @@ internal sealed partial class CryBitsGame : Game
             _screens.EquipmentOpen = !_screens.EquipmentOpen;
         }
 
+        if (Pressed(Keys.J))
+        {
+            _screens.QuestLogOpen = !_screens.QuestLogOpen;
+        }
+
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
+        bool modal = itemWindows || _screens.QuestLogOpen;
         if (itemWindows)
         {
             ReadItemKeys(keyboard, pad, Pressed, PadPressed);
@@ -266,30 +272,45 @@ internal sealed partial class CryBitsGame : Game
 
         if (Pressed(Keys.Escape) && !_interface.CancelGrid())
         {
-            CloseItemWindows();
+            if (_screens.QuestLogOpen)
+            {
+                _screens.QuestLogOpen = false;
+            }
+            else
+            {
+                CloseItemWindows();
+            }
         }
 
-        if (itemWindows && PadPressed(Buttons.B) && !_interface.CancelGrid())
+        if (modal && PadPressed(Buttons.B) && !_interface.CancelGrid())
         {
-            CloseItemWindows();
+            if (_screens.QuestLogOpen)
+            {
+                _screens.QuestLogOpen = false;
+            }
+            else
+            {
+                CloseItemWindows();
+            }
         }
 
-        if (itemWindows && PadPressed(Buttons.Start))
+        if (modal && PadPressed(Buttons.Start))
         {
+            _screens.QuestLogOpen = false;
             CloseItemWindows();
         }
 
-        if (!itemWindows && Pressed(Keys.Space) && Nearest(EntityKind.Npc, EntityKind.Player) is { } foe)
+        if (!modal && Pressed(Keys.Space) && Nearest(EntityKind.Npc, EntityKind.Player) is { } foe)
         {
             _screens.Send(() => _graph.Session.AttackAsync(foe.Key));
         }
 
-        if (Pressed(Keys.F) && Nearest(EntityKind.GroundItem) is { } loot)
+        if (!modal && Pressed(Keys.F) && Nearest(EntityKind.GroundItem) is { } loot)
         {
             _screens.Send(() => _graph.Session.PickUpAsync(loot.Key));
         }
 
-        if (!itemWindows && Pressed(Keys.E))
+        if (!modal && Pressed(Keys.E))
         {
             Talk();
         }
@@ -301,7 +322,7 @@ internal sealed partial class CryBitsGame : Game
             return;
         }
 
-        (Heading heading, bool run) = HeldHeading(keyboard, pad, itemWindows);
+        (Heading heading, bool run) = HeldHeading(keyboard, pad, modal);
         _moving = heading != Heading.None;
         _ = _graph.Session.SendMoveAsync(heading, run);
     }
