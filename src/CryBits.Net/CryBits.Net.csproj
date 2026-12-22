@@ -9,4 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LiteNetLib" />
+  </ItemGroup>
 </Project>

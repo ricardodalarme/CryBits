@@ -25,7 +25,8 @@
       "crybits.net": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[1.0.0, )",
+          "LiteNetLib": "[2.1.5, )"
         }
       },
       "crybits.presentation": {
@@ -59,6 +60,12 @@
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Simulation.Contracts": "[1.0.0, )"
         }
+      },
+      "LiteNetLib": {
+        "type": "CentralTransitive",
+        "requested": "[2.1.5, )",
+        "resolved": "2.1.5",
+        "contentHash": "inIiisoxrbxLgTPeKDzkfdEVuQuITo/cCdZYrNs0iUNTlg1AnnTi2orYqHL5Dqz0yo5qeOX5zvywh0RIUi675g=="
       },
       "ZstdSharp.Port": {
         "type": "CentralTransitive",
