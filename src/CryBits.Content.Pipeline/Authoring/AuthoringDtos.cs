@@ -550,9 +550,29 @@ internal sealed class AssetDto
 
     public List<FrameDto>? Frames { get; set; }
 
+    public SpriteSheetDto? Sheet { get; set; }
+
     public FontDto? Font { get; set; }
 
     public AudioDto? Audio { get; set; }
+}
+
+internal sealed class SpriteSheetDto
+{
+    public int? Directions { get; set; }
+
+    public List<SpriteSheetAnimationDto>? Animations { get; set; }
+}
+
+internal sealed class SpriteSheetAnimationDto
+{
+    public string? Name { get; set; }
+
+    public List<int>? Frames { get; set; }
+
+    public bool? Loop { get; set; }
+
+    public int? FrameTicks { get; set; }
 }
 
 internal sealed class FrameDto

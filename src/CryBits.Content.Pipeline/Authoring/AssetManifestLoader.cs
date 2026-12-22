@@ -139,6 +139,7 @@ internal static class AssetManifestLoader
         CompileDiagnosticBag diagnostics)
     {
         var frames = MapFrames(dto.Frames, source, diagnostics);
+        var sheet = MapSheet(dto.Sheet, frames.Length, source, diagnostics);
         var fontSizes = ImmutableArray<int>.Empty;
         var fontCodepoints = ImmutableArray<int>.Empty;
 
@@ -189,7 +190,8 @@ internal static class AssetManifestLoader
             frames,
             fontSizes,
             fontCodepoints,
-            audio);
+            audio,
+            sheet);
     }
 
     private static ImmutableArray<AnimationFrame> MapFrames(
@@ -271,6 +273,146 @@ internal static class AssetManifestLoader
         }
 
         return [.. frames];
+    }
+
+    private static SpriteSheetDefinition? MapSheet(
+        SpriteSheetDto? dto,
+        int frameCount,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            return null;
+        }
+
+        var sheetSource = CompileSources.Entry(source, "sheet");
+        int directionsValue = AuthoringValues.Int(diagnostics, dto.Directions, sheetSource, "directions");
+        if (directionsValue is not (1 or 4 or 8))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The sprite sheet direction count {directionsValue} is not 1, 4 or 8."),
+                sheetSource,
+                "Use 1, 4 or 8 directions for a sprite sheet.");
+            return null;
+        }
+
+        var directions = (SpriteSheetDirections)directionsValue;
+        if (dto.Animations is not { Count: > 0 } clips)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "A sprite sheet requires at least one named animation.",
+                sheetSource,
+                "Add a 'sheet.animations' array with names, frame indices and looping.");
+            return null;
+        }
+
+        var animations = ImmutableArray.CreateBuilder<SpriteSheetAnimation>(clips.Count);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var valid = true;
+        for (var i = 0; i < clips.Count; i++)
+        {
+            var clipSource = CompileSources.Entry(sheetSource, FormattableString.Invariant($"animations[{i}]"));
+            var clip = clips[i];
+            var name = AuthoringValues.Text(diagnostics, clip?.Name, clipSource, "name");
+            if (name.Length == 0)
+            {
+                valid = false;
+                continue;
+            }
+
+            if (!names.Add(name))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.DuplicateId,
+                    FormattableString.Invariant($"The animation name '{name}' is declared twice."),
+                    clipSource,
+                    "Give every animation on a sheet a unique name.");
+                valid = false;
+                continue;
+            }
+
+            if (clip?.Frames is not { Count: > 0 } indices)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The animation '{name}' requires at least one frame index."),
+                    clipSource,
+                    "Reference one or more frames declared in 'frames'.");
+                valid = false;
+                continue;
+            }
+
+            if (indices.Count % directionsValue != 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant(
+                        $"The animation '{name}' lists {indices.Count} frames, which does not divide evenly into {directionsValue} directions."),
+                    clipSource,
+                    "List the same number of frames for every direction.");
+                valid = false;
+                continue;
+            }
+
+            var clipValid = true;
+            for (var index = 0; index < indices.Count; index++)
+            {
+                var frameIndex = indices[index];
+                if (frameIndex < 0 || frameIndex >= frameCount)
+                {
+                    diagnostics.Error(
+                        CompileDiagnosticCodes.InvalidValue,
+                        FormattableString.Invariant(
+                            $"The animation '{name}' references frame {frameIndex}, but the sheet declares {frameCount} frame(s)."),
+                        clipSource,
+                        "Use a frame index from 0 through the sheet's frame count minus one.");
+                    clipValid = false;
+                }
+            }
+
+            if (clip?.FrameTicks is { } frameTicks && frameTicks <= 0)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The animation '{name}' frame duration {frameTicks} is not positive."),
+                    clipSource,
+                    "Set 'frameTicks' to a positive tick count or omit it to use the frame durations.");
+                clipValid = false;
+            }
+
+            bool loop = AuthoringValues.Bool(diagnostics, clip?.Loop, clipSource, "loop");
+            if (!clipValid)
+            {
+                valid = false;
+                continue;
+            }
+
+            animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, clip?.FrameTicks));
+        }
+
+        if (!valid || animations.Count == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var definition = new SpriteSheetDefinition(directions, animations.ToImmutable());
+            definition.ValidateFrames(frameCount);
+            return definition;
+        }
+        catch (ArgumentException exception)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                exception.Message,
+                sheetSource,
+                "Correct the sprite sheet animation metadata and recompile.");
+            return null;
+        }
     }
 
     private static ImmutableArray<int> MapFontSizes(

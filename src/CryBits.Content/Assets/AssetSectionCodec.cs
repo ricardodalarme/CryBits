@@ -48,6 +48,7 @@ public static class AssetSectionCodec
     private const int HeaderSize = 24;
     private const int AssetFlagsHasRect = 1;
     private const int AssetFlagsHasAudio = 2;
+    private const int AssetFlagsHasSheet = 4;
 
     /// <summary>Serializes an assets section.</summary>
     /// <param name="section">The section to serialize.</param>
@@ -128,7 +129,8 @@ public static class AssetSectionCodec
             var asset = assets[i];
             var descriptor = asset.Descriptor;
             var flags = (asset.Rect is not null ? AssetFlagsHasRect : 0)
-                | (asset.Audio is not null ? AssetFlagsHasAudio : 0);
+                | (asset.Audio is not null ? AssetFlagsHasAudio : 0)
+                | (descriptor.SpriteSheet is not null ? AssetFlagsHasSheet : 0);
 
             writer.WriteGuid(asset.Id.Value);
             writer.WriteUInt16((ushort)descriptor.Kind);
@@ -153,6 +155,24 @@ public static class AssetSectionCodec
                 writer.WriteInt32(frame.Width);
                 writer.WriteInt32(frame.Height);
                 writer.WriteInt32(frame.DurationTicks);
+            }
+
+            if (descriptor.SpriteSheet is { } sheet)
+            {
+                writer.WriteByte((byte)sheet.Directions);
+                writer.WriteByte(0);
+                writer.WriteUInt16(checked((ushort)sheet.Animations.Length));
+                foreach (var animation in sheet.Animations)
+                {
+                    writer.WriteString(animation.Name);
+                    writer.WriteBool(animation.Loop);
+                    writer.WriteInt32(animation.FrameTicks ?? 0);
+                    writer.WriteUInt16(checked((ushort)animation.FrameIndices.Length));
+                    foreach (var index in animation.FrameIndices)
+                    {
+                        writer.WriteInt32(index);
+                    }
+                }
             }
 
             if (asset.Audio is { } audio)
@@ -334,6 +354,43 @@ public static class AssetSectionCodec
                     FormattableString.Invariant($"The asset kind value {(ushort)kind} is not defined."));
             }
 
+            SpriteSheetDefinition? sheet = null;
+            if ((flags & AssetFlagsHasSheet) != 0)
+            {
+                var directions = (SpriteSheetDirections)reader.ReadByte();
+                _ = reader.ReadByte();
+                if (!Enum.IsDefined(directions))
+                {
+                    throw new InvalidDataException(
+                        FormattableString.Invariant($"The sprite sheet direction count '{directions}' is not defined."));
+                }
+
+                var animationCount = reader.ReadUInt16();
+                var animations = ImmutableArray.CreateBuilder<SpriteSheetAnimation>(animationCount);
+                for (var animation = 0; animation < animationCount; animation++)
+                {
+                    var name = reader.ReadString();
+                    var loop = reader.ReadBool();
+                    var frameTicksValue = reader.ReadInt32();
+                    int? frameTicks = frameTicksValue switch
+                    {
+                        0 => null,
+                        < 0 => throw new InvalidDataException("An animation frame duration is negative."),
+                        _ => frameTicksValue,
+                    };
+                    var sheetFrameCount = reader.ReadUInt16();
+                    var indices = new int[sheetFrameCount];
+                    for (var index = 0; index < sheetFrameCount; index++)
+                    {
+                        indices[index] = reader.ReadInt32();
+                    }
+
+                    animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, frameTicks));
+                }
+
+                sheet = new SpriteSheetDefinition(directions, animations.ToImmutable());
+            }
+
             AudioMetadata? audio = null;
             int? audioOffset = null;
             int? audioLength = null;
@@ -351,7 +408,7 @@ public static class AssetSectionCodec
                 audioLength = checked((int)reader.ReadUInt32());
             }
 
-            if ((flags & ~(AssetFlagsHasRect | AssetFlagsHasAudio)) != 0)
+            if ((flags & ~(AssetFlagsHasRect | AssetFlagsHasAudio | AssetFlagsHasSheet)) != 0)
             {
                 throw new InvalidDataException("An asset entry carries an unknown flag.");
             }
@@ -367,7 +424,8 @@ public static class AssetSectionCodec
                 atlasPage,
                 (flags & AssetFlagsHasRect) != 0 ? rect : null,
                 frames,
-                audio)
+                audio,
+                sheet)
             {
                 AudioBlobOffset = audioOffset,
                 AudioBlobLength = audioLength,
@@ -462,7 +520,8 @@ public static class AssetSectionCodec
                 record.PivotX,
                 record.PivotY,
                 record.AtlasPage,
-                ImmutableArray.Create(record.Frames));
+                ImmutableArray.Create(record.Frames),
+                record.SpriteSheet);
 
             ImmutableArray<byte> blob = [];
             if (record.Audio is not null)
@@ -553,7 +612,8 @@ public static class AssetSectionCodec
         int AtlasPage,
         TextureRect? Rect,
         AnimationFrame[] Frames,
-        AudioMetadata? Audio)
+        AudioMetadata? Audio,
+        SpriteSheetDefinition? SpriteSheet)
     {
         internal int? AudioBlobOffset { get; init; }
 

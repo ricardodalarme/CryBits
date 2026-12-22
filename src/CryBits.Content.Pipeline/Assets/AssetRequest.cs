@@ -22,6 +22,7 @@ namespace CryBits.Content.Pipeline.Assets;
 /// <param name="FontSizes">The pixel sizes of a font atlas.</param>
 /// <param name="FontCodepoints">The explicit codepoints a font must cover.</param>
 /// <param name="Audio">The authored audio metadata, if any.</param>
+/// <param name="Sheet">The named animation definition of a sprite sheet, if any.</param>
 internal sealed record AssetRequest(
     AssetId Id,
     AssetKind Kind,
@@ -32,7 +33,8 @@ internal sealed record AssetRequest(
     ImmutableArray<AnimationFrame> Frames,
     ImmutableArray<int> FontSizes,
     ImmutableArray<int> FontCodepoints,
-    AudioRequest? Audio);
+    AudioRequest? Audio,
+    SpriteSheetDefinition? Sheet = null);
 
 /// <summary>
 /// Authored audio metadata that a container may not expose without decoding.

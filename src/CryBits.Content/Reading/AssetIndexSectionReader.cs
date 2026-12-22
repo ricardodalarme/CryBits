@@ -31,6 +31,7 @@ internal static class AssetIndexSectionReader
     private const int KerningSize = 12;
     private const ushort FlagHasRect = 1;
     private const ushort FlagHasAudio = 2;
+    private const ushort FlagHasSheet = 4;
 
     /// <summary>Decodes the asset index of the assets section.</summary>
     /// <param name="payload">The uncompressed section payload.</param>
@@ -95,7 +96,7 @@ internal static class AssetIndexSectionReader
             }
 
             var flags = reader.ReadUInt16();
-            if ((flags & ~(FlagHasRect | FlagHasAudio)) != 0)
+            if ((flags & ~(FlagHasRect | FlagHasAudio | FlagHasSheet)) != 0)
             {
                 throw new SectionDecodeException("An asset entry carries an unknown flag.", reader.Offset);
             }
@@ -125,6 +126,50 @@ internal static class AssetIndexSectionReader
                         reader.ReadInt32()));
             }
 
+            SpriteSheetDefinition? sheet = null;
+            if ((flags & FlagHasSheet) != 0)
+            {
+                var directions = (SpriteSheetDirections)reader.ReadByte();
+                _ = reader.ReadByte();
+                if (!Enum.IsDefined(directions))
+                {
+                    throw new SectionDecodeException(
+                        FormattableString.Invariant($"The sprite sheet direction count '{directions}' is not defined."),
+                        reader.Offset);
+                }
+
+                var animationCount = reader.ReadUInt16();
+                reader.EnsureCount(animationCount, 10);
+                var animations = ImmutableArray.CreateBuilder<SpriteSheetAnimation>(animationCount);
+                for (var animation = 0; animation < animationCount; animation++)
+                {
+                    var name = reader.ReadString();
+                    var loop = reader.ReadBool();
+                    var frameTicksValue = reader.ReadInt32();
+                    if (frameTicksValue < 0)
+                    {
+                        throw new SectionDecodeException("An animation frame duration is negative.", reader.Offset);
+                    }
+
+                    var sheetFrameCount = reader.ReadUInt16();
+                    reader.EnsureCount(sheetFrameCount, 4);
+                    var indices = new int[sheetFrameCount];
+                    for (var index = 0; index < sheetFrameCount; index++)
+                    {
+                        indices[index] = reader.ReadInt32();
+                    }
+
+                    animations.Add(
+                        new SpriteSheetAnimation(
+                            name,
+                            [.. indices],
+                            loop,
+                            frameTicksValue == 0 ? null : frameTicksValue));
+                }
+
+                sheet = new SpriteSheetDefinition(directions, animations.ToImmutable());
+            }
+
             if ((flags & FlagHasAudio) != 0)
             {
                 _ = reader.ReadUInt32(); // sample rate
@@ -149,7 +194,8 @@ internal static class AssetIndexSectionReader
                     pivotX,
                     pivotY,
                     atlasPage,
-                    frames.MoveToImmutable()));
+                    frames.MoveToImmutable(),
+                    sheet));
         }
 
         reader.EnsureCount(pageCount, PageEntrySize);

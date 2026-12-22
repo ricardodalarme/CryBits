@@ -246,7 +246,8 @@ internal static class AssetPipeline
                 request.PivotX,
                 request.PivotY,
                 firstPage + placement.Page,
-                request.Frames);
+                request.Frames,
+                request.Sheet);
 
             AddAsset(
                 assets,
