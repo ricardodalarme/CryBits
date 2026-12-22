@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "id": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+      "name": "item.gold.name",
+      "description": "item.gold.description",
+      "icon": "242ee6e0-e9dc-566e-9fb0-f5742468277f",
+      "kind": "currency",
+      "stackable": true,
+      "maxStack": 9999,
+      "price": 1,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": []
+    }
+  ]
+}

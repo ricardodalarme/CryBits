@@ -9,6 +9,8 @@
     "item.mana_potion.description": "Recupera 30 de mana.",
     "item.short_sword.name": "Espada curta",
     "item.short_sword.description": "Leve e confiável.",
+    "item.gold.name": "Ouro",
+    "item.gold.description": "A moeda das lojas.",
     "item.iron_shield.name": "Escudo de ferro",
     "item.iron_shield.description": "Desvia presas e garras.",
     "item.woodsman_axe.name": "Machado de lenhador",

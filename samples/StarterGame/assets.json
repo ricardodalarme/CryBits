@@ -36,6 +36,11 @@
       "path": "icons/woodsman-axe.png"
     },
     {
+      "id": "242ee6e0-e9dc-566e-9fb0-f5742468277f",
+      "kind": "texture",
+      "path": "icons/gold.png"
+    },
+    {
       "id": "3d8f6a23-1224-5f12-85ca-c8c397283cb2",
       "kind": "texture",
       "path": "icons/spider-fang.png"
