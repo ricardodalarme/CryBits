@@ -41,9 +41,9 @@ public static class RecoveryCodes
         return $"{raw[..4]}-{raw[4..8]}-{raw[8..12]}-{raw[12..]}";
     }
 
-    /// <summary>Normalizes a typed recovery code for comparison.</summary>
+    /// <summary>Normalizes a typed recovery code for hashing and comparison.</summary>
     /// <param name="code">The code as typed, or <see langword="null"/>.</param>
-    /// <returns>The code without spaces or hyphens, upper-cased.</returns>
+    /// <returns>The code without separators, upper-cased.</returns>
     public static string Normalize(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
@@ -54,12 +54,10 @@ public static class RecoveryCodes
         var builder = new StringBuilder(CharacterCount);
         foreach (var character in code)
         {
-            if (character is '-' or ' ' or '\t')
+            if (char.IsAsciiLetterOrDigit(character))
             {
-                continue;
+                builder.Append(char.ToUpperInvariant(character));
             }
-
-            builder.Append(char.ToUpperInvariant(character));
         }
 
         return builder.ToString();

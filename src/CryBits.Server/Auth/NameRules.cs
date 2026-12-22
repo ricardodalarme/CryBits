@@ -171,6 +171,7 @@ public static class NameRules
                 '0' => 'O',
                 '1' => 'I',
                 '2' => 'Z',
+                '3' => 'E',
                 '4' => 'A',
                 '5' => 'S',
                 '6' => 'G',

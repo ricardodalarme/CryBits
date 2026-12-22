@@ -41,6 +41,8 @@ public sealed class NameRulesTests
     [Theory]
     [InlineData("adm1n")]
     [InlineData("5ystem")]
+    [InlineData("syst3m")]
+    [InlineData("5y573m")]
     [InlineData("M0derator")]
     [InlineData("Аlice")]
     [InlineData("Ａlice")]

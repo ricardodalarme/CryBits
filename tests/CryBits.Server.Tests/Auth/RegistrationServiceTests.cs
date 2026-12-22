@@ -30,7 +30,7 @@ public sealed class RegistrationServiceTests
         Assert.Equal(hasher.Scheme, account.RecoveryCodeScheme);
         Assert.True((await hasher.VerifyAsync(
             account.RecoveryCodeHash!,
-            result.RecoveryCode!,
+            RecoveryCodes.Normalize(result.RecoveryCode!),
             ct)).Succeeded);
         var auth = new AuthenticationService(
             new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
@@ -98,6 +98,8 @@ public sealed class RegistrationServiceTests
     [InlineData("bad name", AccountError.NameHasInvalidCharacters)]
     [InlineData("admin", AccountError.NameReserved)]
     [InlineData("adm1n", AccountError.NameLooksLikeAnother)]
+    [InlineData("syst3m", AccountError.NameLooksLikeAnother)]
+    [InlineData("5y573m", AccountError.NameLooksLikeAnother)]
     public async Task Bad_names_return_the_explicit_rule_error(string name, AccountError expected)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -239,6 +241,89 @@ public sealed class RegistrationServiceTests
     }
 
     [Fact]
+    public async Task Recovery_code_hash_verifies_normalized_typed_variants()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, accounts, hasher) = Create(RegistrationMode.Open);
+
+        var result = await service.RegisterAsync("hero", "password-1", cancellationToken: ct);
+
+        Assert.Equal(AccountError.None, result.Error);
+        var shown = result.RecoveryCode!;
+        var account = Assert.Single(accounts.Accounts.Values);
+        string[] typedVariants =
+        [
+            shown.ToLowerInvariant(),
+            shown.Replace('-', ' '),
+            shown.Replace("-", string.Empty, StringComparison.Ordinal),
+            "  " + string.Join("\t", shown.Split('-')) + "  ",
+            shown.Replace('-', '_'),
+            shown.Replace('-', '.'),
+        ];
+        foreach (var typed in typedVariants)
+        {
+            Assert.True(
+                (await hasher.VerifyAsync(
+                    account.RecoveryCodeHash!,
+                    RecoveryCodes.Normalize(typed),
+                    ct)).Succeeded,
+                $"typed variant '{typed}' did not verify");
+        }
+
+        // The stored hash is the canonical form, not the displayed hyphenated code.
+        Assert.False((await hasher.VerifyAsync(account.RecoveryCodeHash!, shown, ct)).Succeeded);
+    }
+
+    [Fact]
+    public void Undefined_registration_mode_is_rejected()
+    {
+        var store = new FakePersistenceStoreFactory(
+            new FakeAccountRepository(),
+            new FakeCharacterRepository(),
+            new FakePartyRepository());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new RegistrationService(store, new Argon2IdPasswordHasher(Fast), (RegistrationMode)99));
+    }
+
+    [Fact]
+    public async Task A_globally_refused_attempt_does_not_spend_the_address_budget()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new ManualTime(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var (service, _, _) = Create(RegistrationMode.Open, timeProvider: clock);
+
+        for (var index = 0; index < RegistrationService.AttemptsPerMinute; index++)
+        {
+            var result = await service.RegisterAsync(
+                $"hero{index}",
+                "password-1",
+                address: $"10.0.{index / 250}.{index % 250 + 1}",
+                cancellationToken: ct);
+            Assert.Equal(AccountError.None, result.Error);
+        }
+
+        // Global budget is exhausted; this address attempt must not consume its own budget.
+        clock.Now = clock.Now.AddSeconds(30);
+        Assert.Equal(
+            AccountError.TooManyAttempts,
+            (await service.RegisterAsync(
+                "blocked", "password-1", address: "10.9.9.9", cancellationToken: ct)).Error);
+
+        // The global window has reset, while the address window from the refused attempt would still be live.
+        clock.Now = clock.Now.AddSeconds(31);
+        for (var index = 0; index < RegistrationService.AttemptsPerAddressPerMinute; index++)
+        {
+            var result = await service.RegisterAsync(
+                $"next{index}",
+                "password-1",
+                address: "10.9.9.9",
+                cancellationToken: ct);
+            Assert.Equal(AccountError.None, result.Error);
+        }
+    }
+
+    [Fact]
     public void Server_options_resolve_modes_and_redact_invite_codes()
     {
         var invite = new ServerOptions
@@ -260,6 +345,7 @@ public sealed class RegistrationServiceTests
     private static (RegistrationService Service, FakeAccountRepository Accounts, Argon2IdPasswordHasher Hasher) Create(
         RegistrationMode mode,
         string? inviteCode = null,
+        TimeProvider? timeProvider = null,
         RecordingLogger? logger = null)
     {
         var accounts = new FakeAccountRepository();
@@ -269,8 +355,16 @@ public sealed class RegistrationServiceTests
             hasher,
             mode,
             inviteCode is null ? null : [inviteCode],
-            logger: logger);
+            timeProvider,
+            logger);
         return (service, accounts, hasher);
+    }
+
+    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class CountingPasswordHasher : IPasswordHasher

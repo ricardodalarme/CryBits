@@ -107,6 +107,7 @@ public sealed class RegistrationService : IRegistrationService
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <exception cref="ArgumentException">Invite-only mode has no invite codes.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is not a defined registration mode.</exception>
     public RegistrationService(
         IPersistenceStoreFactory storeFactory,
         IPasswordHasher passwordHasher,
@@ -117,7 +118,9 @@ public sealed class RegistrationService : IRegistrationService
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
-        _mode = mode;
+        _mode = Enum.IsDefined(mode)
+            ? mode
+            : throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown registration mode.");
         _inviteCodes = [.. (inviteCodes ?? [])
             .Where(static code => !string.IsNullOrWhiteSpace(code))
             .Select(static code => code.Trim())
@@ -146,9 +149,9 @@ public sealed class RegistrationService : IRegistrationService
             return RegistrationResult.Failed(AccountError.RegistrationClosed);
         }
 
-        // Count before validation, hashing, invite comparison or a database lookup. The address is checked
-        // first, so one address cannot use up what the whole server accepts.
-        if ((address is not null && !_addressLimiter.TryTake(address)) || !_limiter.TryTake(string.Empty))
+        // Count before validation, hashing, invite comparison or a database lookup. The server-wide budget
+        // is checked first, so a refused request does not consume the address's budget.
+        if (!_limiter.TryTake(string.Empty) || (address is not null && !_addressLimiter.TryTake(address)))
         {
             return RegistrationResult.Failed(AccountError.TooManyAttempts);
         }
@@ -174,6 +177,7 @@ public sealed class RegistrationService : IRegistrationService
         }
 
         var recoveryCode = RecoveryCodes.Generate();
+        var canonicalRecoveryCode = RecoveryCodes.Normalize(recoveryCode);
         var now = _time.GetUtcNow();
         var account = new AccountRecord(
             Guid.CreateVersion7(),
@@ -186,7 +190,7 @@ public sealed class RegistrationService : IRegistrationService
             Version: 0,
             now,
             now,
-            await _passwordHasher.HashAsync(recoveryCode, cancellationToken).ConfigureAwait(false),
+            await _passwordHasher.HashAsync(canonicalRecoveryCode, cancellationToken).ConfigureAwait(false),
             _passwordHasher.Scheme);
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);

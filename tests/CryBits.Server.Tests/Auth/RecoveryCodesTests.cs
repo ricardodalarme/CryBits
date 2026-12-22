@@ -29,6 +29,8 @@ public sealed class RecoveryCodesTests
     [Theory]
     [InlineData("abcd-efgh-jkmn-pqrs", "ABCDEFGHJKMNPQRS")]
     [InlineData("ABCD EFGH JKMN PQRS", "ABCDEFGHJKMNPQRS")]
+    [InlineData("  abcd\tEFGH_jkmn.pqrs  ", "ABCDEFGHJKMNPQRS")]
+    [InlineData("abcd/efgh:jkmn-pqrs", "ABCDEFGHJKMNPQRS")]
     [InlineData("", "")]
     [InlineData(null, "")]
     public void Normalization_ignores_case_separators_and_blanks(string? typed, string expected) =>
