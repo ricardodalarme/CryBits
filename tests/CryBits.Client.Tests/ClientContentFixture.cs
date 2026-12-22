@@ -81,7 +81,7 @@ internal static class ClientContentFixture
                         Stackable = true,
                         MaxStack = 20,
                         Price = 15,
-                        PotionEffects = [new PotionEffect(VitalKind.Hp, 40, 0)],
+                        Effects = [new HealEffect(40)],
                     },
                     new ItemDefinition
                     {
