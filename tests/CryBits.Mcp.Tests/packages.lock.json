@@ -335,7 +335,6 @@
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
-          "CryBits.Presentation": "[1.0.0, )",
           "CryBits.Protocol": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )"
         }
@@ -348,8 +347,8 @@
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Input": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
-          "CryBits.Presentation": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )"
+          "CryBits.Protocol": "[1.0.0, )",
+          "CryBits.Rendering": "[1.0.0, )"
         }
       },
       "crybits.content": {
@@ -390,7 +389,7 @@
           "CryBits.Content.Pipeline": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Presentation": "[1.0.0, )",
+          "CryBits.Rendering": "[1.0.0, )",
           "Microsoft.Extensions.Hosting": "[11.0.1, )",
           "ModelContextProtocol": "[2.5.0, )"
         }
@@ -400,13 +399,6 @@
         "dependencies": {
           "CryBits.Core": "[1.0.0, )",
           "LiteNetLib": "[2.1.5, )"
-        }
-      },
-      "crybits.presentation": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
         }
       },
       "crybits.protocol": {
@@ -423,8 +415,7 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Presentation": "[1.0.0, )"
+          "CryBits.Core": "[1.0.0, )"
         }
       },
       "HarfBuzzSharp": {
