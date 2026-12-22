@@ -15,7 +15,7 @@ namespace CryBits.Client.Host;
 /// What the screens show and do. It reads the session and the replica and provides every name the
 /// screen files can bind to; it has no drawing in it, so it can be tested without a window.
 /// </summary>
-public sealed class ClientScreens
+public sealed partial class ClientScreens
 {
     private readonly LiveClientSession _session;
     private readonly ReplicaWorld _world;
@@ -407,27 +407,6 @@ public sealed class ClientScreens
         b.Lists["shop.stock"] = ShopRows;
     }
 
-    private IReadOnlyList<ListEntry> InventoryRows()
-    {
-        var rows = new List<ListEntry>();
-        if (Player?.Inventory is not { } inventory)
-        {
-            return rows;
-        }
-
-        for (var index = 0; index < inventory.Slots.Length && rows.Count < 12; index++)
-        {
-            InventorySlotView slot = inventory[index];
-            if (!slot.IsEmpty)
-            {
-                var at = index;
-                rows.Add(new ListEntry($"{ItemName(slot.Item)} x{slot.Amount}", () => UseSlot(at, slot)));
-            }
-        }
-
-        return rows;
-    }
-
     private void UseSlot(int index, InventorySlotView slot)
     {
         if (Shop is { } shop)
@@ -443,31 +422,4 @@ public sealed class ClientScreens
             Send(() => _session.UseItemAsync(index));
         }
     }
-
-    private IReadOnlyList<ListEntry> EquipmentRows()
-    {
-        var rows = new List<ListEntry>();
-        if (Player?.Equipment is not { } equipment)
-        {
-            return rows;
-        }
-
-        for (var index = 0; index < equipment.Slots.Length; index++)
-        {
-            InventorySlotView slot = equipment[index];
-            var place = (EquipmentSlot)index;
-            rows.Add(new ListEntry(
-                $"{place}: {(slot.IsEmpty ? "-" : ItemName(slot.Item))}",
-                () => Send(() => _session.UnequipAsync(place))));
-        }
-
-        return rows;
-    }
-
-    private IReadOnlyList<ListEntry> ShopRows() =>
-        Shop is { } id && Content.Definitions.Shops.TryGet(id, out var shop)
-            ? [.. shop.Items.Select(stock => new ListEntry(
-                $"{ItemName(stock.Item)}  -  {stock.BuyPrice} gold",
-                () => Send(() => _session.BuyAsync(id, stock.Item, 1))))]
-            : [];
 }

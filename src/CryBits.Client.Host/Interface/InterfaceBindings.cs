@@ -1,9 +1,18 @@
+using CryBits.Core.Ids;
+
 namespace CryBits.Client.Host.Interface;
 
 /// <summary>One row of a list the interface fills.</summary>
 /// <param name="Text">What the row shows.</param>
 /// <param name="Activate">What clicking the row does.</param>
-public sealed record ListEntry(string Text, Action Activate);
+/// <param name="Slot">When set, the row is shown as a square of an item grid.</param>
+public sealed record ListEntry(string Text, Action Activate, ItemSlot? Slot = null);
+
+/// <summary>One square of an item grid.</summary>
+/// <param name="Icon">The item picture, or <see langword="null"/> for an empty square.</param>
+/// <param name="Badge">A short text in the corner, such as a stack count or a price.</param>
+/// <param name="Tooltip">What hovering shows, or empty.</param>
+public sealed record ItemSlot(AssetId? Icon, string Badge = "", string Tooltip = "");
 
 /// <summary>
 /// The names a screen file may use. An instance picks one with its <c>ValueName</c>, <c>ActionName</c>,
