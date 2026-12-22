@@ -1,8 +1,10 @@
+using StatBlock = CryBits.Content.Definitions.StatBlock;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Protocol.Snapshots;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Replication;
@@ -189,6 +191,12 @@ public sealed class SnapshotProjection
 
         _writer.Reset();
 
+        // The stats a player sees include what is equipped, so new equipment is a new progression.
+        if (changed.Has(SnapshotComponentId.Equipment))
+        {
+            changed.Set(SnapshotComponentId.Progression);
+        }
+
         foreach (int id in changed)
         {
             if (id is < SnapshotComponentId.Position or > SnapshotComponentId.Highest)
@@ -324,7 +332,7 @@ public sealed class SnapshotProjection
             case SnapshotComponentId.Progression:
                 if (Has<Progression>(zone, handle))
                 {
-                    _writer.WriteProgression(zone.World.Read<Progression>(handle));
+                    _writer.WriteProgression(EffectiveProgression(zone, handle));
                 }
 
                 break;
@@ -372,6 +380,39 @@ public sealed class SnapshotProjection
             default:
                 break;
         }
+    }
+
+    /// <summary>
+    /// The progression a player sees: each attribute is the class base plus spent points plus equipment,
+    /// which is what combat and the vital pools use.
+    /// </summary>
+    private static Progression EffectiveProgression(ZoneState zone, EntityHandle handle)
+    {
+        Progression progression = zone.World.Read<Progression>(handle);
+        if (!Has<PlayerProfile>(zone, handle))
+        {
+            return progression;
+        }
+
+        EquipmentState equipment = Has<EquipmentState>(zone, handle)
+            ? zone.World.Read<EquipmentState>(handle)
+            : default;
+
+        return DerivedVitals.TryResolveAttributes(
+            zone.Content,
+            zone.World.Read<PlayerProfile>(handle),
+            progression,
+            equipment,
+            out StatBlock attributes)
+            ? progression with
+            {
+                Strength = attributes.Strength,
+                Endurance = attributes.Endurance,
+                Intelligence = attributes.Intelligence,
+                Agility = attributes.Agility,
+                Will = attributes.Will,
+            }
+            : progression;
     }
 
     /// <summary>Synthesizes the renderable avatar of an NPC or a ground item from content.</summary>
