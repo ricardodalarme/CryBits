@@ -894,7 +894,7 @@ public sealed class OnlineHandshakeTests
     }
 
     [Fact]
-    public async Task Duplicate_login_of_the_same_character_is_rejected_while_the_first_stays_active()
+    public async Task A_second_session_cannot_load_or_delete_a_character_in_use_while_the_first_stays_active()
     {
         await using var harness = new OnlineServerHarness();
         OnlineServerHarness.OnlineClient first = await harness.ConnectClientAsync(
@@ -905,7 +905,33 @@ public sealed class OnlineHandshakeTests
 
         OnlineServerHarness.OnlineClient second = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
-        await harness.CompleteHandshakeOnAsync(second, TestContext.Current.CancellationToken);
+        await harness.SendHandshakeAsync(
+            second.Channel,
+            MessageIds.ClientHello,
+            new ClientHello(
+                new ProtocolVersion(1, 0),
+                ProtocolSchema.Hash,
+                "crybits-test-client",
+                harness.Content.Revision.Value,
+                (ulong)ProtocolCapabilities.Snapshots),
+            TestContext.Current.CancellationToken);
+        await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
+        await harness.SendHandshakeAsync(
+            second.Channel,
+            MessageIds.Authenticate,
+            new Authenticate(harness.Username, harness.Password, Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
+        await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
+
+        var deleted = await harness.Characters.DeleteAsync(
+            harness.Account.Id, harness.Character.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(CharacterErrors.InUse, deleted.Error.Code);
+
+        await harness.SendHandshakeAsync(
+            second.Channel,
+            MessageIds.SelectCharacter,
+            new SelectCharacter(harness.Character.Id),
+            TestContext.Current.CancellationToken);
 
         var refusal = await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(

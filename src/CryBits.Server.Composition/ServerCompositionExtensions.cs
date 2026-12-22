@@ -116,6 +116,8 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<IOptions<ServerOptions>>().Value.OpenRegistration,
             provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<IPartyService, PartyService>();
+        services.TryAddSingleton(provider =>
+            new CharacterClaims(provider.GetRequiredService<TickCharacterPersistence>().HasPendingSave));
         services.TryAddSingleton<ICharacterService, CharacterService>();
         services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();
         services.TryAddSingleton<ISessionDrainSteps, SessionDrainer>();

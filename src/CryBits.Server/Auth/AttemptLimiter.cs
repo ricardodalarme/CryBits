@@ -12,7 +12,7 @@ public sealed class AttemptLimiter
     private readonly TimeSpan _window;
 
     /// <summary>Creates a limiter.</summary>
-    /// <param name="limit">How many attempts one key may record in a window.</param>
+    /// <param name="limit">How many attempts one key may take in a window.</param>
     /// <param name="window">The window length.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     public AttemptLimiter(int limit, TimeSpan window, TimeProvider? timeProvider = null)
@@ -22,24 +22,19 @@ public sealed class AttemptLimiter
         _time = timeProvider ?? TimeProvider.System;
     }
 
-    /// <summary>Whether the key has spent its attempts.</summary>
+    /// <summary>Takes one attempt. Checking and counting are one step, so parallel callers cannot overshoot.</summary>
     /// <param name="key">The key.</param>
-    /// <returns><see langword="true"/> while the key is locked out.</returns>
-    public bool IsExhausted(string key)
-    {
-        lock (_gate)
-        {
-            return Current(key).Count >= _limit;
-        }
-    }
-
-    /// <summary>Records one attempt.</summary>
-    /// <param name="key">The key.</param>
-    public void Record(string key)
+    /// <returns><see langword="false"/> when the key has none left.</returns>
+    public bool TryTake(string key)
     {
         lock (_gate)
         {
             var (start, count) = Current(key);
+            if (count >= _limit)
+            {
+                return false;
+            }
+
             if (_windows.Count >= MaxKeys && !_windows.ContainsKey(key))
             {
                 // A flood of distinct keys must not grow memory without bound.
@@ -47,6 +42,21 @@ public sealed class AttemptLimiter
             }
 
             _windows[key] = (start, count + 1);
+            return true;
+        }
+    }
+
+    /// <summary>Gives back one attempt that should not count, such as a successful login.</summary>
+    /// <param name="key">The key.</param>
+    public void Refund(string key)
+    {
+        lock (_gate)
+        {
+            var (start, count) = Current(key);
+            if (count > 0)
+            {
+                _windows[key] = (start, count - 1);
+            }
         }
     }
 

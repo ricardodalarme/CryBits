@@ -125,6 +125,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// </remarks>
     private readonly Lock _stateGate = new();
 
+    /// <summary>Held while due saves move to the worker, so none is ever in neither place.</summary>
+    private readonly Lock _handoverGate = new();
+
     private readonly Dictionary<EntityKey, CharacterRecord> _bindings = [];
     private readonly Dictionary<Guid, EntityKey> _keysByCharacter = [];
 
@@ -328,6 +331,25 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _playedSince.Remove(key);
             _bindings.Remove(key);
             return true;
+        }
+    }
+
+    /// <summary>Whether a character is still in the world or has a save that is not stored yet.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    /// <returns><see langword="true"/> while loading it could read an older copy.</returns>
+    public bool HasPendingSave(Guid characterId)
+    {
+        lock (_handoverGate)
+        {
+            lock (_stateGate)
+            {
+                if (_keysByCharacter.ContainsKey(characterId))
+                {
+                    return true;
+                }
+            }
+
+            return _queue.Contains(characterId) || _worker.HasPending(characterId);
         }
     }
 
@@ -618,25 +640,29 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         BeginTick(tick);
 
-        var collected = _queue.CollectDue(tick, _due);
         var enqueued = 0;
         var rejected = 0;
 
-        for (var index = 0; index < collected; index++)
+        lock (_handoverGate)
         {
-            var request = _due[index];
+            var collected = _queue.CollectDue(tick, _due);
 
-            if (_worker.TryEnqueue(request.Record, request.Priority <= CharacterSavePriority.Disconnect))
+            for (var index = 0; index < collected; index++)
             {
-                enqueued++;
-                _metrics?.Enqueued();
-                continue;
-            }
+                var request = _due[index];
 
-            // Backpressure, not loss: keep the snapshot and try again on the next tick.
-            _queue.TryRequeue(request.Record, request.Priority);
-            rejected++;
-            _metrics?.Rejected();
+                if (_worker.TryEnqueue(request.Record, request.Priority <= CharacterSavePriority.Disconnect))
+                {
+                    enqueued++;
+                    _metrics?.Enqueued();
+                    continue;
+                }
+
+                // Backpressure, not loss: keep the snapshot and try again on the next tick.
+                _queue.TryRequeue(request.Record, request.Priority);
+                rejected++;
+                _metrics?.Rejected();
+            }
         }
 
         var depth = _queue.Count;

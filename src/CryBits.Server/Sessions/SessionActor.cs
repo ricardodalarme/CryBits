@@ -1369,6 +1369,9 @@ public sealed class SessionActor : IAsyncDisposable
             }
         }
 
+        // The drain has queued the last save by now, so the next claim will wait for it.
+        _handshake?.ReleaseClaim();
+
         if (Interlocked.Exchange(ref _disconnected, 1) == 0)
         {
             Disconnected?.Invoke(this, reason);

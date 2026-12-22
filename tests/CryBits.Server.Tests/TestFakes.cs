@@ -321,6 +321,8 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
 
+    public bool HasPending(Guid characterId) => false;
+
     public bool TryEnqueueTrade(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,

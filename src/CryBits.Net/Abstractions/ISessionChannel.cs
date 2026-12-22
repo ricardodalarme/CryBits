@@ -70,6 +70,12 @@ public interface ISessionChannel : IAsyncDisposable
     /// </remarks>
     bool SupportsUnreliableSnapshots => Capabilities.SupportsUnreliableSnapshots;
 
+    /// <summary>
+    /// The peer's network address without its port, or <see langword="null"/> when the transport has none.
+    /// Used to limit attempts from one source.
+    /// </summary>
+    string? RemoteAddress => null;
+
     /// <summary>A snapshot of this session's traffic counters and round-trip estimates.</summary>
     ConnectionMetrics Metrics { get; }
 

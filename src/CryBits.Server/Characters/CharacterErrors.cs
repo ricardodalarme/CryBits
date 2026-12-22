@@ -87,4 +87,10 @@ public static class CharacterErrors
 
     /// <summary>Creates a full-account failure.</summary>
     public static Error TooManyError() => new(TooMany, "The account has no free character slot.");
+
+    /// <summary>Another session holds the character, or its last save is not stored yet.</summary>
+    public const string InUse = "character.in_use";
+
+    /// <summary>Creates an in-use failure.</summary>
+    public static Error InUseError() => new(InUse, "The character is already playing.");
 }

@@ -104,6 +104,8 @@ internal sealed class RepositoryWriteWorker : ICharacterPersistenceWorker
         return true;
     }
 
+    public bool HasPending(Guid characterId) => false;
+
     /// <inheritdoc />
     public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
 
@@ -231,7 +233,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         var hasher = new Argon2IdPasswordHasher(
             new Argon2Parameters(MemorySizeKb: 8, Iterations: 1, Parallelism: 1));
-        var account = TestData.Account(username: Username, passwordHash: hasher.Hash(Password));
+        var account = TestData.Account(username: Username, passwordHash: hasher.HashAsync(Password).GetAwaiter().GetResult());
         Accounts.Accounts[account.Id] = account;
         Account = account;
 
@@ -240,7 +242,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         PartyService = new PartyService(StoreFactory);
         Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher);
-        Characters = characters ?? new CharacterService(StoreFactory, PartyService);
+        Claims = new CharacterClaims(id => Persistence!.HasPendingSave(id), TimeSpan.FromSeconds(1));
+        Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);
         Persistence = new TickCharacterPersistence(
@@ -353,6 +356,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     public CharacterRecord Character { get; }
 
     public PartyService PartyService { get; }
+
+    public CharacterClaims Claims { get; }
 
     public IAuthenticationService Authentication { get; }
 
@@ -843,7 +848,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             World,
             World,
             Readiness,
-            NullLogger<SessionHandshakePipeline>.Instance);
+            NullLogger<SessionHandshakePipeline>.Instance,
+            claims: Claims);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

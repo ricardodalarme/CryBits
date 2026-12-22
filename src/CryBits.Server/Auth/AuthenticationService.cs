@@ -63,11 +63,13 @@ public interface IAuthenticationService
     /// <summary>Authenticates a username and password.</summary>
     /// <param name="username">The username as typed by the player.</param>
     /// <param name="password">The password as typed by the player.</param>
+    /// <param name="address">Where the attempt comes from, or <see langword="null"/> when unknown.</param>
     /// <param name="cancellationToken">Cancels the database call and hashing.</param>
     /// <returns>The authenticated account, or a stable failure.</returns>
     Task<Result<AuthenticatedAccount>> AuthenticateAsync(
         string username,
         string password,
+        string? address = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -84,10 +86,14 @@ public sealed class AuthenticationService : IAuthenticationService
     /// <summary>How many wrong passwords one name may take per minute.</summary>
     public const int MaxFailuresPerMinute = 10;
 
+    /// <summary>How many wrong passwords one address may send per minute, over all names.</summary>
+    public const int MaxFailuresPerAddressPerMinute = 30;
+
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly IPasswordHasher _passwordHasher;
     private readonly TimeProvider _timeProvider;
     private readonly AttemptLimiter _failures;
+    private readonly AttemptLimiter _addressFailures;
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
@@ -103,12 +109,15 @@ public sealed class AuthenticationService : IAuthenticationService
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _failures = new AttemptLimiter(MaxFailuresPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
+        _addressFailures = new AttemptLimiter(
+            MaxFailuresPerAddressPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
     }
 
     /// <inheritdoc />
     public async Task<Result<AuthenticatedAccount>> AuthenticateAsync(
         string username,
         string password,
+        string? address = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
@@ -119,8 +128,11 @@ public sealed class AuthenticationService : IAuthenticationService
 
         var normalized = NameRules.Normalize(username);
 
-        // A locked name gets the same answer as a wrong password, whether or not it exists.
-        if (password.Length > NameRules.MaxPasswordLength || _failures.IsExhausted(normalized))
+        // A locked name gets the same answer as a wrong password, whether or not it exists. Every attempt
+        // is counted before it is checked and given back when it did not fail.
+        if (password.Length > NameRules.MaxPasswordLength
+            || (address is not null && !_addressFailures.TryTake(address))
+            || !_failures.TryTake(normalized))
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
         }
@@ -136,21 +148,24 @@ public sealed class AuthenticationService : IAuthenticationService
             {
                 // Perform the same work as a real verification so account existence is not observable
                 // from response timing.
-                _passwordHasher.VerifyDummy(password);
-                _failures.Record(normalized);
+                await _passwordHasher.VerifyDummyAsync(password, cancellationToken).ConfigureAwait(false);
                 return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
             }
 
+            Refund(normalized, address);
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.PersistenceFailedError(found.Error));
         }
 
         var account = found.Value;
-        var verdict = _passwordHasher.Verify(account.PasswordHash, password);
+        var verdict = await _passwordHasher
+            .VerifyAsync(account.PasswordHash, password, cancellationToken)
+            .ConfigureAwait(false);
         if (!verdict.Succeeded)
         {
-            _failures.Record(normalized);
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
         }
+
+        Refund(normalized, address);
 
         // Status is only surfaced after the password is proven. A disabled account therefore cannot be
         // distinguished from a wrong password by a caller that does not know the credentials.
@@ -166,7 +181,7 @@ public sealed class AuthenticationService : IAuthenticationService
 
         var upgraded = account with
         {
-            PasswordHash = _passwordHasher.Hash(password),
+            PasswordHash = await _passwordHasher.HashAsync(password, cancellationToken).ConfigureAwait(false),
             PasswordScheme = _passwordHasher.Scheme,
             UpdatedAt = _timeProvider.GetUtcNow(),
         };
@@ -177,6 +192,15 @@ public sealed class AuthenticationService : IAuthenticationService
 
         return Result<AuthenticatedAccount>.Ok(
             new AuthenticatedAccount(stored.IsSuccess ? stored.Value : account, stored.IsSuccess));
+    }
+
+    private void Refund(string name, string? address)
+    {
+        _failures.Refund(name);
+        if (address is not null)
+        {
+            _addressFailures.Refund(address);
+        }
     }
 }
 

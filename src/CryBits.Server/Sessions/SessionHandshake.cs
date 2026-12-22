@@ -32,6 +32,11 @@ namespace CryBits.Server.Sessions;
 /// </remarks>
 public interface ISessionHandshake
 {
+    /// <summary>Frees the selected character for another session. Called once the session is closed.</summary>
+    void ReleaseClaim()
+    {
+    }
+
     /// <summary>Returns whether the handshake completed and the session may accept gameplay traffic.</summary>
     bool IsActive { get; }
 
@@ -145,6 +150,9 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly ServerOptions _options;
     private readonly IAuthenticationService _authentication;
     private readonly IRegistrationService? _registration;
+    private readonly CharacterClaims? _claims;
+    private readonly string? _remoteAddress;
+    private IDisposable? _claim;
     private readonly ICharacterService _characters;
     private readonly IWorldRuntime _world;
     private readonly IWorldEntryGate _entryGate;
@@ -171,6 +179,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <param name="content">The live content readiness source.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
+    /// <param name="claims">The registry that keeps a character to one session, or <see langword="null"/>.</param>
+    /// <param name="remoteAddress">The peer's address for attempt limits, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
         SessionId sessionId,
@@ -183,7 +193,9 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         IWorldEntryGate entryGate,
         IContentReadiness content,
         ILogger<SessionHandshakePipeline>? logger = null,
-        IRegistrationService? registration = null)
+        IRegistrationService? registration = null,
+        CharacterClaims? claims = null,
+        string? remoteAddress = null)
     {
         if (sessionId.IsEmpty)
         {
@@ -201,6 +213,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
         _registration = registration;
+        _claims = claims;
+        _remoteAddress = remoteAddress;
 
         _initialDeadline = NextDeadline(_clock.NowMilliseconds, ServerHandshakeState.AwaitingClientHello);
         _handshakeContent = _content.Snapshot;
@@ -276,6 +290,9 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 "The message is not a client handshake message the server accepts."),
         };
     }
+
+    /// <inheritdoc />
+    public void ReleaseClaim() => Interlocked.Exchange(ref _claim, null)?.Dispose();
 
     /// <inheritdoc />
     public SessionHandshakeOutcome AcknowledgeContent(long now)
@@ -366,7 +383,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         var authenticated = await _authentication
-            .AuthenticateAsync(authenticate.Username, authenticate.Password, cancellationToken)
+            .AuthenticateAsync(authenticate.Username, authenticate.Password, _remoteAddress, cancellationToken)
             .ConfigureAwait(false);
         if (authenticated.IsFailure)
         {
@@ -428,11 +445,23 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.Internal, "The handshake machine did not accept the character selection.");
         }
 
+        var claim = _claims is null
+            ? null
+            : await _claims.TryClaimAsync(selection.CharacterId, cancellationToken).ConfigureAwait(false);
+        if (_claims is not null && claim is null)
+        {
+            _handshake.Close();
+            return Reject(ProtocolErrorCode.InvalidState, CharacterErrors.InUseError().Message);
+        }
+
+        Interlocked.Exchange(ref _claim, claim)?.Dispose();
+
         var loaded = await _characters
             .SelectAsync(_accountId, selection.CharacterId, _accessLevel, cancellationToken)
             .ConfigureAwait(false);
         if (loaded.IsFailure)
         {
+            ReleaseClaim();
             _handshake.Close();
             return new SessionHandshakeOutcome.Reject(MapCharacterError(loaded.Error));
         }
@@ -455,7 +484,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         var error = _registration is null ? AccountError.RegistrationClosed
             : ++_registrations > MaxRegistrationsPerSession ? AccountError.TooManyAttempts
             : await _registration
-                .RegisterAsync(register.Username, register.Password, cancellationToken)
+                .RegisterAsync(register.Username, register.Password, _remoteAddress, cancellationToken)
                 .ConfigureAwait(false);
 
         return new SessionHandshakeOutcome.Send(
@@ -509,9 +538,12 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             .ConfigureAwait(false);
         var error = deleted.IsSuccess
             ? AccountError.None
-            : deleted.Error.Code is CharacterErrors.NotFound or CharacterErrors.NotOwned
-                ? AccountError.CharacterNotFound
-                : AccountError.Internal;
+            : deleted.Error.Code switch
+            {
+                CharacterErrors.NotFound or CharacterErrors.NotOwned => AccountError.CharacterNotFound,
+                CharacterErrors.InUse => AccountError.CharacterInUse,
+                _ => AccountError.Internal,
+            };
         return await SendCharacterListAsync(error, cancellationToken).ConfigureAwait(false);
     }
 

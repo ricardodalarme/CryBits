@@ -80,6 +80,9 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
             disconnectPriority ? CharacterSnapshotPriority.Disconnect : CharacterSnapshotPriority.Dirty);
 
     /// <inheritdoc />
+    public bool HasPending(Guid characterId) => _worker.HasPending(characterId);
+
+    /// <inheritdoc />
     public bool TryEnqueueTrade(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,
