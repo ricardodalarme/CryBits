@@ -230,6 +230,25 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// </remarks>
     public void BindCharacter(EntityKey key, CharacterRecord record)
     {
+        _ = EnsureCharacterBound(key, record);
+    }
+
+    /// <summary>Binds a character unless the same entity key is already bound to the same durable version.</summary>
+    /// <param name="key">The stable entity key the spawn produced.</param>
+    /// <param name="record">The loaded record.</param>
+    /// <returns>
+    /// <see langword="true"/> when a binding was created or replaced; <see langword="false"/> when the same
+    /// entity key was already bound to the same durable record version and nothing changed.
+    /// </returns>
+    /// <exception cref="ArgumentException"><paramref name="key"/> is empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// The spawn step binds the character once and replication registration calls this again when the
+    /// first observer is created. The second call must not reset the played-time origin or discard the
+    /// projection the tick already produced, so an already-bound identical version is a no-op.
+    /// </remarks>
+    public bool EnsureCharacterBound(EntityKey key, CharacterRecord record)
+    {
         if (key.IsEmpty)
         {
             throw new ArgumentException("A character binding must name a real entity key.", nameof(key));
@@ -239,6 +258,14 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         lock (_stateGate)
         {
+            if (_bindings.TryGetValue(key, out var existing)
+                && existing.Id == record.Id
+                && existing.Version == record.Version)
+            {
+                _keysByCharacter[record.Id] = key;
+                return false;
+            }
+
             if (_keysByCharacter.TryGetValue(record.Id, out var previousKey) && previousKey != key)
             {
                 _bindings.Remove(previousKey);
@@ -252,6 +279,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _bindings[key] = record;
             _keysByCharacter[record.Id] = key;
             _playedSince[key] = _tick.Value;
+            return true;
         }
     }
 

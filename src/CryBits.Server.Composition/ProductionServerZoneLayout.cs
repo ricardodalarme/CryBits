@@ -106,6 +106,11 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// The character snapshot cadence, or <see cref="CharacterSnapshotOptions.Default"/>.
     /// </param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
+    /// <param name="partyRegistry">
+    /// The shared world-scoped party registry, or <see langword="null"/> to create one over
+    /// <paramref name="partyStore"/>. The composition root supplies the shared instance so the presence sink,
+    /// spawn producer, and every zone party system use one registry.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="snapshotSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
@@ -120,7 +125,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         int journalCapacity = ReplicationJournal.DefaultCapacity,
         int groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks,
         CharacterSnapshotOptions? snapshotOptions = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        PartyRegistry? partyRegistry = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(snapshotSink);
@@ -157,7 +163,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         }
 
         var logger = loggerFactory?.CreateLogger<ProductionServerZoneLayout>();
-        var parties = new PartyRegistry(PartyRules.Default, partyStore);
+        var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
@@ -278,6 +284,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="partyStore">The party durability port, or <see langword="null"/> for none.</param>
     /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
+    /// <param name="partyRegistry">The shared world-scoped party registry, or <see langword="null"/> for a fresh one.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -291,7 +298,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ICharacterSnapshotSink snapshotSink,
         IPartyStore? partyStore = null,
         ITradeJournal? tradeJournal = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        PartyRegistry? partyRegistry = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -323,7 +331,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             options.ZoneWorldSeed,
             partyStore,
             tradeJournal,
-            loggerFactory: loggerFactory);
+            loggerFactory: loggerFactory,
+            partyRegistry: partyRegistry);
     }
 
     /// <summary>Registers the seventeen published component ids in one world.</summary>

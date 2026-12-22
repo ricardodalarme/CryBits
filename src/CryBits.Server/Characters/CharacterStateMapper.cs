@@ -30,11 +30,13 @@ public static class CharacterStateMapper
     /// <param name="record">The record loaded for the session.</param>
     /// <param name="key">The stable entity key assigned to the spawn.</param>
     /// <param name="accessLevel">The account access level.</param>
+    /// <param name="party">The authoritative durable party, or <see langword="null"/> when the character has none.</param>
     /// <returns>The spawn request, or a stable failure when required state is missing.</returns>
     public static Result<CharacterSpawnRequest> ToSpawn(
         CharacterRecord? record,
         EntityKey key,
-        byte accessLevel)
+        byte accessLevel,
+        PartyRecord? party = null)
     {
         if (record is null)
         {
@@ -61,7 +63,7 @@ public static class CharacterStateMapper
         }
 
         return Result<CharacterSpawnRequest>.Ok(
-            new CharacterSpawnRequest(record, key, accessLevel, components));
+            new CharacterSpawnRequest(record, key, accessLevel, components, party));
     }
 
     /// <summary>Projects a spawn request onto its runtime snapshot.</summary>

@@ -77,6 +77,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly IPersistenceTickStep _persistence;
     private readonly IReplicationTickStep _replication;
     private readonly IEventFanOutStep _fanOut;
+    private readonly ICharacterSpawnTickStep? _spawnStep;
     private readonly TickRate _rate;
     private readonly ILogger<ServerTickPipeline> _logger;
 
@@ -99,6 +100,11 @@ public sealed class ServerTickPipeline : ITickStep
     /// runs after the zone committed its tick and after its replication pass refreshed the observer alias
     /// tables, and before the global domain and the persistence pump.
     /// </param>
+    /// <param name="spawnStep">
+    /// The tick-start character spawn seam, or <see langword="null"/> when no session can request a spawn.
+    /// It drains pending spawn requests after the persistence boundary advanced to the tick and before
+    /// ingress or any zone system runs.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rate"/> is not initialized.</exception>
     public ServerTickPipeline(
@@ -111,7 +117,8 @@ public sealed class ServerTickPipeline : ITickStep
         TickRate rate,
         ILogger<ServerTickPipeline>? logger = null,
         IReplicationTickStep? replication = null,
-        IEventFanOutStep? fanOut = null)
+        IEventFanOutStep? fanOut = null,
+        ICharacterSpawnTickStep? spawnStep = null)
     {
         _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
@@ -121,6 +128,7 @@ public sealed class ServerTickPipeline : ITickStep
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _replication = replication ?? NoReplicationTickStep.Instance;
         _fanOut = fanOut ?? NoEventFanOutStep.Instance;
+        _spawnStep = spawnStep;
 
         if (rate.Hertz < TickRate.MinHertz)
         {
@@ -140,6 +148,10 @@ public sealed class ServerTickPipeline : ITickStep
         // The persistence boundary debounces in authoritative ticks, so it must know the tick before the
         // persistence phase can extract a snapshot for it.
         _persistence.BeginTick(tick);
+
+        // Character spawns are materialized on the tick thread before any zone system can observe the
+        // world, and released characters are removed at the same boundary.
+        _spawnStep?.ExecuteSpawnRequests(tick);
 
         var ingress = _ingress.Drain(tick);
 

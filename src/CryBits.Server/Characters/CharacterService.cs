@@ -185,7 +185,10 @@ public sealed class CharacterService : ICharacterService
             record = record.WithParty(party.Value);
         }
 
-        return CharacterStateMapper.ToSpawn(record, EntityKey.New(), accessLevel);
+        // A character's durable identity is also its stable world entity key: a reconnect and every party
+        // member use the same key, so the world-scoped party aggregate and the character binding agree
+        // across sessions instead of minting a fresh key per login.
+        return CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel, party.Value);
     }
 
     /// <inheritdoc />

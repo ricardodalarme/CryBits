@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
+using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Errors;
@@ -89,6 +90,7 @@ public sealed class ServerTickHost :
     IKeyframeRequestSink,
     IProtocolErrorSink,
     ICommandRejectionSink,
+    ICharacterSpawnTickStep,
     IAsyncDisposable
 {
     private readonly ISessionManager _sessions;
@@ -102,6 +104,8 @@ public sealed class ServerTickHost :
     private readonly int _aliasCapacity;
     private readonly int _eventBatchCapacity;
     private readonly ISessionPresenceSink? _presence;
+    private readonly CharacterSpawnQueue _spawnRequests;
+    private readonly ICharacterSpawner _spawner;
     private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly ILogger<ServerTickHost> _logger;
     private readonly ILoggerFactory _loggerFactory;
@@ -115,6 +119,9 @@ public sealed class ServerTickHost :
     private readonly List<SessionId> _releaseScratch = [];
     private readonly List<SessionActor> _sessionScratch = [];
     private readonly List<EntityHandle> _visibleScratch = [];
+    private readonly Dictionary<SessionId, SpawnedCharacter> _spawned = [];
+    private readonly List<CharacterSpawnTicket> _spawnTickets = [];
+    private readonly List<SessionId> _spawnScratch = [];
     private SessionActor[] _tickSessions = [];
     private int _tickSessionCount;
 
@@ -163,6 +170,13 @@ public sealed class ServerTickHost :
     /// composition root binds it to the party registry so a disconnected member cannot stay online in the
     /// world-scoped party aggregate.
     /// </param>
+    /// <param name="spawnRequests">
+    /// The bounded spawn-request queue the session actors enqueue to, or <see langword="null"/> for an
+    /// unshared queue that no session can reach.
+    /// </param>
+    /// <param name="spawner">
+    /// The spawn producer the tick thread runs, or <see langword="null"/> for a party-less producer.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -186,7 +200,9 @@ public sealed class ServerTickHost :
         TickMetrics? tickMetrics = null,
         int? aliasCapacity = null,
         int? eventBatchCapacity = null,
-        ISessionPresenceSink? presence = null)
+        ISessionPresenceSink? presence = null,
+        CharacterSpawnQueue? spawnRequests = null,
+        ICharacterSpawner? spawner = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -203,6 +219,8 @@ public sealed class ServerTickHost :
         _aliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity;
         _eventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity;
         _presence = presence;
+        _spawnRequests = spawnRequests ?? new CharacterSpawnQueue();
+        _spawner = spawner ?? new CharacterSpawner();
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_aliasCapacity, nameof(aliasCapacity));
@@ -234,7 +252,8 @@ public sealed class ServerTickHost :
             rate,
             loggerFactory.CreateLogger<ServerTickPipeline>(),
             this,
-            this);
+            this,
+            spawnStep: this);
 
         _driver = new ServerTickDriver(
             this,
@@ -404,7 +423,30 @@ public sealed class ServerTickHost :
 
         // A request for a session that never registered an observer still has to be dropped.
         _keyframeRequests.Clear();
+        ReleaseAllSpawns();
+
         return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Runs on the tick thread before ingress and any zone system. Closed or draining sessions are removed
+    /// from every zone first, then pending spawn requests are materialized; every result is delivered as an
+    /// immutable message to the session inbox.
+    /// </remarks>
+    public void ExecuteSpawnRequests(Tick tick)
+    {
+        PruneReleasedSpawns(tick);
+
+        _spawnTickets.Clear();
+        var count = _spawnRequests.Drain(_spawnTickets);
+
+        for (var index = 0; index < count; index++)
+        {
+            SpawnOne(_spawnTickets[index], tick);
+        }
+
+        _spawnTickets.Clear();
     }
 
     /// <summary>Flushes the character persistence boundary.</summary>
@@ -1246,7 +1288,7 @@ public sealed class ServerTickHost :
         var observer = _interest.RegisterObserver(actor.Id, zone.Id, handle, position, _aliasCapacity);
 
         // The durable identity is bound before the first projection so a save can never invent one.
-        _persistence.BindCharacter(character.Key, character.Record);
+        _ = _persistence.EnsureCharacterBound(character.Key, character.Record);
 
         _observers[actor.Id] = new ServerObserverReplication(
             actor.Id,
@@ -1271,6 +1313,181 @@ public sealed class ServerTickHost :
         {
             _ = builder.Release(session);
         }
+    }
+
+    private void SpawnOne(CharacterSpawnTicket ticket, Tick tick)
+    {
+        if (!_sessions.TryGet(ticket.SessionId, out var actor)
+            || actor.HasDisconnected
+            || actor.State is SessionState.Draining or SessionState.Closed
+            || actor.State != SessionState.EnteringZone)
+        {
+            return;
+        }
+
+        if (_world.FindZone(ticket.Zone) is not { } zone)
+        {
+            DeliverSpawnFailure(ticket, CharacterErrors.ContentNotReady, "The requested zone is not simulated.");
+            return;
+        }
+
+        ContentSnapshot? live = _content.Snapshot;
+        if (live is null || live.Revision != ticket.Content.Revision)
+        {
+            DeliverSpawnFailure(
+                ticket,
+                CharacterErrors.ContentNotReady,
+                "Live content changed after the handshake pinned its revision.");
+            return;
+        }
+
+        if (TryFindLiveEntityKey(ticket.Spawn.Key, out _))
+        {
+            DeliverSpawnFailure(
+                ticket,
+                CharacterErrors.AlreadyOnline,
+                "The character is already live in a simulated zone.");
+            return;
+        }
+
+        Result<EntityHandle> spawned = _spawner.Spawn(zone, ticket.Content, ticket.Spawn, tick);
+        if (spawned.IsFailure)
+        {
+            DeliverSpawnFailure(ticket, spawned.Error.Code, spawned.Error.Message);
+            return;
+        }
+
+        EntityHandle handle = spawned.Value;
+        _ = _persistence.EnsureCharacterBound(ticket.Spawn.Key, ticket.Spawn.Record);
+        _spawned[ticket.SessionId] = new SpawnedCharacter(ticket.Zone, ticket.Spawn.Key, handle);
+
+        if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(ticket.Zone, handle, ticket.Spawn.Key)))
+        {
+            DespawnSpawned(ticket.SessionId, ticket.Zone, ticket.Spawn.Key, handle, tick);
+            _logger.LogWarning(
+                "Session {SessionId} closed before its character spawn result could be delivered; the spawn was rolled back.",
+                ticket.SessionId);
+        }
+    }
+
+    private void DeliverSpawnFailure(CharacterSpawnTicket ticket, string code, string detail)
+    {
+        if (!_sessions.TryGet(ticket.SessionId, out var actor)
+            || actor.State is SessionState.Draining or SessionState.Closed
+            || actor.HasDisconnected)
+        {
+            return;
+        }
+
+        if (!actor.TryEnqueue(new SessionMessage.CharacterSpawnFailed(ticket.Zone, code, detail)))
+        {
+            _logger.LogWarning(
+                "Session {SessionId} could not receive its character spawn failure {ErrorCode}.",
+                ticket.SessionId,
+                code);
+        }
+    }
+
+    private bool TryFindLiveEntityKey(EntityKey key, out EntityHandle handle)
+    {
+        foreach (var plan in _zones.Zones)
+        {
+            var world = plan.Zone.World;
+            foreach (var candidate in world.Entities.Alive())
+            {
+                if (world.Entities.Key(candidate).Equals(key))
+                {
+                    handle = candidate;
+                    return true;
+                }
+            }
+        }
+
+        handle = EntityHandle.None;
+        return false;
+    }
+
+    private void PruneReleasedSpawns(Tick tick)
+    {
+        if (_spawned.Count == 0)
+        {
+            return;
+        }
+
+        _spawnScratch.Clear();
+        foreach (var pair in _spawned)
+        {
+            if (!_sessions.TryGet(pair.Key, out var actor)
+                || actor.HasDisconnected
+                || actor.State is SessionState.Draining or SessionState.Closed
+                || actor.AbortReason != SessionCloseReason.None)
+            {
+                _spawnScratch.Add(pair.Key);
+            }
+        }
+
+        for (var index = 0; index < _spawnScratch.Count; index++)
+        {
+            var session = _spawnScratch[index];
+            if (_spawned.TryGetValue(session, out var entry))
+            {
+                DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, tick);
+            }
+        }
+
+        _spawnScratch.Clear();
+    }
+
+    private void ReleaseAllSpawns()
+    {
+        if (_spawned.Count == 0)
+        {
+            return;
+        }
+
+        _spawnScratch.Clear();
+        foreach (var session in _spawned.Keys)
+        {
+            _spawnScratch.Add(session);
+        }
+
+        for (var index = 0; index < _spawnScratch.Count; index++)
+        {
+            var session = _spawnScratch[index];
+            if (_spawned.TryGetValue(session, out var entry))
+            {
+                DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, LastTick);
+            }
+        }
+
+        _spawnScratch.Clear();
+    }
+
+    private void DespawnSpawned(
+        SessionId session,
+        ZoneId zoneId,
+        EntityKey key,
+        EntityHandle handle,
+        Tick tick)
+    {
+        _spawned.Remove(session);
+
+        if (_world.FindZone(zoneId) is { } zone && zone.World.Entities.IsAlive(handle))
+        {
+            try
+            {
+                zone.Spatial.Remove(handle);
+            }
+            catch (InvalidOperationException)
+            {
+                // The index already dropped the handle; the entity is still destroyed below.
+            }
+
+            _ = zone.World.Destroy(handle);
+        }
+
+        _persistence.UnbindCharacter(key);
+        _presence?.SessionReleased(key, tick);
     }
 
     /// <summary>Retires every tick-side fact of a session.</summary>
@@ -1437,4 +1654,6 @@ public sealed class ServerTickHost :
             return y is null ? 1 : x.Id.Value.CompareTo(y.Id.Value);
         }
     }
+    private readonly record struct SpawnedCharacter(ZoneId Zone, EntityKey Key, EntityHandle Handle);
+
 }
