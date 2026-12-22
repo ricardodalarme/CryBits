@@ -135,7 +135,7 @@ public static class CharacterSnapshotProjector
         try
         {
             state = new CharacterState(
-                baseline.State.SchemaVersion,
+                CharacterState.CurrentSchemaVersion,
                 snapshot.Zone,
                 placement.Map,
                 placement.Tile,
