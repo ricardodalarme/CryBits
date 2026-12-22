@@ -471,6 +471,7 @@ public sealed class ClientCommandEncoderTests
             new TradeConfirmCommand(Actor, 18, Target),
             new TradeCancelCommand(Actor, 19, Target),
             new AllocateStatCommand(Actor, 20, CryBits.Content.Definitions.AttributeKind.Agility),
+            new DialogueChooseCommand(Actor, 21, 2, DialogueChooseCommand.Leave),
         ];
     }
 
@@ -498,6 +499,7 @@ public sealed class ClientCommandEncoderTests
             TradeConfirm confirm => new TradeConfirmCommand(Actor, confirm.Sequence, FromWire(confirm.Target)),
             TradeCancel cancel => new TradeCancelCommand(Actor, cancel.Sequence, FromWire(cancel.Target)),
             AllocateStat allocate => new AllocateStatCommand(Actor, allocate.Sequence, (CryBits.Content.Definitions.AttributeKind)(byte)allocate.Attribute),
+            DialogueChoose choose => new DialogueChooseCommand(Actor, choose.Sequence, choose.Node, choose.Choice),
             _ => throw new InvalidOperationException("Unexpected payload " + decoded.Payload.GetType().Name),
         };
     }

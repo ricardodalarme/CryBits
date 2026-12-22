@@ -290,6 +290,46 @@ public sealed class GameplayEventEmissionTests
     }
 
     [Fact]
+    public async Task DialogueEventsAreFramedForTheirPlayer()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        var speaker = new ContentId<NpcDefinition>(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
+        var dialogue = new ContentId<DialogueDefinition>(Guid.Parse("a1000000-0000-4000-8000-000000000002"));
+        var shownTick = new Tick(14);
+        var closedTick = new Tick(15);
+
+        Assert.True(await emitter.EmitAsync(
+            new DialogueShownEvent(harness.LocalPlayer, speaker, dialogue, 2, 5, shownTick)));
+        Assert.True(await emitter.EmitAsync(
+            new DialogueClosedEvent(harness.LocalPlayer, closedTick)));
+
+        Assert.Equal(2, frames.Sent.Count);
+        Assert.Equal(MessageIds.DialogueShown, frames.Sent[0].MessageId);
+        Assert.Equal(MessageChannel.Control, frames.Sent[0].Channel);
+        Assert.True(MessageRegistry.TryRead(MessageIds.DialogueShown, frames.Sent[0].Payload, out object? shownPayload));
+        var shown = Assert.IsType<DialogueShown>(shownPayload);
+        Assert.Equal(harness.AliasOf(harness.LocalPlayer).Value, shown.Entity);
+        Assert.Equal(speaker.Value, shown.Speaker);
+        Assert.Equal(dialogue.Value, shown.Dialogue);
+        Assert.Equal(2, shown.Node);
+        Assert.Equal(5, shown.Choices);
+        Assert.Equal(14ul, shown.Tick);
+
+        Assert.Equal(MessageIds.DialogueClosed, frames.Sent[1].MessageId);
+        Assert.Equal(MessageChannel.Control, frames.Sent[1].Channel);
+        Assert.True(MessageRegistry.TryRead(MessageIds.DialogueClosed, frames.Sent[1].Payload, out object? closedPayload));
+        var closed = Assert.IsType<DialogueClosed>(closedPayload);
+        Assert.Equal(harness.AliasOf(harness.LocalPlayer).Value, closed.Entity);
+        Assert.Equal(15ul, closed.Tick);
+
+        Assert.Equal(2, emitter.EmittedEventCount);
+        Assert.Equal(0, emitter.SkippedEventCount);
+    }
+
+    [Fact]
     public async Task AnEventAboutAnInvisibleEntityIsSkipped()
     {
         var harness = new ReplicationHarness();

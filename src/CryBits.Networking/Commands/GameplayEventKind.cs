@@ -63,4 +63,10 @@ public enum GameplayEventKind : byte
 
     /// <summary>A shop closed (<c>ShopClosedEvent</c>).</summary>
     ShopClosed = 17,
+
+    /// <summary>A dialogue node was shown (<c>DialogueShownEvent</c>).</summary>
+    DialogueShown = 18,
+
+    /// <summary>A dialogue closed (<c>DialogueClosedEvent</c>).</summary>
+    DialogueClosed = 19,
 }

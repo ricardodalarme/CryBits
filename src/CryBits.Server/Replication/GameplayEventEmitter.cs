@@ -374,6 +374,43 @@ public sealed class GameplayEventEmitter
         return EmitAsync(GameplayEventKind.ShopClosed, payload, cancellationToken);
     }
 
+    /// <summary>Emits one dialogue node shown to a player.</summary>
+    /// <param name="fact">The fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in DialogueShownEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new DialogueShown(
+            entity.Value,
+            fact.Speaker.Value,
+            fact.Dialogue.Value,
+            fact.Node,
+            fact.Choices,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.DialogueShown, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one dialogue closed fact.</summary>
+    /// <param name="fact">The fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in DialogueClosedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new DialogueClosed(entity.Value, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.DialogueClosed, payload, cancellationToken);
+    }
+
     /// <summary>Emits one shop purchase.</summary>
     /// <param name="fact">The purchase fact.</param>
     /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>

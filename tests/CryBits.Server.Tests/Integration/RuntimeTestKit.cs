@@ -1,5 +1,6 @@
 using System.Buffers;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -81,6 +82,63 @@ internal sealed class MoveCommandProbeSystem : ISystem
         Direction.Left => (-1, 0),
         _ => (0, 0),
     };
+}
+
+/// <summary>A probe system that emits a dialogue fact for each player on every enabled tick.</summary>
+/// <remarks>
+/// The fan-out has to route a dialogue fact only to the player it names. This probe produces facts in
+/// the real phase buffer so the routing rule is exercised through the whole tick pipeline.
+/// </remarks>
+[System(Phase = SystemPhase.Simulation, Reads = [typeof(PlayerProfile)])]
+internal sealed class DialogueFactProbeSystem : ISystem
+{
+    /// <summary>Initializes the probe.</summary>
+    /// <param name="speaker">The speaker identity on the fact.</param>
+    /// <param name="dialogue">The conversation identity on the fact.</param>
+    /// <param name="node">The node index on the fact.</param>
+    /// <param name="choices">The offered-choices bitmask on the fact.</param>
+    public DialogueFactProbeSystem(
+        ContentId<NpcDefinition> speaker,
+        ContentId<DialogueDefinition> dialogue,
+        int node,
+        int choices)
+    {
+        Speaker = speaker;
+        Dialogue = dialogue;
+        Node = node;
+        Choices = choices;
+    }
+
+    /// <summary>Gets the speaker identity on the fact.</summary>
+    public ContentId<NpcDefinition> Speaker { get; }
+
+    /// <summary>Gets the conversation identity on the fact.</summary>
+    public ContentId<DialogueDefinition> Dialogue { get; }
+
+    /// <summary>Gets the node index on the fact.</summary>
+    public int Node { get; }
+
+    /// <summary>Gets the offered-choices bitmask on the fact.</summary>
+    public int Choices { get; }
+
+    /// <summary>Gets or sets a value indicating whether the probe emits facts.</summary>
+    public bool Enabled { get; set; }
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var events = context.Events;
+        if (!Enabled || events is null)
+        {
+            return;
+        }
+
+        foreach (var handle in context.World.Query<PlayerProfile>())
+        {
+            events.Emit(new DialogueShownEvent(handle, Speaker, Dialogue, Node, Choices, context.Tick.Tick));
+            events.Emit(new DialogueClosedEvent(handle, context.Tick.Tick));
+        }
+    }
 }
 
 /// <summary>A probe system that throws on its first tick and succeeds afterwards.</summary>

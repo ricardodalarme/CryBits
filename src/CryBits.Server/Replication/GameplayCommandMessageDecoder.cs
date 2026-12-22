@@ -224,6 +224,10 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 destination.Add(new BindHotbarCommand(actor, decoded.Sequence, bind.HotbarSlot, bind.InventorySlot));
                 return true;
 
+            case GameplayCommandKind.DialogueChoose when decoded.Payload is DialogueChoose choose:
+                destination.Add(new DialogueChooseCommand(actor, decoded.Sequence, choose.Node, choose.Choice));
+                return true;
+
             case GameplayCommandKind.Chat when decoded.Payload is Chat chat:
                 destination.Add(new ChatCommand(
                     actor,

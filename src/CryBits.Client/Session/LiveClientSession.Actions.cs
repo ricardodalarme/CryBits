@@ -58,6 +58,16 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, (actor, sequence, handle) => new InteractCommand(actor, sequence, handle), "interaction", cancellationToken);
 
+    /// <summary>Answers the open conversation node, or leaves it with <see cref="DialogueChooseCommand.Leave"/>.</summary>
+    public Task<ClientCommandResult> ChooseDialogueAsync(
+        int node,
+        int choice,
+        CancellationToken cancellationToken = default) =>
+        SendAsync(
+            (actor, sequence) => new DialogueChooseCommand(actor, sequence, node, choice),
+            "dialogue choice",
+            cancellationToken);
+
     /// <summary>Moves, merges, swaps, or splits inventory stacks.</summary>
     public Task<ClientCommandResult> MoveItemAsync(int from, int to, int amount, CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new MoveItemCommand(actor, sequence, from, to, amount), "item move", cancellationToken);

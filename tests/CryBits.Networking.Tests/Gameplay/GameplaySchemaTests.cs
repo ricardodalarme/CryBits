@@ -18,8 +18,8 @@ public sealed class GameplaySchemaTests
     public void CommandIds_Are11To29ThenTheLaterAdditions()
     {
         Assert.Equal(11, GameplayCommandIds.First);
-        Assert.Equal(51, GameplayCommandIds.Last);
-        Assert.Equal(23, Enum.GetValues<GameplayCommandKind>().Length);
+        Assert.Equal(54, GameplayCommandIds.Last);
+        Assert.Equal(24, Enum.GetValues<GameplayCommandKind>().Length);
 
         int expected = GameplayCommandIds.First;
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
@@ -27,19 +27,25 @@ public sealed class GameplaySchemaTests
             Assert.Equal(expected, GameplayCommandIds.MessageId(kind));
             Assert.True(GameplayCommandIds.TryGetKind((ushort)expected, out GameplayCommandKind actual));
             Assert.Equal(kind, actual);
-            // 30..45 and 48..49 belong to events.
-            expected = expected == 29 ? 46 : expected == 47 ? 50 : expected + 1;
+            // 30..45, 48..49, and 52..53 belong to events.
+            expected = expected switch
+            {
+                29 => 46,
+                47 => 50,
+                51 => 54,
+                _ => expected + 1,
+            };
         }
 
         Assert.Equal(GameplayCommandIds.Last + 1, expected);
     }
 
     [Fact]
-    public void EventIds_AreContiguousFrom30To45ThenTheShopWindow()
+    public void EventIds_AreContiguousFrom30To45ThenTheShopWindowAndDialogues()
     {
         Assert.Equal(30, GameplayEventIds.First);
-        Assert.Equal(49, GameplayEventIds.Last);
-        Assert.Equal(18, Enum.GetValues<GameplayEventKind>().Length);
+        Assert.Equal(53, GameplayEventIds.Last);
+        Assert.Equal(20, Enum.GetValues<GameplayEventKind>().Length);
 
         int expected = GameplayEventIds.First;
         foreach (GameplayEventKind kind in Enum.GetValues<GameplayEventKind>())
@@ -47,8 +53,13 @@ public sealed class GameplaySchemaTests
             Assert.Equal(expected, GameplayEventIds.MessageId(kind));
             Assert.True(GameplayEventIds.TryGetKind((ushort)expected, out GameplayEventKind actual));
             Assert.Equal(kind, actual);
-            // 46 and 47 are commands.
-            expected = expected == 45 ? 48 : expected + 1;
+            // 46, 47, 50 and 51 are commands.
+            expected = expected switch
+            {
+                45 => 48,
+                49 => 52,
+                _ => expected + 1,
+            };
         }
 
         Assert.Equal(GameplayEventIds.Last + 1, expected);
@@ -87,7 +98,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(43, ids.Count);
+        Assert.Equal(46, ids.Count);
     }
 
     [Fact]

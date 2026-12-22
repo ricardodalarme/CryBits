@@ -46,6 +46,7 @@ internal static class GameplayTestData
             (GameplayCommandKind.Interact, MessageIds.Interact, new Interact(Actor, 21, Actor + 1)),
             (GameplayCommandKind.MoveItem, MessageIds.MoveItem, new MoveItem(Actor, 22, 0, 1, 2)),
             (GameplayCommandKind.BindHotbar, MessageIds.BindHotbar, new BindHotbar(Actor, 23, 0, -1)),
+            (GameplayCommandKind.DialogueChoose, MessageIds.DialogueChoose, new DialogueChoose(Actor, 24, 1, -1)),
         ];
     }
 
@@ -70,6 +71,10 @@ internal static class GameplayTestData
             (GameplayEventKind.ShopSale, MessageIds.ShopSale, new ShopSale(1, Item, 3, 40, 100)),
             (GameplayEventKind.PartyChanged, MessageIds.PartyChanged, new PartyChanged(1, PartyChangeKind.Joined, 100)),
             (GameplayEventKind.TradeCommitted, MessageIds.TradeCommitted, new TradeCommitted(1, 2, 100)),
+            (GameplayEventKind.ShopOpened, MessageIds.ShopOpened, new ShopOpened(1, Shop, 100)),
+            (GameplayEventKind.ShopClosed, MessageIds.ShopClosed, new ShopClosed(1, 100)),
+            (GameplayEventKind.DialogueShown, MessageIds.DialogueShown, new DialogueShown(1, Shop, Item, 2, 5, 100)),
+            (GameplayEventKind.DialogueClosed, MessageIds.DialogueClosed, new DialogueClosed(1, 100)),
         ];
     }
 

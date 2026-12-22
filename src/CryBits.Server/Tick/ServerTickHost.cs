@@ -684,6 +684,25 @@ public sealed class ServerTickHost :
             }
         }
 
+        // A conversation concerns only the player it is held with.
+        var dialogueShown = batch.Read<DialogueShownEvent>();
+        for (var index = 0; index < dialogueShown.Length; index++)
+        {
+            if (dialogueShown[index].Entity == entry.LocalPlayer)
+            {
+                EmitFact(entry, dialogueShown[index]);
+            }
+        }
+
+        var dialogueClosed = batch.Read<DialogueClosedEvent>();
+        for (var index = 0; index < dialogueClosed.Length; index++)
+        {
+            if (dialogueClosed[index].Entity == entry.LocalPlayer)
+            {
+                EmitFact(entry, dialogueClosed[index]);
+            }
+        }
+
         var purchased = batch.Read<ShopPurchaseEvent>();
         for (var index = 0; index < purchased.Length; index++)
         {
@@ -754,6 +773,14 @@ public sealed class ServerTickHost :
 
     /// <summary>Frames one shop-closed fact for its player.</summary>
     private void EmitFact(ServerObserverReplication entry, in ShopClosedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one dialogue-shown fact for its player.</summary>
+    private void EmitFact(ServerObserverReplication entry, in DialogueShownEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one dialogue-closed fact for its player.</summary>
+    private void EmitFact(ServerObserverReplication entry, in DialogueClosedEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Frames one shop-purchase fact for one observer.</summary>

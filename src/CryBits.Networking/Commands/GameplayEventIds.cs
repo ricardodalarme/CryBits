@@ -6,9 +6,9 @@ namespace CryBits.Networking.Commands;
 /// Stable wire ids and ranges of the generated gameplay event and keyframe messages.
 /// </summary>
 /// <remarks>
-/// Ranges are append-only: <c>9..10</c> snapshot keyframes, <c>30..45</c> and
-/// <c>48..49</c> gameplay events. The ids come from the generated <see cref="MessageIds"/>
-/// table so renumbering a schema declaration is a compile error here.
+/// Ranges are append-only: <c>9..10</c> snapshot keyframes, <c>30..45</c>,
+/// <c>48..49</c>, and <c>52..53</c> gameplay events. The ids come from the generated
+/// <see cref="MessageIds"/> table so renumbering a schema declaration is a compile error here.
 /// </remarks>
 public static class GameplayEventIds
 {
@@ -16,7 +16,7 @@ public static class GameplayEventIds
     public const ushort First = MessageIds.ChatMessage;
 
     /// <summary>Wire id of the last gameplay event.</summary>
-    public const ushort Last = MessageIds.ShopClosed;
+    public const ushort Last = MessageIds.DialogueClosed;
 
     /// <summary>Wire id of the keyframe request the client sends.</summary>
     public const ushort KeyframeRequest = MessageIds.KeyframeRequest;
@@ -48,6 +48,8 @@ public static class GameplayEventIds
         GameplayEventKind.TradeCommitted => MessageIds.TradeCommitted,
         GameplayEventKind.ShopOpened => MessageIds.ShopOpened,
         GameplayEventKind.ShopClosed => MessageIds.ShopClosed,
+        GameplayEventKind.DialogueShown => MessageIds.DialogueShown,
+        GameplayEventKind.DialogueClosed => MessageIds.DialogueClosed,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The event kind is not declared by the gameplay schema."),
     };
 
@@ -117,6 +119,12 @@ public static class GameplayEventIds
                 return true;
             case MessageIds.ShopClosed:
                 kind = GameplayEventKind.ShopClosed;
+                return true;
+            case MessageIds.DialogueShown:
+                kind = GameplayEventKind.DialogueShown;
+                return true;
+            case MessageIds.DialogueClosed:
+                kind = GameplayEventKind.DialogueClosed;
                 return true;
             default:
                 kind = default;
