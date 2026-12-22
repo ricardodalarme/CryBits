@@ -245,6 +245,29 @@ public sealed class ShellHeadlessTests
         AvaloniaTestHost.Pump();
     });
 
+    [Fact]
+    public Task Shell_ShowsPlayControlsAndOutputArea() => AvaloniaTestHost.Run(() =>
+    {
+        using var provider = BuildProvider(out var shell);
+        var window = provider.GetRequiredService<ShellWindow>();
+        window.Show();
+        AvaloniaTestHost.Pump();
+
+        var buttons = window.GetVisualDescendants().OfType<Button>().ToList();
+        var play = buttons.Where(static button => string.Equals(button.Content?.ToString(), "Play", StringComparison.Ordinal)).ToList();
+        var stop = buttons.Where(static button => string.Equals(button.Content?.ToString(), "Stop", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(play);
+        Assert.NotEmpty(stop);
+        Assert.All(play, button => Assert.Same(shell.PlayCommand, button.Command));
+        Assert.All(stop, button => Assert.Same(shell.StopPlayCommand, button.Command));
+        var output = window.FindControl<TextBox>("PlayOutput");
+        Assert.NotNull(output);
+        Assert.True(output!.IsReadOnly);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
+
     private static ContentControl? FindModuleHost(Window window) =>
         window.FindControl<ContentControl>("ModuleHost");
 

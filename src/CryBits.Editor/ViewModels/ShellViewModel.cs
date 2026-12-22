@@ -13,6 +13,7 @@ using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
+using CryBits.Editor.Services.Play;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
@@ -27,6 +28,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 {
     private readonly IEditorDialogs _dialogs;
     private readonly EditorShellOptions _options;
+    private readonly IEditorPlayService _play;
+    private readonly SynchronizationContext? _uiContext;
     private readonly EditorAssetImageSource _images = new();
     private readonly EditorValidationCoordinator _validation = new();
     private readonly ObservableCollection<DiagnosticItemViewModel> _diagnostics = [];
@@ -56,13 +59,22 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private bool _disposed;
 
     /// <summary>Creates the shell view model.</summary>
-    public ShellViewModel(IEditorDialogs dialogs, EditorShellOptions options)
+    /// <param name="dialogs">The blocking interaction port.</param>
+    /// <param name="options">The shell options.</param>
+    /// <param name="play">The Play service, or <see langword="null"/> to create the real one.</param>
+    public ShellViewModel(IEditorDialogs dialogs, EditorShellOptions options, IEditorPlayService? play = null)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(options);
 
         _dialogs = dialogs;
         _options = options;
+        _play = play ?? new EditorPlayService(
+            options.Play ?? new EditorPlayOptions(),
+            new SystemPlayProcessRunner(),
+            new EditorPlayGameBuilder());
+        _uiContext = SynchronizationContext.Current;
+        _play.Changed += OnPlayChanged;
         _mapModule = new MapEditorViewModel(_images)
         {
             BlankTile = EnsureBlankTile,
@@ -102,6 +114,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             Fault("Validate"));
         NavigateDiagnosticCommand = new RelayCommand(NavigateSelectedDiagnostic);
         InitializeProjectCommands();
+        InitializePlayCommands();
     }
 
     /// <summary>The images and sounds of the open game.</summary>
@@ -390,6 +403,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         }
 
         _disposed = true;
+        _play.Changed -= OnPlayChanged;
+        _play.Dispose();
         _validation.Dispose();
         _mapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
         _mapModule.DetachSession();
@@ -581,5 +596,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         NewProjectCommand.RaiseCanExecuteChanged();
         OpenProjectCommand.RaiseCanExecuteChanged();
         SaveCommand.RaiseCanExecuteChanged();
+        PlayCommand.RaiseCanExecuteChanged();
+        StopPlayCommand.RaiseCanExecuteChanged();
     }
 }

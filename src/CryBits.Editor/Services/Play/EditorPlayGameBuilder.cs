@@ -1,0 +1,177 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Editor.Folders;
+
+namespace CryBits.Editor.Services.Play;
+
+/// <summary>One request to compile the open project into a game folder for Play.</summary>
+/// <param name="ProjectFolder">The saved project folder to compile.</param>
+/// <param name="SessionFolder">A temporary folder that holds the game and setup files.</param>
+/// <param name="StartMap">The map the test character should enter, or <see langword="null"/>.</param>
+/// <param name="StartMapName">A readable name for the start map in the log, or <see langword="null"/>.</param>
+public sealed record PlayBuildRequest(
+    string ProjectFolder,
+    string SessionFolder,
+    MapId? StartMap = null,
+    string? StartMapName = null);
+
+/// <summary>The outcome of compiling a game folder for Play.</summary>
+/// <param name="Success">Whether the game bundle was written.</param>
+/// <param name="GameFolder">The folder that holds <c>content.cbz</c>.</param>
+/// <param name="Problems">The compiler problems, or a human-readable reason for a failure.</param>
+public sealed record PlayBuildResult(bool Success, string GameFolder, IReadOnlyList<string> Problems);
+
+/// <summary>Compiles the open project into a game folder the server and client can load.</summary>
+public interface IPlayGameBuilder
+{
+    /// <summary>Compiles one game folder.</summary>
+    /// <param name="request">What to compile and where.</param>
+    /// <param name="ct">Cancels the compile.</param>
+    /// <returns>The outcome.</returns>
+    Task<PlayBuildResult> BuildAsync(PlayBuildRequest request, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Builds a playable game folder from the saved project.
+/// </summary>
+/// <remarks>
+/// When a start map is supplied, the build copies the authoring files into the temporary session folder and
+/// moves the test character's class start to that map before compiling. The open project on disk is never
+/// changed. The copy is what lets one click enter the map the author is editing even though a new character
+/// normally starts at its class start map.
+/// </remarks>
+public sealed class EditorPlayGameBuilder : IPlayGameBuilder
+{
+    /// <inheritdoc />
+    public Task<PlayBuildResult> BuildAsync(PlayBuildRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return Task.Run(() => BuildAsyncCore(request, ct), ct);
+    }
+
+    private static async Task<PlayBuildResult> BuildAsyncCore(PlayBuildRequest request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        string gameFolder = Path.Combine(request.SessionFolder, "game");
+        Directory.CreateDirectory(gameFolder);
+        string authoringRoot = request.ProjectFolder;
+
+        if (request.StartMap is { IsEmpty: false } startMap)
+        {
+            (bool prepared, string? preparedRoot, string? problem) =
+                await TryPrepareStartMapAsync(request, startMap, ct).ConfigureAwait(false);
+            if (!prepared)
+            {
+                return new PlayBuildResult(false, gameFolder, [problem!]);
+            }
+
+            authoringRoot = preparedRoot!;
+        }
+
+        ct.ThrowIfCancellationRequested();
+        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+            authoringRoot,
+            Path.Combine(authoringRoot, "assets"),
+            ContentRevision.New(),
+            ContentSchemaVersion.Current,
+            Strict: true,
+            Path.Combine(gameFolder, "content.cbz")));
+        if (!result.Success)
+        {
+            string[] problems = [.. result.Diagnostics.Select(Describe)];
+            return new PlayBuildResult(false, gameFolder, problems.Length == 0 ? ["The game did not compile."] : problems);
+        }
+
+        return new PlayBuildResult(true, gameFolder, []);
+    }
+
+    private static async Task<(bool Prepared, string? Root, string? Problem)> TryPrepareStartMapAsync(
+        PlayBuildRequest request,
+        MapId startMap,
+        CancellationToken ct)
+    {
+        string preparedRoot = Path.Combine(request.SessionFolder, "authoring");
+        try
+        {
+            CopyDirectory(request.ProjectFolder, preparedRoot);
+            ProjectFolder folder = ProjectFolder.Open(preparedRoot);
+            if (!folder.Snapshot.Maps.TryGet(startMap, out MapContent? map))
+            {
+                string missing = FormattableString.Invariant(
+                    $"The map '{request.StartMapName ?? startMap.Value.ToString("D")}' is not in the saved project.");
+                return (false, null, missing);
+            }
+
+            var store = new ProjectFolderStore(folder);
+            using var session = new EditorWorkspaceSession(folder.Snapshot, store);
+            (TilePosition position, Direction facing) = ChooseStart(map);
+            foreach (ClassDefinition definition in folder.Snapshot.Definitions.Classes.All)
+            {
+                session.Apply(new UpdateDefinitionEdit<ClassDefinition>(
+                    definition.Id,
+                    definition with
+                    {
+                        StartMap = startMap,
+                        StartPosition = position,
+                        StartDirection = facing,
+                    }));
+            }
+
+            EditorSaveResult saved = await session.SaveAsync(ct).ConfigureAwait(false);
+            if (saved.Outcome is not (EditorSaveOutcome.Saved or EditorSaveOutcome.NothingToSave))
+            {
+                return (false, null, saved.Message);
+            }
+
+            return (true, preparedRoot, null);
+        }
+        catch (Exception exception) when (exception is ProjectFolderException
+            or IOException
+            or UnauthorizedAccessException
+            or ArgumentException)
+        {
+            return (false, null, exception.Message);
+        }
+    }
+
+    private static (TilePosition Position, Direction Facing) ChooseStart(MapContent map)
+    {
+        foreach (SpawnPoint spawn in map.Definition.Spawns)
+        {
+            if (spawn.Kind == SpawnKind.Player)
+            {
+                return (spawn.Position, spawn.Facing);
+            }
+        }
+
+        TileRect bounds = map.Definition.Bounds;
+        int x = bounds.IsEmpty ? 0 : bounds.X + (bounds.Width / 2);
+        int y = bounds.IsEmpty ? 0 : bounds.Y + (bounds.Height / 2);
+        return (new TilePosition(x, y), Direction.Down);
+    }
+
+    private static string Describe(Diagnostic diagnostic) =>
+        string.IsNullOrWhiteSpace(diagnostic.Source)
+            ? diagnostic.Message
+            : FormattableString.Invariant($"{diagnostic.Source}: {diagnostic.Message}");
+
+    private static void CopyDirectory(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (string directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
+        }
+
+        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)), overwrite: true);
+        }
+    }
+}
