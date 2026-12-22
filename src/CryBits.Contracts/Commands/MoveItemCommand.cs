@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// A request to move units between two inventory slots: the whole stack moves, merges, or swaps; part of a

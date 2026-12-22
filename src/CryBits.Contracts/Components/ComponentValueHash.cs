@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
 using System.Buffers.Binary;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The process-stable hashing used by the component value types.

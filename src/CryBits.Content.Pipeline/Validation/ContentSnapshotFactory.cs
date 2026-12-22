@@ -1,14 +1,14 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler.Authoring;
-using CryBits.Content.Compiler.Diagnostics;
-using CryBits.Content.Compiler.Maps;
+using CryBits.Content.Pipeline.Authoring;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Validation;
+namespace CryBits.Content.Pipeline.Validation;
 
 /// <summary>The snapshot and compiled maps produced by one compile pass.</summary>
 /// <param name="Snapshot">The immutable snapshot handed to content validation.</param>

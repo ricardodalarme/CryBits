@@ -1,7 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Threading;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// One shared headless Avalonia session for the test assembly.

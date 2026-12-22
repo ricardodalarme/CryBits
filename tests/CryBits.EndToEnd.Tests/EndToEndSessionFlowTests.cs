@@ -1,10 +1,10 @@
+using CryBits.Client.Tests;
 using System.Buffers;
 using System.Collections.Immutable;
-using CryBits.Client.Composition;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.Events;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
@@ -14,16 +14,16 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
 using ProtocolEntityKind = CryBits.Protocol.Snapshots.EntityKind;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>
 /// Drives the real client session through login, character select, world entry, movement, combat,
@@ -61,7 +61,7 @@ public sealed class EndToEndSessionFlowTests
         // 1. Login advances to character select and exposes the character list.
         ClientCommandResult login = await session.LoginAsync("hero", "secret", ct);
         Assert.True(login.Succeeded, login.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.CharacterSelect, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
         CharacterListResult characters = await session.ListCharactersAsync(ct);
         Assert.True(characters.Succeeded);
         Assert.Single(characters.Characters);
@@ -70,7 +70,7 @@ public sealed class EndToEndSessionFlowTests
         // 2. Selecting activates the announced revision and enters the zone.
         ClientCommandResult selected = await session.SelectCharacterAsync(CharacterId.ToString("D"), ct);
         Assert.True(selected.Succeeded, selected.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.Active, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Active, session.Session.State);
         Assert.Equal(Revision, cache.ActiveRevision);
         Assert.Equal(Revision, active.Revision);
         Assert.Equal(Revision, session.ContentRevision);
@@ -179,7 +179,7 @@ public sealed class EndToEndSessionFlowTests
         //    loopback test, and the client must release the connection cleanly.
         ClientCommandResult disconnected = await session.DisconnectAsync(ct);
         Assert.True(disconnected.Succeeded, disconnected.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.Disconnected, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Disconnected, session.Session.State);
         Assert.False(connection.IsConnected);
 
         // 7. Reconnect starts a fresh lifetime: reset state, new handshake, new world, new entity.
@@ -193,7 +193,7 @@ public sealed class EndToEndSessionFlowTests
 
         ClientCommandResult reconnected = await session.ReconnectAsync(ct);
         Assert.True(reconnected.Succeeded, reconnected.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.Authenticating, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Authenticating, session.Session.State);
         Assert.Equal(0, session.Runtime.Synchronizer.World.Count);
         Assert.Equal(ContentRevision.Empty, session.ContentRevision);
 
@@ -201,7 +201,7 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(loggedInAgain.Succeeded, loggedInAgain.Error);
         ClientCommandResult selectedAgain = await session.SelectCharacterAsync(CharacterId.ToString("D"), ct);
         Assert.True(selectedAgain.Succeeded, selectedAgain.Error);
-        Assert.Equal(CryBits.Client.Runtime.Connection.ClientSessionState.Active, session.Session.State);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Active, session.Session.State);
 
         EntityKey newPlayerKey = EntityKey.New();
         second.EnqueueRaw(
@@ -240,7 +240,7 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(
             MessageRegistry.TryWrite(
                 MessageIds.Move,
-                new Move(alias, sequence, CryBits.Simulation.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, WireMovementMode.Walk),
+                new Move(alias, sequence, CryBits.Contracts.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, WireMovementMode.Walk),
                 payload));
         return Frame(MessageIds.Move, sequence, payload.WrittenMemory);
     }
@@ -289,7 +289,7 @@ public sealed class EndToEndSessionFlowTests
             MovementMode.Walk,
             32,
             Moving: false));
-        player.WriteVitals(new CryBits.Simulation.Contracts.Components.Vitals(100, 50, 100, 50));
+        player.WriteVitals(new CryBits.Contracts.Components.Vitals(100, 50, 100, 50));
         player.WriteAppearance(new Appearance(
             new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
             2,

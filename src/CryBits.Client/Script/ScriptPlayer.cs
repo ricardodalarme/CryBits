@@ -2,7 +2,7 @@ using System.Globalization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Host.Script;
+namespace CryBits.Client.Script;
 
 /// <summary>What a script looks at and changes apart from the mouse and keyboard.</summary>
 public interface IScriptTarget

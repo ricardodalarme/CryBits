@@ -1,16 +1,18 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler.Assets;
-using CryBits.Content.Compiler.Authoring;
-using CryBits.Content.Compiler.Bundles;
-using CryBits.Content.Compiler.Diagnostics;
-using CryBits.Content.Compiler.Validation;
+using CryBits.Content.Assets;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Pipeline.Authoring;
+using CryBits.Content.Serialization;
+using CryBits.Content.Pipeline.Bundles;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Pipeline.Validation;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler;
+namespace CryBits.Content.Pipeline;
 
 /// <summary>
 /// One request to compile an authoring workspace into a deterministic content bundle.

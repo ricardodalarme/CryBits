@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// Uploads decoded asset images on demand and disposes them when the content revision changes.

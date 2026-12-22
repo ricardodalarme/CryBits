@@ -1,4 +1,4 @@
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;

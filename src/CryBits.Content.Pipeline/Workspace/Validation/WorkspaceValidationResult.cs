@@ -2,7 +2,7 @@ using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Validation;
+namespace CryBits.Content.Pipeline.Workspace.Validation;
 
 /// <summary>
 /// The stable diagnostic codes owned by the workspace rather than by <c>ContentValidator</c>.

@@ -8,13 +8,13 @@ using CryBits.Core.Time;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Tests.Replication;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

@@ -11,12 +11,12 @@ using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Server.Tests;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
 
 namespace CryBits.Server.Tests.Integration;

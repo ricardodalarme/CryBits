@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Tests.Assets;
 
-namespace CryBits.Rendering.Tests.Skia;
+namespace CryBits.Editor.Tests.Skia;
 
 /// <summary>Skia image upload and revision activation without a window.</summary>
 public sealed class SkiaImageCacheTests

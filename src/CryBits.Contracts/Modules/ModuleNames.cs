@@ -1,4 +1,4 @@
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>The naming rule of everything a module registers.</summary>
 public static class ModuleNames

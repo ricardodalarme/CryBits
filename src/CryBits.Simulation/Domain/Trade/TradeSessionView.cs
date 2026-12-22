@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 
 namespace CryBits.Simulation.Domain.Trade;

@@ -1,12 +1,12 @@
 using System.Globalization;
-using CryBits.Client.Host.Interface;
-using CryBits.Client.Host.Script;
-using CryBits.Client.Host.World;
+using CryBits.Client.Interface;
+using CryBits.Client.Script;
+using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Rendering.Views;
+using CryBits.Contracts.Movement.Free;
 using Gum;
 using Gum.Forms.Controls;
 using Gum.Wireframe;
@@ -15,7 +15,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
 internal sealed partial class CryBitsGame : Game

@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
-using CryBits.Presentation.Interpolation;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Interpolation;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Replication;
 

@@ -1,16 +1,16 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Diffs;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editors.Modules.Tilesets;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
+using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The Tilesets module: content-addressed import, atlas preview, tile-grid authoring, usage, and the

@@ -1,6 +1,6 @@
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// The device-level state a frame boundary must reset.

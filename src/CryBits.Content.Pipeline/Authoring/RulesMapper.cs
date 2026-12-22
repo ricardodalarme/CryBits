@@ -1,7 +1,7 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Rules;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Maps the authoring rules document to the immutable game rules.

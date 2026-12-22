@@ -1,13 +1,13 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Progression;
 

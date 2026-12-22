@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The movement input an entity is following.

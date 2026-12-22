@@ -2,12 +2,12 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

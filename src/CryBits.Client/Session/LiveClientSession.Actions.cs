@@ -1,13 +1,13 @@
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
-using CryBits.Simulation.Contracts;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Rendering.Views;
+using CryBits.Contracts;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Free;
 
-namespace CryBits.Client.Composition.Session;
+namespace CryBits.Client.Session;
 
 /// <summary>
 /// The gameplay requests of the local player that protocol v1 already carries. The server decides every

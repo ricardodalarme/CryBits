@@ -5,7 +5,7 @@ namespace CryBits.Simulation.Domain.Trade;
 /// </summary>
 /// <remarks>
 /// The value is internal scheduling data, not wire data. The hosting system maps it to a stable
-/// <see cref="CryBits.Simulation.Contracts.Commands.CommandRejectionReason"/> before emitting a rejection.
+/// <see cref="CryBits.Contracts.Commands.CommandRejectionReason"/> before emitting a rejection.
 /// </remarks>
 public enum TradeFailure
 {
@@ -33,7 +33,7 @@ public enum TradeFailure
     /// <summary>The session ended and accepts no further offers or confirmations.</summary>
     SessionClosed,
 
-    /// <summary>The inventory slot is outside <see cref="CryBits.Simulation.Contracts.Components.InventoryState.Capacity"/>.</summary>
+    /// <summary>The inventory slot is outside <see cref="CryBits.Contracts.Components.InventoryState.Capacity"/>.</summary>
     SlotOutOfRange,
 
     /// <summary>The requested amount is zero or negative.</summary>

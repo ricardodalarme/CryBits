@@ -1,4 +1,4 @@
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Serialization;
 
 namespace CryBits.Content.Tests.Format;
 

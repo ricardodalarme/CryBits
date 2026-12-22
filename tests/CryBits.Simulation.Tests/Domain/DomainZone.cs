@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
@@ -24,10 +24,10 @@ using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain;
 

@@ -1,8 +1,8 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Localization;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Maps localized text documents to the immutable localization set.

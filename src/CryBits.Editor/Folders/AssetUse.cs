@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Folders;
+namespace CryBits.Editor.Folders;
 
 /// <summary>What an imported file is for, which decides where it goes and how the game reads it.</summary>
 public enum AssetUse

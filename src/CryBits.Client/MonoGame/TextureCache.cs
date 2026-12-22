@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>
 /// Uploads asset images on demand and disposes them when the content revision changes.

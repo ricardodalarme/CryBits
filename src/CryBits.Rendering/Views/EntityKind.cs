@@ -1,4 +1,4 @@
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// What a replicated entity represents, as the presentation layer sees it.

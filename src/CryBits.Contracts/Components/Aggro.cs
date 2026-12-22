@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The server-side threat target of an entity.

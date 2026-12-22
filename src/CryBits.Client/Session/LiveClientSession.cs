@@ -1,13 +1,11 @@
 using System.Buffers;
 using System.Text;
-using CryBits.Client.Composition.Connection;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Connection;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Events;
-using CryBits.Client.Runtime.Input;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Connection;
+using CryBits.Client.Content;
+using CryBits.Client;
+using CryBits.Client.Events;
+using CryBits.Client.Commands;
+using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
@@ -15,18 +13,18 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Handshake;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
-using CryBits.Simulation.Contracts;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using WireCharacterSummary = CryBits.Protocol.Messages.CharacterSummary;
-using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
+using ClientChatChannel = CryBits.Client.Events.ChatChannel;
 
-namespace CryBits.Client.Composition.Session;
+namespace CryBits.Client.Session;
 
 /// <summary>
 /// A client protocol failure the host reports at startup instead of retrying forever.
@@ -549,7 +547,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             (actor, sequence) => new ChatCommand(
                 actor,
                 sequence,
-                CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+                CryBits.Contracts.Commands.ChatChannel.Local,
                 FixedString256.From(message),
                 default),
             "chat message",
@@ -942,10 +940,10 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
                 if (TryRead<CommandRejected>(frame, out CommandRejected rejection))
                 {
                     _runtime.ApplyCommandRejection(
-                        new CryBits.Simulation.Contracts.Events.CommandRejectedEvent(
+                        new CryBits.Contracts.Events.CommandRejectedEvent(
                             EntityHandle.None,
                             rejection.Sequence,
-                            (CryBits.Simulation.Contracts.Commands.CommandRejectionReason)(byte)rejection.Reason,
+                            (CryBits.Contracts.Commands.CommandRejectionReason)(byte)rejection.Reason,
                             new CryBits.Core.Time.Tick((long)rejection.Tick)));
                     _eventCount++;
                 }

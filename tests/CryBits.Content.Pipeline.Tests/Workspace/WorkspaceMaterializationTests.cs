@@ -1,14 +1,15 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Tests.Validation;
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies draft materialization, catalog sharing, canonical chunks, and determinism.</summary>
 public sealed class WorkspaceMaterializationTests

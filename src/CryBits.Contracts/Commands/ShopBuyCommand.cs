@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// A request to buy an item from an open shop.

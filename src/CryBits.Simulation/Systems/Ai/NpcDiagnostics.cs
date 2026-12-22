@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Movement.Paths;
+using CryBits.Contracts.Movement.Paths;
 using System.Diagnostics;
 
 namespace CryBits.Simulation.Systems.Ai;

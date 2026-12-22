@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The point a server-driven entity is walking toward in a straight line.

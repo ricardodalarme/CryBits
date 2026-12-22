@@ -4,7 +4,7 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Modules.Tilesets;
+namespace CryBits.Editor.Panels.Tilesets;
 
 /// <summary>Builds a tile grid from an image.</summary>
 /// <remarks>

@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Tests.Systems.Inventory;
 

@@ -1,11 +1,11 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
-using CryBits.Client.Composition.Connection;
+using CryBits.Client.Connection;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 /// <summary>A deterministic in-memory client connection with a scripted inbound sequence.</summary>
 internal sealed class FakeClientConnection : IClientConnection

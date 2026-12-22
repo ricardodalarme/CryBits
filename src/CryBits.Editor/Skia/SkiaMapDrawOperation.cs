@@ -6,7 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// An Avalonia custom draw operation that renders a draw list with SkiaSharp.

@@ -1,13 +1,14 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Tests.Validation;
 using CryBits.Content.Validation;
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Editing;
-using CryBits.Content.Workspace.Publishing;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies candidate compilation through the publishing port.</summary>
 public sealed class WorkspacePublishingTests
@@ -41,7 +42,7 @@ public sealed class WorkspacePublishingTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                CryBits.Content.Workspace.Documents.MapTileLayer.Ground,
+                CryBits.Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()));
 

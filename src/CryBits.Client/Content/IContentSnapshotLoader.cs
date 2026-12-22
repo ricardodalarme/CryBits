@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Composition.Content;
+namespace CryBits.Client.Content;
 
 /// <summary>Loads the content of the revision a server announces.</summary>
 public interface IContentSnapshotLoader

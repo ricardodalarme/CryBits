@@ -1,9 +1,9 @@
 using System.Globalization;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Host.Interface;
+using CryBits.Client.Session;
+using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>The sign-in, sign-up and character screens.</summary>
 public sealed partial class ClientScreens

@@ -4,8 +4,8 @@ using System.Runtime.CompilerServices;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 
 namespace CryBits.Simulation.Tests.Events;
 
@@ -15,7 +15,7 @@ namespace CryBits.Simulation.Tests.Events;
 /// </summary>
 public sealed class EventImmutabilityTests
 {
-    private const string EventsNamespace = "CryBits.Simulation.Contracts.Events";
+    private const string EventsNamespace = "CryBits.Contracts.Events";
 
     /// <summary>Every public event type is a readonly value type with only immutable state.</summary>
     [Fact]

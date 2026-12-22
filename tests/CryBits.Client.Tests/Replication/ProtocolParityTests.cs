@@ -1,16 +1,16 @@
-using CryBits.Client.Runtime.Events;
-using CryBits.Client.Runtime.Replication;
-using CryBits.Presentation.Views;
+using CryBits.Client.Events;
+using CryBits.Client.Replication;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
-using ClientChatChannel = CryBits.Client.Runtime.Events.ChatChannel;
-using ClientPartyChange = CryBits.Client.Runtime.Events.PartyChangeKind;
-using ClientRejectionReason = CryBits.Client.Runtime.Events.CommandRejectionReason;
-using PresentationKind = CryBits.Presentation.Views.EntityKind;
+using ClientChatChannel = CryBits.Client.Events.ChatChannel;
+using ClientPartyChange = CryBits.Client.Events.PartyChangeKind;
+using ClientRejectionReason = CryBits.Client.Events.CommandRejectionReason;
+using PresentationKind = CryBits.Rendering.Views.EntityKind;
 using ProtocolKind = CryBits.Protocol.Snapshots.EntityKind;
-using SimChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
-using SimPartyChange = CryBits.Simulation.Contracts.Events.PartyChangeKind;
-using SimRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
-using SimulationMode = CryBits.Simulation.Contracts.Components.MovementMode;
+using SimChatChannel = CryBits.Contracts.Commands.ChatChannel;
+using SimPartyChange = CryBits.Contracts.Events.PartyChangeKind;
+using SimRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
+using SimulationMode = CryBits.Contracts.Components.MovementMode;
 
 namespace CryBits.Client.Tests.Replication;
 

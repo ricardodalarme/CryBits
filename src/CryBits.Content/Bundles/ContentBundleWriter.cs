@@ -1,7 +1,7 @@
 using System.Buffers;
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Serialization;
 
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// Serializes a <see cref="ContentBundle"/> into the deterministic bundle byte format.

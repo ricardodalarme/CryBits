@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// A stack of items lying on the ground as its own entity.

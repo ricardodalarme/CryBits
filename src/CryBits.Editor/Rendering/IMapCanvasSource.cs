@@ -1,12 +1,12 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Map;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using SkiaSharp;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
-namespace CryBits.Editors.Rendering;
+namespace CryBits.Editor.Rendering;
 
 /// <summary>
 /// The editor-side input a <see cref="MapCanvasControl"/> needs.

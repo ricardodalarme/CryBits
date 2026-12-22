@@ -1,8 +1,8 @@
 using CryBits.Core.Math;
-using CryBits.Editors.Rendering;
+using CryBits.Editor.Rendering;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 public sealed class TileSizeTests
 {

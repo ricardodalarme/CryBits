@@ -1,15 +1,15 @@
 <Application
-    x:Class="CryBits.Editors.App"
+    x:Class="CryBits.Editor.App"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:views="using:CryBits.Editors.Views"
-    xmlns:maps="using:CryBits.Editors.Modules.Maps"
-    xmlns:defs="using:CryBits.Editors.Modules.Definitions"
-    xmlns:tiles="using:CryBits.Editors.Modules.Tilesets"
-    xmlns:loc="using:CryBits.Editors.Modules.Localization"
-    xmlns:vm="using:CryBits.Editors.ViewModels"
-    xmlns:rules="using:CryBits.Editors.Modules.Rules"
-    xmlns:assets="using:CryBits.Editors.Modules.Assets"
+    xmlns:views="using:CryBits.Editor.Views"
+    xmlns:maps="using:CryBits.Editor.Panels.Maps"
+    xmlns:defs="using:CryBits.Editor.Panels.Definitions"
+    xmlns:tiles="using:CryBits.Editor.Panels.Tilesets"
+    xmlns:loc="using:CryBits.Editor.Panels.Localization"
+    xmlns:vm="using:CryBits.Editor.ViewModels"
+    xmlns:rules="using:CryBits.Editor.Panels.Rules"
+    xmlns:assets="using:CryBits.Editor.Panels.Assets"
     RequestedThemeVariant="Dark">
     <Application.DataTemplates>
         <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">

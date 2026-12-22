@@ -1,10 +1,10 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Compiler.Bundles;
+using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Assets;
 
 /// <summary>
 /// Encodes and decodes the canonical assets section of a content bundle.

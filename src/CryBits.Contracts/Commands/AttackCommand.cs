@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// A request for the acting entity to attack a target.

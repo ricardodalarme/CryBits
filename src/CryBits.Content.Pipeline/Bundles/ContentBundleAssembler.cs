@@ -1,14 +1,15 @@
-using CryBits.Content.Compiler.Assets;
-using CryBits.Content.Compiler.Authoring;
-using CryBits.Content.Compiler.Maps;
-using CryBits.Content.Compiler.Validation;
-using CryBits.Content.Format.Bundles;
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Serialization;
+using CryBits.Content.Assets;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Pipeline.Authoring;
+using CryBits.Content.Pipeline.Maps;
+using CryBits.Content.Pipeline.Validation;
+using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Bundles;
+namespace CryBits.Content.Pipeline.Bundles;
 
 /// <summary>
 /// Assembles the compiled sections into one serialized content bundle.

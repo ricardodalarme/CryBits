@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Versioning;
+namespace CryBits.Content.Versioning;
 
 /// <summary>
 /// The bundle format version as read from or written to a bundle header.

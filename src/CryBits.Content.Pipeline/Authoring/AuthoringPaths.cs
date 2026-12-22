@@ -1,6 +1,6 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Root-relative path helpers shared by the authoring loader and the asset pipeline.

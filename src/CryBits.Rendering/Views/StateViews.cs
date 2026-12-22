@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>A player's public identity.</summary>
 /// <param name="Name">The character name.</param>

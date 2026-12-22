@@ -341,18 +341,18 @@ public sealed class TickCharacterPersistenceTests
         var older = PersistenceTestKit.Snapshot(hp: 17);
         Assert.True(persistence.TryEnqueue(in older));
 
-        var item = new CryBits.Simulation.Contracts.Components.ItemStack(
+        var item = new CryBits.Contracts.Components.ItemStack(
             new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7()), 3);
         var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
             default,
             new Tick(10),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Simulation.Contracts.Components.InventoryState.Empty,
-            CryBits.Simulation.Contracts.Components.InventoryState.Empty.WithSlot(0, item))
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty.WithSlot(0, item))
         {
             // Unequipped everything earlier in the same tick.
-            EquipmentA = default(CryBits.Simulation.Contracts.Components.EquipmentState),
+            EquipmentA = default(CryBits.Contracts.Components.EquipmentState),
         };
 
         Assert.True(persistence.TryRecord(in entry));

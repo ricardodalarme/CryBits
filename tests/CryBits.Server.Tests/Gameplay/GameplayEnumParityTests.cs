@@ -1,10 +1,10 @@
 using CryBits.Protocol.Commands;
 using CryBits.Protocol.Messages;
-using ContractChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
-using ContractCommandRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
+using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
+using ContractCommandRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
-using ContractMovementMode = CryBits.Simulation.Contracts.Components.MovementMode;
-using ContractPartyChangeKind = CryBits.Simulation.Contracts.Events.PartyChangeKind;
+using ContractMovementMode = CryBits.Contracts.Components.MovementMode;
+using ContractPartyChangeKind = CryBits.Contracts.Events.PartyChangeKind;
 
 namespace CryBits.Server.Tests.Gameplay;
 

@@ -2,8 +2,8 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Systems.Inventory;
 
 namespace CryBits.Simulation.Domain.Trade;

@@ -1,4 +1,4 @@
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// The action-level state of one frame, with pressed and released edges against the previous sample.
@@ -15,7 +15,7 @@ namespace CryBits.Input;
 /// </para>
 /// <para>
 /// The state is device- and focus-neutral. UI focus suppression belongs to
-/// <c>CryBits.Client.Runtime.Input</c> (ADR-041); this type never sees a focus source.
+/// <c>CryBits.Client.Commands</c> (ADR-041); this type never sees a focus source.
 /// </para>
 /// </remarks>
 public sealed class InputState

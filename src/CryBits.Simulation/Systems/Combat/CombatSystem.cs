@@ -2,17 +2,17 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
-using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Combat;
 

@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.MonoGame;
+using CryBits.Client.MonoGame;
 
-namespace CryBits.Rendering.Tests.MonoGame;
+namespace CryBits.Client.Tests.MonoGame;
 
 /// <summary>A recorded sprite draw.</summary>
 internal sealed record RecordedDraw(

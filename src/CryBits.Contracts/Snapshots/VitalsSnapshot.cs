@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// The replicated health and mana pools of an entity.

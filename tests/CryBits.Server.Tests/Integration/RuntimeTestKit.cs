@@ -20,9 +20,9 @@ using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.World;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -64,7 +64,7 @@ internal sealed class MoveCommandProbeSystem : ISystem
                 continue;
             }
 
-            var (dx, dy) = Offset(new CryBits.Simulation.Movement.Free.Heading(command.Heading).Facing);
+            var (dx, dy) = Offset(new CryBits.Contracts.Movement.Free.Heading(command.Heading).Facing);
             using var writer = context.World.Write<Position>(command.Actor);
             var position = writer.Value;
             var tile = new TilePosition(position.Tile.X + dx, position.Tile.Y + dy);

@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 using CryBits.Core.Determinism;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Free;
 
 namespace CryBits.Simulation.Tests.Movement;
 

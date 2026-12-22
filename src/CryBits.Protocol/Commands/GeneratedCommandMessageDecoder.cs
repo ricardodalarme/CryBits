@@ -19,7 +19,7 @@ namespace CryBits.Protocol.Commands;
 /// </para>
 /// <para>
 /// The result carries the generated typed payload, not a
-/// <c>CryBits.Simulation.Contracts</c> command: the protocol layer may not
+/// <c>CryBits.Contracts</c> command: the protocol layer may not
 /// reference the simulation contracts. The server ingress adapter maps the
 /// payload onto the typed command after ownership and visibility checks.
 /// </para>

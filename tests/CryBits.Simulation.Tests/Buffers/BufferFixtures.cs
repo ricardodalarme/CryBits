@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Simulation.Tests.Buffers;

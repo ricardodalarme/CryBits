@@ -10,7 +10,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -21,9 +21,9 @@ using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using SpawnComponent = CryBits.Contracts.Components.Spawn;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 

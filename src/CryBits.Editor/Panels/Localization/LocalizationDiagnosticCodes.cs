@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Modules.Localization;
+namespace CryBits.Editor.Panels.Localization;
 
 /// <summary>
 /// The stable diagnostic codes reported by the Localization editor.

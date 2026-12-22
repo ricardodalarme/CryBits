@@ -1,19 +1,19 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
+using CryBits.Content.Pipeline;
 using CryBits.Content.Localization;
 using CryBits.Content.Validation;
-using CryBits.Content.Workspace.Diffs;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
-using CryBits.Content.Workspace.Publishing;
-using CryBits.Content.Workspace.Validation;
+using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Publishing;
+using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
-namespace CryBits.Content.Workspace;
+namespace CryBits.Content.Pipeline.Workspace;
 
 /// <summary>
 /// An editable draft of a content snapshot, with reversible edits, validation, diffs, and candidate

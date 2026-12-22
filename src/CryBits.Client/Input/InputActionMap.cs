@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// An immutable action map: which controls trigger which actions, and the analog deadzone.

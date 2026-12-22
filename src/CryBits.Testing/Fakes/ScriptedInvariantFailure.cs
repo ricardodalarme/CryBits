@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Harness.Invariants;
+using CryBits.Testing.Invariants;
 using System.Globalization;
 
-namespace CryBits.Simulation.Harness.Fakes;
+namespace CryBits.Testing.Fakes;
 
 /// <summary>
 /// An invariant failure hook that fires once, at a configured tick.

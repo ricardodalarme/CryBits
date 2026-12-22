@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using CryBits.Editors.Modules.Maps;
+using CryBits.Editor.Panels.Maps;
 
-namespace CryBits.Editors.Views;
+namespace CryBits.Editor.Views;
 
 /// <summary>
 /// The Maps module view: tilesets, Skia canvas, and tile inspector.

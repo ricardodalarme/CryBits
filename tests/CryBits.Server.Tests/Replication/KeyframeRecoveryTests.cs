@@ -230,7 +230,7 @@ public sealed class KeyframeRecoveryTests
         _ = harness.Zone.World.Add(broken, ReplicationTestKit.Place(11, 10));
         _ = harness.Zone.World.Add(
             broken,
-            new CryBits.Simulation.Contracts.Components.NpcState(
+            new CryBits.Contracts.Components.NpcState(
                 ReplicationTestKit.NpcId,
                 CryBits.Core.Ids.EntityHandle.None,
                 0,

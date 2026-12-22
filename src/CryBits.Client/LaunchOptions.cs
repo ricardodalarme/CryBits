@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>What the command line asks for.</summary>
 public sealed record LaunchOptions
@@ -46,7 +46,7 @@ public sealed record LaunchOptions
 
     /// <summary>The usage text.</summary>
     public const string Usage =
-        "CryBits.Client.Host --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
+        "CryBits.Client --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
         "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--volume 0..1]";
 
     /// <summary>Reads the command line.</summary>

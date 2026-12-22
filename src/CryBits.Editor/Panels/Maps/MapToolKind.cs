@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Modules.Maps;
+namespace CryBits.Editor.Panels.Maps;
 
 /// <summary>
 /// The active map authoring tool.

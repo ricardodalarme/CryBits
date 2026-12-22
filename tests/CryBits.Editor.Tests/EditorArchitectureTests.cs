@@ -1,8 +1,8 @@
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The editor boundary: no server, protocol, net, simulation, persistence or client runtime.
@@ -19,7 +19,7 @@ public sealed class EditorArchitectureTests
             .Select(static name => name!)
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.DoesNotContain("CryBits.Content.Compiler", references);
+        Assert.DoesNotContain("CryBits.Content.Pipeline", references);
 
         string[] forbidden =
         [
@@ -27,10 +27,10 @@ public sealed class EditorArchitectureTests
             "CryBits.Protocol",
             "CryBits.Net",
             "CryBits.Simulation",
-            "CryBits.Simulation.Contracts",
-            "CryBits.Simulation.Harness",
+            "CryBits.Contracts",
+            "CryBits.Testing",
             "CryBits.Persistence",
-            "CryBits.Client.Runtime",
+            "CryBits.Client",
             "CryBits.Client.UI",
         ];
 

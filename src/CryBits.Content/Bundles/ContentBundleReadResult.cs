@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// The outcome of reading a bundle: either a validated <see cref="Bundles.ContentBundle"/> or one

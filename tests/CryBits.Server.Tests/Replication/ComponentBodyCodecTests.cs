@@ -1,15 +1,15 @@
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Buffers;
 using System.Buffers.Binary;
-using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Replication;
 

@@ -5,7 +5,7 @@ using CryBits.Protocol.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Server.Tests.Replication;
 

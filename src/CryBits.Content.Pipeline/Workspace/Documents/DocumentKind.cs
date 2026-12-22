@@ -1,4 +1,4 @@
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// The kind of document a <see cref="DocumentPath"/> addresses.

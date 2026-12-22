@@ -1,4 +1,4 @@
-namespace CryBits.Client.Composition;
+namespace CryBits.Client;
 
 /// <summary>What a player's program needs to know to reach a game.</summary>
 public sealed record ClientCompositionOptions

@@ -1,9 +1,9 @@
 using System.Reflection;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
-using CryBits.Simulation.Contracts.Snapshots;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Snapshots;
 
 namespace CryBits.Simulation.Tests.Snapshots;
 

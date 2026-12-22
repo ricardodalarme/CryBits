@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The server-side attack state of an entity.

@@ -1,8 +1,8 @@
 using CryBits.Content.Definitions;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Workspace.Editing;
+namespace CryBits.Content.Pipeline.Workspace.Editing;
 
 /// <summary>
 /// Adds one definition to its catalog.

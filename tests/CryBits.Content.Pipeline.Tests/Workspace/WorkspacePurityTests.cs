@@ -1,4 +1,5 @@
-namespace CryBits.Content.Tests.Workspace;
+using CryBits.Content.Tests;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies the workspace source and assembly stay free of IO, HTTP, and database types.</summary>
 public sealed class WorkspacePurityTests

@@ -3,7 +3,7 @@ using Gum.GueDeriving;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 
-namespace CryBits.Client.Host.Interface;
+namespace CryBits.Client.Interface;
 
 /// <summary>A small box of text beside the pointer.</summary>
 internal sealed class Tooltip

@@ -1,9 +1,9 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Content.Workspace.Diffs;
+namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
 /// <summary>
 /// Performs a three-way merge of two content snapshots over their common base.

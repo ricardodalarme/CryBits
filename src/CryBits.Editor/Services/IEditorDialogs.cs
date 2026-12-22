@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>
 /// The blocking interaction surface the shell uses for conflicts and confirmations.

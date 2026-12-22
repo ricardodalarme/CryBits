@@ -1,7 +1,7 @@
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.Events;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>What the player hears.</summary>
 internal sealed partial class CryBitsGame

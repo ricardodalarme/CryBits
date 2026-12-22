@@ -1,8 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Simulation.Contracts.Components;
-using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using CryBits.Contracts.Components;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Common;
 

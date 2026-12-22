@@ -11,7 +11,7 @@ namespace CryBits.Protocol.Tests.Snapshots;
 /// <para>
 /// <see cref="EntityKind"/>, <see cref="SnapshotComponentId"/>, and
 /// <see cref="SnapshotFlags"/> duplicate numeric values owned by
-/// <c>CryBits.Simulation.Contracts</c> because the protocol layer must not
+/// <c>CryBits.Contracts</c> because the protocol layer must not
 /// reference the simulation (layer inversion). The architectural guard project
 /// has no project references either, so a cross-assembly comparison is not
 /// possible without adding a reference that is out of scope for W5-D.

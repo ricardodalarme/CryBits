@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>A throwaway copy of <c>samples/StarterGame</c>.</summary>
 internal static class StarterGameCopy

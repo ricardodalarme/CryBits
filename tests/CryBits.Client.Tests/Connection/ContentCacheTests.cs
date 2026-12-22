@@ -1,4 +1,4 @@
-using CryBits.Client.Runtime.Content;
+using CryBits.Client.Content;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 

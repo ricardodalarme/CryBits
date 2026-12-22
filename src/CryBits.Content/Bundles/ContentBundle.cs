@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// An immutable, self-describing content artifact: one revision of the whole content catalog.

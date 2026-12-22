@@ -2,15 +2,15 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
-using CryBits.Editors.Modules.Maps;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The Skia map canvas: chunk virtualization, draw-list caching, and the integer viewport transform.
@@ -57,10 +57,10 @@ public sealed class MapCanvasTests
         Assert.Equal(1, scene.Chunks.Misses);
 
         var tile = new TilePosition(3, 3);
-        session.Apply(new CryBits.Content.Workspace.Editing.SetTileEdit(
+        session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetTileEdit(
             EditorTestData.MapId,
             TileGeometry.ChunkOf(tile),
-            CryBits.Content.Workspace.Documents.MapTileLayer.Ground,
+            CryBits.Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
             TileGeometry.LocalIndex(tile),
             new MapTile(0, 4, 0, TileFlags.None)));
 

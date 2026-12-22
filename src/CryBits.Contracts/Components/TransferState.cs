@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The stage of a pending transfer between two zones.

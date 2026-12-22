@@ -8,7 +8,7 @@ using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Rendering;
+namespace CryBits.Editor.Rendering;
 
 /// <summary>
 /// One map frame built for the editor canvas.

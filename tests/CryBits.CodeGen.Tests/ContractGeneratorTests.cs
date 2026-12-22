@@ -9,7 +9,7 @@ namespace CryBits.CodeGen.Tests;
 public sealed class ContractGeneratorTests
 {
     private const string Good = """
-        using CryBits.Modules;
+        using CryBits.Contracts.Modules;
         [Command("mygame.say")]
         public readonly partial record struct Say(string Text);
         """;
@@ -17,7 +17,7 @@ public sealed class ContractGeneratorTests
     private static CSharpCompilation Compile(params string[] sources) => CSharpCompilation.Create(
         "game",
         sources.Select(s => CSharpSyntaxTree.ParseText(s, path: $"File{s.Length}.cs")),
-        MetadataReferences.All.Append(MetadataReference.CreateFromFile(typeof(Modules.CommandAttribute).Assembly.Location)),
+        MetadataReferences.All.Append(MetadataReference.CreateFromFile(typeof(CryBits.Contracts.Modules.CommandAttribute).Assembly.Location)),
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
     private static GeneratorDriver Driver() => CSharpGeneratorDriver.Create(
@@ -40,7 +40,7 @@ public sealed class ContractGeneratorTests
     public void A_member_that_cannot_travel_is_reported_on_its_line(string member, string id, string name)
     {
         var source = $$"""
-            using CryBits.Modules;
+            using CryBits.Contracts.Modules;
             [Command("mygame.bad")]
             public readonly partial record struct Bad(
                 int Fine,
@@ -60,7 +60,7 @@ public sealed class ContractGeneratorTests
     [InlineData("public partial struct Hidden { private int _a; }", "CBM003")]
     public void A_type_that_cannot_be_generated_is_reported(string declaration, string id)
     {
-        var source = "using CryBits.Modules;\n[Event(\"mygame.bad\")]\n" + declaration;
+        var source = "using CryBits.Contracts.Modules;\n[Event(\"mygame.bad\")]\n" + declaration;
 
         var result = Driver().RunGenerators(Compile(source), TestContext.Current.CancellationToken).GetRunResult();
 

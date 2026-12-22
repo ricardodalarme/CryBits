@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// The stable failure codes a runtime bundle decode can report.

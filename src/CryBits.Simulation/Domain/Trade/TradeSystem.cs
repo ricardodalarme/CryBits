@@ -1,13 +1,13 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
-using TradeVitals = CryBits.Simulation.Contracts.Components.Vitals;
+using TradeVitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Domain.Trade;
 

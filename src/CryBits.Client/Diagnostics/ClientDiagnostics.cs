@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Diagnostics;
+namespace CryBits.Client.Diagnostics;
 
 /// <summary>
 /// A point-in-time view of the client runtime counters.

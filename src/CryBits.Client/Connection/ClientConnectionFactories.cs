@@ -2,7 +2,7 @@ using CryBits.Net.Abstractions;
 using CryBits.Net.Loopback;
 using CryBits.Net.Udp;
 
-namespace CryBits.Client.Composition.Connection;
+namespace CryBits.Client.Connection;
 
 /// <summary>
 /// Opens UDP client connections from typed options.

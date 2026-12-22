@@ -1,10 +1,10 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Free;
 using System.Collections.Immutable;
 
-namespace CryBits.Client.Runtime.Input;
+namespace CryBits.Client.Commands;
 
 /// <summary>
 /// What a pending client command asks the server to do.

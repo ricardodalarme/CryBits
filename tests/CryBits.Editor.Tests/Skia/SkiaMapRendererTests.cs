@@ -2,10 +2,10 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Text;
 
-namespace CryBits.Rendering.Tests.Skia;
+namespace CryBits.Editor.Tests.Skia;
 
 /// <summary>Draw command to Skia canvas mapping, exercised through a recording canvas.</summary>
 public sealed class SkiaMapRendererTests

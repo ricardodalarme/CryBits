@@ -6,9 +6,9 @@ using CryBits.Protocol.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using ChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using ChatChannel = CryBits.Contracts.Commands.ChatChannel;
 
 namespace CryBits.Server.Replication;
 
@@ -19,7 +19,7 @@ namespace CryBits.Server.Replication;
 /// <remarks>
 /// <para>
 /// ADR-056 makes the binding a server adapter because the protocol package may not reference
-/// <c>CryBits.Simulation.Contracts</c>. This adapter is that binding:
+/// <c>CryBits.Contracts</c>. This adapter is that binding:
 /// </para>
 /// <list type="bullet">
 /// <item><description>

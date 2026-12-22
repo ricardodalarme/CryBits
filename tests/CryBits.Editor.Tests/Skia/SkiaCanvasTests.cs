@@ -1,8 +1,8 @@
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using SkiaSharp;
 
-namespace CryBits.Rendering.Tests.Skia;
+namespace CryBits.Editor.Tests.Skia;
 
 /// <summary>Real Skia raster operations, headless through an in-memory surface.</summary>
 public sealed class SkiaCanvasTests

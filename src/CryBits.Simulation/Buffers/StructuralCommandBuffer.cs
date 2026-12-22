@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using System.Runtime.InteropServices;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using SpawnComponent = CryBits.Contracts.Components.Spawn;
 
 namespace CryBits.Simulation.Buffers;
 

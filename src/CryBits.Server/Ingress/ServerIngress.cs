@@ -7,8 +7,8 @@ using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Ingress;

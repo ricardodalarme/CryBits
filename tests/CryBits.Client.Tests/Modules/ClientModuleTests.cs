@@ -1,11 +1,12 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Input;
-using CryBits.Modules.Client;
+using CryBits.Client.Input;
+using CryBits.Client.Modules;
 using Mining.Client;
 using Mining.Shared;
 using Xunit;
 
-namespace CryBits.Modules.Tests;
+namespace CryBits.Client.Tests.Modules;
 
 public sealed class ClientModuleTests
 {

@@ -1,7 +1,7 @@
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>A Skia-backed image that a canvas can draw.</summary>
 /// <remarks>

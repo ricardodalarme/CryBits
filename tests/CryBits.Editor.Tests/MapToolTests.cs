@@ -2,20 +2,20 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Validation;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
-using CryBits.Content.Workspace.Validation;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.Modules.Maps;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The map tools route typed edits through the workspace session and keep the inspector in sync.

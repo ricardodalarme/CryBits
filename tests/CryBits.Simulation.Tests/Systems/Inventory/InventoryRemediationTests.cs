@@ -4,15 +4,15 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Tests.Systems.Core;
 using SimStateHasher = CryBits.Simulation.Tests.Systems.Core.StateHasher;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 

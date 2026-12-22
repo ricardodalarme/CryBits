@@ -4,7 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>The layout of a type as two programs must agree on it: every field name and type, all the way down.</summary>
 internal static class TypeShape

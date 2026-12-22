@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace CryBits.Modules.Wire;
+namespace CryBits.Contracts.Modules.Wire;
 
 /// <summary>
 /// Reads contract fields from bytes nobody has checked. After the first problem every read returns a default

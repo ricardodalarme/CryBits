@@ -1,8 +1,8 @@
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
-using ViewKind = CryBits.Presentation.Views.EntityKind;
+using ViewKind = CryBits.Rendering.Views.EntityKind;
 
-namespace CryBits.Client.Runtime.Replication;
+namespace CryBits.Client.Replication;
 
 /// <summary>
 /// Projects a decoded protocol snapshot onto the presentation replica input.

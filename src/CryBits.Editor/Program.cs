@@ -1,4 +1,4 @@
-namespace CryBits.Editors;
+namespace CryBits.Editor;
 
 /// <summary>
 /// The desktop entry point for the content editors.

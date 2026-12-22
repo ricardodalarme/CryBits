@@ -5,7 +5,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
 
-namespace CryBits.Content.Compiler.Maps;
+namespace CryBits.Content.Pipeline.Maps;
 
 /// <summary>
 /// Encodes one map chunk as a deterministic, versioned byte payload.

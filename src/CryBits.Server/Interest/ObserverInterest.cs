@@ -4,7 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Server.Interest;
 

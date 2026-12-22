@@ -1,8 +1,8 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using System.Buffers;
 using System.Text.Json;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Loads authored UI documents and canonicalizes them into deterministic UTF-8 JSON payloads.

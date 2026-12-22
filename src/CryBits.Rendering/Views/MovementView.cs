@@ -1,4 +1,4 @@
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>The pace an entity moves at.</summary>
 public enum MovementPace : byte

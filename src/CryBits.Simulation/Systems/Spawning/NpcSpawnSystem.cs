@@ -2,16 +2,16 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Collision;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using SpawnComponent = CryBits.Contracts.Components.Spawn;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Spawning;
 

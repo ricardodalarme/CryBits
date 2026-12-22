@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// The membership change described by a <see cref="PartyChangedEvent"/>.

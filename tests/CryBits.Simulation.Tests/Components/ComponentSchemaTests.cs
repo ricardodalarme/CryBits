@@ -1,7 +1,7 @@
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Components;
 

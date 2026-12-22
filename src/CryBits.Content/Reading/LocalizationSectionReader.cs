@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Localization;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the compiler's localization section into a <see cref="LocalizationSet"/>.

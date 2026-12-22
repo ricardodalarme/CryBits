@@ -1,7 +1,7 @@
 using CryBits.Core.Hashing;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// One immutable, workspace-authored UI document.

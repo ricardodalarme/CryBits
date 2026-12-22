@@ -3,7 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using System.Text.Json.Nodes;
 
-namespace CryBits.Editors.Folders;
+namespace CryBits.Editor.Folders;
 
 /// <summary>Writes definitions in the shape the content compiler reads, with a fixed property order.</summary>
 internal static class DefinitionJson

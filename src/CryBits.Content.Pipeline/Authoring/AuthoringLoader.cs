@@ -1,12 +1,13 @@
-using CryBits.Content.Compiler.Assets;
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Assets;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Everything one authoring workspace contributes before assets and bundles are compiled.

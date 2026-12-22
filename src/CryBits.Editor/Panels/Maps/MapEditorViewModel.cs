@@ -3,24 +3,24 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Text;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 
-namespace CryBits.Editors.Modules.Maps;
+namespace CryBits.Editor.Panels.Maps;
 
 /// <summary>
 /// The Maps module: a chunk-virtualized Skia canvas, content palette, tools, and tile inspector.

@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 
-namespace CryBits.Editors.Rendering;
+namespace CryBits.Editor.Rendering;
 
 /// <summary>
 /// The Skia-backed map canvas.

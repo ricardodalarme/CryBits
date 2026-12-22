@@ -1,9 +1,9 @@
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
-using CryBits.Editors.Views;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CryBits.Editors.Composition;
+namespace CryBits.Editor.Composition;
 
 /// <summary>
 /// The composition root for the editor shell.

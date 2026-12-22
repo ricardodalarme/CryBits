@@ -3,21 +3,21 @@ using System.Text;
 using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
-using CryBits.Content.Compiler.Maps;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Definitions;
-using CryBits.Content.Format.Bundles;
-using CryBits.Content.Format.Reading;
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Bundles;
+using CryBits.Content.Reading;
+using CryBits.Content.Serialization;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Content.Tests.Compiler;
+using CryBits.Content.Pipeline.Tests.Compiler;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Format;
+namespace CryBits.Content.Pipeline.Tests;
 
 /// <summary>
 /// Pins the runtime bundle decoder to the compiler: a compiled fixture must decode into the same

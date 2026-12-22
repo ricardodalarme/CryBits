@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// The stable failure codes a bundle read can report.

@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Events;
+namespace CryBits.Client.Events;
 
 /// <summary>
 /// A bounded, ordered fan-out queue of <see cref="ClientEvent"/> values.

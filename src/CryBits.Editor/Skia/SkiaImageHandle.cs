@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// The <see cref="ISkiaImageHandle"/> view of an uploaded <see cref="SKImage"/>.

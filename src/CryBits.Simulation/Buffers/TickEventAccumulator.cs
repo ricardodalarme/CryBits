@@ -1,4 +1,4 @@
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 
 namespace CryBits.Simulation.Buffers;
 

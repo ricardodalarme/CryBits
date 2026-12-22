@@ -1,7 +1,8 @@
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Tests;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Editing;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies the candidate port carries UI documents and deterministic snapshots.</summary>
 public sealed class WorkspaceCandidatePortTests
@@ -37,7 +38,7 @@ public sealed class WorkspaceCandidatePortTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                CryBits.Content.Workspace.Documents.MapTileLayer.Ground,
+                CryBits.Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()));
         workspace.Apply(

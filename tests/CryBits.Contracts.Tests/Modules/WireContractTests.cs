@@ -1,11 +1,12 @@
+using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using CryBits.Core.Ids;
-using CryBits.Modules.Wire;
+using CryBits.Contracts.Modules.Wire;
 using Mining.Shared;
 using Xunit;
 
-namespace CryBits.Modules.Tests;
+namespace CryBits.Contracts.Tests.Modules;
 
 public enum Tone : byte
 {

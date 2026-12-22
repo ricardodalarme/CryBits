@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client.Replication;
 using CryBits.Protocol.Snapshots;
 
 namespace CryBits.Client.Tests.Replication;

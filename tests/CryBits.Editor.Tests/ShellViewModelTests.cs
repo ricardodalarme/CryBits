@@ -1,13 +1,13 @@
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Modules.Tilesets;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The shell view model: navigation, workspace state, diagnostics, and the publish commands.
@@ -64,7 +64,7 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore();
         using var invalidSession = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         invalidSession.Apply(
-            new CryBits.Content.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
+            new CryBits.Content.Pipeline.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 new CryBits.Content.Definitions.ItemDefinition
                 {
                     Id = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
@@ -111,7 +111,7 @@ public sealed class ShellViewModelTests
 
         var staleInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         staleInner.Apply(
-            new CryBits.Content.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
+            new CryBits.Content.Pipeline.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 new CryBits.Content.Definitions.ItemDefinition
                 {
                     Id = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(

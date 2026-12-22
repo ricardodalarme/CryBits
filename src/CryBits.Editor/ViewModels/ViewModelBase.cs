@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 /// <summary>
 /// Base class for editor view models: a small, allocation-light <see cref="INotifyPropertyChanged"/>

@@ -1,15 +1,15 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Workspace.Diffs;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
-using CryBits.Content.Workspace.Validation;
+using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>The outcome of one save attempt.</summary>
 public enum EditorSaveOutcome

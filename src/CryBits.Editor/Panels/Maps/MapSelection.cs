@@ -1,10 +1,10 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Editors.Modules.Maps;
+namespace CryBits.Editor.Panels.Maps;
 
 /// <summary>
 /// One entry of a map's asset palette as the editor palette picker shows it.

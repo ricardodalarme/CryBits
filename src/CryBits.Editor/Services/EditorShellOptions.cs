@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>Editor settings supplied by the composition root.</summary>
 public sealed class EditorShellOptions

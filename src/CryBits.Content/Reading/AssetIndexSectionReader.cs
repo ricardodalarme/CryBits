@@ -3,7 +3,7 @@ using CryBits.Content.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the asset index of the compiler's assets section into an <see cref="AssetCatalog"/>.

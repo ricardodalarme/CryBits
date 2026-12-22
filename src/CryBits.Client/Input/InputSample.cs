@@ -1,4 +1,4 @@
-namespace CryBits.Input;
+namespace CryBits.Client.Input;
 
 /// <summary>
 /// One neutral snapshot of every device a backend samples, taken once per frame.

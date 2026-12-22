@@ -1,6 +1,7 @@
+using CryBits.Content;
 using Spectre.Console.Cli;
 
-namespace CryBits.Content.Cli.Commands;
+namespace CryBits.Cli.Commands;
 
 /// <summary>Options shared by local commands.</summary>
 public class LocalCommandSettings : CommandSettings

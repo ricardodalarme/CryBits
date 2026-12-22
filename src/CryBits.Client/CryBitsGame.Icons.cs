@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using Microsoft.Xna.Framework.Graphics;
 
-namespace CryBits.Client.Host;
+namespace CryBits.Client;
 
 /// <summary>Item pictures for the interface.</summary>
 internal sealed partial class CryBitsGame

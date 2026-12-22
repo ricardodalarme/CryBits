@@ -1,15 +1,13 @@
-using CryBits.Client.Composition;
-using CryBits.Client.Composition.Connection;
-using CryBits.Client.Composition.Content;
-using CryBits.Client.Composition.Session;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Content;
-using CryBits.Client.Runtime.Events;
-using CryBits.Client.Runtime.Replication;
+using CryBits.Client;
+using CryBits.Client.Connection;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.Events;
+using CryBits.Client.Replication;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>One player without a window: the same session a real client runs.</summary>
 public sealed class Player : IAsyncDisposable

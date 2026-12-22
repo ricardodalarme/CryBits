@@ -1,4 +1,4 @@
-namespace CryBits.Client.Runtime.Input;
+namespace CryBits.Client.Commands;
 
 /// <summary>
 /// Whether a user-interface surface currently owns the input focus.

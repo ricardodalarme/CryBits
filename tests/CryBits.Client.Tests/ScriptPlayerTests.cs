@@ -1,8 +1,8 @@
-using CryBits.Client.Host.Script;
+using CryBits.Client.Script;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 public sealed class ScriptPlayerTests
 {

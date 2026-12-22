@@ -1,4 +1,4 @@
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 /// <summary>
 /// One navigation entry in the editor shell.

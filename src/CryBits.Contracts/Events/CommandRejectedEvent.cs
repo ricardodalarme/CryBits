@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
+using CryBits.Contracts.Commands;
 
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// A fact: a command was rejected and nothing changed.

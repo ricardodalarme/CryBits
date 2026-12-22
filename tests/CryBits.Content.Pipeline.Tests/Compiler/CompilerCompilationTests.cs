@@ -1,13 +1,14 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
-using CryBits.Content.Compiler.Diagnostics;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Bundles;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using System.Globalization;
 using System.Text;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// End-to-end compile tests: success, determinism, blocking rules, and structured failures.
@@ -234,15 +235,15 @@ public sealed class CompilerCompilationTests
         var forbidden = new[]
         {
             "CryBits.Simulation",
-            "CryBits.Simulation.Contracts",
-            "CryBits.Simulation.Movement",
+            "CryBits.Contracts",
+            "CryBits.Contracts.Movement",
             "CryBits.Protocol",
             "CryBits.Net",
             "CryBits.Persistence",
-            "CryBits.Editors",
+            "CryBits.Editor",
             "CryBits.Client",
             "CryBits.Server",
-            "CryBits.Presentation",
+            "CryBits.Rendering",
         };
 
         var references = typeof(ContentCompiler).Assembly

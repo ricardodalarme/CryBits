@@ -1,10 +1,10 @@
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// The stable reason a command was rejected.
 /// </summary>
 /// <remarks>
-/// The value travels in a <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/> so a
+/// The value travels in a <see cref="CryBits.Contracts.Events.CommandRejectedEvent"/> so a
 /// client can explain the rejection
 /// without parsing text. Values are wire data: never renumber an existing member, only append.
 /// </remarks>

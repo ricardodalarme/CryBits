@@ -2,16 +2,16 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
-using CryBits.Editors.Composition;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Modules.Localization;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
-using CryBits.Editors.Views;
+using CryBits.Editor.Composition;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Localization;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The headless shell: every module loads, binds, and renders without a missing resource.

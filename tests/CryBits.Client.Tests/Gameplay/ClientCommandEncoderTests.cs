@@ -1,5 +1,5 @@
 using System.Buffers;
-using CryBits.Client.Runtime.Input;
+using CryBits.Client.Commands;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -7,11 +7,11 @@ using CryBits.Core.Math;
 using CryBits.Protocol.Commands;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
-using CryBits.Simulation.Contracts.Commands;
-using ContractChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
+using CryBits.Contracts.Commands;
+using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using ContractDirection = CryBits.Core.Math.Direction;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
-using ContractMovementMode = CryBits.Simulation.Contracts.Components.MovementMode;
+using ContractMovementMode = CryBits.Contracts.Components.MovementMode;
 using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
 
 namespace CryBits.Client.Tests.Gameplay;

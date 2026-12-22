@@ -1,6 +1,6 @@
 using CryBits.Rendering.Assets;
 
-namespace CryBits.Rendering.MonoGame;
+namespace CryBits.Client.MonoGame;
 
 /// <summary>A backend-uploaded texture that a sprite batch can draw.</summary>
 /// <remarks>

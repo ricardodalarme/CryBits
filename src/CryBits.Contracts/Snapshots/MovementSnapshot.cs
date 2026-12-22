@@ -1,7 +1,7 @@
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// The replicated step an entity is currently taking.

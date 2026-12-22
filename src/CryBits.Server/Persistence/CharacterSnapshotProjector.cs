@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
-using EquipmentState = CryBits.Simulation.Contracts.Components.EquipmentState;
-using InventoryState = CryBits.Simulation.Contracts.Components.InventoryState;
+using EquipmentState = CryBits.Contracts.Components.EquipmentState;
+using InventoryState = CryBits.Contracts.Components.InventoryState;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Persistence;

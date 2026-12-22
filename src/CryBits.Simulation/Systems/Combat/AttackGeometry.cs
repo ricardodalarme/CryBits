@@ -1,5 +1,5 @@
 using CryBits.Core.Math;
-using CryBits.Simulation.Movement.Collision;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 
 namespace CryBits.Simulation.Systems.Combat;

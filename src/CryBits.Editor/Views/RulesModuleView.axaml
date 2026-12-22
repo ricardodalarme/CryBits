@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="CryBits.Editors.Views.RulesModuleView"
+    x:Class="CryBits.Editor.Views.RulesModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:rules="using:CryBits.Editors.Modules.Rules"
+    xmlns:rules="using:CryBits.Editor.Panels.Rules"
     x:DataType="rules:RulesEditorViewModel">
     <Grid RowDefinitions="Auto,*" RowSpacing="10">
         <StackPanel Spacing="4">

@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// Connects a command validation failure to the rejection fact that ingress emits.

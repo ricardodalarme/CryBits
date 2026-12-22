@@ -2,7 +2,7 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Movement.Collision;
+namespace CryBits.Contracts.Movement.Collision;
 
 /// <summary>
 /// Read-only collision and warp queries for the maps a simulation is running.

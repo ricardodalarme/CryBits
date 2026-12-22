@@ -1,8 +1,8 @@
-using CryBits.Simulation.Harness.Hashing;
-using CryBits.Simulation.Harness.Scenarios;
+using CryBits.Testing.Hashing;
+using CryBits.Testing.Scenarios;
 using System.Globalization;
 
-namespace CryBits.Simulation.Harness.Replay;
+namespace CryBits.Testing.Replay;
 
 /// <summary>
 /// The outcome of replaying a recorded scenario.

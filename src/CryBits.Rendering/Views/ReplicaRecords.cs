@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// A spawn record for the presentation replica.

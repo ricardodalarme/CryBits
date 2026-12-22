@@ -1,11 +1,11 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Compiler.Assets;
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Text;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Reads the asset manifest and resolves every entry to an <see cref="AssetRequest"/>.

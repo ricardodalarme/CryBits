@@ -2,7 +2,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// Argument validation shared by the command contracts.
@@ -13,7 +13,7 @@ namespace CryBits.Simulation.Contracts.Commands;
 /// <see cref="CommandValidationException"/> with the matching <see cref="CommandRejectionReason"/>, so
 /// ingress can report the failure without decoding a message. They are ingress-boundary checks, not the
 /// gameplay validation that produces
-/// <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/>: a value that is in range
+/// <see cref="CryBits.Contracts.Events.CommandRejectedEvent"/>: a value that is in range
 /// here can still be rejected by the simulation for a state or permission reason.
 /// </para>
 /// <para>

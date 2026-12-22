@@ -1,13 +1,13 @@
 using Avalonia.Media.Imaging;
 using CryBits.Core.Ids;
-using CryBits.Editors.Folders;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.ObjectModel;
 using System.Text.Json;
 
-namespace CryBits.Editors.Modules.Assets;
+namespace CryBits.Editor.Panels.Assets;
 
 /// <summary>One image or sound of the game.</summary>
 /// <param name="Id">The asset identity.</param>

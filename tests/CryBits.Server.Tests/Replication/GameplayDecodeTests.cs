@@ -5,9 +5,9 @@ using CryBits.Protocol.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using ChatCommand = CryBits.Simulation.Contracts.Commands.ChatCommand;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using ChatCommand = CryBits.Contracts.Commands.ChatCommand;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -74,7 +74,7 @@ public sealed class GameplayDecodeTests
             buffer));
         Assert.Single(buffer.Get<ChatCommand>().ToArray());
         Assert.Equal("hello", buffer.Get<ChatCommand>()[0].Message.ToString());
-        Assert.Equal(CryBits.Simulation.Contracts.Commands.ChatChannel.Party, buffer.Get<ChatCommand>()[0].Channel);
+        Assert.Equal(CryBits.Contracts.Commands.ChatChannel.Party, buffer.Get<ChatCommand>()[0].Channel);
 
         Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(
             Frame(harness, harness.LocalPlayer, 5, MessageIds.PartyLeave, Encode(MessageIds.PartyLeave, new PartyLeave(actor, 5))),

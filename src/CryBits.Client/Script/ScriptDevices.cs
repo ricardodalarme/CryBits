@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using GumKeys = Gum.Forms.Input.Keys;
 
-namespace CryBits.Client.Host.Script;
+namespace CryBits.Client.Script;
 
 /// <summary>Gum's cursor, fed by a script instead of the mouse.</summary>
 internal sealed class ScriptCursor(GameWindow window, ScriptPlayer script) : Cursor(window)

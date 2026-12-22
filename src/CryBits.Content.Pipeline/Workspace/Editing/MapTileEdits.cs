@@ -1,9 +1,9 @@
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Workspace.Editing;
+namespace CryBits.Content.Pipeline.Workspace.Editing;
 
 /// <summary>
 /// Assigns one tile of a chunk layer.

@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// The kind of content definition a <see cref="DocumentPath"/> addresses.

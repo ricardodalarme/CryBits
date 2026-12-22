@@ -58,7 +58,7 @@ public readonly record struct GameplayEventSendError(
 /// Nothing here knows the wire layout: the payload comes from the generated
 /// <see cref="MessageRegistry"/>. Typed simulation events are mapped onto these
 /// generated payloads by the server composition layer, because
-/// <c>CryBits.Protocol</c> may not reference <c>CryBits.Simulation.Contracts</c>.
+/// <c>CryBits.Protocol</c> may not reference <c>CryBits.Contracts</c>.
 /// The generated payload carries only session-scoped aliases and the
 /// authoritative tick.
 /// </para>

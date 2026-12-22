@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="CryBits.Editors.Views.AssetsModuleView"
+    x:Class="CryBits.Editor.Views.AssetsModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:assets="using:CryBits.Editors.Modules.Assets"
+    xmlns:assets="using:CryBits.Editor.Panels.Assets"
     x:DataType="assets:AssetsViewModel">
     <Grid RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Spacing="8">

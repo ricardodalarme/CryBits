@@ -1,8 +1,8 @@
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 
-namespace CryBits.Content.Workspace.Editing;
+namespace CryBits.Content.Pipeline.Workspace.Editing;
 
 /// <summary>
 /// Replaces the game rule tunables.

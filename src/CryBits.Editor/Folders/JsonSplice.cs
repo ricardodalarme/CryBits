@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace CryBits.Editors.Folders;
+namespace CryBits.Editor.Folders;
 
 /// <summary>
 /// Finds the bytes of one value in a JSON text, so a changed number or string can be replaced without

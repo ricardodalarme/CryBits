@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace CryBits.Client.Runtime.Content;
+namespace CryBits.Client.Content;
 
 /// <summary>
 /// Builds the content-addressed locations of cached content.

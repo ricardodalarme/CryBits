@@ -1,10 +1,10 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Format.Reading;
+using CryBits.Content.Reading;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Content.Workspace.Publishing;
+using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -14,7 +14,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace CryBits.Editors.Folders;
+namespace CryBits.Editor.Folders;
 
 /// <summary>
 /// A game kept as a folder of JSON files and assets, opened for editing.

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>The registered names of one kind and the number each has on the wire and in saves.</summary>
 public sealed class NameTable

@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// One structured failure produced while reading a bundle.

@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using CryBits.Content.Format.Bundles;
-using CryBits.Content.Format.Hashing;
+using CryBits.Content.Bundles;
+using CryBits.Content.Hashing;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Format.Serialization;
+namespace CryBits.Content.Serialization;
 
 /// <summary>
 /// The fully materialized byte layout of a bundle.

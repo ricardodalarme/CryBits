@@ -5,12 +5,12 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.Modules.Tilesets;
+using CryBits.Editor.Panels.Tilesets;
 using System.Buffers.Binary;
 using System.Text;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The asset import path: content-addressed identity, image headers, pivots, frames, tile grids, and the

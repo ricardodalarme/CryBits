@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 using System.Text;
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Compiler.Bundles;
+namespace CryBits.Content.Serialization;
 
 /// <summary>
 /// A little-endian binary writer used by every compiler-owned section payload.

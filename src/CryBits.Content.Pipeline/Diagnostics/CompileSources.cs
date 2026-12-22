@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace CryBits.Content.Compiler.Diagnostics;
+namespace CryBits.Content.Pipeline.Diagnostics;
 
 /// <summary>
 /// Builds the stable source strings used by compiler diagnostics.

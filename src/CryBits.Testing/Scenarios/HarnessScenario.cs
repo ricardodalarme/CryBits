@@ -6,7 +6,7 @@ using CryBits.Simulation.Domain.Trade;
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace CryBits.Simulation.Harness.Scenarios;
+namespace CryBits.Testing.Scenarios;
 
 /// <summary>
 /// An immutable, replayable simulation scenario: content, configuration, and the actions applied per tick.

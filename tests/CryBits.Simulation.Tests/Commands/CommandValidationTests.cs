@@ -2,8 +2,8 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Tests.Commands;
 
@@ -14,7 +14,7 @@ namespace CryBits.Simulation.Tests.Commands;
 /// </summary>
 public sealed class CommandValidationTests
 {
-    private const string CommandsNamespace = "CryBits.Simulation.Contracts.Commands";
+    private const string CommandsNamespace = "CryBits.Contracts.Commands";
 
     private static readonly EntityHandle Actor = new(3, 1);
     private static readonly EntityHandle Target = new(4, 1);

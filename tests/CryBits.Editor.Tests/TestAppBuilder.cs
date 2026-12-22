@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Headless;
-using CryBits.Editors;
+using CryBits.Editor;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The Avalonia application builder the headless test session uses.

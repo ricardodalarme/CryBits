@@ -1,4 +1,4 @@
-namespace CryBits.Content.Workspace.Serialization;
+namespace CryBits.Content.Pipeline.Workspace.Serialization;
 
 /// <summary>
 /// The stable failure codes of the workspace edit-log codec.

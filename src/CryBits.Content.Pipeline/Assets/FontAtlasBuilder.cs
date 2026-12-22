@@ -1,5 +1,5 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using HarfBuzzSharp;
 using SkiaSharp;
@@ -7,7 +7,7 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Pipeline.Assets;
 
 /// <summary>The result of compiling one font asset.</summary>
 /// <param name="Descriptor">The font descriptor for the content catalog.</param>

@@ -1,6 +1,7 @@
+using CryBits.Content.Assets;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Pipeline.Assets;
 
 /// <summary>One item offered to the atlas packer.</summary>
 /// <param name="Key">The caller's item key, used to map placements back.</param>

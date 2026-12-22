@@ -2,12 +2,12 @@ using System.ComponentModel;
 using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>The play tools. Their names are a public interface (ADR-084).</summary>
 [McpServerToolType]
@@ -247,7 +247,7 @@ public sealed class PlayTools(PlaySession game)
 
     private Task<string> Act(
         string player,
-        Func<Player, Task<CryBits.Client.Composition.Session.ClientCommandResult>> send,
+        Func<Player, Task<CryBits.Client.Session.ClientCommandResult>> send,
         CancellationToken cancellationToken) => Run(async () =>
     {
         Player who = game.Find(player);

@@ -1,15 +1,15 @@
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using System.Globalization;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
-namespace CryBits.Simulation.Harness.Scenarios;
+namespace CryBits.Testing.Scenarios;
 
 /// <summary>Creates the player entity described by a <see cref="PlayerSpawn"/>.</summary>
 internal sealed class SpawnPlayerAction : ScenarioAction

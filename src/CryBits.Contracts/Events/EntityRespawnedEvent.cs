@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// A fact: a dead entity came back.

@@ -1,9 +1,9 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes a serialized content bundle into a <see cref="ContentSnapshot"/> and its side catalogs.

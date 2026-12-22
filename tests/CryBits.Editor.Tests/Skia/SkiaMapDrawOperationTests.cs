@@ -1,10 +1,10 @@
 using Avalonia;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Text;
 
-namespace CryBits.Rendering.Tests.Skia;
+namespace CryBits.Editor.Tests.Skia;
 
 /// <summary>The Avalonia draw operation's local-viewport contract.</summary>
 public sealed class SkiaMapDrawOperationTests

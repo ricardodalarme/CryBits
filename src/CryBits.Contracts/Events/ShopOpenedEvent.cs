@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>A fact for one player: a shop is now open for them.</summary>
 /// <param name="Entity">The zone-local handle of the entity that opened the shop.</param>

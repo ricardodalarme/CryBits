@@ -51,7 +51,7 @@ public readonly record struct GameplayCommandDecodeError(
 /// <see cref="Payload"/> is the generated <c>CryBits.Protocol.Messages</c>
 /// payload type for <see cref="Kind"/>. The decoder never boxes a typed W3-B
 /// simulation command: the protocol layer may not reference
-/// <c>CryBits.Simulation.Contracts</c>, so the server ingress adapter maps this
+/// <c>CryBits.Contracts</c>, so the server ingress adapter maps this
 /// wire payload onto the typed command after it has resolved session ownership.
 /// </para>
 /// <para>

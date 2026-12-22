@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 /// <summary>
 /// A synchronous command that never throws from <see cref="ICommand.Execute"/>.

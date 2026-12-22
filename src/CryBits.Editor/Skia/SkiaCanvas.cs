@@ -1,7 +1,7 @@
 using CryBits.Rendering.DrawLists;
 using SkiaSharp;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// The <c>SKCanvas</c> implementation of <see cref="ISkiaCanvas"/>.

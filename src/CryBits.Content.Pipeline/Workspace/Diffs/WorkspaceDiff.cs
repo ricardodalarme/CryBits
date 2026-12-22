@@ -1,8 +1,8 @@
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Diffs;
+namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
 /// <summary>
 /// One changed document in a <see cref="WorkspaceDiff"/>.

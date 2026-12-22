@@ -1,6 +1,6 @@
 using CryBits.Content.Localization;
 
-namespace CryBits.Editors.Modules.Definitions;
+namespace CryBits.Editor.Panels.Definitions;
 
 /// <summary>What a list or picker calls a definition.</summary>
 public static class DefinitionLabel

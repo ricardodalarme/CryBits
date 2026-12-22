@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 
 namespace CryBits.Simulation.Domain.Party;
 

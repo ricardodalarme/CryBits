@@ -2,7 +2,7 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Movement.Collision;
+namespace CryBits.Contracts.Movement.Collision;
 
 /// <summary>
 /// Adapts published <see cref="MapCatalog"/> content to <see cref="IMapCollision"/>.

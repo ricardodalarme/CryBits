@@ -1,11 +1,12 @@
-using CryBits.Content.Compiler.Maps;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Tests;
+using CryBits.Content.Pipeline.Maps;
+using CryBits.Content.Bundles;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>Map chunk codec and map compilation tests.</summary>
 public sealed class MapChunkTests

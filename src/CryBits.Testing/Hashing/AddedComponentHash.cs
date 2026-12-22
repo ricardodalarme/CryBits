@@ -6,7 +6,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 
-namespace CryBits.Simulation.Harness.Hashing;
+namespace CryBits.Testing.Hashing;
 
 /// <summary>
 /// Hashes a component the engine has no writer for, field by field, so padding bytes never count.

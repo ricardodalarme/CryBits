@@ -1,6 +1,6 @@
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>
 /// The engine's own components, registered through the same API games use. Add it when a module reads or
@@ -13,7 +13,7 @@ public sealed class RpgShared : IGameModule
     {
         ArgumentNullException.ThrowIfNull(game);
         game.AddComponent<Position>("rpg.position", ComponentId.Position)
-            .AddComponent<Movement>("rpg.movement", ComponentId.Movement)
+            .AddComponent<Components.Movement>("rpg.movement", ComponentId.Movement)
             .AddComponent<Vitals>("rpg.vitals", ComponentId.Vitals)
             .AddComponent<Appearance>("rpg.appearance", ComponentId.Appearance)
             .AddComponent<PlayerProfile>("rpg.player_profile", ComponentId.PlayerProfile)

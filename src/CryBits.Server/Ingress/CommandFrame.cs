@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Messages;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Ingress;
@@ -66,7 +66,7 @@ public enum CommandDecodeStatus
 /// <para>
 /// The decoder is expected to build the command through its contract constructor, so an out-of-range slot,
 /// an absent target, a non-cardinal direction, or a non-zero-sequence violation raises
-/// <see cref="CryBits.Simulation.Contracts.Commands.CommandValidationException"/>. Ingress converts that
+/// <see cref="CryBits.Contracts.Commands.CommandValidationException"/>. Ingress converts that
 /// exception into a <see cref="CommandRejectedEvent"/> and keeps the session and the tick alive.
 /// </para>
 /// <para>

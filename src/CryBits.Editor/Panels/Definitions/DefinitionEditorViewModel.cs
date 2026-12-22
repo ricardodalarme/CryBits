@@ -1,16 +1,16 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
-namespace CryBits.Editors.Modules.Definitions;
+namespace CryBits.Editor.Panels.Definitions;
 
 /// <summary>The definition kinds the module can author.</summary>
 public enum DefinitionEditorKind

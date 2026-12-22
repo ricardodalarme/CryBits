@@ -3,7 +3,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Assets;
 
 /// <summary>The pixel format of a compiled atlas page.</summary>
 public enum AtlasPageFormat : byte

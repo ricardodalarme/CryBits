@@ -4,7 +4,7 @@ using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Tests.Scenes;

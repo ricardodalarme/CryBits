@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Movement.Free;
+namespace CryBits.Contracts.Movement.Free;
 
 /// <summary>
 /// The feet box and corner nudge of every character, shared by the server and client prediction.

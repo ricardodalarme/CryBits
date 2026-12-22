@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// A fact: the party membership of an entity changed.

@@ -3,13 +3,13 @@ using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 
-namespace CryBits.Content.Workspace.Serialization;
+namespace CryBits.Content.Pipeline.Workspace.Serialization;
 
 /// <summary>
 /// Serializes and replays the edit log of a persisted workspace draft.

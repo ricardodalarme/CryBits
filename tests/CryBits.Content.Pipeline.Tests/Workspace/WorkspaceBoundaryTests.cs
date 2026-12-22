@@ -1,10 +1,11 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Tests.Validation;
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies the workspace boundary: no IO, network, or server dependency.</summary>
 public sealed class WorkspaceBoundaryTests
@@ -59,7 +60,7 @@ public sealed class WorkspaceBoundaryTests
         var item = baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId);
 
         workspace.Apply(
-            new CryBits.Content.Workspace.Editing.UpdateDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
+            new CryBits.Content.Pipeline.Workspace.Editing.UpdateDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 ValidationTestData.ItemId,
                 item with { MaxStack = 7 }));
 

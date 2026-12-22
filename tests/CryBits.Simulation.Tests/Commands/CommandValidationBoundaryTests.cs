@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Tests.Commands;
 

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using CryBits.Content.Format.Bundles;
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Bundles;
+using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Tests.Format;

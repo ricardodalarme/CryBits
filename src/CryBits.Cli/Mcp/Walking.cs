@@ -3,11 +3,11 @@ using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
-using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Rendering.Views;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 
-namespace CryBits.Mcp;
+namespace CryBits.Cli.Mcp;
 
 /// <summary>
 /// Walks a player the way a person does: one movement input per tick, around walls. This is the only place

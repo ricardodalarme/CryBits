@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Movement.Paths;
+namespace CryBits.Contracts.Movement.Paths;
 
 /// <summary>
 /// The reason a path search produced no usable path.

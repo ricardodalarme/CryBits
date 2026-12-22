@@ -11,8 +11,8 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using GeneratedKeyframeRequest = CryBits.Protocol.Messages.KeyframeRequest;
 using GeneratedKeyframeResponse = CryBits.Protocol.Messages.KeyframeResponse;
 
@@ -342,9 +342,9 @@ public sealed class ServerTickHostTests
 
         Assert.True(harness.Host.TryGetEmitter(session.Id, out GameplayEventEmitter emitter));
 
-        var chat = new CryBits.Simulation.Contracts.Events.ChatMessageEvent(
+        var chat = new CryBits.Contracts.Events.ChatMessageEvent(
             player,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+            CryBits.Contracts.Commands.ChatChannel.Local,
             CryBits.Core.Collections.FixedString256.From("hello"),
             harness.CurrentTick);
 

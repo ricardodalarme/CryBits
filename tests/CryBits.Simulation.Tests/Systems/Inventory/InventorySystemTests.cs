@@ -1,14 +1,14 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Equipment;
 using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Shops;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 

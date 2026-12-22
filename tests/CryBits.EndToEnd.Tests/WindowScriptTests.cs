@@ -1,6 +1,7 @@
+using CryBits.Client.Tests;
 using System.Diagnostics;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>
 /// The real client program, in a window, driven through its screens by mouse and keyboard input. It needs a
@@ -21,7 +22,7 @@ public sealed class WindowScriptTests
         {
             ArgumentList =
             {
-                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Host.dll"),
+                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.dll"),
                 "--game", server.Game,
                 "--server", server.Address,
                 "--volume", "0",

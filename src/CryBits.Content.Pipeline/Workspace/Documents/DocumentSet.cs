@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// The complete, immutable document set of one content snapshot, keyed by <see cref="DocumentPath"/>.

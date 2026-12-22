@@ -1,10 +1,10 @@
-using CryBits.Client.Host.World;
-using CryBits.Client.Runtime;
-using CryBits.Client.Runtime.Events;
+using CryBits.Client.World;
+using CryBits.Client;
+using CryBits.Client.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 
-namespace CryBits.Client.Host.Tests;
+namespace CryBits.Client.Tests;
 
 public sealed class WorldFeedbackTests
 {
