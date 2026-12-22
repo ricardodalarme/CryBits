@@ -56,6 +56,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private bool _isDirty;
     private bool _isValidating;
     private bool _isBusy;
+    private bool _isBottomPanelOpen;
     private bool _disposed;
 
     /// <summary>Creates the shell view model.</summary>
@@ -205,6 +206,13 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
                 RaiseCommandStates();
             }
         }
+    }
+
+    /// <summary>Whether the collapsible Validation and Play output panel is open.</summary>
+    public bool IsBottomPanelOpen
+    {
+        get => _isBottomPanelOpen;
+        set => SetProperty(ref _isBottomPanelOpen, value);
     }
 
     /// <summary>Whether a workspace is open.</summary>

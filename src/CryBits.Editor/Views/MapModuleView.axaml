@@ -6,196 +6,382 @@
     xmlns:rendering="using:CryBits.Editor.Rendering"
     xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
     x:DataType="maps:MapEditorViewModel">
-    <Grid RowDefinitions="Auto,*" RowSpacing="8">
-        <StackPanel Spacing="6">
-            <TextBlock Text="Maps" FontSize="24" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Map" FontSize="11" Opacity="0.6" />
+    <Grid RowDefinitions="*">
+        <Grid ColumnDefinitions="250,*,310" ColumnSpacing="0">
+            <Border
+                Grid.Column="0"
+                BorderThickness="0,0,1,0"
+                BorderBrush="{DynamicResource PanelBorderBrush}"
+                Background="{DynamicResource PanelBackground1}">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="5" Margin="8">
+                    <TextBlock Grid.Row="0" Text="Tileset" FontWeight="SemiBold" />
                     <ComboBox
-                        Width="180"
-                        ItemsSource="{Binding MapChoices}"
-                        SelectedIndex="{Binding SelectedMapIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <Button Content="Fit map" VerticalAlignment="Bottom" Command="{Binding FitMapCommand}" />
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Tool" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="140"
-                        ItemsSource="{Binding ToolNames}"
-                        SelectedIndex="{Binding ActiveToolIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Layer" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="120"
-                        ItemsSource="{Binding LayerNames}"
-                        SelectedIndex="{Binding ActiveLayerIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="NPC" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="140"
-                        ItemsSource="{Binding NpcChoices}"
-                        SelectedIndex="{Binding SelectedNpcIndex, Mode=TwoWay}" />
-                </StackPanel>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Flags" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="120"
-                        ItemsSource="{Binding PaintFlagOptions}"
-                        SelectedIndex="{Binding PaintFlagsIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Spawn kind" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="110"
-                        ItemsSource="{Binding SpawnKindOptions}"
-                        SelectedIndex="{Binding SpawnKindIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Spawn facing" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="110"
-                        ItemsSource="{Binding DirectionOptions}"
-                        SelectedIndex="{Binding SpawnFacingIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Warp map" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="140"
-                        ItemsSource="{Binding MapChoices}"
-                        SelectedIndex="{Binding WarpTargetMapIndex, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Warp X" FontSize="11" Opacity="0.6" />
-                    <TextBox Width="60" Text="{Binding WarpTargetX, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Warp Y" FontSize="11" Opacity="0.6" />
-                    <TextBox Width="60" Text="{Binding WarpTargetY, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Warp facing" FontSize="11" Opacity="0.6" />
-                    <ComboBox
-                        Width="110"
-                        ItemsSource="{Binding DirectionOptions}"
-                        SelectedIndex="{Binding WarpTargetFacingIndex, Mode=TwoWay}" />
-                </StackPanel>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <TextBlock Text="{Binding MapSummary}" FontSize="11" Opacity="0.7" />
-                <TextBlock Text="{Binding EnvironmentSummary}" FontSize="11" Opacity="0.7" />
-            </StackPanel>
-        </StackPanel>
-
-        <Grid Grid.Row="1" ColumnDefinitions="274,*,320" ColumnSpacing="10">
-            <Border BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}" Padding="6">
-                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6">
-                    <TextBlock Text="Tilesets" FontWeight="SemiBold" />
-                    <ListBox
                         Grid.Row="1"
-                        AutomationProperties.Name="Tilesets"
+                        AutomationProperties.Name="Tileset palette"
+                        HorizontalAlignment="Stretch"
                         ItemsSource="{Binding Palette}"
-                        SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
-                        Background="Transparent"
-                        BorderThickness="0">
-                        <ListBox.ItemTemplate>
+                        SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="maps:MapPaletteEntry">
-                                <TextBlock Text="{Binding DisplayText}" FontSize="12" />
+                                <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" />
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <TextBlock Grid.Row="2" Text="Click a tile to paint with it" FontSize="11" Opacity="0.6" />
-                    <ScrollViewer Grid.Row="3" MaxHeight="270" HorizontalScrollBarVisibility="Auto">
-                        <rendering:TilePickerControl
-                            AutomationProperties.Name="Tile"
-                            ImagePath="{Binding SelectedPaletteImage}"
-                            TileSize="{Binding TileSize}"
-                            SourceX="{Binding PaintSourceX, Mode=TwoWay}"
-                            SourceY="{Binding PaintSourceY, Mode=TwoWay}"
-                            Picked="OnTilePicked" />
-                    </ScrollViewer>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Border
+                        Grid.Row="2"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource PanelBorderBrush}"
+                        Background="{DynamicResource PanelBackground0}"
+                        ClipToBounds="True">
+                        <ScrollViewer
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Auto">
+                            <rendering:TilePickerControl
+                                AutomationProperties.Name="Tile"
+                                ImagePath="{Binding SelectedPaletteImage}"
+                                TileSize="{Binding TileSize}"
+                                SourceX="{Binding PaintSourceX, Mode=TwoWay}"
+                                SourceY="{Binding PaintSourceY, Mode=TwoWay}"
+                                Picked="OnTilePicked" />
+                        </ScrollViewer>
+                    </Border>
+                    <TextBlock
+                        Grid.Row="3"
+                        Text="{Binding PaletteSummary}"
+                        FontSize="11"
+                        Opacity="0.7"
+                        TextTrimming="CharacterEllipsis" />
+                    <Grid Grid.Row="4" RowDefinitions="Auto,96" RowSpacing="4">
+                        <TextBlock Text="Layers" FontWeight="SemiBold" FontSize="12" />
+                        <ListBox
+                            Grid.Row="1"
+                            AutomationProperties.Name="Layers"
+                            ItemsSource="{Binding LayerNames}"
+                            SelectedIndex="{Binding ActiveLayerIndex, Mode=TwoWay}"
+                            Background="Transparent"
+                            BorderThickness="0" />
+                    </Grid>
                 </Grid>
             </Border>
 
-            <Border
-                Grid.Column="1"
-                BorderThickness="1"
-                BorderBrush="{DynamicResource PanelBorderBrush}"
-                Background="{DynamicResource PanelBackground0}"
-                ClipToBounds="True">
-                <rendering:MapCanvasControl Source="{Binding}" />
-            </Border>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+                <Border
+                    Grid.Row="0"
+                    Padding="6,4"
+                    BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource PanelBorderBrush}"
+                    Background="{DynamicResource PanelBackground1}">
+                    <WrapPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,3">
+                            <TextBlock Text="Map" VerticalAlignment="Center" FontSize="11" Opacity="0.7" />
+                            <ComboBox
+                                Width="170"
+                                AutomationProperties.Name="Map"
+                                ItemsSource="{Binding MapChoices}"
+                                SelectedIndex="{Binding SelectedMapIndex, Mode=TwoWay}" />
+                        </StackPanel>
+                        <Button
+                            Content="Fit"
+                            AutomationProperties.Name="Fit map"
+                            Command="{Binding FitMapCommand}"
+                            Margin="0,0,6,3" />
+                        <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,6,3">
+                            <ToggleButton
+                                Content="Select"
+                                AutomationProperties.Name="Tool Select"
+                                Tag="Select"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=0, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Paint"
+                                AutomationProperties.Name="Tool Paint"
+                                Tag="Paint"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=1, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Erase"
+                                AutomationProperties.Name="Tool Erase"
+                                Tag="Erase"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=2, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Collision"
+                                AutomationProperties.Name="Tool Collision"
+                                Tag="Collision"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=3, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Attribute"
+                                AutomationProperties.Name="Tool Attribute"
+                                Tag="Attribute"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=4, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Spawn"
+                                AutomationProperties.Name="Tool Spawn"
+                                Tag="Spawn"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=5, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="NPC"
+                                AutomationProperties.Name="Tool NPC"
+                                Tag="Npc"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=6, Mode=OneWay}"
+                                Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Warp"
+                                AutomationProperties.Name="Tool Warp"
+                                Tag="Warp"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=7, Mode=OneWay}"
+                                Click="OnToolClick" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,3">
+                            <TextBlock Text="Layer" VerticalAlignment="Center" FontSize="11" Opacity="0.7" />
+                            <ComboBox
+                                Width="96"
+                                AutomationProperties.Name="Layer"
+                                ItemsSource="{Binding LayerNames}"
+                                SelectedIndex="{Binding ActiveLayerIndex, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,3">
+                            <TextBlock Text="Flags" VerticalAlignment="Center" FontSize="11" Opacity="0.7" />
+                            <ComboBox
+                                Width="110"
+                                AutomationProperties.Name="Paint flags"
+                                ItemsSource="{Binding PaintFlagOptions}"
+                                SelectedIndex="{Binding PaintFlagsIndex, Mode=TwoWay}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
+                <Border
+                    Grid.Row="1"
+                    BorderThickness="0"
+                    Background="{DynamicResource PanelBackground0}"
+                    ClipToBounds="True">
+                    <rendering:MapCanvasControl AutomationProperties.Name="Map canvas" Source="{Binding}" />
+                </Border>
+
+                <Border
+                    Grid.Row="2"
+                    Padding="6,3"
+                    BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource PanelBorderBrush}"
+                    Background="{DynamicResource PanelBackground1}">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
+                        <TextBlock
+                            Text="{Binding MapSummary}"
+                            FontSize="11"
+                            Opacity="0.8"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="{Binding SelectionSummary}"
+                            FontSize="11"
+                            Opacity="0.8"
+                            VerticalAlignment="Center" />
+                        <TextBlock
+                            Grid.Column="2"
+                            Text="{Binding Status}"
+                            FontSize="11"
+                            Opacity="0.7"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            Grid.Column="3"
+                            Text="{Binding CachedChunkCount, StringFormat='chunks {0}'}"
+                            FontSize="11"
+                            Opacity="0.65"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </Grid>
 
             <Border
                 Grid.Column="2"
-                BorderThickness="1"
+                BorderThickness="1,0,0,0"
                 BorderBrush="{DynamicResource PanelBorderBrush}"
-                Background="{DynamicResource PanelBackground1}"
-                Padding="8">
-                <TabControl x:Name="SidePanel">
-                    <TabItem Header="Properties" FontSize="14">
-                        <Grid RowDefinitions="*,Auto" RowSpacing="6" Margin="0,0,6,0">
-                            <pg:PropertyGrid
-                                x:Name="MapPropertyGrid"
-                                AutomationProperties.Name="Map properties"
-                                DataContext="{Binding MapProperties}"
-                                IsTitleVisible="False"
-                                IsHeaderVisible="False"
-                                IsQuickFilterVisible="False"
-                                NameWidth="110" />
-                            <StackPanel Grid.Row="1" Spacing="6">
-                                <Button Content="Delete map" AutomationProperties.Name="Delete map" Command="{Binding DeleteMapCommand}" />
-                                <Separator />
-                                <TextBlock Text="New map" FontWeight="SemiBold" />
-                                <TextBlock Text="Name" FontSize="11" />
-                                <TextBox AutomationProperties.Name="New map name" Text="{Binding NewMapName, Mode=TwoWay}" />
-                                <TextBlock Text="Width and height (tiles)" FontSize="11" />
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                                    <TextBox AutomationProperties.Name="New map width" Text="{Binding NewMapWidth, Mode=TwoWay}" />
-                                    <TextBox Grid.Column="1" AutomationProperties.Name="New map height" Text="{Binding NewMapHeight, Mode=TwoWay}" />
-                                </Grid>
-                                <Button Content="Create map" AutomationProperties.Name="Create map" Command="{Binding NewMapCommand}" />
-                            </StackPanel>
+                Background="{DynamicResource PanelBackground1}">
+                <Grid RowDefinitions="Auto,Auto,Auto,150,*" RowSpacing="5" Margin="8">
+                    <TextBlock Grid.Row="0" Text="Map Explorer" FontWeight="SemiBold" />
+                    <TextBox
+                        Grid.Row="1"
+                        AutomationProperties.Name="Filter maps"
+                        PlaceholderText="Filter maps..."
+                        Text="{Binding MapFilter, Mode=TwoWay}" />
+                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <TextBox
+                                AutomationProperties.Name="New map name"
+                                PlaceholderText="New map name"
+                                Text="{Binding NewMapName, Mode=TwoWay}" />
+                            <Button
+                                Grid.Column="1"
+                                Content="New"
+                                AutomationProperties.Name="New map"
+                                Command="{Binding NewMapCommand}" />
                         </Grid>
-                    </TabItem>
-                    <TabItem Header="Tile" FontSize="14">
-                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
-                    <TextBlock Text="Tile under the Select tool" Opacity="0.7" />
-                    <WrapPanel Grid.Row="1">
-                        <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
-                        <TextBox Width="60" Text="{Binding AttributeLight, Mode=TwoWay}" />
-                        <TextBox Width="110" Text="{Binding AttributeTrigger, Mode=TwoWay}" />
-                        <Button Content="Apply" Command="{Binding ApplyAttributeCommand}" />
-                    </WrapPanel>
-                    <StackPanel Grid.Row="3" Spacing="6">
-                        <StackPanel Spacing="4" IsVisible="{Binding HasNpcSelection}">
-                            <TextBlock Text="NPC respawn seconds" FontSize="11" />
-                            <TextBox AutomationProperties.Name="Respawn seconds" PlaceholderText="NPC default" Text="{Binding SelectedRespawn, Mode=TwoWay}" />
-                            <Button Content="Set respawn" Command="{Binding ApplyRespawnCommand}" />
-                            <Button Content="Remove NPC" Command="{Binding RemoveSelectedNpcCommand}" />
-                        </StackPanel>
-                        <Button Content="Remove warp" IsVisible="{Binding HasWarpSelection}" Command="{Binding RemoveSelectedWarpCommand}" />
-                        <Button Content="Pick warp target on map" Command="{Binding PickWarpTargetCommand}" />
-                    </StackPanel>
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
+                            <TextBox
+                                Width="50"
+                                AutomationProperties.Name="New map width"
+                                Text="{Binding NewMapWidth, Mode=TwoWay}" />
+                            <TextBox
+                                Grid.Column="1"
+                                Width="50"
+                                AutomationProperties.Name="New map height"
+                                Text="{Binding NewMapHeight, Mode=TwoWay}" />
+                            <Button
+                                Grid.Column="3"
+                                Content="Remove"
+                                AutomationProperties.Name="Delete map"
+                                Command="{Binding DeleteMapCommand}" />
+                        </Grid>
+                    </Grid>
                     <ListBox
-                        Grid.Row="2"
-                        ItemsSource="{Binding InspectorLines}"
+                        Grid.Row="3"
+                        AutomationProperties.Name="Map Explorer"
+                        ItemsSource="{Binding FilteredMaps}"
+                        SelectedItem="{Binding SelectedMapEntry, Mode=TwoWay}"
                         Background="Transparent"
                         BorderThickness="0">
                         <ListBox.ItemTemplate>
-                            <DataTemplate x:CompileBindings="False">
-                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                            <DataTemplate x:DataType="maps:MapExplorerEntry">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+
+                    <TabControl
+                        Grid.Row="4"
+                        x:Name="SidePanel"
+                        AutomationProperties.Name="Map properties and inspector">
+                        <TabItem Header="Properties">
+                            <Grid RowDefinitions="*,Auto" RowSpacing="6" Margin="0,0,4,0">
+                                <pg:PropertyGrid
+                                    x:Name="MapPropertyGrid"
+                                    AutomationProperties.Name="Map properties"
+                                    DataContext="{Binding MapProperties}"
+                                    IsTitleVisible="False"
+                                    IsHeaderVisible="True"
+                                    IsQuickFilterVisible="True"
+                                    NameWidth="105" />
+                                <TextBlock
+                                    Grid.Row="1"
+                                    Text="{Binding EnvironmentSummary}"
+                                    FontSize="11"
+                                    Opacity="0.7"
+                                    TextWrapping="Wrap" />
+                            </Grid>
+                        </TabItem>
+                        <TabItem Header="Inspector">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="10" Margin="0,0,6,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Tool options" FontWeight="SemiBold" FontSize="12" />
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="NPC" FontSize="11" Opacity="0.7" />
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="NPC"
+                                                ItemsSource="{Binding NpcChoices}"
+                                                SelectedIndex="{Binding SelectedNpcIndex, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Spawn kind / facing" FontSize="11" Opacity="0.7" />
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                                <ComboBox
+                                                    AutomationProperties.Name="Spawn kind"
+                                                    ItemsSource="{Binding SpawnKindOptions}"
+                                                    SelectedIndex="{Binding SpawnKindIndex, Mode=TwoWay}" />
+                                                <ComboBox
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="Spawn facing"
+                                                    ItemsSource="{Binding DirectionOptions}"
+                                                    SelectedIndex="{Binding SpawnFacingIndex, Mode=TwoWay}" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding SpawnToolSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Warp target map" FontSize="11" Opacity="0.7" />
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Warp map"
+                                                ItemsSource="{Binding MapChoices}"
+                                                SelectedIndex="{Binding WarpTargetMapIndex, Mode=TwoWay}" />
+                                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                                                <TextBox
+                                                    AutomationProperties.Name="Warp X"
+                                                    PlaceholderText="X"
+                                                    Text="{Binding WarpTargetX, Mode=TwoWay}" />
+                                                <TextBox
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="Warp Y"
+                                                    PlaceholderText="Y"
+                                                    Text="{Binding WarpTargetY, Mode=TwoWay}" />
+                                                <ComboBox
+                                                    Grid.Column="2"
+                                                    AutomationProperties.Name="Warp facing"
+                                                    ItemsSource="{Binding DirectionOptions}"
+                                                    SelectedIndex="{Binding WarpTargetFacingIndex, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Button
+                                                Content="Pick warp target on map"
+                                                AutomationProperties.Name="Pick warp target"
+                                                Command="{Binding PickWarpTargetCommand}" />
+                                            <TextBlock Text="{Binding WarpToolSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="Tile attribute" FontSize="11" Opacity="0.7" />
+                                            <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                                <TextBox
+                                                    AutomationProperties.Name="Attribute light"
+                                                    PlaceholderText="Light"
+                                                    Text="{Binding AttributeLight, Mode=TwoWay}" />
+                                                <TextBox
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="Attribute trigger"
+                                                    PlaceholderText="Trigger"
+                                                    Text="{Binding AttributeTrigger, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Button
+                                                Content="Apply attribute"
+                                                AutomationProperties.Name="Apply attribute"
+                                                Command="{Binding ApplyAttributeCommand}" />
+                                            <TextBlock Text="{Binding AttributeEditorSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Selected tile" FontWeight="SemiBold" FontSize="12" />
+                                        <ItemsControl AutomationProperties.Name="Tile inspector" ItemsSource="{Binding InspectorLines}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:CompileBindings="False">
+                                                    <TextBlock Text="{Binding}" FontSize="11" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Spacing="4" IsVisible="{Binding HasNpcSelection}">
+                                            <TextBlock Text="NPC respawn seconds" FontSize="11" Opacity="0.7" />
+                                            <TextBox
+                                                AutomationProperties.Name="Respawn seconds"
+                                                PlaceholderText="NPC default"
+                                                Text="{Binding SelectedRespawn, Mode=TwoWay}" />
+                                            <Button Content="Set respawn" Command="{Binding ApplyRespawnCommand}" />
+                                            <Button Content="Remove NPC" Command="{Binding RemoveSelectedNpcCommand}" />
+                                        </StackPanel>
+                                        <Button
+                                            Content="Remove warp"
+                                            IsVisible="{Binding HasWarpSelection}"
+                                            Command="{Binding RemoveSelectedWarpCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
                 </Grid>
-                    </TabItem>
-                </TabControl>
             </Border>
         </Grid>
     </Grid>

@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:assets="using:CryBits.Editor.Panels.Assets"
     x:DataType="assets:AssetsViewModel">
-    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Spacing="8">
             <TextBlock Text="Images and sounds" FontSize="24" FontWeight="SemiBold" />
             <StackPanel Orientation="Horizontal" Spacing="8">

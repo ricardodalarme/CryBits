@@ -73,6 +73,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private ImmutableArray<MapId> _mapIds = [];
     private ImmutableArray<ContentId<NpcDefinition>> _npcIds = [];
+    private readonly ObservableCollection<MapExplorerEntry> _allMapEntries = [];
+    private readonly ObservableCollection<MapExplorerEntry> _filteredMaps = [];
+    private MapExplorerEntry? _selectedMapEntry;
+    private string _mapFilter = string.Empty;
     private MapSelection? _selection;
     private MapId _selectedMapId = MapId.Empty;
     private TilePosition _selectedTile;
@@ -140,6 +144,46 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
     /// <summary>The map picker labels.</summary>
     public IReadOnlyList<string> MapChoices => _mapChoices;
+
+    /// <summary>The maps the Map Explorer shows after applying <see cref="MapFilter"/>.</summary>
+    public IReadOnlyList<MapExplorerEntry> FilteredMaps => _filteredMaps;
+
+    /// <summary>The Map Explorer filter text; empty shows every map.</summary>
+    public string MapFilter
+    {
+        get => _mapFilter;
+        set
+        {
+            if (SetProperty(ref _mapFilter, value ?? string.Empty))
+            {
+                RefreshMapExplorer();
+            }
+        }
+    }
+
+    /// <summary>The map selected in the Map Explorer list, or <see langword="null"/> when filtered out.</summary>
+    public MapExplorerEntry? SelectedMapEntry
+    {
+        get => _selectedMapEntry;
+        set
+        {
+            if (value is null)
+            {
+                SetProperty(ref _selectedMapEntry, null);
+                return;
+            }
+
+            if (value.Id == _selectedMapId)
+            {
+                SetProperty(ref _selectedMapEntry, value);
+                return;
+            }
+
+            _selectedMapEntry = value;
+            OnPropertyChanged(nameof(SelectedMapEntry));
+            SelectMap(value.Id);
+        }
+    }
 
     /// <summary>The NPC picker labels.</summary>
     public IReadOnlyList<string> NpcChoices => _npcChoices;
@@ -222,6 +266,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             if (SetProperty(ref _activeTool, value))
             {
                 // The collision tool shows the blocked tiles.
+                OnPropertyChanged(nameof(ActiveToolIndex));
                 InvalidateFrame();
             }
         }
@@ -242,6 +287,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         {
             if (SetProperty(ref _activeLayer, value))
             {
+                OnPropertyChanged(nameof(ActiveLayerIndex));
                 RefreshSelection();
             }
         }
@@ -644,6 +690,12 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         _maps = [];
         _npcIds = [];
         _diagnostics = [];
+        _allMapEntries.Clear();
+        _filteredMaps.Clear();
+        _selectedMapEntry = null;
+        _mapFilter = string.Empty;
+        OnPropertyChanged(nameof(MapFilter));
+        OnPropertyChanged(nameof(SelectedMapEntry));
         ClearMapProperties();
         ApplyAttributeCommand.RaiseCanExecuteChanged();
         FrameInvalidated?.Invoke(this, EventArgs.Empty);
@@ -1308,9 +1360,12 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private void RebuildChoices()
     {
         _mapChoices.Clear();
+        _allMapEntries.Clear();
         foreach (MapContent map in _maps)
         {
-            _mapChoices.Add(Text(map.Definition.Name));
+            var name = Text(map.Definition.Name);
+            _mapChoices.Add(name);
+            _allMapEntries.Add(new MapExplorerEntry(map.Definition.Id, name));
         }
 
         _npcChoices.Clear();
@@ -1321,6 +1376,28 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
         OnPropertyChanged(nameof(SelectedMapIndex));
         OnPropertyChanged(nameof(SelectedNpcIndex));
+        RefreshMapExplorer();
+    }
+
+    /// <summary>Applies <see cref="MapFilter"/> to the Map Explorer list without changing the map picker.</summary>
+    private void RefreshMapExplorer()
+    {
+        var filter = _mapFilter.Trim();
+        _filteredMaps.Clear();
+        foreach (MapExplorerEntry entry in _allMapEntries)
+        {
+            if (filter.Length == 0 || entry.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            {
+                _filteredMaps.Add(entry);
+            }
+        }
+
+        MapExplorerEntry? selected = _filteredMaps.FirstOrDefault(entry => entry.Id == _selectedMapId);
+        if (!ReferenceEquals(_selectedMapEntry, selected))
+        {
+            _selectedMapEntry = selected;
+            OnPropertyChanged(nameof(SelectedMapEntry));
+        }
     }
 
     /// <summary>

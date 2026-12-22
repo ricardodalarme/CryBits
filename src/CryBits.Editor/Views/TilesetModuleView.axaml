@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
     x:DataType="ts:TilesetEditorViewModel">
-    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Tilesets and assets" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />

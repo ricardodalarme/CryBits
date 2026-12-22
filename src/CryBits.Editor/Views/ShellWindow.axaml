@@ -14,83 +14,87 @@
         <KeyBinding Gesture="Meta+S" Command="{Binding SaveCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding PlayCommand}" />
     </Window.KeyBindings>
-    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
-        <Border Grid.Row="0" Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="10">
-                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
-                    <Button Content="New project…" Command="{Binding NewProjectCommand}" />
-                    <Button Content="Open folder…" Command="{Binding OpenProjectCommand}" />
+    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="0">
+        <Border
+            Grid.Row="0"
+            Padding="8,5"
+            BorderThickness="0,0,0,1"
+            BorderBrush="{DynamicResource PanelBorderBrush}"
+            Background="{DynamicResource PanelBackground1}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <ListBox
+                    Grid.Column="0"
+                    AutomationProperties.Name="Modules"
+                    ItemsSource="{Binding Modules}"
+                    SelectedItem="{Binding SelectedModule, Mode=TwoWay}"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    VerticalAlignment="Center"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="2" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EditorModuleViewModel">
+                            <TextBlock
+                                Text="{Binding Title}"
+                                FontSize="12"
+                                ToolTip.Tip="{Binding Description}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button Content="New" AutomationProperties.Name="New project" Command="{Binding NewProjectCommand}" />
+                    <Button Content="Open" AutomationProperties.Name="Open project" Command="{Binding OpenProjectCommand}" />
                     <ComboBox
-                        Width="360"
+                        Width="140"
                         AutomationProperties.Name="Recent projects"
-                        PlaceholderText="Recent projects"
+                        PlaceholderText="Recent"
                         ItemsSource="{Binding RecentProjects}"
                         SelectedItem="{Binding SelectedRecentProject, Mode=TwoWay}" />
-                    <Button Content="Save" Command="{Binding SaveCommand}" />
-                    <Button Content="Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play" />
-                    <Button Content="Stop" Command="{Binding StopPlayCommand}" AutomationProperties.Name="Stop" />
-                </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="CryBits Editor" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding WorkspaceTitle}" Opacity="0.8" />
-                    <TextBlock Text="{Binding DirtySummary}" Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}" FontSize="11" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                    <Button Content="Undo" Command="{Binding UndoCommand}" />
-                    <Button Content="Redo" Command="{Binding RedoCommand}" />
-                    <Button Content="Revert" Command="{Binding RevertCommand}" />
-                    <Button Content="Validate" Command="{Binding ValidateCommand}" />
+                    <Button Content="Save" AutomationProperties.Name="Save" Command="{Binding SaveCommand}" />
+                    <Button Content="Undo" AutomationProperties.Name="Undo" Command="{Binding UndoCommand}" />
+                    <Button Content="Redo" AutomationProperties.Name="Redo" Command="{Binding RedoCommand}" />
+                    <Button Content="Revert" AutomationProperties.Name="Revert" Command="{Binding RevertCommand}" />
+                    <Button Content="Validate" AutomationProperties.Name="Validate" Command="{Binding ValidateCommand}" />
+                    <Button Content="Play" AutomationProperties.Name="Play" Command="{Binding PlayCommand}" />
+                    <Button Content="Stop" AutomationProperties.Name="Stop" Command="{Binding StopPlayCommand}" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" ColumnDefinitions="180,*,260" ColumnSpacing="0">
-            <Border Grid.Column="0" Padding="12" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Modules" FontWeight="SemiBold" Opacity="0.7" />
-                    <ListBox
-                        AutomationProperties.Name="Modules"
-                        ItemsSource="{Binding Modules}"
-                        SelectedItem="{Binding SelectedModule, Mode=TwoWay}"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:EditorModuleViewModel">
-                                <StackPanel Spacing="2" Margin="0,4">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Description}" FontSize="11" Opacity="0.65" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </StackPanel>
-            </Border>
+        <ContentControl Grid.Row="1" x:Name="ModuleHost" Content="{Binding SelectedModule}" />
 
-            <Border Grid.Column="1" Padding="20">
-                <ContentControl x:Name="ModuleHost" Content="{Binding SelectedModule}" />
-            </Border>
-
-            <Border
-                Grid.Column="2"
-                Padding="12"
-                BorderThickness="1,0,0,0"
-                BorderBrush="{DynamicResource PanelBorderBrush}"
-                Background="{DynamicResource PanelBackground1}">
-                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,160" RowSpacing="8">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="Validation" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding ValidationSummary}" Opacity="0.8" />
-                        <TextBlock
-                            Text="{Binding NavigationTarget, StringFormat='Navigate: {0}'}"
-                            FontFamily="monospace"
-                            FontSize="11"
-                            Opacity="0.65" />
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
-                        <Button Content="Validate" Command="{Binding ValidateCommand}" />
-                        <Button Content="Go to source" Command="{Binding NavigateDiagnosticCommand}" />
-                    </StackPanel>
+        <Border
+            Grid.Row="2"
+            x:Name="IssuesPanel"
+            IsVisible="{Binding IsBottomPanelOpen}"
+            Padding="8,6"
+            BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource PanelBorderBrush}"
+            Background="{DynamicResource PanelBackground1}">
+            <Grid Height="190" ColumnDefinitions="3*,2*" ColumnSpacing="12">
+                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="4">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="Validation" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ValidationSummary}" Opacity="0.8" />
+                            <TextBlock
+                                Text="{Binding NavigationTarget, StringFormat='Navigate: {0}'}"
+                                FontFamily="monospace"
+                                FontSize="11"
+                                Opacity="0.65"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                            <Button Content="Validate" AutomationProperties.Name="Validate in problems" Command="{Binding ValidateCommand}" />
+                            <Button Content="Go to source" Command="{Binding NavigateDiagnosticCommand}" />
+                        </StackPanel>
+                    </Grid>
                     <ListBox
                         Grid.Row="2"
                         ItemsSource="{Binding Diagnostics}"
@@ -99,7 +103,7 @@
                         BorderThickness="0">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:DiagnosticItemViewModel">
-                                <StackPanel Spacing="2" Margin="0,5">
+                                <StackPanel Spacing="2" Margin="0,4">
                                     <TextBlock Text="{Binding Severity}" FontSize="11" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding Location}" FontSize="11" Opacity="0.65" FontFamily="monospace" />
@@ -112,39 +116,71 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="Play" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding PlayStatus}" Opacity="0.8" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <Button Content="Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play" />
-                            <Button Content="Stop" Command="{Binding StopPlayCommand}" AutomationProperties.Name="Stop" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock
-                        Grid.Row="4"
-                        Text="Server output and problems"
-                        FontSize="11"
-                        Opacity="0.55" />
-                    <TextBox
-                        x:Name="PlayOutput"
-                        Grid.Row="5"
-                        Text="{Binding PlayOutput, Mode=OneWay}"
-                        IsReadOnly="True"
-                        AcceptsReturn="True"
-                        TextWrapping="Wrap"
-                        FontFamily="monospace"
-                        FontSize="11"
-                        AutomationProperties.Name="Play output"
-                        ScrollViewer.VerticalScrollBarVisibility="Auto" />
                 </Grid>
-            </Border>
-        </Grid>
 
-        <Border Grid.Row="2" Padding="16,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
-            <Grid>
-                <TextBlock Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis" />
+                <Border
+                    Grid.Column="1"
+                    BorderThickness="1,0,0,0"
+                    BorderBrush="{DynamicResource PanelBorderBrush}"
+                    Padding="10,0,0,0">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="{Binding PlayStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                <Button Content="Play" AutomationProperties.Name="Play in problems" Command="{Binding PlayCommand}" />
+                                <Button Content="Stop" AutomationProperties.Name="Stop in problems" Command="{Binding StopPlayCommand}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBox
+                            x:Name="PlayOutput"
+                            Grid.Row="1"
+                            Text="{Binding PlayOutput, Mode=OneWay}"
+                            IsReadOnly="True"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            FontFamily="monospace"
+                            FontSize="11"
+                            AutomationProperties.Name="Play output"
+                            ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Border
+            Grid.Row="3"
+            Padding="8,4"
+            BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource PanelBorderBrush}"
+            Background="{DynamicResource PanelBackground1}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                <ToggleButton
+                    Grid.Column="0"
+                    Content="Validation / Play"
+                    AutomationProperties.Name="Validation and Play output"
+                    IsChecked="{Binding IsBottomPanelOpen, Mode=TwoWay}"
+                    Padding="8,2"
+                    FontSize="11" />
+                <TextBlock
+                    Grid.Column="1"
+                    Text="{Binding StatusMessage}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    Grid.Column="2"
+                    Text="{Binding WorkspaceTitle}"
+                    VerticalAlignment="Center"
+                    Opacity="0.7"
+                    FontSize="11"
+                    MaxWidth="280"
+                    TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock
+                        Text="{Binding DirtySummary}"
+                        FontSize="11"
+                        Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}" />
+                    <TextBlock Text="{Binding ValidationSummary}" FontSize="11" Opacity="0.75" />
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>
