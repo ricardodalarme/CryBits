@@ -29,7 +29,7 @@ namespace CryBits.Simulation.Systems.Common;
 /// silently forget equipment and clamp a maximum down on level-up.
 /// </para>
 /// </remarks>
-internal static class DerivedVitals
+public static class DerivedVitals
 {
     /// <summary>The hit points granted by one point of endurance.</summary>
     internal const int HpPerEndurance = 1;
@@ -54,7 +54,7 @@ internal static class DerivedVitals
     /// This is the single authoritative derivation used by max vitals and by combat (ADR-045). Level is
     /// represented by the stat points it grants and the player allocates, never by a second term.
     /// </remarks>
-    internal static bool TryResolveAttributes(
+    public static bool TryResolveAttributes(
         ContentSnapshot content,
         in PlayerProfile profile,
         in ProgressionComponent progression,
