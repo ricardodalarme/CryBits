@@ -689,6 +689,10 @@ public sealed class GumInterface
         var buttons = new List<(Button Button, Action[] Click)>();
         _bindings.GridDrops.TryGetValue(list, out Action<ItemGridDrop>? drop);
         _bindings.GridWaiting.TryGetValue(list, out Func<bool>? waiting);
+        // The grid forces Regular layout for its own absolutely positioned cells. A plain button
+        // list keeps the layout the screen file gave it, so rows stack instead of overlapping.
+        ChildrenLayout listLayout = container.ChildrenLayout;
+        bool listWraps = container.WrapsChildren;
         var grid = new ItemGrid(
             container,
             list,
@@ -710,6 +714,16 @@ public sealed class GumInterface
             }
 
             grid.Show([]);
+            if (container.ChildrenLayout != listLayout)
+            {
+                container.ChildrenLayout = listLayout;
+            }
+
+            if (container.WrapsChildren != listWraps)
+            {
+                container.WrapsChildren = listWraps;
+            }
+
             while (buttons.Count < entries.Count)
             {
                 GraphicalUiElement visual = buttonTemplate.ToGraphicalUiElement();
