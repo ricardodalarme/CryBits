@@ -44,6 +44,10 @@ public static class WireContract
         where T : struct, IWireContract<T> => TryRead(bytes, null, out value);
 
     /// <summary><see cref="TryRead{T}(ReadOnlySpan{byte}, out T)"/>, translating the entities the sender named.</summary>
+    /// <remarks>
+    /// The delegate must be pure and total: it is called as entities are read, before later bytes and values
+    /// are checked, and it must not throw.
+    /// </remarks>
     /// <returns>False when the bytes are cut short, too long or hold an impossible value.</returns>
     public static bool TryRead<T>(ReadOnlySpan<byte> bytes, Func<EntityHandle, EntityHandle>? entities, out T value)
         where T : struct, IWireContract<T>

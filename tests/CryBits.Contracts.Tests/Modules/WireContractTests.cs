@@ -183,6 +183,40 @@ public sealed partial class WireContractTests
     }
 
     [Fact]
+    public void Truncation_after_an_entity_calls_the_translator_once()
+    {
+        var bytes = WireContract.ToBytes(new Card(new EntityHandle(2, 7), 5));
+
+        for (var length = 8; length < bytes.Length; length++)
+        {
+            var calls = 0;
+            EntityHandle Count(EntityHandle handle)
+            {
+                calls++;
+                return handle;
+            }
+
+            Assert.False(WireContract.TryRead<Card>(bytes.AsSpan(0, length), Count, out _));
+            Assert.Equal(1, calls);
+        }
+    }
+
+    [Fact]
+    public void Trailing_bytes_after_an_entity_call_the_translator_once()
+    {
+        var bytes = WireContract.ToBytes(new Card(new EntityHandle(2, 7), 5));
+        var calls = 0;
+        EntityHandle Count(EntityHandle handle)
+        {
+            calls++;
+            return handle;
+        }
+
+        Assert.False(WireContract.TryRead<Card>([.. bytes, 0], Count, out _));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
     public void Impossible_bytes_before_an_entity_do_not_call_the_translator()
     {
         var calls = 0;

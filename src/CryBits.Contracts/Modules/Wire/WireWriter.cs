@@ -21,6 +21,7 @@ public readonly ref struct WireWriter(IBufferWriter<byte> output)
     private readonly IBufferWriter<byte> _output = output;
 
     /// <summary>Translates entities into what the receiver knows. Unchanged when null.</summary>
+    /// <remarks>The delegate must be pure and total; it must not throw.</remarks>
     public Func<EntityHandle, EntityHandle>? Entities { get; init; }
 
     /// <summary>Writes an entity.</summary>
