@@ -29,13 +29,6 @@
           "LiteNetLib": "[2.1.5, )"
         }
       },
-      "crybits.presentation": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
       "crybits.protocol": {
         "type": "Project",
         "dependencies": {
@@ -45,6 +38,13 @@
       },
       "crybits.protocol.schema": {
         "type": "Project"
+      },
+      "crybits.rendering": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
       },
       "LiteNetLib": {
         "type": "CentralTransitive",
