@@ -56,7 +56,7 @@ public sealed class EndToEndSessionFlowTests
         connection.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
-            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest")));
+            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
         LiveClientSession session = HostTestKit.Session(options, factory, loader, cache, active);
 
@@ -191,7 +191,7 @@ public sealed class EndToEndSessionFlowTests
         second.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
-            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest")));
+            new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
         ClientCommandResult reconnected = await session.ReconnectAsync(ct);
         Assert.True(reconnected.Succeeded, reconnected.Error);

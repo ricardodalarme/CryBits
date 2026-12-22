@@ -163,7 +163,7 @@ public sealed class CharacterServiceTests
     }
 
     [Fact]
-    public async Task Duplicate_character_name_maps_to_invalid_name()
+    public async Task Duplicate_character_name_is_refused_as_taken()
     {
         var repository = new FakeCharacterRepository();
         repository.Characters[TestData.CharacterId] = TestData.Character("Alice");
@@ -181,7 +181,7 @@ public sealed class CharacterServiceTests
         var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsFailure);
-        Assert.Equal(CharacterErrors.InvalidName, result.Error.Code);
+        Assert.Equal(CharacterErrors.NameTaken, result.Error.Code);
     }
 
     [Fact]

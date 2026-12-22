@@ -54,11 +54,7 @@ public sealed record ClientConnectionOptions
     /// <summary>The human-readable client build string sent in <c>ClientHello</c>.</summary>
     public string ClientVersion { get; init; } = "crybits-client/1";
 
-    /// <summary>The zone identity to report in <c>ZoneReady</c>, or empty to derive it.</summary>
-    /// <remarks>
-    /// Protocol v1 does not tell the client its zone before <c>ZoneReady</c>, so an online deployment
-    /// configures the zone it is entering. An offline host supplies the zone of its embedded world.
-    /// </remarks>
+    /// <summary>The zone to report in <c>ZoneReady</c> when the server names none, as offline.</summary>
     public Guid ZoneId { get; init; }
 
     /// <summary>How long the transport connection may take, in seconds.</summary>

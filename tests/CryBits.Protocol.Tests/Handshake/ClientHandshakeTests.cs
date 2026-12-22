@@ -29,7 +29,7 @@ public sealed class ClientHandshakeTests
             ("SubmitAuthenticate", h => h.SubmitAuthenticate(HandshakeTestData.Credentials(), 0, 100)),
             ("AcceptAuthResult", h => h.AcceptAuthResult(HandshakeTestData.AuthSuccess(), 0, 100)),
             ("SubmitSelectCharacter", h => h.SubmitSelectCharacter(HandshakeTestData.Selection(), 0, 100)),
-            ("AcceptContentManifest", h => h.AcceptContentManifest(new ContentManifest(HandshakeTestData.ContentRevision, 1, HandshakeTestData.ManifestHash), 0, 100)),
+            ("AcceptContentManifest", h => h.AcceptContentManifest(new ContentManifest(HandshakeTestData.ContentRevision, 1, HandshakeTestData.ManifestHash, HandshakeTestData.ZoneReady().ZoneId), 0, 100)),
             ("SubmitZoneReady", h => h.SubmitZoneReady(HandshakeTestData.ZoneReady(), 0, 100)),
             ("AcceptZoneData", h => h.AcceptZoneData(0)),
         };

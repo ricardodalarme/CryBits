@@ -110,6 +110,11 @@ public static class ServerCompositionExtensions
                     hashing.MaxConcurrentHashes));
         });
         services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
+        services.TryAddSingleton<IRegistrationService>(provider => new RegistrationService(
+            provider.GetRequiredService<IPersistenceStoreFactory>(),
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value.OpenRegistration,
+            provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton<ICharacterService, CharacterService>();
         services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();

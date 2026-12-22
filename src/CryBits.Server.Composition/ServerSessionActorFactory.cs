@@ -30,6 +30,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly Options.ServerOptions _options;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ServerMetrics _metrics;
+    private readonly IRegistrationService? _registration;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="clock">The monotonic clock.</param>
@@ -44,6 +45,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <param name="options">The server options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="metrics">The server metrics.</param>
+    /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerSessionActorFactory(
         IServerClock clock,
@@ -57,8 +59,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         ICharacterSpawnRequestSink spawnRequests,
         IOptions<Options.ServerOptions> options,
         ILoggerFactory loggerFactory,
-        ServerMetrics metrics)
+        ServerMetrics metrics,
+        IRegistrationService? registration = null)
     {
+        _registration = registration;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
@@ -89,7 +93,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _world,
             _entryGate,
             _content,
-            _loggerFactory.CreateLogger<SessionHandshakePipeline>());
+            _loggerFactory.CreateLogger<SessionHandshakePipeline>(),
+            _registration);
 
         var actor = new SessionActor(
             channel.Id,

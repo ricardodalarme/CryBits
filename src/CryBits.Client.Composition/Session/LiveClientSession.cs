@@ -454,7 +454,7 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
 
             _activeContent.Activate(loaded.Snapshot);
 
-            var zone = _options.Connection.ZoneId;
+            Guid zone = manifest.ZoneId != Guid.Empty ? manifest.ZoneId : _options.Connection.ZoneId;
 
             _zone = zone;
             ContentRevision = revision;

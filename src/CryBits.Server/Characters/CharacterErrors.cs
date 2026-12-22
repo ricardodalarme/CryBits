@@ -41,6 +41,12 @@ public static class CharacterErrors
     /// <summary>Durable storage refused or failed the operation.</summary>
     public const string PersistenceFailed = "character.persistence_failed";
 
+    /// <summary>Another character already has the name.</summary>
+    public const string NameTaken = "character.name_taken";
+
+    /// <summary>The account has no free character slot.</summary>
+    public const string TooMany = "character.too_many";
+
     /// <summary>Creates a not-found failure.</summary>
     public static Error NotFoundError(string message) => new(NotFound, message);
 
@@ -75,4 +81,10 @@ public static class CharacterErrors
     /// <summary>Creates a failure for a spawn with no available tile.</summary>
     /// <param name="message">The human-readable detail.</param>
     public static Error NoSpawnTileError(string message) => new(NoSpawnTile, message);
+
+    /// <summary>Creates a taken-name failure.</summary>
+    public static Error NameTakenError() => new(NameTaken, "A character with that name already exists.");
+
+    /// <summary>Creates a full-account failure.</summary>
+    public static Error TooManyError() => new(TooMany, "The account has no free character slot.");
 }

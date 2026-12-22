@@ -85,6 +85,9 @@ public sealed record ServerOptions
     /// <summary>The game folder to run: the output of the content build. Empty runs no game.</summary>
     public string Game { get; init; } = "";
 
+    /// <summary>Whether players may create accounts from the game.</summary>
+    public bool OpenRegistration { get; init; } = true;
+
     /// <summary>The listener address.</summary>
     public ServerNetworkOptions Network { get; init; } = new();
 

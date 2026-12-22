@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Core.Results;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
@@ -82,9 +81,13 @@ public interface IAuthenticationService
 /// </remarks>
 public sealed class AuthenticationService : IAuthenticationService
 {
+    /// <summary>How many wrong passwords one name may take per minute.</summary>
+    public const int MaxFailuresPerMinute = 10;
+
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly IPasswordHasher _passwordHasher;
     private readonly TimeProvider _timeProvider;
+    private readonly AttemptLimiter _failures;
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
@@ -99,6 +102,7 @@ public sealed class AuthenticationService : IAuthenticationService
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _failures = new AttemptLimiter(MaxFailuresPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
     }
 
     /// <inheritdoc />
@@ -113,7 +117,13 @@ public sealed class AuthenticationService : IAuthenticationService
                 AuthenticationErrors.InvalidRequestError("A username and password are required."));
         }
 
-        var normalized = username.Trim().ToUpper(CultureInfo.InvariantCulture);
+        var normalized = NameRules.Normalize(username);
+
+        // A locked name gets the same answer as a wrong password, whether or not it exists.
+        if (password.Length > NameRules.MaxPasswordLength || _failures.IsExhausted(normalized))
+        {
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
+        }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var found = await scope.Accounts
@@ -127,6 +137,7 @@ public sealed class AuthenticationService : IAuthenticationService
                 // Perform the same work as a real verification so account existence is not observable
                 // from response timing.
                 _passwordHasher.VerifyDummy(password);
+                _failures.Record(normalized);
                 return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
             }
 
@@ -137,6 +148,7 @@ public sealed class AuthenticationService : IAuthenticationService
         var verdict = _passwordHasher.Verify(account.PasswordHash, password);
         if (!verdict.Succeeded)
         {
+            _failures.Record(normalized);
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
         }
 

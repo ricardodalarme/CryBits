@@ -31,6 +31,13 @@ public interface ICharacterService
         CreateCharacterRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Deletes one of the account's characters. There is no undo.</summary>
+    /// <param name="accountId">The authenticated account.</param>
+    /// <param name="characterId">The character to delete.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns>Success, or a stable failure.</returns>
+    Task<Result> DeleteAsync(Guid accountId, Guid characterId, CancellationToken cancellationToken = default);
+
     /// <summary>Selects and loads a character.</summary>
     /// <param name="accountId">The authenticated account.</param>
     /// <param name="characterId">The chosen character.</param>

@@ -136,13 +136,15 @@ public abstract record SessionHandshakeOutcome
 /// </remarks>
 public sealed class SessionHandshakePipeline : ISessionHandshake
 {
-    private const int CharacterSlotCount = 8;
+    private const int CharacterSlotCount = CharacterService.MaxPerAccount;
+    private const int MaxRegistrationsPerSession = 5;
 
     private readonly SessionId _sessionId;
     private readonly IServerClock _clock;
     private readonly SessionTimeoutOptions _timeouts;
     private readonly ServerOptions _options;
     private readonly IAuthenticationService _authentication;
+    private readonly IRegistrationService? _registration;
     private readonly ICharacterService _characters;
     private readonly IWorldRuntime _world;
     private readonly IWorldEntryGate _entryGate;
@@ -155,6 +157,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private Guid _accountId;
     private byte _accessLevel;
     private CharacterSpawnRequest? _selected;
+    private int _registrations;
 
     /// <summary>Creates a pipeline for one accepted session.</summary>
     /// <param name="sessionId">The transport session identity; its value is the handshake session token.</param>
@@ -167,6 +170,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <param name="entryGate">The content and baseline entry gate.</param>
     /// <param name="content">The live content readiness source.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
         SessionId sessionId,
@@ -178,7 +182,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         IWorldRuntime world,
         IWorldEntryGate entryGate,
         IContentReadiness content,
-        ILogger<SessionHandshakePipeline>? logger = null)
+        ILogger<SessionHandshakePipeline>? logger = null,
+        IRegistrationService? registration = null)
     {
         if (sessionId.IsEmpty)
         {
@@ -195,6 +200,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
+        _registration = registration;
 
         _initialDeadline = NextDeadline(_clock.NowMilliseconds, ServerHandshakeState.AwaitingClientHello);
         _handshakeContent = _content.Snapshot;
@@ -253,6 +259,12 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 AcceptClientHelloAsync(hello, cancellationToken),
             MessageIds.Authenticate when decoded is Authenticate authenticate =>
                 await AcceptAuthenticateAsync(authenticate, cancellationToken).ConfigureAwait(false),
+            MessageIds.Register when decoded is Register register =>
+                await AcceptRegisterAsync(register, cancellationToken).ConfigureAwait(false),
+            MessageIds.CreateCharacter when decoded is CreateCharacter create =>
+                await AcceptCreateCharacterAsync(create, cancellationToken).ConfigureAwait(false),
+            MessageIds.DeleteCharacter when decoded is DeleteCharacter delete =>
+                await AcceptDeleteCharacterAsync(delete, cancellationToken).ConfigureAwait(false),
             MessageIds.SelectCharacter when decoded is SelectCharacter selection =>
                 await AcceptSelectCharacterAsync(selection, cancellationToken).ConfigureAwait(false),
             MessageIds.ZoneReady when decoded is ZoneReady ready =>
@@ -426,7 +438,104 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         _selected = loaded.Value;
-        return new SessionHandshakeOutcome.CharacterSelected(_selected, _handshake.CreateContentManifest());
+        return new SessionHandshakeOutcome.CharacterSelected(
+            _selected,
+            _handshake.CreateContentManifest(_selected.State.Zone.Value));
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptRegisterAsync(
+        Register register,
+        CancellationToken cancellationToken)
+    {
+        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Register is only accepted before login.");
+        }
+
+        var error = _registration is null ? AccountError.RegistrationClosed
+            : ++_registrations > MaxRegistrationsPerSession ? AccountError.TooManyAttempts
+            : await _registration
+                .RegisterAsync(register.Username, register.Password, cancellationToken)
+                .ConfigureAwait(false);
+
+        return new SessionHandshakeOutcome.Send(
+            MessageIds.RegisterResult,
+            new RegisterResult((ushort)error),
+            CloseAfterSend: false,
+            SessionCloseReason.None);
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptCreateCharacterAsync(
+        CreateCharacter create,
+        CancellationToken cancellationToken)
+    {
+        if (_handshake.State != ServerHandshakeState.AwaitingSelectCharacter)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Characters are created at character selection.");
+        }
+
+        var request = _content.Snapshot is { } content
+            ? NewCharacter.For(content, create.ClassId, create.Name)
+            : null;
+        if (request is null)
+        {
+            return await SendCharacterListAsync(AccountError.UnknownClass, cancellationToken).ConfigureAwait(false);
+        }
+
+        var created = await _characters.CreateAsync(_accountId, request, cancellationToken).ConfigureAwait(false);
+        var error = created.IsSuccess
+            ? AccountError.None
+            : created.Error.Code switch
+            {
+                CharacterErrors.InvalidName => AccountError.InvalidName,
+                CharacterErrors.NameTaken => AccountError.NameTaken,
+                CharacterErrors.TooMany => AccountError.TooManyCharacters,
+                _ => AccountError.Internal,
+            };
+        return await SendCharacterListAsync(error, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptDeleteCharacterAsync(
+        DeleteCharacter delete,
+        CancellationToken cancellationToken)
+    {
+        if (_handshake.State != ServerHandshakeState.AwaitingSelectCharacter)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Characters are deleted at character selection.");
+        }
+
+        var deleted = await _characters
+            .DeleteAsync(_accountId, delete.CharacterId, cancellationToken)
+            .ConfigureAwait(false);
+        var error = deleted.IsSuccess
+            ? AccountError.None
+            : deleted.Error.Code is CharacterErrors.NotFound or CharacterErrors.NotOwned
+                ? AccountError.CharacterNotFound
+                : AccountError.Internal;
+        return await SendCharacterListAsync(error, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> SendCharacterListAsync(
+        AccountError error,
+        CancellationToken cancellationToken)
+    {
+        var listed = await _characters.ListAsync(_accountId, cancellationToken).ConfigureAwait(false);
+        if (listed.IsFailure)
+        {
+            return Reject(ProtocolErrorCode.Internal, "The character list could not be read.");
+        }
+
+        var summaries = BuildCharacterSummaries(listed.Value);
+        long now = _clock.NowMilliseconds;
+        _handshake.ReplaceCharacters(
+            [.. summaries.Select(static summary => summary.CharacterId)],
+            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
+
+        return new SessionHandshakeOutcome.Send(
+            MessageIds.CharacterList,
+            new CharacterList((ushort)error, summaries),
+            CloseAfterSend: false,
+            SessionCloseReason.None);
     }
 
     private SessionHandshakeOutcome AcceptZoneReady(in ZoneReady ready)

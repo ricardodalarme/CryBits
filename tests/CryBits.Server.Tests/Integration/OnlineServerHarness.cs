@@ -168,6 +168,12 @@ internal sealed class StubCharacterService : ICharacterService
         CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<CharacterRecord>.Fail(CharacterErrors.MissingStateError("unsupported")));
 
+    public Task<Result> DeleteAsync(
+        Guid accountId,
+        Guid characterId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Fail(CharacterErrors.MissingStateError("unsupported")));
+
     public Task<Result<CharacterSpawnRequest>> SelectAsync(
         Guid accountId,
         Guid characterId,
