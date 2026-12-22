@@ -1,9 +1,11 @@
-using CoreSeverity = CryBits.Core.Diagnostics.DiagnosticSeverity;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
+using CoreSeverity = CryBits.Core.Diagnostics.DiagnosticSeverity;
 using RoslynDiagnostic = Microsoft.CodeAnalysis.Diagnostic;
 using RoslynSeverity = Microsoft.CodeAnalysis.DiagnosticSeverity;
 
@@ -51,6 +53,12 @@ public sealed class ScriptCompiler
     private readonly ScriptReferenceSet _references;
     private readonly object _gate = new();
     private ImmutableArray<MetadataReference>? _baseReferences;
+    private string? _baseKey;
+    private string? _additionalKey;
+    private ImmutableArray<MetadataReference>? _combinedReferences;
+    private PreviousCompilation? _previous;
+    private string? _cachedFingerprint;
+    private ScriptCompilationResult? _cachedResult;
 
     /// <summary>Creates a compiler that uses the reference assemblies embedded in the engine.</summary>
     /// <exception cref="InvalidOperationException">
@@ -158,10 +166,14 @@ public sealed class ScriptCompiler
             }
         }
 
-        return CompileCore(new ScriptCompilationRequest(sources.ToImmutable())
+        var request = new ScriptCompilationRequest(sources.ToImmutable())
         {
             References = references.IsDefault ? [] : references,
-        });
+        };
+        lock (_gate)
+        {
+            return CompileCore(request);
+        }
     }
 
     private ScriptCompilationResult CompileCore(ScriptCompilationRequest request)
@@ -197,28 +209,91 @@ public sealed class ScriptCompiler
             return referenceValidation;
         }
 
-        var baseReferences = GetBaseReferences();
-        var metadataReferences = ImmutableArray.CreateBuilder<MetadataReference>(
-            baseReferences.Length + additionalReferences.Length);
-        metadataReferences.AddRange(baseReferences);
-        foreach (var reference in additionalReferences)
+        _baseKey ??= ComputeBaseKey();
+        var additionalKey = ComputeAdditionalKey(additionalReferences);
+        var fingerprint = ComputeFingerprint(request.AssemblyName, sources, _baseKey, additionalKey);
+        if (_cachedResult is not null
+            && string.Equals(_cachedFingerprint, fingerprint, StringComparison.Ordinal))
         {
-            metadataReferences.Add(MetadataReference.CreateFromImage(reference.Image));
+            return _cachedResult with { FromCache = true };
         }
 
-        var trees = new List<SyntaxTree>(sources.Length);
+        var metadataReferences = GetMetadataReferences(additionalReferences, additionalKey);
+        var trees = GetTrees(sources);
+        var referenceKey = string.Concat(_baseKey, "|", additionalKey);
+        var compilation = CreateCompilation(request.AssemblyName, referenceKey, trees, metadataReferences);
+
+        var result = Emit(compilation);
+        _previous = new PreviousCompilation(referenceKey, request.AssemblyName, trees, compilation);
+        _cachedFingerprint = fingerprint;
+        _cachedResult = result;
+        return result;
+    }
+
+    private CSharpCompilation CreateCompilation(
+        string assemblyName,
+        string referenceKey,
+        ImmutableArray<CachedTree> trees,
+        ImmutableArray<MetadataReference> metadataReferences)
+    {
+        var previous = _previous;
+        if (previous is not null
+            && string.Equals(previous.ReferenceKey, referenceKey, StringComparison.Ordinal)
+            && string.Equals(previous.AssemblyName, assemblyName, StringComparison.Ordinal)
+            && SamePaths(previous.Trees, trees))
+        {
+            var compilation = previous.Compilation;
+            for (var index = 0; index < trees.Length; index++)
+            {
+                var oldTree = previous.Trees[index].Tree;
+                var newTree = trees[index].Tree;
+                if (!ReferenceEquals(oldTree, newTree))
+                {
+                    compilation = compilation.ReplaceSyntaxTree(oldTree, newTree);
+                }
+            }
+
+            return compilation;
+        }
+
+        var orderedTrees = new SyntaxTree[trees.Length];
+        for (var index = 0; index < trees.Length; index++)
+        {
+            orderedTrees[index] = trees[index].Tree;
+        }
+
+        return CSharpCompilation.Create(assemblyName, orderedTrees, metadataReferences, CompilationOptions);
+    }
+
+    private ImmutableArray<CachedTree> GetTrees(ImmutableArray<(string Path, string Text)> sources)
+    {
+        var previous = _previous;
+        Dictionary<string, CachedTree>? previousByPath = null;
+        if (previous is not null)
+        {
+            previousByPath = new Dictionary<string, CachedTree>(previous.Trees.Length, StringComparer.Ordinal);
+            foreach (var tree in previous.Trees)
+            {
+                previousByPath[tree.Path] = tree;
+            }
+        }
+
+        var builder = ImmutableArray.CreateBuilder<CachedTree>(sources.Length);
         foreach (var (path, text) in sources)
         {
-            trees.Add(CSharpSyntaxTree.ParseText(text, ParseOptions, path, Encoding.UTF8));
+            if (previousByPath is not null
+                && previousByPath.TryGetValue(path, out var cached)
+                && string.Equals(cached.Text, text, StringComparison.Ordinal))
+            {
+                builder.Add(cached);
+                continue;
+            }
+
+            var tree = CSharpSyntaxTree.ParseText(text, ParseOptions, path, Encoding.UTF8);
+            builder.Add(new CachedTree(path, text, tree));
         }
 
-        var compilation = CSharpCompilation.Create(
-            request.AssemblyName,
-            trees,
-            metadataReferences.ToImmutable(),
-            CompilationOptions);
-
-        return Emit(compilation);
+        return builder.ToImmutable();
     }
 
     private ScriptCompilationResult Emit(CSharpCompilation compilation)
@@ -313,10 +388,110 @@ public sealed class ScriptCompiler
             suggestion);
     }
 
-    private ImmutableArray<MetadataReference> GetBaseReferences()
+    private ImmutableArray<MetadataReference> GetMetadataReferences(
+        ImmutableArray<ScriptReferenceAssembly> additionalReferences,
+        string additionalKey)
     {
+        if (_combinedReferences is not null
+            && string.Equals(_additionalKey, additionalKey, StringComparison.Ordinal))
+        {
+            return _combinedReferences.Value;
+        }
+
         _baseReferences ??= _references.CreateMetadataReferences();
-        return _baseReferences.Value;
+        var builder = ImmutableArray.CreateBuilder<MetadataReference>(
+            _baseReferences.Value.Length + additionalReferences.Length);
+        builder.AddRange(_baseReferences.Value);
+        foreach (var reference in additionalReferences)
+        {
+            builder.Add(MetadataReference.CreateFromImage(reference.Image));
+        }
+
+        var combined = builder.ToImmutable();
+        _additionalKey = additionalKey;
+        _combinedReferences = combined;
+        return combined;
+    }
+
+    private string ComputeBaseKey()
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        AppendString(hash, "CryBits.ScriptReferences.v1");
+        AppendInt32(hash, _references.Assemblies.Length);
+        foreach (var assembly in _references.Assemblies)
+        {
+            AppendString(hash, assembly.Name);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static string ComputeAdditionalKey(ImmutableArray<ScriptReferenceAssembly> references)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        AppendString(hash, "CryBits.ScriptReferences.Additional.v1");
+        AppendInt32(hash, references.Length);
+        foreach (var reference in references)
+        {
+            AppendString(hash, reference.Name);
+            AppendInt32(hash, reference.Image.Length);
+            hash.AppendData(reference.Image.AsSpan());
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static string ComputeFingerprint(
+        string assemblyName,
+        ImmutableArray<(string Path, string Text)> sources,
+        string baseKey,
+        string additionalKey)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        AppendString(hash, "CryBits.ScriptCompiler.v1");
+        AppendString(hash, assemblyName);
+        AppendString(hash, baseKey);
+        AppendString(hash, additionalKey);
+        AppendInt32(hash, sources.Length);
+        foreach (var (path, text) in sources)
+        {
+            AppendString(hash, path);
+            AppendString(hash, text);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static void AppendString(IncrementalHash hash, string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value);
+        AppendInt32(hash, bytes.Length);
+        hash.AppendData(bytes);
+    }
+
+    private static void AppendInt32(IncrementalHash hash, int value)
+    {
+        Span<byte> buffer = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(buffer, value);
+        hash.AppendData(buffer);
+    }
+
+    private static bool SamePaths(ImmutableArray<CachedTree> left, ImmutableArray<CachedTree> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!string.Equals(left[index].Path, right[index].Path, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static ScriptCompilationResult? ValidateSources(
@@ -410,9 +585,21 @@ public sealed class ScriptCompiler
 
         var ordered = new ScriptReferenceAssembly[input.Length];
         input.CopyTo(ordered);
-        Array.Sort(ordered, static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        Array.Sort(ordered, CompareReferences);
         references = ImmutableArray.Create(ordered);
         return null;
+    }
+
+    private static int CompareReferences(ScriptReferenceAssembly left, ScriptReferenceAssembly right)
+    {
+        var result = string.CompareOrdinal(left.Name, right.Name);
+        if (result != 0)
+        {
+            return result;
+        }
+
+        result = left.Image.Length.CompareTo(right.Image.Length);
+        return result != 0 ? result : left.Image.AsSpan().SequenceCompareTo(right.Image.AsSpan());
     }
 
     private static ImmutableArray<ScriptDiagnostic> OrderDiagnostics(List<ScriptDiagnostic> diagnostics)
@@ -472,4 +659,12 @@ public sealed class ScriptCompiler
                     suggestion),
             ],
             false);
+
+    private readonly record struct CachedTree(string Path, string Text, SyntaxTree Tree);
+
+    private sealed record PreviousCompilation(
+        string ReferenceKey,
+        string AssemblyName,
+        ImmutableArray<CachedTree> Trees,
+        CSharpCompilation Compilation);
 }

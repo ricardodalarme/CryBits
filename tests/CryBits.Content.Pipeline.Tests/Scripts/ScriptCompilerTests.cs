@@ -220,6 +220,79 @@ public sealed class ScriptCompilerTests
         Assert.True(result.Success, ScriptTestApi.Describe(result));
         Assert.Empty(result.Diagnostics);
         Assert.NotEmpty(result.AssemblyBytes);
+
+        var cached = compiler.CompileDirectory(directory.Root, [reference]);
+        Assert.True(cached.Success, ScriptTestApi.Describe(cached));
+        Assert.True(cached.FromCache);
+        Assert.Equal(result.AssemblyBytes, cached.AssemblyBytes);
+    }
+
+    /// <summary>A second identical compile reuses the cached result instead of emitting again.</summary>
+    [Fact]
+    public void Compile_second_identical_request_is_cached()
+    {
+        var reference = ScriptTestApi.Reference;
+        var compiler = new ScriptCompiler();
+        var request = ScriptRequests.One(ScriptRequests.MagicChest, reference);
+
+        var first = compiler.Compile(request);
+        var second = compiler.Compile(request);
+
+        Assert.True(first.Success, ScriptTestApi.Describe(first));
+        Assert.False(first.FromCache);
+        Assert.True(second.Success, ScriptTestApi.Describe(second));
+        Assert.True(second.FromCache);
+        Assert.Equal(first.AssemblyBytes, second.AssemblyBytes);
+        Assert.Equal(first.Diagnostics, second.Diagnostics);
+    }
+
+    /// <summary>Editing a source recompiles incrementally and returns to the same bytes when fixed.</summary>
+    [Fact]
+    public void Compile_changed_source_recompiles_and_restores_the_same_bytes()
+    {
+        var reference = ScriptTestApi.Reference;
+        var compiler = new ScriptCompiler();
+        var good = compiler.Compile(ScriptRequests.One(ScriptRequests.MagicChest, reference));
+        Assert.True(good.Success, ScriptTestApi.Describe(good));
+
+        var typo = ScriptRequests.MagicChest.Replace("e.Level < 10", "e.Levl < 10", StringComparison.Ordinal);
+        var broken = compiler.Compile(ScriptRequests.One(typo, reference));
+        Assert.False(broken.Success);
+        Assert.False(broken.FromCache);
+        Assert.Contains(broken.Diagnostics, static diagnostic => diagnostic.Code == "CS1061");
+
+        var fixedResult = compiler.Compile(ScriptRequests.One(ScriptRequests.MagicChest, reference));
+        Assert.True(fixedResult.Success, ScriptTestApi.Describe(fixedResult));
+        Assert.False(fixedResult.FromCache);
+        Assert.Equal(good.AssemblyBytes, fixedResult.AssemblyBytes);
+    }
+
+    /// <summary>A changed assembly name or reference set is not served from the cache.</summary>
+    [Fact]
+    public void Compile_cache_is_invalidated_by_references_and_assembly_name()
+    {
+        var reference = ScriptTestApi.Reference;
+        var compiler = new ScriptCompiler();
+        var source = new ScriptSource("MagicChest.cs", ScriptRequests.MagicChest);
+        var first = compiler.Compile(new ScriptCompilationRequest([source]) { References = [reference] });
+        Assert.True(first.Success, ScriptTestApi.Describe(first));
+
+        var renamed = compiler.Compile(new ScriptCompilationRequest([source])
+        {
+            References = [reference],
+            AssemblyName = "OtherScripts",
+        });
+        Assert.True(renamed.Success, ScriptTestApi.Describe(renamed));
+        Assert.False(renamed.FromCache);
+        Assert.NotEqual(first.AssemblyBytes, renamed.AssemblyBytes);
+
+        var withoutApi = compiler.Compile(new ScriptCompilationRequest([source]));
+        Assert.False(withoutApi.Success);
+        Assert.False(withoutApi.FromCache);
+        Assert.Contains(
+            withoutApi.Diagnostics,
+            static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
+                && diagnostic.Code.StartsWith("CS", StringComparison.Ordinal));
     }
 
     /// <summary>An empty reference set fails with a clear diagnostic instead of a Roslyn error.</summary>
