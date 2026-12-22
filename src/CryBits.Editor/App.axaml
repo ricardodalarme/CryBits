@@ -12,7 +12,11 @@
     xmlns:assets="using:CryBits.Editor.Panels.Assets"
     xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
     xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
+    xmlns:conv="using:CryBits.Editor.Converters"
     RequestedThemeVariant="Dark">
+    <Application.Resources>
+        <conv:IndexEqualsConverter x:Key="IndexEqualsConverter" />
+    </Application.Resources>
     <Application.DataTemplates>
         <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
             <views:MapModuleView />

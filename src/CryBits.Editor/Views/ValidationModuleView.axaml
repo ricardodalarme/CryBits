@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:CryBits.Editor.ViewModels"
     x:DataType="vm:ValidationModuleViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*" RowSpacing="16">
         <StackPanel Spacing="4">
             <TextBlock Text="Validation" FontSize="24" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />

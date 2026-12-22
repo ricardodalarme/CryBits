@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:loc="using:CryBits.Editor.Panels.Localization"
     x:DataType="loc:LocalizationEditorViewModel">
-    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
             <Button Content="Add entry" Command="{Binding AddEntryCommand}" />
             <Button Content="Save entry" Command="{Binding SaveEntryCommand}" />

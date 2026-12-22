@@ -80,7 +80,7 @@ public sealed partial class MapEditorViewModel
             {
                 Name = "Name",
                 DisplayName = "Name",
-                Category = "Map",
+                Category = "General",
                 Description = "The name players read when they enter the map.",
                 ValueType = typeof(string),
                 Getter = current => GameText.Read(_localization, ((MapDefinition)current).Name),
@@ -90,7 +90,7 @@ public sealed partial class MapEditorViewModel
             {
                 Name = "Width",
                 DisplayName = "Width",
-                Category = "Map",
+                Category = "General",
                 Description = "The map width in tiles.",
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Bounds.Width,
@@ -101,7 +101,7 @@ public sealed partial class MapEditorViewModel
             {
                 Name = "Height",
                 DisplayName = "Height",
-                Category = "Map",
+                Category = "General",
                 Description = "The map height in tiles.",
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Bounds.Height,

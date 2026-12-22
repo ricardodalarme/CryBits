@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:def="using:CryBits.Editor.Panels.Definitions"
     x:DataType="def:DefinitionEditorViewModel">
-    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
             <Button Content="New" Command="{Binding NewCommand}" />
             <Button Content="Save" Command="{Binding SaveCommand}" />
