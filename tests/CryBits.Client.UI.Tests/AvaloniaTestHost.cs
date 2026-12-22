@@ -31,6 +31,18 @@ internal static class AvaloniaTestHost
     public static Task<T> Run<T>(Func<T> function) =>
         LazySession.Value.Dispatch(function, CancellationToken.None);
 
+    /// <summary>Runs one asynchronous action on the Avalonia UI thread.</summary>
+    /// <param name="action">The action to run.</param>
+    /// <returns>A task that completes when the action finishes.</returns>
+    public static Task RunAsync(Func<Task> action) =>
+        LazySession.Value.Dispatch(
+            async () =>
+            {
+                await action();
+                return true;
+            },
+            CancellationToken.None);
+
     /// <summary>Pumps pending dispatcher jobs and render ticks.</summary>
     public static void Pump()
     {
