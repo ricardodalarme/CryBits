@@ -1,4 +1,5 @@
 using CryBits.Rendering.DrawLists;
+using System.Collections.Immutable;
 
 namespace CryBits.Rendering.Map;
 
@@ -16,10 +17,25 @@ namespace CryBits.Rendering.Map;
 /// </para>
 /// </remarks>
 /// <param name="Key">The cache identity of the chunk.</param>
-/// <param name="Ground">The ground layer commands.</param>
-/// <param name="Fringe">The fringe layer commands.</param>
+/// <param name="Ground">The ground layer commands, including the base frame of animated tiles.</param>
+/// <param name="Fringe">The fringe layer commands, including the base frame of animated tiles.</param>
 public sealed record MapChunkDrawList(MapChunkKey Key, DrawList Ground, DrawList Fringe)
 {
+    /// <summary>
+    /// The ground commands without animated tiles, for a frame that redraws them from the shared
+    /// clock. Defaults to <see cref="DrawList.Empty"/> when a chunk has no animated tiles.
+    /// </summary>
+    public DrawList GroundWithoutAnimated { get; init; } = DrawList.Empty;
+
+    /// <summary>
+    /// The fringe commands without animated tiles, for a frame that redraws them from the shared
+    /// clock. Defaults to <see cref="DrawList.Empty"/> when a chunk has no animated tiles.
+    /// </summary>
+    public DrawList FringeWithoutAnimated { get; init; } = DrawList.Empty;
+
+    /// <summary>The animated tile templates of the chunk in canonical tile order.</summary>
+    public ImmutableArray<AnimatedTileTemplate> AnimatedTiles { get; init; } = [];
+
     /// <summary>The total number of commands in both layers.</summary>
     public int CommandCount => Ground.Count + Fringe.Count;
 }

@@ -2,6 +2,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Animation;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.Views;
 using CryBits.Rendering.DrawLists;
@@ -36,10 +37,6 @@ namespace CryBits.Rendering.Scenes;
 /// </remarks>
 public sealed class SceneBuilder
 {
-    private const int SheetColumns = 3;
-    private const int SheetRows = 4;
-    private const int StepUnits = 512;
-
     private readonly MapSceneBuilder _maps;
     private readonly AssetCatalog _assets;
 
@@ -79,14 +76,16 @@ public sealed class SceneBuilder
 
         for (var index = 0; index < chunks.Count; index++)
         {
-            builder.AddRange(chunks[index].Ground);
+            builder.AddRange(chunks[index].GroundWithoutAnimated);
+            AddAnimatedTiles(builder, request, chunks[index], SceneLayers.Ground);
         }
 
         AddEntities(builder, request, visible);
 
         for (var index = 0; index < chunks.Count; index++)
         {
-            builder.AddRange(chunks[index].Fringe);
+            builder.AddRange(chunks[index].FringeWithoutAnimated);
+            AddAnimatedTiles(builder, request, chunks[index], SceneLayers.Fringe);
         }
 
         if (request.Overlays is { } overlays)
@@ -133,6 +132,37 @@ public sealed class SceneBuilder
         return chunks;
     }
 
+    /// <summary>Adds the current frame of each animated tile on one layer.</summary>
+    /// <param name="builder">The destination builder.</param>
+    /// <param name="request">The frame inputs, including the shared animation tick.</param>
+    /// <param name="chunk">The cached chunk templates.</param>
+    /// <param name="layer">The render layer to add.</param>
+    private void AddAnimatedTiles(
+        DrawListBuilder builder,
+        SceneBuildRequest request,
+        MapChunkDrawList chunk,
+        int layer)
+    {
+        foreach (AnimatedTileTemplate tile in chunk.AnimatedTiles)
+        {
+            if (tile.Layer != layer
+                || !_assets.TryGet(tile.Asset, out AssetDescriptor? descriptor)
+                || AnimationFrameResolver.Resolve(descriptor, request.AnimationTick) is not { } source)
+            {
+                continue;
+            }
+
+            builder.Add(new DrawSprite(
+                tile.Asset,
+                tile.Destination,
+                source,
+                tile.Layer,
+                tile.YSort,
+                Rgba.White,
+                tile.Flip));
+        }
+    }
+
     /// <summary>Adds ground entities and characters in deterministic layer/Y/key order.</summary>
     /// <param name="builder">The destination builder.</param>
     /// <param name="request">The frame inputs.</param>
@@ -144,13 +174,25 @@ public sealed class SceneBuilder
             return;
         }
 
+        int worldUnitsPerPixel = _maps.ToWorldUnits(1);
         var draws = new List<EntityDraw>(request.Replica.Count);
         foreach (ReplicaEntity entity in request.Replica.Entities)
         {
-            // A slain creature stays in the snapshot until it respawns, but it is not there to be seen.
-            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
+            CharacterAnimationCue? cue = request.AnimationCue?.Invoke(entity);
+
+            // A slain creature stays in the snapshot until it respawns, but it is only visible while
+            // its death clip plays; players keep their death frame.
+            var corpse = entity.Kind == EntityKind.Npc
+                && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
             if (corpse
-                || !entity.Appearance.HasSprite
+                && (cue is not { Animation: CharacterAnimation.Death } deathCue
+                    || !_assets.TryGet(entity.Appearance.Sprite, out AssetDescriptor? deathSheet)
+                    || !CharacterAnimationSelector.IsCueActive(deathSheet, deathCue, request.AnimationTick)))
+            {
+                continue;
+            }
+
+            if (!entity.Appearance.HasSprite
                 || !_assets.TryGet(entity.Appearance.Sprite, out AssetDescriptor? descriptor)
                 || descriptor.Width <= 0
                 || descriptor.Height <= 0)
@@ -166,7 +208,13 @@ public sealed class SceneBuilder
                 ? SceneLayers.GroundEntities
                 : SceneLayers.Characters;
 
-            RectF? source = SheetFrame(entity, descriptor, position);
+            RectF? source = CharacterAnimationPlayer.ResolveFrame(
+                entity,
+                descriptor,
+                cue,
+                request.AnimationTick,
+                position,
+                worldUnitsPerPixel);
             var rect = new RectF(
                 position.X - _maps.ToWorldUnits(descriptor.PivotX),
                 position.Y - _maps.ToWorldUnits(descriptor.PivotY),
@@ -210,24 +258,6 @@ public sealed class SceneBuilder
                 Rgba.White,
                 SpriteFlip.None));
         }
-    }
-
-    // A character sheet is 3 columns by 4 rows: rows face up, right, down and left, column 0 stands
-    // and columns 1 and 2 are steps.
-    private static RectF? SheetFrame(ReplicaEntity entity, AssetDescriptor sheet, WorldPosition shown)
-    {
-        if (sheet.Kind != AssetKind.SpriteSheet || sheet.Width % SheetColumns != 0 || sheet.Height % SheetRows != 0)
-        {
-            return null;
-        }
-
-        var width = sheet.Width / SheetColumns;
-        var height = sheet.Height / SheetRows;
-        var facing = entity.Position.Facing == Direction.None ? Direction.Down : entity.Position.Facing;
-
-        // Steps alternate with the distance covered, so the pace of the feet follows the pace of the walk.
-        var column = entity.Movement is { Moving: true } ? 1 + (((shown.X + shown.Y) / StepUnits) & 1) : 0;
-        return new RectF(column * width, ((int)facing - 1) * height, width, height);
     }
 
     /// <summary>Returns whether a chunk rectangle overlaps the visible world.</summary>

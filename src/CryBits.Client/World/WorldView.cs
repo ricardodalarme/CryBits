@@ -5,6 +5,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Animation;
 using CryBits.Rendering.Views;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
@@ -29,6 +30,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly TextureCache _textures;
     private readonly MonoGameRenderer _renderer;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
+    private readonly Dictionary<EntityKey, CharacterAnimationCue> _animationCues = [];
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
     private readonly Func<PredictionQueue?> _prediction;
@@ -38,6 +40,8 @@ internal sealed partial class WorldView : IDisposable
     private ulong _newestTick;
     private double _tickRemainder;
     private bool _clockStarted;
+    private ulong _animationTick;
+    private double _animationRemainder;
 
     public WorldView(
         GraphicsDevice device,
@@ -72,6 +76,16 @@ internal sealed partial class WorldView : IDisposable
             predicted.AdvanceVisual((int)Math.Round(seconds * 1000.0));
         }
 
+        // The shared animation clock advances with simulation time, independently of whether any
+        // entity moved this frame, so idle, combat and tile animations stay alive while standing.
+        _animationRemainder += Math.Max(0.0, seconds) * 30.0;
+        if (_animationRemainder >= 1.0)
+        {
+            var elapsedTicks = (ulong)_animationRemainder;
+            _animationRemainder -= elapsedTicks;
+            _animationTick += elapsedTicks;
+        }
+
         _labels.Update(seconds);
         while (_events.TryRead(out ClientEvent raised))
         {
@@ -79,8 +93,10 @@ internal sealed partial class WorldView : IDisposable
             {
                 _clockStarted = false;
                 _shown.Clear();
+                _animationCues.Clear();
             }
 
+            RecordAnimationCue(raised);
             Feedback.Show(_labels, raised, player);
         }
 
@@ -159,6 +175,8 @@ internal sealed partial class WorldView : IDisposable
             Revision = _content.Revision,
             Camera = camera,
             Replica = _replica,
+            AnimationTick = _animationTick,
+            AnimationCue = CueFor,
             Placement = Placement,
             Overlays = overlays.Build(),
         });
@@ -181,6 +199,26 @@ internal sealed partial class WorldView : IDisposable
             width,
             height);
     }
+
+    private void RecordAnimationCue(in ClientEvent raised)
+    {
+        switch (raised.Kind)
+        {
+            case ClientEventKind.Damage:
+                _animationCues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, _animationTick);
+                _animationCues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, _animationTick);
+                break;
+            case ClientEventKind.EntityDied:
+                _animationCues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, _animationTick);
+                break;
+            case ClientEventKind.EntityDespawned:
+                _animationCues.Remove(raised.Subject);
+                break;
+        }
+    }
+
+    private CharacterAnimationCue? CueFor(ReplicaEntity entity) =>
+        _animationCues.TryGetValue(entity.Key, out CharacterAnimationCue cue) ? cue : null;
 
     public void Dispose()
     {
