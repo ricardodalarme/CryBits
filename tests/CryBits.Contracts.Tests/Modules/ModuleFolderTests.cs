@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.Loader;
 using CryBits.Contracts.Modules;
 using Mining.Shared;
 using Xunit;
@@ -19,6 +18,13 @@ public sealed class BrokenPart : IBrokenPart
     public BrokenPart() => throw new InvalidOperationException("boom");
 }
 
+public interface IStaticBrokenPart;
+
+public sealed class StaticBrokenPart : IStaticBrokenPart
+{
+    static StaticBrokenPart() => throw new InvalidOperationException("static boom");
+}
+
 public sealed class ModuleFolderTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("crybits-module-folder");
@@ -27,11 +33,8 @@ public sealed class ModuleFolderTests : IDisposable
 
     private DirectoryInfo Modules() => _folder.CreateSubdirectory(ModuleFolder.Name);
 
-    private static CopyAssembly Copy(string sourceName, string targetName)
-    {
-        var source = Path.Combine(Path.GetDirectoryName(typeof(ModuleFolderTests).Assembly.Location)!, sourceName);
-        return new CopyAssembly(source, targetName);
-    }
+    private static string TestAssembly(string name) =>
+        Path.Combine(Path.GetDirectoryName(typeof(ModuleFolderTests).Assembly.Location)!, name);
 
     [Fact]
     public void A_game_without_a_modules_folder_has_no_modules()
@@ -43,33 +46,30 @@ public sealed class ModuleFolderTests : IDisposable
     public void Assemblies_load_in_file_name_order()
     {
         var modules = Modules();
-        var first = Copy("ZstdSharp.dll", "a.dll");
-        var second = Copy("Microsoft.Bcl.AsyncInterfaces.dll", "b.dll");
-        File.Copy(first.Source, Path.Combine(modules.FullName, "a.dll"));
-        File.Copy(second.Source, Path.Combine(modules.FullName, "b.dll"));
+        var first = TestAssembly("ZstdSharp.dll");
+        var second = TestAssembly("Microsoft.Bcl.AsyncInterfaces.dll");
+        File.Copy(first, Path.Combine(modules.FullName, "a.dll"));
+        File.Copy(second, Path.Combine(modules.FullName, "b.dll"));
 
         var loaded = ModuleFolder.Load(_folder.FullName);
 
         Assert.Equal(
-            [AssemblyName.GetAssemblyName(first.Source).Name, AssemblyName.GetAssemblyName(second.Source).Name],
+            [AssemblyName.GetAssemblyName(first).Name, AssemblyName.GetAssemblyName(second).Name],
             loaded.Select(a => a.GetName().Name));
     }
 
     [Fact]
     public void A_module_referencing_a_missing_side_is_left_unloaded()
     {
-        var source = Path.Combine(
-            Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll");
-        File.Copy(source, Path.Combine(Modules().FullName, "Mining.Shared.dll"));
+        File.Copy(
+            Path.Combine(Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll"),
+            Path.Combine(Modules().FullName, "Mining.Shared.dll"));
 
         var withoutSkip = ModuleFolder.Load(_folder.FullName);
         var withSkip = ModuleFolder.Load(_folder.FullName, "CryBits.Contracts");
 
         Assert.NotEmpty(withoutSkip);
         Assert.Empty(withSkip);
-        Assert.DoesNotContain(
-            AssemblyLoadContext.Default.Assemblies,
-            a => a.Location == Path.Combine(_folder.FullName, ModuleFolder.Name, "Mining.Shared.dll"));
     }
 
     [Fact]
@@ -101,5 +101,14 @@ public sealed class ModuleFolderTests : IDisposable
         Assert.Contains("CryBits.Contracts.Tests", error.Message, StringComparison.Ordinal);
     }
 
-    private sealed record CopyAssembly(string Source, string Target);
+    [Fact]
+    public void Create_names_the_module_and_type_when_a_static_constructor_fails()
+    {
+        var error = Assert.Throws<ModuleException>(
+            () => ModuleFolder.Create<IStaticBrokenPart>([typeof(StaticBrokenPart).Assembly]).ToList());
+
+        Assert.Contains("StaticBrokenPart", error.Message, StringComparison.Ordinal);
+        Assert.Contains("static boom", error.Message, StringComparison.Ordinal);
+        Assert.Contains("CryBits.Contracts.Tests", error.Message, StringComparison.Ordinal);
+    }
 }

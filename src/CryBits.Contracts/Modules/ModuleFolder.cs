@@ -103,14 +103,19 @@ public static class ModuleFolder
                     created.Add((T)Activator.CreateInstance(type)!);
                 }
                 catch (Exception exception) when (
-                    exception is TargetInvocationException or MissingMethodException or MemberAccessException
-                        or ArgumentException or InvalidCastException)
+                    exception is TargetInvocationException or TypeInitializationException or TypeLoadException
+                        or FileNotFoundException or FileLoadException or MissingMethodException
+                        or MemberAccessException or ArgumentException or InvalidCastException)
                 {
-                    var reason = exception is TargetInvocationException { InnerException: { } inner }
-                        ? inner.Message
-                        : exception.Message;
+                    var reason = exception;
+                    while (reason is TargetInvocationException or TypeInitializationException
+                        && reason.InnerException is { } inner)
+                    {
+                        reason = inner;
+                    }
+
                     throw new ModuleException(
-                        $"Module '{module}': {type.FullName} could not be created: {reason}", exception);
+                        $"Module '{module}': {type.FullName} could not be created: {reason.Message}", exception);
                 }
             }
         }
