@@ -1,0 +1,30 @@
+{
+  "npcs": [
+    {
+      "id": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d",
+      "name": "npc.villager.name",
+      "description": "npc.villager.description",
+      "sprite": "d8ef41a0-02af-5dd2-a94e-eaff22a489f7",
+      "behavior": "idle",
+      "stats": {
+        "strength": 5,
+        "endurance": 20,
+        "intelligence": 10,
+        "agility": 3,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 500,
+        "mp": 0,
+        "maxHp": 500,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 32,
+      "experienceReward": 0,
+      "drops": [],
+      "dialogue": "npc.villager.greeting",
+      "respawnSeconds": 5
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "npcs": [
+    {
+      "id": "c560ecb7-bc28-5210-bf82-93bd84d66344",
+      "name": "npc.elder.name",
+      "description": "npc.elder.description",
+      "sprite": "51674db2-1d86-52ec-a4bd-2b91e21fbcd9",
+      "behavior": "idle",
+      "stats": {
+        "strength": 5,
+        "endurance": 20,
+        "intelligence": 10,
+        "agility": 3,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 500,
+        "mp": 0,
+        "maxHp": 500,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 32,
+      "experienceReward": 0,
+      "drops": [],
+      "dialogue": "npc.elder.greeting",
+      "respawnSeconds": 5
+    }
+  ]
+}

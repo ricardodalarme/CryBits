@@ -1,6 +1,7 @@
 # Starter game
 
-A village with a trader and, past the east road, wilds full of spiders.
+A small action RPG, built only from content: a village with a trader, the wilds with spiders,
+snakes and worse, and a cave with a one-eyed master at the end.
 
 ```bash
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artifacts/game
@@ -21,13 +22,27 @@ dotnet run --project src/CryBits.Client.App -- --game artifacts/game \
   --script samples/StarterGame/scripts/register-and-play.txt
 ```
 
+## The adventure
+
+| Where | What is there | Way on |
+|---|---|---|
+| Clearing village | Bruno's shop (potions, weapons, armor) and two villagers | The road east |
+| Old wilds | Slimes, spiders, snakes, red caps and bats | The cave at the end of the trail, north east |
+| Cyclops cave | Bats, burning skulls and The Eye Below | The passage south leads back |
+
+Classes: Knight (tough), Ninja (hits hard) and Ranger (in between). The master of the cave is meant
+for two players, or one well equipped one; it drops the best weapon and the only pendant.
+
 ## Character sheets
 
-Each sheet is 3 columns by 4 rows of 32x32 frames. Rows face up, right, down and left, in the
+Each sheet is 3 columns by 4 rows of equal frames. Rows face up, right, down and left, in the
 order of the `Direction` values. Column 0 stands; columns 1 and 2 are steps. So the frame of a
-direction and step is `(direction - 1) * 3 + column`.
+direction and step is `(direction - 1) * 3 + column`. Frames are 16x16, and 50x50 for the cave
+master; `pivotX` and `pivotY` in `assets.json` put the middle of the body on its position.
 
 ## Tilesets
 
-The first cell of the first tileset of a map is its empty cell, so keep it transparent. The
-editor's eraser writes it.
+Tiles are 16x16 (`tileSize` in `rules.json`). The first cell of the first tileset of a map is its
+empty cell, so keep it transparent. The editor's eraser writes it.
+
+Art and sound: see `ASSETS.md`.

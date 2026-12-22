@@ -1,0 +1,60 @@
+{
+  "npcs": [
+    {
+      "id": "188bde2e-9359-5674-868e-55fe21e0bb4c",
+      "name": "npc.skull.name",
+      "description": "npc.skull.description",
+      "sprite": "8dbab19b-5a0d-507e-a3b6-ff012382e54b",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 14,
+        "endurance": 8,
+        "intelligence": 0,
+        "agility": 3,
+        "will": 3
+      },
+      "vitals": {
+        "hp": 110,
+        "mp": 0,
+        "maxHp": 110,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 5,
+      "movementSpeed": 52,
+      "experienceReward": 110,
+      "drops": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 1000,
+          "minAmount": 12,
+          "maxAmount": 24
+        },
+        {
+          "item": "550d0047-dcc8-5699-b697-30affb9a9f62",
+          "chancePerMille": 700,
+          "minAmount": 1,
+          "maxAmount": 2
+        },
+        {
+          "item": "d06bf496-4ac8-573d-9ff6-e8b71eee1afc",
+          "chancePerMille": 90,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "32e02faa-524d-5750-9661-d9718adeb94f",
+          "chancePerMille": 200,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "865bd6bf-6fec-5b72-858d-fddb024f3b8e",
+          "chancePerMille": 50,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ],
+      "respawnSeconds": 35
+    }
+  ]
+}

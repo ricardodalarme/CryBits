@@ -4,7 +4,7 @@
       "id": "e77052b0-c925-54fd-87be-79aedd54bb49",
       "name": "npc.shopkeeper.name",
       "description": "npc.shopkeeper.description",
-      "sprite": "cec357d6-ccc3-53ae-820b-232681a22b3d",
+      "sprite": "9f9d5a0c-69e5-5340-a5f2-88b58bb843f9",
       "behavior": "idle",
       "stats": {
         "strength": 5,

@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "id": "9c7aae7c-3b47-5c1a-9269-1f8c2646e76a",
+      "name": "item.slime_jelly.name",
+      "description": "item.slime_jelly.description",
+      "icon": "e2207179-d8c4-5b98-9a92-983b6de79c95",
+      "kind": "material",
+      "stackable": true,
+      "maxStack": 99,
+      "price": 4,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": []
+    },
+    {
+      "id": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+      "name": "item.spider_fang.name",
+      "description": "item.spider_fang.description",
+      "icon": "86dc4d3f-3587-5729-a935-1e09e9630dbf",
+      "kind": "material",
+      "stackable": true,
+      "maxStack": 99,
+      "price": 8,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": []
+    },
+    {
+      "id": "999f43ea-f03a-56e1-8edf-df6fa5b226d6",
+      "name": "item.bat_wing.name",
+      "description": "item.bat_wing.description",
+      "icon": "af44ea4a-b8c4-59ab-8ce9-9c08f5833515",
+      "kind": "material",
+      "stackable": true,
+      "maxStack": 99,
+      "price": 12,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": []
+    },
+    {
+      "id": "550d0047-dcc8-5699-b697-30affb9a9f62",
+      "name": "item.bone.name",
+      "description": "item.bone.description",
+      "icon": "e97656f3-43cc-5411-a5c5-69e44026936b",
+      "kind": "material",
+      "stackable": true,
+      "maxStack": 99,
+      "price": 18,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": []
+    }
+  ]
+}

@@ -1,410 +1,1320 @@
 {
   "assets": [
     {
-      "id": "8d00be19-4d24-57c3-8712-18ec8ed5a0ea",
+      "id": "7793b033-4cbd-5755-b7fd-b58e81dc6184",
       "kind": "texture",
       "path": "textures/tiles-nature.png"
     },
     {
-      "id": "c5567f19-7249-515c-be16-3a2407e6ec00",
+      "id": "728e7fdc-6ceb-5309-aa7e-12ec5d476332",
       "kind": "texture",
       "path": "textures/tiles-buildings.png"
     },
     {
-      "id": "b30e85a7-37d9-5299-8378-522ed3ef3c05",
+      "id": "d7ba6339-b102-51ad-8a62-cce70c7538e4",
       "kind": "texture",
-      "path": "icons/health-potion.png"
+      "path": "textures/tiles-cave.png"
     },
     {
-      "id": "e42ea141-f958-5464-9dda-433632c20c71",
-      "kind": "texture",
-      "path": "icons/mana-potion.png"
-    },
-    {
-      "id": "f11f083e-0c12-5fdb-9732-8d46a130ce3b",
-      "kind": "texture",
-      "path": "icons/short-sword.png"
-    },
-    {
-      "id": "ac77ab77-5341-54da-9aa9-20b1d10545b4",
-      "kind": "texture",
-      "path": "icons/iron-shield.png"
-    },
-    {
-      "id": "06ffa900-a155-5001-84b9-e38f6d9a41dc",
-      "kind": "texture",
-      "path": "icons/woodsman-axe.png"
-    },
-    {
-      "id": "242ee6e0-e9dc-566e-9fb0-f5742468277f",
+      "id": "5ca70882-9e71-507f-ad0e-798db7a39f7d",
       "kind": "texture",
       "path": "icons/gold.png"
     },
     {
-      "id": "3d8f6a23-1224-5f12-85ca-c8c397283cb2",
+      "id": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "kind": "texture",
+      "path": "icons/health-potion.png"
+    },
+    {
+      "id": "8783096b-6510-536a-b9c4-f967ffafdf08",
+      "kind": "texture",
+      "path": "icons/greater-health-potion.png"
+    },
+    {
+      "id": "659edf78-a182-54fe-b05c-b23b56f1301e",
+      "kind": "texture",
+      "path": "icons/short-sword.png"
+    },
+    {
+      "id": "63c77d4d-6fcb-5a79-98a7-ddf0f669408b",
+      "kind": "texture",
+      "path": "icons/katana.png"
+    },
+    {
+      "id": "b3e99266-e6b7-5f95-b42e-8ebb021b0da5",
+      "kind": "texture",
+      "path": "icons/staff.png"
+    },
+    {
+      "id": "3732bc89-e2cd-5f79-813c-d848c966c29f",
+      "kind": "texture",
+      "path": "icons/woodsman-axe.png"
+    },
+    {
+      "id": "9d5a479d-661a-529d-b294-dbebd6098a29",
+      "kind": "texture",
+      "path": "icons/lance.png"
+    },
+    {
+      "id": "b71178c8-caf9-506e-853c-dce290da62d8",
+      "kind": "texture",
+      "path": "icons/demon-blade.png"
+    },
+    {
+      "id": "f87e4e22-3b05-585f-b6db-6602e043af4f",
+      "kind": "texture",
+      "path": "icons/leather-armor.png"
+    },
+    {
+      "id": "984ca466-1942-5c73-945a-347122733291",
+      "kind": "texture",
+      "path": "icons/iron-armor.png"
+    },
+    {
+      "id": "9f6556df-08ec-56af-b207-20f713461f1b",
+      "kind": "texture",
+      "path": "icons/iron-helmet.png"
+    },
+    {
+      "id": "47230cdc-0c80-5572-984a-026c98bd1e06",
+      "kind": "texture",
+      "path": "icons/iron-gauntlet.png"
+    },
+    {
+      "id": "82761722-0ea5-5d01-85a5-c6a30141c824",
+      "kind": "texture",
+      "path": "icons/swift-boots.png"
+    },
+    {
+      "id": "458544e2-37a8-5662-a906-7f28e93ee7ef",
+      "kind": "texture",
+      "path": "icons/demon-eye.png"
+    },
+    {
+      "id": "86dc4d3f-3587-5729-a935-1e09e9630dbf",
       "kind": "texture",
       "path": "icons/spider-fang.png"
     },
     {
-      "id": "c8a59fe1-f300-50da-83c0-4c0ff66b3c93",
+      "id": "e2207179-d8c4-5b98-9a92-983b6de79c95",
+      "kind": "texture",
+      "path": "icons/slime-jelly.png"
+    },
+    {
+      "id": "af44ea4a-b8c4-59ab-8ce9-9c08f5833515",
+      "kind": "texture",
+      "path": "icons/bat-wing.png"
+    },
+    {
+      "id": "e97656f3-43cc-5411-a5c5-69e44026936b",
+      "kind": "texture",
+      "path": "icons/bone.png"
+    },
+    {
+      "id": "e389ad38-38f3-5197-9896-185e9a7e2175",
       "kind": "spriteSheet",
-      "path": "sprites/hero-male.png",
+      "path": "sprites/knight.png",
+      "pivotX": 8,
+      "pivotY": 10,
       "frames": [
         {
           "x": 0,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 64,
-          "y": 0,
-          "width": 32,
-          "height": 32,
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
           "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 32,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
-          "y": 64,
-          "width": 32,
-          "height": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 0,
-          "y": 96,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 32,
-          "y": 96,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 96,
-          "width": 32,
-          "height": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         }
       ]
     },
     {
-      "id": "50862fe4-f064-5360-8742-b1cd16515a2e",
+      "id": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
       "kind": "spriteSheet",
-      "path": "sprites/hero-female.png",
+      "path": "sprites/ninja.png",
+      "pivotX": 8,
+      "pivotY": 10,
       "frames": [
         {
           "x": 0,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 64,
-          "y": 0,
-          "width": 32,
-          "height": 32,
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
           "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 32,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
-          "y": 64,
-          "width": 32,
-          "height": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 0,
-          "y": 96,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 32,
-          "y": 96,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 96,
-          "width": 32,
-          "height": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         }
       ]
     },
     {
-      "id": "cec357d6-ccc3-53ae-820b-232681a22b3d",
+      "id": "44ffa9bf-9bd2-5d46-9e56-1b3960011869",
+      "kind": "spriteSheet",
+      "path": "sprites/hunter.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "9f9d5a0c-69e5-5340-a5f2-88b58bb843f9",
       "kind": "spriteSheet",
       "path": "sprites/shopkeeper.png",
+      "pivotX": 8,
+      "pivotY": 10,
       "frames": [
         {
           "x": 0,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 64,
-          "y": 0,
-          "width": 32,
-          "height": 32,
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
           "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 32,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
-          "y": 64,
-          "width": 32,
-          "height": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 0,
-          "y": 96,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 32,
-          "y": 96,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 96,
-          "width": 32,
-          "height": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         }
       ]
     },
     {
-      "id": "2b9453d4-4f9c-53ef-998b-d24224396a95",
+      "id": "51674db2-1d86-52ec-a4bd-2b91e21fbcd9",
       "kind": "spriteSheet",
-      "path": "sprites/spider.png",
+      "path": "sprites/villager.png",
+      "pivotX": 8,
+      "pivotY": 10,
       "frames": [
         {
           "x": 0,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 64,
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "d8ef41a0-02af-5dd2-a94e-eaff22a489f7",
+      "kind": "spriteSheet",
+      "path": "sprites/woman.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
           "y": 0,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 0,
           "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
           "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 64,
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "44bc07e5-eeac-5f0d-b8ae-4fe68dbcd6e8",
+      "kind": "spriteSheet",
+      "path": "sprites/slime.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
           "y": 32,
-          "width": 32,
-          "height": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 0,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 32,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 64,
-          "y": 64,
-          "width": 32,
-          "height": 32,
-          "durationTicks": 6
-        },
-        {
-          "x": 0,
-          "y": 96,
-          "width": 32,
-          "height": 32,
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
           "x": 32,
-          "y": 96,
-          "width": 32,
-          "height": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
           "durationTicks": 6
         },
         {
-          "x": 64,
-          "y": 96,
-          "width": 32,
-          "height": 32,
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "e655f8bc-9ca4-5272-a95e-d8bb07d0565e",
+      "kind": "spriteSheet",
+      "path": "sprites/spider.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "579c909b-0ed6-549b-9f09-c2278498f5e5",
+      "kind": "spriteSheet",
+      "path": "sprites/bat.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "8a3140b8-5f41-548a-945f-59463de92b59",
+      "kind": "spriteSheet",
+      "path": "sprites/mushroom.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "8dbab19b-5a0d-507e-a3b6-ff012382e54b",
+      "kind": "spriteSheet",
+      "path": "sprites/skull.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "bc02851b-55a6-5921-a271-8af2f0bce999",
+      "kind": "spriteSheet",
+      "path": "sprites/snake.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ]
+    },
+    {
+      "id": "3deae557-67f3-5ca8-9a8d-3ece0c8ea693",
+      "kind": "spriteSheet",
+      "path": "sprites/cyclops.png",
+      "pivotX": 25,
+      "pivotY": 33,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 50,
+          "y": 0,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 100,
+          "y": 0,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 50,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 50,
+          "y": 50,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 100,
+          "y": 50,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 100,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 50,
+          "y": 100,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 100,
+          "y": 100,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 150,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 50,
+          "y": 150,
+          "width": 50,
+          "height": 50,
+          "durationTicks": 6
+        },
+        {
+          "x": 100,
+          "y": 150,
+          "width": 50,
+          "height": 50,
           "durationTicks": 6
         }
       ]

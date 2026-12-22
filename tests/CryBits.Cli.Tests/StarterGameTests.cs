@@ -30,12 +30,12 @@ public sealed class StarterGameTests
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
             var game = read.Snapshot!;
 
-            Assert.Equal(2, game.Maps.Count);
+            Assert.Equal(3, game.Maps.Count);
             Assert.All(game.Maps.Items, map => Assert.NotEmpty(map.Definition.Warps));
-            Assert.Single(game.Definitions.Classes.Items);
-            Assert.Equal(7, game.Definitions.Items.Items.Count);
+            Assert.Equal(3, game.Definitions.Classes.Items.Count);
+            Assert.Equal(19, game.Definitions.Items.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
-            Assert.Single(game.Definitions.Npcs.Items, npc => npc.Behavior == NpcBehavior.Aggressive);
+            Assert.Equal(7, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);
             Assert.Equal(["en", "pt-BR"], game.Localization.SortedLocales);
             Assert.All(
@@ -51,13 +51,14 @@ public sealed class StarterGameTests
     }
 
     [Fact]
-    public void Every_starter_game_image_has_a_recorded_source()
+    public void Every_starter_game_image_and_sound_has_a_recorded_source()
     {
         var sample = SampleRoot();
         var recorded = File.ReadAllText(Path.Combine(sample, "ASSETS.md"));
 
         Assert.All(
             Directory.EnumerateFiles(Path.Combine(sample, "assets"), "*", SearchOption.AllDirectories)
+                .Concat(Directory.EnumerateFiles(Path.Combine(sample, "audio")))
                 .Where(static file => !Path.GetFileName(file).StartsWith('.')),
             file => Assert.Contains(Path.GetRelativePath(sample, file).Replace('\\', '/'), recorded, StringComparison.Ordinal));
     }

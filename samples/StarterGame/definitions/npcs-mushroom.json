@@ -1,0 +1,48 @@
+{
+  "npcs": [
+    {
+      "id": "1aee0ac1-78b2-5f87-9374-312a57070fe6",
+      "name": "npc.mushroom.name",
+      "description": "npc.mushroom.description",
+      "sprite": "8a3140b8-5f41-548a-945f-59463de92b59",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 10,
+        "endurance": 6,
+        "intelligence": 0,
+        "agility": 1,
+        "will": 2
+      },
+      "vitals": {
+        "hp": 90,
+        "mp": 0,
+        "maxHp": 90,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 4,
+      "movementSpeed": 36,
+      "experienceReward": 75,
+      "drops": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 1000,
+          "minAmount": 8,
+          "maxAmount": 14
+        },
+        {
+          "item": "b65ed617-5043-5711-bf2a-c1b82e870e4e",
+          "chancePerMille": 150,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "chancePerMille": 300,
+          "minAmount": 1,
+          "maxAmount": 2
+        }
+      ],
+      "respawnSeconds": 30
+    }
+  ]
+}

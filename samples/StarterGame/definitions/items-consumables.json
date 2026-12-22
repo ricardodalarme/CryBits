@@ -1,0 +1,42 @@
+{
+  "items": [
+    {
+      "id": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+      "name": "item.health_potion.name",
+      "description": "item.health_potion.description",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 15,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": [
+        {
+          "vital": "hp",
+          "amount": 40,
+          "durationTicks": 0
+        }
+      ]
+    },
+    {
+      "id": "32e02faa-524d-5750-9661-d9718adeb94f",
+      "name": "item.greater_health_potion.name",
+      "description": "item.greater_health_potion.description",
+      "icon": "8783096b-6510-536a-b9c4-f967ffafdf08",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 45,
+      "potionExperience": 0,
+      "modifiers": [],
+      "potionEffects": [
+        {
+          "vital": "hp",
+          "amount": 120,
+          "durationTicks": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "npcs": [
+    {
+      "id": "6fb4e6ea-1dfc-599e-ab16-67ec745ea9f6",
+      "name": "npc.cyclops.name",
+      "description": "npc.cyclops.description",
+      "sprite": "3deae557-67f3-5ca8-9a8d-3ece0c8ea693",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 18,
+        "endurance": 8,
+        "intelligence": 0,
+        "agility": 3,
+        "will": 8
+      },
+      "vitals": {
+        "hp": 450,
+        "mp": 0,
+        "maxHp": 450,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 7,
+      "movementSpeed": 60,
+      "experienceReward": 600,
+      "drops": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 1000,
+          "minAmount": 150,
+          "maxAmount": 250
+        },
+        {
+          "item": "7bf9051f-c3bd-5cb3-b331-d9f9f6fb33e8",
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "49a592a2-2d43-5519-b39a-cf071ff6d71d",
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ],
+      "respawnSeconds": 120
+    }
+  ]
+}
