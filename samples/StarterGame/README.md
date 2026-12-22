@@ -26,9 +26,14 @@ dotnet run --project src/CryBits.Client.App -- --game artifacts/game \
 
 | Where | What is there | Way on |
 |---|---|---|
-| Clearing village | Bruno's shop (potions, weapons, armor) and two villagers | The road east |
+| Clearing village | Bruno's shop (potions, weapons, armor), Tomas the elder and Lia | The road east |
 | Old wilds | Slimes, spiders, snakes, red caps and bats | The cave at the end of the trail, north east |
 | Cyclops cave | Bats, burning skulls and The Eye Below | The passage south leads back |
+
+Talk with **E**. Bruno offers Trade, Ask about the ring and Goodbye. Tomas offers the
+Spider patrol quest: defeat three forest spiders in the Old wilds, then return to hand it
+in for experience and gold. The quest tracker stays on the HUD and **J** opens the quest
+log. Lia only has a single line, which closes with Enter, E or Escape.
 
 Classes: Knight (tough), Ninja (hits hard) and Ranger (in between). The master of the cave is meant
 for two players, or one well equipped one; it drops the best weapon and the only pendant.

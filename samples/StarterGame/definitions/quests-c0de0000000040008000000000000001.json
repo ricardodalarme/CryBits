@@ -1,0 +1,23 @@
+{
+  "quests": [
+    {
+      "id": "c0de0000-0000-4000-8000-000000000001",
+      "name": "quest.spiders.name",
+      "description": "quest.spiders.description",
+      "minLevel": 0,
+      "objectives": [
+        {
+          "kill": "c9975f13-c050-5439-b633-fe449273a971",
+          "count": 3
+        }
+      ],
+      "experience": 60,
+      "rewards": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "amount": 30
+        }
+      ]
+    }
+  ]
+}

@@ -75,6 +75,25 @@
     "map.cave.name": "Cyclops cave",
     "tileset.nature.name": "Nature",
     "tileset.buildings.name": "Buildings",
-    "tileset.cave.name": "Cave"
+    "tileset.cave.name": "Cave",
+    "quest.spiders.name": "Spider patrol",
+    "quest.spiders.description": "Thin the forest spiders east of the village.",
+    "dialogue.shopkeeper.start": "Careful out east. The spiders are hungry.",
+    "dialogue.shopkeeper.trade": "Trade",
+    "dialogue.shopkeeper.ring": "Ask about the ring",
+    "dialogue.shopkeeper.bye": "Goodbye",
+    "dialogue.shopkeeper.ring.text": "It was my grandmother's. She took it off a spider.",
+    "dialogue.shopkeeper.back": "Back",
+    "dialogue.elder.offer": "The spiders have taken the east road. Will you clear three of them?",
+    "dialogue.elder.accept": "I'll clear the spiders",
+    "dialogue.elder.decline": "Not now",
+    "dialogue.elder.active": "Three forest spiders, on the east road. Mind their fangs.",
+    "dialogue.elder.ready": "You look like you found them. Show me the work is done.",
+    "dialogue.elder.finish": "Here is my report",
+    "dialogue.elder.done": "The road is safer with you around.",
+    "dialogue.elder.fallback": "Something with one eye lives under the hill.",
+    "dialogue.elder.bye": "Goodbye",
+    "dialogue.elder.accepted": "Thank you. Come back when the east road is quiet.",
+    "dialogue.elder.finished": "Take this for your trouble."
   }
 }

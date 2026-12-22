@@ -24,7 +24,8 @@
       "experienceReward": 0,
       "drops": [],
       "dialogue": "npc.elder.greeting",
-      "respawnSeconds": 5
+      "respawnSeconds": 5,
+      "conversation": "d1a10000-0000-4000-8000-000000000002"
     }
   ]
 }

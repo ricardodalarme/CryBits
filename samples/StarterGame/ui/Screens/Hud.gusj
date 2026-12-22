@@ -3698,7 +3698,7 @@
           "Name": "Help.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 M mute \u00b7 I bag \u00b7 G gear \u00b7 C stats"
+          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 J quests \u00b7 M mute \u00b7 I bag \u00b7 G gear \u00b7 C stats"
         },
         {
           "Name": "Notice.X",
@@ -4422,7 +4422,7 @@
           "Name": "Dialogue.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 170.0
+          "ValueAsFloat": 220.0
         },
         {
           "Name": "Dialogue.HeightUnits",
@@ -4752,7 +4752,7 @@
           "Name": "DialogueChoices.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 60.0
+          "ValueAsFloat": 100.0
         },
         {
           "Name": "DialogueChoices.HeightUnits",

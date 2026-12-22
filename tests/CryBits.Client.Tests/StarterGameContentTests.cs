@@ -1,0 +1,100 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Reading;
+using CryBits.Core.Ids;
+
+namespace CryBits.Client.Tests;
+
+/// <summary>The starter game ships a reachable conversation and a quest with a reward.</summary>
+public sealed class StarterGameContentTests
+{
+    private static readonly ContentId<NpcDefinition> Merchant =
+        new(Guid.Parse("e77052b0-c925-54fd-87be-79aedd54bb49"));
+
+    private static readonly ContentId<NpcDefinition> Elder =
+        new(Guid.Parse("c560ecb7-bc28-5210-bf82-93bd84d66344"));
+
+    private static readonly ContentId<NpcDefinition> Spider =
+        new(Guid.Parse("c9975f13-c050-5439-b633-fe449273a971"));
+
+    private static readonly ContentId<QuestDefinition> SpiderQuest =
+        new(Guid.Parse("c0de0000-0000-4000-8000-000000000001"));
+
+    [Fact]
+    public void Starter_game_compiles_with_a_merchant_conversation_and_a_spider_quest()
+    {
+        string sample = SampleRoot();
+        string output = Directory.CreateTempSubdirectory("crybits-client-starter-").FullName;
+        try
+        {
+            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+                sample,
+                Path.Combine(sample, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output, "content.cbz")));
+
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
+            Assert.Empty(result.Diagnostics);
+
+            ContentSnapshotReadResult read = ContentBundleSnapshotReader.Read(
+                File.ReadAllBytes(Path.Combine(output, "content.cbz")),
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+            Assert.True(read.Success);
+            ContentSnapshot game = read.Snapshot!;
+
+            Assert.Equal(2, game.Definitions.Get<DialogueDefinition>().Count);
+            Assert.True(game.Definitions.Npcs.TryGet(Merchant, out NpcDefinition? merchant));
+            Assert.NotNull(merchant!.Conversation);
+            Assert.True(game.Definitions.Get<DialogueDefinition>().TryGet(merchant.Conversation!.Value, out DialogueDefinition? shop));
+            Assert.Equal(["start", "ring"], shop!.Nodes.Select(static node => node.Key));
+            Assert.Equal(3, shop.Nodes[0].Choices.Length);
+            Assert.True(shop.Nodes[0].Choices[0].OpensShop);
+            Assert.Equal("ring", shop.Nodes[0].Choices[1].Next);
+
+            Assert.True(game.Definitions.Npcs.TryGet(Elder, out NpcDefinition? elder));
+            Assert.NotNull(elder!.Conversation);
+            Assert.True(game.Definitions.Get<DialogueDefinition>().TryGet(elder.Conversation!.Value, out DialogueDefinition? questDialogue));
+            Assert.Contains(
+                questDialogue!.Nodes.SelectMany(static node => node.Choices),
+                static choice => choice.StartsQuest == SpiderQuest);
+            Assert.Contains(
+                questDialogue.Nodes.SelectMany(static node => node.Choices),
+                static choice => choice.FinishesQuest == SpiderQuest);
+
+            Assert.True(game.Definitions.Get<QuestDefinition>().TryGet(SpiderQuest, out QuestDefinition? quest));
+            QuestObjective objective = Assert.Single(quest!.Objectives);
+            Assert.Equal(Spider, objective.Kill);
+            Assert.Equal(3, objective.Count);
+            Assert.Equal(60, quest.Experience);
+            ItemStackDefinition reward = Assert.Single(quest.Rewards);
+            Assert.Equal(new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3")), reward.Item);
+            Assert.Equal(30, reward.Amount);
+
+            Assert.True(game.Localization.HasKey(new LocalizationKey("quest.spiders.name")));
+            Assert.True(game.Localization.HasKey(new LocalizationKey("dialogue.shopkeeper.start")));
+            Assert.True(game.Localization.HasKey(new LocalizationKey("dialogue.elder.offer")));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    private static string SampleRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            var candidate = Path.Combine(folder.FullName, "samples", "StarterGame");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new DirectoryNotFoundException("samples/StarterGame was not found above the test output.");
+    }
+}

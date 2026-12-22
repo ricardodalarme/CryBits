@@ -75,6 +75,25 @@
     "map.cave.name": "Caverna do ciclope",
     "tileset.nature.name": "Natureza",
     "tileset.buildings.name": "Construções",
-    "tileset.cave.name": "Caverna"
+    "tileset.cave.name": "Caverna",
+    "quest.spiders.name": "Patrulha das aranhas",
+    "quest.spiders.description": "Reduza as aranhas da floresta a leste da vila.",
+    "dialogue.shopkeeper.start": "Cuidado a leste. As aranhas estão famintas.",
+    "dialogue.shopkeeper.trade": "Negociar",
+    "dialogue.shopkeeper.ring": "Perguntar sobre o anel",
+    "dialogue.shopkeeper.bye": "Até logo",
+    "dialogue.shopkeeper.ring.text": "Era da minha avó. Ela tomou de uma aranha.",
+    "dialogue.shopkeeper.back": "Voltar",
+    "dialogue.elder.offer": "As aranhas tomaram a estrada leste. Você limpa três delas?",
+    "dialogue.elder.accept": "Vou limpar as aranhas",
+    "dialogue.elder.decline": "Agora não",
+    "dialogue.elder.active": "Três aranhas da floresta, na estrada leste. Cuidado com as presas.",
+    "dialogue.elder.ready": "Parece que encontrou. Mostre que o trabalho terminou.",
+    "dialogue.elder.finish": "Aqui está meu relatório",
+    "dialogue.elder.done": "A estrada é mais segura com você por perto.",
+    "dialogue.elder.fallback": "Algo de um olho só vive sob o morro.",
+    "dialogue.elder.bye": "Até logo",
+    "dialogue.elder.accepted": "Obrigado. Volte quando a estrada leste estiver calma.",
+    "dialogue.elder.finished": "Leve isto pelo trabalho."
   }
 }
