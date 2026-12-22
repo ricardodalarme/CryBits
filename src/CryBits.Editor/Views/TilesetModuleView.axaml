@@ -12,7 +12,7 @@
 
         <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="12">
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
-                <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                     <TextBlock Text="Tilesets" FontWeight="SemiBold" />
                     <ListBox
                         Grid.Row="1"
@@ -32,7 +32,17 @@
                         <TextBox Grid.Column="1" Text="{Binding TileHeight, Mode=TwoWay}" />
                     </Grid>
                     <Button Grid.Row="4" Content="Generate grid from page" Command="{Binding GenerateGridCommand}" />
-                    <Button Grid.Row="5" Content="Stage tile grid" Command="{Binding ApplyGridCommand}" />
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8">
+                        <Button Content="Apply grid" Command="{Binding ApplyGridCommand}" />
+                        <Button Content="Delete tileset" Command="{Binding DeleteTilesetCommand}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="6" Spacing="4">
+                        <Separator />
+                        <TextBlock Text="New tileset" FontWeight="SemiBold" />
+                        <TextBox AutomationProperties.Name="New tileset name" PlaceholderText="Name" Text="{Binding NewName, Mode=TwoWay}" />
+                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Tileset image" PlaceholderText="Image" ItemsSource="{Binding Images}" SelectedItem="{Binding NewImage, Mode=TwoWay}" />
+                        <Button Content="Create tileset" Command="{Binding NewTilesetCommand}" />
+                    </StackPanel>
                 </Grid>
             </Border>
 

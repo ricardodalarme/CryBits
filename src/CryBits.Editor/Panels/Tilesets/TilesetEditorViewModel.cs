@@ -8,7 +8,9 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -80,6 +82,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private int _tileWidth = 32;
     private int _tileHeight = 32;
     private bool _disposed;
+    private AssetChoice? _newImage;
+    private string _newName = string.Empty;
 
     /// <summary>Creates the module.</summary>
     public TilesetEditorViewModel(EditorAssetImageSource images)
@@ -94,6 +98,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         GenerateGridCommand = new RelayCommand(GenerateGrid, () => _pageSize.Width > 0 && _pageSize.Height > 0);
         ApplyGridCommand = new RelayCommand(ApplyGrid, () => _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0);
         RemoveAssetCommand = new RelayCommand(RemoveSelectedAsset, () => SelectedAsset is not null);
+        NewTilesetCommand = new RelayCommand(() => CreateTileset(), () => _session is not null);
+        DeleteTilesetCommand = new RelayCommand(DeleteTileset, () => _session is not null && SelectedTileset is not null);
     }
 
     /// <summary>Raised when the module's atlas diagnostics changed.</summary>
@@ -189,6 +195,85 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     /// <summary>The command that stages the pending tile grid on the selected tileset.</summary>
     public RelayCommand ApplyGridCommand { get; }
+
+    /// <summary>The command that makes a tileset from <see cref="NewImage"/>.</summary>
+    public RelayCommand NewTilesetCommand { get; }
+
+    /// <summary>The command that removes the selected tileset.</summary>
+    public RelayCommand DeleteTilesetCommand { get; }
+
+    /// <summary>The images a tileset can be cut from.</summary>
+    public IReadOnlyList<AssetChoice> Images { get; private set; } = [];
+
+    /// <summary>The image of the tileset to create.</summary>
+    public AssetChoice? NewImage
+    {
+        get => _newImage;
+        set => SetProperty(ref _newImage, value);
+    }
+
+    /// <summary>The name of the tileset to create.</summary>
+    public string NewName
+    {
+        get => _newName;
+        set => SetProperty(ref _newName, value ?? string.Empty);
+    }
+
+    /// <summary>Makes a tileset from the chosen image, cut into tiles of the game's tile size.</summary>
+    /// <returns><see langword="true"/> when the tileset was created.</returns>
+    public bool CreateTileset()
+    {
+        if (_session is null || _draft is null)
+        {
+            Status = "Open a project before creating a tileset.";
+            return false;
+        }
+
+        if (NewName.Trim().Length == 0 || NewImage is not { } image)
+        {
+            Status = "Type a name and pick an image. Images are imported under Images and sounds.";
+            return false;
+        }
+
+        var size = _draft.Rules.TileSize;
+        var tiles = TileGridBuilder.Build(image.Size, size, size);
+        if (tiles.Length == 0)
+        {
+            Status = FormattableString.Invariant($"The image is smaller than one {size}x{size} tile.");
+            return false;
+        }
+
+        var (name, text) = GameText.Write(_draft.Localization, default, NewName, "tileset", "name");
+        var tileset = new TilesetDefinition
+        {
+            Id = ContentId<TilesetDefinition>.New(),
+            Name = name,
+            Texture = image.Id,
+            TileWidth = size,
+            TileHeight = size,
+            Tiles = tiles,
+        };
+
+        _session.ApplyAll([text!, new AddDefinitionEdit<TilesetDefinition>(tileset)]);
+        SelectedTileset = _tilesets.FirstOrDefault(entry => entry.Id == tileset.Id.Value);
+        NewName = string.Empty;
+        Status = FormattableString.Invariant($"Tileset created with {tiles.Length} tiles. Paint with it on a map.");
+        EditStaged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>Removes the selected tileset. Maps that painted with its image keep their tiles.</summary>
+    public void DeleteTileset()
+    {
+        if (_session is null || SelectedTileset is not { } selection)
+        {
+            return;
+        }
+
+        _session.Apply(new RemoveDefinitionEdit<TilesetDefinition>(new ContentId<TilesetDefinition>(selection.Id)));
+        Status = FormattableString.Invariant($"Removed the tileset {selection.Label}.");
+        EditStaged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>The command that evaluates asset removal.</summary>
     public RelayCommand RemoveAssetCommand { get; }
@@ -400,6 +485,13 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             : AssetUsageIndex.Build(_draft);
         RefreshAssets();
 
+        var chosen = _newImage?.Id;
+        Images = [.. _assets.Where(choice => _draft!.Assets.TryGet(choice.Id, out var asset) &&
+            asset.Kind == AssetKind.Texture && choice.Id != BlankTileAsset.Id)];
+        _newImage = Images.FirstOrDefault(choice => choice.Id == chosen);
+        OnPropertyChanged(nameof(Images));
+        OnPropertyChanged(nameof(NewImage));
+
         _selectedAsset = previousAsset is { } assetId
             ? _assets.FirstOrDefault(choice => choice.Id == assetId)
             : null;
@@ -559,6 +651,8 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     private void RaiseCommandStates()
     {
+        NewTilesetCommand.RaiseCanExecuteChanged();
+        DeleteTilesetCommand.RaiseCanExecuteChanged();
         GenerateGridCommand.RaiseCanExecuteChanged();
         ApplyGridCommand.RaiseCanExecuteChanged();
         RemoveAssetCommand.RaiseCanExecuteChanged();
