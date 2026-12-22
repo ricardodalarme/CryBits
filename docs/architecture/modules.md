@@ -3,8 +3,11 @@
 A module is one feature: its data, its rules and its screens. Combat, items, spells
 and quests are modules. So is anything a game adds. Both use the same API.
 
-> Target design. The API below ran in `prototypes/ModuleSpike` (E03-01). It waits for the owner's
-> approval; the engine projects do not have it yet.
+> Target design, waiting for the owner's approval; the engine projects do not have it yet.
+> `prototypes/ModuleSpike` (E03-01) ran the registration model: `GameBuilder`, the module
+> interfaces, commands, systems, scripts and client values and bindings. The examples on this
+> page go further than the prototype: component options such as `Replicate` and `Save`,
+> `LocalizedText`, `CryBitsServer.RunAsync`, `AddRpg()` and editor forms have not been built.
 
 ## Parts of a feature
 
@@ -167,6 +170,12 @@ tests need, so nothing is registered in static state.
 - **Declared access.** `Reads` and `Writes` order systems but nothing enforces them.
 - **Reserved prefixes.** Built-in modules use the public API, so `rpg.` cannot be refused by it
   alone. The rule is not enforced.
+- **Interface lookup.** Named values and bindings can only be read when the caller knows their
+  types; the interface and input layers only have the name. They need to be listable.
+- **Clashes.** Two modules can bind the same key without any report.
+- **Settings.** Modules and systems need parameterless constructors, so they cannot take options.
+- **Definitions.** Nothing shows yet how a system reads a definition from content.
+- **Unregistered commands.** A system reading one starts cleanly and never receives anything.
 
 ## Scripts
 
