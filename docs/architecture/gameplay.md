@@ -105,7 +105,7 @@ E07-14.
 
 ## Stats are data
 
-Proposed in [ADR-070](../decisions/0070-stats-equipment-slots-and-item-categories-are-data.md).
+Decided in [ADR-070](../decisions/0070-stats-equipment-slots-and-item-categories-are-data.md).
 A game lists its own stats, vitals, equipment slots and damage types. Derived values
 use small integer formulas checked when content is compiled:
 

@@ -19,7 +19,7 @@ background worker drains the last one.
 
 ## Zones
 
-Proposed in [ADR-073](../decisions/0073-one-map-instance-is-one-zone.md): one running
+Decided in [ADR-073](../decisions/0073-one-map-instance-is-one-zone.md): one running
 copy of a map is one zone. A zone has its own entities, random streams, spatial index
 and change journal, and shares no mutable state with others.
 
@@ -65,7 +65,7 @@ stateDiagram-v2
     Closed --> Running: operator reopens
 ```
 
-Proposed in [ADR-069](../decisions/0069-a-faulted-zone-restarts.md). Today a faulted
+Decided in [ADR-069](../decisions/0069-a-faulted-zone-restarts.md). Today a faulted
 zone continues from half-applied changes, which can duplicate or lose items.
 
 ## Saving
@@ -87,7 +87,7 @@ sequenceDiagram
 - Characters are saved on a cadence, on logout, on zone change and after important
   events.
 - Gameplay state is one JSON document with a section per module
-  ([ADR-072](../decisions/0072-modules-own-their-save-data.md), proposed).
+  ([ADR-072](../decisions/0072-modules-own-their-save-data.md)).
 - A trade writes both characters in one transaction. Players see "trade complete"
   only after it commits.
 - On shutdown: stop logins, stop commands, save everyone, stop zones, close.

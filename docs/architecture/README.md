@@ -123,7 +123,7 @@ boundary. Everything else is a folder. See
 8. **Published content is immutable** and identified by its hash.
 9. **Saving never skips silently.** A failed save is visible.
 10. **Built-in features use the public module API.** No private route.
-11. **On disk, things are named, not numbered** ([ADR-071](../decisions/0071-names-are-identity-numbers-are-derived.md), proposed).
+11. **On disk, things are named, not numbered** ([ADR-071](../decisions/0071-names-are-identity-numbers-are-derived.md)).
 12. **Every boundary above has a test.**
 
 ## Technology
