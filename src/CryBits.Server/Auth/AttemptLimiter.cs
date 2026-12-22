@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Sockets;
+
 namespace CryBits.Server.Auth;
 
 /// <summary>Counts attempts per key in a fixed window, in memory.</summary>
@@ -37,8 +40,7 @@ public sealed class AttemptLimiter
 
             if (_windows.Count >= MaxKeys && !_windows.ContainsKey(key))
             {
-                // A flood of distinct keys must not grow memory without bound.
-                _windows.Clear();
+                Trim();
             }
 
             _windows[key] = (start, count + 1);
@@ -57,6 +59,48 @@ public sealed class AttemptLimiter
             {
                 _windows[key] = (start, count - 1);
             }
+        }
+    }
+
+    /// <summary>
+    /// Groups the addresses one client can pick freely: an IPv6 address counts as its /64, anything else
+    /// as itself.
+    /// </summary>
+    /// <param name="address">The peer address, or <see langword="null"/> when unknown.</param>
+    /// <returns>The key to limit by.</returns>
+    public static string? AddressKey(string? address)
+    {
+        if (!IPAddress.TryParse(address, out var parsed) || parsed.AddressFamily != AddressFamily.InterNetworkV6)
+        {
+            return address;
+        }
+
+        if (parsed.IsIPv4MappedToIPv6)
+        {
+            return parsed.MapToIPv4().ToString();
+        }
+
+        var bytes = parsed.GetAddressBytes();
+        bytes.AsSpan(8).Clear();
+        return new IPAddress(bytes) + "/64";
+    }
+
+    // A flood of distinct keys must not grow memory without bound, but it must not reset everyone either:
+    // finished windows go first, and only a map still full of live ones is cleared.
+    private void Trim()
+    {
+        var now = _time.GetUtcNow();
+        foreach (var (key, window) in _windows)
+        {
+            if (now - window.Start >= _window)
+            {
+                _windows.Remove(key);
+            }
+        }
+
+        if (_windows.Count >= MaxKeys)
+        {
+            _windows.Clear();
         }
     }
 

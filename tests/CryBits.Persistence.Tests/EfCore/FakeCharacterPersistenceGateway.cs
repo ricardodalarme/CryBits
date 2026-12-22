@@ -127,6 +127,12 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
 
             lock (_gate)
             {
+                if (FailSaves > 0)
+                {
+                    FailSaves--;
+                    return Result<CharacterRecord>.Fail(PersistenceErrors.UnavailableError("Injected outage."));
+                }
+
                 if (_conflictingSaves.Contains(saveNumber))
                 {
                     return Result<CharacterRecord>.Fail(
@@ -147,6 +153,12 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
 
                 var stored = record with { Version = expectedVersion + 1 };
                 _stored[record.Id] = stored;
+                if (LoseAnswers > 0)
+                {
+                    LoseAnswers--;
+                    throw new IOException("Injected lost answer.");
+                }
+
                 return Result<CharacterRecord>.Ok(stored);
             }
         }
@@ -155,6 +167,12 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
             Interlocked.Decrement(ref _active);
         }
     }
+
+    /// <summary>The number of single saves that still fail before one succeeds.</summary>
+    public int FailSaves { get; set; }
+
+    /// <summary>The number of single saves that commit and then lose their answer.</summary>
+    public int LoseAnswers { get; set; }
 
     /// <summary>The number of joint saves that still fail before one succeeds.</summary>
     public int FailJointSaves { get; set; }
