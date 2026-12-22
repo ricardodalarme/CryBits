@@ -1,8 +1,9 @@
 using System.Text.Json.Nodes;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Editor.Folders;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
 using Xunit;
 
@@ -36,20 +37,21 @@ public sealed class EditorCustomEffectTests : IDisposable
         Assert.True(folder.Snapshot.Definitions.Items.TryGet(HealthPotion, out var item));
         Assert.Equal(new EditorCustomEffect(5), Assert.Single(item.Effects));
 
-        var snapshot = folder.Snapshot;
-        var items = new DefinitionCatalog<ItemDefinition>(
-            [.. snapshot.Definitions.Items.Items.Select(candidate => candidate.Id == HealthPotion
-                ? candidate with { Price = candidate.Price + 1 }
-                : candidate)]);
-        var draft = snapshot.WithDefinitions(
-            new DefinitionSet(
-                snapshot.Definitions.Classes,
-                items,
-                snapshot.Definitions.Npcs,
-                snapshot.Definitions.Shops,
-                snapshot.Definitions.Tilesets)
-                .With(snapshot.Definitions.Get<DialogueDefinition>())
-                .With(snapshot.Definitions.Get<QuestDefinition>()));
+        using var editing = new EditorWorkspaceSession(
+            folder.Snapshot,
+            new FakeContentStore { BaseSnapshot = folder.Snapshot },
+            registry);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(editing);
+        module.SelectedKind = DefinitionEditorKind.Item;
+        module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == HealthPotion.Value);
+        var form = module.ItemForm;
+        Assert.Empty(Assert.IsType<PropertyGridListValue>(form.GetValue("Effects")).Rows);
+        form.SetValue("Price", item.Price + 1);
+        Assert.True(editing.TryGetDraftSnapshot(out var draft));
+        Assert.True(draft!.Definitions.Items.TryGet(HealthPotion, out var edited));
+        Assert.Equal(item.Price + 1, edited.Price);
+        Assert.Equal(new EditorCustomEffect(5), Assert.Single(edited.Effects));
         folder.Save(draft);
 
         var saved = JsonNode.Parse(File.ReadAllText(path))!["items"]![0]!["effects"]![0]!;

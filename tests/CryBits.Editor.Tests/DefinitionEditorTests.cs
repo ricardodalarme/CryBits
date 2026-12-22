@@ -5,6 +5,7 @@ using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
@@ -58,6 +59,57 @@ public sealed class DefinitionEditorTests
         session.Undo();
         Assert.False(session.HasChanges);
         Assert.Null(form.Record is ItemDefinition item ? item.RequiredClass : null);
+    }
+
+    [Fact]
+    public void ItemForm_PreservesEffectOrderAcrossSupportedAndPreservedEffects()
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        ImmutableArray<Effect> effects =
+        [
+            new HealEffect(10),
+            new PreservedEffect(2),
+            new ChangeVitalEffect(VitalKind.Mp, 4),
+            new PreservedEffect(7),
+        ];
+        var definitions = baseSnapshot.Definitions;
+        var snapshot = baseSnapshot.WithDefinitions(
+            new DefinitionSet(
+                definitions.Classes,
+                new DefinitionCatalog<ItemDefinition>(
+                    [.. definitions.Items.Items.Select(item => item.Id == EditorTestData.ItemId
+                        ? item with { Effects = effects }
+                        : item)]),
+                definitions.Npcs,
+                definitions.Shops,
+                definitions.Tilesets));
+        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Item;
+
+        DefinitionForm form = module.ItemForm;
+        var listed = Assert.IsType<PropertyGridListValue>(form.GetValue("Effects"));
+        Assert.Equal(2, listed.Rows.Count);
+        var rows = listed.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToArray();
+        rows[0].Values[1] = 12;
+        form.SetValue("Effects", new PropertyGridListValue(rows));
+
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        Assert.True(draft!.Definitions.Items.TryGet(EditorTestData.ItemId, out var built));
+        Assert.Equal(
+            [
+                new ChangeVitalEffect(VitalKind.Hp, 12),
+                new PreservedEffect(2),
+                new ChangeVitalEffect(VitalKind.Mp, 4),
+                new PreservedEffect(7),
+            ],
+            built.Effects);
+    }
+
+    private sealed record PreservedEffect(int Power) : Effect
+    {
+        public override string Type => "mygame.preserved";
     }
 
     [Fact]

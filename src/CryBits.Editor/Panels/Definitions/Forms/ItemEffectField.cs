@@ -8,8 +8,8 @@ namespace CryBits.Editor.Panels.Definitions.Forms;
 /// </summary>
 /// <remarks>
 /// The form shows editable rows for the vital effects a game maker changes in the grid. Effects with no
-/// row, such as item grants, warps and module effects, are preserved unchanged so a save never drops
-/// authored data the form cannot edit.
+/// row, such as item grants, warps and module effects, are preserved unchanged in their authored
+/// position, so a save never drops or reorders data the form cannot edit.
 /// </remarks>
 internal static class ItemEffectField
 {
@@ -60,18 +60,18 @@ internal static class ItemEffectField
     private static IReadOnlyList<ItemEffectRow> Rows(ImmutableArray<Effect> effects)
     {
         var rows = new List<ItemEffectRow>();
-        foreach (var effect in effects)
+        for (var index = 0; index < effects.Length; index++)
         {
-            switch (effect)
+            switch (effects[index])
             {
                 case HealEffect heal:
-                    rows.Add(new ItemEffectRow(heal, VitalKind.Hp, heal.Amount));
+                    rows.Add(new ItemEffectRow(heal, VitalKind.Hp, heal.Amount, index));
                     break;
                 case DamageEffect damage:
-                    rows.Add(new ItemEffectRow(damage, VitalKind.Hp, -damage.Amount));
+                    rows.Add(new ItemEffectRow(damage, VitalKind.Hp, -damage.Amount, index));
                     break;
                 case ChangeVitalEffect change:
-                    rows.Add(new ItemEffectRow(change, change.Vital, change.Amount));
+                    rows.Add(new ItemEffectRow(change, change.Vital, change.Amount, index));
                     break;
             }
         }
@@ -101,17 +101,38 @@ internal static class ItemEffectField
         IReadOnlyList<ItemEffectRow> rows)
     {
         var effects = ImmutableArray.CreateBuilder<Effect>();
-        foreach (var effect in current)
+        var byOrder = new Dictionary<int, ItemEffectRow>();
+        foreach (var row in rows)
         {
-            if (effect is not (HealEffect or DamageEffect or ChangeVitalEffect))
+            if (row.Order >= 0)
             {
-                effects.Add(effect);
+                byOrder.TryAdd(row.Order, row);
             }
+        }
+
+        var emitted = new HashSet<ItemEffectRow>();
+        for (var index = 0; index < current.Length; index++)
+        {
+            var effect = current[index];
+            if (effect is HealEffect or DamageEffect or ChangeVitalEffect)
+            {
+                if (byOrder.TryGetValue(index, out var row) && emitted.Add(row))
+                {
+                    effects.Add(BuildEffect(row));
+                }
+
+                continue;
+            }
+
+            effects.Add(effect);
         }
 
         foreach (var row in rows)
         {
-            effects.Add(BuildEffect(row));
+            if (emitted.Add(row))
+            {
+                effects.Add(BuildEffect(row));
+            }
         }
 
         return effects.ToImmutable();
@@ -130,11 +151,12 @@ internal static class ItemEffectField
 /// <param name="Original">The authored effect the row was loaded from, or <see langword="null"/> for a new row.</param>
 /// <param name="Vital">The vital pool the row changes.</param>
 /// <param name="Amount">The signed change the row applies.</param>
-internal sealed record ItemEffectRow(Effect? Original, VitalKind Vital, int Amount)
+/// <param name="Order">The position of the authored effect in the item effect list, or -1 for a new row.</param>
+internal sealed record ItemEffectRow(Effect? Original, VitalKind Vital, int Amount, int Order)
 {
     /// <summary>Creates an empty row for a newly added effect.</summary>
     public ItemEffectRow()
-        : this(null, VitalKind.Hp, 0)
+        : this(null, VitalKind.Hp, 0, -1)
     {
     }
 }
