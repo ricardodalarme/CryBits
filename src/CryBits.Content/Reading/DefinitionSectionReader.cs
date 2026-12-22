@@ -41,6 +41,15 @@ internal static class DefinitionSectionReader
         var npcs = ReadNpcs(ref reader);
         var shops = ReadShops(ref reader);
         var tilesets = ReadTilesets(ref reader);
+        var dialogues = ReadDialogues(ref reader);
+        var quests = ReadQuests(ref reader);
+        for (var i = 0; i < npcs.Length; i++)
+        {
+            if (ReadOptionalId<DialogueDefinition>(ref reader) is { } conversation)
+            {
+                npcs = npcs.SetItem(i, npcs[i] with { Conversation = conversation });
+            }
+        }
 
         reader.EnsureEnd();
 
@@ -51,7 +60,9 @@ internal static class DefinitionSectionReader
                 new DefinitionCatalog<ItemDefinition>(items),
                 new DefinitionCatalog<NpcDefinition>(npcs),
                 new DefinitionCatalog<ShopDefinition>(shops),
-                new DefinitionCatalog<TilesetDefinition>(tilesets));
+                new DefinitionCatalog<TilesetDefinition>(tilesets))
+                .With(new DefinitionCatalog<DialogueDefinition>(dialogues))
+                .With(new DefinitionCatalog<QuestDefinition>(quests));
         }
         catch (ArgumentException exception)
         {
@@ -350,6 +361,121 @@ internal static class DefinitionSectionReader
                     TileHeight = tileHeight,
                     Tiles = tiles.MoveToImmutable(),
                 });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<DialogueDefinition> ReadDialogues(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 16);
+        var builder = ImmutableArray.CreateBuilder<DialogueDefinition>(checked((int)count));
+
+        for (var i = 0; i < count; i++)
+        {
+            var id = reader.ReadGuid();
+            var nodeCount = reader.ReadUInt32();
+            reader.EnsureCount(nodeCount, 8);
+            var nodes = ImmutableArray.CreateBuilder<DialogueNode>(checked((int)nodeCount));
+            for (var n = 0; n < nodeCount; n++)
+            {
+                var key = reader.ReadString();
+                var text = new LocalizationKey(reader.ReadString());
+                var when = ReadCondition(ref reader);
+                var choiceCount = reader.ReadUInt32();
+                reader.EnsureCount(choiceCount, 8);
+                var choices = ImmutableArray.CreateBuilder<DialogueChoice>(checked((int)choiceCount));
+                for (var c = 0; c < choiceCount; c++)
+                {
+                    var choiceText = new LocalizationKey(reader.ReadString());
+                    var choiceWhen = ReadCondition(ref reader);
+                    var hasNext = reader.ReadBool();
+                    var next = reader.ReadString();
+                    choices.Add(new DialogueChoice
+                    {
+                        Text = choiceText,
+                        When = choiceWhen,
+                        Next = hasNext ? next : null,
+                        OpensShop = reader.ReadBool(),
+                        StartsQuest = ReadOptionalId<QuestDefinition>(ref reader),
+                        FinishesQuest = ReadOptionalId<QuestDefinition>(ref reader),
+                    });
+                }
+
+                nodes.Add(new DialogueNode { Key = key, Text = text, When = when, Choices = choices.MoveToImmutable() });
+            }
+
+            builder.Add(new DialogueDefinition
+            {
+                Id = new ContentId<DialogueDefinition>(RequireIdentity(id, "dialogue")),
+                Name = LocalizationKey.Empty,
+                Nodes = nodes.MoveToImmutable(),
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static DialogueCondition ReadCondition(ref SectionPayloadReader reader)
+    {
+        var quest = ReadOptionalId<QuestDefinition>(ref reader);
+        var state = ReadEnumValue<QuestState>(reader.ReadByte(), "quest state", reader.Offset);
+        return new DialogueCondition(quest, state, reader.ReadInt32());
+    }
+
+    private static ContentId<T>? ReadOptionalId<T>(ref SectionPayloadReader reader)
+        where T : Definition<T>
+    {
+        var present = reader.ReadBool();
+        var value = reader.ReadGuid();
+        return present ? new ContentId<T>(RequireIdentity(value, "reference")) : null;
+    }
+
+    private static ImmutableArray<QuestDefinition> ReadQuests(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 16);
+        var builder = ImmutableArray.CreateBuilder<QuestDefinition>(checked((int)count));
+
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var minLevel = reader.ReadInt32();
+            var requires = ReadOptionalId<QuestDefinition>(ref reader);
+            var objectiveCount = reader.ReadUInt32();
+            reader.EnsureCount(objectiveCount, 8);
+            var objectives = ImmutableArray.CreateBuilder<QuestObjective>(checked((int)objectiveCount));
+            for (var o = 0; o < objectiveCount; o++)
+            {
+                objectives.Add(new QuestObjective(
+                    ReadOptionalId<NpcDefinition>(ref reader),
+                    ReadOptionalId<ItemDefinition>(ref reader),
+                    reader.ReadInt32()));
+            }
+
+            var experience = reader.ReadInt32();
+            var rewardCount = reader.ReadUInt32();
+            reader.EnsureCount(rewardCount, 20);
+            var rewards = ImmutableArray.CreateBuilder<ItemStackDefinition>(checked((int)rewardCount));
+            for (var r = 0; r < rewardCount; r++)
+            {
+                rewards.Add(new ItemStackDefinition(
+                    new ContentId<ItemDefinition>(RequireIdentity(reader.ReadGuid(), "quest reward")),
+                    reader.ReadInt32()));
+            }
+
+            builder.Add(new QuestDefinition
+            {
+                Id = new ContentId<QuestDefinition>(RequireIdentity(id, "quest")),
+                Name = name,
+                Description = description,
+                MinLevel = minLevel,
+                Requires = requires,
+                Objectives = objectives.MoveToImmutable(),
+                Experience = experience,
+                Rewards = rewards.MoveToImmutable(),
+            });
         }
 
         return builder.MoveToImmutable();

@@ -30,12 +30,16 @@ internal static class DefinitionMapper
     /// <param name="Npcs">The mapped NPCs.</param>
     /// <param name="Shops">The mapped shops.</param>
     /// <param name="Tilesets">The mapped tilesets.</param>
+    /// <param name="Dialogues">The mapped dialogues.</param>
+    /// <param name="Quests">The mapped quests.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
         List<NpcDefinition> Npcs,
         List<ShopDefinition> Shops,
-        List<TilesetDefinition> Tilesets);
+        List<TilesetDefinition> Tilesets,
+        List<DialogueDefinition> Dialogues,
+        List<QuestDefinition> Quests);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -116,7 +120,33 @@ internal static class DefinitionMapper
             }
         }
 
-        return new Definitions(classes, items, npcs, shops, tilesets);
+        var dialogues = new List<DialogueDefinition>(document.Dialogues?.Count ?? 0);
+        if (document.Dialogues is { } dialogueDtos)
+        {
+            for (var i = 0; i < dialogueDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"dialogues[{i}]"));
+                if (TryMap(source, diagnostics, () => MapDialogue(dialogueDtos[i], source, diagnostics), out var mapped))
+                {
+                    dialogues.Add(mapped);
+                }
+            }
+        }
+
+        var quests = new List<QuestDefinition>(document.Quests?.Count ?? 0);
+        if (document.Quests is { } questDtos)
+        {
+            for (var i = 0; i < questDtos.Count; i++)
+            {
+                var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"quests[{i}]"));
+                if (TryMap(source, diagnostics, () => MapQuest(questDtos[i], source, diagnostics), out var mapped))
+                {
+                    quests.Add(mapped);
+                }
+            }
+        }
+
+        return new Definitions(classes, items, npcs, shops, tilesets, dialogues, quests);
     }
 
     private static ClassDefinition? MapClass(
@@ -218,6 +248,7 @@ internal static class DefinitionMapper
         }
 
         var shop = AuthoringValues.OptionalGuid(diagnostics, dto.Shop, source, "shop");
+        var conversation = OptionalId<DialogueDefinition>(diagnostics, dto.Conversation, source, "conversation");
 
         return new NpcDefinition
         {
@@ -239,9 +270,137 @@ internal static class DefinitionMapper
             Drops = MapDrops(diagnostics, dto.Drops, source),
             Dialogue = ToKey(AuthoringValues.OptionalText(dto.Dialogue)),
             Shop = shop is { } shopValue ? new ContentId<ShopDefinition>(shopValue) : null,
+            Conversation = conversation,
             RespawnSeconds = AuthoringValues.Int(diagnostics, dto.RespawnSeconds, source, "respawnSeconds"),
         };
     }
+
+    private static DialogueDefinition? MapDialogue(
+        DialogueDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A dialogue entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var nodes = new List<DialogueNode>();
+        foreach (var (node, i) in (dto.Nodes ?? []).Select(static (node, i) => (node, i)))
+        {
+            var nodeSource = CompileSources.Entry(source, FormattableString.Invariant($"nodes[{i}]"));
+            var choices = new List<DialogueChoice>();
+            foreach (var (choice, c) in (node?.Choices ?? []).Select(static (choice, c) => (choice, c)))
+            {
+                var choiceSource = CompileSources.Entry(nodeSource, FormattableString.Invariant($"choices[{c}]"));
+                choices.Add(new DialogueChoice
+                {
+                    Text = new LocalizationKey(AuthoringValues.Text(diagnostics, choice?.Text, choiceSource, "text")),
+                    When = MapCondition(diagnostics, choice?.When, choiceSource),
+                    Next = AuthoringValues.OptionalText(choice?.Next),
+                    OpensShop = choice?.OpensShop ?? false,
+                    StartsQuest = OptionalId<QuestDefinition>(diagnostics, choice?.StartsQuest, choiceSource, "startsQuest"),
+                    FinishesQuest = OptionalId<QuestDefinition>(diagnostics, choice?.FinishesQuest, choiceSource, "finishesQuest"),
+                });
+            }
+
+            nodes.Add(new DialogueNode
+            {
+                Key = AuthoringValues.Text(diagnostics, node?.Key, nodeSource, "key"),
+                Text = new LocalizationKey(AuthoringValues.Text(diagnostics, node?.Text, nodeSource, "text")),
+                When = MapCondition(diagnostics, node?.When, nodeSource),
+                Choices = [.. choices],
+            });
+        }
+
+        return new DialogueDefinition
+        {
+            Id = new ContentId<DialogueDefinition>(id),
+            Name = LocalizationKey.Empty,
+            Nodes = [.. nodes],
+        };
+    }
+
+    private static DialogueCondition MapCondition(
+        CompileDiagnosticBag diagnostics,
+        DialogueConditionDto? dto,
+        string source)
+    {
+        if (dto is null)
+        {
+            return default;
+        }
+
+        var quest = OptionalId<QuestDefinition>(diagnostics, dto.Quest, source, "when.quest");
+        return new DialogueCondition(
+            quest,
+            quest is null ? default : AuthoringValues.Enum<QuestState>(diagnostics, dto.Is, source, "when.is"),
+            dto.MinLevel ?? 0);
+    }
+
+    private static QuestDefinition? MapQuest(
+        QuestDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A quest entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var objectives = new List<QuestObjective>();
+        foreach (var (objective, i) in (dto.Objectives ?? []).Select(static (objective, i) => (objective, i)))
+        {
+            var objectiveSource = CompileSources.Entry(source, FormattableString.Invariant($"objectives[{i}]"));
+            objectives.Add(new QuestObjective(
+                OptionalId<NpcDefinition>(diagnostics, objective?.Kill, objectiveSource, "kill"),
+                OptionalId<ItemDefinition>(diagnostics, objective?.Item, objectiveSource, "item"),
+                AuthoringValues.Int(diagnostics, objective?.Count, objectiveSource, "count")));
+        }
+
+        var rewards = new List<ItemStackDefinition>();
+        foreach (var (reward, i) in (dto.Rewards ?? []).Select(static (reward, i) => (reward, i)))
+        {
+            var rewardSource = CompileSources.Entry(source, FormattableString.Invariant($"rewards[{i}]"));
+            rewards.Add(new ItemStackDefinition(
+                new ContentId<ItemDefinition>(AuthoringValues.RequiredGuid(diagnostics, reward?.Item, rewardSource, "item")),
+                AuthoringValues.Int(diagnostics, reward?.Amount, rewardSource, "amount")));
+        }
+
+        return new QuestDefinition
+        {
+            Id = new ContentId<QuestDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            MinLevel = dto.MinLevel ?? 0,
+            Requires = OptionalId<QuestDefinition>(diagnostics, dto.Requires, source, "requires"),
+            Objectives = [.. objectives],
+            Experience = dto.Experience ?? 0,
+            Rewards = [.. rewards],
+        };
+    }
+
+    private static ContentId<T>? OptionalId<T>(
+        CompileDiagnosticBag diagnostics,
+        string? text,
+        string source,
+        string field)
+        where T : Definition<T> =>
+        AuthoringValues.OptionalGuid(diagnostics, text, source, field) is { } value && value != Guid.Empty
+            ? new ContentId<T>(value)
+            : null;
 
     private static ShopDefinition? MapShop(
         ShopDto? dto,

@@ -56,7 +56,9 @@ internal static class ContentMaterializer
             MaterializeCatalog(definitions.Items, DefinitionKind.Item, overlay),
             MaterializeCatalog(definitions.Npcs, DefinitionKind.Npc, overlay),
             MaterializeCatalog(definitions.Shops, DefinitionKind.Shop, overlay),
-            MaterializeCatalog(definitions.Tilesets, DefinitionKind.Tileset, overlay));
+            MaterializeCatalog(definitions.Tilesets, DefinitionKind.Tileset, overlay))
+            .With(definitions.Get<DialogueDefinition>())
+            .With(definitions.Get<QuestDefinition>());
 
         return new ContentSnapshot(
             revision,
@@ -86,7 +88,9 @@ internal static class ContentMaterializer
             BuildCatalog<ItemDefinition>(documents, DefinitionKind.Item),
             BuildCatalog<NpcDefinition>(documents, DefinitionKind.Npc),
             BuildCatalog<ShopDefinition>(documents, DefinitionKind.Shop),
-            BuildCatalog<TilesetDefinition>(documents, DefinitionKind.Tileset));
+            BuildCatalog<TilesetDefinition>(documents, DefinitionKind.Tileset))
+            .With(source.Definitions.Get<DialogueDefinition>())
+            .With(source.Definitions.Get<QuestDefinition>());
 
         var maps = new List<MapContent>();
         var definitionsById = new Dictionary<MapId, MapDefinition>();

@@ -48,6 +48,18 @@ public static class ValidationCodes
     /// <summary>A map NPC placement references an NPC that does not exist.</summary>
     public const string MissingNpc = "content.reference.missing-npc";
 
+    /// <summary>An NPC names a conversation that does not exist.</summary>
+    public const string MissingDialogue = "content.reference.missing-dialogue";
+
+    /// <summary>A quest is named that does not exist.</summary>
+    public const string MissingQuest = "content.reference.missing-quest";
+
+    /// <summary>A dialogue has no nodes, repeats a key, has too many choices or jumps nowhere.</summary>
+    public const string InvalidDialogue = "content.gameplay.invalid-dialogue";
+
+    /// <summary>A quest objective is malformed or there are too many.</summary>
+    public const string InvalidQuest = "content.gameplay.invalid-quest";
+
     /// <summary>An NPC shop reference does not exist in the shop catalog.</summary>
     public const string MissingShop = "content.reference.missing-shop";
 

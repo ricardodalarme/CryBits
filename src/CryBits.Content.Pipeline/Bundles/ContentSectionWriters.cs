@@ -153,6 +153,13 @@ internal static class ContentSectionWriters
             }
         }
 
+        WriteDialogues(writer, definitions.Get<DialogueDefinition>());
+        WriteQuests(writer, definitions.Get<QuestDefinition>());
+        foreach (var definition in definitions.Npcs.All)
+        {
+            WriteOptionalGuid(writer, definition.Conversation?.Value);
+        }
+
         return writer.ToArray();
     }
 
@@ -359,6 +366,66 @@ internal static class ContentSectionWriters
         writer.WriteUInt32(checked((uint)metadata.ErrorCount));
         writer.WriteUInt32(checked((uint)metadata.WarningCount));
         return writer.ToArray();
+    }
+
+    private static void WriteDialogues(SectionWriter writer, DefinitionCatalog<DialogueDefinition> dialogues)
+    {
+        writer.WriteUInt32(checked((uint)dialogues.Count));
+        foreach (var definition in dialogues.All)
+        {
+            writer.WriteGuid(definition.Id.Value);
+            writer.WriteUInt32(checked((uint)definition.Nodes.Length));
+            foreach (var node in definition.Nodes)
+            {
+                writer.WriteString(node.Key);
+                writer.WriteString(node.Text.Value);
+                WriteCondition(writer, node.When);
+                writer.WriteUInt32(checked((uint)node.Choices.Length));
+                foreach (var choice in node.Choices)
+                {
+                    writer.WriteString(choice.Text.Value);
+                    WriteCondition(writer, choice.When);
+                    writer.WriteBool(choice.Next is not null);
+                    writer.WriteString(choice.Next ?? string.Empty);
+                    writer.WriteBool(choice.OpensShop);
+                    WriteOptionalGuid(writer, choice.StartsQuest?.Value);
+                    WriteOptionalGuid(writer, choice.FinishesQuest?.Value);
+                }
+            }
+        }
+    }
+
+    private static void WriteCondition(SectionWriter writer, DialogueCondition condition)
+    {
+        WriteOptionalGuid(writer, condition.Quest?.Value);
+        writer.WriteByte((byte)condition.Is);
+        writer.WriteInt32(condition.MinLevel);
+    }
+
+    private static void WriteQuests(SectionWriter writer, DefinitionCatalog<QuestDefinition> quests)
+    {
+        writer.WriteUInt32(checked((uint)quests.Count));
+        foreach (var definition in quests.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteInt32(definition.MinLevel);
+            WriteOptionalGuid(writer, definition.Requires?.Value);
+            writer.WriteUInt32(checked((uint)definition.Objectives.Length));
+            foreach (var objective in definition.Objectives)
+            {
+                WriteOptionalGuid(writer, objective.Kill?.Value);
+                WriteOptionalGuid(writer, objective.Item?.Value);
+                writer.WriteInt32(objective.Count);
+            }
+
+            writer.WriteInt32(definition.Experience);
+            writer.WriteUInt32(checked((uint)definition.Rewards.Length));
+            foreach (var reward in definition.Rewards)
+            {
+                writer.WriteGuid(reward.Item.Value);
+                writer.WriteInt32(reward.Amount);
+            }
+        }
     }
 
     private static void WriteCommon(

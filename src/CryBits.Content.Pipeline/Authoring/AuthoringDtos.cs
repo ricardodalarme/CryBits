@@ -30,6 +30,10 @@ internal sealed class DefinitionDocumentDto
     public List<ShopDto>? Shops { get; set; }
 
     public List<TilesetDto>? Tilesets { get; set; }
+
+    public List<DialogueDto>? Dialogues { get; set; }
+
+    public List<QuestDto>? Quests { get; set; }
 }
 
 internal sealed class ClassDto
@@ -116,7 +120,79 @@ internal sealed class NpcDto
 
     public string? Shop { get; set; }
 
+    public string? Conversation { get; set; }
+
     public int? RespawnSeconds { get; set; }
+}
+
+internal sealed class DialogueDto
+{
+    public string? Id { get; set; }
+
+    public List<DialogueNodeDto>? Nodes { get; set; }
+}
+
+internal sealed class DialogueNodeDto
+{
+    public string? Key { get; set; }
+
+    public string? Text { get; set; }
+
+    public DialogueConditionDto? When { get; set; }
+
+    public List<DialogueChoiceDto>? Choices { get; set; }
+}
+
+internal sealed class DialogueChoiceDto
+{
+    public string? Text { get; set; }
+
+    public DialogueConditionDto? When { get; set; }
+
+    public string? Next { get; set; }
+
+    public bool? OpensShop { get; set; }
+
+    public string? StartsQuest { get; set; }
+
+    public string? FinishesQuest { get; set; }
+}
+
+internal sealed class DialogueConditionDto
+{
+    public string? Quest { get; set; }
+
+    public string? Is { get; set; }
+
+    public int? MinLevel { get; set; }
+}
+
+internal sealed class QuestDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public int? MinLevel { get; set; }
+
+    public string? Requires { get; set; }
+
+    public List<QuestObjectiveDto>? Objectives { get; set; }
+
+    public int? Experience { get; set; }
+
+    public List<ItemStackDto>? Rewards { get; set; }
+}
+
+internal sealed class QuestObjectiveDto
+{
+    public string? Kill { get; set; }
+
+    public string? Item { get; set; }
+
+    public int? Count { get; set; }
 }
 
 internal sealed class ShopDto
