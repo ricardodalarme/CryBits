@@ -23,13 +23,14 @@ namespace CryBits.Server.Replication;
 /// spawn mask requires it), and <c>GroundItem</c> for a ground stack.
 /// </description></item>
 /// <item><description>
-/// <b>Owner only</b>: <c>Inventory</c>, <c>Equipment</c>, <c>Hotbar</c>, and <c>Progression</c>. They
-/// describe the private sheet of the player that owns them, so another observer never receives them.
+/// <b>Owner only</b>: <c>Inventory</c>, <c>Equipment</c>, <c>Hotbar</c>, <c>Progression</c>, and
+/// <c>QuestLog</c>. They describe the private sheet of the player that owns them, so another observer
+/// never receives them.
 /// </description></item>
 /// <item><description>
-/// <b>Never</b>: <c>Combat</c>, <c>Aggro</c>, <c>PathFollow</c>, <c>Spawn</c>, <c>ShopSession</c>, and
-/// <c>ZoneTransfer</c>. Each holds a process-local handle or server bookkeeping, and a client predicts
-/// movement or learns the outcome from a gameplay event instead.
+/// <b>Never</b>: <c>Combat</c>, <c>Aggro</c>, <c>PathFollow</c>, <c>Spawn</c>, <c>ShopSession</c>,
+/// <c>DialogueSession</c>, and <c>ZoneTransfer</c>. Each holds a process-local handle or server
+/// bookkeeping, and a client predicts movement or learns the outcome from a gameplay event instead.
 /// </description></item>
 /// </list>
 /// <para>
@@ -70,6 +71,7 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.Equipment:
             case SnapshotComponentId.Hotbar:
             case SnapshotComponentId.Progression:
+            case SnapshotComponentId.QuestLog:
                 return kind == EntityKind.Player && isOwner;
 
             default:

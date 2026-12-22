@@ -338,6 +338,14 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.QuestLog:
+                if (Has<QuestLog>(zone, handle))
+                {
+                    _writer.WriteQuestLog(zone.World.Read<QuestLog>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.Combat:
                 if (Has<Combat>(zone, handle))
                 {

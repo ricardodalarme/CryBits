@@ -90,8 +90,17 @@ public static class SnapshotComponentId
     /// <summary>Items lying on the ground, visible to clients in the zone.</summary>
     public const ushort GroundItem = 17;
 
+    /// <summary>
+    /// The open conversation an entity is in. Server-only: the default filter never
+    /// replicates it, but the id stays encodable so a server that replicates it can.
+    /// </summary>
+    public const ushort DialogueSession = 18;
+
+    /// <summary>The quests a character accepted and handed in.</summary>
+    public const ushort QuestLog = 19;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = GroundItem;
+    public const ushort Highest = QuestLog;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

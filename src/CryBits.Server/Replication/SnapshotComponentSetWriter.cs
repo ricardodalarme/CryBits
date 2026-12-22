@@ -134,6 +134,14 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteHotbar(_buffer, value);
     }
 
+    /// <summary>Writes a <c>QuestLog</c> entry.</summary>
+    /// <param name="value">Quest log to encode.</param>
+    public void WriteQuestLog(in QuestLog value)
+    {
+        Begin(SnapshotComponentId.QuestLog, SnapshotComponentBodyCodec.QuestLogBodySize);
+        SnapshotComponentBodyCodec.WriteQuestLog(_buffer, value);
+    }
+
     /// <summary>Writes a <c>Progression</c> entry.</summary>
     /// <param name="value">Progression to encode.</param>
     public void WriteProgression(in Progression value)
