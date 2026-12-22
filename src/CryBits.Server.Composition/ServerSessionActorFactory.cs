@@ -1,6 +1,9 @@
 using CryBits.Net.Abstractions;
+using CryBits.Server.Auth;
+using CryBits.Server.Characters;
 using CryBits.Server.Observability;
 using CryBits.Server.Sessions;
+using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -19,6 +22,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly ISessionDrainSteps _drainSteps;
     private readonly ISessionCommandSink _commands;
     private readonly World.IWorldEntryGate _entryGate;
+    private readonly IAuthenticationService _authentication;
+    private readonly ICharacterService _characters;
+    private readonly IWorldRuntime _world;
+    private readonly IContentReadiness _content;
     private readonly Options.ServerOptions _options;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ServerMetrics _metrics;
@@ -28,6 +35,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <param name="drainSteps">The ordered drain sequence.</param>
     /// <param name="commands">The command-ingress sink W7-D consumes.</param>
     /// <param name="entryGate">The entry gate.</param>
+    /// <param name="authentication">The off-tick authentication service.</param>
+    /// <param name="characters">The off-tick character lifecycle service.</param>
+    /// <param name="world">The zone runtime the handshake enters.</param>
+    /// <param name="content">The live content readiness source.</param>
     /// <param name="options">The server options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="metrics">The server metrics.</param>
@@ -37,6 +48,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         ISessionDrainSteps drainSteps,
         ISessionCommandSink commands,
         World.IWorldEntryGate entryGate,
+        IAuthenticationService authentication,
+        ICharacterService characters,
+        IWorldRuntime world,
+        IContentReadiness content,
         IOptions<Options.ServerOptions> options,
         ILoggerFactory loggerFactory,
         ServerMetrics metrics)
@@ -45,6 +60,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
+        _authentication = authentication ?? throw new ArgumentNullException(nameof(authentication));
+        _characters = characters ?? throw new ArgumentNullException(nameof(characters));
+        _world = world ?? throw new ArgumentNullException(nameof(world));
+        _content = content ?? throw new ArgumentNullException(nameof(content));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -56,6 +75,17 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         ArgumentNullException.ThrowIfNull(channel);
 
         var transport = new SessionChannelTransport(channel);
+        var handshake = new SessionHandshakePipeline(
+            channel.Id,
+            _clock,
+            _options.SessionTimeouts,
+            _options,
+            _authentication,
+            _characters,
+            _world,
+            _entryGate,
+            _content,
+            _loggerFactory.CreateLogger<SessionHandshakePipeline>());
 
         var actor = new SessionActor(
             channel.Id,
@@ -68,7 +98,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _options.SessionInboxCapacity,
             _loggerFactory.CreateLogger<SessionActor>(),
             _metrics,
-            transport);
+            transport,
+            handshake);
 
         _metrics.SessionAccepted();
         actor.Disconnected += OnDisconnected;
