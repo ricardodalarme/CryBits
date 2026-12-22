@@ -154,14 +154,22 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private readonly List<EntityKey> _projectedScratch = [];
 
     /// <summary>
-    /// The authoritative tick each binding was last saved at, or bound at.
+    /// The authoritative played-time accumulator of each bound character.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// This is the source of played time. A character's played ticks advance by the authoritative ticks it
     /// was bound to the world between two saves; downtime, a reload, and a character that is not loaded
     /// therefore add nothing. A wall clock is never read, so the value stays deterministic against a replay.
+    /// </para>
+    /// <para>
+    /// The entry keeps the running total at the last accepted save, not just the tick of that save: adding
+    /// only the newest interval onto the initial loaded record would drop every earlier interval. The
+    /// entry survives an unbind until the session drain consumes it, because the tick releases the binding
+    /// before the drain enqueues the final save; a rebind starts a fresh clock from the loaded record.
+    /// </para>
     /// </remarks>
-    private readonly Dictionary<EntityKey, long> _playedSince = [];
+    private readonly Dictionary<EntityKey, PlayedClock> _played = [];
     private readonly CharacterSaveRequest[] _due;
     private readonly CharacterSaveRequest[] _flushBuffer;
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
@@ -289,7 +297,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             if (_keysByCharacter.TryGetValue(record.Id, out var previousKey) && previousKey != key)
             {
                 _bindings.Remove(previousKey);
-                _playedSince.Remove(previousKey);
+                _played.Remove(previousKey);
             }
 
             // A rebind starts a new binding of the same character: any projection the previous binding
@@ -298,7 +306,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
             _bindings[key] = record;
             _keysByCharacter[record.Id] = key;
-            _playedSince[key] = _tick.Value;
+            _played[key] = new PlayedClock(record.State.PlayedTicks, _tick.Value);
             return true;
         }
     }
@@ -314,8 +322,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         lock (_stateGate)
         {
-            _playedSince.Remove(key);
-
             if (!_bindings.Remove(key, out var record))
             {
                 return false;
@@ -342,7 +348,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 return false;
             }
 
-            _playedSince.Remove(key);
             _bindings.Remove(key);
             return true;
         }
@@ -409,13 +414,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                     ? projected
                     : snapshot.Record;
 
-                if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
+                if (_played.TryGetValue(snapshot.Key, out var clock))
                 {
-                    var elapsed = _tick.Value - savedAt;
-                    if (elapsed > 0)
-                    {
-                        record = WithPlayedTicks(record, record.State.PlayedTicks + elapsed);
-                    }
+                    var elapsed = _tick.Value - clock.SavedAtTick;
+                    var total = elapsed > 0 ? clock.TotalTicks + elapsed : clock.TotalTicks;
+                    record = WithPlayedTicks(record, total);
                 }
             }
 
@@ -436,7 +439,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
                 if (_bindings.ContainsKey(snapshot.Key))
                 {
-                    _playedSince[snapshot.Key] = _tick.Value;
+                    _played[snapshot.Key] = new PlayedClock(record.State.PlayedTicks, _tick.Value);
+                }
+                else
+                {
+                    // The drain is the last save of an unbound character; nothing needs the clock afterwards.
+                    _played.Remove(snapshot.Key);
                 }
             }
 
@@ -547,17 +555,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             if (baseline is not null)
             {
                 // Played time advances by the authoritative ticks the character was bound for, never by a wall
-                // clock: a replay of the same tick range must produce the same total.
-                playedTicks = baseline.State.PlayedTicks;
-
-                if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
-                {
-                    var elapsed = snapshot.Tick.Value - savedAt;
-                    if (elapsed > 0)
-                    {
-                        playedTicks += elapsed;
-                    }
-                }
+                // clock: a replay of the same tick range must produce the same total. The accumulator already
+                // carries every earlier interval, so only the interval since the last accepted save is added.
+                playedTicks = _played.TryGetValue(snapshot.Key, out var clock)
+                    ? clock.TotalTicks + Math.Max(0, snapshot.Tick.Value - clock.SavedAtTick)
+                    : baseline.State.PlayedTicks;
             }
         }
 
@@ -622,7 +624,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         lock (_stateGate)
         {
-            _playedSince[key] = tick.Value;
+            _played[key] = new PlayedClock(record.State.PlayedTicks, tick.Value);
         }
 
         return true;
@@ -648,8 +650,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         lock (_stateGate)
         {
             if (Volatile.Read(ref _sealed) != 0
-                || !TryApplyTrade(entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out first)
-                || !TryApplyTrade(entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out second))
+                || !TryApplyTrade(entry, entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out first)
+                || !TryApplyTrade(entry, entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out second))
             {
                 return false;
             }
@@ -688,6 +690,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             _queue.Discard(second.Id);
             _projected[entry.ParticipantA] = first;
             _projected[entry.ParticipantB] = second;
+            MarkPlayedLocked(entry.ParticipantA, first.State.PlayedTicks, entry.Tick.Value);
+            MarkPlayedLocked(entry.ParticipantB, second.State.PlayedTicks, entry.Tick.Value);
             return true;
         }
     }
@@ -848,13 +852,22 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         return exception;
     }
 
-    private bool TryApplyTrade(EntityKey key, InventoryState inventory, EquipmentState? equipment, out CharacterRecord record)
+    private bool TryApplyTrade(
+        in TradeJournalEntry entry,
+        EntityKey key,
+        InventoryState inventory,
+        EquipmentState? equipment,
+        out CharacterRecord record)
     {
         if (!_projected.TryGetValue(key, out var current) && !_bindings.TryGetValue(key, out current))
         {
             record = null!;
             return false;
         }
+
+        var playedTicks = _played.TryGetValue(key, out var clock)
+            ? clock.TotalTicks + Math.Max(0, entry.Tick.Value - clock.SavedAtTick)
+            : current.State.PlayedTicks;
 
         record = current.WithState(
             current.State with
@@ -863,11 +876,21 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 Equipment = equipment is { } worn
                     ? CharacterSnapshotProjector.ProjectEquipment(worn)
                     : current.State.Equipment,
+                PlayedTicks = playedTicks,
             },
             current.ContentRevision,
             _timeProvider.GetUtcNow(),
             current.LastSeenAt);
         return true;
+    }
+
+    /// <summary>Advances the played-time clock of a participant after its durable state was accepted.</summary>
+    private void MarkPlayedLocked(EntityKey key, long totalTicks, long tick)
+    {
+        if (_bindings.ContainsKey(key) || _played.ContainsKey(key))
+        {
+            _played[key] = new PlayedClock(totalTicks, tick);
+        }
     }
 
     /// <inheritdoc />
@@ -1053,6 +1076,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
         }
     }
+
+    /// <summary>The authoritative played-time total of a character through one tick.</summary>
+    /// <param name="TotalTicks">The total played ticks already recorded for the character.</param>
+    /// <param name="SavedAtTick">The authoritative tick the total is current through.</param>
+    private readonly record struct PlayedClock(long TotalTicks, long SavedAtTick);
 
     /// <summary>A projected character snapshot waiting for its zone tick to commit.</summary>
     private readonly record struct StagedSnapshot(

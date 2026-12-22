@@ -382,6 +382,47 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void Played_time_sums_the_interval_of_every_save()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        persistence.BeginTick(new Tick(10));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 10, worker.Enqueued[0].Record.State.PlayedTicks);
+
+        persistence.BeginTick(new Tick(50));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 50)));
+        Assert.Equal(1, persistence.Pump(new Tick(80)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 50, worker.Enqueued[1].Record.State.PlayedTicks);
+    }
+
+    [Fact]
+    public void Played_time_survives_an_unbind_and_the_drain_save()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        persistence.BeginTick(new Tick(10));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 10, worker.Enqueued[0].Record.State.PlayedTicks);
+
+        persistence.BeginTick(new Tick(70));
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+
+        var session = SessionSnapshot(record, PersistenceTestKit.Key);
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(70)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 70, worker.Enqueued[1].Record.State.PlayedTicks);
+    }
+
+    [Fact]
     public void ARefusedDrainSaveRetainsTheProjectionForARetry()
     {
         var worker = new FakeWorker();
