@@ -215,11 +215,6 @@ public sealed record AssetRemovalDecision(bool CanRemove, bool IsReferenced, str
 /// name it would be left dangling. The policy returns the exact referencing documents so the author can
 /// fix them first.
 /// </para>
-/// <para>
-/// The asset manifest itself is not part of the W2-G workspace edit vocabulary, so even an unreferenced
-/// asset cannot be removed yet. The policy reports that gap explicitly instead of pretending the asset
-/// was deleted; the lane report records it as a required W2-G amendment.
-/// </para>
 /// </remarks>
 public static class AssetRemovalPolicy
 {
@@ -246,10 +241,7 @@ public static class AssetRemovalPolicy
         var usages = index.UsageFor(asset);
         if (usages.Length == 0)
         {
-            return new AssetRemovalDecision(
-                false,
-                false,
-                "No draft document references this asset. The asset manifest has no workspace edit type yet (W2-G gap), so the entry stays read-only until that edit is added.");
+            return new AssetRemovalDecision(true, false, "Nothing uses this file.");
         }
 
         var names = usages

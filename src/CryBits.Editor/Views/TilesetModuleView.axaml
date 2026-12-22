@@ -77,7 +77,6 @@
                         <ComboBox
                             ItemsSource="{Binding Assets}"
                             SelectedItem="{Binding SelectedAsset, Mode=TwoWay}" />
-                        <Button Content="Check removal" Command="{Binding RemoveAssetCommand}" />
                         <ListBox ItemsSource="{Binding Usages}" Height="120" Background="Transparent" BorderThickness="0">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="ts:AssetUsage">

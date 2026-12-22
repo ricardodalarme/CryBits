@@ -11,7 +11,8 @@
                 <TextBlock Text="Import as" VerticalAlignment="Center" />
                 <ComboBox Width="140" AutomationProperties.Name="Import as" ItemsSource="{Binding Uses}" SelectedItem="{Binding Use, Mode=TwoWay}" />
                 <Button Content="Import file…" Click="Import_Click" IsEnabled="{Binding CanImport}" />
-                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" />
+                <Button Content="Remove file" Command="{Binding RemoveCommand}" />
+                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" MaxWidth="480" />
             </StackPanel>
         </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="300,*" ColumnSpacing="12">
