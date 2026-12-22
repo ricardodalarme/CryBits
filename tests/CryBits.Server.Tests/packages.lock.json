@@ -275,7 +275,7 @@
           "ZstdSharp.Port": "[0.9.1, )"
         }
       },
-      "crybits.content.compiler": {
+      "crybits.content.pipeline": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",

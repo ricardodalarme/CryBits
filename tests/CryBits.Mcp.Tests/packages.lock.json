@@ -332,7 +332,6 @@
         "dependencies": {
           "CryBits.Client.Runtime": "[1.0.0, )",
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Compiler": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Presentation": "[1.0.0, )",
@@ -361,7 +360,7 @@
           "ZstdSharp.Port": "[0.9.1, )"
         }
       },
-      "crybits.content.compiler": {
+      "crybits.content.pipeline": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
@@ -382,7 +381,7 @@
           "CryBits.Client.Composition": "[1.0.0, )",
           "CryBits.Client.Runtime": "[1.0.0, )",
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Compiler": "[1.0.0, )",
+          "CryBits.Content.Pipeline": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Presentation": "[1.0.0, )",
           "CryBits.Simulation.Contracts": "[1.0.0, )",

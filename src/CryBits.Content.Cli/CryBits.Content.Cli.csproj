@@ -13,6 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
-    <ProjectReference Include="../CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
+    <ProjectReference Include="../CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
   </ItemGroup>
 </Project>

@@ -179,21 +179,13 @@
           "ZstdSharp.Port": "[0.9.1, )"
         }
       },
-      "crybits.content.compiler": {
+      "crybits.content.pipeline": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "HarfBuzzSharp": "[8.3.1.3, )",
           "SkiaSharp": "[3.119.4, )"
-        }
-      },
-      "crybits.content.workspace": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Compiler": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
         }
       },
       "crybits.core": {
