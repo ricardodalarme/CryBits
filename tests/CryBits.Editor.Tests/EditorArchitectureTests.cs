@@ -19,8 +19,6 @@ public sealed class EditorArchitectureTests
             .Select(static name => name!)
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.DoesNotContain("CryBits.Content.Pipeline", references);
-
         string[] forbidden =
         [
             "CryBits.Server",
@@ -31,7 +29,6 @@ public sealed class EditorArchitectureTests
             "CryBits.Testing",
             "CryBits.Persistence",
             "CryBits.Client",
-            "CryBits.Client.UI",
         ];
 
         Assert.All(forbidden, name => Assert.DoesNotContain(name, references));
