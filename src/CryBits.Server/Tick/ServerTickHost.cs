@@ -93,8 +93,15 @@ public sealed class ServerTickHost :
     ICharacterSpawnTickStep,
     IAsyncDisposable
 {
+    /// <summary>A zone that fails this often within <see cref="ZoneFaultWindowSeconds"/> is closed.</summary>
+    public const int MaxZoneFaults = 3;
+
+    /// <summary>The window over which zone faults are counted, in seconds of ticks.</summary>
+    public const int ZoneFaultWindowSeconds = 300;
+
     private readonly ISessionManager _sessions;
     private readonly IWorldRuntime _world;
+    private readonly ISnapshotService _snapshots;
     private readonly IContentReadiness _content;
     private readonly IServerZoneLayout _layout;
     private readonly InterestManager _interest;
@@ -124,6 +131,8 @@ public sealed class ServerTickHost :
     private readonly List<SessionId> _spawnScratch = [];
     private SessionActor[] _tickSessions = [];
     private int _tickSessionCount;
+
+    private readonly Dictionary<ZoneId, ZoneFaults> _faults = [];
 
     private ZoneTickRegistry _zones = new([]);
     private int _fanOutFaultFlag;
@@ -208,6 +217,7 @@ public sealed class ServerTickHost :
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
+        _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _interest = interest ?? throw new ArgumentNullException(nameof(interest));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -465,6 +475,12 @@ public sealed class ServerTickHost :
         SnapshotTickSessions();
 
         var result = _pipeline.Execute(tick);
+
+        var faulted = _pipeline.FaultedZones;
+        for (var index = 0; index < faulted.Count; index++)
+        {
+            RestartFaultedZone(faulted[index], tick);
+        }
 
         _metrics.CommandsAccepted(result.CommandsAccepted);
         _metrics.CommandsRejected(result.CommandsRejected);
@@ -1040,21 +1056,7 @@ public sealed class ServerTickHost :
 
         for (var index = 0; index < definitions.Count; index++)
         {
-            var definition = definitions[index];
-
-            // The constructor already refused a definition without a factory, so this is the only path.
-            var zone = _world.AdoptZone(definition.Factory!(content));
-
-            // One batch per zone: the plan attaches it to the zone's boundary, so the accumulator captures
-            // every phase of that zone's tick and nothing of another zone's.
-            var plan = ZoneTickPlan.Create(
-                zone,
-                definition.ScheduledSystems,
-                new TickEventAccumulator(_eventBatchCapacity));
-
-            plans.Add(plan);
-            _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
-            _interest.RegisterZone(zone);
+            plans.Add(BuildZone(definitions[index], content));
         }
 
         _zones = new ZoneTickRegistry(plans);
@@ -1064,6 +1066,93 @@ public sealed class ServerTickHost :
             "Created {ZoneCount} zone(s) against content revision {Revision}.",
             _zones.Zones.Count,
             content.Revision.Value);
+    }
+
+    private ZoneTickPlan BuildZone(ServerZoneDefinition definition, ContentSnapshot content)
+    {
+        // The constructor already refused a definition without a factory, so this is the only path.
+        var zone = _world.AdoptZone(definition.Factory!(content));
+
+        // One batch per zone: the plan attaches it to the zone's boundary, so the accumulator captures
+        // every phase of that zone's tick and nothing of another zone's.
+        var plan = ZoneTickPlan.Create(
+            zone,
+            definition.ScheduledSystems,
+            new TickEventAccumulator(_eventBatchCapacity));
+
+        _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
+        _interest.RegisterZone(zone);
+        return plan;
+    }
+
+    /// <summary>
+    /// Discards a faulted zone and rebuilds it from content (ADR-069). Its players are disconnected without
+    /// saving anything of the failed tick, so they return to their last good snapshot when they log in
+    /// again. A zone that keeps failing is closed.
+    /// </summary>
+    private void RestartFaultedZone(ZoneId id, Tick tick)
+    {
+        foreach (var actor in _sessions.Sessions)
+        {
+            var spawnedHere = _spawned.TryGetValue(actor.Id, out var spawned) && spawned.Zone == id;
+            if (!spawnedHere && actor.Observer.Zone != id)
+            {
+                continue;
+            }
+
+            Reject(actor.Id, ProtocolErrorCode.Internal, "This area had an error and restarted. Please log in again.");
+            actor.RequestAbort(SessionCloseReason.InternalError);
+
+            if (spawnedHere)
+            {
+                DespawnSpawned(actor.Id, spawned.Zone, spawned.Key, spawned.Handle, tick);
+            }
+
+            ReleaseObserver(actor.Id);
+        }
+
+        _ = _interest.UnregisterZone(id);
+        _world.DiscardZone(id);
+        _builders.Remove(id);
+        _snapshots.Release(id);
+
+        if (!_faults.TryGetValue(id, out var faults))
+        {
+            faults = _faults[id] = new ZoneFaults();
+        }
+
+        var window = (long)_options.TickRate * ZoneFaultWindowSeconds;
+        faults.Recent.Enqueue(tick.Value);
+        while (faults.Recent.Peek() <= tick.Value - window)
+        {
+            _ = faults.Recent.Dequeue();
+        }
+
+        var plans = _zones.Zones.Where(plan => plan.Zone.Id != id).ToList();
+
+        if (faults.Recent.Count >= MaxZoneFaults)
+        {
+            _logger.LogCritical(
+                "Zone {ZoneId} failed {Count} times within {Seconds} seconds and is closed until the server restarts.",
+                id,
+                faults.Recent.Count,
+                ZoneFaultWindowSeconds);
+        }
+        else if (_content.Snapshot is { } content)
+        {
+            try
+            {
+                var definition = _layout.Zones.First(candidate => candidate.Zone == id);
+                plans.Add(BuildZone(_layout.Rebuild(definition, ++faults.Restarts), content));
+                _logger.LogWarning("Zone {ZoneId} restarted from content at tick {Tick}.", id, tick.Value);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _logger.LogCritical(exception, "Zone {ZoneId} could not be rebuilt and is closed.", id);
+            }
+        }
+
+        _zones = new ZoneTickRegistry(plans);
     }
 
     /// <summary>Releases every observer whose session is gone or no longer simulates.</summary>
@@ -1735,5 +1824,12 @@ public sealed class ServerTickHost :
         }
     }
     private readonly record struct SpawnedCharacter(ZoneId Zone, EntityKey Key, EntityHandle Handle);
+
+    private sealed class ZoneFaults
+    {
+        public Queue<long> Recent { get; } = new();
+
+        public int Restarts { get; set; }
+    }
 
 }

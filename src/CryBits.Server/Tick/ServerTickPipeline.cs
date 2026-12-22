@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Ingress;
 using CryBits.Server.Snapshots;
@@ -43,10 +44,9 @@ namespace CryBits.Server.Ticking;
 /// <item><description>Fingerprint the authoritative state for desync and replay diagnostics.</description></item>
 /// </list>
 /// <para>
-/// A zone that throws is aborted, not repaired: its half-run changes are dropped, its journal is
-/// invalidated through the aborted tick, its buffers are reset, and the remaining zones still run. One
-/// zone's fault therefore never poisons another zone's frame, and the fault is surfaced in the result
-/// instead of being swallowed.
+/// A zone that throws is aborted, not repaired: its journal is invalidated, its buffers are reset, and
+/// the remaining zones still run. The host then discards the zone and rebuilds it (ADR-069), because
+/// writes already made to its world cannot be undone.
 /// </para>
 /// <para>
 /// Snapshot encoding and per-observer sending belong to W7-F, and so does the real replicable baseline.
@@ -80,6 +80,10 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly ICharacterSpawnTickStep? _spawnStep;
     private readonly TickRate _rate;
     private readonly ILogger<ServerTickPipeline> _logger;
+    private readonly List<ZoneId> _faultedZones = [];
+
+    /// <summary>The zones the last <see cref="Execute"/> aborted; the host restarts them.</summary>
+    public IReadOnlyList<ZoneId> FaultedZones => _faultedZones;
 
     /// <summary>Creates the pipeline.</summary>
     /// <param name="ingress">The command ingress of the same host.</param>
@@ -172,6 +176,7 @@ public sealed class ServerTickPipeline : ITickStep
 
         var zonesTicked = 0;
         var zonesFaulted = 0;
+        _faultedZones.Clear();
         var baselineFaulted = false;
         var replicationFaulted = false;
         var fanOutFaulted = false;
@@ -205,6 +210,7 @@ public sealed class ServerTickPipeline : ITickStep
             else
             {
                 zonesFaulted++;
+                _faultedZones.Add(plan.Zone.Id);
             }
         }
 
@@ -285,9 +291,10 @@ public sealed class ServerTickPipeline : ITickStep
 
             _logger.LogError(
                 exception,
-                "Zone {ZoneId} faulted at tick {Tick}; the tick was aborted and the zone will resume on the next tick.",
+                "Zone {ZoneId} faulted at tick {Tick} in system {System}; the tick was aborted and the zone is discarded.",
                 zone.Id,
-                tick.Value);
+                tick.Value,
+                exception.Data[SystemGraph.FaultedSystemKey] ?? "unknown");
 
             return false;
         }

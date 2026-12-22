@@ -94,6 +94,15 @@ public interface IServerZoneLayout
 {
     /// <summary>The zones to create, in any order; the registry sorts them by identity.</summary>
     IReadOnlyList<ServerZoneDefinition> Zones { get; }
+
+    /// <summary>Builds the definition a faulted zone restarts from (ADR-069).</summary>
+    /// <param name="definition">The definition of the discarded zone.</param>
+    /// <param name="restart">How many times this zone has been restarted, starting at one.</param>
+    /// <returns>
+    /// A definition whose factory builds a fresh world. A layout whose systems hold per-zone state must
+    /// also return fresh systems.
+    /// </returns>
+    ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) => definition;
 }
 
 /// <summary>
