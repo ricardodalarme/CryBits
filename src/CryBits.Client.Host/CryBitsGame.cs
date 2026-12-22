@@ -117,6 +117,10 @@ internal sealed partial class CryBitsGame : Game
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
         }
+        else if (keyboard.IsKeyDown(Keys.Enter) && _previous.IsKeyUp(Keys.Enter) && GumInterface.HasKeyboardFocus)
+        {
+            _screens.Submit();
+        }
 
         _previous = keyboard;
         base.Update(gameTime);
@@ -149,10 +153,16 @@ internal sealed partial class CryBitsGame : Game
     private void Show(string screen)
     {
         _interface.Show(screen);
-        if (screen == "Login")
+        if (screen is "Login" or "Register")
         {
             _screens.Credentials = () =>
                 (_interface.TextBox("Username").Text ?? string.Empty, _interface.PasswordBox("Password").Password ?? string.Empty);
+            if (screen == "Register")
+            {
+                _screens.ConfirmPassword = () => _interface.PasswordBox("Confirm").Password ?? string.Empty;
+            }
+
+            _interface.TextBox("Username").IsFocused = true;
         }
         else if (screen == "Characters")
         {

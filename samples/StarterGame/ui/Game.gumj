@@ -58,6 +58,11 @@
   "CurrentLanguageIndex": 0,
   "ScreenReferences": [
     {
+      "Name": "Register",
+      "ElementType": 0,
+      "LinkType": 0
+    },
+    {
       "Name": "Login",
       "ElementType": 0,
       "LinkType": 0

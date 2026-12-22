@@ -55,7 +55,7 @@ public sealed partial class ClientScreens
     /// <summary>The names screen files can use.</summary>
     public InterfaceBindings Bindings { get; }
 
-    /// <summary>The screen to show: <c>Login</c>, <c>Characters</c> or <c>Hud</c>.</summary>
+    /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Characters</c> or <c>Hud</c>.</summary>
     public string Screen { get; private set; } = "Login";
 
     /// <summary>The message of the menu screens.</summary>
@@ -63,6 +63,9 @@ public sealed partial class ClientScreens
 
     /// <summary>The user name typed on the login screen.</summary>
     public Func<(string User, string Password)> Credentials { get; set; } = () => (string.Empty, string.Empty);
+
+    /// <summary>The password typed a second time on the register screen.</summary>
+    public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
 
     /// <summary>The name typed for a new character.</summary>
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;
@@ -116,12 +119,12 @@ public sealed partial class ClientScreens
         ClientCommandResult result = await _session.LoginAsync(user, password);
         if (!result.Succeeded)
         {
-            Status = result.Error!;
+            Status = Friendly(result.Error!);
             return;
         }
 
         await RefreshCharactersAsync();
-        Status = _characters.Count == 0 ? "Create a character to play." : string.Empty;
+        Status = _characters.Count == 0 ? "Create your first character." : string.Empty;
         Screen = "Characters";
     });
 
@@ -265,48 +268,6 @@ public sealed partial class ClientScreens
         BindPlayer(bindings);
         BindWindows(bindings);
         return bindings;
-    }
-
-    private void BindMenus(InterfaceBindings b)
-    {
-        b.Values["client.status"] = () => Status;
-        b.Actions["client.login"] = () =>
-        {
-            var (user, password) = Credentials();
-            LogIn(user, password);
-        };
-        b.Actions["client.register"] = () => Run(async () =>
-        {
-            var (user, password) = Credentials();
-            IClientSessionCommands commands = _session;
-            ClientCommandResult result = await commands.RegisterAsync(user, password);
-            Status = result.Succeeded ? "Account created. You can log in now." : result.Error!;
-        });
-        b.Actions["client.create_character"] = () => Run(async () =>
-        {
-            ClientCommandResult result = await _session.CreateCharacterAsync(NewCharacterName());
-            Status = result.Succeeded ? "Character created." : result.Error!;
-            await RefreshCharactersAsync();
-        });
-        b.Actions["client.delete_character"] = () => Run(async () =>
-        {
-            if (_characters.ElementAtOrDefault(_character) is { } chosen)
-            {
-                ClientCommandResult result = await _session.DeleteCharacterAsync(chosen.Id);
-                Status = result.Succeeded ? "Character deleted." : result.Error!;
-                await RefreshCharactersAsync();
-            }
-        });
-        b.Actions["client.play"] = () => Play();
-        b.Actions["client.logout"] = () => Run(async () =>
-        {
-            await _session.DisconnectAsync();
-            Status = string.Empty;
-            Screen = "Login";
-        });
-        b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
-            $"{(index == _character ? "> " : string.Empty)}{c.Name}  (level {c.Level})",
-            () => _character = index))];
     }
 
     private void BindPlayer(InterfaceBindings b)

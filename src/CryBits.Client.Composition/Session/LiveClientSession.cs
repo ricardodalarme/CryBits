@@ -327,7 +327,18 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     public Task<ClientCommandResult> CreateCharacterAsync(
         string name,
         CancellationToken cancellationToken = default) =>
-        ChangeCharactersAsync(MessageIds.CreateCharacter, new CreateCharacter(name, Guid.Empty), cancellationToken);
+        CreateCharacterAsync(name, Guid.Empty, cancellationToken);
+
+    /// <summary>Creates a character of one class.</summary>
+    /// <param name="name">The character name.</param>
+    /// <param name="classId">The class definition, or <see cref="Guid.Empty"/> for the game's default.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the server refused.</returns>
+    public Task<ClientCommandResult> CreateCharacterAsync(
+        string name,
+        Guid classId,
+        CancellationToken cancellationToken = default) =>
+        ChangeCharactersAsync(MessageIds.CreateCharacter, new CreateCharacter(name, classId), cancellationToken);
 
     /// <inheritdoc />
     public Task<ClientCommandResult> DeleteCharacterAsync(
