@@ -38,10 +38,10 @@ namespace CryBits.Rendering.Map;
 /// </remarks>
 public sealed class MapSceneBuilder
 {
-    /// <summary>The authored tile cell size in pixels.</summary>
+    /// <summary>The tile size of a game that does not choose one.</summary>
     /// <remarks>
-    /// Schema v1 tile sources address a 32-pixel cell inside a tileset asset. One cell covers one
-    /// <see cref="WorldUnits.PerTile"/> world-unit tile edge.
+    /// One tile cell of <see cref="TileSize"/> pixels covers one <see cref="WorldUnits.PerTile"/>
+    /// world-unit tile edge.
     /// </remarks>
     public const int TilePixels = 32;
 
@@ -60,11 +60,28 @@ public sealed class MapSceneBuilder
     /// <param name="assets">The asset catalog used to reject tiles whose asset is not renderable.</param>
     /// <exception cref="ArgumentNullException"><paramref name="assets"/> is <see langword="null"/>.</exception>
     public MapSceneBuilder(AssetCatalog assets)
+        : this(assets, TilePixels)
     {
+    }
+
+    /// <summary>Creates a builder for a game with its own tile size.</summary>
+    /// <param name="assets">The asset catalog used to reject tiles whose asset is not renderable.</param>
+    /// <param name="tileSize">The edge of one tile in art pixels, from the game rules.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="assets"/> is <see langword="null"/>.</exception>
+    public MapSceneBuilder(AssetCatalog assets, int tileSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tileSize);
+        TileSize = tileSize;
         ArgumentNullException.ThrowIfNull(assets);
 
         _assets = assets;
     }
+
+    /// <summary>The edge of one tile in art pixels.</summary>
+    public int TileSize { get; }
+
+    /// <summary>How many world units a length in art pixels covers.</summary>
+    public int ToWorldUnits(int pixels) => (int)((long)pixels * WorldUnits.PerTile / TileSize);
 
     /// <summary>The number of chunk lists served from the cache.</summary>
     public long Hits
@@ -252,7 +269,7 @@ public sealed class MapSceneBuilder
             builder.Add(new DrawSprite(
                 asset,
                 RectF.FromWorld(worldX, worldY, WorldUnits.PerTile, WorldUnits.PerTile),
-                new RectF(layer.SourceX[index], layer.SourceY[index], TilePixels, TilePixels),
+                new RectF(layer.SourceX[index], layer.SourceY[index], TileSize, TileSize),
                 renderLayer,
                 worldY,
                 Rgba.White,

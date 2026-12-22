@@ -30,6 +30,33 @@ public readonly record struct GameRules(
     LootRules Loot,
     ShopRules Shops)
 {
+    /// <summary>The tile size of a game that does not choose one.</summary>
+    public const int DefaultTileSize = 32;
+
+    /// <summary>The smallest tile size a game can choose.</summary>
+    public const int MinTileSize = 8;
+
+    /// <summary>The largest tile size a game can choose.</summary>
+    public const int MaxTileSize = 256;
+
+    // Zero means the default, so a default struct and one that names 32 are equal.
+    private readonly int _tileSize;
+
+    /// <summary>
+    /// The edge of one tile in art pixels. It only changes how the game is drawn: one tile is always
+    /// the same number of world units.
+    /// </summary>
+    public int TileSize
+    {
+        get => _tileSize == 0 ? DefaultTileSize : _tileSize;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, MinTileSize);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxTileSize);
+            _tileSize = value == DefaultTileSize ? 0 : value;
+        }
+    }
+
     /// <summary>
     /// The baseline rules used by an empty content snapshot.
     /// </summary>

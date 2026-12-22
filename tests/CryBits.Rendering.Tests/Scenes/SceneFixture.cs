@@ -104,8 +104,8 @@ internal static class SceneFixture
     public static TileLayer Layer(params (int Index, ushort Asset, byte SourceX, byte SourceY, TileFlags Flags)[] tiles)
     {
         var asset = new ushort[TileLayer.Length];
-        var sourceX = new byte[TileLayer.Length];
-        var sourceY = new byte[TileLayer.Length];
+        var sourceX = new ushort[TileLayer.Length];
+        var sourceY = new ushort[TileLayer.Length];
         var flags = new TileFlags[TileLayer.Length];
 
         foreach (var tile in tiles)

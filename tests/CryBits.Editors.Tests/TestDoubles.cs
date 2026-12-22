@@ -227,7 +227,7 @@ internal static class EditorTestData
             new ChunkCoord(0, 0),
             MapTileLayer.Ground,
             localIndex,
-            new MapTile(0, (byte)(localIndex + 1), 0, TileFlags.None));
+            new MapTile(0, (ushort)(localIndex + 1), 0, TileFlags.None));
 
     /// <summary>A base snapshot that already contains the default localization entry.</summary>
     public static ContentSnapshot LocalizationBase() =>

@@ -112,6 +112,7 @@
                         <rendering:TilePickerControl
                             AutomationProperties.Name="Tile"
                             ImagePath="{Binding SelectedPaletteImage}"
+                            TileSize="{Binding TileSize}"
                             SourceX="{Binding PaintSourceX, Mode=TwoWay}"
                             SourceY="{Binding PaintSourceY, Mode=TwoWay}"
                             Picked="OnTilePicked" />

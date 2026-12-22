@@ -11,6 +11,7 @@ internal static class ProjectTemplate
         Text(root, "rules.json", """
             {
               "fallbackLocale": "en",
+              "tileSize": 32,
               "movement": {
                 "walkUnitsPerTick": 64,
                 "runUnitsPerTick": 128,

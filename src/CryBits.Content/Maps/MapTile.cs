@@ -21,4 +21,4 @@ namespace CryBits.Content.Maps;
 /// <param name="SourceX">The horizontal source offset in pixels inside the asset.</param>
 /// <param name="SourceY">The vertical source offset in pixels inside the asset.</param>
 /// <param name="Flags">The rendering and authoring flags of the tile.</param>
-public readonly record struct MapTile(ushort AssetIndex, byte SourceX, byte SourceY, TileFlags Flags);
+public readonly record struct MapTile(ushort AssetIndex, ushort SourceX, ushort SourceY, TileFlags Flags);

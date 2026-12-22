@@ -37,7 +37,7 @@ public sealed class WorkspaceChunkHashTests
             .GetChunk(WorkspaceTestData.ChunkCoord);
 
         Assert.Equal(
-            "e4ea8300179d65f26f1f6455f3991b1867ffa5dd8233b46adf6b8880a99e6c0e",
+            "55b8799248787daddac8ebfa9a7ac37f7fbd6580753fd26b94d1e966d5dece09",
             chunk.Hash.ToHex());
     }
 

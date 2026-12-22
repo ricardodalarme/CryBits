@@ -36,7 +36,7 @@ public sealed class MapToolTests
         session.Undo();
         MapChunk undone = Chunk(session);
         Assert.Equal((ushort)0, undone.Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
-        Assert.Equal((byte)7, undone.Ground[TileGeometry.LocalIndex(tile)].SourceX);
+        Assert.Equal((ushort)7, undone.Ground[TileGeometry.LocalIndex(tile)].SourceX);
 
         session.Redo();
         Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
@@ -113,7 +113,7 @@ public sealed class MapToolTests
         session.Undo();
         MapChunk undone = Chunk(session);
         Assert.Equal((ushort)0, undone.Ground[0].AssetIndex);
-        Assert.Equal((byte)7, undone.Ground[0].SourceX);
+        Assert.Equal((ushort)7, undone.Ground[0].SourceX);
 
         session.Redo();
         Assert.Equal((ushort)1, Chunk(session).Ground[2].AssetIndex);
@@ -279,8 +279,8 @@ public sealed class MapToolTests
 
         MapTile painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal((ushort)1, painted.AssetIndex);
-        Assert.Equal((byte)64, painted.SourceX);
-        Assert.Equal((byte)32, painted.SourceY);
+        Assert.Equal((ushort)64, painted.SourceX);
+        Assert.Equal((ushort)32, painted.SourceY);
         Assert.Equal(TileFlags.FlipX, painted.Flags);
         Assert.Equal(64, module.SelectedPaletteEntry!.SourceX);
         Assert.Equal(32, module.SelectedPaletteEntry.SourceY);
@@ -359,7 +359,7 @@ public sealed class MapToolTests
         Assert.False(module.ApplySequence([valid, invalid]));
 
         Assert.Empty(session.Diff().Changes);
-        Assert.Equal((byte)7, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(1, 1))].SourceX);
+        Assert.Equal((ushort)7, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(1, 1))].SourceX);
     }
 
     [Fact]

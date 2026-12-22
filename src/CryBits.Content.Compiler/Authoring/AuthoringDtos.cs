@@ -340,9 +340,9 @@ internal sealed class LayerDto
 {
     public List<ushort>? AssetIndex { get; set; }
 
-    public List<byte>? SourceX { get; set; }
+    public List<ushort>? SourceX { get; set; }
 
-    public List<byte>? SourceY { get; set; }
+    public List<ushort>? SourceY { get; set; }
 
     public List<string>? Flags { get; set; }
 }
@@ -372,6 +372,8 @@ internal sealed class AttributeDto
 internal sealed class RulesDocumentDto
 {
     public string? FallbackLocale { get; set; }
+
+    public int? TileSize { get; set; }
 
     public MovementRulesDto? Movement { get; set; }
 

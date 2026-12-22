@@ -45,7 +45,24 @@ internal static class GameplayRules
             ValidateShop(context, definition);
         }
 
+        ValidateTileSizes(context);
         ValidateRules(context);
+    }
+
+    private static void ValidateTileSizes(ValidationContext context)
+    {
+        var size = context.Rules.TileSize;
+        foreach (var tileset in context.Definitions.Tilesets.Items)
+        {
+            if (tileset.TileWidth != size || tileset.TileHeight != size)
+            {
+                context.Warning(
+                    ValidationCodes.TilesetTileSize,
+                    FormattableString.Invariant(
+                        $"The tileset is cut into {tileset.TileWidth}x{tileset.TileHeight} tiles, but the game uses {size}x{size}."),
+                    ValidationSources.Definition("tileset", tileset.Id.Value));
+            }
+        }
     }
 
     private static void ValidateClass(ValidationContext context, ClassDefinition definition)

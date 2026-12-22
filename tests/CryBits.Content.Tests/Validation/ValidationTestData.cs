@@ -453,8 +453,8 @@ internal static class ValidationTestData
     public static TileLayer CreateLayer(ushort assetIndex, TileFlags flags = TileFlags.None)
     {
         var indices = ImmutableArray.CreateBuilder<ushort>(TileLayer.Length);
-        var sourceX = ImmutableArray.CreateBuilder<byte>(TileLayer.Length);
-        var sourceY = ImmutableArray.CreateBuilder<byte>(TileLayer.Length);
+        var sourceX = ImmutableArray.CreateBuilder<ushort>(TileLayer.Length);
+        var sourceY = ImmutableArray.CreateBuilder<ushort>(TileLayer.Length);
         var tileFlags = ImmutableArray.CreateBuilder<TileFlags>(TileLayer.Length);
 
         for (var i = 0; i < TileLayer.Length; i++)

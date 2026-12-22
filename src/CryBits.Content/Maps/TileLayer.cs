@@ -34,8 +34,8 @@ public sealed class TileLayer
     /// </exception>
     public TileLayer(
         ImmutableArray<ushort> assetIndex,
-        ImmutableArray<byte> sourceX,
-        ImmutableArray<byte> sourceY,
+        ImmutableArray<ushort> sourceX,
+        ImmutableArray<ushort> sourceY,
         ImmutableArray<TileFlags> flags)
     {
         assetIndex = ContentArrays.Normalize(assetIndex);
@@ -65,10 +65,10 @@ public sealed class TileLayer
     public ImmutableArray<ushort> AssetIndex { get; }
 
     /// <summary>The horizontal source offsets in pixels inside the referenced assets.</summary>
-    public ImmutableArray<byte> SourceX { get; }
+    public ImmutableArray<ushort> SourceX { get; }
 
     /// <summary>The vertical source offsets in pixels inside the referenced assets.</summary>
-    public ImmutableArray<byte> SourceY { get; }
+    public ImmutableArray<ushort> SourceY { get; }
 
     /// <summary>The rendering and authoring flags of the tiles.</summary>
     public ImmutableArray<TileFlags> Flags { get; }
@@ -119,8 +119,8 @@ public sealed class TileLayer
     /// </exception>
     public static void Validate(
         ImmutableArray<ushort> assetIndex,
-        ImmutableArray<byte> sourceX,
-        ImmutableArray<byte> sourceY,
+        ImmutableArray<ushort> sourceX,
+        ImmutableArray<ushort> sourceY,
         ImmutableArray<TileFlags> flags)
     {
         assetIndex = ContentArrays.Normalize(assetIndex);

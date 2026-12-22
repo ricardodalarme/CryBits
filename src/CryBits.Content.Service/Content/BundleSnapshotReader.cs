@@ -374,7 +374,10 @@ public static class BundleSnapshotReader
             new VitalsRules(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32()),
             new ProgressionRules(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32()),
             new LootRules(reader.ReadInt32()),
-            new ShopRules(reader.ReadInt32(), reader.ReadInt32()));
+            new ShopRules(reader.ReadInt32(), reader.ReadInt32()))
+        {
+            TileSize = reader.ReadInt32(),
+        };
     }
 
     private static LocalizationSet ReadLocalization(ReadOnlySpan<byte> payload)

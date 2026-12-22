@@ -38,18 +38,23 @@ public static class MapValidationScanner
     /// <summary>Scans a draft map and its asset catalog.</summary>
     /// <param name="map">The draft map to scan.</param>
     /// <param name="assets">The asset catalog of the same revision.</param>
+    /// <param name="tileSize">The tile size of the game.</param>
     /// <returns>The editor diagnostics in stable map, chunk, layer, and tile order.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static ImmutableArray<Diagnostic> Scan(MapContent map, AssetCatalog assets)
+    public static ImmutableArray<Diagnostic> Scan(
+        MapContent map,
+        AssetCatalog assets,
+        int tileSize = MapSceneBuilder.TilePixels)
     {
         ArgumentNullException.ThrowIfNull(map);
 
-        return Scan([map], assets);
+        return Scan([map], assets, tileSize);
     }
 
     /// <summary>Scans every draft map against one asset catalog.</summary>
     /// <param name="maps">The draft maps, in catalog order.</param>
     /// <param name="assets">The asset catalog of the same revision.</param>
+    /// <param name="tileSize">The tile size of the game.</param>
     /// <returns>The editor diagnostics for every map in stable map, chunk, layer, and tile order.</returns>
     /// <remarks>
     /// The editor scans the whole draft, not only the selected map, so the diagnostics panel counts
@@ -58,7 +63,8 @@ public static class MapValidationScanner
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static ImmutableArray<Diagnostic> Scan(
         IEnumerable<MapContent> maps,
-        AssetCatalog assets)
+        AssetCatalog assets,
+        int tileSize = MapSceneBuilder.TilePixels)
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(assets);
@@ -69,7 +75,7 @@ public static class MapValidationScanner
             ArgumentNullException.ThrowIfNull(map);
 
             ScanPalette(map.Definition, diagnostics);
-            ScanChunks(map, assets, diagnostics);
+            ScanChunks(map, assets, tileSize, diagnostics);
         }
 
         return diagnostics.ToImmutable();
@@ -105,9 +111,11 @@ public static class MapValidationScanner
     /// <param name="map">The map to scan.</param>
     /// <param name="assets">The asset catalog of the same revision.</param>
     /// <param name="diagnostics">The destination list.</param>
+    /// <param name="tileSize">The tile size of the game.</param>
     private static void ScanChunks(
         MapContent map,
         AssetCatalog assets,
+        int tileSize,
         ImmutableArray<Diagnostic>.Builder diagnostics)
     {
         MapDefinition definition = map.Definition;
@@ -120,8 +128,8 @@ public static class MapValidationScanner
                 continue;
             }
 
-            ScanLayer(definition, palette, assets, entry.Coord, chunk.Ground, "ground", diagnostics);
-            ScanLayer(definition, palette, assets, entry.Coord, chunk.Fringe, "fringe", diagnostics);
+            ScanLayer(definition, palette, assets, entry.Coord, chunk.Ground, "ground", tileSize, diagnostics);
+            ScanLayer(definition, palette, assets, entry.Coord, chunk.Fringe, "fringe", tileSize, diagnostics);
         }
     }
 
@@ -133,6 +141,7 @@ public static class MapValidationScanner
     /// <param name="layer">The authored layer.</param>
     /// <param name="layerName">The layer name used in messages.</param>
     /// <param name="diagnostics">The destination list.</param>
+    /// <param name="tileSize">The tile size of the game.</param>
     private static void ScanLayer(
         MapDefinition definition,
         ImmutableArray<AssetId> palette,
@@ -140,6 +149,7 @@ public static class MapValidationScanner
         ChunkCoord coord,
         TileLayer layer,
         string layerName,
+        int tileSize,
         ImmutableArray<Diagnostic>.Builder diagnostics)
     {
         if (layer.IsEmpty)
@@ -191,8 +201,8 @@ public static class MapValidationScanner
 
             int sourceX = layer.SourceX[index];
             int sourceY = layer.SourceY[index];
-            if ((long)sourceX + MapSceneBuilder.TilePixels > descriptor.Width
-                || (long)sourceY + MapSceneBuilder.TilePixels > descriptor.Height)
+            if ((long)sourceX + tileSize > descriptor.Width
+                || (long)sourceY + tileSize > descriptor.Height)
             {
                 diagnostics.Add(new Diagnostic(
                     TileSourceOutOfBounds,

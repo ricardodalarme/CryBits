@@ -49,6 +49,26 @@ public sealed class MapViewport
     private long _panCarryX;
     private long _panCarryY;
 
+    private int _tileSize = TilePixels;
+
+    /// <summary>The edge of one tile in art pixels at zoom one.</summary>
+    public int TileSize => _tileSize;
+
+    /// <summary>Uses the tile size of the open game, keeping the top-left corner in place.</summary>
+    public void SetTileSize(int tileSize)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tileSize);
+        if (tileSize == _tileSize)
+        {
+            return;
+        }
+
+        _tileSize = tileSize;
+        _camera = CreateCamera(_camera.OriginX, _camera.OriginY, _zoomIndex, _camera.ViewportWidth, _camera.ViewportHeight);
+        ResetPanCarry();
+        SnapAndClamp();
+    }
+
     /// <summary>Creates a viewport over a map's tile bounds.</summary>
     /// <param name="viewportWidth">The viewport width in screen pixels; it is clamped to at least one.</param>
     /// <param name="viewportHeight">The viewport height in screen pixels; it is clamped to at least one.</param>
@@ -180,15 +200,14 @@ public sealed class MapViewport
         int anchorWorldX = ScreenToWorldX(anchorX);
         int anchorWorldY = ScreenToWorldY(anchorY);
         long numerator = ZoomSteps[zoomIndex];
-        long originX = (long)anchorWorldX - FloorDiv((long)anchorX * TilePixels, numerator);
-        long originY = (long)anchorWorldY - FloorDiv((long)anchorY * TilePixels, numerator);
+        long originX = (long)anchorWorldX - FloorDiv((long)anchorX * WorldUnits.PerTile, numerator * _tileSize);
+        long originY = (long)anchorWorldY - FloorDiv((long)anchorY * WorldUnits.PerTile, numerator * _tileSize);
 
         _zoomIndex = zoomIndex;
-        _camera = new CameraView(
+        _camera = CreateCamera(
             checked((int)originX),
             checked((int)originY),
-            ZoomSteps[_zoomIndex],
-            TilePixels,
+            _zoomIndex,
             _camera.ViewportWidth,
             _camera.ViewportHeight);
         ResetPanCarry();
@@ -318,15 +337,18 @@ public sealed class MapViewport
 
     /// <summary>The largest world-unit step that still maps to a whole screen pixel.</summary>
     private int PixelStep() =>
-        TilePixels / (int)Gcd(_camera.ZoomNumerator, _camera.ZoomDenominator);
+        _camera.ZoomDenominator / (int)Gcd(_camera.ZoomNumerator, _camera.ZoomDenominator);
 
-    private static CameraView CreateCamera(
+    // A tile size that does not divide the world units of a tile, such as 48, keeps the exact ratio.
+    private CameraView CreateCamera(
         int originX,
         int originY,
         int zoomIndex,
         int viewportWidth,
         int viewportHeight) =>
-        new(originX, originY, ZoomSteps[zoomIndex], TilePixels, viewportWidth, viewportHeight);
+        WorldUnits.PerTile % _tileSize == 0
+            ? new(originX, originY, ZoomSteps[zoomIndex], WorldUnits.PerTile / _tileSize, viewportWidth, viewportHeight)
+            : new(originX, originY, ZoomSteps[zoomIndex] * _tileSize, WorldUnits.PerTile, viewportWidth, viewportHeight);
 
     private static long FloorDiv(long value, long divisor)
     {

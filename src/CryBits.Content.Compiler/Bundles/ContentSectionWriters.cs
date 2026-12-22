@@ -186,6 +186,7 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Loot.GlobalChanceMultiplierPerMille);
         writer.WriteInt32(rules.Shops.BuyMultiplierPerMille);
         writer.WriteInt32(rules.Shops.SellMultiplierPerMille);
+        writer.WriteInt32(rules.TileSize);
         return writer.ToArray();
     }
 

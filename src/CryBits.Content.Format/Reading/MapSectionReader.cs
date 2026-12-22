@@ -218,7 +218,7 @@ internal static class MapSectionReader
         }
 
         var version = reader.ReadUInt16();
-        if (version != 1)
+        if (version != 2)
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant($"The chunk payload version {version} is not supported."),
@@ -325,16 +325,16 @@ internal static class MapSectionReader
             assetIndex[i] = reader.ReadUInt16();
         }
 
-        var sourceX = new byte[LayerLength];
+        var sourceX = new ushort[LayerLength];
         for (var i = 0; i < LayerLength; i++)
         {
-            sourceX[i] = reader.ReadByte();
+            sourceX[i] = reader.ReadUInt16();
         }
 
-        var sourceY = new byte[LayerLength];
+        var sourceY = new ushort[LayerLength];
         for (var i = 0; i < LayerLength; i++)
         {
-            sourceY[i] = reader.ReadByte();
+            sourceY[i] = reader.ReadUInt16();
         }
 
         var flags = new TileFlags[LayerLength];

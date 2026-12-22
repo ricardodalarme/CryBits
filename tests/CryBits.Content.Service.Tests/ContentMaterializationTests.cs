@@ -150,8 +150,8 @@ public sealed class ContentMaterializationTests
             ContentHash.FromUtf8("chunk"),
             new TileLayer(
                 ImmutableArray.Create(Layer()),
-                ImmutableArray.Create(new byte[TileLayer.Length]),
-                ImmutableArray.Create(new byte[TileLayer.Length]),
+                ImmutableArray.Create(new ushort[TileLayer.Length]),
+                ImmutableArray.Create(new ushort[TileLayer.Length]),
                 ImmutableArray.Create(Flags())),
             TileLayer.Empty,
             CollisionMask.Empty.WithBlocked(1, 2, true),

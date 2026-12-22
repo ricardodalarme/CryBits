@@ -176,8 +176,8 @@ internal static class ChunkEditing
         {
             layer = new TileLayer(
                 ImmutableArray.Create(new ushort[TileLayer.Length]),
-                ImmutableArray.Create(new byte[TileLayer.Length]),
-                ImmutableArray.Create(new byte[TileLayer.Length]),
+                ImmutableArray.Create(new ushort[TileLayer.Length]),
+                ImmutableArray.Create(new ushort[TileLayer.Length]),
                 ImmutableArray.Create(new TileFlags[TileLayer.Length]));
         }
 
@@ -193,8 +193,8 @@ internal static class ChunkEditing
 
     private static bool IsDefault(
         ImmutableArray<ushort> assetIndex,
-        ImmutableArray<byte> sourceX,
-        ImmutableArray<byte> sourceY,
+        ImmutableArray<ushort> sourceX,
+        ImmutableArray<ushort> sourceY,
         ImmutableArray<TileFlags> flags)
     {
         for (var i = 0; i < TileLayer.Length; i++)

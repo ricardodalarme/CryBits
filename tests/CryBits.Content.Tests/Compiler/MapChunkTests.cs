@@ -289,14 +289,14 @@ public sealed class MapChunkTests
         Func<int, TileFlags>? flags = null)
     {
         var assets = new ushort[TileLayer.Length];
-        var sourceX = new byte[TileLayer.Length];
-        var sourceY = new byte[TileLayer.Length];
+        var sourceX = new ushort[TileLayer.Length];
+        var sourceY = new ushort[TileLayer.Length];
         var tileFlags = new TileFlags[TileLayer.Length];
         for (var i = 0; i < TileLayer.Length; i++)
         {
             assets[i] = assetIndex(i);
-            sourceX[i] = (byte)(i % 32);
-            sourceY[i] = (byte)((i / 32) % 32);
+            sourceX[i] = (ushort)(i % 32);
+            sourceY[i] = (ushort)((i / 32) % 32);
             tileFlags[i] = flags?.Invoke(i) ?? TileFlags.None;
         }
 

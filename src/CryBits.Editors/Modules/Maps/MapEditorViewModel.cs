@@ -269,12 +269,15 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     public int CachedChunkCount => _scene.CachedChunkCount;
 
     /// <summary>The source X cell the paint tool writes inside the selected palette asset.</summary>
+    /// <summary>The edge of one tile of the open game, in art pixels.</summary>
+    public int TileSize { get; private set; } = MapViewport.TilePixels;
+
     public int PaintSourceX
     {
         get => _paintSourceX;
         set
         {
-            if (SetProperty(ref _paintSourceX, Math.Clamp(value, 0, byte.MaxValue)))
+            if (SetProperty(ref _paintSourceX, Math.Clamp(value, 0, ushort.MaxValue)))
             {
                 OnPropertyChanged(nameof(SelectedPaletteEntry));
                 OnPropertyChanged(nameof(PaletteSummary));
@@ -288,7 +291,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         get => _paintSourceY;
         set
         {
-            if (SetProperty(ref _paintSourceY, Math.Clamp(value, 0, byte.MaxValue)))
+            if (SetProperty(ref _paintSourceY, Math.Clamp(value, 0, ushort.MaxValue)))
             {
                 OnPropertyChanged(nameof(SelectedPaletteEntry));
                 OnPropertyChanged(nameof(PaletteSummary));
@@ -1247,13 +1250,18 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             _scene.Invalidate(previousMapId);
         }
 
-        if (!ReferenceEquals(_assets, snapshot.Assets)
+        TileSize = snapshot.Rules.TileSize;
+        Viewport.SetTileSize(TileSize);
+        OnPropertyChanged(nameof(TileSize));
+
+        if (_scene.Chunks.TileSize != TileSize
+            || !ReferenceEquals(_assets, snapshot.Assets)
             || !ReferenceEquals(previousDefinition, _map?.Definition))
         {
             // A changed map definition invalidates the chunk cache even when the chunk hashes and the
             // asset catalog are unchanged, because the palette, bounds, or authored collections moved.
             _assets = snapshot.Assets;
-            _scene = new MapCanvasSceneBuilder(_assets);
+            _scene = new MapCanvasSceneBuilder(_assets, snapshot.Rules.TileSize);
         }
         else
         {
@@ -1381,8 +1389,8 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
                 RectF.FromWorld(
                     world.X,
                     world.Y,
-                    (int)source.Width * MapViewport.WorldUnitsPerPixel,
-                    (int)source.Height * MapViewport.WorldUnitsPerPixel),
+                    _scene.Chunks.ToWorldUnits((int)source.Width),
+                    _scene.Chunks.ToWorldUnits((int)source.Height)),
                 source,
                 SceneLayers.Characters,
                 world.Y,
@@ -1459,7 +1467,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     {
         _diagnostics = _maps.IsDefaultOrEmpty
             ? []
-            : MapValidationScanner.Scan(_maps, _assets);
+            : MapValidationScanner.Scan(_maps, _assets, TileSize);
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
