@@ -266,6 +266,7 @@ internal static class TestData
             ImmutableArray.Create(new InventorySlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()), 3)),
             ImmutableArray.Create(new EquipmentSlotState(EquipmentSlot.Weapon, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
             ImmutableArray.Create(new HotbarSlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
+            ImmutableArray<QuestSlotState>.Empty,
             null,
             42,
             now);

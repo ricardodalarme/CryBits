@@ -15,8 +15,8 @@ namespace CryBits.Simulation.Snapshots;
 /// <remarks>
 /// <para>
 /// The snapshot is the complete extraction of a player entity: identity, zone, placement, profile,
-/// appearance, progression, vitals, inventory, equipment, hotbar, an optional pending zone transfer, and the
-/// party the character belongs to. It also pins the content revision and schema versions it was produced
+/// appearance, progression, vitals, inventory, equipment, hotbar, quest log, an optional pending zone
+/// transfer, and the party the character belongs to. It also pins the content revision and schema versions it was produced
 /// against, so a persistence worker can reject a row written by an incompatible catalog or code shape.
 /// </para>
 /// <para>
@@ -33,7 +33,7 @@ namespace CryBits.Simulation.Snapshots;
 public readonly struct CharacterSnapshot
 {
     /// <summary>The schema version of the durable character row this build produces.</summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     /// <summary>Creates a character snapshot.</summary>
     /// <param name="key">The durable identity of the character.</param>
@@ -54,6 +54,7 @@ public readonly struct CharacterSnapshot
     /// <param name="inventory">The inventory slots.</param>
     /// <param name="equipment">The worn equipment.</param>
     /// <param name="hotbar">The quick-access bindings.</param>
+    /// <param name="quests">The accepted and finished quest entries.</param>
     /// <param name="party">The party the character belongs to, or <see cref="PartyId.Empty"/>.</param>
     /// <param name="hasPendingTransfer">Whether the character has a pending zone transfer.</param>
     /// <param name="transfer">The pending transfer, or a default value when none is pending.</param>
@@ -73,6 +74,7 @@ public readonly struct CharacterSnapshot
         InventoryState inventory,
         EquipmentState equipment,
         HotbarState hotbar,
+        QuestLog quests,
         PartyId party,
         bool hasPendingTransfer,
         ZoneTransfer transfer)
@@ -92,6 +94,7 @@ public readonly struct CharacterSnapshot
         Inventory = inventory;
         Equipment = equipment;
         Hotbar = hotbar;
+        Quests = quests;
         Party = party;
         HasPendingTransfer = hasPendingTransfer;
         Transfer = transfer;
@@ -141,6 +144,9 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Gets the quick-access bindings.</summary>
     public HotbarState Hotbar { get; }
+
+    /// <summary>Gets the accepted and finished quest entries.</summary>
+    public QuestLog Quests { get; }
 
     /// <summary>Gets the party the character belongs to, or <see cref="PartyId.Empty"/>.</summary>
     public PartyId Party { get; }
@@ -291,13 +297,14 @@ public readonly record struct CharacterSnapshotOptions
 /// <para>
 /// The system runs at the end of the tick in <see cref="SystemPhase.Persistence"/>, after replication, so a
 /// snapshot observes the settled state of every earlier phase: position, progression, vitals, inventory,
-/// equipment, hotbar, party, and any pending zone transfer. It reads and writes no component; the sink is
-/// its only output.
+/// equipment, hotbar, quest log, party, and any pending zone transfer. It reads and writes no component;
+/// the sink is its only output.
 /// </para>
 /// <para>
 /// A player entity must own <see cref="Position"/>, <see cref="PlayerProfile"/>, <see cref="Appearance"/>,
 /// <see cref="Vitals"/>, <see cref="Progression"/>, <see cref="InventoryState"/>,
-/// <see cref="EquipmentState"/>, and <see cref="HotbarState"/>. A missing required component is an
+/// <see cref="EquipmentState"/>, <see cref="HotbarState"/>, and <see cref="QuestLog"/>. A missing required
+/// component is an
 /// invariant violation, not a reason to skip a save: the system reports it through
 /// <see cref="ICharacterSnapshotDiagnostics"/> and its own counters, keeps the last known good snapshot of
 /// that character, marks the session degraded, and enqueues nothing for it. The next healthy tick clears the
@@ -334,6 +341,7 @@ public readonly record struct CharacterSnapshotOptions
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(HotbarState),
+        typeof(QuestLog),
         typeof(ZoneTransfer),
     ],
     Writes = [],
@@ -608,6 +616,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         || !previous.Inventory.Equals(current.Inventory)
         || !previous.Equipment.Equals(current.Equipment)
         || !previous.Hotbar.Equals(current.Hotbar)
+        || !previous.Quests.Equals(current.Quests)
         || !previous.Party.Equals(current.Party)
         || previous.HasPendingTransfer != current.HasPendingTransfer
         || !previous.Transfer.Equals(current.Transfer);
@@ -652,6 +661,11 @@ public sealed class CharacterSnapshotSystem : ISystem
             missing |= RequiredComponents.Hotbar;
         }
 
+        if (!world.Has<QuestLog>(handle))
+        {
+            missing |= RequiredComponents.QuestLog;
+        }
+
         return missing;
     }
 
@@ -685,6 +699,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             world.Read<InventoryState>(handle),
             world.Read<EquipmentState>(handle),
             world.Read<HotbarState>(handle),
+            world.Read<QuestLog>(handle),
             party,
             hasTransfer && transfer.HasTarget,
             transfer);
@@ -726,6 +741,11 @@ public sealed class CharacterSnapshotSystem : ISystem
         if ((missing & RequiredComponents.Hotbar) != 0)
         {
             _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Hotbar);
+        }
+
+        if ((missing & RequiredComponents.QuestLog) != 0)
+        {
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.QuestLog);
         }
 
         if (Trace.Listeners.Count == 0)
@@ -791,5 +811,8 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         /// <summary>The hotbar is missing.</summary>
         Hotbar = 64,
+
+        /// <summary>The quest log is missing.</summary>
+        QuestLog = 128,
     }
 }

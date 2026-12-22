@@ -91,6 +91,7 @@ internal static class TestData
     /// <param name="inventory">The inventory slots, or <see langword="default"/> for the fixture set.</param>
     /// <param name="equipment">The equipment slots, or <see langword="default"/> for the fixture set.</param>
     /// <param name="hotbar">The hotbar slots, or <see langword="default"/> for the fixture set.</param>
+    /// <param name="quests">The quest slots, or <see langword="default"/> for none.</param>
     /// <param name="displayName">The character display name.</param>
     /// <returns>The character state.</returns>
     public static CharacterState State(
@@ -100,6 +101,7 @@ internal static class TestData
         ImmutableArray<InventorySlotState> inventory = default,
         ImmutableArray<EquipmentSlotState> equipment = default,
         ImmutableArray<HotbarSlotState> hotbar = default,
+        ImmutableArray<QuestSlotState> quests = default,
         string displayName = "Aria") =>
         new(
             schemaVersion,
@@ -118,6 +120,7 @@ internal static class TestData
             inventory.IsDefault ? [new InventorySlotState(0, ItemId, 5)] : inventory,
             equipment.IsDefault ? [new EquipmentSlotState(EquipmentSlot.Weapon, ItemId)] : equipment,
             hotbar.IsDefault ? [new HotbarSlotState(1, ItemId)] : hotbar,
+            quests.IsDefault ? [] : quests,
             partyId,
             900,
             Created);

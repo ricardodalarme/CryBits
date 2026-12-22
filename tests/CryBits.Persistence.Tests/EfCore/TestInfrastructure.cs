@@ -267,5 +267,24 @@ internal static class ProviderTestData
                 new HotbarSlotState(
                     9,
                     new ContentId<ItemDefinition>(Guid.Parse("88888888-0000-0000-0000-000000000004"))),
+            ],
+            quests:
+            [
+                new QuestSlotState(
+                    0,
+                    new ContentId<QuestDefinition>(Guid.Parse("99999999-0000-0000-0000-000000000001")),
+                    2,
+                    1,
+                    0,
+                    0,
+                    Done: false),
+                new QuestSlotState(
+                    3,
+                    new ContentId<QuestDefinition>(Guid.Parse("99999999-0000-0000-0000-000000000002")),
+                    0,
+                    0,
+                    0,
+                    0,
+                    Done: true),
             ]);
 }

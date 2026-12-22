@@ -3,6 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
 using EquipmentState = CryBits.Contracts.Components.EquipmentState;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
+using QuestLog = CryBits.Contracts.Components.QuestLog;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Persistence;
@@ -155,6 +156,7 @@ public static class CharacterSnapshotProjector
                 ProjectInventory(snapshot.Inventory),
                 ProjectEquipment(snapshot.Equipment),
                 ProjectHotbar(in snapshot),
+                ProjectQuests(snapshot.Quests),
                 baseline.State.PartyId,
                 playedTicks ?? baseline.State.PlayedTicks,
                 updatedAt);
@@ -200,6 +202,32 @@ public static class CharacterSnapshotProjector
             {
                 builder.Add(new EquipmentSlotState((EquipmentSlot)index, stack.Item));
             }
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Copies every accepted or finished quest slot into the durable sparse form.</summary>
+    internal static ImmutableArray<QuestSlotState> ProjectQuests(QuestLog quests)
+    {
+        var builder = ImmutableArray.CreateBuilder<QuestSlotState>();
+
+        for (var slot = 0; slot < QuestLog.Capacity; slot++)
+        {
+            var entry = quests[slot];
+            if (entry.Quest.IsEmpty)
+            {
+                continue;
+            }
+
+            builder.Add(new QuestSlotState(
+                slot,
+                entry.Quest,
+                entry.Kills0,
+                entry.Kills1,
+                entry.Kills2,
+                entry.Kills3,
+                entry.Done));
         }
 
         return builder.ToImmutable();

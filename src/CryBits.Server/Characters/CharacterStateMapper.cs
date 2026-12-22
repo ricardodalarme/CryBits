@@ -233,6 +233,14 @@ public static class CharacterStateMapper
             }
         }
 
+        foreach (var slot in state.Quests)
+        {
+            if (!slot.IsValid || slot.Quest.IsEmpty)
+            {
+                return Result.Fail(CharacterErrors.MissingStateError(nameof(CharacterState.Quests)));
+            }
+        }
+
         return Result.Ok();
     }
 
@@ -280,6 +288,20 @@ public static class CharacterStateMapper
             }
         }
 
+        var quests = default(QuestLog);
+        foreach (var slot in state.Quests)
+        {
+            quests = quests.With(
+                slot.Slot,
+                new QuestEntry(
+                    slot.Quest,
+                    slot.Kills0,
+                    slot.Kills1,
+                    slot.Kills2,
+                    slot.Kills3,
+                    slot.Done));
+        }
+
         components = new PlayerSpawnComponents(
             new Position(state.Map, state.World, state.Facing),
             new PlayerProfile(name, state.ClassId, accessLevel),
@@ -296,7 +318,8 @@ public static class CharacterStateMapper
             new Vitals(state.Vitals.Hp, state.Vitals.Mp, state.Vitals.MaxHp, state.Vitals.MaxMp),
             inventory,
             equipment,
-            hotbar);
+            hotbar,
+            quests);
         return true;
     }
 }

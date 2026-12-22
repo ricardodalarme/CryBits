@@ -68,6 +68,7 @@ public sealed class DomainPlanTests
         Assert.Contains(typeof(InventoryState), snapshots.Reads);
         Assert.Contains(typeof(EquipmentState), snapshots.Reads);
         Assert.Contains(typeof(HotbarState), snapshots.Reads);
+        Assert.Contains(typeof(QuestLog), snapshots.Reads);
         Assert.Contains(typeof(ZoneTransfer), snapshots.Reads);
     }
 

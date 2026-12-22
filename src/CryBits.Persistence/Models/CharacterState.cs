@@ -46,6 +46,7 @@ namespace CryBits.Persistence.Models;
 /// <param name="Inventory">The occupied or explicitly empty inventory slots.</param>
 /// <param name="Equipment">The equipped or explicitly empty equipment slots.</param>
 /// <param name="Hotbar">The bound or unbound hotbar keys.</param>
+/// <param name="Quests">The accepted and finished quest entries, with their objective defeat counts.</param>
 /// <param name="PartyId">The durable party of the character, or <see langword="null"/> when none.</param>
 /// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
 /// <param name="LastSeenAt">The authoritative timestamp of the last save.</param>
@@ -66,12 +67,13 @@ public sealed record CharacterState(
     ImmutableArray<InventorySlotState> Inventory,
     ImmutableArray<EquipmentSlotState> Equipment,
     ImmutableArray<HotbarSlotState> Hotbar,
+    ImmutableArray<QuestSlotState> Quests,
     Guid? PartyId,
     long PlayedTicks,
     DateTimeOffset LastSeenAt)
 {
     /// <summary>The document schema version this build writes.</summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     /// <summary>The maximum display-name length accepted by the durable document.</summary>
     public const int MaxDisplayNameLength = 64;
@@ -88,6 +90,7 @@ public sealed record CharacterState(
     private readonly ImmutableArray<InventorySlotState> _inventory = NormalizeInventory(Inventory);
     private readonly ImmutableArray<EquipmentSlotState> _equipment = NormalizeEquipment(Equipment);
     private readonly ImmutableArray<HotbarSlotState> _hotbar = NormalizeHotbar(Hotbar);
+    private readonly ImmutableArray<QuestSlotState> _quests = NormalizeQuests(Quests);
     private readonly Guid? _partyId = ModelValidation.OptionalId(PartyId, nameof(PartyId));
     private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
@@ -197,6 +200,16 @@ public sealed record CharacterState(
         init => _hotbar = NormalizeHotbar(value);
     }
 
+    /// <summary>The accepted and finished quest entries, with their objective defeat counts.</summary>
+    /// <exception cref="ArgumentException">
+    /// A slot is out of range, a progress count is negative, or a slot appears more than once.
+    /// </exception>
+    public ImmutableArray<QuestSlotState> Quests
+    {
+        get => _quests;
+        init => _quests = NormalizeQuests(value);
+    }
+
     /// <summary>The durable party of the character, or <see langword="null"/> when none.</summary>
     /// <exception cref="ArgumentException">The value is <see cref="Guid.Empty"/>.</exception>
     public Guid? PartyId
@@ -243,6 +256,7 @@ public sealed record CharacterState(
         && Inventory.SequenceEqual(other.Inventory)
         && Equipment.SequenceEqual(other.Equipment)
         && Hotbar.SequenceEqual(other.Hotbar)
+        && Quests.SequenceEqual(other.Quests)
         && PartyId == other.PartyId
         && PlayedTicks == other.PlayedTicks
         && LastSeenAt == other.LastSeenAt;
@@ -368,6 +382,40 @@ public sealed record CharacterState(
         }
 
         return slots;
+    }
+
+    private static ImmutableArray<QuestSlotState> NormalizeQuests(ImmutableArray<QuestSlotState> value)
+    {
+        var entries = value.IsDefault ? ImmutableArray<QuestSlotState>.Empty : value;
+        var seen = new bool[QuestSlotState.Capacity];
+        var normalized = ImmutableArray.CreateBuilder<QuestSlotState>(entries.Length);
+        foreach (var entry in entries)
+        {
+            if (entry.Quest.IsEmpty)
+            {
+                // An empty identity is a hole, never a quest. Drop it instead of persisting nothing.
+                continue;
+            }
+
+            if (!entry.IsValid)
+            {
+                throw new ArgumentException(
+                    $"Quest slot {entry.Slot} is outside 0..{QuestSlotState.Capacity - 1} or carries a negative progress count.",
+                    nameof(Quests));
+            }
+
+            if (seen[entry.Slot])
+            {
+                throw new ArgumentException(
+                    $"Quest slot {entry.Slot} appears more than once.",
+                    nameof(Quests));
+            }
+
+            seen[entry.Slot] = true;
+            normalized.Add(entry);
+        }
+
+        return normalized.ToImmutable();
     }
 
     private static ImmutableArray<HotbarSlotState> NormalizeHotbar(ImmutableArray<HotbarSlotState> value)

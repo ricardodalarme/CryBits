@@ -84,6 +84,60 @@ internal sealed record VitalsDocument(int Hp, int Mp, int MaxHp, int MaxMp);
 /// <param name="Amount">The stack size.</param>
 internal sealed record InventorySlotDocument(int Slot, Guid Item, int Amount);
 
+/// <summary>
+/// The version 2 durable character document, adding the accepted quest log.
+/// </summary>
+/// <remarks>
+/// The version 1 document remains readable through <see cref="CharacterStateDocumentV1"/> and migrates to
+/// version 2 with an empty quest log. Serialization writes version 2 for a current character state and
+/// version 1 only for a legacy document that carries no quests.
+/// </remarks>
+/// <param name="SchemaVersion">The durable document schema version.</param>
+/// <param name="Zone">The zone identity.</param>
+/// <param name="Map">The map identity.</param>
+/// <param name="TileX">The tile X coordinate.</param>
+/// <param name="TileY">The tile Y coordinate.</param>
+/// <param name="WorldX">The world X position in sub-tile units.</param>
+/// <param name="WorldY">The world Y position in sub-tile units.</param>
+/// <param name="Facing">The stable <see cref="Core.Math.Direction"/> name.</param>
+/// <param name="ClassId">The class identity.</param>
+/// <param name="DisplayName">The character display name.</param>
+/// <param name="Level">The character level.</param>
+/// <param name="Experience">The accumulated experience.</param>
+/// <param name="StatPoints">The unspent attribute points.</param>
+/// <param name="AllocatedStats">The spent attribute points.</param>
+/// <param name="Vitals">The current and maximum hit and magic points.</param>
+/// <param name="Inventory">The inventory slots.</param>
+/// <param name="Equipment">The equipment slots.</param>
+/// <param name="Hotbar">The hotbar bindings.</param>
+/// <param name="Quests">The accepted and finished quest slots.</param>
+/// <param name="PartyId">The durable party, or <see langword="null"/>.</param>
+/// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
+/// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
+internal sealed record CharacterStateDocumentV2(
+    int SchemaVersion,
+    Guid Zone,
+    Guid Map,
+    int TileX,
+    int TileY,
+    int WorldX,
+    int WorldY,
+    string Facing,
+    Guid ClassId,
+    string DisplayName,
+    int Level,
+    long Experience,
+    int StatPoints,
+    StatDocument AllocatedStats,
+    VitalsDocument Vitals,
+    InventorySlotDocument[] Inventory,
+    EquipmentSlotDocument[] Equipment,
+    HotbarSlotDocument[] Hotbar,
+    QuestSlotDocument[] Quests,
+    Guid? PartyId,
+    long PlayedTicks,
+    DateTimeOffset LastSeenAt);
+
 /// <summary>The storage shape of one equipment slot.</summary>
 /// <param name="Slot">The stable <see cref="Content.Definitions.EquipmentSlot"/> name.</param>
 /// <param name="Item">The equipped item identity, or the empty identity.</param>
@@ -93,3 +147,20 @@ internal sealed record EquipmentSlotDocument(string Slot, Guid Item);
 /// <param name="Slot">The zero-based hotbar slot index.</param>
 /// <param name="Item">The bound item identity, or the empty identity.</param>
 internal sealed record HotbarSlotDocument(int Slot, Guid Item);
+
+/// <summary>The storage shape of one accepted or finished quest slot.</summary>
+/// <param name="Slot">The zero-based quest slot index.</param>
+/// <param name="Quest">The quest identity.</param>
+/// <param name="Kills0">Defeats counted for the first objective.</param>
+/// <param name="Kills1">Defeats counted for the second objective.</param>
+/// <param name="Kills2">Defeats counted for the third objective.</param>
+/// <param name="Kills3">Defeats counted for the fourth objective.</param>
+/// <param name="Done">Whether the quest was handed in.</param>
+internal sealed record QuestSlotDocument(
+    int Slot,
+    Guid Quest,
+    int Kills0,
+    int Kills1,
+    int Kills2,
+    int Kills3,
+    bool Done);

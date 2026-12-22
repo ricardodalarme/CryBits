@@ -439,8 +439,12 @@ internal sealed class RuntimeHarness : IDisposable
     /// <param name="key">The durable key; the session player key when omitted.</param>
     /// <param name="name">The character's display name, which a private chat addressee resolves.</param>
     /// <returns>The zone-local handle.</returns>
-    public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null, string name = "Hero") =>
-        ReplicationTestKit.NewPlayer(LiveZone, x, y, name, key ?? IngressTestKit.PlayerKey);
+    public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null, string name = "Hero")
+    {
+        var handle = ReplicationTestKit.NewPlayer(LiveZone, x, y, name, key ?? IngressTestKit.PlayerKey);
+        _ = LiveZone.World.Add(handle, default(CryBits.Contracts.Components.QuestLog));
+        return handle;
+    }
 
     /// <summary>Creates an active session and registers it with the manager fake.</summary>
     /// <param name="record">The character record; the shared test character when omitted.</param>

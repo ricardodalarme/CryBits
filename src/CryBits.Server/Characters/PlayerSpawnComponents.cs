@@ -22,6 +22,7 @@ namespace CryBits.Server.Characters;
 /// <param name="Inventory">The inventory slots.</param>
 /// <param name="Equipment">The equipment slots.</param>
 /// <param name="Hotbar">The hotbar bindings.</param>
+/// <param name="QuestLog">The accepted and finished quest entries.</param>
 public sealed record PlayerSpawnComponents(
     Position Position,
     PlayerProfile Profile,
@@ -30,4 +31,5 @@ public sealed record PlayerSpawnComponents(
     Vitals Vitals,
     InventoryState Inventory,
     EquipmentState Equipment,
-    HotbarState Hotbar);
+    HotbarState Hotbar,
+    QuestLog QuestLog);

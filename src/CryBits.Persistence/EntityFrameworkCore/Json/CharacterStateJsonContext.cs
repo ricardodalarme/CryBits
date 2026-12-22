@@ -14,4 +14,5 @@ namespace CryBits.Persistence.EntityFrameworkCore.Json;
     DefaultIgnoreCondition = JsonIgnoreCondition.Never,
     WriteIndented = false)]
 [JsonSerializable(typeof(CharacterStateDocumentV1))]
+[JsonSerializable(typeof(CharacterStateDocumentV2))]
 internal sealed partial class CharacterStateJsonContext : JsonSerializerContext;

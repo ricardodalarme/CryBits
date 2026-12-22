@@ -1,6 +1,7 @@
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Nodes;
 
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
@@ -25,22 +26,80 @@ public sealed class CharacterStateJsonTests
     }
 
     [Fact]
-    public void SerializedDocument_PinsV1SchemaVersionAndEnumNames()
+    public void SerializedDocument_PinsCurrentSchemaVersionAndEnumNames()
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState());
 
-        Assert.Contains("\"schemaVersion\":1", json, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":2", json, StringComparison.Ordinal);
         Assert.Contains("\"facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Weapon\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Accessory\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"quests\":", json, StringComparison.Ordinal);
+        Assert.Contains("\"kills0\":2", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"facing\":3", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Deserialize_MigratesALegacyVersion1DocumentWithAnEmptyQuestLog()
+    {
+        var legacy = TestData.State(schemaVersion: 1, partyId: TestData.PartyId);
+        var json = CharacterStateJson.Serialize(legacy);
+
+        Assert.Contains("\"schemaVersion\":1", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"quests\"", json, StringComparison.Ordinal);
+
+        var decoded = CharacterStateJson.TryDeserialize(json);
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
+        Assert.Empty(decoded.Value.Quests);
+        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
+    }
+
+    [Fact]
+    public void Deserialize_PreservesUnknownQuestIdentitiesFromAVersion2Document()
+    {
+        var unknown = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.QuestDefinition>(
+            Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"));
+        var state = ProviderTestData.RichState() with
+        {
+            Quests =
+            [
+                new QuestSlotState(31, unknown, 3, 2, 1, 0, Done: true),
+            ],
+        };
+
+        var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(state));
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        var entry = Assert.Single(decoded.Value.Quests);
+        Assert.Equal(31, entry.Slot);
+        Assert.Equal(unknown, entry.Quest);
+        Assert.Equal(3, entry.Kills(0));
+        Assert.Equal(2, entry.Kills(1));
+        Assert.Equal(1, entry.Kills(2));
+        Assert.Equal(0, entry.Kills(3));
+        Assert.True(entry.Done);
+    }
+
+    [Fact]
+    public void Deserialize_RejectsAVersion2DocumentWithoutQuests()
+    {
+        var root = JsonNode.Parse(CharacterStateJson.Serialize(ProviderTestData.RichState()))!.AsObject();
+        Assert.True(root.Remove("quests"));
+
+        var result = CharacterStateJson.TryDeserialize(root.ToJsonString());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
+        Assert.Contains("quests", result.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Deserialize_RejectsANewerSchemaVersion()
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
-            .Replace("\"schemaVersion\":1", "\"schemaVersion\":2", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\":2", "\"schemaVersion\":3", StringComparison.Ordinal);
 
         var result = CharacterStateJson.TryDeserialize(json);
 
@@ -143,10 +202,11 @@ public sealed class CharacterStateJsonTests
             .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
             .SingleAsync();
 
-        Assert.Contains("\"schemaVersion\":1", stored, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":2", stored, StringComparison.Ordinal);
         Assert.Contains("\"inventory\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"equipment\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"hotbar\"", stored, StringComparison.Ordinal);
+        Assert.Contains("\"quests\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"lastSeenAt\"", stored, StringComparison.Ordinal);
     }
 
