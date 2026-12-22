@@ -23,6 +23,14 @@ namespace CryBits.Server.Sessions;
 /// with the old one, so the next snapshot must be a keyframe.
 /// </para>
 /// <para>
+/// <b>Zone handoff.</b> A warp changes the observed zone from the tick thread while the session actor
+/// may be processing an acknowledgement. Every read and write of the zone and the watermarks therefore
+/// takes one lock, and an acknowledgement names the zone it belongs to: the zone check and the watermark
+/// update are one atomic step, so a delayed acknowledgement from the zone the session left can never
+/// become the baseline of the zone it entered. <see cref="ZoneGeneration"/> advances on every zone
+/// change so a caller can tell two visits to the same zone apart.
+/// </para>
+/// <para>
 /// Round-trip and jitter are application-level estimates derived from acknowledgement sequences, not
 /// transport counters. A transport may report zero for both; the server does not invent an estimate from
 /// a local clock.
@@ -30,37 +38,126 @@ namespace CryBits.Server.Sessions;
 /// </remarks>
 public sealed class ObserverState
 {
+    private readonly Lock _sync = new();
     private uint _lastAckedSnapshot;
     private uint _lastAckedInput;
+    private ZoneId _zone = ZoneId.Empty;
+    private uint _zoneGeneration;
+    private int _roundTripMilliseconds;
+    private int _jitterMilliseconds;
+    private long _bytesPerSecond;
 
     /// <summary>The zone the session is in, or <see cref="ZoneId.Empty"/> before entry.</summary>
-    public ZoneId Zone { get; private set; } = ZoneId.Empty;
+    public ZoneId Zone
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _zone;
+            }
+        }
+    }
+
+    /// <summary>
+    /// How many times the observed zone has changed.
+    /// </summary>
+    /// <remarks>
+    /// The value advances when <see cref="EnterZone"/> moves the session to a different zone. A caller that
+    /// remembers the generation it handed a snapshot out under can tell a visit to a zone apart from a later
+    /// visit to the same zone.
+    /// </remarks>
+    public uint ZoneGeneration
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _zoneGeneration;
+            }
+        }
+    }
 
     /// <summary>The last snapshot sequence the client acknowledged, or zero when none.</summary>
-    public uint LastAckedSnapshot => _lastAckedSnapshot;
+    public uint LastAckedSnapshot
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _lastAckedSnapshot;
+            }
+        }
+    }
 
     /// <summary>The last input sequence the client acknowledged, or zero when none.</summary>
-    public uint LastAckedInput => _lastAckedInput;
+    public uint LastAckedInput
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _lastAckedInput;
+            }
+        }
+    }
 
     /// <summary>Returns whether the client acknowledged a snapshot.</summary>
-    public bool HasAckedSnapshot => _lastAckedSnapshot != 0;
+    public bool HasAckedSnapshot
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _lastAckedSnapshot != 0;
+            }
+        }
+    }
 
     /// <summary>The application-level round-trip estimate in milliseconds.</summary>
-    public int RoundTripMilliseconds { get; private set; }
+    public int RoundTripMilliseconds
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _roundTripMilliseconds;
+            }
+        }
+    }
 
     /// <summary>The application-level jitter estimate in milliseconds.</summary>
-    public int JitterMilliseconds { get; private set; }
+    public int JitterMilliseconds
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _jitterMilliseconds;
+            }
+        }
+    }
 
     /// <summary>The last measured application-level inbound bandwidth in bytes per second.</summary>
-    public long BytesPerSecond { get; private set; }
+    public long BytesPerSecond
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _bytesPerSecond;
+            }
+        }
+    }
 
     /// <summary>Sets the zone the session observes.</summary>
     /// <param name="zone">The zone identity; must not be empty.</param>
     /// <exception cref="ArgumentException"><paramref name="zone"/> is empty.</exception>
     /// <remarks>
-    /// Entering a different zone clears the acknowledgement watermarks. The aliases and chunks of the
-    /// previous zone are owned by the tick state and are released by the zone-change handoff, so the
-    /// client must receive a keyframe before the next delta.
+    /// Entering a different zone clears the acknowledgement watermarks and advances
+    /// <see cref="ZoneGeneration"/>. The aliases and chunks of the previous zone are owned by the tick state
+    /// and are released by the zone-change handoff, so the client must receive a keyframe before the next
+    /// delta. The update is atomic with respect to acknowledgement processing.
     /// </remarks>
     public void EnterZone(ZoneId zone)
     {
@@ -69,41 +166,66 @@ public sealed class ObserverState
             throw new ArgumentException("A zone identity must not be empty.", nameof(zone));
         }
 
-        if (Zone != zone)
+        lock (_sync)
         {
-            _lastAckedSnapshot = 0;
-            _lastAckedInput = 0;
-        }
+            if (_zone != zone)
+            {
+                _lastAckedSnapshot = 0;
+                _lastAckedInput = 0;
+                _zoneGeneration++;
+            }
 
-        Zone = zone;
+            _zone = zone;
+        }
     }
 
-    /// <summary>Records an acknowledged snapshot sequence.</summary>
+    /// <summary>Records an acknowledged snapshot sequence for the current zone.</summary>
     /// <param name="sequence">The acknowledged sequence.</param>
     /// <returns><see langword="true"/> when the acknowledgement advanced the baseline.</returns>
     public bool AcknowledgeSnapshot(uint sequence)
     {
-        if (sequence == 0 || sequence <= _lastAckedSnapshot)
+        lock (_sync)
         {
-            return false;
+            return AcknowledgeSnapshotLocked(sequence);
         }
-
-        _lastAckedSnapshot = sequence;
-        return true;
     }
 
-    /// <summary>Records an acknowledged input sequence.</summary>
+    /// <summary>Records an acknowledged input sequence for the current zone.</summary>
     /// <param name="sequence">The acknowledged sequence.</param>
     /// <returns><see langword="true"/> when the acknowledgement advanced the baseline.</returns>
     public bool AcknowledgeInput(uint sequence)
     {
-        if (sequence == 0 || sequence <= _lastAckedInput)
+        lock (_sync)
         {
-            return false;
+            return AcknowledgeInputLocked(sequence);
         }
+    }
 
-        _lastAckedInput = sequence;
-        return true;
+    /// <summary>
+    /// Applies an acknowledgement only when it belongs to the observed zone.
+    /// </summary>
+    /// <param name="snapshotSequence">The newest snapshot baseline the client adopted, or zero for none.</param>
+    /// <param name="inputSequence">The newest input sequence the client applied, or zero for none.</param>
+    /// <param name="zone">The zone the sequences belong to; empty means the current zone.</param>
+    /// <returns><see langword="true"/> when the acknowledgement advanced either baseline.</returns>
+    /// <remarks>
+    /// The zone check and both watermark updates run under one lock, so a zone change cannot interleave
+    /// between them and an acknowledgement from the zone the session left cannot become the baseline of the
+    /// zone it entered.
+    /// </remarks>
+    public bool TryAcknowledge(uint snapshotSequence, uint inputSequence, ZoneId zone)
+    {
+        lock (_sync)
+        {
+            if (!zone.IsEmpty && zone != _zone)
+            {
+                return false;
+            }
+
+            var advanced = AcknowledgeSnapshotLocked(snapshotSequence);
+            advanced |= AcknowledgeInputLocked(inputSequence);
+            return advanced;
+        }
     }
 
     /// <summary>Records an application-level round-trip sample.</summary>
@@ -115,21 +237,29 @@ public sealed class ObserverState
             return;
         }
 
-        if (RoundTripMilliseconds > 0)
+        lock (_sync)
         {
-            JitterMilliseconds = Math.Abs(milliseconds - RoundTripMilliseconds);
-        }
+            if (_roundTripMilliseconds > 0)
+            {
+                _jitterMilliseconds = Math.Abs(milliseconds - _roundTripMilliseconds);
+            }
 
-        RoundTripMilliseconds = milliseconds;
+            _roundTripMilliseconds = milliseconds;
+        }
     }
 
     /// <summary>Records the measured inbound bandwidth.</summary>
     /// <param name="bytesPerSecond">The sample; negative values are ignored.</param>
     public void RecordBandwidth(long bytesPerSecond)
     {
-        if (bytesPerSecond >= 0)
+        if (bytesPerSecond < 0)
         {
-            BytesPerSecond = bytesPerSecond;
+            return;
+        }
+
+        lock (_sync)
+        {
+            _bytesPerSecond = bytesPerSecond;
         }
     }
 
@@ -140,11 +270,37 @@ public sealed class ObserverState
     /// </remarks>
     public void Release()
     {
-        _lastAckedSnapshot = 0;
-        _lastAckedInput = 0;
-        RoundTripMilliseconds = 0;
-        JitterMilliseconds = 0;
-        BytesPerSecond = 0;
-        Zone = ZoneId.Empty;
+        lock (_sync)
+        {
+            _lastAckedSnapshot = 0;
+            _lastAckedInput = 0;
+            _roundTripMilliseconds = 0;
+            _jitterMilliseconds = 0;
+            _bytesPerSecond = 0;
+            _zone = ZoneId.Empty;
+            _zoneGeneration++;
+        }
+    }
+
+    private bool AcknowledgeSnapshotLocked(uint sequence)
+    {
+        if (sequence == 0 || sequence <= _lastAckedSnapshot)
+        {
+            return false;
+        }
+
+        _lastAckedSnapshot = sequence;
+        return true;
+    }
+
+    private bool AcknowledgeInputLocked(uint sequence)
+    {
+        if (sequence == 0 || sequence <= _lastAckedInput)
+        {
+            return false;
+        }
+
+        _lastAckedInput = sequence;
+        return true;
     }
 }

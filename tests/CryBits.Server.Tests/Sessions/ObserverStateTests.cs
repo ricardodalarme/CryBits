@@ -85,4 +85,47 @@ public sealed class ObserverStateTests
 
         _ = Assert.Throws<ArgumentException>(() => observer.EnterZone(ZoneId.Empty));
     }
+
+    [Fact]
+    public void An_acknowledgement_from_the_previous_zone_cannot_become_the_new_baseline()
+    {
+        var observer = new ObserverState();
+        var first = new ZoneId(Guid.CreateVersion7());
+        var second = new ZoneId(Guid.CreateVersion7());
+
+        observer.EnterZone(first);
+        Assert.True(observer.TryAcknowledge(9, 4, first));
+        uint firstGeneration = observer.ZoneGeneration;
+
+        // The tick thread performs the warp handoff.
+        observer.EnterZone(second);
+
+        Assert.Equal(second, observer.Zone);
+        Assert.True(observer.ZoneGeneration > firstGeneration);
+        Assert.Equal(0u, observer.LastAckedSnapshot);
+        Assert.Equal(0u, observer.LastAckedInput);
+
+        // A delayed acknowledgement naming the zone the session left is rejected atomically.
+        Assert.False(observer.TryAcknowledge(9, 4, first));
+        Assert.Equal(0u, observer.LastAckedSnapshot);
+        Assert.Equal(0u, observer.LastAckedInput);
+
+        // The new zone's acknowledgement is accepted.
+        Assert.True(observer.TryAcknowledge(3, 2, second));
+        Assert.Equal(3u, observer.LastAckedSnapshot);
+        Assert.Equal(2u, observer.LastAckedInput);
+    }
+
+    [Fact]
+    public void Entering_the_same_zone_again_keeps_the_generation()
+    {
+        var observer = new ObserverState();
+        var zone = new ZoneId(Guid.CreateVersion7());
+
+        observer.EnterZone(zone);
+        uint generation = observer.ZoneGeneration;
+        observer.EnterZone(zone);
+
+        Assert.Equal(generation, observer.ZoneGeneration);
+    }
 }
