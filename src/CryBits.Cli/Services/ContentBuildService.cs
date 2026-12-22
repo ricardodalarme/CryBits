@@ -1,6 +1,7 @@
 using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -70,12 +71,18 @@ public sealed class ContentBuildService
     /// <param name="assetRoot">The asset root.</param>
     /// <param name="outputPath">The bundle output path.</param>
     /// <param name="revision">The revision the bundle declares, or empty to allocate one.</param>
+    /// <param name="modulesDirectory">
+    /// A folder of module assemblies to copy into the game folder's <c>modules</c> folder, or
+    /// <see langword="null"/> to copy none. A <c>definitions</c> folder inside it is copied into the game
+    /// folder's <c>definitions</c> folder.
+    /// </param>
     /// <returns>The outcome.</returns>
     public ContentBuildOutcome Build(
         string authoringRoot,
         string assetRoot,
         string outputPath,
-        ContentRevision revision)
+        ContentRevision revision,
+        string? modulesDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
@@ -95,6 +102,11 @@ public sealed class ContentBuildService
                 Strict: true,
                 OutputPath: outputPath));
 
+        if (result.Success && modulesDirectory is not null)
+        {
+            CopyModules(modulesDirectory, Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        }
+
         return new ContentBuildOutcome(
             result.Success,
             result.Success ? 0 : 1,
@@ -102,6 +114,41 @@ public sealed class ContentBuildService
             result.BundleHash,
             result.BundlePath,
             result.Diagnostics);
+    }
+
+    /// <summary>Copies module assemblies and their definitions into a game folder.</summary>
+    /// <param name="modulesDirectory">The folder holding the module DLLs and optional <c>definitions</c>.</param>
+    /// <param name="outputDirectory">The game folder that receives <c>modules</c> and <c>definitions</c>.</param>
+    /// <exception cref="DirectoryNotFoundException"><paramref name="modulesDirectory"/> does not exist.</exception>
+    private static void CopyModules(string modulesDirectory, string outputDirectory)
+    {
+        if (!Directory.Exists(modulesDirectory))
+        {
+            throw new DirectoryNotFoundException($"The modules folder '{modulesDirectory}' does not exist.");
+        }
+
+        var modules = Path.Combine(outputDirectory, ModuleFolder.Name);
+        Directory.CreateDirectory(modules);
+        foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll").Order(StringComparer.Ordinal))
+        {
+            File.Copy(file, Path.Combine(modules, Path.GetFileName(file)), overwrite: true);
+        }
+
+        var definitions = Path.Combine(modulesDirectory, "definitions");
+        if (!Directory.Exists(definitions))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.GetFiles(definitions, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(
+                outputDirectory,
+                "definitions",
+                Path.GetRelativePath(definitions, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
     }
 
     /// <summary>Returns the default asset root for an authoring root.</summary>

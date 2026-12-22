@@ -64,6 +64,8 @@
     "npc.skull.description": "O que restou do último grupo.",
     "npc.cyclops.name": "O Olho Profundo",
     "npc.cyclops.description": "Senhor da caverna. Leve alguém junto.",
+    "npc.ore_node.name": "Veio de minério",
+    "npc.ore_node.description": "Um veio de minério na rocha. Fique ao lado e pressione E para minerar.",
     "class.knight.name": "Cavaleiro",
     "class.knight.description": "Difícil de derrubar.",
     "class.ninja.name": "Ninja",

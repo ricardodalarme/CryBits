@@ -48,4 +48,38 @@ public sealed class CliBuildTests
         var build = service.Build(missing, missing, Path.Combine(missing, "out.cbz"), ContentRevision.Empty);
         Assert.Equal(1, build.ExitCode);
     }
+
+    [Fact]
+    public void Build_copies_module_assemblies_and_definitions_into_the_game_folder()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var output = Directory.CreateTempSubdirectory("crybits-cli-modules-").FullName;
+        var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly");
+            var definitions = Directory.CreateDirectory(Path.Combine(modules, "definitions", "mygame.ore")).FullName;
+            File.WriteAllText(Path.Combine(definitions, "copper.json"), "{}");
+
+            var outcome = new ContentBuildService().Build(
+                workspace.AuthoringRoot,
+                workspace.AssetRoot,
+                output,
+                Revision,
+                modules);
+
+            Assert.True(outcome.Success);
+            Assert.Equal(
+                "assembly",
+                File.ReadAllText(Path.Combine(output, "modules", "Example.Module.dll")));
+            Assert.Equal(
+                "{}",
+                File.ReadAllText(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+            Directory.Delete(modules, recursive: true);
+        }
+    }
 }

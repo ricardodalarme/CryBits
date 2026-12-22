@@ -33,4 +33,8 @@ public sealed class BuildSettings : ValidateSettings
     /// <summary>The bundle output path.</summary>
     [CommandOption("--output <PATH>")]
     public string Output { get; set; } = "content.cbz";
+
+    /// <summary>A folder of module DLLs, and optionally module definitions, to copy into the game folder.</summary>
+    [CommandOption("--modules <PATH>")]
+    public string? Modules { get; set; }
 }

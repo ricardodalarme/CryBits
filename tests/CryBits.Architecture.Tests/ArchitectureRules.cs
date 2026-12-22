@@ -224,6 +224,27 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
+    public void Sample_module_parts_keep_the_shared_server_client_boundaries()
+    {
+        var root = FindRepositoryRoot();
+        string shared = Path.Combine(root, "samples", "MiningModule", "Mining.Shared", "Mining.Shared.csproj");
+        string server = Path.Combine(root, "samples", "MiningModule", "Mining.Server", "Mining.Server.csproj");
+        string client = Path.Combine(root, "samples", "MiningModule", "Mining.Client", "Mining.Client.csproj");
+
+        string[] sharedReferences = CompiledReferences(root, shared);
+        string[] serverReferences = CompiledReferences(root, server);
+        string[] clientReferences = CompiledReferences(root, client);
+
+        Assert.DoesNotContain("CryBits.Simulation", sharedReferences);
+        Assert.DoesNotContain("CryBits.Client", sharedReferences);
+        Assert.Contains("CryBits.Simulation", serverReferences);
+        Assert.DoesNotContain("CryBits.Client", serverReferences);
+        Assert.Contains("CryBits.Client", clientReferences);
+        Assert.DoesNotContain("CryBits.Simulation", clientReferences);
+        Assert.DoesNotContain("Mining.Server", clientReferences);
+    }
+
+    [Fact]
     public void Input_IsNeutral()
     {
         var root = FindRepositoryRoot();
