@@ -419,6 +419,13 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         }
 
         var locale = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
+        if (!row.HasValue && string.IsNullOrWhiteSpace(EntryValue))
+        {
+            Status = FormattableString.Invariant(
+                $"Type a translation for {row.Key.Value} first; an empty one would hide the fallback text.");
+            return;
+        }
+
         _selectedKey = row.Key.Value;
         if (!ApplyEdit(new SetLocalizationEdit(locale, row.Key, EntryValue ?? string.Empty)))
         {

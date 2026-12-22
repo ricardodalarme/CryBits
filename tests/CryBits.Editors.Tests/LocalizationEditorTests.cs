@@ -252,6 +252,23 @@ public sealed class LocalizationEditorTests
         Assert.NotNull(module.SelectedEntry);
     }
 
+    [Fact]
+    public void SavingAnEmptyBoxOnAnUntranslatedRow_KeepsTheFallback()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedLocale = "pt-BR";
+        module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Score));
+
+        module.SaveEntry();
+
+        Assert.False(session.HasChanges);
+        Assert.True(module.PreviewUsesFallback);
+        Assert.Equal("Score: {0}", module.PreviewText);
+    }
+
     private static ContentSnapshot MultiLocaleBase()
     {
         var localization = new LocalizationSet(
