@@ -323,4 +323,137 @@ public sealed class DialogueQuestValidationTests
         Assert.Contains("dialogue.unknown.choice", missingKeys);
         Assert.Contains("quest.unknown.name", missingKeys);
     }
+
+    /// <summary>A negative dialogue condition minLevel is reported without rejecting the readable data.</summary>
+    [Fact]
+    public void Negative_dialogue_condition_min_level_is_reported()
+    {
+        var dialogue = ValidationTestData.CreateDialogue() with
+        {
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "start",
+                    Text = ValidationTestData.DialogueGreetingKey,
+                    When = new DialogueCondition(null, default, -1),
+                    Choices =
+                    [
+                        new DialogueChoice
+                        {
+                            Text = ValidationTestData.DialogueAcceptKey,
+                            When = new DialogueCondition(null, default, -2),
+                        },
+                    ],
+                },
+            ],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(dialogues: [dialogue]));
+
+        var limits = report.Diagnostics
+            .Where(diagnostic => diagnostic.Code == ValidationCodes.InvalidLimit)
+            .ToArray();
+        Assert.Equal(2, limits.Length);
+        Assert.All(
+            limits,
+            diagnostic => Assert.Equal(
+                FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}"),
+                diagnostic.Source));
+        Assert.Contains(limits, static diagnostic => diagnostic.Message.Contains("node 'start'", StringComparison.Ordinal));
+        Assert.Contains(limits, static diagnostic => diagnostic.Message.Contains("choice", StringComparison.Ordinal));
+    }
+
+    /// <summary>A single answer cannot both accept and hand in quests.</summary>
+    [Fact]
+    public void Choice_that_starts_and_finishes_a_quest_is_reported()
+    {
+        var dialogue = ValidationTestData.CreateDialogue() with
+        {
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "start",
+                    Text = ValidationTestData.DialogueGreetingKey,
+                    Choices =
+                    [
+                        new DialogueChoice
+                        {
+                            Text = ValidationTestData.DialogueAcceptKey,
+                            StartsQuest = ValidationTestData.QuestId,
+                            FinishesQuest = ValidationTestData.QuestId,
+                        },
+                    ],
+                },
+            ],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(dialogues: [dialogue]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidDialogue,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"dialogue/{ValidationTestData.DialogueId.Value:D}"));
+    }
+
+    /// <summary>A quest with no objectives can never make progress and is reported.</summary>
+    [Fact]
+    public void Quest_without_objectives_is_reported()
+    {
+        var quest = ValidationTestData.CreateQuest() with { Objectives = [] };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(quests: [quest]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidQuest,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"));
+        Assert.Contains(
+            report.Diagnostics,
+            static diagnostic => diagnostic.Code == ValidationCodes.InvalidQuest
+                && diagnostic.Message.Contains("at least one objective", StringComparison.Ordinal));
+    }
+
+    /// <summary>A reward with a non-positive amount is an invalid quest value, not a missing item.</summary>
+    [Fact]
+    public void Quest_reward_with_zero_amount_is_reported_with_an_amount_message()
+    {
+        var quest = ValidationTestData.CreateQuest() with
+        {
+            Rewards = [new ItemStackDefinition(ValidationTestData.ItemId, 0)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(quests: [quest]));
+
+        var diagnostic = Assert.Single(
+            report.Diagnostics,
+            static candidate => candidate.Code == ValidationCodes.InvalidQuest);
+        Assert.Equal(
+            FormattableString.Invariant($"quest/{ValidationTestData.QuestId.Value:D}"),
+            diagnostic.Source);
+        Assert.Contains("amount above zero", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            report.Diagnostics,
+            static candidate => candidate.Code == ValidationCodes.MissingItem);
+    }
+
+    /// <summary>A two-quest prerequisite loop is reported as a cycle.</summary>
+    [Fact]
+    public void Quest_prerequisite_cycle_is_reported()
+    {
+        var otherId = new ContentId<QuestDefinition>(Guid.Parse("aaaaaaaa-0000-0000-0000-0000000000bb"));
+        var first = ValidationTestData.CreateQuest() with { Requires = otherId };
+        var second = ValidationTestData.CreateQuest() with { Id = otherId, Requires = ValidationTestData.QuestId };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(quests: [first, second]));
+
+        var cycles = report.Diagnostics
+            .Where(static diagnostic => diagnostic.Code == ValidationCodes.InvalidQuest
+                && diagnostic.Message.Contains("cycle", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(2, cycles.Length);
+    }
 }

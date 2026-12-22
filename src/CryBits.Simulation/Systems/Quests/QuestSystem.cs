@@ -6,18 +6,28 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Quests;
 
 /// <summary>Counts defeated NPCs towards the quests of the killer and of the killer's party on the same map.</summary>
 [System(
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(QuestLog), typeof(NpcState), typeof(Position)],
+    Reads = [typeof(QuestLog), typeof(NpcState), typeof(Position), typeof(VitalsComponent)],
     Writes = [typeof(QuestLog)],
     After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
     Cadence = 1)]
-public sealed class QuestSystem(PartyRegistry? parties = null) : ISystem
+public sealed class QuestSystem : ISystem
 {
+    private readonly PartyRegistry? _parties;
+
+    /// <summary>Initializes the quest system.</summary>
+    /// <param name="parties">
+    /// The party registry that shares a kill with living members on the killer's map, or
+    /// <see langword="null"/> when the host runs without party sharing.
+    /// </param>
+    public QuestSystem(PartyRegistry? parties = null) => _parties = parties;
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -36,7 +46,9 @@ public sealed class QuestSystem(PartyRegistry? parties = null) : ISystem
                 || !world.Entities.IsAlive(death.Entity)
                 || !world.Has<NpcState>(death.Entity)
                 || !world.Entities.IsAlive(killer)
-                || !world.Has<QuestLog>(killer))
+                || !world.Has<QuestLog>(killer)
+                || !world.Has<VitalsComponent>(killer)
+                || world.Read<VitalsComponent>(killer).IsDead)
             {
                 continue;
             }
@@ -44,17 +56,18 @@ public sealed class QuestSystem(PartyRegistry? parties = null) : ISystem
             var victim = world.Read<NpcState>(death.Entity).Definition;
             Count(context, killer, victim);
 
-            if (parties is null || !world.Has<Position>(killer))
+            if (_parties is null || !world.Has<Position>(killer))
             {
                 continue;
             }
 
             var self = world.Entities.Key(killer);
             var map = world.Read<Position>(killer).Map;
-            var count = parties.CopyPartyMembers(self, members);
-            foreach (var handle in world.Query<QuestLog>())
+            var count = _parties.CopyPartyMembers(self, members);
+            foreach (var handle in world.Query<QuestLog, VitalsComponent>())
             {
                 if (handle != killer
+                    && !world.Read<VitalsComponent>(handle).IsDead
                     && members[..count].Contains(world.Entities.Key(handle))
                     && world.Has<Position>(handle)
                     && world.Read<Position>(handle).Map == map)

@@ -54,6 +54,8 @@ internal static class ReferenceRules
             ValidateQuest(context, definition);
         }
 
+        ValidateQuestCycles(context);
+
         foreach (var map in context.Maps.All)
         {
             ValidateMap(context, map);
@@ -87,9 +89,34 @@ internal static class ReferenceRules
                     FormattableString.Invariant($"Node '{node.Key}' has more than {DialogueDefinition.MaxChoices} choices."));
             }
 
+            if (node.When.MinLevel < 0)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLimit,
+                    FormattableString.Invariant(
+                        $"The dialogue node '{node.Key}' minLevel must not be negative, but it is {node.When.MinLevel}."),
+                    source);
+            }
+
             CheckQuest(node.When.Quest, $"node '{node.Key}' field 'when.quest'");
             foreach (var choice in node.Choices)
             {
+                if (choice.When.MinLevel < 0)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidLimit,
+                        FormattableString.Invariant(
+                            $"A choice of node '{node.Key}' has a negative minLevel of {choice.When.MinLevel}."),
+                        source);
+                }
+
+                if (choice.StartsQuest is not null && choice.FinishesQuest is not null)
+                {
+                    Fail(
+                        ValidationCodes.InvalidDialogue,
+                        $"A choice of node '{node.Key}' cannot both start and finish a quest.");
+                }
+
                 CheckQuest(choice.When.Quest, $"node '{node.Key}' field 'when.quest'");
                 CheckQuest(choice.StartsQuest, $"node '{node.Key}' field 'startsQuest'");
                 CheckQuest(choice.FinishesQuest, $"node '{node.Key}' field 'finishesQuest'");
@@ -116,6 +143,11 @@ internal static class ReferenceRules
     {
         var source = Source("quest", definition.Id);
         void Fail(string code, string message) => context.Error(code, message, source);
+
+        if (definition.Objectives.Length == 0)
+        {
+            Fail(ValidationCodes.InvalidQuest, "A quest needs at least one objective.");
+        }
 
         if (definition.Objectives.Length > QuestDefinition.MaxObjectives)
         {
@@ -147,11 +179,17 @@ internal static class ReferenceRules
 
         foreach (var reward in definition.Rewards)
         {
-            if (!context.TryGetItem(reward.Item, out _) || reward.Amount <= 0)
+            if (!context.TryGetItem(reward.Item, out _))
             {
                 Fail(ValidationCodes.MissingItem,
                     FormattableString.Invariant(
-                        $"The reward field 'rewards' needs an existing item '{reward.Item.Value:D}' and an amount above zero."));
+                        $"The reward field 'rewards' references the item '{reward.Item.Value:D}', which does not exist in the item catalog."));
+            }
+            else if (reward.Amount <= 0)
+            {
+                Fail(ValidationCodes.InvalidQuest,
+                    FormattableString.Invariant(
+                        $"The reward '{reward.Item.Value:D}' needs an amount above zero, but it is {reward.Amount}."));
             }
         }
 
@@ -159,6 +197,35 @@ internal static class ReferenceRules
             && (required == definition.Id || !context.Definitions.Get<QuestDefinition>().TryGet(required, out _)))
         {
             Fail(ValidationCodes.MissingQuest, "The quest field 'requires' must name another existing quest.");
+        }
+    }
+
+    private static void ValidateQuestCycles(ValidationContext context)
+    {
+        var quests = context.Definitions.Get<QuestDefinition>();
+        foreach (var definition in quests.All)
+        {
+            if (definition.Requires is not { } required || required == definition.Id)
+            {
+                continue;
+            }
+
+            var visited = new HashSet<Guid> { definition.Id.Value };
+            ContentId<QuestDefinition>? current = required;
+            while (current is { } id && quests.TryGet(id, out var quest))
+            {
+                if (!visited.Add(id.Value))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidQuest,
+                        FormattableString.Invariant(
+                            $"The quest prerequisite chain of '{definition.Id.Value:D}' forms a cycle."),
+                        Source("quest", definition.Id));
+                    break;
+                }
+
+                current = quest.Requires;
+            }
         }
     }
 

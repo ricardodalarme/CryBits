@@ -1,4 +1,6 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
@@ -237,6 +239,124 @@ public sealed class DialogueSystemTests
         Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
     }
 
+    /// <summary>Leave closes an open session even when its dialogue no longer resolves.</summary>
+    [Fact]
+    public void Leave_closes_an_open_session_before_resolving_the_dialogue()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        Interact(zone, player, speaker, tick: 1);
+
+        using (var write = zone.World.Write<DialogueSession>(player))
+        {
+            write.Value = new DialogueSession(
+                speaker,
+                new ContentId<DialogueDefinition>(Guid.Parse("4fffffff-0000-4000-8000-000000000001")),
+                0);
+        }
+
+        zone.AddCommand(new DialogueChooseCommand(player, 2, 0, DialogueChooseCommand.Leave));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+        var closed = Assert.Single(zone.Events<DialogueClosedEvent>().ToArray());
+        Assert.Equal(player, closed.Entity);
+        Assert.False(zone.World.Read<DialogueSession>(player).IsOpen);
+    }
+
+    /// <summary>A choice that both starts and finishes a quest is rejected before any state changes.</summary>
+    [Fact]
+    public void Combined_start_and_finish_choice_changes_nothing()
+    {
+        var content = WithDialogue(
+            DialogueQuestTestKit.NewContent(),
+            new DialogueDefinition
+            {
+                Id = DialogueQuestTestKit.MainDialogue,
+                Name = LocalizationKey.Empty,
+                Nodes =
+                [
+                    new DialogueNode
+                    {
+                        Key = "greet",
+                        Text = new LocalizationKey("dialogue.greet"),
+                        Choices =
+                        [
+                            new DialogueChoice
+                            {
+                                Text = new LocalizationKey("dialogue.accept_kill"),
+                                When = new DialogueCondition(DialogueQuestTestKit.ItemQuest, QuestState.Ready, 0),
+                                StartsQuest = DialogueQuestTestKit.KillQuest,
+                                FinishesQuest = DialogueQuestTestKit.ItemQuest,
+                            },
+                        ],
+                    },
+                ],
+            });
+        var zone = new DialogueQuestZone(content);
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
+        var inventoryBefore = zone.World.Read<InventoryState>(player);
+        var logBefore = zone.World.Read<QuestLog>(player);
+        var progressionBefore = zone.World.Read<CryBits.Contracts.Components.Progression>(player);
+
+        Interact(zone, player, speaker, tick: 1);
+        var shown = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.Equal(1, shown.Choices);
+
+        Choose(zone, player, 0, 0, tick: 2);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
+        Assert.True(progressionBefore.Equals(zone.World.Read<CryBits.Contracts.Components.Progression>(player)));
+        Assert.Equal(2, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Pelt));
+        Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
+        Assert.Equal(0, zone.World.Read<CryBits.Contracts.Components.Progression>(player).Experience);
+        Assert.Equal(0, zone.World.Read<DialogueSession>(player).Node);
+        Assert.True(zone.World.Read<DialogueSession>(player).IsOpen);
+    }
+
+    /// <summary>A choice whose quest cannot start because the log is full changes nothing.</summary>
+    [Fact]
+    public void Start_failure_with_a_full_quest_log_changes_nothing()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        var log = zone.World.Read<QuestLog>(player);
+        for (var slot = 0; slot < QuestLog.Capacity; slot++)
+        {
+            var unknown = new ContentId<QuestDefinition>(
+                Guid.Parse(FormattableString.Invariant($"5fffffff-0000-4000-8000-{slot:D12}")));
+            log = log.With(slot, new QuestEntry(unknown, 0, 0, 0, 0, Done: false));
+        }
+
+        using (var write = zone.World.Write<QuestLog>(player))
+        {
+            write.Value = log;
+        }
+
+        var inventoryBefore = zone.World.Read<InventoryState>(player);
+        var progressionBefore = zone.World.Read<CryBits.Contracts.Components.Progression>(player);
+        Interact(zone, player, speaker, tick: 1);
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.AcceptKillChoice, tick: 2);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
+        Assert.True(log.Equals(zone.World.Read<QuestLog>(player)));
+        Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
+        Assert.True(progressionBefore.Equals(zone.World.Read<CryBits.Contracts.Components.Progression>(player)));
+        Assert.True(zone.World.Read<DialogueSession>(player).IsOpen);
+        Assert.Equal(DialogueQuestTestKit.GreetNode, zone.World.Read<DialogueSession>(player).Node);
+    }
+
     /// <summary>Leave and plain choices without an open session are rejected.</summary>
     [Fact]
     public void Choosing_without_an_open_session_is_rejected()
@@ -313,6 +433,22 @@ public sealed class DialogueSystemTests
         var shown = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
         Assert.Equal(DialogueQuestTestKit.ShopOpenNode, shown.Node);
         Assert.Equal(DialogueQuestTestKit.ShopOpenNode, zone.World.Read<DialogueSession>(player).Node);
+    }
+
+    private static ContentSnapshot WithDialogue(ContentSnapshot content, DialogueDefinition dialogue)
+    {
+        var existing = content.Definitions.Get<DialogueDefinition>();
+        var others = existing.Items.Where(candidate => candidate.Id != dialogue.Id).ToArray();
+        var definitions = content.Definitions.With(
+            new DefinitionCatalog<DialogueDefinition>([.. others, dialogue]));
+        return new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            definitions,
+            content.Maps,
+            content.Assets,
+            content.Rules,
+            content.Localization);
     }
 
     private static void Interact(

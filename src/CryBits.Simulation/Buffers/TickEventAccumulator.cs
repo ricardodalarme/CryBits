@@ -34,8 +34,9 @@ namespace CryBits.Simulation.Buffers;
 /// </para>
 /// <para>
 /// <b>Only facts with a consumer.</b> The batch carries the events the replication layer can frame:
-/// chat, command rejections, damage, death, respawn, experience, level-up, item use/equip/unequip/drop/pickup, and shop
-/// open/close/purchase/sale. It deliberately carries neither the snapshot-sourced facts (movement, warp, spawn, despawn)
+/// chat, command rejections, damage, death, respawn, experience, level-up, item use/equip/unequip/drop/pickup, shop
+/// open/close/purchase/sale, dialogue shown/closed, and trade committed. It deliberately carries neither the
+/// snapshot-sourced facts (movement, warp, spawn, despawn)
 /// nor a party change:
 /// </para>
 /// <list type="bullet">
