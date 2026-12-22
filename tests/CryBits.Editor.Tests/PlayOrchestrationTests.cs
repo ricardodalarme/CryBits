@@ -175,7 +175,9 @@ public sealed class PlayOrchestrationTests
 
         server.Complete(1);
 
-        await WaitUntilAsync(() => !service.IsActive && client.Killed, TimeSpan.FromSeconds(5));
+        await WaitUntilAsync(
+            () => !service.IsActive && client.Killed && !Directory.Exists(session),
+            TimeSpan.FromSeconds(5));
         Assert.Contains(
             service.OutputLines,
             line => line.Contains("The server stopped (exit code 1).", StringComparison.Ordinal));

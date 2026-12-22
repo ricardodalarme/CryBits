@@ -151,9 +151,51 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         }
 
         TileRect bounds = map.Definition.Bounds;
-        int x = bounds.IsEmpty ? 0 : bounds.X + (bounds.Width / 2);
-        int y = bounds.IsEmpty ? 0 : bounds.Y + (bounds.Height / 2);
-        return (new TilePosition(x, y), Direction.Down);
+        if (bounds.IsEmpty)
+        {
+            return (TilePosition.Zero, Direction.Down);
+        }
+
+        var preferred = new TilePosition(
+            bounds.X + (bounds.Width / 2),
+            bounds.Y + (bounds.Height / 2));
+        var radius = Math.Max(bounds.Width, bounds.Height);
+        for (var distance = 0; distance <= radius; distance++)
+        {
+            for (var y = preferred.Y - distance; y <= preferred.Y + distance; y++)
+            {
+                for (var x = preferred.X - distance; x <= preferred.X + distance; x++)
+                {
+                    var candidate = new TilePosition(x, y);
+                    if (Math.Max(Math.Abs(x - preferred.X), Math.Abs(y - preferred.Y)) == distance
+                        && bounds.Contains(candidate)
+                        && !IsBlocked(map, candidate))
+                    {
+                        return (candidate, Direction.Down);
+                    }
+                }
+            }
+        }
+
+        return (preferred, Direction.Down);
+    }
+
+    private static bool IsBlocked(MapContent map, TilePosition position)
+    {
+        if (!map.TryGetChunk(ChunkCoord.FromTile(position), out MapChunk? chunk))
+        {
+            return false;
+        }
+
+        int localX = TileGeometry.LocalX(position);
+        int localY = TileGeometry.LocalY(position);
+        if (chunk.Collision.IsBlocked(localX, localY))
+        {
+            return true;
+        }
+
+        return chunk.TryGetAttribute(TileGeometry.LocalIndex(localX, localY), out TileAttribute? attribute)
+            && attribute.Blocked;
     }
 
     private static string Describe(Diagnostic diagnostic) =>
