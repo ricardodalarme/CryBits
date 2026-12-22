@@ -25,6 +25,7 @@ public sealed class CharacterService : ICharacterService
     private readonly IPartyService _parties;
     private readonly TimeProvider _timeProvider;
     private readonly CharacterClaims _claims;
+    private readonly ILiveItemCustodyLoad? _liveCustody;
 
     // One server owns the database, so counting and inserting under one lock keeps the cap.
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -34,17 +35,23 @@ public sealed class CharacterService : ICharacterService
     /// <param name="parties">The party membership service.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
+    /// <param name="liveCustody">
+    /// The load-time custody reconciliation that removes live ground stacks and consumes released ones,
+    /// or <see langword="null"/> when the host keeps no durable item custody.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
         IPartyService parties,
         TimeProvider? timeProvider = null,
-        CharacterClaims? claims = null)
+        CharacterClaims? claims = null,
+        ILiveItemCustodyLoad? liveCustody = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
+        _liveCustody = liveCustody;
     }
 
     /// <inheritdoc />
@@ -218,6 +225,10 @@ public sealed class CharacterService : ICharacterService
                 CharacterErrors.NotFoundError("An account and character identity are required."));
         }
 
+        // Capture live custody before the read: a pickup, drop, or zone release that lands while the row
+        // is in flight must not be lost or duplicated by reconciling against stale observations.
+        var ticket = _liveCustody?.BeginLoad(characterId) ?? default;
+
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var loaded = await scope.Characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
         if (loaded.IsFailure)
@@ -237,6 +248,13 @@ public sealed class CharacterService : ICharacterService
         {
             return Result<CharacterSpawnRequest>.Fail(
                 CharacterErrors.PersistenceFailedError(party.Error));
+        }
+
+        // Reconcile the row against live custody before the spawn components and the session snapshot are
+        // built, so live ground stacks stay on the ground and released stacks return to the owner once.
+        if (_liveCustody is not null)
+        {
+            record = _liveCustody.CompleteLoad(in ticket, record);
         }
 
         if (party.Value is not null)

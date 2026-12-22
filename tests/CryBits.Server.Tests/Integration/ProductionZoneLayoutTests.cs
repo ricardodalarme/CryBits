@@ -43,6 +43,7 @@ using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Movement = CryBits.Contracts.Components.Movement;
 using PartySystem = CryBits.Simulation.Domain.Party.PartySystem;
 using TradeSystem = CryBits.Simulation.Domain.Trade.TradeSystem;
@@ -361,6 +362,78 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(harness.World.CanEnter(TestData.Zone));
         Assert.False(harness.World.CanEnter(declared));
         Assert.False(harness.World.IsZoneReady(declared));
+    }
+
+    /// <summary>A layout with a trade journal refuses to silently lose item custody.</summary>
+    [Fact]
+    public void A_layout_with_a_trade_journal_requires_an_explicit_item_custody_port()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            tradeJournal: new BoundedTradeJournal()));
+
+        Assert.Contains("custody", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A layout with no custody port warns loudly instead of silently skipping durable drops.</summary>
+    [Fact]
+    public void A_layout_without_an_item_custody_port_logs_a_warning()
+    {
+        var loggerFactory = new ListLoggerFactory();
+
+        _ = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            loggerFactory: loggerFactory);
+
+        Assert.Contains(
+            loggerFactory.Messages,
+            message => message.Contains("item custody", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The explicit custody port reaches the ground-item system and its stack cap is passed.</summary>
+    [Fact]
+    public void An_explicit_item_custody_port_is_wired_into_the_ground_item_system()
+    {
+        var custody = new RecordingCustody();
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            itemCustody: custody);
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = layout.Zones[0].Factory!(content);
+        var ground = Assert.IsType<GroundItemSystem>(
+            layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(GroundItemSystem)).Instance);
+        EntityHandle player = AddPlayer(zone, content, 5, 5, MoverKey);
+        using (var write = zone.World.Write<InventoryState>(player))
+        {
+            write.Value = InventoryState.Empty.WithSlot(
+                0,
+                new ItemStack(ReplicationTestKit.ItemId, 2));
+        }
+
+        var boundary = new BuffersPhaseBoundary(zone.World);
+        boundary.Commands.Add(new DropItemCommand(player, 1, 0, 1));
+        zone.BeginTick(new Tick(1), content);
+        var context = new SystemContext(
+            zone.World,
+            content,
+            new TickContext(new Tick(1), new TickRate(30), content.Revision, zone.WorldSeed),
+            zone.Spatial,
+            zone.Journal,
+            zone.Random,
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural);
+        ground.Execute(in context);
+        boundary.Commands.Clear();
+        boundary.Events.EndPhase();
+        zone.EndTick();
+
+        var drop = Assert.Single(custody.Drops);
+        Assert.Equal(ReplicationTestKit.ItemId, drop.Item);
+        Assert.Equal(10, drop.MaxStack);
     }
 
     /// <summary>The composed chat system gates the party and trade audiences on the real aggregates.</summary>
@@ -819,6 +892,55 @@ public sealed class ProductionZoneLayoutTests
                     }
                 }
             }
+        }
+    }
+
+    /// <summary>Records the item custody events the ground-item system reports.</summary>
+    private sealed class RecordingCustody : IItemCustodyJournal
+    {
+        public List<CryBits.Simulation.Systems.GroundItems.ItemDropCustody> Drops { get; } = [];
+
+        public bool TryRecordDrop(in CryBits.Simulation.Systems.GroundItems.ItemDropCustody drop)
+        {
+            Drops.Add(drop);
+            return true;
+        }
+
+        public bool TryRecordPickup(in CryBits.Simulation.Systems.GroundItems.ItemPickupCustody pickup) => true;
+
+        public void DiscardGround(ZoneId zone, EntityKey groundItem)
+        {
+        }
+    }
+
+    /// <summary>Captures every formatted log line from any logger created by the factory.</summary>
+    private sealed class ListLoggerFactory : ILoggerFactory
+    {
+        public List<string> Messages { get; } = [];
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+        }
+
+        public ILogger CreateLogger(string categoryName) => new ListLogger(Messages);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class ListLogger(List<string> messages) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter) => messages.Add(formatter(state, exception));
         }
     }
 

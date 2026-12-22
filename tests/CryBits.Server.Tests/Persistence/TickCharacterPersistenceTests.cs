@@ -574,6 +574,826 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void A_drop_keeps_the_stack_with_its_owner_until_pickup()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var zone = owner.State.Zone;
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        // Stop before the pickup: the durable owner still holds the whole stack, so nothing is lost.
+        var storedOwner = worker.Enqueued[0].Record;
+        Assert.Equal(2, storedOwner.State.Inventory[0].Amount);
+
+        // The other player picks it up: one pair save moves owner minus one and picker plus one.
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(0, new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            zone,
+            groundKey,
+            pickerKey,
+            new Tick(45),
+            pickedInventory)
+        {
+            Owner = ownerKey,
+            OwnerInventory = afterDrop,
+            HasOwnerState = true,
+        };
+        Assert.True(persistence.TryRecordPickup(in pickup));
+
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(1, pair.First.State.Inventory[0].Amount);
+        Assert.Equal(1, pair.Second.State.Inventory[0].Amount);
+
+        // Stop after the pair: the total is conserved across both characters.
+        Assert.Equal(2, pair.First.State.Inventory.Sum(slot => slot.Amount) + pair.Second.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_destroyed_ground_stack_releases_owner_custody()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            PersistenceTestKit.Key,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[0].Record.State.Inventory[0].Amount);
+
+        persistence.DiscardGround(owner.State.Zone, groundKey);
+
+        persistence.BeginTick(new Tick(50));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 50, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(80)).Enqueued);
+        Assert.Equal(1, worker.Enqueued[1].Record.State.Inventory[0].Amount);
+    }
+
+    [Fact]
+    public void Staged_custody_is_discarded_on_abort_and_applied_on_commit()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var zone = owner.State.Zone;
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            PersistenceTestKit.Key,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+
+        // A zone tick that faults discards the staged drop and never changes custody.
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.PrepareZoneEffects();
+        persistence.DiscardZoneEffects();
+
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(1, worker.Enqueued[0].Record.State.Inventory[0].Amount);
+
+        // A zone tick that commits applies custody before the snapshot is stored.
+        persistence.BeginTick(new Tick(50));
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.PrepareZoneEffects();
+        persistence.CommitZoneEffects();
+
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 50, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(80)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[1].Record.State.Inventory[0].Amount);
+    }
+
+    [Fact]
+    public void A_staged_drop_and_pickup_commits_one_atomic_pair()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var zone = owner.State.Zone;
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(0, new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            zone,
+            groundKey,
+            pickerKey,
+            new Tick(10),
+            pickedInventory)
+        {
+            Owner = ownerKey,
+            OwnerInventory = afterDrop,
+            HasOwnerState = true,
+        };
+
+        // A worker that cannot take the pair refuses the tick in Prepare before custody is applied.
+        worker.Accept = false;
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.Throws<InvalidOperationException>(persistence.PrepareZoneEffects);
+        persistence.DiscardZoneEffects();
+        Assert.Empty(worker.Trades);
+
+        // With capacity the pair commits as one change.
+        worker.Accept = true;
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryRecordPickup(in pickup));
+        persistence.PrepareZoneEffects();
+        persistence.CommitZoneEffects();
+
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(1, pair.First.State.Inventory[0].Amount);
+        Assert.Equal(1, pair.Second.State.Inventory[0].Amount);
+    }
+
+    [Fact]
+    public void A_reconnect_while_a_dropped_stack_is_live_loads_and_saves_it_once()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        var durable = worker.Enqueued[0].Record;
+        Assert.Equal(2, durable.State.Inventory.Sum(slot => slot.Amount));
+
+        // Reconnect: the live escrow is subtracted before the spawn components and snapshot are built.
+        var ticket = persistence.BeginLoad(owner.Id);
+        var adjusted = persistence.CompleteLoad(in ticket, durable);
+        Assert.Equal(1, adjusted.State.Inventory.Sum(slot => slot.Amount));
+        var spawn = CharacterStateMapper.ToSpawn(adjusted, ownerKey, accessLevel: 0);
+        Assert.True(spawn.IsSuccess);
+        Assert.Equal(1, spawn.Value.Components.Inventory.GetSlot(3).Amount);
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        persistence.BindCharacter(ownerKey, adjusted);
+        persistence.BeginTick(new Tick(50));
+        Assert.True(persistence.TryEnqueue(
+            PersistenceTestKit.Snapshot(tick: 50, inventoryOverride: spawn.Value.Components.Inventory)));
+        Assert.Equal(1, persistence.Pump(new Tick(80)).Enqueued);
+
+        // The next snapshot overlays the one live escrow once, never a second copy from the reloaded stack.
+        var saved = worker.Enqueued[1].Record;
+        Assert.Equal(2, saved.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void An_immediate_disconnect_after_reconnect_writes_the_live_escrow_once()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        var ticket = persistence.BeginLoad(owner.Id);
+        var adjusted = persistence.CompleteLoad(in ticket, worker.Enqueued[0].Record);
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        persistence.BindCharacter(ownerKey, adjusted);
+        persistence.BeginTick(new Tick(50));
+
+        Assert.True(persistence.RequestSave(SessionSnapshot(adjusted, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(50)).Enqueued);
+
+        // The drain fallback uses the same adjusted record and overlays the escrow once, not twice.
+        var saved = worker.Enqueued[1].Record;
+        Assert.Equal(2, saved.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_full_inventory_refuses_the_save_instead_of_dropping_the_escrow()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        var other = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var full = CryBits.Contracts.Components.InventoryState.Empty;
+        for (var slot = 0; slot < CryBits.Contracts.Components.InventoryState.Capacity; slot++)
+        {
+            full = full.WithSlot(slot, new CryBits.Contracts.Components.ItemStack(other, 1));
+        }
+
+        Assert.False(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: full)));
+        Assert.Equal(0, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Empty(worker.Enqueued);
+
+        // Once there is room again the save carries the escrow exactly once.
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 50, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(80)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void The_overlay_splits_a_stack_to_respect_the_item_stack_cap()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var existing = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            2,
+            new Tick(10),
+            existing)
+        {
+            MaxStack = 2,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: existing)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        var saved = worker.Enqueued[0].Record;
+        Assert.All(saved.State.Inventory, slot => Assert.InRange(slot.Amount, 1, 2));
+        Assert.Equal(2, saved.State.Inventory.Single(slot => slot.Slot == 0).Amount);
+        Assert.Equal(1, saved.State.Inventory.Single(slot => slot.Slot == 1).Amount);
+    }
+
+    [Fact]
+    public void Releasing_a_zone_keeps_its_escrow_durable_as_released_until_load()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var zone = owner.State.Zone;
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        persistence.ReleaseZoneEscrows(zone);
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(70)).Enqueued);
+
+        // The released stack stays durable through the drain overlay exactly once.
+        var released = worker.Enqueued[1].Record;
+        Assert.Equal(2, released.State.Inventory.Sum(slot => slot.Amount));
+
+        // Releasing the zone again does not duplicate or return the stack.
+        persistence.ReleaseZoneEscrows(zone);
+
+        // The next load consumes the released stack from the row that already contains it.
+        var ticket = persistence.BeginLoad(owner.Id);
+        var reloaded = persistence.CompleteLoad(in ticket, released);
+        Assert.Equal(2, reloaded.State.Inventory.Sum(slot => slot.Amount));
+        var again = persistence.BeginLoad(owner.Id);
+        Assert.Equal(2, persistence.CompleteLoad(in again, reloaded).State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_pickup_by_another_character_pairs_with_an_unbound_dropper_from_the_escrow()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            owner.State.Zone,
+            groundKey,
+            pickerKey,
+            new Tick(50),
+            pickedInventory);
+        Assert.True(persistence.TryRecordPickup(in pickup));
+
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal("item.custody.pickup", pair.ChangeType);
+        Assert.Contains("\"schema\":1", pair.ChangeJson, StringComparison.Ordinal);
+        Assert.Equal(1, pair.First.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(1, pair.Second.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void An_unbound_escrow_owner_keeps_drained_played_time_for_pickup_and_reload()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+        var drain = worker.Enqueued[1].Record;
+        Assert.Equal(owner.State.PlayedTicks + 40, drain.State.PlayedTicks);
+
+        // A load that started before the pickup must still see the drained total through its changed branch.
+        var ticket = persistence.BeginLoad(owner.Id);
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            owner.State.Zone,
+            groundKey,
+            pickerKey,
+            new Tick(50),
+            pickedInventory);
+        Assert.True(persistence.TryRecordPickup(in pickup));
+
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(drain.State.PlayedTicks, pair.First.State.PlayedTicks);
+        var loaded = persistence.CompleteLoad(in ticket, drain);
+        Assert.Equal(drain.State.PlayedTicks, loaded.State.PlayedTicks);
+    }
+
+    [Fact]
+    public void A_second_drain_while_owning_a_stack_does_not_duplicate_it()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var item = owner.State.Inventory[0].Item;
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 2));
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+
+        var session = SessionSnapshot(owner, ownerKey);
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(3, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
+
+        // The projection is consumed but the entry owns the dropped stack, so the raw baseline is kept
+        // instead of the selection-time snapshot that still contains the stack.
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+        Assert.Equal(3, worker.Enqueued[1].Record.State.Inventory.Sum(slot => slot.Amount));
+        Assert.True(worker.Enqueued[1].Record.State.PlayedTicks >= worker.Enqueued[0].Record.State.PlayedTicks);
+    }
+
+    [Fact]
+    public void An_offline_expired_ground_stack_stays_removed_after_load()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var item = owner.State.Inventory[0].Item;
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 2));
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        var durable = worker.Enqueued[0].Record;
+        Assert.Equal(3, durable.State.Inventory.Sum(slot => slot.Amount));
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        persistence.DiscardGround(owner.State.Zone, groundKey);
+
+        var ticket = persistence.BeginLoad(owner.Id);
+        var reloaded = persistence.CompleteLoad(in ticket, durable);
+        Assert.Equal(2, reloaded.State.Inventory.Sum(slot => slot.Amount));
+
+        // The removal marker is retained until a durable save carries it, so a second load still
+        // subtracts the expired stack instead of resurrecting it from the older row.
+        var again = persistence.BeginLoad(owner.Id);
+        Assert.Equal(2, persistence.CompleteLoad(in again, durable).State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_changed_load_keeps_its_live_state_when_released_stacks_do_not_fit()
+    {
+        var worker = new FakeWorker();
+        var logger = new RecordingLogger<TickCharacterPersistence>();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 },
+            logger: logger);
+        var record = PersistenceTestKit.Record();
+        var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var baseInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var slots = System.Collections.Immutable.ImmutableArray.CreateBuilder<InventorySlotState>();
+        slots.Add(new InventorySlotState(0, item, 2));
+        for (var slot = 1; slot < CryBits.Contracts.Components.InventoryState.Capacity; slot++)
+        {
+            var filler = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+            baseInventory = baseInventory.WithSlot(
+                slot,
+                new CryBits.Contracts.Components.ItemStack(filler, 1));
+            slots.Add(new InventorySlotState(slot, filler, 1));
+        }
+
+        var owner = PersistenceTestKit.WithRecordState(
+            record,
+            record.State with { Inventory = slots.ToImmutable() });
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            baseInventory)
+        {
+            MaxStack = 1,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.ReleaseZoneEscrows(owner.State.Zone);
+        var ticket = persistence.BeginLoad(owner.Id);
+
+        // A rebind-free change (unbinding) invalidates the ticket so CompleteLoad takes the changed branch.
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        var loaded = persistence.CompleteLoad(in ticket, owner);
+
+        Assert.Equal(owner.State.PlayedTicks + 10, loaded.State.PlayedTicks);
+        Assert.Equal(1, loaded.State.Inventory.Single(slot => slot.Slot == 0).Amount);
+        Assert.Contains(logger.Messages, message => message.Contains("remain owed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_staged_drop_owner_is_not_pruned_by_a_drain_before_commit()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+        var zone = owner.State.Zone;
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.PrepareZoneEffects();
+
+        // The owner disconnects and drains before the zone tick commits; the staged drop still pins its
+        // entry or the commit would be refused and abort the zone tick.
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        persistence.CommitZoneEffects();
+
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[1].Record.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_drain_save_consumes_the_retained_projection_for_an_unbound_character()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.BeginTick(new Tick(10));
+
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 40, hp: 33)));
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+
+        var session = SessionSnapshot(record, PersistenceTestKit.Key);
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(33, worker.Enqueued[0].Record.State.Vitals.Hp);
+
+        // The projection was consumed: a second drain writes the session record it was given instead.
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(41)).Enqueued);
+        Assert.Equal(record.State.Vitals.Hp, worker.Enqueued[1].Record.State.Vitals.Hp);
+    }
+
+    [Fact]
+    public void A_joint_save_releases_only_the_trade_whose_change_identity_was_stored()
+    {
+        var worker = new FakeWorker { TrackPending = true };
+        var persistence = NewPersistence(worker, metrics: null);
+        var first = PersistenceTestKit.Record();
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.BindCharacter(secondKey, second);
+        persistence.BeginTick(new Tick(10));
+
+        var firstTrade = new CryBits.Simulation.Domain.Trade.TradeId(7);
+        var firstEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            firstTrade,
+            new Tick(10),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+        Assert.True(persistence.TryRecord(in firstEntry));
+
+        var secondTrade = new CryBits.Simulation.Domain.Trade.TradeId(8);
+        var secondEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            secondTrade,
+            new Tick(11),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+        Assert.True(persistence.TryRecord(in secondEntry));
+
+        Assert.Equal(2, worker.Trades.Count);
+        Assert.Equal("trade.committed", worker.Trades[0].ChangeType);
+        worker.CompleteJointSave(worker.Trades[0].ChangeId);
+        persistence.Pump(new Tick(12));
+
+        Assert.True(persistence.IsStored(firstTrade));
+        Assert.False(persistence.IsStored(secondTrade));
+
+        worker.CompleteJointSave(worker.Trades[1].ChangeId);
+        persistence.Pump(new Tick(13));
+        Assert.True(persistence.IsStored(secondTrade));
+    }
+
+    [Fact]
     public void ARefusedDrainSaveRetainsTheProjectionForARetry()
     {
         var worker = new FakeWorker();
@@ -791,6 +1611,502 @@ public sealed class TickCharacterPersistenceTests
         Assert.False(persistence.IsDegraded);
     }
 
+    [Fact]
+    public void A_zero_stack_cap_refuses_the_drop()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop);
+
+        Assert.False(persistence.TryRecordDrop(in drop));
+
+        var accepted = drop with { MaxStack = 10 };
+        Assert.True(persistence.TryRecordDrop(in accepted));
+    }
+
+    [Fact]
+    public void Releasing_a_zone_with_a_full_inventory_keeps_the_stack_until_load()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        var slot0Item = record.State.Inventory[0].Item;
+
+        var durableInventory = System.Collections.Immutable.ImmutableArray.CreateBuilder<InventorySlotState>();
+        durableInventory.Add(new InventorySlotState(0, slot0Item, 3));
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(slot0Item, 2));
+        for (var slot = 1; slot < CryBits.Contracts.Components.InventoryState.Capacity; slot++)
+        {
+            var other = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+            durableInventory.Add(new InventorySlotState(slot, other, 1));
+            afterDrop = afterDrop.WithSlot(slot, new CryBits.Contracts.Components.ItemStack(other, 1));
+        }
+
+        var owner = PersistenceTestKit.WithRecordState(
+            record,
+            record.State with { Inventory = durableInventory.ToImmutable() });
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            slot0Item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 2,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        // The full inventory cannot hold the overlay, so the durable write is refused instead of dropping
+        // the custody stack.
+        Assert.False(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        persistence.ReleaseZoneEscrows(owner.State.Zone);
+        Assert.False(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(0, persistence.Pump(new Tick(40)).Enqueued);
+
+        // The released stack survives on the row that already contains it and is consumed by the load.
+        var ticket = persistence.BeginLoad(owner.Id);
+        var reloaded = persistence.CompleteLoad(in ticket, owner);
+        Assert.Equal(3, reloaded.State.Inventory.Single(slot => slot.Slot == 0).Amount);
+        Assert.Equal(32, reloaded.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void Releasing_a_zone_while_the_owner_lives_in_another_zone_saves_and_reloads_the_stack_once()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var zone = owner.State.Zone;
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.ReleaseZoneEscrows(zone);
+
+        // The owner is still live in another zone: snapshots keep the released stack durable exactly once.
+        persistence.BeginTick(new Tick(20));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 20, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(50)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
+
+        persistence.BeginTick(new Tick(60));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 60, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(90)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[1].Record.State.Inventory.Sum(slot => slot.Amount));
+
+        // The next load keeps the row's released stack and consumes the ledger entry.
+        var ticket = persistence.BeginLoad(owner.Id);
+        var reloaded = persistence.CompleteLoad(in ticket, worker.Enqueued[1].Record);
+        Assert.Equal(2, reloaded.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Single(reloaded.State.Inventory);
+
+        // A later save from the reloaded inventory no longer overlays a second copy.
+        persistence.BeginTick(new Tick(100));
+        var fullStack = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            3,
+            new CryBits.Contracts.Components.ItemStack(item, 2));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 100, inventoryOverride: fullStack)));
+        Assert.Equal(1, persistence.Pump(new Tick(130)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[2].Record.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_stale_pre_drop_projection_does_not_duplicate_a_released_stack()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        // A projection captured before the drop still has the whole stack.
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(20),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        // A stale projection for an older tick is refused after the drop.
+        Assert.False(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 15)));
+
+        persistence.ReleaseZoneEscrows(owner.State.Zone);
+        persistence.BeginTick(new Tick(30));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 30, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(60)).Enqueued);
+
+        var saved = worker.Enqueued[0].Record;
+        Assert.Equal(2, saved.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_stale_pre_drop_projection_does_not_duplicate_a_picked_up_stack()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var item = owner.State.Inventory[0].Item;
+        var preDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 3));
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 2));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: preDrop)));
+
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            owner.State.Zone,
+            groundKey,
+            pickerKey,
+            new Tick(10),
+            pickedInventory);
+        Assert.True(persistence.TryRecordPickup(in pickup));
+
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(2, pair.First.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(1, pair.Second.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(3, pair.First.State.Inventory.Sum(slot => slot.Amount) + pair.Second.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_refused_trade_commit_leaves_the_entries_and_escrow_untouched()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(secondKey, second);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        var trade = new CryBits.Simulation.Domain.Trade.TradeId(21);
+        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            trade,
+            new Tick(10),
+            ownerKey,
+            secondKey,
+            afterDrop,
+            CryBits.Contracts.Components.InventoryState.Empty);
+
+        worker.Accept = false;
+        Assert.False(persistence.TryRecord(in entry));
+        Assert.Empty(worker.Trades);
+
+        worker.Accept = true;
+        Assert.True(persistence.TryRecord(in entry));
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(2, pair.First.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(0, pair.Second.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_refused_pickup_commit_leaves_the_entries_and_escrow_untouched()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            owner.State.Zone,
+            groundKey,
+            pickerKey,
+            new Tick(10),
+            pickedInventory);
+
+        worker.Accept = false;
+        Assert.False(persistence.TryRecordPickup(in pickup));
+        Assert.Empty(worker.Trades);
+
+        worker.Accept = true;
+        Assert.True(persistence.TryRecordPickup(in pickup));
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(1, pair.First.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(1, pair.Second.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public async Task A_pickup_between_begin_and_complete_load_returns_post_pickup_state_once()
+    {
+        var worker = new FakeWorker { TrackPending = true };
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        var durable = worker.Enqueued[0].Record;
+        Assert.Equal(2, durable.State.Inventory.Sum(slot => slot.Amount));
+
+        // The select begins reading the row before this pickup lands.
+        var ticket = persistence.BeginLoad(owner.Id);
+
+        persistence.BeginTick(new Tick(50));
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            owner.State.Zone,
+            groundKey,
+            pickerKey,
+            new Tick(50),
+            pickedInventory);
+        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.Single(worker.Trades);
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.UnbindCharacter(pickerKey));
+        Assert.True(persistence.HasPendingSave(owner.Id));
+        Assert.True(persistence.HasPendingSave(picker.Id));
+
+        var loaded = persistence.CompleteLoad(in ticket, durable);
+        Assert.Equal(1, loaded.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(1, loaded.State.Inventory.Single().Amount);
+
+        // The pair still keeps the character claimed until the worker reports it stored.
+        Assert.True(persistence.HasPendingSave(owner.Id));
+        worker.CompletePendingTrades();
+        persistence.Pump(new Tick(60));
+        Assert.False(persistence.HasPendingSave(owner.Id));
+        Assert.False(persistence.HasPendingSave(picker.Id));
+
+        using var claim = await new CryBits.Server.Characters.CharacterClaims(
+            id => persistence.HasPendingSave(id),
+            TimeSpan.FromSeconds(1)).TryClaimAsync(owner.Id, TestContext.Current.CancellationToken);
+        Assert.NotNull(claim);
+    }
+
+    [Fact]
+    public async Task An_aborted_commit_zone_effects_leaves_no_staged_pending_pair()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+
+        var tradeA = TestData.Character(name: "TradeA", characterId: Guid.CreateVersion7());
+        var tradeB = TestData.Character(name: "TradeB", characterId: Guid.CreateVersion7());
+        var dropOwner = TestData.Character(name: "Dropper", characterId: Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        var tradeAKey = new EntityKey(Guid.CreateVersion7());
+        var tradeBKey = new EntityKey(Guid.CreateVersion7());
+        var ownerKey = new EntityKey(Guid.CreateVersion7());
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        persistence.BindCharacter(tradeAKey, tradeA);
+        persistence.BindCharacter(tradeBKey, tradeB);
+        persistence.BindCharacter(ownerKey, dropOwner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+        var zone = TestData.Zone;
+
+        var trade = new CryBits.Simulation.Domain.Trade.TradeId(31);
+        var tradeEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            trade,
+            new Tick(10),
+            tradeAKey,
+            tradeBKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+        var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            1,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            1,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            zone,
+            groundKey,
+            pickerKey,
+            new Tick(10),
+            pickedInventory);
+
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecord(in tradeEntry));
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryRecordPickup(in pickup));
+        persistence.PrepareZoneEffects();
+
+        // The worker refuses after the preflight; custody commits first and aborts before the trade loop.
+        worker.Accept = false;
+        Assert.Throws<InvalidOperationException>(persistence.CommitZoneEffects);
+        persistence.DiscardZoneEffects();
+
+        Assert.Empty(worker.Trades);
+        Assert.True(persistence.UnbindCharacter(tradeAKey));
+        Assert.True(persistence.UnbindCharacter(tradeBKey));
+        Assert.False(persistence.HasPendingSave(tradeA.Id));
+        Assert.False(persistence.HasPendingSave(tradeB.Id));
+
+        var claims = new CryBits.Server.Characters.CharacterClaims(
+            id => persistence.HasPendingSave(id),
+            TimeSpan.FromMilliseconds(100));
+        using var claim = await claims.TryClaimAsync(tradeA.Id, TestContext.Current.CancellationToken);
+        Assert.NotNull(claim);
+    }
+
     private static CryBits.Server.Characters.CharacterSnapshot SessionSnapshot(CharacterRecord record, EntityKey key)
     {
         var spawn = CharacterStateMapper.ToSpawn(record, key, accessLevel: 0);
@@ -810,6 +2126,7 @@ public sealed class TickCharacterPersistenceTests
     private sealed class FakeWorker : CryBits.Server.Persistence.ICharacterPersistenceWorker
     {
         private readonly HashSet<Guid> _pendingTrades = [];
+        private readonly HashSet<Guid> _pendingChanges = [];
 
         public List<(CharacterRecord Record, bool DisconnectPriority)> Enqueued { get; } = [];
 
@@ -839,30 +2156,44 @@ public sealed class TickCharacterPersistenceTests
             return true;
         }
 
-        public List<(CharacterRecord First, CharacterRecord Second)> Trades { get; } = [];
+        public List<(CharacterRecord First, CharacterRecord Second, string ChangeType, string ChangeJson, Guid ChangeId)> Trades { get; } = [];
 
         public bool HasPending(Guid characterId) => _pendingTrades.Contains(characterId);
 
         public bool CanEnqueueTrades(int count) => Accept;
 
-        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson)
+        public bool TryEnqueueJointSave(
+            CharacterRecord first,
+            CharacterRecord second,
+            string changeType,
+            string changeJson,
+            Guid changeId)
         {
             if (!Accept)
             {
                 return false;
             }
 
-            Trades.Add((first, second));
+            Trades.Add((first, second, changeType, changeJson, changeId));
             if (TrackPending)
             {
                 _pendingTrades.Add(first.Id);
                 _pendingTrades.Add(second.Id);
+                _pendingChanges.Add(changeId);
             }
 
             return true;
         }
 
-        public void CompletePendingTrades() => _pendingTrades.Clear();
+        public bool IsJointSavePending(Guid changeId) => _pendingChanges.Contains(changeId);
+
+        public void CompletePendingTrades()
+        {
+            _pendingTrades.Clear();
+            _pendingChanges.Clear();
+        }
+
+        public void CompleteJointSave(Guid changeId) => _pendingChanges.Remove(changeId);
 
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
@@ -892,7 +2223,14 @@ public sealed class TickCharacterPersistenceTests
 
         public bool CanEnqueueTrades(int count) => _worker.CanEnqueueTogether(count);
 
-        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
+        public bool TryEnqueueJointSave(
+            CharacterRecord first,
+            CharacterRecord second,
+            string changeType,
+            string changeJson,
+            Guid changeId) => false;
+
+        public bool IsJointSavePending(Guid changeId) => false;
 
         public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {

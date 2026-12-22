@@ -42,6 +42,13 @@ namespace CryBits.Simulation.Domain.Trade;
 /// against the confirming command with a stable <see cref="CommandRejectionReason"/>.
 /// </para>
 /// <para>
+/// The inventory write is visible to replication on the commit tick, while the
+/// <see cref="TradeCommittedEvent"/> fact is held until the durability port reports the pair stored
+/// (<see cref="ITradeJournal.IsStored"/>). This is deliberate and accepted: a client may briefly see the
+/// swapped stacks before the pair transaction is durable, and a stop before it is stored reloads the
+/// pre-trade rows on the next login with the total item count conserved.
+/// </para>
+/// <para>
 /// A session is ephemeral. The system cancels a session whose participant died, vanished from the world,
 /// or started a zone handoff; the coordinator calls
 /// <see cref="TradeRegistry.CancelFor"/> on disconnect and on restart. Cancelling releases every

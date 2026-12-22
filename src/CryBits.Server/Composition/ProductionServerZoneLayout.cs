@@ -106,6 +106,11 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="worldSeed">The constant world seed of every zone.</param>
     /// <param name="partyStore">The party durability port, or <see langword="null"/> for none.</param>
     /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
+    /// <param name="itemCustody">
+    /// The dropped-item custody port the ground-item system uses to hold stacks durably and pair pickups.
+    /// A host with a trade journal must supply it explicitly; a host without one gets a warning when the
+    /// layout has a logger, because dropped stacks are then not durable.
+    /// </param>
     /// <param name="journalCapacity">
     /// The replication journal retention window, or <see cref="ReplicationJournal.DefaultCapacity"/>.
     /// </param>
@@ -139,13 +144,17 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
     /// </exception>
-    /// <exception cref="InvalidOperationException">The production system graph does not validate.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The production system graph does not validate, or a trade journal was supplied without an explicit
+    /// item custody port.
+    /// </exception>
     public ProductionServerZoneLayout(
         IEnumerable<ZoneId> zones,
         ICharacterSnapshotSink snapshotSink,
         ulong worldSeed = DefaultWorldSeed,
         IPartyStore? partyStore = null,
         ITradeJournal? tradeJournal = null,
+        IItemCustodyJournal? itemCustody = null,
         int journalCapacity = ReplicationJournal.DefaultCapacity,
         int groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks,
         CharacterSnapshotOptions? snapshotOptions = null,
@@ -195,6 +204,19 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         _registerComponents = registerComponents;
         _modules = modules;
         _services = services;
+
+        if (itemCustody is null)
+        {
+            if (tradeJournal is not null)
+            {
+                throw new InvalidOperationException(
+                    "A production zone layout with a trade journal requires an explicit item custody port; casting the trade journal to IItemCustodyJournal silently disabled item custody.");
+            }
+
+            logger?.LogWarning(
+                "The production zone layout has no item custody port; dropped ground stacks are not held durably and a pickup between two characters is not paired.");
+        }
+
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
@@ -219,7 +241,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 snapshotOptions,
                 effectHandlers,
                 modules,
-                _services);
+                _services,
+                itemCustody);
 
             return (
                 ServerZoneDefinition.Create(
@@ -376,6 +399,10 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="registerComponents">An optional hook that registers module components in every zone world.</param>
     /// <param name="modules">The frozen server part of the game's modules, or <see langword="null"/> for the engine alone.</param>
     /// <param name="services">The service provider module systems are built from, or <see langword="null"/>.</param>
+    /// <param name="itemCustody">
+    /// The explicit item custody port, or <see langword="null"/>; when a trade journal is supplied without
+    /// it the layout refuses construction instead of silently disabling custody.
+    /// </param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -397,7 +424,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         EffectHandlerRegistry? effectHandlers = null,
         Action<SimulationWorld>? registerComponents = null,
         ServerModel? modules = null,
-        IServiceProvider? services = null)
+        IServiceProvider? services = null,
+        IItemCustodyJournal? itemCustody = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -444,6 +472,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             options.ZoneWorldSeed,
             partyStore,
             tradeJournal,
+            itemCustody: itemCustody,
             loggerFactory: loggerFactory,
             partyRegistry: partyRegistry,
             effectHandlers: effectHandlers,
@@ -521,7 +550,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         CharacterSnapshotOptions? snapshotOptions,
         EffectHandlerRegistry? effectHandlers,
         ServerModel? modules,
-        IServiceProvider? services)
+        IServiceProvider? services,
+        IItemCustodyJournal? custody)
     {
         var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
         ISystem[] systems =
@@ -539,7 +569,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new DialogueSystem(trades),
             new QuestSystem(parties),
             new ChatSystem(routing: new ServerChatRoutingQuery(parties, trades)),
-            new GroundItemSystem(trades, groundItemDespawnTicks),
+            new GroundItemSystem(trades, groundItemDespawnTicks, custody),
             new NpcSpawnSystem(),
             new LevelingSystem(),
             new NpcRespawnSystem(),

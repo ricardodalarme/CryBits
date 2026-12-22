@@ -5,6 +5,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Server.Characters;
+using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Characters;
@@ -202,6 +203,28 @@ public sealed class CharacterServiceTests
     }
 
     [Fact]
+    public async Task Select_removes_a_live_ground_escrow_before_building_the_spawn_components()
+    {
+        var repository = new FakeCharacterRepository();
+        var record = TestData.Character();
+        repository.Characters[record.Id] = record;
+        var escrow = new RecordingLiveEscrow(record.Id);
+        var service = Service(repository, new FakePartyMembershipService(), escrow);
+
+        var result = await service.SelectAsync(
+            record.AccountId,
+            record.Id,
+            accessLevel: 0,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, escrow.Begins);
+        Assert.Equal(1, escrow.Completes);
+        Assert.Equal(0, result.Value.Components.Inventory.UsedSlotCount);
+        Assert.Empty(result.Value.Record.State.Inventory);
+    }
+
+    [Fact]
     public async Task Rejects_a_character_owned_by_another_account()
     {
         var repository = new FakeCharacterRepository();
@@ -275,10 +298,38 @@ public sealed class CharacterServiceTests
 
     private static CharacterService Service(
         ICharacterRepository repository,
-        IPartyService parties) =>
+        IPartyService parties,
+        ILiveItemCustodyLoad? liveCustody = null) =>
         new(
             new FakePersistenceStoreFactory(new FakeAccountRepository(), repository, new FakePartyRepository()),
-            parties);
+            parties,
+            liveCustody: liveCustody);
+}
+
+/// <summary>A live-custody load stub that records the load ticket and clears the fixture inventory once.</summary>
+internal sealed class RecordingLiveEscrow(Guid expectedCharacterId) : ILiveItemCustodyLoad
+{
+    public int Begins { get; private set; }
+
+    public int Completes { get; private set; }
+
+    public ItemCustodyLoadTicket BeginLoad(Guid characterId)
+    {
+        Assert.Equal(expectedCharacterId, characterId);
+        Begins++;
+        return default;
+    }
+
+    public CharacterRecord CompleteLoad(in ItemCustodyLoadTicket ticket, CharacterRecord loaded)
+    {
+        Assert.Equal(expectedCharacterId, loaded.Id);
+        Completes++;
+        return loaded.WithState(
+            loaded.State with { Inventory = [] },
+            loaded.ContentRevision,
+            loaded.UpdatedAt,
+            loaded.LastSeenAt);
+    }
 }
 
 /// <summary>Verifies the drain-time party leave and trade cancellation.</summary>

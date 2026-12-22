@@ -62,7 +62,14 @@ public sealed class CharacterPersistenceBindingTests
 
         public bool CanEnqueueTrades(int count) => true;
 
-        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
+        public bool TryEnqueueJointSave(
+            CharacterRecord first,
+            CharacterRecord second,
+            string changeType,
+            string changeJson,
+            Guid changeId) => false;
+
+        public bool IsJointSavePending(Guid changeId) => false;
 
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);

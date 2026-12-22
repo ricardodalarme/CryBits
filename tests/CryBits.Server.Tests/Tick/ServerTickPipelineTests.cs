@@ -1167,7 +1167,12 @@ public sealed class ServerTickPipelineTests
 
         public bool CanEnqueueTrades(int count) => AcceptTrades && count <= MaxTrades;
 
-        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson)
+        public bool TryEnqueueJointSave(
+            CharacterRecord first,
+            CharacterRecord second,
+            string changeType,
+            string changeJson,
+            Guid changeId)
         {
             TradeAttempts++;
 
@@ -1176,9 +1181,11 @@ public sealed class ServerTickPipelineTests
                 return false;
             }
 
-            Trades.Add((first, second, tradeJson));
+            Trades.Add((first, second, changeJson));
             return true;
         }
+
+        public bool IsJointSavePending(Guid changeId) => false;
 
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);

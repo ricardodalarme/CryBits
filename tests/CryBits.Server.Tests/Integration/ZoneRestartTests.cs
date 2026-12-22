@@ -1,6 +1,8 @@
 using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using CryBits.Server.Sessions;
+using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Scheduling;
@@ -56,6 +58,46 @@ public sealed class ZoneRestartTests
 
         system.Armed = false;
         Assert.Equal(1, harness.Tick().ZonesTicked);
+    }
+
+    [Fact]
+    public async Task Restarting_a_faulted_zone_releases_its_live_escrows()
+    {
+        var system = new HalfWriteThenThrowSystem();
+        using var harness = new RuntimeHarness(systems: [system]);
+        harness.Tick();
+        _ = harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+
+        var owner = TestData.Character();
+        var item = owner.State.Inventory[0].Item;
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            TestData.Zone,
+            groundKey,
+            IngressTestKit.PlayerKey,
+            0,
+            item,
+            1,
+            new Tick(1),
+            InventoryState.Empty.WithSlot(0, new ItemStack(item, 2)))
+        {
+            MaxStack = 10,
+        };
+        Assert.True(harness.Persistence.TryRecordDrop(in drop));
+
+        system.Armed = true;
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Equal(SessionCloseReason.InternalError, session.Actor.AbortReason);
+
+        // The stack released with the zone stays a released overlay until the next load consumes it from
+        // the row that already carries it, so the owner sees every item exactly once.
+        var ticket = harness.Persistence.BeginLoad(owner.Id);
+        var reloaded = harness.Persistence.CompleteLoad(in ticket, owner);
+        Assert.Equal(3, reloaded.State.Inventory.Single(slot => slot.Slot == 0).Amount);
     }
 
     [Fact]

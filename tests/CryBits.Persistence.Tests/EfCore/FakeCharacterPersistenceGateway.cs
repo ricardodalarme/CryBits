@@ -186,6 +186,9 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
     /// <summary>The joint saves that were applied.</summary>
     public List<ImmutableArray<CharacterRecord>> JointSaves { get; } = [];
 
+    /// <summary>The outbox changes written with the applied joint saves.</summary>
+    public List<ImmutableArray<OutboxMessage>> JointChanges { get; } = [];
+
     /// <inheritdoc />
     public Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
         ImmutableArray<CharacterRecord> records,
@@ -236,6 +239,7 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
                 _stored[record.Id] = record;
             }
 
+            JointChanges.Add([.. changes]);
             JointSaves.Add(stored);
             return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Ok(stored));
         }
