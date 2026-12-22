@@ -222,23 +222,23 @@ public sealed class ProjectFolder
 
         list.Add(entry);
         var bytes = Serialize(root);
-        Write(Full($"assets/{path}"), File.ReadAllBytes(source));
-        Write(Full(Manifest), bytes);
         try
         {
+            Write(Full($"assets/{path}"), File.ReadAllBytes(source));
+            Write(Full(Manifest), bytes);
             var assets = Open(Path).Snapshot.Assets;
             _seen[Manifest] = ContentHash.From(bytes);
             Snapshot = Snapshot.WithAssets(assets);
             return assets;
         }
-        catch (ProjectFolderException)
+        catch
         {
             File.Delete(Full($"assets/{path}"));
             if (original is null)
             {
                 File.Delete(Full(Manifest));
             }
-            else
+            else if (!File.ReadAllBytes(Full(Manifest)).AsSpan().SequenceEqual(original))
             {
                 Write(Full(Manifest), original);
             }

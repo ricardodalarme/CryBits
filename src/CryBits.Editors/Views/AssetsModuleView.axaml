@@ -10,7 +10,7 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Import as" VerticalAlignment="Center" />
                 <ComboBox Width="140" AutomationProperties.Name="Import as" ItemsSource="{Binding Uses}" SelectedItem="{Binding Use, Mode=TwoWay}" />
-                <Button Content="Import file…" Click="Import_Click" />
+                <Button Content="Import file…" Click="Import_Click" IsEnabled="{Binding CanImport}" />
                 <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" />
             </StackPanel>
         </StackPanel>

@@ -27,6 +27,7 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     private AssetRow? _selected;
     private Bitmap? _preview;
     private AssetUse _use;
+    private bool _canImport = true;
 
     /// <summary>Creates the module.</summary>
     public AssetsViewModel(EditorAssetImageSource images, Func<string, AssetUse, Task> import)
@@ -49,6 +50,13 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     {
         get => _use;
         set => SetProperty(ref _use, value);
+    }
+
+    /// <summary>Whether an import may start: nothing else is reading or writing the folder.</summary>
+    public bool CanImport
+    {
+        get => _canImport;
+        set => SetProperty(ref _canImport, value);
     }
 
     /// <summary>The selected file.</summary>

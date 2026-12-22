@@ -61,6 +61,11 @@ public sealed partial class ShellViewModel
             return;
         }
 
+        if (IsBusy)
+        {
+            return;
+        }
+
         IsBusy = true;
         try
         {
@@ -123,6 +128,12 @@ public sealed partial class ShellViewModel
         if (session is null || store is null)
         {
             StatusMessage = "Open a project before importing.";
+            return;
+        }
+
+        if (IsBusy)
+        {
+            StatusMessage = "Wait for the current operation to finish, then import again.";
             return;
         }
 
