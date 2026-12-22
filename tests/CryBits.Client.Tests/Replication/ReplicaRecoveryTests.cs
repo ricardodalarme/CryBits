@@ -310,7 +310,7 @@ public sealed class ReplicaRecoveryTests
     }
 
     [Fact]
-    public void ZoneMismatch_IsRejectedWithoutMutationAndStillCarriesARequest()
+    public void ADeltaOfAnotherZoneIsRejectedAndAKeyframeMovesTheReplicaThere()
     {
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
@@ -318,8 +318,7 @@ public sealed class ReplicaRecoveryTests
 
         SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
             1,
-            keyframe: true,
-            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0xD1), 1, 1)],
+            keyframe: false,
             zone: otherZone)));
 
         Assert.True(result.ZoneMismatch);
@@ -335,16 +334,13 @@ public sealed class ReplicaRecoveryTests
         Assert.Equal(0, world.Count);
         Assert.Equal(0, sync.AliasCount);
 
-        // Switching the zone resets every derived table and accepts the new zone's snapshots.
-        sync.SetZone(otherZone);
-
-        Assert.Equal(otherZone, sync.Zone);
-        Assert.Equal(0u, sync.BaselineSequence);
+        // A keyframe of another zone is a warp: every derived table is reset and the replica follows.
         Assert.True(sync.Apply(Decode(SnapshotFactory.Encode(
             1,
             keyframe: true,
             spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0xD1), 1, 1)],
             zone: otherZone))).Applied);
+        Assert.Equal(otherZone, sync.Zone);
     }
 
     [Fact]

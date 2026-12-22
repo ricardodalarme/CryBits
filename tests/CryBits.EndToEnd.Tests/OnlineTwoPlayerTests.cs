@@ -42,6 +42,37 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_player_walks_through_a_warp_and_back_and_the_other_sees_them_leave_and_arrive()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession first = server.Client();
+        await using LiveClientSession second = server.Client();
+        await JoinAsync(first, "first_player", "Alice", ct);
+        await JoinAsync(second, "second_player", "Bruno", ct);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
+        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
+        Guid villageZone = first.Zone;
+
+        await EnterWildsAsync(first, village, ct);
+        Assert.NotEqual(villageZone, first.Zone);
+        await WaitUntilAsync(() => !Sees(second, first), () => first.Pump() + second.Pump(), ct);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        WorldPosition door = new TilePosition(0, 14).ToWorldCenter();
+        while (first.Runtime.Synchronizer.World.CurrentMap != village)
+        {
+            await StepAsync(first, door with { X = door.X - 1024 }, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            first.Pump();
+        }
+
+        Assert.Equal(villageZone, first.Zone);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
+    }
+
+    [Fact]
     public async Task Two_players_walk_into_the_wilds_kill_a_spider_and_pick_up_its_drop()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

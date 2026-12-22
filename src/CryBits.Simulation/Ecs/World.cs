@@ -70,6 +70,26 @@ public sealed class World
         return CreateCore(key);
     }
 
+    /// <summary>Copies one entity, with its key and every component, into another zone's world.</summary>
+    /// <param name="handle">The live entity to copy.</param>
+    /// <param name="target">The world that receives the copy; it must register the same components.</param>
+    /// <returns>The handle of the copy. The source is left alone.</returns>
+    public EntityHandle CopyTo(EntityHandle handle, World target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        var copy = target.Create(Entities.Key(handle));
+        foreach (var column in Components.All)
+        {
+            if (column.Has(handle))
+            {
+                ((IComponentColumnMutator)column).CopyTo(handle, target, copy);
+            }
+        }
+
+        return copy;
+    }
+
     /// <summary>Creates an entity for an ingress that has no deterministic key yet.</summary>
     /// <returns>The handle of the new entity, with a fresh <see cref="EntityKey.New"/> identity.</returns>
     /// <remarks>

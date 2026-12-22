@@ -131,6 +131,12 @@ public sealed class ReplicaSynchronizer
         }
 
         SnapshotHeader header = snapshot.Header;
+        if (header.Zone != _zone && (header.Flags & SnapshotFlags.Keyframe) != 0)
+        {
+            // A full view of another zone means the character warped there.
+            SetZone(header.Zone);
+        }
+
         if (header.Zone != _zone)
         {
             // Checked before the baseline: a foreign-zone snapshot must not advance this zone's baseline

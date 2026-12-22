@@ -1,4 +1,6 @@
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
@@ -447,6 +449,7 @@ public sealed class ServerTickHost :
     public void ExecuteSpawnRequests(Tick tick)
     {
         PruneReleasedSpawns(tick);
+        TransferWarped();
 
         _spawnTickets.Clear();
         var count = _spawnRequests.Drain(_spawnTickets);
@@ -457,6 +460,112 @@ public sealed class ServerTickHost :
         }
 
         _spawnTickets.Clear();
+    }
+
+    /// <summary>
+    /// Moves every character that stepped on a warp to its target zone, between ticks, so it is always in
+    /// exactly one place. A target that cannot take it leaves it where it is.
+    /// </summary>
+    private void TransferWarped()
+    {
+        _spawnScratch.Clear();
+        foreach (var pair in _spawned)
+        {
+            if (_world.FindZone(pair.Value.Zone) is { } zone
+                && zone.World.Entities.IsAlive(pair.Value.Handle)
+                && zone.World.Has<ZoneTransfer>(pair.Value.Handle)
+                && zone.World.Read<ZoneTransfer>(pair.Value.Handle).HasTarget)
+            {
+                _spawnScratch.Add(pair.Key);
+            }
+        }
+
+        _spawnScratch.Sort(static (left, right) => left.Value.CompareTo(right.Value));
+
+        foreach (var session in _spawnScratch)
+        {
+            Transfer(session, _spawned[session]);
+        }
+
+        _spawnScratch.Clear();
+    }
+
+    private void Transfer(SessionId session, SpawnedCharacter spawned)
+    {
+        var source = _world.FindZone(spawned.Zone)!;
+        var transfer = source.World.Read<ZoneTransfer>(spawned.Handle);
+        using (var clear = source.World.Write<ZoneTransfer>(spawned.Handle))
+        {
+            clear.Value = default;
+        }
+
+        var content = _content.Snapshot;
+        if (content is null
+            || !_sessions.TryGet(session, out var actor)
+            || _world.FindZone(transfer.TargetZone) is not { } target
+            || !FreeMovementKernel.Fits(
+                new MapWalls(new MapCatalogCollision(content.Maps), transfer.TargetMap),
+                transfer.TargetPosition.ToWorldCenter(),
+                CharacterBody.Box))
+        {
+            _logger.LogWarning(
+                "Entity {EntityKey} cannot enter map {MapId}; it stays in zone {ZoneId}.",
+                spawned.Key,
+                transfer.TargetMap,
+                spawned.Zone);
+            return;
+        }
+
+        var from = source.World.Read<Position>(spawned.Handle);
+        var facing = from.Facing;
+        if (content.Maps.TryGet(from.Map, out var map))
+        {
+            foreach (var warp in map.Definition.Warps)
+            {
+                if (warp.From == from.Tile && warp.Target.Map == transfer.TargetMap)
+                {
+                    facing = warp.Target.Facing;
+                    break;
+                }
+            }
+        }
+
+        var position = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
+        var handle = source.World.CopyTo(spawned.Handle, target.World);
+
+        using (var write = target.World.Write<Position>(handle))
+        {
+            write.Value = position;
+        }
+
+        // These name entities and places of the zone that was left.
+        using (var write = target.World.Write<Movement>(handle))
+        {
+            write.Value = new Movement(0, write.Value.Mode, 0, Moving: false);
+        }
+
+        using (var write = target.World.Write<Combat>(handle))
+        {
+            write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks);
+        }
+
+        using (var write = target.World.Write<ShopSession>(handle))
+        {
+            write.Value = default;
+        }
+
+        target.Spatial.Add(handle, position, collidable: false);
+        source.Spatial.Remove(spawned.Handle);
+        _ = source.World.Destroy(spawned.Handle);
+        _spawned[session] = new SpawnedCharacter(target.Id, spawned.Key, handle);
+
+        // The observer leaves with its aliases; replication registers it again in the new zone and the
+        // client gets a full snapshot. The persistence binding stays: it is the same character.
+        _ = _observers.Remove(session);
+        _keyframeRequests.Remove(session);
+        _ = _interest.UnregisterObserver(session);
+        ReleaseBuilders(session);
+        actor.Observer.EnterZone(target.Id);
     }
 
     /// <summary>Flushes the character persistence boundary.</summary>

@@ -33,7 +33,7 @@ namespace CryBits.Simulation.Systems.Movement;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile)],
-    Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow)],
+    Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(ZoneTransfer)],
     Cadence = 1)]
 public sealed class MovementSystem : ISystem
 {
@@ -249,10 +249,25 @@ public sealed class MovementSystem : ISystem
         foreach (var warp in source.Definition.Warps)
         {
             if (warp.From != from.Tile
-                || !context.Content.Maps.TryGet(warp.Target.Map, out var target)
-                || target.Definition.Zone != source.Definition.Zone)
+                || !context.Content.Maps.TryGet(warp.Target.Map, out var target))
             {
                 continue;
+            }
+
+            if (target.Definition.Zone != source.Definition.Zone)
+            {
+                // Another zone owns that map: the host moves the character between ticks.
+                if (world.Has<ZoneTransfer>(handle))
+                {
+                    using var transfer = world.Write<ZoneTransfer>(handle);
+                    transfer.Value = new ZoneTransfer(
+                        target.Definition.Zone,
+                        warp.Target.Map,
+                        warp.Target.Position,
+                        TransferState.Requested);
+                }
+
+                return;
             }
 
             var to = new Position(warp.Target.Map, warp.Target.Position.ToWorldCenter(), warp.Target.Facing);

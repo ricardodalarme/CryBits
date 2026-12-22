@@ -892,6 +892,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         }
 
         SnapshotSyncResult result = _runtime.ApplySnapshot(decoded);
+        _zone = _runtime.Synchronizer.Zone.Value;
         _snapshotCount++;
 
         if (result.RequiresKeyframe)

@@ -470,7 +470,30 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _selected = loaded.Value;
         return new SessionHandshakeOutcome.CharacterSelected(
             _selected,
-            _handshake.CreateContentManifest(_selected.State.Zone.Value));
+            _handshake.CreateContentManifest(EntryZone(_selected).Value));
+    }
+
+    /// <summary>
+    /// The zone that runs the character's saved map, or the class start map when content no longer has it.
+    /// </summary>
+    private ZoneId EntryZone(CharacterSpawnRequest selected)
+    {
+        var state = selected.State;
+        if (_content.Snapshot is { } content)
+        {
+            if (content.Maps.TryGet(state.Map, out var saved))
+            {
+                return saved.Definition.Zone;
+            }
+
+            if (content.Definitions.Classes.TryGet(state.ClassId, out var definition)
+                && content.Maps.TryGet(definition.StartMap, out var start))
+            {
+                return start.Definition.Zone;
+            }
+        }
+
+        return state.Zone;
     }
 
     private async ValueTask<SessionHandshakeOutcome> AcceptRegisterAsync(

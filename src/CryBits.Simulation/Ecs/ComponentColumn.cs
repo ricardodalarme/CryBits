@@ -99,6 +99,9 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     }
 
     /// <inheritdoc />
+    void IComponentColumnMutator.CopyTo(EntityHandle from, World target, EntityHandle to) =>
+        target.Add(to, Read(from));
+
     public bool Has(EntityHandle handle) => TryGetDense(handle, out _);
 
     /// <summary>Removes the component from an entity and repairs the sparse map.</summary>

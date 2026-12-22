@@ -49,7 +49,10 @@ internal static class MapMapper
         var definition = new MapDefinition
         {
             Id = new MapId(id),
-            Zone = new ZoneId(AuthoringValues.RequiredGuid(diagnostics, document.Zone, source, "zone")),
+            // One map is one zone (ADR-073) unless the map names another.
+            Zone = new ZoneId(string.IsNullOrWhiteSpace(document.Zone)
+                ? id
+                : AuthoringValues.RequiredGuid(diagnostics, document.Zone, source, "zone")),
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, document.Name, source, "name")),
             Bounds = MapBounds(diagnostics, document.Bounds, source),
             Environment = MapEnvironment(diagnostics, document.Environment, source),
