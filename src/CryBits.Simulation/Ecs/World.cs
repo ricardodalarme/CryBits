@@ -76,14 +76,27 @@ public sealed class World
     /// <returns>The handle of the copy. The source is left alone.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="target"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="handle"/> is not alive, the target already holds an entity with the same key, or the
-    /// target's component registry does not match this world's. A partial add is rolled back before the
+    /// <paramref name="handle"/> is not alive, the target already holds an entity with the same key, the
+    /// target's component registry does not match this world's, or a component add failed mid-copy. The
+    /// partial copy, its components, and the structural changes it recorded are rolled back before the
     /// exception leaves this method.
     /// </exception>
     /// <remarks>
-    /// Every check runs before the target is mutated, so a refused copy leaves the target world unchanged.
-    /// The copy is added with its component additions recorded in the target's change set, as any other
-    /// spawn is.
+    /// <para>
+    /// Every validation runs before the target is mutated, so a dead source, duplicate key, or registry
+    /// mismatch leaves the target world untouched. If an add still fails mid-copy, the copy is destroyed
+    /// again and the target's structural change journal is truncated back to its prior count, so no live
+    /// entity, component, or recorded spawn survives the refusal.
+    /// </para>
+    /// <para>
+    /// The target entity table keeps the slot it allocated for the rolled-back copy: a later create may
+    /// reuse that slot with the next generation. That is not observable as live state or as a change record,
+    /// but the rollback is not a time-travel of the slot allocator.
+    /// </para>
+    /// <para>
+    /// A successful copy is added with its spawn and component additions recorded in the target's change
+    /// set, as any other spawn is.
+    /// </para>
     /// </remarks>
     public EntityHandle CopyTo(EntityHandle handle, World target)
     {
@@ -121,6 +134,7 @@ public sealed class World
             }
         }
 
+        var structuralStart = target.Changes.StructuralChanges.Length;
         var copy = target.Create(key);
         try
         {
@@ -136,8 +150,10 @@ public sealed class World
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // Fail cleanly: a copy that could not add every component must not leave a half-built entity.
+            // Fail cleanly: a copy that could not add every component must not leave a half-built entity or
+            // a journal of changes for an entity that no longer exists.
             _ = target.Destroy(copy);
+            target.Changes.TruncateStructural(structuralStart);
             throw;
         }
     }

@@ -151,6 +151,35 @@ public sealed class ChangeSet
         _structuralChanges[_structuralCount++] = change;
     }
 
+    /// <summary>Drops every structural record after the supplied count, keeping earlier entries intact.</summary>
+    /// <param name="count">The number of leading structural records to keep.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="count"/> is negative or greater than the current structural record count.
+    /// </exception>
+    /// <remarks>
+    /// Used by an all-or-nothing rollback such as a failed <see cref="World.CopyTo"/>: the target world
+    /// must not keep the spawn and component additions of an entity that was removed again in the same
+    /// operation. Dirty indices are not touched because structural changes never mark an entity dirty.
+    /// </remarks>
+    internal void TruncateStructural(int count)
+    {
+        if ((uint)count > (uint)_structuralCount)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(count),
+                count,
+                $"The change set records {_structuralCount} structural changes; cannot truncate to {count}.");
+        }
+
+        if (count == _structuralCount)
+        {
+            return;
+        }
+
+        Array.Clear(_structuralChanges, count, _structuralCount - count);
+        _structuralCount = count;
+    }
+
     /// <summary>Clears every dirty index, mask, and structural record while keeping the capacity.</summary>
     public void Clear()
     {
