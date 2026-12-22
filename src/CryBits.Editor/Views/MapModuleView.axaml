@@ -92,7 +92,7 @@
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="274,*,250" ColumnSpacing="10">
-            <Border BorderThickness="1" BorderBrush="#3A3A44" Background="#17171C" Padding="6">
+            <Border BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}" Padding="6">
                 <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6">
                     <TextBlock Text="Tilesets" FontWeight="SemiBold" />
                     <ListBox
@@ -124,8 +124,8 @@
             <Border
                 Grid.Column="1"
                 BorderThickness="1"
-                BorderBrush="#3A3A44"
-                Background="#101014"
+                BorderBrush="{DynamicResource PanelBorderBrush}"
+                Background="{DynamicResource PanelBackground0}"
                 ClipToBounds="True">
                 <rendering:MapCanvasControl Source="{Binding}" />
             </Border>
@@ -133,8 +133,8 @@
             <Border
                 Grid.Column="2"
                 BorderThickness="1"
-                BorderBrush="#3A3A44"
-                Background="#17171C"
+                BorderBrush="{DynamicResource PanelBorderBrush}"
+                Background="{DynamicResource PanelBackground1}"
                 Padding="8">
                 <TabControl x:Name="SidePanel">
                     <TabItem Header="Map" FontSize="14">

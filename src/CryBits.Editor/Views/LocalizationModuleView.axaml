@@ -13,7 +13,7 @@
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="220,*,320" ColumnSpacing="12">
-            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
+            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Locales" FontWeight="SemiBold" />
@@ -32,7 +32,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="1" Padding="10" CornerRadius="6" Background="#1E1E25">
+            <Border Grid.Column="1" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,*" RowSpacing="8">
                     <TextBlock Text="Keys in the selected locale" FontWeight="SemiBold" />
                     <ListBox
@@ -53,7 +53,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="2" Padding="10" CornerRadius="6" Background="#1E1E25">
+            <Border Grid.Column="2" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <ScrollViewer>
                     <StackPanel Spacing="6">
                         <TextBlock Text="Selected entry" FontWeight="SemiBold" />
@@ -74,7 +74,7 @@
                         <TextBlock Text="Preview key" FontSize="11" />
                         <TextBox Text="{Binding PreviewKey, Mode=TwoWay}" FontFamily="monospace" />
                         <TextBlock Text="Resolved text" FontSize="11" />
-                        <Border Padding="8" CornerRadius="4" Background="#14141A">
+                        <Border Padding="8" CornerRadius="4" Background="{DynamicResource PanelBackground0}">
                             <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" />
                         </Border>
                         <TextBlock

@@ -13,7 +13,7 @@
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="16">
-            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
+            <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
                     <!-- Tab order must match DefinitionEditorViewModel.Kinds: Class, Item, Npc, Shop. -->

@@ -16,11 +16,11 @@
             </StackPanel>
             <StackPanel Spacing="1">
                 <TextBlock Text="Errors" FontSize="11" Opacity="0.6" />
-                <TextBlock Text="{Binding Shell.ErrorCount}" Foreground="#E06C75" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Shell.ErrorCount}" Foreground="{DynamicResource TextBox.Error.Border}" FontWeight="SemiBold" />
             </StackPanel>
             <StackPanel Spacing="1">
                 <TextBlock Text="Warnings" FontSize="11" Opacity="0.6" />
-                <TextBlock Text="{Binding Shell.WarningCount}" Foreground="#E6B450" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Shell.WarningCount}" Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}" FontWeight="SemiBold" />
             </StackPanel>
             <Button Content="Run validation" Command="{Binding Shell.ValidateCommand}" VerticalAlignment="Bottom" />
         </StackPanel>

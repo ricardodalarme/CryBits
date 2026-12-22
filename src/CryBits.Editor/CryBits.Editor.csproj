@@ -11,7 +11,9 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
-    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Nox.Avalonia" />
+    <PackageReference Include="Nox.Avalonia.PropertyGrid" />
+    <PackageReference Include="bodong.Avalonia.PropertyGrid" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Avalonia.Skia" />
     <PackageReference Include="SkiaSharp" />
