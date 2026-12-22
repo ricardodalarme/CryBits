@@ -21,6 +21,7 @@
     <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client.App/CryBits.Client.App.csproj" />
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
 

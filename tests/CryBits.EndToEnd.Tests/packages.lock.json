@@ -319,6 +319,12 @@
           "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
         }
       },
+      "crybits.client.app": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Client": "[1.0.0, )"
+        }
+      },
       "crybits.content": {
         "type": "Project",
         "dependencies": {
