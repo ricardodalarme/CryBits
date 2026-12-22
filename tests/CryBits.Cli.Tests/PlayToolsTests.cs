@@ -45,6 +45,18 @@ public sealed class PlayToolsTests
         string heard = await CallAsync("wait_for", new() { ["player"] = "Bruna", ["text"] = "chat Alice: hello there" });
         Assert.StartsWith("happened", heard, StringComparison.Ordinal);
 
+        string observed = await CallAsync("observe", new() { ["player"] = "Alice" });
+        Assert.Contains("dialogue:", observed, StringComparison.Ordinal);
+        Assert.Contains("quests:", observed, StringComparison.Ordinal);
+        string quests = await CallAsync("quests", new() { ["player"] = "Alice" });
+        Assert.Contains("No quests yet", quests, StringComparison.Ordinal);
+
+        string talked = await CallAsync("talk", new() { ["player"] = "Alice", ["target"] = "Bruno" });
+        Assert.Contains("Bruno the trader", talked, StringComparison.Ordinal);
+        Assert.Contains("1. Trade", talked, StringComparison.Ordinal);
+        string closed = await CallAsync("choose", new() { ["player"] = "Alice", ["choice"] = 3 });
+        Assert.Contains("dialogue: (none)", closed, StringComparison.Ordinal);
+
         string moved = await CallAsync("move", new() { ["player"] = "Alice", ["x"] = 24, ["y"] = 14 });
         Assert.Contains("arrived", moved, StringComparison.Ordinal);
         await CallAsync("stop_game", []);
