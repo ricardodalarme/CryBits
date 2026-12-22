@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Logging;
 using Avalonia.VisualTree;
 using CryBits.Editor.Composition;
 using CryBits.Editor.Panels.Maps;
@@ -75,6 +77,47 @@ public sealed partial class NoxThemeTests
         AvaloniaTestHost.Pump();
     });
 
+
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(1920, 1080)]
+    public Task EveryModule_RendersAtTheTargetSizeWithoutBindingErrors(int width, int height) => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var baseSnapshot = EditorTestData.MapBase();
+        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var provider = EditorComposition.Build(EditorTestData.Options());
+        var shell = provider.GetRequiredService<ShellViewModel>();
+        var window = provider.GetRequiredService<ShellWindow>();
+        window.Width = width;
+        window.Height = height;
+        window.Show();
+        await shell.ShowAsync(session, "theme test", ct);
+        AvaloniaTestHost.Pump();
+
+        Logger.Sink = new Collector();
+        try
+        {
+            foreach (var module in shell.Modules)
+            {
+                shell.SelectedModule = module;
+                AvaloniaTestHost.Pump();
+                Assert.True(window.ClientSize.Width <= width + 1);
+                Assert.True(window.ClientSize.Height <= height + 1);
+                _ = window.CaptureRenderedFrame();
+            }
+        }
+        finally
+        {
+            var collector = (Collector)Logger.Sink!;
+            Logger.Sink = null;
+            Assert.True(collector.Messages.Count == 0, string.Join(Environment.NewLine, collector.Messages));
+        }
+
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
+
     private static string RepositoryRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
@@ -90,4 +133,34 @@ public sealed partial class NoxThemeTests
 
     [GeneratedRegex("#[0-9A-Fa-f]{3,8}\\b", RegexOptions.CultureInvariant)]
     private static partial Regex HexColour();
+
+    private sealed class Collector : ILogSink
+    {
+        public List<string> Messages { get; } = [];
+
+        public bool IsEnabled(LogEventLevel level, string area) =>
+            level >= LogEventLevel.Warning &&
+            (area.Contains("Binding", StringComparison.OrdinalIgnoreCase) ||
+             area.Contains("Resource", StringComparison.OrdinalIgnoreCase) ||
+             area.Contains("Markup", StringComparison.OrdinalIgnoreCase));
+
+        public void Log(LogEventLevel level, string area, object? source, string messageTemplate) =>
+            Record(level, area, messageTemplate, []);
+
+        public void Log(
+            LogEventLevel level,
+            string area,
+            object? source,
+            string messageTemplate,
+            params object?[] propertyValues) =>
+            Record(level, area, messageTemplate, propertyValues);
+
+        private void Record(LogEventLevel level, string area, string template, object?[] values)
+        {
+            if (IsEnabled(level, area))
+            {
+                Messages.Add(FormattableString.Invariant($"{level} {area}: {template} [{string.Join(", ", values)}]"));
+            }
+        }
+    }
 }
