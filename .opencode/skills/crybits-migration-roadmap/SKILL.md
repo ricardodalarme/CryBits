@@ -1,13 +1,13 @@
 ---
 name: crybits-migration-roadmap
-description: Legacy-only roadmap for the pre-rewrite SFML-to-MonoGame migration in src/legacy. Superseded by the target engine program in docs/implementation. Load only for work on src/legacy/**.
+description: Legacy-only roadmap for the pre-rewrite SFML-to-MonoGame migration in src/legacy. Superseded by the target engine design in docs/architecture. Load only for work on src/legacy/**.
 license: MIT
 ---
 
 # Legacy SFML → MonoGame Migration Roadmap
 
 > **Superseded for target work.** The canonical direction is
-> `docs/implementation/target-architecture.md`, `AGENTS.md`, and the
+> `docs/architecture/README.md`, `AGENTS.md`, and the
 > `crybits-engine` / `crybits-lane` / `crybits-code` skills. This document is
 > only for `src/legacy/**`.
 

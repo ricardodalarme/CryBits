@@ -1,0 +1,60 @@
+# Roadmap
+
+Status is measured by what a player or game maker can do, not by which code exists.
+Last checked against the code on 2026-12-22.
+
+- **Works**: usable from start to finish.
+- **Parts**: code and tests exist, but nobody can use it yet.
+- **None**: not started.
+
+## For players
+
+| Feature | Status | What is missing |
+|---|---|---|
+| Log in, create a character, enter the world | Parts | Handshake and spawn are on an unmerged branch |
+| See the map | Parts | The client never creates a renderer |
+| Walk with prediction | Parts | Needs a visible client |
+| Fight | Parts | NPCs never attack; map PvP rule missing |
+| Gain experience and levels | Parts | Kills give no experience; no command to spend points |
+| Loot, inventory, equipment | Parts | No command to move items or bind the hotbar |
+| Shops | Parts | Nothing opens a shop |
+| Warps between maps | Parts | Transfer between zones is not connected |
+| Chat, party, trade | Parts | Not reachable from a running client; party and trade chat are rejected |
+| Reconnect and keep progress | Parts | Needs the online flow above |
+| Spells, status effects | None | |
+| Quests, map events, dialogue | None | |
+| Guilds, bank, friends, mail | None | |
+
+## For game makers
+
+| Feature | Status | What is missing |
+|---|---|---|
+| Edit items, NPCs, classes, shops | Parts | Needs a running content service |
+| Edit maps and tilesets | Parts | Same |
+| Add a feature without forking | None | Module API |
+| Press Play in the editor | None | |
+| Write a small script | None | Compile check works in a prototype |
+| Download and run without the .NET SDK | None | |
+| Export a game for players | None | |
+| Template and sample game | None | |
+| NuGet packages | None | |
+
+## Order
+
+```mermaid
+flowchart LR
+    a["1. Stabilise<br/>branch, CI, open lanes"] --> b["2. Playable slice<br/>two players, one small world"]
+    b --> c["3. Modules<br/>port existing features"]
+    c --> d["4. RPG depth<br/>spells, events, quests"]
+    d --> e["5. For everyone<br/>scripts, download, template, guides"]
+    e --> f["6. Delete legacy"]
+```
+
+**The slice is done when** two people on two computers log in, see each other, fight an
+NPC, gain experience, pick up loot, visit a shop, change maps, log out, return and find
+everything as they left it.
+
+**Modules are done when** spells exist as a module and adding them changed no engine
+file.
+
+No new feature area starts before the slice is done.

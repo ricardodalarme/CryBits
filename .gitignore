@@ -352,3 +352,6 @@ Dev/
 
 # Engine program local state
 .engine/
+
+# Local tickets, research and notes (never committed)
+/.work/

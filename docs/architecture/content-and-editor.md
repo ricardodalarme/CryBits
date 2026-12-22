@@ -1,0 +1,98 @@
+# Content and editor
+
+## A game is a folder
+
+```text
+MyGame/
+  game.json                 name, start map, enabled features
+  content/
+    items/iron-sword.json   one file per definition
+    spells/fireball.json
+    quests/lost-ring.json
+    maps/town.json
+    rules/stats.json
+  assets/
+    tilesets/  sprites/  audio/  ui/
+  text/
+    en.json  pt-BR.json
+  scripts/                  optional C# scripts
+  src/                      only for games with modules
+    MyGame.Shared/  MyGame.Server/  MyGame.Client/  MyGame.Editor/
+```
+
+One file per thing keeps Git diffs readable and avoids conflicts. Files carry a stable
+id, so renaming a file does not break references.
+
+## From folder to game
+
+```mermaid
+flowchart LR
+    files["JSON and assets"] --> load["Load"] --> check["Validate<br/>references, ranges, maps"]
+    check -->|problems| report["Error with file,<br/>line and fix"]
+    check --> pack["Pack<br/>atlases, chunks"]
+    pack --> bundle[("Immutable bundle<br/>named by hash")]
+    bundle --> server["Server"] -->|missing files only| client["Client cache"]
+```
+
+The same compiler runs in the editor, the dev server, the command line and CI, so a
+game that builds in one builds in all. A bundle has a server part and a client part.
+Loot chances and event conditions stay in the server part.
+
+## Editor
+
+```mermaid
+flowchart TB
+    shell["Editor window"] --> maps["Maps"]
+    shell --> defs["Definitions<br/>items, NPCs, spells, quests"]
+    shell --> events["Events and dialogue"]
+    shell --> assets["Assets and text"]
+    shell --> problems["Problems"]
+    maps & defs & events & assets --> doc["Project documents<br/>undo, redo, dirty state"]
+    doc <--> disk[("Game folder")]
+    shell --> play["Play"] --> dev["Dev server and client"]
+```
+
+- **Definition forms are generated** from the definition type: number boxes, reference
+  pickers, lists, effect pickers. A module gets an editor for free and can replace the
+  form when it wants something better.
+- **Maps** are painted with tiles, autotiles, areas, spawns, warps and events.
+- **Problems** updates while you type and jumps to the source.
+- **Play** starts a server and a client on the current folder.
+
+## Live reload
+
+```mermaid
+sequenceDiagram
+    participant E as Editor
+    participant S as Dev server
+    participant C as Client
+    E->>S: files changed
+    S->>S: compile and validate in background
+    alt invalid
+        S-->>E: problems, old content keeps running
+    else valid
+        S->>S: swap at a tick boundary
+        S-->>C: new revision
+        C->>S: fetch changed files
+    end
+```
+
+Production uses the same swap, but only when an operator asks for it. A revision that
+removes something players still own is refused with a list of what uses it.
+
+## Importing
+
+PNG sheets in RPG Maker layouts and Tiled maps are planned first, because many people
+already have them. Import is one-way.
+
+## Download and export
+
+The download contains the editor, the server and the client, and needs nothing else
+installed. **Export** produces a server package and a player package with the game's name,
+icon and content. Scripts are included compiled. Games with modules are exported from their
+own project.
+
+## Working in a team
+
+Use Git branches and pull requests. The existing content service stays in the
+repository until this workflow is proven, and is then removed or made optional.

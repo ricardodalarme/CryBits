@@ -1,63 +1,142 @@
-# CryBits Architecture Documentation
+# CryBits architecture
 
-A complete, source-cited description of the CryBits 2D ORPG engine, written to let an AI or senior engineer perform a full architectural review and restructuring without first reading every file.
+CryBits is a C# engine for making 2D online RPGs. You design a world in an editor,
+add your own rules in C#, and run a server that players connect to.
 
-## What this is
+This page describes the **target**. What works today is in [the roadmap](../roadmap.md).
 
-- **Descriptive, not prescriptive.** The subsystem documents state what exists and how it works. Judgement and decision support are isolated in `13-restructure-readiness.md`.
-- **Source-cited.** Claims carry `path:line` references against `src/`.
-- **Current-state.** It documents the SFML/LiteNetLib codebase as it exists, not the in-progress MonoGame migration.
+| Page | Covers |
+|---|---|
+| This page | The big picture, projects, rules |
+| [Modules and scripts](modules.md) | How features plug in, and how a game adds its own |
+| [Gameplay](gameplay.md) | Stats, effects, spells, events, dialogue, quests |
+| [Server and simulation](server.md) | Ticks, zones, ECS, saving, faults |
+| [Networking](networking.md) | Login, transport, snapshots, prediction |
+| [Client](client.md) | Rendering, HUD, input |
+| [Content and editor](content-and-editor.md) | Project folder, compiler, editor, live reload |
 
-## Read in this order
+## Who it serves
 
-| # | Document | Covers |
+| Person | Needs | Gets |
 |---|---|---|
-| 00 | [Overview](00-overview.md) | What the engine is, process topology, project graph, data path, glossary, document map |
-| 01 | [Build & Project Graph](01-build-and-project-graph.md) | Projects, real reference edges, packages, MSBuild, output folders, CI, launch matrix |
-| 02 | [Foundations & Definitions](02-foundations-definitions.md) | Content model, `Definition`, catalog, config, every definition type and field |
-| 03 | [Protocol & Transport](03-protocol-and-transport.md) | Packets, MemoryPack union tags, tag registries, `ITransport`, UDP and loopback |
-| 04 | [Simulation Core](04-simulation-core.md) | ECS storage, `World`, events, ticks, intents, `ChunkGrid`, `Pathfinder`, spawners, formulas |
-| 05 | [Simulation Systems](05-simulation-systems.md) | All 16 systems, per-system algorithms, ordering matrix, rules inventory, tunables |
-| 06 | [Host & Server](06-host-and-server.md) | DI composition, startup, tick loop, sessions, dispatch, replication, services, console |
-| 07 | [Persistence & Data](07-persistence-and-data.md) | SQLite schema, repositories, JSON content, map files, on-disk layout, save cadence |
-| 08 | [Client Runtime](08-client-runtime.md) | Client loop, mirror world, scheduler, snapshot apply, prediction, rendering, input, audio |
-| 09 | [Client UI](09-client-ui.md) | Iguina model, screens, `LayoutBuilder`, all views/VMs, `SlotGrid`, data binding |
-| 10 | [Editors](10-editors.md) | Avalonia shell, SFML blit interop, map editor, layout editor, content RPC |
-| 11 | [Client Framework & Launcher](11-client-framework-and-launcher.md) | Shared client infra, assets, connection, options, online/offline launcher |
-| 12 | [Runtime Flows](12-runtime-flows.md) | End-to-end sequences across every project boundary |
-| 13 | [Restructure Readiness](13-restructure-readiness.md) | Invariants, seams, duplication, change-impact matrix, required decisions, risk map |
+| Game designer | Maps, items, NPCs and quests without code | The editor and a local project folder |
+| Game scripter | Small custom behaviour, no setup | C# scripts, compiled by the editor |
+| Game programmer | New mechanics without forking | Modules in C# |
+| Server owner | A stable server to run and update | One server program, SQLite or PostgreSQL |
+| Engine contributor | To change one thing without learning everything | Few projects, clear boundaries |
 
-`_TEMPLATE.md` is the authoring contract used for documents 01–11 (twelve fixed sections). Documents 00, 12 and 13 deviate deliberately: they are cross-cutting views, not subsystem views.
+When goals conflict, the order is: simple for the game maker, safe for players'
+data, fast.
 
-## Coverage
+## The big picture
 
-| Project | Sources | Documented in |
+```mermaid
+flowchart LR
+    subgraph make["Making the game"]
+        editor["Editor"]
+        folder[("Game folder in Git<br/>JSON, images, audio")]
+        code["Your C# modules"]
+    end
+    subgraph run["Running the game"]
+        server["Server<br/>decides everything"]
+        db[("SQLite or<br/>PostgreSQL")]
+        c1["Client"]
+        c2["Client"]
+    end
+    editor <--> folder
+    folder -->|compiled bundle| server
+    code --> server
+    code --> editor
+    code --> c1
+    server <--> db
+    server <-->|commands and snapshots| c1
+    server <-->|commands and snapshots| c2
+```
+
+Single-player runs the same server inside the client process. There is no separate
+offline game.
+
+## Projects
+
+```mermaid
+flowchart BT
+    core["Core<br/>ids, math, time, random"]
+    content["Content<br/>definitions, maps, bundle"]
+    contracts["Contracts<br/>components, commands, events,<br/>module API, movement kernel"]
+    sim["Simulation<br/>ECS, scheduler, zones"]
+    net["Networking<br/>transport, snapshots"]
+    pers["Persistence"]
+    server["Server"]
+    render["Rendering<br/>draw lists, camera, Skia backend"]
+    client["Client<br/>replica, prediction, HUD,<br/>MonoGame backend"]
+    pipeline["Content.Pipeline<br/>load, validate, compile"]
+    editor["Editor"]
+    content --> core
+    contracts --> content
+    sim --> contracts
+    net --> contracts
+    pers --> contracts
+    server --> sim
+    server --> net
+    server --> pers
+    server --> pipeline
+    render --> content
+    client --> net
+    client --> render
+    pipeline --> content
+    editor --> pipeline
+    editor --> render
+```
+
+Arrows mean "depends on". Editor and client share scene building, camera and
+draw lists. The editor never loads MonoGame and never reaches networking, the server or the database.
+
+```text
+src/engine/    Core  Content  Content.Pipeline  Contracts  Simulation  Networking
+               Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
+src/modules/   Rpg.Shared  Rpg.Server  Rpg.Client
+src/apps/      Cli
+samples/       StarterGame
+templates/     dotnet new crybits-game
+```
+
+A project exists when it ships separately or when the compiler must enforce a
+boundary. Everything else is a folder. See
+[ADR-068](../decisions/0068-from-37-projects-to-about-17.md).
+
+## Rules that do not change
+
+1. **The server decides.** The client sends requests and shows results.
+2. **The client never contains server code.** It shares contracts and the movement
+   kernel only.
+3. **The simulation is deterministic.** Integers only, seeded random streams, no wall
+   clock. The same inputs give the same state hash on every OS.
+4. **The simulation knows nothing about** networking, databases, files or screens.
+5. **All world changes go through the ECS write API.** Components are immutable
+   unmanaged structs.
+6. **Network threads only enqueue.** They never touch the world.
+7. **The tick never waits** for a database, file or socket.
+8. **Published content is immutable** and identified by its hash.
+9. **Saving never skips silently.** A failed save is visible.
+10. **Built-in features use the public module API.** No private route.
+11. **On disk, things are named, not numbered** ([ADR-071](../decisions/0071-names-are-identity-numbers-are-derived.md), proposed).
+12. **Every boundary above has a test.**
+
+## Technology
+
+| Area | Choice | Why |
 |---|---|---|
-| `CryBits.Definitions` | 42 files / 614 lines | 02 |
-| `CryBits.Protocol` | 23 / 492 | 03 |
-| `CryBits.Transport` | 6 / 239 | 03 |
-| `CryBits.Simulation` | 90 / 3,118 | 04, 05 |
-| `CryBits.Persistence` | 10 / 321 | 07 |
-| `CryBits.Host` | 31 / 1,973 | 06 |
-| `CryBits.Server` | 8 / 759 | 06 |
-| `CryBits.Client.Framework` | 19 / 1,174 | 11 (plus 08, 09, 10 for usage) |
-| `CryBits.Client` | 113 / 6,098 | 08 (non-UI), 09 (UI) |
-| `CryBits.Client.Launcher` | 3 / 262 | 11 |
-| `CryBits.Editors` | 65 / 6,167 | 10 |
+| Language | C# 15 on .NET 11 | Unions and closed hierarchies are released features |
+| Simulation | Own sparse-set ECS | Already built and tested; needs dirty tracking and replay |
+| Game drawing and sound | MonoGame | Proven, with shaders, sound and gamepads |
+| Editor map drawing | SkiaSharp | Already part of Avalonia; runs the same draw list |
+| UI | Avalonia | One UI stack for HUD and editor |
+| Transport | LiteNetLib over UDP | Unreliable delivery, no native install |
+| Login | TLS | Standard and well reviewed |
+| Database | EF Core, SQLite or PostgreSQL | Zero setup locally, solid when hosted |
+| Telemetry | OpenTelemetry | Works with any dashboard |
+| Tests | xUnit v3 | Already in place |
 
-Total: 410 C# files, ~21k lines, plus 20 `.axaml` files and 11 `.csproj` files.
-
-## How to use this for a restructure
-
-1. Read `00` for the model, then `12` for the behaviours that must keep working.
-2. Read `13` §2 (invariants) and §7 (emergent behaviour) before proposing any change.
-3. Use `13` §5 (change-impact matrix) to scope work per goal, and §6 to identify decisions that must be made first.
-4. Use each subsystem document's §11 "Cross-Cutting Observations" as the list of things a restructure must resolve, and §12 "Open Questions" as the list of gaps the source does not answer.
-5. Use each document's §4 "Directory & File Map" as the authoritative file inventory for that area.
-
-## Conventions used
-
-- Citations are `path:line` relative to the repository root, e.g. `src/CryBits.Host/Core/WorldHost.cs:45`.
-- "Fact" language means verified against source; unverifiable items are listed under Open Questions.
-- Diagrams are ASCII and represent current wiring, not intended design.
-- The word "layer" refers to project boundaries only; the engine has no formal layering enforcement.
+Rejected: switching to Arch, Friflo or another ECS library. Published benchmarks
+favour some of them, but the engine relies on its own change tracking, stable order
+and replay. Reconsider only if a benchmark shows the ECS is the bottleneck.
