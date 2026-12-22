@@ -215,6 +215,13 @@ public sealed class SceneBuilder
                 request.AnimationTick,
                 position,
                 worldUnitsPerPixel);
+            if (source is null && descriptor.Kind == AssetKind.SpriteSheet)
+            {
+                // A sheet whose frame cannot be resolved must not fall back to drawing the whole sheet
+                // as one oversized sprite.
+                continue;
+            }
+
             var rect = new RectF(
                 position.X - _maps.ToWorldUnits(descriptor.PivotX),
                 position.Y - _maps.ToWorldUnits(descriptor.PivotY),
