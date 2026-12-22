@@ -44,7 +44,6 @@ public sealed partial class ClientScreens
         Func<ContentSnapshot> content)
     {
         ArgumentNullException.ThrowIfNull(runtime);
-        _runtime = runtime;
         _session = session;
         _world = world;
         _player = player;
@@ -107,7 +106,6 @@ public sealed partial class ClientScreens
             }
         }
 
-        NoticeDeaths();
         while (_events.TryRead(out ClientEvent raised))
         {
             Record(raised);
@@ -229,13 +227,23 @@ public sealed partial class ClientScreens
             case ClientEventKind.Experience when raised.Subject == self:
                 Log($"You gain {raised.Amount} experience.");
                 break;
-            // The replica and the server can both report one death.
-            case ClientEventKind.EntityDied when raised.Subject == self && Environment.TickCount64 >= _noticeUntil:
+            case ClientEventKind.EntityDied when raised.Subject == self:
                 Log("You were defeated.");
                 Announce("You were defeated!\nYou wake up back at the start.", 5);
                 break;
         }
     }
+
+    /// <summary>What to tell the player about a refused request, or <see langword="null"/> to stay quiet.</summary>
+    /// <param name="reason">Why the server refused.</param>
+    public static string? Refusal(CommandRejectionReason reason) => reason switch
+    {
+        CommandRejectionReason.OutOfRangeTarget => "Too far away.",
+        CommandRejectionReason.NotVisible => "You cannot see that.",
+        CommandRejectionReason.NotEnoughCurrency => "Not enough gold.",
+        CommandRejectionReason.InventoryFull => "Your bag is full.",
+        _ => null,
+    };
 
     /// <summary>Shows a large message in the middle of the screen for a while.</summary>
     /// <param name="text">The message.</param>

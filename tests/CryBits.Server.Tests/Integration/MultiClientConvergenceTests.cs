@@ -128,6 +128,49 @@ public sealed class MultiClientConvergenceTests
         Assert.True(converged.Header.BaselineSequence >= delta.Header.SnapshotSequence);
     }
 
+    /// <summary>The player who dies and the player who watched both hear about it, once.</summary>
+    [Fact]
+    public async Task A_death_is_told_to_the_dead_player_and_the_observer()
+    {
+        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        using var harness = new RuntimeHarness(layout: layout);
+        harness.Tick();
+        EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
+        EntityHandle second = harness.SpawnPlayer(11, 10, SecondKey);
+        _ = harness.LiveZone.World.Add(
+            first,
+            new Combat(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
+        using (var vitals = harness.LiveZone.World.Write<Vitals>(second))
+        {
+            vitals.Value = vitals.Value with { Hp = 1 };
+        }
+
+        JoinedSession attacker = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        JoinedSession victim = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+        harness.Tick();
+
+        Assert.True(
+            harness.QueueCommand(
+                attacker,
+                RuntimeHarness.FrameCommand(
+                    MessageIds.Attack,
+                    new Attack(OwnAlias(harness, attacker, first).Value, 1, AliasOf(harness, attacker, second).Value),
+                    1),
+                1));
+        for (var tick = 0; tick < 4; tick++)
+        {
+            harness.Tick();
+        }
+
+        ushort died = GameplayEventIds.MessageId(GameplayEventKind.EntityDied);
+        foreach (JoinedSession session in new[] { attacker, victim })
+        {
+            Assert.Single(
+                session.ControlFrames,
+                frame => FrameCodec.Read(new ReadOnlySequence<byte>(frame)).Header.MessageId == died);
+        }
+    }
+
     /// <summary>
     /// A client whose acknowledgements take several ticks leaves keyframes behind as soon as the first one
     /// arrives over the wire.

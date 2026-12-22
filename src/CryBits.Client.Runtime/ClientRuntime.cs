@@ -191,14 +191,12 @@ public sealed class ClientRuntime : IReplicaChangeSink
     {
         _ = previousPosition;
 
+        // The server's death event is the one report of a death; it also names the killer.
+        _ = died;
+
         if (positionChanged)
         {
             Events.Publish(ClientEvent.EntityMoved(_tick, entity.Key));
-        }
-
-        if (died)
-        {
-            Events.Publish(ClientEvent.EntityDied(_tick, entity.Key, EntityKey.Empty));
         }
     }
 
