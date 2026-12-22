@@ -8,6 +8,7 @@
     xmlns:tiles="using:CryBits.Editors.Modules.Tilesets"
     xmlns:loc="using:CryBits.Editors.Modules.Localization"
     xmlns:vm="using:CryBits.Editors.ViewModels"
+    xmlns:rules="using:CryBits.Editors.Modules.Rules"
     RequestedThemeVariant="Dark">
     <Application.DataTemplates>
         <DataTemplate DataType="{x:Type maps:MapEditorViewModel}" x:DataType="maps:MapEditorViewModel">
@@ -21,6 +22,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type loc:LocalizationEditorViewModel}" x:DataType="loc:LocalizationEditorViewModel">
             <views:LocalizationModuleView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type rules:RulesEditorViewModel}" x:DataType="rules:RulesEditorViewModel">
+            <views:RulesModuleView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:ValidationModuleViewModel}" x:DataType="vm:ValidationModuleViewModel">
             <views:ValidationModuleView />

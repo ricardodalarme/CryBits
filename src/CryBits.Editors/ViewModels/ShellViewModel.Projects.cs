@@ -151,6 +151,7 @@ public sealed partial class ShellViewModel
             var folder = new ProjectFolderGateway(await Task.Run(() => load(path), ct).ConfigureAwait(true));
             var snapshot = await folder.OpenBaseAsync(default, ct).ConfigureAwait(true);
             _folder = folder;
+            _images.Open(folder.Path);
             Attach(new EditorWorkspaceSession(snapshot, folder, _options.AuditIdentity, _assetPayloads));
             WorkspaceTitle = folder.Path;
             RecentProjects = Services.RecentProjects.Add(_options.RecentProjectsFile, RecentProjects, folder.Path);

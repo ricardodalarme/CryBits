@@ -26,7 +26,7 @@ public sealed class ShellHeadlessTests
         window.Show();
         AvaloniaTestHost.Pump();
 
-        Assert.Equal(6, shell.Modules.Count);
+        Assert.Equal(7, shell.Modules.Count);
         foreach (var module in shell.Modules)
         {
             shell.SelectedModule = module;

@@ -8,7 +8,9 @@ using CryBits.Core.Ids;
 using CryBits.Editors.Modules.Definitions;
 using CryBits.Editors.Modules.Localization;
 using CryBits.Editors.Modules.Maps;
+using CryBits.Editors.Modules.Rules;
 using CryBits.Editors.Modules.Tilesets;
+using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
@@ -40,6 +42,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private readonly IEditorDialogs _dialogs;
     private readonly EditorShellOptions _options;
     private readonly IAssetPayloadStore _assetPayloads;
+    private readonly EditorAssetImageSource _images = new();
     private readonly EditorValidationCoordinator _validation = new();
     private readonly ObservableCollection<DiagnosticItemViewModel> _diagnostics = [];
     private readonly ObservableCollection<DiffItemViewModel> _diffChanges = [];
@@ -47,6 +50,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private readonly MapEditorViewModel _mapModule;
     private readonly DefinitionEditorViewModel _definitionModule;
     private readonly TilesetEditorViewModel _tilesetModule;
+    private readonly RulesEditorViewModel _rulesModule = new();
     private readonly LocalizationEditorViewModel _localizationModule;
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private IEditorWorkspaceSession? _session;
@@ -100,7 +104,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _options = options;
         var payloads = assetPayloads;
         _assetPayloads = assetPayloads;
-        _mapModule = new MapEditorViewModel();
+        _mapModule = new MapEditorViewModel(_images);
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule = new DefinitionEditorViewModel();
         _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
@@ -121,6 +125,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             _definitionModule,
             _tilesetModule,
             _localizationModule,
+            _rulesModule,
             new ValidationModuleViewModel(this),
             new PublishModuleViewModel(this),
         ];
@@ -385,6 +390,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         {
             var session = await _sessionFactory.OpenAsync(baseRevision, ct).ConfigureAwait(true);
             _folder = null;
+            _images.Open(null);
             Attach(session);
 
             RevisionInput = baseRevision.IsEmpty
@@ -432,6 +438,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _definitionModule.AttachSession(session);
         _tilesetModule.AttachSession(session);
         _localizationModule.AttachSession(session);
+        _rulesModule.AttachSession(session);
         RefreshFromSession();
         OnPropertyChanged(nameof(IsWorkspaceOpen));
         OnPropertyChanged(nameof(ProjectPath));

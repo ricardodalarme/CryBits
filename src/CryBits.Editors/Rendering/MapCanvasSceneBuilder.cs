@@ -79,7 +79,12 @@ public sealed class MapCanvasSceneBuilder
     /// <returns>The frame and the chunks it requested.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="map"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The camera has a non-positive zoom or viewport.</exception>
-    public MapCanvasFrame Build(MapContent map, ContentRevision revision, CameraView camera)
+    /// <param name="overlay">Markers and characters drawn over the tiles.</param>
+    public MapCanvasFrame Build(
+        MapContent map,
+        ContentRevision revision,
+        CameraView camera,
+        IEnumerable<DrawCommand>? overlay = null)
     {
         ArgumentNullException.ThrowIfNull(map);
         ValidateCamera(camera);
@@ -114,6 +119,11 @@ public sealed class MapCanvasSceneBuilder
         for (var index = 0; index < layers.Count; index++)
         {
             builder.AddRange(layers[index].Fringe);
+        }
+
+        foreach (var command in overlay ?? [])
+        {
+            builder.Add(command);
         }
 
         return new MapCanvasFrame(builder.Build(), camera, revision, requested.ToImmutable());

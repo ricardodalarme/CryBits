@@ -5,7 +5,15 @@ using CryBits.Content.Workspace;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Math;
+using CryBits.Editors.Composition;
 using CryBits.Editors.Folders;
+using CryBits.Editors.Modules.Maps;
+using CryBits.Editors.Modules.Rules;
+using CryBits.Editors.Services;
+using CryBits.Editors.ViewModels;
+using CryBits.Editors.Views;
+using Avalonia.Headless;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace CryBits.Editors.Tests;
@@ -64,6 +72,66 @@ public sealed class StarterGameEditingTests : IDisposable
         var chunk = reopened.Maps.Items.Single(map => map.Definition.Id == village.Definition.Id).GetChunk(new ChunkCoord(0, 0));
         Assert.Equal(64, chunk.Ground[5 * 32 + 5].SourceX);
         Assert.True(chunk.Collision.IsBlocked(5, 5));
+    }
+
+    [Fact]
+    public Task The_editor_shows_the_maps_and_saves_a_painted_tile_and_a_rule() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var dialogs = new FakeEditorDialogs();
+        var services = new ServiceCollection();
+        services.AddEditors(new EditorShellOptions
+        {
+            ServiceAddress = "http://localhost:1",
+            AuditIdentity = "test-editor",
+            ValidationDebounce = TimeSpan.Zero,
+            RecentProjectsFile = Path.Combine(_game, ".recent"),
+        });
+        services.AddSingleton<IEditorDialogs>(dialogs);
+        using var provider = services.BuildServiceProvider();
+        var shell = provider.GetRequiredService<ShellViewModel>();
+        var window = provider.GetRequiredService<ShellWindow>();
+        window.Show();
+
+        await shell.OpenProjectAsync(_game, ct);
+        AvaloniaTestHost.Pump();
+
+        Assert.Empty(dialogs.Errors);
+        Assert.Empty(shell.Diagnostics);
+        var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
+        Assert.Equal(["Clearing village", "Old wilds"], maps.MapChoices.Order(StringComparer.Ordinal));
+        Assert.Contains("0: Nature", maps.Palette.Select(static entry => entry.DisplayText));
+        Assert.NotNull(maps.SelectedPaletteImage);
+        Screenshot(window, "maps");
+
+        maps.SelectedPaletteIndex = 1;
+        maps.PaintSourceX = 32;
+        Assert.True(maps.Paint(new TilePosition(3, 3), continueStroke: false));
+        var rules = (RulesEditorViewModel)shell.Modules.Single(static module => module.Id == "rules");
+        var damage = rules.Fields.Single(static field => field.Label == "Base damage");
+        shell.SelectedModule = rules;
+        AvaloniaTestHost.Pump();
+        damage.Value = 12;
+        AvaloniaTestHost.Pump();
+        Assert.Equal(12, damage.Value);
+        Screenshot(window, "rules");
+        await shell.SaveAsync(ct);
+
+        Assert.Equal("Saved.", shell.StatusMessage);
+        Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));
+        var saved = ProjectFolder.Open(_game).Snapshot;
+        Assert.Contains(saved.Maps.Items, map =>
+            map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 1, SourceX: 32 });
+        window.Close();
+    });
+
+    private static void Screenshot(ShellWindow window, string name)
+    {
+        var frame = window.CaptureRenderedFrame();
+        if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { } folder)
+        {
+            frame?.Save(Path.Combine(folder, $"editor-{name}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
     }
 
     private static ContentSnapshot Apply(ContentSnapshot snapshot, params WorkspaceEdit[] edits)

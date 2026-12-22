@@ -1,7 +1,10 @@
+using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Skia;
+using SkiaSharp;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 
 namespace CryBits.Editors.Rendering;
 
@@ -51,25 +54,64 @@ public interface IMapCanvasSource
     void ZoomAt(int screenX, int screenY, int direction);
 }
 
-/// <summary>
-/// The asset image source an editor canvas uses before asset payloads are imported.
-/// </summary>
-/// <remarks>
-/// Asset import and upload belong to W9-C, so the editor currently has no decoded pixels to upload.
-/// The source therefore reports every asset as absent and the renderer skips its sprites; the draw
-/// lists, culling, camera, and tooling are fully exercised without pretending an asset exists. A host
-/// that later owns decoded payloads supplies its own <see cref="IAssetImageSource"/>.
-/// </remarks>
+/// <summary>Reads the images of the open game folder for the map canvas and the tile picker.</summary>
 public sealed class EditorAssetImageSource : IAssetImageSource
 {
-    /// <summary>The shared source that reports every asset as unavailable.</summary>
+    private Dictionary<AssetId, string> _files = [];
+
+    /// <summary>A source with no images, for a workspace that is not a folder.</summary>
     public static EditorAssetImageSource Empty { get; } = new();
 
-    /// <inheritdoc />
-    public bool TryGet(CryBits.Core.Ids.AssetId id, [NotNullWhen(true)] out AssetImage? image)
+    /// <summary>The image file of an asset, or <see langword="null"/>.</summary>
+    public string? FileOf(AssetId id) => _files.GetValueOrDefault(id);
+
+    /// <summary>Reads <c>assets.json</c> of a game folder. <see langword="null"/> forgets the last one.</summary>
+    public void Open(string? folder)
     {
-        _ = id;
+        var files = new Dictionary<AssetId, string>();
+        var manifest = folder is null ? null : Path.Combine(folder, "assets.json");
+        if (manifest is not null && File.Exists(manifest))
+        {
+            using var document = JsonDocument.Parse(
+                File.ReadAllText(manifest),
+                new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip });
+            foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
+            {
+                var file = asset.GetProperty("path").GetString()!;
+                if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                {
+                    files[new AssetId(asset.GetProperty("id").GetGuid())] = Path.Combine(folder!, "assets", file);
+                }
+            }
+        }
+
+        _files = files;
+    }
+
+    /// <inheritdoc />
+    public bool TryGet(AssetId id, [NotNullWhen(true)] out AssetImage? image)
+    {
         image = null;
-        return false;
+        if (FileOf(id) is not { } file || !File.Exists(file))
+        {
+            return false;
+        }
+
+        using var decoded = SKBitmap.Decode(file);
+        if (decoded is null)
+        {
+            return false;
+        }
+
+        var info = new SKImageInfo(decoded.Width, decoded.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        using var source = SKImage.FromBitmap(decoded);
+        using var converted = new SKBitmap(info);
+        if (!source.ReadPixels(info, converted.GetPixels(), info.RowBytes, 0, 0))
+        {
+            return false;
+        }
+
+        image = new AssetImage(info.Width, info.Height, AssetImageFormat.Rgba8888, converted.GetPixelSpan());
+        return true;
     }
 }
