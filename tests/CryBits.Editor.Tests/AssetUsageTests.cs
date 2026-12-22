@@ -50,17 +50,15 @@ public sealed class AssetUsageTests
     }
 
     [Fact]
-    public void Removal_ReportsTheManifestGapForAnUnreferencedAsset()
+    public void Removal_AllowsAnUnreferencedAsset()
     {
         AssetUsageIndex index = AssetUsageIndex.Build(EditorTestData.DefinitionBase());
         var orphan = new AssetId(Guid.Parse("99999999-0000-0000-0000-000000000009"));
 
         AssetRemovalDecision decision = AssetRemovalPolicy.Evaluate(orphan, index);
 
-        Assert.False(decision.CanRemove);
+        Assert.True(decision.CanRemove);
         Assert.False(decision.IsReferenced);
-        Assert.Contains("W2-G", decision.Message, StringComparison.Ordinal);
-        Assert.Contains("read-only", decision.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

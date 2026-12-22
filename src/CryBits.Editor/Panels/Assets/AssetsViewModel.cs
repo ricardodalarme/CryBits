@@ -30,14 +30,24 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     private bool _canImport = true;
 
     /// <summary>Creates the module.</summary>
-    public AssetsViewModel(EditorAssetImageSource images, Func<string, AssetUse, Task> import)
+    public AssetsViewModel(
+        EditorAssetImageSource images,
+        Func<string, AssetUse, Task> import,
+        Func<AssetId, Task> remove)
         : base("assets", "Images and sounds", "Copy images and sounds into the game folder.")
     {
         ArgumentNullException.ThrowIfNull(images);
         ArgumentNullException.ThrowIfNull(import);
         _images = images;
         _import = import;
+        RemoveCommand = new AsyncRelayCommand(
+            () => remove(Selected!.Id),
+            () => Selected is not null,
+            exception => Status = exception.Message);
     }
+
+    /// <summary>Removes the selected file when nothing uses it.</summary>
+    public AsyncRelayCommand RemoveCommand { get; }
 
     /// <summary>The files listed in <c>assets.json</c>.</summary>
     public IReadOnlyList<AssetRow> Rows => _rows;
@@ -68,7 +78,12 @@ public sealed class AssetsViewModel : EditorModuleViewModel
             if (SetProperty(ref _selected, value))
             {
                 var file = value is null ? null : _images.FileOf(value.Id);
-                Preview = file is not null && File.Exists(file) ? new Bitmap(file) : null;
+                // A sound has no picture.
+                Preview = file is not null && File.Exists(file) &&
+                    System.IO.Path.GetExtension(file).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg"
+                        ? new Bitmap(file)
+                        : null;
+                RemoveCommand.RaiseCanExecuteChanged();
             }
         }
     }

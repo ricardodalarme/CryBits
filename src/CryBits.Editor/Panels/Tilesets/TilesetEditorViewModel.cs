@@ -43,21 +43,15 @@ public sealed record AtlasTileRow(int Index, int X, int Y, int Width, int Height
 }
 
 /// <summary>
-/// The Tilesets module: image import, atlas preview, tile-grid authoring, and asset usage.
+/// The Tilesets module: new tilesets, atlas preview, tile-grid authoring, and asset usage.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Import derives an <see cref="AssetId"/> from the payload bytes, captures the page dimensions and the
-/// authored pivot, and registers the bytes in the editor payload store so a later publish can stream
-/// them. It never uses a file path as identity and never assigns <see cref="AssetId.Empty"/>.
+/// Tiles have the game's tile size, because a map draws them at that size.
 /// </para>
 /// <para>
-/// The W2-G workspace edit vocabulary has no asset-manifest edit. An imported descriptor therefore stays
-/// a read-only preview: the payload can be uploaded before publish, but the manifest entry itself
-/// cannot be staged until the content workspace gains an asset edit. The module surfaces that gap
-/// explicitly instead of keeping a shadow manifest. Tileset definitions are different: they are regular
-/// definition documents, so a tile-grid change is staged as <c>UpdateDefinitionEdit</c> and participates
-/// in undo/redo and the publish replay.
+/// A tileset is a definition, so creating, cutting and removing one can be undone. Files are imported and
+/// removed in the assets module.
 /// </para>
 /// </remarks>
 public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
@@ -97,7 +91,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
         GenerateGridCommand = new RelayCommand(GenerateGrid, () => _pageSize.Width > 0 && _pageSize.Height > 0);
         ApplyGridCommand = new RelayCommand(ApplyGrid, () => _session is not null && SelectedTileset is not null && _pendingTiles.Length > 0);
-        RemoveAssetCommand = new RelayCommand(RemoveSelectedAsset, () => SelectedAsset is not null);
         NewTilesetCommand = new RelayCommand(() => CreateTileset(), () => _session is not null);
         DeleteTilesetCommand = new RelayCommand(DeleteTileset, () => _session is not null && SelectedTileset is not null);
     }
@@ -275,9 +268,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         EditStaged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The command that evaluates asset removal.</summary>
-    public RelayCommand RemoveAssetCommand { get; }
-
     /// <summary>Attaches a workspace session and reloads the draft.</summary>
     /// <param name="session">The session to edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
@@ -425,19 +415,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         {
             Status = exception.Message;
         }
-    }
-
-    /// <summary>Evaluates whether the selected asset may be removed.</summary>
-    public void RemoveSelectedAsset()
-    {
-        if (SelectedAsset is not { } asset)
-        {
-            Status = "Select an asset first.";
-            return;
-        }
-
-        var decision = AssetRemovalPolicy.Evaluate(asset.Id, _usageIndex);
-        Status = decision.Message;
     }
 
     /// <inheritdoc />
@@ -655,7 +632,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         DeleteTilesetCommand.RaiseCanExecuteChanged();
         GenerateGridCommand.RaiseCanExecuteChanged();
         ApplyGridCommand.RaiseCanExecuteChanged();
-        RemoveAssetCommand.RaiseCanExecuteChanged();
     }
 
     private void SetPageBitmap(Bitmap? bitmap)

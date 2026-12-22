@@ -101,7 +101,7 @@ public sealed class TilesetEditorTests
     }
 
     [Fact]
-    public void Usage_ShowsTheReferencingDocumentsAndBlocksRemoval()
+    public void Usage_ShowsTheReferencingDocuments()
     {
         using var session = CreateSession(out _);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
@@ -112,12 +112,6 @@ public sealed class TilesetEditorTests
         Assert.NotEmpty(module.Usages);
         Assert.Contains(AssetUsageKind.MapPalette, module.UsageKinds);
         Assert.Contains(AssetUsageKind.TilesetTexture, module.UsageKinds);
-
-        module.RemoveSelectedAsset();
-
-        Assert.Contains("blocked", module.Status, StringComparison.OrdinalIgnoreCase);
-        Assert.False(session.HasChanges);
-        Assert.Empty(session.Diff().Changes);
     }
 
     [Fact]

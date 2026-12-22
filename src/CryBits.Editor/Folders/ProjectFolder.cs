@@ -227,6 +227,48 @@ public sealed class ProjectFolder
             BlankTileAsset.Png());
     }
 
+    /// <summary>
+    /// Takes a file out of <c>assets.json</c> and deletes it. Like an import, this happens at once.
+    /// </summary>
+    /// <returns>The remaining assets of the game.</returns>
+    /// <exception cref="ProjectFolderException">The game still uses the file.</exception>
+    public AssetCatalog Remove(AssetId id)
+    {
+        const string Manifest = "assets.json";
+        if (!Matches(Manifest))
+        {
+            throw new ProjectFolderException("assets.json changed outside the editor. Open the project again.");
+        }
+
+        var root = Parse(Manifest);
+        var list = root["assets"] as JsonArray ?? [];
+        var entry = list.FirstOrDefault(node =>
+            Guid.TryParse((string?)node?["id"], out var candidate) && candidate == id.Value);
+        if (entry is null)
+        {
+            return Snapshot.Assets;
+        }
+
+        list.Remove(entry);
+        var original = File.ReadAllBytes(Full(Manifest));
+        var bytes = Serialize(root);
+        Write(Full(Manifest), bytes);
+        try
+        {
+            // Compiling again is what proves nothing on disk still points at the file.
+            var assets = Open(Path).Snapshot.Assets;
+            _seen[Manifest] = ContentHash.From(bytes);
+            Snapshot = Snapshot.WithAssets(assets);
+            File.Delete(Full($"assets/{(string)entry["path"]!}"));
+            return assets;
+        }
+        catch
+        {
+            Write(Full(Manifest), original);
+            throw;
+        }
+    }
+
     private AssetCatalog AddAsset(Guid id, string path, JsonObject entry, byte[] content)
     {
         const string Manifest = "assets.json";

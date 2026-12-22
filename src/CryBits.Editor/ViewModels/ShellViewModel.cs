@@ -78,7 +78,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _localizationModule = new LocalizationEditorViewModel();
         _localizationModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _localizationModule.EditStaged += OnModuleEditStaged;
-        AssetsModule = new AssetsViewModel(_images, ImportAssetAsync);
+        AssetsModule = new AssetsViewModel(_images, ImportAssetAsync, RemoveAssetAsync);
 
         Modules =
         [
