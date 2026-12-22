@@ -12,6 +12,7 @@
     <Window.KeyBindings>
         <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
         <KeyBinding Gesture="Meta+S" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="F5" Command="{Binding PlayCommand}" />
     </Window.KeyBindings>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
         <Border Grid.Row="0" Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}">
@@ -26,6 +27,8 @@
                         ItemsSource="{Binding RecentProjects}"
                         SelectedItem="{Binding SelectedRecentProject, Mode=TwoWay}" />
                     <Button Content="Save" Command="{Binding SaveCommand}" />
+                    <Button Content="Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play" />
+                    <Button Content="Stop" Command="{Binding StopPlayCommand}" AutomationProperties.Name="Stop" />
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="CryBits Editor" FontSize="20" FontWeight="SemiBold" />
@@ -74,7 +77,7 @@
                 BorderThickness="1,0,0,0"
                 BorderBrush="{DynamicResource PanelBorderBrush}"
                 Background="{DynamicResource PanelBackground1}">
-                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,160" RowSpacing="8">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Validation" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding ValidationSummary}" Opacity="0.8" />
@@ -109,7 +112,32 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock Grid.Row="3" Text="Diagnostics panel" FontSize="11" Opacity="0.45" />
+                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Play" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding PlayStatus}" Opacity="0.8" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button Content="Play" Command="{Binding PlayCommand}" AutomationProperties.Name="Play" />
+                            <Button Content="Stop" Command="{Binding StopPlayCommand}" AutomationProperties.Name="Stop" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock
+                        Grid.Row="4"
+                        Text="Server output and problems"
+                        FontSize="11"
+                        Opacity="0.55" />
+                    <TextBox
+                        x:Name="PlayOutput"
+                        Grid.Row="5"
+                        Text="{Binding PlayOutput, Mode=OneWay}"
+                        IsReadOnly="True"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        FontFamily="monospace"
+                        FontSize="11"
+                        AutomationProperties.Name="Play output"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto" />
                 </Grid>
             </Border>
         </Grid>

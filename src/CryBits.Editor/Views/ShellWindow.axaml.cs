@@ -25,8 +25,14 @@ public sealed partial class ShellWindow : Window
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_closeConfirmed || DataContext is not ShellViewModel { IsDirty: true } shell)
+        if (e.Cancel || DataContext is not ShellViewModel shell)
         {
+            return;
+        }
+
+        if (_closeConfirmed || !shell.IsDirty)
+        {
+            shell.StopPlayback();
             return;
         }
 
@@ -41,6 +47,7 @@ public sealed partial class ShellWindow : Window
         _asking = false;
         if (close)
         {
+            shell.StopPlayback();
             _closeConfirmed = true;
             Close();
         }

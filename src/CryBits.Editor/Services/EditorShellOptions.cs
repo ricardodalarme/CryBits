@@ -1,3 +1,5 @@
+using CryBits.Editor.Services.Play;
+
 namespace CryBits.Editor.Services;
 
 /// <summary>Editor settings supplied by the composition root.</summary>
@@ -8,6 +10,9 @@ public sealed class EditorShellOptions
 
     /// <summary>Where the recent project list is kept, or <see langword="null"/> to keep none.</summary>
     public string? RecentProjectsFile { get; init; }
+
+    /// <summary>How the Play button finds and starts the game's server and client.</summary>
+    public EditorPlayOptions? Play { get; init; }
 
     /// <summary>The desktop default.</summary>
     public static EditorShellOptions Default { get; } = new()
