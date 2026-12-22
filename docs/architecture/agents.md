@@ -1,0 +1,65 @@
+# AI agents
+
+An AI agent can make a game, use the editor and play the result. "Make a cave with three
+goblins and test it" should work. Engine contributors use the same tools for testing.
+
+> Target design. Only a prototype of the editor tools exists. See
+> [ADR-084](../decisions/0084-ai-agents-use-crybits-through-one-mcp-server.md).
+
+```mermaid
+flowchart LR
+    agent["AI agent"] <-->|MCP| mcp["crybits mcp"]
+    mcp --> make["Make<br/>content and checks"]
+    mcp --> edit["Edit<br/>editor without a window"]
+    mcp --> play["Play<br/>dev server and players"]
+    make --> folder[("Game folder")]
+    edit --> folder
+    folder --> play
+    play -->|"state, pictures, replay"| mcp
+```
+
+## Which tools to use
+
+| Goal | Tools |
+|---|---|
+| Create or change content | Make |
+| Find out whether the editor is usable | Edit |
+| Find out whether the game works | Play |
+
+Changing content through **Make** is fast and exact. **Edit** is slower and is for testing the
+editor itself, the way a person would use it.
+
+## Playing
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant S as Dev server
+    participant P as Player 1
+    A->>S: start with seed 7, paused
+    A->>P: walk to the goblin and attack
+    A->>S: step 60 ticks
+    S-->>A: goblin 12 of 30 health, player at the door
+    A->>S: save recording
+    Note over A,S: The recording becomes an automated test
+```
+
+- Agents read state as text. Pictures are for checking how it looks.
+- Agents can wait for something to happen instead of guessing a time.
+- Several players can act at once, which people find hard to test alone.
+- A recording holds the content version, seed and commands. Replaying it gives the same
+  result.
+
+## Making screens testable
+
+- Every control an agent or test uses has a stable name and a readable label. Screen readers
+  benefit too.
+- Maps are drawn, not made of controls, so map tools use tile positions.
+- Interface widgets in the game report their name, text and state.
+- Actions return what changed, so an agent does not need a new picture each time.
+
+## Safety
+
+- Everything stays on the maker's computer and inside the project folder.
+- Changes go through undo, and Git shows them.
+- An exported game does not contain these tools.

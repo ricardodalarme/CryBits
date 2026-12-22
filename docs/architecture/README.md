@@ -14,6 +14,7 @@ This page describes the **target**. What works today is in [the roadmap](../road
 | [Networking](networking.md) | Login, transport, snapshots, prediction |
 | [Client](client.md) | Drawing, game interface, input |
 | [Content and editor](content-and-editor.md) | Project folder, compiler, editor, live reload |
+| [AI agents](agents.md) | How agents make, test and play a game |
 
 ## Who it serves
 

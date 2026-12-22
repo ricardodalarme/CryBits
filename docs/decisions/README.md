@@ -34,6 +34,7 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 | 081 | [Visual effects are content](0081-visual-effects-are-content.md) | accepted |
 | 082 | [Accounts and characters are created on the server](0082-accounts-and-characters-are-created-on-the-server.md) | accepted |
 | 083 | [Live games can be updated](0083-live-games-can-be-updated.md) | accepted |
+| 084 | [AI agents use CryBits through one MCP server](0084-ai-agents-use-crybits-through-one-mcp-server.md) | accepted |
 
 ## Earlier decisions
 
