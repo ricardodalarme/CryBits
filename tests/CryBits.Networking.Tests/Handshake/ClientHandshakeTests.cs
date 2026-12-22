@@ -169,7 +169,7 @@ public sealed class ClientHandshakeTests
     public void AcceptAuthResult_WrongCharacterSlots_RejectsInternal()
     {
         ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.AwaitingAuthResult);
-        var wrong = new AuthResult(HandshakeTestData.AccountId, new CharacterSummary[7], 0);
+        var wrong = new AuthResult(HandshakeTestData.AccountId, [.. new CharacterSummary[7]], 0);
 
         HandshakeStep step = client.AcceptAuthResult(wrong, 0, 100);
 
@@ -363,7 +363,7 @@ public sealed class ClientHandshakeTests
     {
         Assert.Throws<ArgumentException>(() => new ClientHandshake(new ClientHandshakeOptions(
             HandshakeTestData.Version,
-            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ContractHash,
             string.Empty,
             HandshakeTestData.ContentRevision,
             0)));
@@ -385,7 +385,7 @@ public sealed class ClientHandshakeTests
     {
         Assert.Throws<ArgumentException>(() => new ClientHandshake(new ClientHandshakeOptions(
             new ProtocolVersion(0, 9),
-            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ContractHash,
             HandshakeTestData.ClientVersion,
             HandshakeTestData.ContentRevision,
             0)));

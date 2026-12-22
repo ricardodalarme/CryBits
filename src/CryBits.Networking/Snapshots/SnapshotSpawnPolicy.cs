@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>

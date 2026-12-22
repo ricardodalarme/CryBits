@@ -12,7 +12,6 @@ using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using ContractDirection = CryBits.Core.Math.Direction;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using ContractMovementMode = CryBits.Contracts.Components.MovementMode;
-using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
 
 namespace CryBits.Client.Tests.Gameplay;
 
@@ -386,7 +385,7 @@ public sealed class ClientCommandEncoderTests
         Assert.True(encoder.TryEncode(new MoveCommand(Actor, 1, (byte)1, ContractMovementMode.Run), writer, out _));
 
         Assert.Equal(
-            "0a0000000b000001010000009f0f5f9607000000010000000101",
+            "0d0000000b00000101000000831f0f3f07000000010000000101000000",
             Convert.ToHexString(writer.WrittenSpan.ToArray()).ToLowerInvariant());
     }
 

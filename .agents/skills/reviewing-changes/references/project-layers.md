@@ -13,12 +13,13 @@ and the tests together. All names start with `CryBits.`.
 | `Contracts` | components, commands, events, module API, movement kernel | `Core`, `Content` |
 | `Simulation` | ECS, scheduler, zones, server side of modules | `Core`, `Content`, `Contracts` |
 | `Testing` | scenarios, replay, invariants | `Core`, `Content`, `Contracts`, `Simulation` |
-| `Net`, `Protocol`, `Protocol.Schema`, `CodeGen` | transport, messages, generators | `Core`; each other |
+| `Networking` | transport, messages, handshake, snapshots | `Core`, `Content`, `Contracts`, `CodeGen` |
+| `CodeGen` | source generator for contract types | — |
 | `Persistence` | records, repositories, EF Core (`EntityFrameworkCore/`) | `Core`, `Content` |
-| `Server` | sessions, ticking, replication, composition | `Core`, `Content`, `Contracts`, `Protocol`, `Net`, `Simulation`, `Persistence` |
+| `Server` | sessions, ticking, replication, composition | `Core`, `Content`, `Contracts`, `Networking`, `Simulation`, `Persistence` |
 | `Server.App` | the server program | `Core`, `Server` |
 | `Rendering` | draw lists, camera, views; no backend | `Core`, `Content` |
-| `Client` | replica, prediction, MonoGame, input, Gum, client side of modules | `Core`, `Content`, `Contracts`, `Protocol`, `Net`, `Rendering` |
+| `Client` | replica, prediction, MonoGame, input, Gum, client side of modules | `Core`, `Content`, `Contracts`, `Networking`, `Rendering` |
 | `Client.App` | the client program | `Client` |
 | `Editor` | Avalonia editor and its Skia backend | `Core`, `Content`, `Content.Pipeline`, `Rendering` |
 | `Cli` | `crybits build`, `validate`, `mcp` | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering`, `Client` |
@@ -27,7 +28,7 @@ and the tests together. All names start with `CryBits.`.
 
 | Stack | Only in |
 |---|---|
-| LiteNetLib | `Net` |
+| LiteNetLib | `Networking` |
 | MonoGame, Gum | `Client` |
 | Avalonia | `Editor` |
 | SkiaSharp | `Editor`, `Content.Pipeline` |

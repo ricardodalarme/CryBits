@@ -136,7 +136,7 @@ public sealed class HandshakeRoundTripTests
 
         ClientHello received = RoundTrip(decoded.Payload.ToArray());
         Assert.Equal(hello.Version, received.Version);
-        Assert.Equal(hello.SchemaHash, received.SchemaHash);
+        Assert.Equal(hello.ContractHash, received.ContractHash);
     }
 
     private static ClientHello RoundTrip(ClientHello value)

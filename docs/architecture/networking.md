@@ -11,6 +11,9 @@ text: use localhost or a trusted LAN only.
 - A wrong password counts against the name (10 a minute) and the address (30 a minute).
   Sign-up is limited to 10 a minute per address and 30 for the server.
 
+- Messages are numbered in `MessageIds`; the handshake compares a hash of every message and
+  engine component, and development builds name the first difference.
+
 The rest of this page is the design being built.
 
 ## Connecting

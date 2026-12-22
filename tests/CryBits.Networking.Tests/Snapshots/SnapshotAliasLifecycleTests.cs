@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;

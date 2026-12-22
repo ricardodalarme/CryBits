@@ -1,3 +1,5 @@
+using CryBits.Contracts.Components;
+using CryBits.Content.Definitions;
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
@@ -6,9 +8,6 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Contracts.Commands;
 using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
-using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
-using WireEquipmentSlot = CryBits.Networking.Messages.WireEquipmentSlot;
-using WireMovementMode = CryBits.Networking.Messages.WireMovementMode;
 
 namespace CryBits.Client.Commands;
 
@@ -218,7 +217,7 @@ public sealed class ClientCommandEncoder
             _wireActor.Value,
             command.Sequence,
             command.Heading,
-            (WireMovementMode)(byte)command.Mode);
+            (MovementMode)(byte)command.Mode);
         return Frame(GameplayCommandKind.Move, message, command.Sequence, destination, out error);
     }
 
@@ -276,7 +275,7 @@ public sealed class ClientCommandEncoder
 
         return Frame(
             GameplayCommandKind.Unequip,
-            new Unequip(_wireActor.Value, command.Sequence, (WireEquipmentSlot)(byte)command.Slot),
+            new Unequip(_wireActor.Value, command.Sequence, (EquipmentSlot)(byte)command.Slot),
             command.Sequence,
             destination,
             out error);
@@ -374,7 +373,7 @@ public sealed class ClientCommandEncoder
             new Chat(
                 _wireActor.Value,
                 command.Sequence,
-                (WireChatChannel)(byte)command.Channel,
+                (ChatChannel)(byte)command.Channel,
                 command.Message.ToString(),
                 command.TargetName.ToString()),
             command.Sequence,
@@ -404,7 +403,7 @@ public sealed class ClientCommandEncoder
             return false;
         }
 
-        var message = new AllocateStat(_wireActor.Value, command.Sequence, (WireAttribute)(byte)command.Attribute);
+        var message = new AllocateStat(_wireActor.Value, command.Sequence, (AttributeKind)(byte)command.Attribute);
         return Frame(GameplayCommandKind.AllocateStat, message, command.Sequence, destination, out error);
     }
 

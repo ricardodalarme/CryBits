@@ -121,7 +121,7 @@ public sealed class ProtocolCompatibilityTests
         var error = ProtocolCompatibility.ToRejection(CompatibilityResult.SchemaMismatch);
 
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, error.Code);
-        Assert.Contains("build mismatch", error.Detail, StringComparison.Ordinal);
+        Assert.Contains("Update required", error.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

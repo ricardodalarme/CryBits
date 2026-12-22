@@ -216,8 +216,8 @@ services is checked when the first zone is built.
 - **Built-in features.** `RpgShared` registers the engine's components only. No built-in system,
   command or event is a module yet, so there are no `rpg.` names to order against.
 - **Commands and events over the network** (E03-04). Module ones have numbers and serializers,
-  and nothing carries them. The handshake does not compare `ContractHash` yet. The engine's own
-  messages still come from `protocol/*.cbs`.
+  and nothing carries them. The handshake compares the engine's messages and components, not a
+  game's `ContractHash`.
 - **Saving and replication** of module components (E03-06).
 - **Definitions in the bundle** (E03-05). The compiler and `--game` output skip the module
   folders, and the editor has no forms for them.

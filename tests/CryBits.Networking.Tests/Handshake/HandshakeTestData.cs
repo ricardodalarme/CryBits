@@ -8,7 +8,7 @@ namespace CryBits.Networking.Tests.Handshake;
 internal static class HandshakeTestData
 {
     internal static readonly ProtocolVersion Version = new(1, 0);
-    internal static readonly ContentHash SchemaHash = ContentHash.FromUtf8("w5-c handshake schema");
+    internal static readonly ContentHash ContractHash = ContentHash.FromUtf8("w5-c handshake schema");
     internal static readonly ContentHash ManifestHash = ContentHash.FromUtf8("w5-c handshake manifest");
     internal static readonly Guid SessionToken = new("11111111-2222-3333-4444-555555555555");
     internal static readonly Guid ContentRevision = new("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
@@ -39,7 +39,7 @@ internal static class HandshakeTestData
     {
         return new ClientHandshake(new ClientHandshakeOptions(
             Version,
-            SchemaHash,
+            ContractHash,
             ClientVersion,
             contentRevision ?? ContentRevision,
             capabilities,
@@ -47,14 +47,14 @@ internal static class HandshakeTestData
             deadline));
     }
 
-    internal static ServerHandshake NewServer(
+    internal static ServerHandshakeOptions ServerOptions(
         ulong requiredCapabilities = 0,
         long deadline = long.MaxValue,
         ulong capabilities = 0)
     {
-        return new ServerHandshake(new ServerHandshakeOptions(
+        return new ServerHandshakeOptions(
             Version,
-            SchemaHash,
+            ContractHash,
             SessionToken,
             30,
             10,
@@ -64,7 +64,15 @@ internal static class HandshakeTestData
             9000,
             capabilities,
             requiredCapabilities,
-            deadline));
+            deadline);
+    }
+
+    internal static ServerHandshake NewServer(
+        ulong requiredCapabilities = 0,
+        long deadline = long.MaxValue,
+        ulong capabilities = 0)
+    {
+        return new ServerHandshake(ServerOptions(requiredCapabilities, deadline, capabilities));
     }
 
     internal static ClientHello Hello(
@@ -75,7 +83,7 @@ internal static class HandshakeTestData
     {
         return new ClientHello(
             version ?? Version,
-            schemaHash ?? SchemaHash,
+            schemaHash ?? ContractHash,
             ClientVersion,
             contentRevision ?? ContentRevision,
             capabilities);
@@ -93,12 +101,12 @@ internal static class HandshakeTestData
 
     internal static AuthResult AuthSuccess(Guid? characterId = null)
     {
-        return new AuthResult(AccountId, Characters(characterId ?? CharacterId), 0);
+        return new AuthResult(AccountId, [.. Characters(characterId ?? CharacterId)], 0);
     }
 
     internal static AuthResult AuthFailure(ushort errorCode)
     {
-        return new AuthResult(Guid.Empty, Characters(), errorCode);
+        return new AuthResult(Guid.Empty, [.. Characters()], errorCode);
     }
 
     internal static SelectCharacter Selection(Guid? characterId = null)

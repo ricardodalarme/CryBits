@@ -370,7 +370,7 @@ public sealed class KeyframeProtocolTests
     public void KeyframeMessageIds_AreReservedWithDocumentedUndeclaredGap()
     {
         // Ids 9 and 10 are reserved by this package. W7-F owns the schema
-        // declaration in protocol/*.cbs; until it lands MessageChannels.TryGet
+        // declaration in MessageRegistry; until it lands MessageChannels.TryGet
         // rejects the ids and the channel resolver falls back. Both states are
         // legal for W5-D, so this test asserts the reservation and the resolver
         // contract instead of hard-failing when W7-F declares the messages.

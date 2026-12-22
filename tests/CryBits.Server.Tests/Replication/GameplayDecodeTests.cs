@@ -26,7 +26,7 @@ public sealed class GameplayDecodeTests
 
         byte[] payload = Encode(
             MessageIds.Move,
-            new Move(harness.AliasOf(harness.LocalPlayer).Value, 7, (byte)1, WireMovementMode.Run));
+            new Move(harness.AliasOf(harness.LocalPlayer).Value, 7, (byte)1, MovementMode.Run));
 
         var buffer = new CommandBuffer();
         CommandDecodeStatus status = Decoder(harness).Decode(
@@ -64,13 +64,13 @@ public sealed class GameplayDecodeTests
         Assert.Single(buffer.Get<UseItemCommand>().ToArray());
 
         Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(
-            Frame(harness, harness.LocalPlayer, 3, MessageIds.Unequip, Encode(MessageIds.Unequip, new Unequip(actor, 3, WireEquipmentSlot.Helmet))),
+            Frame(harness, harness.LocalPlayer, 3, MessageIds.Unequip, Encode(MessageIds.Unequip, new Unequip(actor, 3, EquipmentSlot.Helmet))),
             buffer));
         Assert.Single(buffer.Get<UnequipCommand>().ToArray());
         Assert.Equal(EquipmentSlot.Helmet, buffer.Get<UnequipCommand>()[0].Slot);
 
         Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(
-            Frame(harness, harness.LocalPlayer, 4, MessageIds.Chat, Encode(MessageIds.Chat, new Chat(actor, 4, WireChatChannel.Party, "hello", string.Empty))),
+            Frame(harness, harness.LocalPlayer, 4, MessageIds.Chat, Encode(MessageIds.Chat, new Chat(actor, 4, ChatChannel.Party, "hello", string.Empty))),
             buffer));
         Assert.Single(buffer.Get<ChatCommand>().ToArray());
         Assert.Equal("hello", buffer.Get<ChatCommand>()[0].Message.ToString());
@@ -129,17 +129,17 @@ public sealed class GameplayDecodeTests
 
         var cases = new (ushort Id, object Payload, Func<CommandBuffer, int> Count)[]
         {
-            (MessageIds.Move, new Move(actor, 1, (byte)49, WireMovementMode.Walk), b => b.Get<MoveCommand>().Length),
+            (MessageIds.Move, new Move(actor, 1, (byte)49, MovementMode.Walk), b => b.Get<MoveCommand>().Length),
             (MessageIds.Attack, new Attack(actor, 2, target), b => b.Get<AttackCommand>().Length),
             (MessageIds.UseItem, new UseItem(actor, 3, 0), b => b.Get<UseItemCommand>().Length),
             (MessageIds.UseHotbar, new UseHotbar(actor, 4, 0), b => b.Get<UseHotbarCommand>().Length),
             (MessageIds.Equip, new Equip(actor, 5, 0), b => b.Get<EquipCommand>().Length),
-            (MessageIds.Unequip, new Unequip(actor, 6, WireEquipmentSlot.Armor), b => b.Get<UnequipCommand>().Length),
+            (MessageIds.Unequip, new Unequip(actor, 6, EquipmentSlot.Armor), b => b.Get<UnequipCommand>().Length),
             (MessageIds.DropItem, new DropItem(actor, 7, 0, 1), b => b.Get<DropItemCommand>().Length),
             (MessageIds.PickupItem, new PickupItem(actor, 8, target), b => b.Get<PickupItemCommand>().Length),
             (MessageIds.ShopBuy, new ShopBuy(actor, 9, ShopId, ReplicationTestKit.ItemId.Value, 1), b => b.Get<ShopBuyCommand>().Length),
             (MessageIds.ShopSell, new ShopSell(actor, 10, ShopId, ReplicationTestKit.ItemId.Value, 1), b => b.Get<ShopSellCommand>().Length),
-            (MessageIds.Chat, new Chat(actor, 11, WireChatChannel.Local, "hi", string.Empty), b => b.Get<ChatCommand>().Length),
+            (MessageIds.Chat, new Chat(actor, 11, ChatChannel.Local, "hi", string.Empty), b => b.Get<ChatCommand>().Length),
             (MessageIds.Warp, new Warp(actor, 12, ReplicationTestKit.Map.Value, 1, 2), b => b.Get<WarpCommand>().Length),
             (MessageIds.PartyInvite, new PartyInvite(actor, 13, target), b => b.Get<PartyInviteCommand>().Length),
             (MessageIds.PartyAccept, new PartyAccept(actor, 14, target), b => b.Get<PartyAcceptCommand>().Length),
@@ -148,7 +148,7 @@ public sealed class GameplayDecodeTests
             (MessageIds.TradeOffer, new TradeOffer(actor, 17, target, 0, 1), b => b.Get<TradeOfferCommand>().Length),
             (MessageIds.TradeConfirm, new TradeConfirm(actor, 18, target), b => b.Get<TradeConfirmCommand>().Length),
             (MessageIds.TradeCancel, new TradeCancel(actor, 19, target), b => b.Get<TradeCancelCommand>().Length),
-            (MessageIds.AllocateStat, new AllocateStat(actor, 20, WireAttribute.Will), b => b.Get<AllocateStatCommand>().Length),
+            (MessageIds.AllocateStat, new AllocateStat(actor, 20, AttributeKind.Will), b => b.Get<AllocateStatCommand>().Length),
             (MessageIds.Interact, new Interact(actor, 21, target), b => b.Get<InteractCommand>().Length),
             (MessageIds.MoveItem, new MoveItem(actor, 22, 0, 1, 1), b => b.Get<MoveItemCommand>().Length),
             (MessageIds.BindHotbar, new BindHotbar(actor, 23, 0, 1), b => b.Get<BindHotbarCommand>().Length),

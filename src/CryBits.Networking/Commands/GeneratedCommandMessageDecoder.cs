@@ -1,3 +1,4 @@
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
@@ -409,7 +410,7 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
-        if (chat.Channel == WireChatChannel.System)
+        if (chat.Channel == ChatChannel.System)
         {
             return Fail(
                 GameplayCommandDecodeErrorCode.Unauthorized,

@@ -115,9 +115,7 @@ samples/   a small demo game and a sample module
 it builds and validates content, and `crybits mcp` plays the game for an AI agent, which is why
 it also uses `Client`.
 
-The code follows this layout ([ADR-068](../decisions/0068-from-37-projects-to-about-17.md)) except
-for `Networking`: `Net`, `Protocol` and `Protocol.Schema` stay until the messages leave the
-`.cbs` schemas.
+The code follows this layout ([ADR-068](../decisions/0068-from-37-projects-to-about-17.md)).
 
 A project exists when it ships separately or when the compiler must enforce a
 boundary. Everything else is a folder.

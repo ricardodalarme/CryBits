@@ -175,7 +175,6 @@
       "crybits.codegen": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Protocol.Schema": "[1.0.0, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )"
         }
       },
@@ -199,13 +198,10 @@
       "crybits.networking": {
         "type": "Project",
         "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Protocol.Schema": "[1.0.0, )",
           "LiteNetLib": "[2.1.5, )"
         }
-      },
-      "crybits.protocol.schema": {
-        "type": "Project"
       },
       "LiteNetLib": {
         "type": "CentralTransitive",

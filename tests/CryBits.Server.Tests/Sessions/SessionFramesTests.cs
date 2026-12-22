@@ -41,11 +41,12 @@ public sealed class SessionFramesTests
         var hello = new ServerHello(Guid.CreateVersion7(), 30, 20, contentHash, 1234, 7);
 
         var payload = new ArrayBufferWriter<byte>(64);
-        hello.WriteTo(payload);
+        Assert.True(MessageRegistry.TryWrite(MessageIds.ServerHello, hello, payload));
         await frames.SendAsync(MessageIds.ServerHello, MessageChannel.Control, payload.WrittenMemory, TestContext.Current.CancellationToken);
 
         var decoded = Decode(transport.Sent[0].Payload);
-        var response = ServerHello.ReadFrom(decoded.Payload.ToArray());
+        Assert.True(MessageRegistry.TryRead(MessageIds.ServerHello, decoded.Payload.ToArray(), out object? read));
+        var response = (ServerHello)read!;
 
         Assert.Equal(MessageIds.ServerHello, decoded.Header.MessageId);
         Assert.Equal(MessageChannel.Control, decoded.Header.Channel);

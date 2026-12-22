@@ -16,7 +16,6 @@
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
     <Project Path="src/CryBits.Networking/CryBits.Networking.csproj" />
-    <Project Path="src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />
     <Project Path="src/CryBits.Persistence/CryBits.Persistence.csproj" />
     <Project Path="src/CryBits.Rendering/CryBits.Rendering.csproj" />

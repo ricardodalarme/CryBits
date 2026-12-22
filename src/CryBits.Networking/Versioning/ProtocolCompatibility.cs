@@ -90,7 +90,7 @@ public static class ProtocolCompatibility
             case CompatibilityResult.SchemaMismatch:
                 return new ProtocolRejection(
                     ProtocolErrorCode.SchemaMismatch,
-                    "Protocol build mismatch: the client and server were generated from different protocol schemas.");
+                    "Update required: the client and server were built from different contracts.");
             case CompatibilityResult.MissingCapability:
                 return new ProtocolRejection(
                     ProtocolErrorCode.VersionMismatch,

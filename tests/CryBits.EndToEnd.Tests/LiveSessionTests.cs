@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using CryBits.Client.Tests;
 using CryBits.Client;
 using CryBits.Client.Content;
@@ -40,7 +41,7 @@ public sealed class LiveSessionTests
             frame => frame.MessageId == MessageIds.ClientHello);
         Assert.True(MessageRegistry.TryRead(MessageIds.ClientHello, hello.Payload, out object? decoded));
         var value = Assert.IsType<ClientHello>(decoded);
-        Assert.Equal(ProtocolSchema.Hash, value.SchemaHash);
+        Assert.Equal(NetworkContract.Hash, value.ContractHash);
     }
 
     [Fact]
@@ -254,7 +255,7 @@ public sealed class LiveSessionTests
         connection.Enqueue(
             MessageIds.DamageDealt,
             MessageChannel.Control,
-            new DamageDealt(1, 2, 17, critical: true, tick: 3));
+            new DamageDealt(1, 2, 17, Critical: true, Tick: 3));
 
 
         ClientEventReader reader = session.Runtime.Events.Subscribe();
@@ -343,7 +344,7 @@ public sealed class LiveSessionTests
                 0);
         }
 
-        return new AuthResult(AccountId, characters, 0);
+        return new AuthResult(AccountId, [.. characters], 0);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, string detail)

@@ -221,7 +221,7 @@ public sealed class OnlineTwoPlayerTests
     private static double Distance(ReplicaEntity from, ReplicaEntity to) =>
         Math.Sqrt(from.Position.World.DistanceSquared(to.Position.World));
 
-    private static ReplicaEntity? Nearest(LiveClientSession client, EntityKind kind)
+    private static ReplicaEntity? Nearest(LiveClientSession client, CryBits.Rendering.Views.EntityKind kind)
     {
         ReplicaEntity self = Self(client);
         return client.Runtime.Synchronizer.World.Entities

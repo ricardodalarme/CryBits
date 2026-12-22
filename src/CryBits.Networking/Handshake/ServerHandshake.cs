@@ -50,7 +50,7 @@ public sealed class ServerHandshake
     /// </exception>
     public ServerHandshake(in ServerHandshakeOptions options)
     {
-        if (options.SchemaHash == ContentHash.Empty)
+        if (options.ContractHash == ContentHash.Empty)
         {
             throw new ArgumentException("A non-empty schema hash is required.", nameof(options));
         }
@@ -150,14 +150,21 @@ public sealed class ServerHandshake
         CompatibilityResult compatibility = ProtocolCompatibility.Check(
             hello.Version,
             _options.Version,
-            hello.SchemaHash,
-            _options.SchemaHash,
+            hello.ContractHash,
+            _options.ContractHash,
             _options.RequiredCapabilities,
             hello.Capabilities);
 
         if (compatibility != CompatibilityResult.Compatible)
         {
-            return Fail(ProtocolCompatibility.ToRejection(compatibility));
+            var rejection = ProtocolCompatibility.ToRejection(compatibility);
+            if (compatibility == CompatibilityResult.SchemaMismatch
+                && NetworkContract.DescribeDifference(_options.Contract, hello.Contract) is { } difference)
+            {
+                rejection = new ProtocolRejection(rejection.Code, rejection.Detail + " " + difference);
+            }
+
+            return Fail(rejection);
         }
 
         ClientVersion = hello.ClientVersion;
@@ -255,7 +262,7 @@ public sealed class ServerHandshake
             return new HandshakeStep(HandshakeAction.SendAuthResult, null) { CloseAfterSend = true };
         }
 
-        if (result.Characters is null || result.Characters.Length != 8)
+        if (result.Characters.IsDefault || result.Characters.Length != 8)
         {
             return Fail(ProtocolErrorCode.Internal, "AuthResult must carry the eight character slots the schema declares.");
         }

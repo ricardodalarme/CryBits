@@ -1,3 +1,5 @@
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
@@ -45,7 +47,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.ChatMessage,
-            new ChatMessage(1, WireChatChannel.Local, "hi", 1));
+            new ChatMessage(1, ChatChannel.Local, "hi", 1));
 
         Assert.False(Decoder.TryDecode(MessageIds.ChatMessage, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.UnknownMessageId, error.Code);
@@ -54,7 +56,7 @@ public sealed class CommandDecoderTests
     [Fact]
     public void TruncatedPayload_IsAMalformedPayload()
     {
-        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, (byte)49, WireMovementMode.Walk));
+        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, (byte)49, MovementMode.Walk));
 
         Assert.False(
             Decoder.TryDecode(MessageIds.Move, payload.AsSpan(0, payload.Length - 1), GameplayTestData.Actor, out _, out var error));
@@ -65,7 +67,7 @@ public sealed class CommandDecoderTests
     [Fact]
     public void TrailingBytes_AreAMalformedPayload()
     {
-        byte[] payload = [.. GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, (byte)49, WireMovementMode.Walk)), 0];
+        byte[] payload = [.. GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, (byte)49, MovementMode.Walk)), 0];
 
         Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.MalformedPayload, error.Code);
@@ -74,7 +76,7 @@ public sealed class CommandDecoderTests
     [Fact]
     public void ZeroSequence_IsRejected()
     {
-        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 0, (byte)0, WireMovementMode.Walk));
+        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 0, (byte)0, MovementMode.Walk));
 
         Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.ZeroSequence, error.Code);
@@ -94,7 +96,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Chat,
-            new Chat(GameplayTestData.Actor, 1, WireChatChannel.System, "notice", string.Empty));
+            new Chat(GameplayTestData.Actor, 1, ChatChannel.System, "notice", string.Empty));
 
         Assert.False(Decoder.TryDecode(MessageIds.Chat, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.Unauthorized, error.Code);
@@ -173,7 +175,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Move,
-            new Move(GameplayTestData.Actor, 1, (byte)65, WireMovementMode.Walk));
+            new Move(GameplayTestData.Actor, 1, (byte)65, MovementMode.Walk));
 
         Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
@@ -211,7 +213,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Move,
-            new Move(GameplayTestData.Actor, 9, (byte)49, WireMovementMode.Walk));
+            new Move(GameplayTestData.Actor, 9, (byte)49, MovementMode.Walk));
 
         Assert.False(Decoder.TryDecode(
             MessageIds.Move,
@@ -229,7 +231,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Move,
-            new Move(GameplayTestData.Actor, 9, (byte)49, WireMovementMode.Walk));
+            new Move(GameplayTestData.Actor, 9, (byte)49, MovementMode.Walk));
 
         Assert.True(Decoder.TryDecode(
             MessageIds.Move,

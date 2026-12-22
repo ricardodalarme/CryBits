@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Messages;
 
@@ -5,7 +6,7 @@ namespace CryBits.Networking.Handshake;
 
 /// <summary>Configuration of a server handshake.</summary>
 /// <param name="Version">Protocol version this build speaks.</param>
-/// <param name="SchemaHash">Schema identity this build was generated from.</param>
+/// <param name="ContractHash">Hash of this build's messages and components.</param>
 /// <param name="SessionToken">Opaque session identity sent in <c>ServerHello</c>. Must not be empty.</param>
 /// <param name="TickRate">Simulation ticks per second announced to the client.</param>
 /// <param name="SnapshotRate">Snapshots per second announced to the client.</param>
@@ -19,9 +20,10 @@ namespace CryBits.Networking.Handshake;
 /// Caller-supplied deadline for the current wait, in the caller's monotonic clock
 /// units. <see cref="long.MaxValue"/> means no deadline.
 /// </param>
+/// <param name="Contract">This build's contract summary, to name a mismatch.</param>
 public readonly record struct ServerHandshakeOptions(
     ProtocolVersion Version,
-    ContentHash SchemaHash,
+    ContentHash ContractHash,
     Guid SessionToken,
     ushort TickRate,
     ushort SnapshotRate,
@@ -31,4 +33,5 @@ public readonly record struct ServerHandshakeOptions(
     ulong ServerTick,
     ulong Capabilities,
     ulong RequiredCapabilities = 0,
-    long Deadline = long.MaxValue);
+    long Deadline = long.MaxValue,
+    ImmutableArray<string> Contract = default);

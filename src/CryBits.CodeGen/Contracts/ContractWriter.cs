@@ -277,7 +277,13 @@ internal sealed class ContractWriter
         SpecialType.System_Int64 => "Int64",
         SpecialType.System_UInt64 => "UInt64",
         SpecialType.System_String => "String",
-        _ => type.ToDisplayString() == "System.Guid" ? "Guid" : null,
+        _ => type.ToDisplayString() switch
+        {
+            "System.Guid" => "Guid",
+            "System.ReadOnlyMemory<byte>" => "Bytes",
+            "CryBits.Core.Hashing.ContentHash" => "Hash",
+            _ => null,
+        },
     };
 
     private void Enumeration(INamedTypeSymbol type, string primitive, string source, string result)

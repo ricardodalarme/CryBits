@@ -31,7 +31,7 @@ Five lanes, each owning one area:
 | Lane | Owns |
 |---|---|
 | client | `Client`, `Client.App`, `Rendering`, the game's interface |
-| server | `Server*`, `Net`, `Persistence*`, `Protocol*`, `protocol/` |
+| server | `Server*`, `Networking`, `Persistence` |
 | simulation | `Simulation*`, `Core` |
 | content | `Content*`, `Editors`, `samples/` |
 | modules | the module API and built-in modules |

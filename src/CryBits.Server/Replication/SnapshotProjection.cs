@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using StatBlock = CryBits.Content.Definitions.StatBlock;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

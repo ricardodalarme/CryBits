@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Text;
 using CryBits.Client.Connection;
@@ -179,11 +180,12 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         _handshake = new ClientHandshake(
             new ClientHandshakeOptions(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 _options.Connection.ClientVersion,
                 Guid.Empty,
                 Capabilities: (ulong)ProtocolCapabilities.Snapshots,
-                RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots));
+                RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
+                Contract: NetworkContract.DevelopmentSummary));
 
         HandshakeStep begin = _handshake.Begin();
         EnsureAccepted(begin, "the handshake could not start");

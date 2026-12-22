@@ -1,0 +1,81 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Modules;
+
+namespace CryBits.Networking.Messages;
+
+/// <summary>An accepted chat line.</summary>
+[Message("rpg.chat_message")]
+public readonly partial record struct ChatMessage(uint Sender, ChatChannel Channel, string Message, ulong Tick) : IBoundedMessage
+{
+    string? IBoundedMessage.Violation() => MessageLimits.Text(Message, 256);
+}
+
+/// <summary>Damage applied.</summary>
+[Message("rpg.damage_dealt")]
+public readonly partial record struct DamageDealt(uint Attacker, uint Victim, int Amount, bool Critical, ulong Tick);
+
+/// <summary>An entity died.</summary>
+[Message("rpg.entity_died")]
+public readonly partial record struct EntityDied(uint Entity, uint? Killer, ulong Tick);
+
+/// <summary>An entity respawned.</summary>
+[Message("rpg.entity_respawned")]
+public readonly partial record struct EntityRespawned(uint Entity, int X, int Y, ulong Tick);
+
+/// <summary>Experience awarded.</summary>
+[Message("rpg.experience_awarded")]
+public readonly partial record struct ExperienceAwarded(uint Entity, long Amount, ulong Tick);
+
+/// <summary>A new level.</summary>
+[Message("rpg.level_up")]
+public readonly partial record struct LevelUp(uint Entity, int NewLevel, ulong Tick);
+
+/// <summary>A command was rejected.</summary>
+[Message("rpg.command_rejected")]
+public readonly partial record struct CommandRejected(uint Actor, uint Sequence, CommandRejectionReason Reason, ulong Tick);
+
+/// <summary>An item was used.</summary>
+[Message("rpg.item_used")]
+public readonly partial record struct ItemUsed(uint Entity, int Slot, ulong Tick);
+
+/// <summary>An item was equipped.</summary>
+[Message("rpg.item_equipped")]
+public readonly partial record struct ItemEquipped(uint Entity, EquipmentSlot Slot, ulong Tick);
+
+/// <summary>An item was unequipped.</summary>
+[Message("rpg.item_unequipped")]
+public readonly partial record struct ItemUnequipped(uint Entity, EquipmentSlot Slot, ulong Tick);
+
+/// <summary>An item was dropped.</summary>
+[Message("rpg.item_dropped")]
+public readonly partial record struct ItemDropped(uint Entity, uint GroundItem, ulong Tick);
+
+/// <summary>An item was picked up.</summary>
+[Message("rpg.item_picked_up")]
+public readonly partial record struct ItemPickedUp(uint Entity, uint GroundItem, ulong Tick);
+
+/// <summary>A purchase.</summary>
+[Message("rpg.shop_purchase")]
+public readonly partial record struct ShopPurchase(uint Entity, Guid Item, int Amount, int TotalPrice, ulong Tick);
+
+/// <summary>A sale.</summary>
+[Message("rpg.shop_sale")]
+public readonly partial record struct ShopSale(uint Entity, Guid Item, int Amount, int TotalPrice, ulong Tick);
+
+/// <summary>Party membership changed.</summary>
+[Message("rpg.party_changed")]
+public readonly partial record struct PartyChanged(uint Entity, PartyChangeKind Kind, ulong Tick);
+
+/// <summary>A trade committed.</summary>
+[Message("rpg.trade_committed")]
+public readonly partial record struct TradeCommitted(uint A, uint B, ulong Tick);
+
+/// <summary>A shop is open for the receiver.</summary>
+[Message("rpg.shop_opened")]
+public readonly partial record struct ShopOpened(uint Entity, Guid Shop, ulong Tick);
+
+/// <summary>The shop closed.</summary>
+[Message("rpg.shop_closed")]
+public readonly partial record struct ShopClosed(uint Entity, ulong Tick);
