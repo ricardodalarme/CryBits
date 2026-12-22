@@ -1,0 +1,78 @@
+using CryBits.Core.Math;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Harness.Scenarios;
+
+namespace CryBits.Simulation.Tests.Harness;
+
+/// <summary>Fixed-seed scenarios for the experience a kill awards, alone and in a party.</summary>
+public sealed class KillExperienceTests
+{
+    /// <summary>The reward of the fixture dummy.</summary>
+    private const long DummyReward = 40;
+
+    [Fact]
+    public void Solo_kills_give_the_killer_the_whole_reward_and_eventually_a_level()
+    {
+        var world = Scenario(withParty: false).CreateWorld();
+        world.Run(400);
+
+        var alice = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Alice));
+        var bob = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Bob));
+
+        Assert.True(alice.Experience >= DummyReward * 3);
+        Assert.Equal(0, alice.Experience % DummyReward);
+        Assert.True(alice.Level > 1);
+        Assert.True(alice.StatPoints > 0);
+        Assert.Equal(0, bob.Experience);
+    }
+
+    [Fact]
+    public void Party_members_split_the_shared_part_of_a_kill()
+    {
+        var world = Scenario(withParty: true).CreateWorld();
+        world.Run(30);
+
+        var pool = DummyReward * world.Content.Rules.Progression.PartySharePercent / 100;
+        var alice = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Alice));
+        var bob = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Bob));
+
+        Assert.True(pool > 0);
+        Assert.Equal(DummyReward - pool + (pool / 2), alice.Experience);
+        Assert.Equal(pool / 2, bob.Experience);
+    }
+
+    [Fact]
+    public void Kill_experience_is_deterministic() =>
+        Assert.Equal(Run(), Run());
+
+    private static ulong Run()
+    {
+        var world = Scenario(withParty: true).CreateWorld();
+        world.Run(400);
+        return world.ComputeStateHash();
+    }
+
+    private static HarnessScenario Scenario(bool withParty)
+    {
+        var builder = new HarnessScenarioBuilder(
+                HarnessFixtures.Content(), HarnessFixtures.WorldSeed, HarnessFixtures.Zone, HarnessFixtures.Map)
+            .WithTickRate(30)
+            .WithTicks(400)
+            .Player(HarnessFixtures.Alice, new TilePosition(2, 1), "Alice", HarnessFixtures.HeroClass)
+            .Player(HarnessFixtures.Bob, new TilePosition(1, 2), "Bob", HarnessFixtures.HeroClass)
+            .Npc(HarnessFixtures.DummyKey, new TilePosition(3, 1), HarnessFixtures.Dummy, hp: 10, maxHp: 10, respawnSeconds: 1);
+
+        if (withParty)
+        {
+            builder.At(1).PartyInvite(HarnessFixtures.Alice, HarnessFixtures.Bob);
+            builder.At(2).PartyAccept(HarnessFixtures.Bob, HarnessFixtures.Alice);
+        }
+
+        for (var tick = 5; tick < 400; tick += 32)
+        {
+            builder.At(tick).Attack(HarnessFixtures.Alice, HarnessFixtures.DummyKey);
+        }
+
+        return builder.Build();
+    }
+}

@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
@@ -13,6 +14,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
 using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
@@ -61,8 +63,11 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(PlayerProfile),
         typeof(NpcState),
         typeof(SpawnComponent),
+        typeof(ProgressionComponent),
+        typeof(EquipmentState),
     ],
     Writes = [
+        typeof(ProgressionComponent),
         typeof(VitalsComponent),
         typeof(CombatComponent),
         typeof(Aggro),
@@ -87,9 +92,17 @@ public sealed class DeathSystem : ISystem
     /// </remarks>
     public const int PlayerRespawnDelayTicks = 1;
 
+    private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
     private ZoneSpatialIndex? _collisionSpatial;
+
+    /// <summary>Initializes the death system.</summary>
+    /// <param name="parties">
+    /// The party registry that decides who shares a kill, or <see langword="null"/> when the host has no
+    /// parties and the killer keeps the whole award.
+    /// </param>
+    public DeathSystem(IPartyQuery? parties = null) => _parties = parties;
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -150,8 +163,10 @@ public sealed class DeathSystem : ISystem
         }
     }
 
-    /// <summary>Records an NPC death once and schedules the respawn tick W4-I consumes.</summary>
-    private static void HandleNpc(
+    /// <summary>
+    /// Records an NPC death once, rewards the killer, and schedules the respawn tick W4-I consumes.
+    /// </summary>
+    private void HandleNpc(
         in SystemContext context,
         World world,
         EntityHandle handle,
@@ -173,7 +188,11 @@ public sealed class DeathSystem : ISystem
         var tick = context.Tick.Tick.Value;
         var respawnAt = RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
 
-        ResolveDeath(context, world, handle, damage);
+        var killer = ResolveDeath(context, world, handle, damage);
+        if (killer is { } attacker)
+        {
+            AwardKill(context, world, attacker, npc);
+        }
 
         if (hasSpawn)
         {
@@ -216,7 +235,7 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>Clears the transient combat state, snaps the corpse to its tile, and emits the death fact.</summary>
-    private static void ResolveDeath(
+    private static EntityHandle? ResolveDeath(
         in SystemContext context,
         World world,
         EntityHandle handle,
@@ -269,11 +288,89 @@ public sealed class DeathSystem : ISystem
             write.Value = default;
         }
 
-        var events = context.Events;
-        if (events is not null)
+        var killer = FindKiller(world, handle, damage);
+        context.Events?.Emit(new EntityDiedEvent(handle, killer, context.Tick.Tick));
+        return killer;
+    }
+
+    /// <summary>
+    /// Gives the NPC's experience reward to a player killer. When the killer is in a party, the authored
+    /// party share of the reward is split evenly among the killer and the living members on the killer's
+    /// map; the killer also keeps the part that is not shared, and the division remainder is dropped.
+    /// </summary>
+    private void AwardKill(in SystemContext context, World world, EntityHandle killer, in NpcState npc)
+    {
+        if (!world.Has<PlayerProfile>(killer)
+            || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
+            || definition.ExperienceReward <= 0)
         {
-            events.Emit(new EntityDiedEvent(handle, FindKiller(world, handle, damage), context.Tick.Tick));
+            return;
         }
+
+        var reward = definition.ExperienceReward;
+        Span<EntityHandle> sharers = stackalloc EntityHandle[PartyRegistry.MaxMembers];
+        var count = CollectSharers(world, killer, sharers);
+        if (count < 2)
+        {
+            GiveExperience(context, killer, reward);
+            return;
+        }
+
+        var pool = PartyExperienceSplit.PartyPool(reward, context.Content.Rules.Progression.PartySharePercent);
+        var share = PartyExperienceSplit.ShareOfPool(pool, count);
+
+        for (var index = 0; index < count; index++)
+        {
+            var member = sharers[index];
+            GiveExperience(context, member, member == killer ? reward - pool + share : share);
+        }
+    }
+
+    /// <summary>Collects the killer's party members that share a kill, in join order.</summary>
+    private int CollectSharers(World world, EntityHandle killer, Span<EntityHandle> sharers)
+    {
+        if (_parties is null || !world.Has<Position>(killer))
+        {
+            return 0;
+        }
+
+        Span<EntityKey> members = stackalloc EntityKey[PartyRegistry.MaxMembers];
+        var memberCount = _parties.CopyPartyMembers(world.Entities.Key(killer), members);
+        var map = world.Read<Position>(killer).Map;
+        var count = 0;
+
+        for (var index = 0; index < memberCount; index++)
+        {
+            foreach (var player in world.Query<PlayerProfile, VitalsComponent, Position>())
+            {
+                if (world.Entities.Key(player) != members[index])
+                {
+                    continue;
+                }
+
+                if (player == killer
+                    || (!world.Read<VitalsComponent>(player).IsDead && world.Read<Position>(player).Map == map))
+                {
+                    sharers[count++] = player;
+                }
+
+                break;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Publishes one award and applies it in the same phase.</summary>
+    private static void GiveExperience(in SystemContext context, EntityHandle handle, long amount)
+    {
+        if (amount <= 0)
+        {
+            return;
+        }
+
+        context.Events?.Emit(new ExperienceAwardedEvent(handle, amount, context.Tick.Tick));
+        Progression.LevelingSystem.Award(context, handle, amount);
     }
 
     /// <summary>Writes or stages the player respawn binding.</summary>

@@ -33,9 +33,10 @@ public sealed class HarnessCorpusCoverageTests
 
         var progression = world.World.Read<Progression>(alice);
 
-        Assert.Equal(HarnessFixtures.PotionExperience, progression.Experience);
-        Assert.Equal(3, progression.Level);
-        Assert.Equal(2 * world.Content.Rules.Progression.StatPointsPerLevel, progression.StatPoints);
+        // Two dummy kills (40 each) happen before the potion.
+        Assert.Equal(80 + HarnessFixtures.PotionExperience, progression.Experience);
+        Assert.Equal(7, progression.Level);
+        Assert.Equal(6 * world.Content.Rules.Progression.StatPointsPerLevel, progression.StatPoints);
         Assert.True(
             world.World.Read<InventoryState>(alice).GetSlot(3).IsEmpty,
             "Using the consumable must consume it from its slot.");
