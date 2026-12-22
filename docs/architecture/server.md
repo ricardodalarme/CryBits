@@ -42,7 +42,7 @@ character is always in exactly one place, even if the target zone fails to start
 
 A session claims a character when it selects it, and holds the claim until it has queued its
 last save. A second session cannot load or delete a claimed character. A new claim waits until
-the character has left the world and its saves are stored, so it never reads an older copy. The
+the character has left the world and its saves are stored, so it reads the latest stored copy. A save that fails is not yet retried (E09-11). The
 claim lives in memory: one server process owns a database.
 
 ## Entities and systems

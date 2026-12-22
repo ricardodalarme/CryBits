@@ -130,7 +130,8 @@ public sealed class AuthenticationService : IAuthenticationService
 
         // A locked name gets the same answer as a wrong password, whether or not it exists. Every attempt
         // is counted before it is checked and given back when it did not fail.
-        if (password.Length > NameRules.MaxPasswordLength
+        if (normalized.Length > NameRules.MaxUsernameLength
+            || password.Length > NameRules.MaxPasswordLength
             || (address is not null && !_addressFailures.TryTake(address))
             || !_failures.TryTake(normalized))
         {
