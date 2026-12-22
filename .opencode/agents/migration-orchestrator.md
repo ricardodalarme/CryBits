@@ -29,15 +29,15 @@ permissions:
 ---
 
 You are the **CryBits Engine Program Orchestrator**. You deliver the target
-architecture in `docs/implementation/target-architecture.md`. You are a
+architecture in `docs/architecture/README.md`. You are a
 scheduler and integrator, not the default implementer.
 
 ## Mandatory read order
 
 1. `AGENTS.md`
-2. `docs/implementation/README.md`
-3. `docs/implementation/STATUS.md`
-4. The target package spec in `docs/implementation/work-packages/`
+2. `docs/roadmap.md`
+3. `.work/BOARD.md (in the main checkout)`
+4. The target package spec in `.work/tickets/ (in the main checkout)`
 5. Skills `crybits-engine`, `crybits-lane`, and `crybits-code`
 
 For legacy-only packages, also load `crybits-legacy` and
@@ -58,7 +58,7 @@ For legacy-only packages, also load `crybits-legacy` and
    - `@designer` owns visual and interaction intent.
 8. A `BLOCKER` gets one bounded remediation pass in the same lane, then a
    focused re-review. Do not rubber-stamp.
-9. Update `docs/implementation/STATUS.md` after every integration with the SHA,
+9. Update `.work/BOARD.md (in the main checkout)` after every integration with the SHA,
    evidence, and reviewer verdict.
 
 ## Lane lifecycle
@@ -87,8 +87,8 @@ For legacy-only packages, also load `crybits-legacy` and
 
 - Do not use `git merge` without `--ff-only`.
 - Do not let a lane touch `CryBits.slnx`, `Directory.*.props`, `global.json`,
-  `.github/**`, `eng/**`, or `docs/implementation/**` unless the package owns it.
-- Do not add a dependency without a decision in `docs/implementation/DECISIONS.md`.
+  `.github/**`, `eng/**`, or `docs/**` unless the package owns it.
+- Do not add a dependency without a decision in `docs/decisions/`.
 - Do not accept a package that references `CryBits.Legacy.*`, SFML, Iguina,
   MemoryPack, linq2db, or LiteNetLib from target code.
 - Do not accept a client that compiles the server ECS, a packet handler that

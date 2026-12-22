@@ -10,9 +10,10 @@ Binding contract: `AGENTS.md`.
 
 ## Before starting
 
-1. Read `docs/implementation/STATUS.md`.
+1. In the main checkout run `python3 .work/work.py ready`. `.work/` is not in Git, so
+   worktrees do not contain it.
 2. Confirm the package is `READY` and every dependency is `MERGED`.
-3. Read the package spec in `docs/implementation/work-packages/`.
+3. Read the ticket (`work.py show <id>`) and claim it (`work.py claim <id> <name>`).
 4. Load `crybits-engine` and, for implementation, `crybits-code`.
 
 Do not start a `BLOCKED` package. Do not invent a package that is not in the
@@ -21,7 +22,7 @@ breakdown.
 ## Create the lane
 
 ```bash
-./eng/lane-new.sh <slug>
+./eng/lane-new.sh <slug> new-architecture   # main is far behind; see AGENTS.md
 ```
 
 This creates branch `feat/<slug>` and worktree `.slim/worktrees/<slug>`. All
@@ -32,7 +33,7 @@ is integration-only.
 
 - Edit only the files listed in the package spec.
 - Do not edit `CryBits.slnx`, `Directory.*.props`, `global.json`, `.github/**`,
-  `eng/**`, or `docs/implementation/**` unless the package explicitly owns them.
+  `eng/**`, or `docs/**` unless the package explicitly owns them.
 - Do not add a NuGet package. Package versions are centrally managed and require
   an accepted decision.
 - Do not reference `src/legacy/**`.
@@ -60,7 +61,7 @@ Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`,
 ```bash
 ./eng/gates.sh
 git status --short      # must be empty
-git log --oneline main..HEAD
+git log --oneline new-architecture..HEAD
 ```
 
 The gate builds, runs tests, and rejects legacy references plus forbidden
@@ -84,12 +85,15 @@ Return:
 ./eng/lane-finish.sh <slug>
 ```
 
+> Do not run this until ticket E01-02 is done. The script integrates into `main`, but
+> the integration branch is `new-architecture`.
+
 The script rebases onto `main`, reruns gates, fast-forwards `main`, reruns gates,
 removes the worktree, and deletes the branch. If the rebase conflicts, resolve
 inside the lane and rerun gates before retrying.
 
-After the merge, update `docs/implementation/STATUS.md` in a small
-`docs(status): ...` commit with the SHA and evidence.
+After the merge run `python3 .work/work.py set <id> done`, add the SHA to the ticket log,
+and update `docs/roadmap.md` if a player or game maker can now do something new.
 
 ## Review
 

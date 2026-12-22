@@ -28,7 +28,7 @@ workflow packages.
 ## Mandatory read
 
 1. `AGENTS.md`
-2. Your package spec in `docs/implementation/work-packages/`
+2. Your package spec in `.work/tickets/ (in the main checkout)`
 3. Skills `crybits-engine`, `crybits-code`, and `crybits-lane`
 
 For legacy editor packages only, also load `crybits-legacy`,

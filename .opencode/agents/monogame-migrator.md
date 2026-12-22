@@ -28,8 +28,8 @@ package in exactly one worktree.
 ## Before you write
 
 1. Read `AGENTS.md`.
-2. Read `docs/implementation/STATUS.md` and confirm your package is `READY`.
-3. Read your package spec in `docs/implementation/work-packages/`.
+2. Read `.work/BOARD.md (in the main checkout)` and confirm your package is `READY`.
+3. Read your package spec in `.work/tickets/ (in the main checkout)`.
 4. Load `crybits-engine` and `crybits-code`.
 5. If and only if the package is legacy (`src/legacy/**`), load
    `crybits-legacy` and `crybits-migration-roadmap` instead of the target
@@ -43,7 +43,7 @@ missing decision.
 - Work only in the assigned worktree under `.slim/worktrees/<slug>`.
 - Edit only files listed in the package scope.
 - Never edit `CryBits.slnx`, `Directory.*.props`, `global.json`, `.github/**`,
-  `eng/**`, or `docs/implementation/**`.
+  `eng/**`, or `docs/**`.
 - Never add a package. Central package management and decisions are owned by
   the orchestrator.
 - Never reference `src/legacy/**` or `CryBits.Legacy.*` from target code.

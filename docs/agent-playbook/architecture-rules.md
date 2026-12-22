@@ -1,7 +1,8 @@
 # Architecture Rules
 
-Source of truth: [`target-architecture.md`](../implementation/target-architecture.md).
-This page is the enforceable summary.
+> This page describes the **current** 37-project code, which is what the architecture
+> tests enforce. The target is in [`docs/architecture`](../architecture/README.md). Both
+> move together in epic E10.
 
 ## Layers and allowed references
 
@@ -66,7 +67,8 @@ These are enforced by `tests/CryBits.Tests.Architecture` as the packages land.
 16. Character saves cannot silently skip required state.
 17. Database I/O never runs on the tick thread.
 18. Clients never write content, maps, or server data.
-19. All UI is Avalonia; all game rendering is MonoGame behind `Rendering`.
+19. All UI is Avalonia; all game rendering is MonoGame behind `Rendering`;
+    the editor uses the Skia backend (ADR-062).
 20. No shared build output folder.
 21. Protocol, content format, component schema, and state schema are generated
     from one source of truth and versioned.
@@ -76,7 +78,7 @@ These are enforced by `tests/CryBits.Tests.Architecture` as the packages land.
 
 ## Reviewer checklist
 
-A target work package fails review if any answer is "no":
+A ticket fails review if any answer is "no":
 
 - Does the project reference set match the allowed layer edges?
 - Is every new public type immutable where it represents state or content?

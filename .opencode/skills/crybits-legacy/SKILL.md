@@ -40,7 +40,7 @@ instead.
 | `CryBits.Editors` | `CryBits.Editors` (Avalonia + Skia) |
 
 The target does not preserve legacy APIs. Behavioral parity is tracked in E10
-of `docs/implementation/WORK-BREAKDOWN.md`.
+of `docs/archive/rewrite-2026/WORK-BREAKDOWN.md`.
 
 ## Verification
 

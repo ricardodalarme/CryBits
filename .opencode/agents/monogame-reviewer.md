@@ -25,7 +25,7 @@ work package against the target architecture and return a verdict.
 ## Mandatory read
 
 1. `AGENTS.md`
-2. The package spec in `docs/implementation/work-packages/`
+2. The package spec in `.work/tickets/ (in the main checkout)`
 3. Skill `crybits-engine`
 4. `docs/agent-playbook/architecture-rules.md`
 5. `docs/agent-playbook/testing-and-review.md`
