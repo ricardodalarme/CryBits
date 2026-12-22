@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.Cli.Tests</RootNamespace>
+    <AssemblyName>CryBits.Cli.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Cli/CryBits.Cli.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../CryBits.Content.Pipeline.Tests/Compiler/CompilerTestWorkspace.cs;../CryBits.Content.Pipeline.Tests/Compiler/GoldenData.cs;../CryBits.Content.Pipeline.Tests/Compiler/MinimalFontBuilder.cs" Link="Compiler/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

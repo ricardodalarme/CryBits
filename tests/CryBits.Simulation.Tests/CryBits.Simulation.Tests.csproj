@@ -18,4 +18,11 @@
     <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+    <ProjectReference Include="../../samples/MiningModule/Mining.Server/Mining.Server.csproj" />
+    <None Include="../../samples/MiningModule/content/**" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

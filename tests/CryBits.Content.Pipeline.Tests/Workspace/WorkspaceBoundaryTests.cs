@@ -9,7 +9,7 @@ namespace CryBits.Content.Tests.Workspace;
 /// <summary>Verifies the workspace boundary: no IO, network, or server dependency.</summary>
 public sealed class WorkspaceBoundaryTests
 {
-    /// <summary>The workspace assembly references only the content stack and the base class library.</summary>
+    /// <summary>The pipeline assembly, which holds the workspace, references only the content stack and the base class library.</summary>
     [Fact]
     public void Assembly_has_no_forbidden_references()
     {
@@ -26,12 +26,10 @@ public sealed class WorkspaceBoundaryTests
                 name.StartsWith("CryBits.Simulation", StringComparison.Ordinal) ||
                 name.StartsWith("CryBits.Persistence", StringComparison.Ordinal) ||
                 name.StartsWith("System.Net", StringComparison.Ordinal) ||
-                name.StartsWith("System.IO", StringComparison.Ordinal) ||
                 name.StartsWith("System.Data", StringComparison.Ordinal) ||
                 name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
 
         Assert.Contains("CryBits.Content", references);
-        Assert.Contains("CryBits.Content.Compiler", references);
     }
 
     /// <summary>Document paths distinguish definition kinds and chunk coordinates.</summary>

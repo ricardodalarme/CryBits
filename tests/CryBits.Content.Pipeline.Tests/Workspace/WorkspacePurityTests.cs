@@ -10,7 +10,7 @@ public sealed class WorkspacePurityTests
         var root = FindRepositoryRoot();
         Assert.NotNull(root);
 
-        var directory = Path.Combine(root, "src", "CryBits.Content.Workspace");
+        var directory = Path.Combine(root, "src", "CryBits.Content.Pipeline", "Workspace");
         Assert.True(Directory.Exists(directory));
 
         var files = Directory.GetFiles(directory, "*.cs", SearchOption.AllDirectories);

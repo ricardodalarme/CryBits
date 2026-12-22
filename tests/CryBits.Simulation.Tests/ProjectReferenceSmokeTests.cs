@@ -8,8 +8,7 @@ public sealed class ProjectReferenceSmokeTests
     [Theory]
     [InlineData("CryBits.Core")]
     [InlineData("CryBits.Content")]
-    [InlineData("CryBits.Simulation.Contracts")]
-    [InlineData("CryBits.Simulation.Movement")]
+    [InlineData("CryBits.Contracts")]
     [InlineData("CryBits.Simulation")]
     public void TargetAssemblies_Load(string name)
     {

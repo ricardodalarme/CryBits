@@ -191,6 +191,19 @@
           "CryBits.Simulation": "[1.0.0, )"
         }
       },
+      "mining.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Simulation": "[1.0.0, )",
+          "Mining.Shared": "[1.0.0, )"
+        }
+      },
+      "mining.shared": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )"
+        }
+      },
       "ZstdSharp.Port": {
         "type": "CentralTransitive",
         "requested": "[0.9.1, )",

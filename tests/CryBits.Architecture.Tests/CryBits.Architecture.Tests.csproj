@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.Architecture.Tests</RootNamespace>
+    <AssemblyName>CryBits.Architecture.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+
+  <!-- Built, not linked: the tests read every compiled assembly. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Cli/CryBits.Cli.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Client.App/CryBits.Client.App.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.CodeGen/CryBits.CodeGen.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Editor/CryBits.Editor.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Persistence/CryBits.Persistence.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Server.App/CryBits.Server.App.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

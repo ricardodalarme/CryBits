@@ -8,8 +8,8 @@ namespace CryBits.Persistence.Tests.EfCore;
 /// Architecture rules specific to the persistence provider.
 /// </summary>
 /// <remarks>
-/// EF Core must stay inside <c>CryBits.Persistence.EntityFrameworkCore</c>. These tests fail the build if a
-/// provider type leaks into the contract assembly or the store's public surface.
+/// EF Core must stay inside the <c>EntityFrameworkCore</c> folder. These tests fail the build if a
+/// provider type leaks into the contracts or the store's public surface.
 /// </remarks>
 public sealed class EfCoreArchitectureTests
 {
@@ -22,14 +22,14 @@ public sealed class EfCoreArchitectureTests
     ];
 
     [Fact]
-    public void PersistenceAssembly_DoesNotReferenceAProvider()
+    public void Contracts_DoNotUseAProvider()
     {
-        var assembly = Assembly.Load("CryBits.Persistence");
+        string root = FindRepositoryRoot();
+        string project = Path.Combine(root, "src", "CryBits.Persistence");
 
-        var leaked = assembly.GetReferencedAssemblies()
-            .Where(reference => reference.Name is not null
-                && ForbiddenNamespaces.Any(ns => reference.Name.StartsWith(ns, StringComparison.Ordinal)))
-            .Select(reference => reference.Name)
+        var leaked = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !Path.GetRelativePath(project, file).StartsWith("EntityFrameworkCore", StringComparison.Ordinal))
+            .Where(file => ForbiddenNamespaces.Any(ns => File.ReadAllText(file).Contains($"using {ns}", StringComparison.Ordinal)))
             .ToArray();
 
         Assert.Empty(leaked);
@@ -41,7 +41,8 @@ public sealed class EfCoreArchitectureTests
         var assembly = Assembly.Load("CryBits.Persistence");
         var leaks = new List<string>();
 
-        foreach (var type in assembly.GetExportedTypes())
+        foreach (var type in assembly.GetExportedTypes().Where(static type =>
+            type.Namespace?.StartsWith("CryBits.Persistence.EntityFrameworkCore", StringComparison.Ordinal) != true))
         {
             leaks.AddRange(ProviderTypesIn($"type {type.FullName}", type));
             foreach (var member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
@@ -56,7 +57,7 @@ public sealed class EfCoreArchitectureTests
     [Fact]
     public void StorePublicSurface_DoesNotExposeProviderTypes()
     {
-        var assembly = Assembly.Load("CryBits.Persistence.EntityFrameworkCore");
+        var assembly = Assembly.Load("CryBits.Persistence");
         var store = assembly.GetType("CryBits.Persistence.EntityFrameworkCore.EfPersistenceStore");
         Assert.NotNull(store);
 
@@ -72,12 +73,11 @@ public sealed class EfCoreArchitectureTests
     [Fact]
     public void ProviderAssembly_IsTheOnlyEfCoreBoundary()
     {
-        var provider = Assembly.Load("CryBits.Persistence.EntityFrameworkCore");
+        var provider = Assembly.Load("CryBits.Persistence");
         var referenced = provider.GetReferencedAssemblies()
             .Select(reference => reference.Name)
             .ToArray();
 
-        Assert.Contains("CryBits.Persistence", referenced);
         Assert.Contains("CryBits.Core", referenced);
         Assert.Contains("CryBits.Content", referenced);
         Assert.DoesNotContain("CryBits.Simulation", referenced);
@@ -135,5 +135,16 @@ public sealed class EfCoreArchitectureTests
                 yield return nested;
             }
         }
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "CryBits.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("Could not locate the repository root.");
     }
 }

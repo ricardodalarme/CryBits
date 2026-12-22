@@ -20,7 +20,7 @@ public sealed class PlayToolsTests
         var transport = new StdioClientTransport(new StdioClientTransportOptions
         {
             Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "CryBits.Mcp.dll")],
+            Arguments = [Path.Combine(AppContext.BaseDirectory, "crybits.dll"), "mcp"],
             WorkingDirectory = root.FullName,
         });
         await using McpClient client = await McpClient.CreateAsync(transport, cancellationToken: ct);

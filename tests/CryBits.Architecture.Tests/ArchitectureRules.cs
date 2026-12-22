@@ -1,52 +1,91 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Xml.Linq;
 
 namespace CryBits.Tests.Architecture;
 
 /// <summary>
-/// Enforces the project graph and forbidden dependencies. The rules are intentionally explicit: adding a new
-/// target project requires registering its allowed edges here.
+/// Enforces the layer boundaries. The rules are intentionally explicit: a new project has to be registered
+/// here with the projects it may use.
 /// </summary>
 public sealed class ArchitectureRules
 {
+    // The CryBits projects each project may use, checked against both its project file and its compiled
+    // assembly, so a type that arrives through another project's reference counts too.
     private static readonly IReadOnlyDictionary<string, string[]> AllowedReferences =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["CryBits.Core"] = [],
             ["CryBits.Content"] = ["CryBits.Core"],
-            ["CryBits.Content.Format"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Content.Compiler"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format"],
-            ["CryBits.Content.Workspace"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler"],
-            ["CryBits.Content.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler"],
+            ["CryBits.Content.Pipeline"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Protocol.Schema"] = [],
             ["CryBits.CodeGen"] = ["CryBits.Protocol.Schema"],
             ["CryBits.Protocol"] = ["CryBits.Core", "CryBits.Protocol.Schema", "CryBits.CodeGen"],
             ["CryBits.Net"] = ["CryBits.Core"],
-            ["CryBits.Simulation.Contracts"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Simulation.Movement"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts"],
-            ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement"],
-            ["CryBits.Simulation.Harness"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Simulation"],
-            ["CryBits.Modules"] = ["CryBits.Core", "CryBits.Content", "CryBits.Simulation.Contracts"],
-            ["CryBits.Modules.Server"] = ["CryBits.Core", "CryBits.Modules", "CryBits.Simulation"],
-            ["CryBits.Modules.Client"] = ["CryBits.Core", "CryBits.Modules", "CryBits.Input"],
+            ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
+            ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation"],
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Persistence.EntityFrameworkCore"] = ["CryBits.Core", "CryBits.Content", "CryBits.Persistence"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation", "CryBits.Persistence"],
-            ["CryBits.Server.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence", "CryBits.Persistence.EntityFrameworkCore", "CryBits.Server"],
-            ["CryBits.Server.Host"] = ["CryBits.Server.Composition"],
-            ["CryBits.Presentation"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Client.Runtime"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Presentation", "CryBits.Input"],
-            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation"],
-            ["CryBits.Rendering.MonoGame"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation", "CryBits.Rendering"],
-            ["CryBits.Rendering.Skia"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation", "CryBits.Rendering"],
-            ["CryBits.Input"] = ["CryBits.Core"],
-            ["CryBits.Client.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Protocol", "CryBits.Net", "CryBits.Client.Runtime", "CryBits.Presentation", "CryBits.Rendering", "CryBits.Simulation.Contracts"],
-            ["CryBits.Client.Host"] = ["CryBits.Client.Composition", "CryBits.Client.Runtime", "CryBits.Rendering", "CryBits.Rendering.MonoGame", "CryBits.Core", "CryBits.Content", "CryBits.Presentation"],
-            ["CryBits.Mcp"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Compiler", "CryBits.Presentation", "CryBits.Client.Runtime", "CryBits.Client.Composition", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement"],
-            ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Rendering", "CryBits.Rendering.Skia"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence"],
+            ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
+            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Protocol", "CryBits.Net", "CryBits.Rendering"],
+            ["CryBits.Client.App"] = ["CryBits.Client"],
+            ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Rendering"],
+            ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client"],
         };
+
+    // Which projects may use each third-party stack, by the start of its assembly name.
+    private static readonly (string Assembly, string[] Projects)[] Stacks =
+    [
+        ("LiteNetLib", ["CryBits.Net"]),
+        ("MonoGame", ["CryBits.Client"]),
+        ("Gum", ["CryBits.Client"]),
+        ("KernSmith", ["CryBits.Client"]),
+        ("Avalonia", ["CryBits.Editor"]),
+        ("SkiaSharp", ["CryBits.Editor", "CryBits.Content.Pipeline"]),
+        ("Microsoft.EntityFrameworkCore", ["CryBits.Persistence", "CryBits.Server"]),
+        ("Npgsql", ["CryBits.Persistence", "CryBits.Server"]),
+        ("Microsoft.Data.Sqlite", ["CryBits.Persistence", "CryBits.Server"]),
+    ];
 
     // The only project that may use LiteNetLib (ADR-063).
     private const string NetworkingProject = "CryBits.Net";
+
+    [Fact]
+    public void CompiledAssemblies_RespectTheBoundaries()
+    {
+        var root = FindRepositoryRoot();
+        var failures = new List<string>();
+
+        foreach (var project in TargetProjects(root))
+        {
+            var name = Path.GetFileNameWithoutExtension(project);
+            if (!AllowedReferences.TryGetValue(name, out var allowed))
+            {
+                failures.Add($"{name}: project is not registered in AllowedReferences.");
+                continue;
+            }
+
+            foreach (var reference in CompiledReferences(root, project))
+            {
+                // The CLI's assembly is named for the command a user types.
+                string referenceName = reference == "crybits" ? "CryBits.Cli" : reference;
+                if (referenceName.StartsWith("CryBits.", StringComparison.Ordinal)
+                    && !allowed.Contains(referenceName, StringComparer.Ordinal))
+                {
+                    failures.Add($"{name}: uses {referenceName}, which the layer graph does not allow.");
+                }
+
+                failures.AddRange(Stacks
+                    .Where(stack => reference.StartsWith(stack.Assembly, StringComparison.Ordinal)
+                        && !stack.Projects.Contains(name, StringComparer.Ordinal))
+                    .Select(_ => $"{name}: must not use {reference}."));
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
 
     [Fact]
     public void TargetProjects_HaveRegisteredAndAllowedReferences()
@@ -187,71 +226,28 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
-    public void Input_DoesNotReferenceABackendStack()
+    public void Input_IsNeutral()
     {
         var root = FindRepositoryRoot();
-        string[] projects = [Project(root, "CryBits.Input")];
+        string folder = Path.Combine(root, "src", "CryBits.Client", "Input");
+        string[] files = Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
 
-        string[] forbiddenPackages = ["MonoGame", "Avalonia"];
-        string[] forbiddenTokens = ["using Microsoft.Xna", "using Avalonia"];
-        var failures = new List<string>();
+        // Input is neutral by ADR-041: no backend and nothing from the rest of the client or the simulation.
+        string[] forbiddenTokens =
+        [
+            "using Microsoft.Xna",
+            "using Avalonia",
+            "using CryBits.Client",
+            "using CryBits.Simulation",
+            "using CryBits.Contracts",
+        ];
 
-        foreach (var project in projects)
-        {
-            string name = Path.GetFileNameWithoutExtension(project);
-
-            foreach (var package in PackageReferences(project))
-            {
-                if (forbiddenPackages.Any(forbidden => package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
-                {
-                    failures.Add($"{name}: must not reference the backend package {package}.");
-                }
-            }
-
-            foreach (var file in SourceFiles(project))
-            {
-                var text = File.ReadAllText(file);
-                foreach (var token in forbiddenTokens)
-                {
-                    if (text.Contains(token, StringComparison.Ordinal))
-                    {
-                        failures.Add($"{Path.GetRelativePath(root, file)}: forbidden backend token '{token}'.");
-                    }
-                }
-            }
-        }
-
-        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
-    }
-
-    [Fact]
-    public void Input_DoesNotReferenceClientRuntimeOrSimulation()
-    {
-        var root = FindRepositoryRoot();
-        string project = Project(root, "CryBits.Input");
-        var failures = new List<string>();
-
-        foreach (var reference in ProjectReferences(project))
-        {
-            if (reference.StartsWith("CryBits.Client", StringComparison.Ordinal)
-                || reference.StartsWith("CryBits.Simulation", StringComparison.Ordinal))
-            {
-                failures.Add($"CryBits.Input: must not reference {reference}; input is neutral by ADR-041.");
-            }
-        }
-
-        string[] forbiddenTokens = ["using CryBits.Client", "using CryBits.Simulation"];
-        foreach (var file in SourceFiles(project))
-        {
-            var text = File.ReadAllText(file);
-            foreach (var token in forbiddenTokens)
-            {
-                if (text.Contains(token, StringComparison.Ordinal))
-                {
-                    failures.Add($"{Path.GetRelativePath(root, file)}: forbidden layer token '{token}'.");
-                }
-            }
-        }
+        var failures = files
+            .SelectMany(file => forbiddenTokens
+                .Where(token => File.ReadAllText(file).Contains(token, StringComparison.Ordinal))
+                .Select(token => $"{Path.GetRelativePath(root, file)}: forbidden token '{token}'."))
+            .ToList();
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
@@ -261,6 +257,27 @@ public sealed class ArchitectureRules
 
     private static string Project(string root, string name) =>
         TargetProjects(root).Single(path => Path.GetFileNameWithoutExtension(path) == name);
+
+    private static string[] CompiledReferences(string root, string project)
+    {
+        string name = Path.GetFileNameWithoutExtension(project);
+        string assembly = XDocument.Load(project).Descendants("AssemblyName").SingleOrDefault()?.Value ?? name;
+
+        // The tests run from artifacts/bin/<test project>/<configuration>/; every build output is a sibling.
+        var output = new DirectoryInfo(AppContext.BaseDirectory);
+        string bin = Path.Combine(root, "artifacts", "bin", name, output.Name);
+        string path = File.Exists(Path.Combine(bin, assembly + ".dll"))
+            ? Path.Combine(bin, assembly + ".dll")
+            : Directory.GetFiles(Path.Combine(root, "artifacts", "bin", name), assembly + ".dll", SearchOption.AllDirectories)
+                .First(file => file.Contains(output.Name, StringComparison.Ordinal));
+
+        using var stream = File.OpenRead(path);
+        using var portable = new PEReader(stream);
+        MetadataReader metadata = portable.GetMetadataReader();
+        return metadata.AssemblyReferences
+            .Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name))
+            .ToArray();
+    }
 
     private static string[] ProjectReferences(string project) =>
         XDocument.Load(project).Descendants("ProjectReference")
