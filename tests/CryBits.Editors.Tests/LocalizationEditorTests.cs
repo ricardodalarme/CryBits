@@ -286,6 +286,45 @@ public sealed class LocalizationEditorTests
         Assert.Equal("Hello {name}", module.Entries.Single(row => row.Key.Equals(Greeting)).Value);
     }
 
+    [Fact]
+    public void UnsavedText_SurvivesSelectionAndUnrelatedSessionChanges()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
+        module.EntryValue = "Half typed";
+
+        module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Score));
+        Assert.Equal("Score: {0}", module.EntryValue);
+        module.SelectedLocale = "pt-BR";
+        module.SelectedLocale = "en";
+        module.NewKey = "unrelated";
+        module.NewValue = "Unrelated";
+        module.AddEntry();
+        module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
+
+        Assert.Equal("Half typed", module.EntryValue);
+    }
+
+    [Fact]
+    public void UnsavedText_IsReplacedWhenTheStoredValueChanges()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedEntry = module.Entries.Single(row => row.Key.Equals(Greeting));
+        module.EntryValue = "Saved";
+        module.SaveEntry();
+        module.EntryValue = "Half typed";
+
+        session.Undo();
+
+        Assert.Equal("Hello {name}", module.EntryValue);
+    }
+
     private static ContentSnapshot MultiLocaleBase()
     {
         var localization = new LocalizationSet(

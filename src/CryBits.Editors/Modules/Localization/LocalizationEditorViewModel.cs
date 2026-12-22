@@ -67,6 +67,9 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     // A new table has no entry yet, so the draft does not know it. It stays listed until the session ends.
     private readonly SortedSet<string> _openedLocales = new(StringComparer.Ordinal);
     private readonly ObservableCollection<LocalizationEntryRow> _entries = [];
+
+    // Typed but unsaved text, with the stored value it was typed over (null when the locale had none).
+    private readonly Dictionary<(string Locale, LocalizationKey Key), (string Text, string? Over)> _unsaved = [];
     private IEditorWorkspaceSession? _session;
     private ContentSnapshot _draft = ContentSnapshot.Empty;
     private LocalizationSet _set = LocalizationSet.Empty;
@@ -156,7 +159,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
             }
 
             _selectedKey = value?.Key.Value ?? string.Empty;
-            _entryValue = value?.Value ?? string.Empty;
+            _entryValue = TextFor(value);
             _previewKey = value?.Key.Value ?? _previewKey;
             OnPropertyChanged(nameof(SelectedKeyText));
             OnPropertyChanged(nameof(EntryValue));
@@ -173,7 +176,22 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     public string EntryValue
     {
         get => _entryValue;
-        set => SetProperty(ref _entryValue, value ?? string.Empty);
+        set
+        {
+            if (!SetProperty(ref _entryValue, value ?? string.Empty) || _selectedEntry is not { } row)
+            {
+                return;
+            }
+
+            if (string.Equals(_entryValue, row.Value, StringComparison.Ordinal))
+            {
+                _unsaved.Remove((row.Locale, row.Key));
+            }
+            else
+            {
+                _unsaved[(row.Locale, row.Key)] = (_entryValue, StoredValue(row));
+            }
+        }
     }
 
     /// <summary>The locale code typed for a new table.</summary>
@@ -289,6 +307,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         _selectedKey = string.Empty;
         _previewKey = string.Empty;
         _openedLocales.Clear();
+        _unsaved.Clear();
         RebuildLocales();
         RebuildEntries(string.Empty);
         RefreshPreview();
@@ -486,6 +505,29 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         DetachSession();
     }
 
+    private static string? StoredValue(LocalizationEntryRow row) => row.HasValue ? row.Value : null;
+
+    // Unsaved text survives until the stored value under it changes, such as by saving or undo.
+    private string TextFor(LocalizationEntryRow? row)
+    {
+        if (row is null)
+        {
+            return string.Empty;
+        }
+
+        if (_unsaved.TryGetValue((row.Locale, row.Key), out var unsaved))
+        {
+            if (string.Equals(unsaved.Over, StoredValue(row), StringComparison.Ordinal))
+            {
+                return unsaved.Text;
+            }
+
+            _unsaved.Remove((row.Locale, row.Key));
+        }
+
+        return row.Value;
+    }
+
     private bool ApplyEdit(WorkspaceEdit edit)
     {
         try
@@ -600,7 +642,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         if (match is not null)
         {
             _selectedKey = match.Key.Value;
-            _entryValue = match.Value;
+            _entryValue = TextFor(match);
             _previewKey = match.Key.Value;
         }
         else
