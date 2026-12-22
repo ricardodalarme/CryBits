@@ -1,0 +1,45 @@
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+
+namespace CryBits.Mcp.Tests;
+
+/// <summary>Drives the program the way an agent does: over MCP, against a real server.</summary>
+public sealed class PlayToolsTests
+{
+    [Fact]
+    public async Task Two_agent_players_see_and_hear_each_other()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CryBits.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var transport = new StdioClientTransport(new StdioClientTransportOptions
+        {
+            Command = "dotnet",
+            Arguments = [Path.Combine(AppContext.BaseDirectory, "CryBits.Mcp.dll")],
+            WorkingDirectory = root.FullName,
+        });
+        await using McpClient client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+
+        async Task<string> CallAsync(string tool, Dictionary<string, object?> arguments)
+        {
+            CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: ct);
+            string text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
+            Assert.False(result.IsError ?? false, text);
+            return text;
+        }
+
+        await CallAsync("start_game", new() { ["players"] = 2 });
+        await CallAsync("say", new() { ["player"] = "Alice", ["text"] = "hello there" });
+        string heard = await CallAsync("wait_for", new() { ["player"] = "Bruna", ["text"] = "chat Alice: hello there" });
+        Assert.StartsWith("happened", heard, StringComparison.Ordinal);
+
+        string moved = await CallAsync("move", new() { ["player"] = "Alice", ["x"] = 24, ["y"] = 14 });
+        Assert.Contains("arrived", moved, StringComparison.Ordinal);
+        await CallAsync("stop_game", []);
+    }
+}

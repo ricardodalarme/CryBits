@@ -116,6 +116,10 @@
   </ItemGroup>
 
 
+  <ItemGroup Label="Agent tools">
+    <PackageVersion Include="ModelContextProtocol" Version="2.5.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Content compilation">
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="HarfBuzzSharp" Version="8.3.1.3" />
