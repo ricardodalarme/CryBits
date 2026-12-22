@@ -82,6 +82,88 @@ public sealed class ContentRevisionSwitchTests
     }
 
     [Fact]
+    public async Task A_mid_manifest_failure_never_activates_a_partial_revision()
+    {
+        var fetcher = new FakeFetcher();
+        ContentHash a = Add(fetcher, "asset-a");
+        ContentHash b = Add(fetcher, "asset-b");
+        ContentHash c = Add(fetcher, "asset-c");
+        ContentHash d = ContentHash.FromUtf8("asset-d");
+
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        var cache = new ContentCache();
+        var service = new ContentRevisionService(cache, store, fetcher);
+
+        ContentRevisionSwitchResult first = await service.SwitchAsync(
+            new ContentAssetManifest(First, ContentHash.FromUtf8("manifest-1"), [a, b]),
+            TestContext.Current.CancellationToken);
+        Assert.True(first.Succeeded);
+
+        // The new manifest is complete except for its last asset; the switch must fail closed.
+        fetcher.Fail(d);
+        ContentRevisionSwitchResult failed = await service.SwitchAsync(
+            new ContentAssetManifest(Second, ContentHash.FromUtf8("manifest-2"), [a, b, c, d]),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(failed.Succeeded);
+        Assert.Equal(ContentRevisionSwitchStatus.FetchFailed, failed.Status);
+        Assert.Equal(First, failed.PreviousRevision);
+        Assert.Equal(First, failed.ActiveRevision);
+        Assert.Equal(First, cache.ActiveRevision);
+        Assert.Equal(ContentRevision.Empty, cache.StagedRevision);
+        Assert.True(cache.TryRead(First, a, out _));
+        Assert.True(cache.TryRead(First, b, out _));
+        // The failed asset was never fetched, and no part of Second became active.
+        Assert.False(cache.TryRead(Second, d, out _));
+    }
+
+    [Fact]
+    public async Task A_session_switching_revisions_keeps_both_sets_readable_and_fetches_only_new_assets()
+    {
+        var fetcher = new FakeFetcher();
+        ContentHash a = Add(fetcher, "asset-a");
+        ContentHash b = Add(fetcher, "asset-b");
+        ContentHash c = Add(fetcher, "asset-c");
+
+        string directory = NewDirectory();
+        using var store = new ContentFileStore(directory);
+        var cache = new ContentCache();
+        var service = new ContentRevisionService(cache, store, fetcher);
+
+        ContentAssetManifest first = new(First, ContentHash.FromUtf8("manifest-1"), [a, b]);
+        ContentAssetManifest second = new(Second, ContentHash.FromUtf8("manifest-2"), [b, c]);
+
+        ContentRevisionSwitchResult activated = await service.SwitchAsync(first, TestContext.Current.CancellationToken);
+        Assert.True(activated.Succeeded);
+        Assert.Equal(First, service.ActiveRevision);
+
+        ContentRevisionSwitchResult switched = await service.SwitchAsync(second, TestContext.Current.CancellationToken);
+        Assert.True(switched.Succeeded);
+        Assert.Equal(ContentRevisionSwitchStatus.Activated, switched.Status);
+        Assert.Equal(1, switched.FetchedAssets);
+        Assert.Equal(1, switched.ReusedAssets);
+        Assert.Equal(Second, service.ActiveRevision);
+        Assert.Equal(second, service.ActiveManifest);
+
+        // The previous revision remains fully readable in both the memory cache and the file store.
+        Assert.True(cache.TryRead(First, a, out _));
+        Assert.True(cache.TryRead(First, b, out _));
+        Assert.True(store.TryRead(First, a, out _));
+        Assert.True(cache.TryRead(Second, b, out _));
+        Assert.True(cache.TryRead(Second, c, out _));
+        Assert.Equal(1, fetcher.FetchesFor(a));
+        Assert.Equal(1, fetcher.FetchesFor(c));
+
+        // Switching back reuses both resident assets without another network fetch.
+        ContentRevisionSwitchResult back = await service.SwitchAsync(first, TestContext.Current.CancellationToken);
+        Assert.True(back.Succeeded);
+        Assert.Equal(0, back.FetchedAssets);
+        Assert.Equal(2, back.ReusedAssets);
+        Assert.Equal(First, service.ActiveRevision);
+    }
+
+    [Fact]
     public async Task A_store_hit_is_reused_across_revisions_without_a_network_fetch()
     {
         var fetcher = new FakeFetcher();
