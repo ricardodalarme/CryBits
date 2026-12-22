@@ -1,6 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Format.Reading;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Rules;
 using CryBits.Content.Workspace.Publishing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -114,8 +116,10 @@ public sealed class ProjectFolder
         var documents = new Dictionary<string, Document>(StringComparer.Ordinal);
         SaveDefinitions(draft, documents);
         SaveLocalization(draft.Localization, documents);
+        SaveRules(draft.Rules, documents);
+        var maps = ChangedMaps(draft.Maps);
 
-        var changed = documents.Keys
+        var changed = documents.Keys.Concat(maps.Keys)
             .Where(file => !Matches(file))
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -139,25 +143,70 @@ public sealed class ProjectFolder
             _seen[file] = ContentHash.From(bytes);
         }
 
+        foreach (var (file, bytes) in maps)
+        {
+            if (bytes is null)
+            {
+                File.Delete(Full(file));
+                _seen.Remove(file);
+                continue;
+            }
+
+            Write(Full(file), bytes);
+            _seen[file] = ContentHash.From(bytes);
+        }
+
         Snapshot = draft;
-        return [.. documents.Keys.Order(StringComparer.Ordinal)];
+        return [.. documents.Keys.Concat(maps.Keys).Order(StringComparer.Ordinal)];
     }
 
     private void RejectUnsupported(ContentSnapshot draft)
     {
-        var what = draft.Maps.Count != Snapshot.Maps.Count ||
-                draft.Maps.Items.Any(map => !Snapshot.Maps.Items.Any(before => ReferenceEquals(before, map)))
-            ? "maps"
-            : draft.Rules != Snapshot.Rules
-                ? "game rules"
-                : !draft.Assets.Items.SequenceEqual(Snapshot.Assets.Items)
-                    ? "images and sounds"
-                    : null;
-        if (what is not null)
+        if (!draft.Assets.Items.SequenceEqual(Snapshot.Assets.Items))
         {
             throw new ProjectFolderException(
-                $"Saving changes to {what} into a folder is not supported yet. Nothing was written; undo those changes to save the rest.");
+                "Saving changes to images and sounds into a folder is not supported yet. Nothing was written; undo those changes to save the rest.");
         }
+    }
+
+    /// <summary>The new bytes of every map file that differs, or <see langword="null"/> to delete one.</summary>
+    private Dictionary<string, byte[]?> ChangedMaps(MapCatalog draft)
+    {
+        var files = Files("maps").ToDictionary(file => Parse(file)["id"]?.GetValue<string>() is { } id && Guid.TryParse(id, out var value) ? value : Guid.Empty);
+        var before = Snapshot.Maps.Items.ToDictionary(static map => map.Definition.Id.Value);
+        var changed = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
+        foreach (var map in draft.Items)
+        {
+            var id = map.Definition.Id.Value;
+            var bytes = MapJson.Write(map);
+            if (before.Remove(id, out var old) && bytes.AsSpan().SequenceEqual(MapJson.Write(old)))
+            {
+                continue;
+            }
+
+            changed[files.TryGetValue(id, out var file) ? file : $"maps/{id:N}.json"] = bytes;
+        }
+
+        foreach (var removed in before.Keys)
+        {
+            if (files.TryGetValue(removed, out var file))
+            {
+                changed[file] = null;
+            }
+        }
+
+        return changed;
+    }
+
+    private void SaveRules(GameRules draft, Dictionary<string, Document> documents)
+    {
+        if (draft == Snapshot.Rules)
+        {
+            return;
+        }
+
+        var document = Load(documents, "rules.json");
+        document.Merge(RulesJson.Write(Snapshot.Rules), RulesJson.Write(draft), document.Root, []);
     }
 
     private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
