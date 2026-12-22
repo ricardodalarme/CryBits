@@ -32,5 +32,16 @@ label, a button, a text box and a scrolling list on one Mac.
 - Game makers use a second program with its own style.
 - The Avalonia client screens and the HUD layout format are replaced.
 
-**Still to check in E04-01.** Windows and Linux, high DPI, typing Chinese, Japanese and
-Korean, screen reader support, and loading a Gum project from a content bundle.
+**Answered by the E04-01 prototype** (`prototypes/GumWindow`, one Mac).
+
+- Content bundle: a Gum project, its images and fonts load from memory.
+- High DPI: zoom works. MonoGame 3.8.6 does not appear to ask for a high-DPI window on
+  macOS (read from source), so Retina screens likely upscale and blur.
+- Chinese, Japanese and Korean: they render with KernSmith, automatic font growth and a
+  font that has the glyphs. A game must ship such a font.
+- Composition input: MonoGame 3.8.6 does not handle SDL text editing, so there is no inline
+  composition, and characters above U+FFFF are dropped.
+- Screen readers: neither library appears to expose an accessibility tree.
+
+**Still open.** Windows and Linux, OS display scaling, a real input method, VoiceOver, a
+gamepad, and building a screen in the Gum tool.

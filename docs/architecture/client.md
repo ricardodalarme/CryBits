@@ -83,7 +83,10 @@ flowchart LR
 An unknown value, action or image is a content problem, reported before the game starts.
 
 Values are read-only and actions send commands, so a button shows "waiting" until the
-server answers. How names are written in a Gum file is decided in the first prototype.
+server answers. In a Gum file, a widget's name is a custom string
+variable: `ValueName` on a label and `ActionName` on a button. A screen sets it per
+instance, for example `HealthLabel.ValueName = player.health` or
+`InventoryButton.ActionName = rpg.open_inventory`. An unknown name fails at load.
 
 ## Input
 
