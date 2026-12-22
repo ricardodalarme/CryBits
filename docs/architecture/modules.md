@@ -3,7 +3,8 @@
 A module is one feature: its data, its rules and its screens. Combat, items, spells
 and quests are modules. So is anything a game adds. Both use the same API.
 
-> Target design. Names may change until the module API spike is done.
+> Target design. The API below ran in `prototypes/ModuleSpike` (E03-01). It waits for the owner's
+> approval; the engine projects do not have it yet.
 
 ## Parts of a feature
 
@@ -32,6 +33,9 @@ public sealed record OreDefinition(LocalizedText Name, ContentId<ItemDefinition>
 [Component("mygame.mining", Replicate = Replicate.Owner, Save = true)]
 public readonly record struct Mining(int Level, int Experience);
 
+[Component("mygame.ore_node")]
+public readonly record struct OreNode(int Experience);
+
 [Command("mygame.mine")]
 public readonly record struct Mine(EntityHandle Node);
 
@@ -40,13 +44,26 @@ public sealed class MiningShared : IGameModule
     public void Configure(GameBuilder game) => game
         .AddDefinition<OreDefinition>()
         .AddComponent<Mining>()
+        .AddComponent<OreNode>()
         .AddCommand<Mine>();
 }
 ```
 
-Server:
+Server. The engine says who sent a command, so a system never trusts the client for it:
 
 ```csharp
+[System(Reads = [typeof(Mining), typeof(OreNode)], Writes = [typeof(Mining)])]
+public sealed class MiningSystem : ISystem
+{
+    public void Execute(in SystemContext context)
+    {
+        foreach (ref readonly var sent in context.Commands!.Get<PlayerCommand<Mine>>())
+        {
+            // sent.Actor is the player; sent.Command.Node still has to be checked.
+        }
+    }
+}
+
 public sealed class MiningServer : IServerModule
 {
     public void Configure(ServerBuilder server) => server.AddSystem<MiningSystem>();
@@ -60,7 +77,7 @@ public sealed class MiningClient : IClientModule
 {
     public void Configure(ClientBuilder client) => client
         .AddValue("mining.level", (Mining mining) => mining.Level)
-        .BindCommand("Mine", Key.E, input => new Mine(input.Target));
+        .BindCommand("Mine", InputControl.E, input => new Mine(input.Target));
 }
 ```
 
@@ -76,6 +93,28 @@ return await CryBitsServer.RunAsync(args, game => game
     .Add<MiningShared>()
     .AddServer<MiningServer>());
 ```
+
+`Add` comes with the shared package. `AddServer` and `AddClient` are extensions from the server
+and client packages, so a client program cannot reach server code.
+
+Underneath, the same calls give a plain object, which is what tests use:
+
+```csharp
+GameModel model = new GameBuilder()
+    .Add<MiningShared>()
+    .AddServer<MiningServer>()
+    .Build();
+
+World world = model.CreateWorld();                        // every component registered
+SystemGraph systems = model.Server().CreateSystems(world); // one set per zone
+```
+
+| Builder | Members |
+|---|---|
+| `GameBuilder` | `Add<TModule>`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddServer<TModule>`, `AddClient<TModule>`, `AddScripts(Assembly)`, `Build` |
+| `ServerBuilder` | `AddSystem<TSystem>` (an `ISystem` with a `[System]` attribute and no constructor arguments), `AddScripts` |
+| `ClientBuilder` | `AddValue(name, Func<TComponent, TValue>)`, `BindCommand(action, InputControl, Func<InputContext, TCommand>)` |
+| `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and wire numbers), `ContractHash`, `CreateWorld`, `Server()`, `Client()` |
 
 The editor starts the same way, so it knows `OreDefinition` and builds a form for it.
 
@@ -100,6 +139,7 @@ sequenceDiagram
     participant E as Engine
     P->>B: add modules
     B->>G: ask for serializers and metadata
+    Note over B,G: not in the spike yet
     B->>B: sort by name, assign wire numbers
     B->>B: check duplicates, references, system order
     B->>E: frozen GameModel and contract hash
@@ -116,6 +156,17 @@ tests need, so nothing is registered in static state.
 - A module may depend on another module's shared part, never on its server part.
 - Modules talk through events and components, not by calling each other's systems.
 - Registration order has no effect. Systems declare what they run after.
+- Adding a module twice, or reusing a name or a type, stops startup.
+
+## Still open
+
+- **Order between modules.** Two systems that write the same component must be ordered, and
+  today `[System(After = ...)]` names a system type. A module that writes a built-in component
+  would have to reference another module's server part. E03-03 needs ordering by name or stage.
+- **Contract hash.** The spike hashes names only. E03-04 adds the field layout.
+- **Declared access.** `Reads` and `Writes` order systems but nothing enforces them.
+- **Reserved prefixes.** Built-in modules use the public API, so `rpg.` cannot be refused by it
+  alone. The rule is not enforced.
 
 ## Scripts
 
@@ -151,6 +202,9 @@ flowchart LR
 
 Changing screens and windows needs neither: that is done in the
 [game interface](client.md#game-interface).
+
+The server loads the compiled assembly with `AddScripts`: every public static method marked
+`[EventScript]` is registered by name, with the same duplicate errors as modules.
 
 The API check prevents mistakes, not attacks. Only run projects you trust. Details are in
 [ADR-074](../decisions/0074-three-levels-events-c-scripts-and-modules.md).
