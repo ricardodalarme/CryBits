@@ -5,10 +5,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-# The gate uses no compiler server (UseSharedCompilation=false): every compile runs its own
-# compiler, so the wire generator is always loaded fresh from this worktree. A server left
-# over from other builds is stopped only when no other lane is active: shutdown stops every
-# checkout's compiler.
+# Stop the shared compiler server only when no other lane is active: shutdown stops every
+# checkout's compiler. The one project that needs a fresh analyzer load opts out of the
+# server itself (src/CryBits.Protocol/CryBits.Protocol.csproj).
 common_root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 other_lanes=0
 if [[ -f "$common_root/.slim/worktrees.json" ]]; then
@@ -46,7 +45,7 @@ else
 fi
 
 echo "==> build: $root"
-dotnet build CryBits.slnx -c Debug --nologo -p:UseSharedCompilation=false
+dotnet build CryBits.slnx -c Debug --nologo
 
 echo "==> test: $root"
 dotnet test CryBits.slnx -c Debug --no-build --nologo
