@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Create an isolated worktree lane for a tracked work package.
+# Create an isolated worktree lane for a tracked ticket.
 set -euo pipefail
 
 slug="${1:?usage: lane-new.sh <slug> [base]}"
-base="${2:-main}"
-
-[[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "invalid slug: $slug" >&2; exit 1; }
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
+
+integration="$(tr -d '[:space:]' < "$root/eng/integration-branch" 2>/dev/null || true)"
+integration="${integration:-new-architecture}"
+base="${2:-$integration}"
+
+[[ "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "invalid slug: $slug" >&2; exit 1; }
+git show-ref --verify --quiet "refs/heads/$base" || { echo "base branch not found: $base" >&2; exit 1; }
+
 branch="feat/$slug"
 path="$root/.slim/worktrees/$slug"
 
