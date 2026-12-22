@@ -184,6 +184,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         {
             if (SetProperty(ref _isBusy, value))
             {
+                AssetsModule.CanImport = !value;
                 RaiseCommandStates();
             }
         }

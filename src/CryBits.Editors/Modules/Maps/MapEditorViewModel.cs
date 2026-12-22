@@ -939,8 +939,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
         MapTile value = new(
             checked((ushort)Math.Clamp(_selectedPaletteIndex, 0, ushort.MaxValue)),
-            checked((byte)PaintSourceX),
-            checked((byte)PaintSourceY),
+            checked((ushort)PaintSourceX),
+            checked((ushort)PaintSourceY),
             PaintFlags);
         return Apply(
             MapEditFactory.Paint(_map.Definition.Id, tile, _activeLayer, value),

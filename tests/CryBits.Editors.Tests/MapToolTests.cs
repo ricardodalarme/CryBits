@@ -23,6 +23,22 @@ namespace CryBits.Editors.Tests;
 public sealed class MapToolTests
 {
     [Fact]
+    public void Paint_KeepsATileSourcePast255()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        module.PaintSourceX = 256;
+        module.PaintSourceY = 1024;
+        var tile = new TilePosition(1, 1);
+
+        Assert.True(module.Paint(tile, continueStroke: false));
+
+        module.SelectTile(tile);
+        var painted = module.Selection!.Ground!.Value;
+        Assert.Equal((256, 1024), (painted.SourceX, painted.SourceY));
+    }
+
+    [Fact]
     public void SelectedNpc_TakesARespawnDelayAndCanBeRemoved()
     {
         using var session = Session(out _);

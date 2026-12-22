@@ -106,6 +106,28 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal(before, Snapshot());
     });
 
+    [Fact]
+    public Task An_import_that_cannot_write_the_manifest_leaves_the_folder_as_it_was() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = Build(out var shell);
+        await shell.NewProjectAsync(Game, ct);
+        var picture = Path.Combine(_root, "tiles.png");
+        File.WriteAllBytes(picture, Picture(64, 64));
+        var blocker = Path.Combine(Game, "assets.json.tmp");
+        Directory.CreateDirectory(blocker);
+        var before = Snapshot();
+
+        await shell.ImportAssetAsync(picture, AssetUse.Tiles);
+
+        Assert.Single(_dialogs.Errors);
+        Assert.Equal(before, Snapshot());
+        Directory.Delete(blocker);
+        await shell.ImportAssetAsync(picture, AssetUse.Tiles);
+        Assert.Single(_dialogs.Errors);
+        Assert.Single(shell.AssetsModule.Rows, row => row.Path == "textures/tiles.png");
+    });
+
     private static byte[] Picture(int width, int height)
     {
         using var bitmap = new SKBitmap(width, height);
