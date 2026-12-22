@@ -1,8 +1,8 @@
 {
   "fallbackLocale": "en",
   "movement": {
-    "walkUnitsPerTick": 64,
-    "runUnitsPerTick": 128,
+    "walkUnitsPerTick": 140,
+    "runUnitsPerTick": 220,
     "diagonalCostNumerator": 3,
     "diagonalCostDenominator": 2
   },
