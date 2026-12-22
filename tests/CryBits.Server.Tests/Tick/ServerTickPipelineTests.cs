@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
 using CryBits.Persistence.Models;
@@ -151,6 +152,48 @@ public sealed class ServerTickPipelineTests
 
         Assert.Equal(Tick.Zero.Next, faultedZone.Tick);
         Assert.False(faultedZone.IsTickOpen);
+    }
+
+    [Fact]
+    public void Pipeline_StateHashExcludesAFaultedZone()
+    {
+        var faultedZone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        TickTestKit.AddPlayer(faultedZone, 1);
+        var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
+
+        var plans = new ZoneTickRegistry(
+        [
+            ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new MutateThenThrowSystem())]),
+            ZoneTickPlan.Create(healthyZone, Array.Empty<SystemDescriptor>()),
+        ]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            plans,
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()));
+
+        TickResult result = pipeline.Execute(Tick.Zero);
+
+        var healthyOnlyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
+        var healthyOnlyPipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry(
+            [
+                ZoneTickPlan.Create(healthyOnlyZone, Array.Empty<SystemDescriptor>()),
+            ]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()));
+
+        TickResult expected = healthyOnlyPipeline.Execute(Tick.Zero);
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Equal(1, result.ZonesTicked);
+        Assert.Equal(expected.StateHash, result.StateHash);
     }
 
     [Fact]
@@ -663,6 +706,37 @@ public sealed class ServerTickPipelineTests
     {
         public void Execute(in SystemContext context) =>
             throw new InvalidOperationException("The persistence phase failed after staging a snapshot.");
+    }
+
+    /// <summary>Changes the world and then throws, leaving a half-applied faulted tick.</summary>
+    [System(Phase = SystemPhase.Simulation, Writes = [typeof(Position)])]
+    private sealed class MutateThenThrowSystem : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+            foreach (var handle in context.World.Query<Position>())
+            {
+                using var writer = context.World.Write<Position>(handle);
+                writer.Value = writer.Value with { Facing = Direction.Up };
+            }
+
+            throw new InvalidOperationException("The test system failed after mutating the world on purpose.");
+        }
+    }
+
+    /// <summary>Stages a trade record that is committed when the zone tick commits.</summary>
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class RecordTradeSystem(
+        TickCharacterPersistence persistence,
+        TradeJournalEntry entry) : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+            if (!persistence.TryRecord(entry))
+            {
+                throw new InvalidOperationException("The trade record was not staged.");
+            }
+        }
     }
 
     /// <summary>Stages a trade record and then throws, so the zone tick faults after the journal call.</summary>

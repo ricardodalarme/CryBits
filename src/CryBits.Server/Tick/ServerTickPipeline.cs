@@ -41,7 +41,10 @@ namespace CryBits.Server.Ticking;
 /// Pump the character persistence boundary: the snapshots the persistence phase already extracted are
 /// debounced and handed to the worker. No database call happens here.
 /// </description></item>
-/// <item><description>Fingerprint the authoritative state for desync and replay diagnostics.</description></item>
+/// <item><description>
+/// Fingerprint the authoritative state of the zones that committed for desync and replay diagnostics; a
+/// zone that faulted is left out because its half-applied world is discarded by the host.
+/// </description></item>
 /// </list>
 /// <para>
 /// A zone that throws is aborted, not repaired: its journal is invalidated, its buffers are reset, and
@@ -219,7 +222,10 @@ public sealed class ServerTickPipeline : ITickStep
 
         var globalFaulted = ExecuteGlobalDomain(tick, revision, zonesTicked);
         var pump = _persistence.Pump(tick);
-        var stateHash = ZoneStateHash.Compute(_zones.Zones);
+
+        // A faulted zone's half-applied world is discarded by the host after this tick returns, so it
+        // must not contribute to the fingerprint of the tick that committed.
+        var stateHash = ZoneStateHash.Compute(_zones.Zones, _faultedZones);
 
         return new TickResult(
             tick,

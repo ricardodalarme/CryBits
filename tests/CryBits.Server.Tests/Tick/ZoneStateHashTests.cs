@@ -51,9 +51,28 @@ public sealed class ZoneStateHashTests
         Assert.NotEqual(ZoneStateHash.Compute(first), ZoneStateHash.Compute(second));
     }
 
-    private static Simulation.Zones.ZoneState BuildZoneWithPlayer(TilePosition tile, int keyValue = 1)
+    [Fact]
+    public void ExcludingAZoneMatchesHashingOnlyTheRemainingZones()
     {
-        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var zoneA = BuildZoneWithPlayer(new TilePosition(3, 4));
+        var zoneB = BuildZoneWithPlayer(new TilePosition(9, 9), keyValue: 2, zoneId: TickTestKit.ZoneB);
+        var planA = ZoneTickPlan.Create(zoneA, Array.Empty<CryBits.Simulation.Scheduling.SystemDescriptor>());
+        var planB = ZoneTickPlan.Create(zoneB, Array.Empty<CryBits.Simulation.Scheduling.SystemDescriptor>());
+
+        Assert.Equal(
+            ZoneStateHash.Compute([planA]),
+            ZoneStateHash.Compute([planA, planB], [zoneB.Id]));
+        Assert.NotEqual(
+            ZoneStateHash.Compute([planA]),
+            ZoneStateHash.Compute([planA, planB], Array.Empty<ZoneId>()));
+    }
+
+    private static Simulation.Zones.ZoneState BuildZoneWithPlayer(
+        TilePosition tile,
+        int keyValue = 1,
+        Guid? zoneId = null)
+    {
+        var zone = TickTestKit.NewZone(zoneId ?? TickTestKit.ZoneA);
         var handle = zone.World.Create(TickTestKit.Key(keyValue));
         zone.World.Add(handle, new Position(new MapId(TickTestKit.ZoneA), new WorldPosition(tile.X, tile.Y), Direction.Down));
         return zone;

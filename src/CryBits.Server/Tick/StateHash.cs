@@ -57,6 +57,40 @@ public static class ZoneStateHash
         return combined.Value;
     }
 
+    /// <summary>Computes the combined hash of every supplied zone except the excluded identities.</summary>
+    /// <param name="zones">The zones, in deterministic execution order.</param>
+    /// <param name="excludedZones">The zone identities to leave out of the fingerprint.</param>
+    /// <returns>The combined fingerprint of the remaining zones.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="zones"/> or <paramref name="excludedZones"/> is <see langword="null"/>.
+    /// </exception>
+    /// <remarks>
+    /// A tick that aborts a zone leaves that zone's half-applied world behind until the host discards and
+    /// rebuilds it (ADR-069). Excluding it keeps the faulted tick's fingerprint a function of the committed
+    /// zones only, instead of mixing in state that will never be replicated.
+    /// </remarks>
+    public static ulong Compute(IReadOnlyList<ZoneTickPlan> zones, IReadOnlyList<ZoneId> excludedZones)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        ArgumentNullException.ThrowIfNull(excludedZones);
+
+        var combined = new StateHasher();
+
+        for (var i = 0; i < zones.Count; i++)
+        {
+            var zone = zones[i].Zone;
+
+            if (Contains(excludedZones, zone.Id))
+            {
+                continue;
+            }
+
+            combined.Append(Compute(zone));
+        }
+
+        return combined.Value;
+    }
+
     /// <summary>Computes the fingerprint of one zone.</summary>
     /// <param name="zone">The zone to fingerprint.</param>
     /// <returns>The zone fingerprint.</returns>
@@ -97,6 +131,19 @@ public static class ZoneStateHash
         }
 
         return hasher.Value;
+    }
+
+    private static bool Contains(IReadOnlyList<ZoneId> zones, ZoneId zone)
+    {
+        for (var index = 0; index < zones.Count; index++)
+        {
+            if (zones[index].Equals(zone))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Copies the registry's columns into an id-sorted array of value hashers.</summary>
