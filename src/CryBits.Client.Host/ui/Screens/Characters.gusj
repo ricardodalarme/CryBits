@@ -1,0 +1,1030 @@
+{
+  "Name": "Characters",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Box.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Box.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Box.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Box.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Box.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "Box.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Box.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 420.0
+        },
+        {
+          "Name": "Box.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Box.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 520.0
+        },
+        {
+          "Name": "Box.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Box.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BoxBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "BoxBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BoxBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BoxBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BoxBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BoxBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "BoxBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "BoxBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "BoxBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 225
+        },
+        {
+          "Name": "BoxBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "BoxBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "BoxBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "BoxBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "Title.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Title.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Title.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 18.0
+        },
+        {
+          "Name": "Title.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Title.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Title.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Title.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Title.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Your characters"
+        },
+        {
+          "Name": "CharacterList.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "CharacterList.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CharacterList.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 50.0
+        },
+        {
+          "Name": "CharacterList.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "CharacterList.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CharacterList.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CharacterList.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterList.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360.0
+        },
+        {
+          "Name": "CharacterList.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterList.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 220.0
+        },
+        {
+          "Name": "CharacterList.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterList.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CharacterList.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 6.0
+        },
+        {
+          "Name": "CharacterList.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.characters"
+        },
+        {
+          "Name": "NewCaption.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "NewCaption.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "NewCaption.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 285.0
+        },
+        {
+          "Name": "NewCaption.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "NewCaption.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "NewCaption.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "NewCaption.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "NewCaption.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "New character name"
+        },
+        {
+          "Name": "CharacterName.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "CharacterName.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CharacterName.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 307.0
+        },
+        {
+          "Name": "CharacterName.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterName.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterName.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CharacterName.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterName.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 240.0
+        },
+        {
+          "Name": "CharacterName.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterName.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "CharacterName.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterName.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CreateButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "CreateButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280.0
+        },
+        {
+          "Name": "CreateButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 307.0
+        },
+        {
+          "Name": "CreateButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CreateButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "CreateButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "CreateButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Create"
+        },
+        {
+          "Name": "CreateButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.create_character"
+        },
+        {
+          "Name": "ClassButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "ClassButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280.0
+        },
+        {
+          "Name": "ClassButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 343.0
+        },
+        {
+          "Name": "ClassButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ClassButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "ClassButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "ClassButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Change class"
+        },
+        {
+          "Name": "ClassButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.next_class"
+        },
+        {
+          "Name": "ClassName.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "ClassName.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "ClassName.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 348.0
+        },
+        {
+          "Name": "ClassName.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassName.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassName.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ClassName.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ClassName.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ClassName.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.class"
+        },
+        {
+          "Name": "PlayButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "PlayButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "PlayButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 395.0
+        },
+        {
+          "Name": "PlayButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PlayButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170.0
+        },
+        {
+          "Name": "PlayButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36.0
+        },
+        {
+          "Name": "PlayButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Play"
+        },
+        {
+          "Name": "PlayButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.play"
+        },
+        {
+          "Name": "DeleteButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "DeleteButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 220.0
+        },
+        {
+          "Name": "DeleteButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 395.0
+        },
+        {
+          "Name": "DeleteButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DeleteButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DeleteButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "DeleteButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DeleteButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170.0
+        },
+        {
+          "Name": "DeleteButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DeleteButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36.0
+        },
+        {
+          "Name": "DeleteButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DeleteButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Delete"
+        },
+        {
+          "Name": "DeleteButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.delete_character"
+        },
+        {
+          "Name": "LogoutButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "LogoutButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "LogoutButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 440.0
+        },
+        {
+          "Name": "LogoutButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "LogoutButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "LogoutButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "LogoutButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LogoutButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140.0
+        },
+        {
+          "Name": "LogoutButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LogoutButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "LogoutButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LogoutButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Log out"
+        },
+        {
+          "Name": "LogoutButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.logout"
+        },
+        {
+          "Name": "Status.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Status.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Status.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "Status.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Status.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Status.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Status.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Status.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 380.0
+        },
+        {
+          "Name": "Status.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Status.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36.0
+        },
+        {
+          "Name": "Status.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Status.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Status.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "Status.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.status"
+        }
+      ]
+    }
+  ],
+  "Instances": [
+    {
+      "Name": "Box",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "BoxBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "Title",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CharacterList",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "NewCaption",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CharacterName",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "CreateButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ClassButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ClassName",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PlayButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "DeleteButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "LogoutButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "Status",
+      "BaseType": "Controls/Label"
+    }
+  ]
+}

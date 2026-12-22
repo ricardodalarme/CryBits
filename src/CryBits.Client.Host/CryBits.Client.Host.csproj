@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Gum.MonoGame" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
   </ItemGroup>
 
@@ -15,5 +16,9 @@
     <ProjectReference Include="../CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <ProjectReference Include="../CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
     <ProjectReference Include="../CryBits.Rendering.MonoGame/CryBits.Rendering.MonoGame.csproj" />
+  </ItemGroup>
+  <!-- The default interface; a game folder's own ui/ replaces it. -->
+  <ItemGroup>
+    <None Include="ui/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

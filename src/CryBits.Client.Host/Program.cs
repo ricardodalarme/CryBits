@@ -4,7 +4,7 @@ try
 {
     LaunchOptions options = LaunchOptions.Parse(args);
     await using ClientGraph client = ClientGraph.Create(options);
-    using var game = new CryBitsGame(options, client);
+    using var game = new CryBitsGame(client, options);
     game.Run();
     return 0;
 }

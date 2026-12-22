@@ -1,0 +1,424 @@
+using System.Globalization;
+using CryBits.Client.Composition.Session;
+using CryBits.Client.Host.Interface;
+using CryBits.Client.Runtime.Events;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
+using CryBits.Presentation.Views;
+
+namespace CryBits.Client.Host;
+
+/// <summary>
+/// What the screens show and do. It reads the session and the replica and provides every name the
+/// screen files can bind to; it has no drawing in it, so it can be tested without a window.
+/// </summary>
+public sealed class ClientScreens
+{
+    private readonly ClientGraph _graph;
+    private readonly ClientEventReader _events;
+    private readonly List<string> _chat = [];
+    private Func<Task>? _pending;
+    private Task _running = Task.CompletedTask;
+    private IReadOnlyList<CharacterSummary> _characters = [];
+    private int _character;
+    private int _class;
+
+    /// <summary>Creates the model over one client graph.</summary>
+    /// <param name="graph">The composed client.</param>
+    public ClientScreens(ClientGraph graph)
+    {
+        _graph = graph;
+        _events = graph.Runtime.Events.Subscribe();
+        Bindings = Bind();
+    }
+
+    /// <summary>The names screen files can use.</summary>
+    public InterfaceBindings Bindings { get; }
+
+    /// <summary>The screen to show: <c>Login</c>, <c>Characters</c> or <c>Hud</c>.</summary>
+    public string Screen { get; private set; } = "Login";
+
+    /// <summary>The message of the menu screens.</summary>
+    public string Status { get; private set; } = string.Empty;
+
+    /// <summary>The user name typed on the login screen.</summary>
+    public Func<(string User, string Password)> Credentials { get; set; } = () => (string.Empty, string.Empty);
+
+    /// <summary>The name typed for a new character.</summary>
+    public Func<string> NewCharacterName { get; set; } = () => string.Empty;
+
+    /// <summary>Whether the inventory window is open.</summary>
+    public bool InventoryOpen { get; set; }
+
+    /// <summary>Whether the equipment window is open.</summary>
+    public bool EquipmentOpen { get; set; }
+
+    /// <summary>Whether the character window is open.</summary>
+    public bool CharacterOpen { get; set; }
+
+    /// <summary>The open shop, if any.</summary>
+    public ContentId<ShopDefinition>? Shop { get; set; }
+
+    /// <summary>The player's replicated entity, once in the world.</summary>
+    public ReplicaEntity? Player =>
+        _graph.World.TryGet(_graph.Player.Key, out ReplicaEntity? entity) ? entity : null;
+
+    private ContentSnapshot Content => _graph.Game.Snapshot;
+
+    /// <summary>Finishes the running request and collects what happened since the last frame.</summary>
+    public void Update()
+    {
+        if (_running.IsCompleted)
+        {
+            if (_running.Exception is { } failure)
+            {
+                Status = failure.GetBaseException().Message;
+                _running = Task.CompletedTask;
+            }
+
+            if (_pending is { } next)
+            {
+                _pending = null;
+                _running = next();
+            }
+        }
+
+        while (_events.TryRead(out ClientEvent raised))
+        {
+            Record(raised);
+        }
+    }
+
+    /// <summary>Signs in and moves to the character screen.</summary>
+    public void LogIn(string user, string password) => Run(async () =>
+    {
+        Status = "Signing in...";
+        ClientCommandResult result = await _graph.Session.LoginAsync(user, password);
+        if (!result.Succeeded)
+        {
+            Status = result.Error!;
+            return;
+        }
+
+        await RefreshCharactersAsync();
+        Status = _characters.Count == 0 ? "Create a character to play." : string.Empty;
+        Screen = "Characters";
+    });
+
+    /// <summary>Enters the world with one character.</summary>
+    /// <param name="name">The character name, or <see langword="null"/> for the selected one.</param>
+    public void Play(string? name = null) => Run(async () =>
+    {
+        CharacterSummary? chosen = name is null
+            ? _characters.ElementAtOrDefault(_character)
+            : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (chosen is null)
+        {
+            Status = "Choose a character first.";
+            return;
+        }
+
+        Status = "Entering the world...";
+        ClientCommandResult result = await _graph.Session.SelectCharacterAsync(chosen.Id);
+        if (!result.Succeeded)
+        {
+            Status = result.Error!;
+            return;
+        }
+
+        Status = string.Empty;
+        Screen = "Hud";
+    });
+
+    /// <summary>Sends a chat line.</summary>
+    public void Say(string text) => Send(() => _graph.Session.SendChatAsync(text));
+
+    /// <summary>Sends a request and shows its failure in the chat log.</summary>
+    public void Send(Func<Task<ClientCommandResult>> request) => _ = ReportAsync(request);
+
+    /// <summary>Adds a line to the chat log.</summary>
+    public void Log(string line)
+    {
+        lock (_chat)
+        {
+            _chat.Add(line);
+            if (_chat.Count > 8)
+            {
+                _chat.RemoveAt(0);
+            }
+        }
+    }
+
+    /// <summary>The localized name of a definition, or its key.</summary>
+    public string Text(LocalizationKey key) =>
+        Content.Localization.TryGet(key, out string? value) ? value : key.Value;
+
+    private async Task ReportAsync(Func<Task<ClientCommandResult>> request)
+    {
+        ClientCommandResult result = await request();
+        if (!result.Succeeded)
+        {
+            Log(result.Error!);
+        }
+    }
+
+    private void Run(Func<Task> work)
+    {
+        if (_running.IsCompleted)
+        {
+            _pending = work;
+        }
+    }
+
+    private async Task RefreshCharactersAsync()
+    {
+        CharacterListResult list = await _graph.Session.ListCharactersAsync();
+        _characters = list.Characters;
+        _character = Math.Clamp(_character, 0, Math.Max(0, _characters.Count - 1));
+    }
+
+    private void Record(in ClientEvent raised)
+    {
+        var self = _graph.Player.Key;
+        switch (raised.Kind)
+        {
+            case ClientEventKind.Chat:
+                Log(raised.Subject == self
+                    ? $"You: {raised.Message}"
+                    : $"{NameOf(raised.Subject)}: {raised.Message}");
+                break;
+            case ClientEventKind.Damage when raised.Subject == self:
+                Log($"You hit {NameOf(raised.Target)} for {raised.Amount}.");
+                break;
+            case ClientEventKind.Damage when raised.Target == self:
+                Log($"{NameOf(raised.Subject)} hits you for {raised.Amount}.");
+                break;
+            case ClientEventKind.LevelUp when raised.Subject == self:
+                _graph.Player.Level = raised.Amount;
+                Log($"You reached level {raised.Amount}!");
+                break;
+        }
+    }
+
+    private string NameOf(EntityKey key)
+    {
+        if (!_graph.World.TryGet(key, out ReplicaEntity? entity))
+        {
+            return "Someone";
+        }
+
+        if (entity.Profile is { } profile)
+        {
+            return profile.Name;
+        }
+
+        return entity.Npc is { } npc && Content.Definitions.Npcs.TryGet(npc, out var definition)
+            ? Text(definition.Name)
+            : "Someone";
+    }
+
+    private string ItemName(ContentId<ItemDefinition> id) =>
+        Content.Definitions.Items.TryGet(id, out var item) ? Text(item.Name) : "Unknown item";
+
+    private InterfaceBindings Bind()
+    {
+        var bindings = new InterfaceBindings();
+        BindMenus(bindings);
+        BindPlayer(bindings);
+        BindWindows(bindings);
+        return bindings;
+    }
+
+    private void BindMenus(InterfaceBindings b)
+    {
+        b.Values["client.status"] = () => Status;
+        b.Values["client.class"] = () => SelectedClass() is { } c ? "Class: " + Text(c.Name) : "No classes";
+        b.Actions["client.login"] = () =>
+        {
+            var (user, password) = Credentials();
+            LogIn(user, password);
+        };
+        b.Actions["client.register"] = () => Run(async () =>
+        {
+            var (user, password) = Credentials();
+            IClientSessionCommands commands = _graph.Session;
+            ClientCommandResult result = await commands.RegisterAsync(user, password);
+            Status = result.Succeeded ? "Account created. You can log in now." : result.Error!;
+        });
+        b.Actions["client.create_character"] = () => Run(async () =>
+        {
+            ClientCommandResult result = await _graph.Session.CreateCharacterAsync(NewCharacterName());
+            Status = result.Succeeded ? "Character created." : result.Error!;
+            await RefreshCharactersAsync();
+        });
+        b.Actions["client.delete_character"] = () => Run(async () =>
+        {
+            if (_characters.ElementAtOrDefault(_character) is { } chosen)
+            {
+                ClientCommandResult result = await _graph.Session.DeleteCharacterAsync(chosen.Id);
+                Status = result.Succeeded ? "Character deleted." : result.Error!;
+                await RefreshCharactersAsync();
+            }
+        });
+        b.Actions["client.next_class"] = () => _class++;
+        b.Actions["client.play"] = () => Play();
+        b.Actions["client.logout"] = () => Run(async () =>
+        {
+            await _graph.Session.DisconnectAsync();
+            Status = string.Empty;
+            Screen = "Login";
+        });
+        b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
+            $"{(index == _character ? "> " : string.Empty)}{c.Name}  (level {c.Level})",
+            () => _character = index))];
+    }
+
+    private ClassDefinition? SelectedClass()
+    {
+        var classes = Content.Definitions.Classes.All;
+        return classes.Length == 0 ? null : classes[_class % classes.Length];
+    }
+
+    private void BindPlayer(InterfaceBindings b)
+    {
+        b.Values["player.title"] = () =>
+            $"{_graph.Player.Name}   level {Player?.Progression?.Level ?? _graph.Player.Level}";
+        b.Values["player.health"] = () => Player is { } p ? $"Health {p.Vitals.Hp}/{p.Vitals.MaxHp}" : "Health";
+        b.Values["player.mana"] = () => Player is { } p ? $"Mana {p.Vitals.Mp}/{p.Vitals.MaxMp}" : "Mana";
+        b.Values["player.experience"] = () => Player?.Progression is { } p
+            ? $"Experience {p.Experience}/{ExperienceFor(p.Level + 1)}"
+            : "Experience";
+        b.Percents["player.health_percent"] = () => Player is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
+        b.Percents["player.mana_percent"] = () => Player is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
+        b.Percents["player.experience_percent"] = () => Player?.Progression is { } p
+            ? Percent(
+                p.Experience - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)),
+                ExperienceFor(p.Level + 1) - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)))
+            : 0;
+        b.Values["player.stat_points"] = () => $"Stat points: {Player?.Progression?.StatPoints ?? 0}";
+        b.Flags["player.can_spend"] = () => Player?.Progression?.StatPoints > 0;
+        Stat(b, "strength", AttributeKind.Strength, p => p.Strength);
+        Stat(b, "endurance", AttributeKind.Endurance, p => p.Endurance);
+        Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
+        Stat(b, "agility", AttributeKind.Agility, p => p.Agility);
+        Stat(b, "will", AttributeKind.Will, p => p.Will);
+        b.Values["chat.log"] = () =>
+        {
+            lock (_chat)
+            {
+                return string.Join('\n', _chat);
+            }
+        };
+
+        // The server does not replicate gold yet.
+        b.Values["player.gold"] = () => string.Empty;
+        b.Values["game.hint"] = () => string.Empty;
+    }
+
+    private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)
+    {
+        b.Values["player." + name] = () => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{kind}: {(Player?.Progression is { } p ? read(p) : 0)}");
+        b.Actions["rpg.spend_" + name] = () => Send(() => _graph.Session.AllocateStatAsync(kind));
+    }
+
+    private long ExperienceFor(int level)
+    {
+        // Mirrors the server's curve: each threshold is the previous one grown by a fixed share.
+        var rules = Content.Rules.Progression;
+        long required = rules.BaseExperience;
+        for (var current = 1; current < level; current++)
+        {
+            required = required * (1000L + rules.ExperienceGrowthPerMille) / 1000;
+        }
+
+        return required;
+    }
+
+    private static double Percent(long value, long maximum) =>
+        maximum <= 0 ? 0 : Math.Clamp(100.0 * value / maximum, 0, 100);
+
+    private void BindWindows(InterfaceBindings b)
+    {
+        b.Flags["window.inventory"] = () => InventoryOpen;
+        b.Flags["window.equipment"] = () => EquipmentOpen;
+        b.Flags["window.character"] = () => CharacterOpen;
+        b.Flags["window.shop"] = () => Shop is not null;
+        b.Actions["rpg.toggle_inventory"] = () => InventoryOpen = !InventoryOpen;
+        b.Actions["rpg.toggle_equipment"] = () => EquipmentOpen = !EquipmentOpen;
+        b.Actions["rpg.toggle_character"] = () => CharacterOpen = !CharacterOpen;
+        b.Actions["rpg.close_inventory"] = () => InventoryOpen = false;
+        b.Actions["rpg.close_equipment"] = () => EquipmentOpen = false;
+        b.Actions["rpg.close_shop"] = () => Shop = null;
+        b.Lists["inventory.items"] = InventoryRows;
+        b.Lists["equipment.items"] = EquipmentRows;
+        b.Lists["shop.stock"] = ShopRows;
+    }
+
+    private IReadOnlyList<ListEntry> InventoryRows()
+    {
+        var rows = new List<ListEntry>();
+        if (Player?.Inventory is not { } inventory)
+        {
+            return rows;
+        }
+
+        for (var index = 0; index < inventory.Slots.Length && rows.Count < 12; index++)
+        {
+            InventorySlotView slot = inventory[index];
+            if (!slot.IsEmpty)
+            {
+                var at = index;
+                rows.Add(new ListEntry($"{ItemName(slot.Item)} x{slot.Amount}", () => UseSlot(at, slot)));
+            }
+        }
+
+        return rows;
+    }
+
+    private void UseSlot(int index, InventorySlotView slot)
+    {
+        if (Shop is { } shop)
+        {
+            Send(() => _graph.Session.SellAsync(shop, slot.Item, 1));
+        }
+        else if (Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
+        {
+            Send(() => _graph.Session.EquipAsync(index));
+        }
+        else
+        {
+            Send(() => _graph.Session.UseItemAsync(index));
+        }
+    }
+
+    private IReadOnlyList<ListEntry> EquipmentRows()
+    {
+        var rows = new List<ListEntry>();
+        if (Player?.Equipment is not { } equipment)
+        {
+            return rows;
+        }
+
+        for (var index = 0; index < equipment.Slots.Length; index++)
+        {
+            InventorySlotView slot = equipment[index];
+            var place = (EquipmentSlot)index;
+            rows.Add(new ListEntry(
+                $"{place}: {(slot.IsEmpty ? "-" : ItemName(slot.Item))}",
+                () => Send(() => _graph.Session.UnequipAsync(place))));
+        }
+
+        return rows;
+    }
+
+    private IReadOnlyList<ListEntry> ShopRows() =>
+        Shop is { } id && Content.Definitions.Shops.TryGet(id, out var shop)
+            ? [.. shop.Items.Select(stock => new ListEntry(
+                $"{ItemName(stock.Item)}  -  {stock.BuyPrice} gold",
+                () => Send(() => _graph.Session.BuyAsync(id, stock.Item, 1))))]
+            : [];
+}

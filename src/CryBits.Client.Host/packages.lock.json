@@ -2,6 +2,16 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
+      "Gum.MonoGame": {
+        "type": "Direct",
+        "requested": "[2026.12.2.1, )",
+        "resolved": "2026.12.2.1",
+        "contentHash": "KTml94QM8EK7UbVHjjaSZYJBo3aqYVWuFMak1yuhlWDCi9D+gn1LiEp917r1JvlCYPcxMns+tTKNhVxPcgVezw==",
+        "dependencies": {
+          "FlatRedBall.GumCommon": "2026.12.2.1",
+          "TextCopy": "6.2.1"
+        }
+      },
       "MonoGame.Framework.DesktopGL": {
         "type": "Direct",
         "requested": "[3.8.6.1, )",
@@ -12,6 +22,32 @@
           "MonoGame.Library.SDL": "2.32.10.2",
           "NVorbis": "0.10.4"
         }
+      },
+      "BrotliSharpLib": {
+        "type": "Transitive",
+        "resolved": "0.3.3",
+        "contentHash": "/z74VNg6etlQK/N1mSD5Tz2qQUZqc3RMiuv2F8Q/MOfvg4l7a6lDYhQQTPd9s9saSokh1GqUD7JTuunOiQid8w=="
+      },
+      "CsvHelper": {
+        "type": "Transitive",
+        "resolved": "33.1.0",
+        "contentHash": "kqfTOZGrn7NarNeXgjh86JcpTHUoeQDMB8t9NVa/ZtlSYiV1rxfRnQ49WaJsob4AiGrbK0XDzpyKkBwai4F8eg=="
+      },
+      "FlatRedBall.GumCommon": {
+        "type": "Transitive",
+        "resolved": "2026.12.2.1",
+        "contentHash": "LeOqNjq4GNwA49FCA8v+e+ZtJzbPYHzCiJ/774vdfHa29xZk5rSBmLMVbh31hIN7Cwdg7IsLx1AOHrSh4H/6Gg==",
+        "dependencies": {
+          "BrotliSharpLib": "0.3.3",
+          "CsvHelper": "33.1.0",
+          "FlatRedBall.InterpolationCore": "2026.11.27.1138",
+          "SharpCompress": "0.48.0"
+        }
+      },
+      "FlatRedBall.InterpolationCore": {
+        "type": "Transitive",
+        "resolved": "2026.11.27.1138",
+        "contentHash": "d7CCRH5FjWiMQS/TInGdLpTuw86GRrP2+EmFIpOHRgzR08KhYQGMKa6WLoMARw8IGhG0bbyUExHSyFwsqjsz7w=="
       },
       "HarfBuzzSharp.NativeAssets.macOS": {
         "type": "Transitive",
@@ -38,6 +74,11 @@
         "resolved": "0.10.4",
         "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
       },
+      "SharpCompress": {
+        "type": "Transitive",
+        "resolved": "0.48.0",
+        "contentHash": "6k0Sa9gf85Sz9Npy7jnn5UPerejrAa3FxU9Gq5T6PwFWHUhUIdF903TjPiJtrYjXFJsXbnccaWSNMHzEg27DwQ=="
+      },
       "SkiaSharp.NativeAssets.macOS": {
         "type": "Transitive",
         "resolved": "3.119.4",
@@ -47,6 +88,11 @@
         "type": "Transitive",
         "resolved": "3.119.4",
         "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
+      },
+      "TextCopy": {
+        "type": "Transitive",
+        "resolved": "6.2.1",
+        "contentHash": "ryejViUBmHQ2XMie2AiRBn7KVKu2Gh/hqrctGSAUf1BufwfPjr+MWuACNBaiG+40TMbWRDJZgV73Tpl9hggeRw=="
       },
       "crybits.client.composition": {
         "type": "Project",
