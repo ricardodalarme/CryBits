@@ -269,6 +269,23 @@ public sealed class LocalizationEditorTests
         Assert.Equal("Score: {0}", module.PreviewText);
     }
 
+    [Fact]
+    public void AddingAKeyTheLocaleAlreadyHas_DoesNotOverwriteIt()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+        module.NewKey = "greeting";
+        module.NewValue = "Overwritten";
+
+        module.AddEntry();
+
+        Assert.False(session.HasChanges);
+        Assert.Equal("Overwritten", module.NewValue);
+        Assert.Equal("Hello {name}", module.Entries.Single(row => row.Key.Equals(Greeting)).Value);
+    }
+
     private static ContentSnapshot MultiLocaleBase()
     {
         var localization = new LocalizationSet(

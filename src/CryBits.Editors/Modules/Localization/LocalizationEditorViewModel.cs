@@ -372,7 +372,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
             $"Locale table {locale} selected. Add an entry to stage it in the workspace.");
     }
 
-    /// <summary>Stages a new or updated entry for the selected locale.</summary>
+    /// <summary>Stages a new entry for the selected locale; an existing key is left unchanged.</summary>
     public void AddEntry()
     {
         var keyText = NewKey.Trim();
@@ -390,6 +390,13 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
         var locale = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
         var key = new LocalizationKey(keyText);
+        if (_set.ContainsInLocale(key, locale))
+        {
+            Status = FormattableString.Invariant(
+                $"The locale {locale} already has {keyText}. Select it in the list and use Save entry to change it.");
+            return;
+        }
+
         _selectedLocale = locale;
         _selectedKey = keyText;
         string value = NewValue ?? string.Empty;
