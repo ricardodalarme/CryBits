@@ -6,6 +6,12 @@ public sealed class ComponentAttribute(string name) : Attribute
 {
     /// <summary>The <c>module.thing</c> name.</summary>
     public string Name => name;
+
+    /// <summary>Whether it is saved with the character, under its name.</summary>
+    public bool Saved { get; init; }
+
+    /// <summary>Whether the owning player's client receives it.</summary>
+    public bool Owner { get; init; }
 }
 
 /// <summary>Names a command struct: a request a player sends.</summary>
