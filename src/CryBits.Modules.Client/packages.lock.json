@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "crybits.content": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
+      "crybits.core": {
+        "type": "Project"
+      },
+      "crybits.input": {
+        "type": "Project"
+      },
+      "crybits.modules": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )"
+        }
+      },
+      "crybits.simulation.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+using CryBits.Content.Catalogs;
+using Mining.Shared;
+using Xunit;
+
+namespace CryBits.Modules.Tests;
+
+public sealed class DefinitionTests : IDisposable
+{
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("crybits-modules");
+
+    public void Dispose() => _folder.Delete(recursive: true);
+
+    private void Write(string file, string json)
+    {
+        var ores = _folder.CreateSubdirectory("definitions/mygame.ore");
+        File.WriteAllText(Path.Combine(ores.FullName, file), json);
+    }
+
+    private static GameModel Model() => new GameBuilder().Add<MiningShared>().Build();
+
+    [Fact]
+    public void Module_definitions_are_read_by_type()
+    {
+        Write("tin.json", """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5d", "name": "ore.tin", "experience": 3 }""");
+
+        var set = Model().LoadDefinitions(_folder.FullName, DefinitionSet.Empty);
+
+        Assert.Equal(3, Assert.Single(set.Get<OreDefinition>().Items).Experience);
+        Assert.Same(set.Items, set.Get<CryBits.Content.Definitions.ItemDefinition>());
+        Assert.Empty(DefinitionSet.Empty.Get<OreDefinition>().Items);
+    }
+
+    [Fact]
+    public void Every_wrong_file_is_named_with_its_field()
+    {
+        Write("a.json", """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5d", "name": "ore.a", "experience": 0 }""");
+        Write("b.json", """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5e", "name": "ore.b", "experience": 1, "drop": "0198f2d4-6c1a-7b3e-9d20-000000000001" }""");
+        Write("c.json", """{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5f", "name": "ore.c", "experiense": 1 }""");
+
+        var error = Assert.Throws<ModuleException>(
+            () => Model().LoadDefinitions(_folder.FullName, DefinitionSet.Empty));
+
+        Assert.Contains("a.json: field 'experience' must be above zero", error.Message, StringComparison.Ordinal);
+        Assert.Contains("b.json: field 'drop' refers to ItemDefinition", error.Message, StringComparison.Ordinal);
+        Assert.Contains("c.json", error.Message, StringComparison.Ordinal);
+        Assert.Contains("experiense", error.Message, StringComparison.Ordinal);
+    }
+}

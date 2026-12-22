@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Catalogs;
 
@@ -37,6 +38,42 @@ public sealed record DefinitionSet
         Shops = shops;
         Tilesets = tilesets;
     }
+
+    private ImmutableDictionary<Type, object> ModuleCatalogs { get; init; } = ImmutableDictionary<Type, object>.Empty;
+
+    /// <summary>The catalog of one definition type, including the types modules add.</summary>
+    /// <typeparam name="T">The definition type.</typeparam>
+    /// <returns>The catalog, empty when the content holds none of that type.</returns>
+    public DefinitionCatalog<T> Get<T>()
+        where T : Definition<T> =>
+        BuiltIn<T>()
+        ?? (ModuleCatalogs.TryGetValue(typeof(T), out var catalog)
+            ? (DefinitionCatalog<T>)catalog
+            : DefinitionCatalog<T>.Empty);
+
+    /// <summary>A copy of this set that also holds the catalog of a definition type a module adds.</summary>
+    /// <typeparam name="T">The definition type.</typeparam>
+    /// <param name="catalog">The catalog, replacing any earlier one of the type.</param>
+    /// <exception cref="ArgumentException">The type is one of the engine's own catalogs.</exception>
+    public DefinitionSet With<T>(DefinitionCatalog<T> catalog)
+        where T : Definition<T>
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (BuiltIn<T>() is not null)
+        {
+            throw new ArgumentException($"{typeof(T).Name} has its own property on the set.", nameof(catalog));
+        }
+
+        return this with { ModuleCatalogs = ModuleCatalogs.SetItem(typeof(T), catalog) };
+    }
+
+    private DefinitionCatalog<T>? BuiltIn<T>()
+        where T : Definition<T> =>
+        (object)Classes as DefinitionCatalog<T>
+        ?? (object)Items as DefinitionCatalog<T>
+        ?? (object)Npcs as DefinitionCatalog<T>
+        ?? (object)Shops as DefinitionCatalog<T>
+        ?? (object)Tilesets as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(

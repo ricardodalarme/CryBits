@@ -2,16 +2,6 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
-      "Microsoft.CodeAnalysis.CSharp": {
-        "type": "Direct",
-        "requested": "[5.12.0, )",
-        "resolved": "5.12.0",
-        "contentHash": "6W6vBcpQFjlxog+KUGNM2fFy+XA2StC1PtnkEkechk68vFy3a28tGjEdnoA7NrxhMdr8a+zh/AmiUtBAmdkQPg==",
-        "dependencies": {
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0",
-          "Microsoft.CodeAnalysis.Common": "[5.12.0]"
-        }
-      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.13.0, )",
@@ -40,11 +30,6 @@
         "type": "Transitive",
         "resolved": "6.0.0",
         "contentHash": "UcSjPsst+DfAdJGVDsu346FX0ci0ah+lw3WRtn18NUwEqRt70HaOQ7lI72vy3+1LxtqI3T5GWwV39rQSrCzAeg=="
-      },
-      "Microsoft.CodeAnalysis.Analyzers": {
-        "type": "Transitive",
-        "resolved": "5.9.0",
-        "contentHash": "jMNOo+uoBGiWbZ6Wx0dqU93r5WD4P5WnIRZdoz67RP5N09OUetHgAbo4L7hihOH1NHdD2TgW5/l+SP4gQukwww=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -184,6 +169,30 @@
       "crybits.input": {
         "type": "Project"
       },
+      "crybits.modules": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )"
+        }
+      },
+      "crybits.modules.client": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Input": "[1.0.0, )",
+          "CryBits.Modules": "[1.0.0, )"
+        }
+      },
+      "crybits.modules.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Modules": "[1.0.0, )",
+          "CryBits.Simulation": "[1.0.0, )"
+        }
+      },
       "crybits.simulation": {
         "type": "Project",
         "dependencies": {
@@ -208,13 +217,24 @@
           "CryBits.Simulation.Contracts": "[1.0.0, )"
         }
       },
-      "Microsoft.CodeAnalysis.Common": {
-        "type": "CentralTransitive",
-        "requested": "[5.12.0, )",
-        "resolved": "5.12.0",
-        "contentHash": "0C7o9ys497xp0kZ64sL7C6nY/5WPQlxia28VlezdonBmjxbC6mIovAYs8mBoh/QooxBBZQCo/wMuZnV1kNk9GA==",
+      "mining.client": {
+        "type": "Project",
         "dependencies": {
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0"
+          "CryBits.Modules.Client": "[1.0.0, )",
+          "Mining.Shared": "[1.0.0, )"
+        }
+      },
+      "mining.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Modules.Server": "[1.0.0, )",
+          "Mining.Shared": "[1.0.0, )"
+        }
+      },
+      "mining.shared": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Modules": "[1.0.0, )"
         }
       }
     }
