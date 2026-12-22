@@ -115,6 +115,45 @@ public sealed class ServerModuleTests
         Assert.Contains("Ratio.Part", error.Message, StringComparison.Ordinal);
     }
 
+    private readonly record struct Arrow(System.Numerics.Vector2 Way);
+
+    private readonly record struct Wave(System.Numerics.Complex? Phase);
+
+    private readonly record struct Stamped(DateTime At);
+
+    [Fact]
+    public void Runtime_values_that_are_not_exact_are_refused()
+    {
+        Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<Arrow>("mygame.arrow").Build());
+        Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<Wave>("mygame.wave").Build());
+        Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<Stamped>("mygame.stamped").Build());
+    }
+
+    private readonly record struct Choice(int? Target, int Other);
+
+    [Fact]
+    public void An_empty_nullable_field_hashes_apart_from_zero()
+    {
+        var model = new GameBuilder().AddComponent<Choice>("mygame.choice").AddServer(new NoSystems()).Build();
+        ulong HashOf(Choice choice)
+        {
+            var world = model.Server().CreateWorld();
+            var entity = world.Create(new EntityKey(Guid.AllBitsSet));
+            world.Add(entity, choice);
+            return CanonicalStateHasher.Hash(world);
+        }
+
+        Assert.NotEqual(HashOf(new Choice(null, 0)), HashOf(new Choice(0, 0)));
+        Assert.Equal(HashOf(new Choice(null, 1)), HashOf(new Choice(null, 1)));
+    }
+
+    private sealed class NoSystems : IServerModule
+    {
+        public void Configure(ServerBuilder server)
+        {
+        }
+    }
+
     [System(Name = "mygame.destroyer")]
     private sealed class Destroyer(EntityHandle[] target) : ISystem
     {
