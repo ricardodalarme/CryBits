@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -94,6 +95,31 @@ public sealed class SnapshotBuilderTests
         Assert.DoesNotContain(SnapshotComponentId.Equipment, ids);
         Assert.DoesNotContain(SnapshotComponentId.Hotbar, ids);
         Assert.DoesNotContain(SnapshotComponentId.Progression, ids);
+    }
+
+    [Fact]
+    public void QuestLog_is_replicated_only_to_its_owner()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
+        var quest = new ContentId<QuestDefinition>(Guid.Parse("66666666-6666-6666-6666-666666666666"));
+        QuestLog log = default(QuestLog).With(0, new QuestEntry(quest, 2, 0, 0, 0, Done: false));
+        harness.Zone.World.Add(harness.LocalPlayer, log);
+        harness.Zone.World.Add(other, log);
+
+        SnapshotReadResult decoded = ReplicationHarness.Decode(harness.Tick());
+
+        EntitySpawnSnapshot own = decoded.Spawns.Single(
+            spawn => spawn.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer));
+        EntitySpawnSnapshot theirs = decoded.Spawns.Single(
+            spawn => spawn.Key == harness.Zone.World.Entities.Key(other));
+
+        Assert.Contains(SnapshotComponentId.QuestLog, EntryIds(own.Components.Span));
+        Assert.DoesNotContain(SnapshotComponentId.QuestLog, EntryIds(theirs.Components.Span));
+        Assert.True(SnapshotComponentBodyCodec.TryReadQuestLog(
+            FindEntry(own.Components.Span, SnapshotComponentId.QuestLog),
+            out QuestLog decodedLog));
+        Assert.Equal(log, decodedLog);
     }
 
     [Fact]

@@ -65,6 +65,12 @@ public static class SnapshotComponentBodyCodec
     /// <summary>The size of one <c>HotbarState</c> binding.</summary>
     public const int HotbarSlotSize = 1 + GuidSize + 1;
 
+    /// <summary>The size of one <c>QuestLog</c> entry.</summary>
+    public const int QuestLogSlotSize = GuidSize + (4 * sizeof(int)) + 1;
+
+    /// <summary>The size of a <c>QuestLog</c> body.</summary>
+    public const int QuestLogBodySize = sizeof(ushort) + (QuestLog.Capacity * QuestLogSlotSize);
+
     /// <summary>The size of the fixed part of a <c>PlayerProfile</c> body.</summary>
     public const int PlayerProfileHeaderSize = GuidSize + 1 + 1;
 
@@ -524,6 +530,87 @@ public static class SnapshotComponentBodyCodec
         }
 
         value = result;
+        return true;
+    }
+
+    /// <summary>Writes the body of a <c>QuestLog</c> component.</summary>
+    /// <param name="writer">Destination buffer writer.</param>
+    /// <param name="value">Quest log to encode.</param>
+    /// <remarks>
+    /// <c>u16 slotCount</c>, then per slot <c>16-byte quest, i32 kills0, i32 kills1, i32 kills2,
+    /// i32 kills3, u8 done</c>. Empty slots carry an all-zero entry, so the body is fixed width.
+    /// </remarks>
+    public static void WriteQuestLog(IBufferWriter<byte> writer, in QuestLog value)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+
+        Span<byte> body = writer.GetSpan(QuestLogBodySize);
+        BinaryPrimitives.WriteUInt16LittleEndian(body, QuestLog.Capacity);
+
+        var offset = sizeof(ushort);
+        for (var slot = 0; slot < QuestLog.Capacity; slot++)
+        {
+            QuestEntry entry = value[slot];
+            if (!entry.Quest.Value.TryWriteBytes(body.Slice(offset, GuidSize)))
+            {
+                throw new ArgumentException("A quest identity could not be encoded.", nameof(value));
+            }
+
+            offset += GuidSize;
+            BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), entry.Kills0);
+            offset += sizeof(int);
+            BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), entry.Kills1);
+            offset += sizeof(int);
+            BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), entry.Kills2);
+            offset += sizeof(int);
+            BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), entry.Kills3);
+            offset += sizeof(int);
+            body[offset] = entry.Done ? (byte)1 : (byte)0;
+            offset++;
+        }
+
+        writer.Advance(QuestLogBodySize);
+    }
+
+    /// <summary>Reads the body of a <c>QuestLog</c> component.</summary>
+    /// <param name="body">Encoded body.</param>
+    /// <param name="value">Decoded quest log.</param>
+    /// <returns><see langword="true"/> when the body has the declared shape.</returns>
+    public static bool TryReadQuestLog(ReadOnlySpan<byte> body, out QuestLog value)
+    {
+        value = default;
+        if (body.Length != QuestLogBodySize)
+        {
+            return false;
+        }
+
+        if (BinaryPrimitives.ReadUInt16LittleEndian(body) != QuestLog.Capacity)
+        {
+            return false;
+        }
+
+        var log = default(QuestLog);
+        var offset = sizeof(ushort);
+        for (var slot = 0; slot < QuestLog.Capacity; slot++)
+        {
+            var quest = new ContentId<QuestDefinition>(new Guid(body.Slice(offset, GuidSize)));
+            offset += GuidSize;
+
+            var kills0 = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
+            offset += sizeof(int);
+            var kills1 = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
+            offset += sizeof(int);
+            var kills2 = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
+            offset += sizeof(int);
+            var kills3 = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
+            offset += sizeof(int);
+            var done = body[offset] != 0;
+            offset++;
+
+            log = log.With(slot, new QuestEntry(quest, kills0, kills1, kills2, kills3, done));
+        }
+
+        value = log;
         return true;
     }
 

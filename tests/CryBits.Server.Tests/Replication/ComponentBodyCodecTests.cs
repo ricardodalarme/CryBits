@@ -164,6 +164,15 @@ public sealed class ComponentBodyCodecTests
             out HotbarState decodedHotbar));
         Assert.Equal(hotbar, decodedHotbar);
 
+        var quest = new ContentId<QuestDefinition>(Guid.Parse("55555555-5555-5555-5555-555555555555"));
+        QuestLog questLog = default(QuestLog).With(
+            0,
+            new QuestEntry(quest, 2, 1, 0, 0, Done: true));
+        Assert.True(SnapshotComponentBodyCodec.TryReadQuestLog(
+            Write(w => SnapshotComponentBodyCodec.WriteQuestLog(w, questLog)),
+            out QuestLog decodedQuestLog));
+        Assert.Equal(questLog, decodedQuestLog);
+
         var progression = new Progression(900, 7, 2, 1, 2, 3, 4, 5);
         Assert.True(SnapshotComponentBodyCodec.TryReadProgression(
             Write(w => SnapshotComponentBodyCodec.WriteProgression(w, progression)),
@@ -231,6 +240,7 @@ public sealed class ComponentBodyCodecTests
         Assert.False(SnapshotComponentBodyCodec.TryReadPlayerProfile([0x01], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadNpcState([0x01], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadGroundItem([0x01], out _));
+        Assert.False(SnapshotComponentBodyCodec.TryReadQuestLog([0x01], out _));
     }
 
     [Fact]
