@@ -549,9 +549,6 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
                     Tiles = _pendingTiles,
                 };
                 builder.AddRange(TilesetAtlasValidator.Validate(candidate, _pageSize));
-                builder.AddRange(TilesetAtlasValidator.ValidatePalette(
-                    _draft.Maps.Items.Select(static map => map.Definition),
-                    candidate));
             }
         }
 

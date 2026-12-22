@@ -65,8 +65,7 @@ public static class TileGridBuilder
 /// <see cref="CryBits.Content.Validation.ContentValidator"/> owns reference integrity and asset
 /// metadata. This validator answers the questions an import surface must answer before it lets the
 /// author stage tiles: duplicate tile indices, tiles that fall outside the imported page, and frames
-/// that overlap. Palette checks are limited to the map-level fact the editor can see — whether a map
-/// palette names the tileset texture at all; the per-tile asset index is the validator's rule.
+/// that overlap.
 /// </para>
 /// <para>
 /// Diagnostics use the <c>tileset/{id}</c> source the workspace resolver understands, so the existing
@@ -89,9 +88,6 @@ public static class TilesetAtlasValidator
 
     /// <summary>The tileset declares tile dimensions that are not positive.</summary>
     public const string InvalidTileDimensions = "tileset.editor.invalid-tile-dimensions";
-
-    /// <summary>The tileset texture is absent from the map palette.</summary>
-    public const string TextureMissingFromPalette = "tileset.editor.texture-missing-from-palette";
 
     /// <summary>Validates the tile geometry of a tileset against the imported page size.</summary>
     /// <param name="tileset">The tileset to validate.</param>
@@ -175,62 +171,6 @@ public static class TilesetAtlasValidator
         return diagnostics.ToImmutable();
     }
 
-    /// <summary>Validates that a map palette can paint the tileset texture.</summary>
-    /// <param name="map">The map whose palette paints the tileset.</param>
-    /// <param name="tileset">The tileset being painted.</param>
-    /// <returns>A warning when the palette does not name the tileset texture; otherwise empty.</returns>
-    /// <remarks>
-    /// A map palette is a list of textures, and a tile stores an index into that list. The editor can
-    /// therefore answer only the whole-palette question: does this map name the tileset texture at all?
-    /// Whether a particular tile's index resolves to a valid palette slot is
-    /// <see cref="CryBits.Content.Validation.ContentValidator"/>'s rule and is not re-checked here.
-    /// </remarks>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static ImmutableArray<Diagnostic> ValidatePalette(MapDefinition map, TilesetDefinition tileset)
-    {
-        ArgumentNullException.ThrowIfNull(map);
-        ArgumentNullException.ThrowIfNull(tileset);
-
-        var palette = map.AssetPalette;
-        for (var index = 0; index < palette.Length; index++)
-        {
-            if (palette[index] == tileset.Texture)
-            {
-                return [];
-            }
-        }
-
-        return
-        [
-            new Diagnostic(
-                TextureMissingFromPalette,
-                DiagnosticSeverity.Warning,
-                FormattableString.Invariant(
-                    $"The map palette of {map.Id.Value:D} does not contain the tileset texture {tileset.Texture.Value:D}, so its tiles cannot be painted on this map."),
-                Source(tileset.Id)),
-        ];
-    }
-
-    /// <summary>Validates the tileset against every map that paints it.</summary>
-    /// <param name="maps">The draft maps.</param>
-    /// <param name="tileset">The tileset being painted.</param>
-    /// <returns>The palette diagnostics for every map, in map identity order.</returns>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static ImmutableArray<Diagnostic> ValidatePalette(
-        IEnumerable<MapDefinition> maps,
-        TilesetDefinition tileset)
-    {
-        ArgumentNullException.ThrowIfNull(maps);
-        ArgumentNullException.ThrowIfNull(tileset);
-
-        var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
-        foreach (var map in maps.OrderBy(static map => map.Id))
-        {
-            diagnostics.AddRange(ValidatePalette(map, tileset));
-        }
-
-        return diagnostics.ToImmutable();
-    }
 
     private static string Source(ContentId<TilesetDefinition> id) =>
         FormattableString.Invariant($"tileset/{id.Value:D}");

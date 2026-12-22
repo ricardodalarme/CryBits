@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Services;
 
@@ -155,6 +156,32 @@ public sealed partial class ShellViewModel
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private AssetId? EnsureBlankTile()
+    {
+        if (_session is not { } session || _folder is not { } store)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!store.Folder.Snapshot.Assets.TryGet(BlankTileAsset.Id, out _))
+            {
+                var assets = store.Folder.EnsureBlankTile();
+                _images.Open(store.Folder.Path);
+                session.ReplaceAssets(assets);
+                AssetsModule.Show(store.Folder, session);
+            }
+
+            return BlankTileAsset.Id;
+        }
+        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = exception.Message;
+            return null;
         }
     }
 

@@ -8,6 +8,8 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -118,6 +120,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         Viewport = new MapViewport(800, 600, TileRect.Zero);
         ApplyAttributeCommand = new RelayCommand(() => ApplyAttribute(), () => _map is not null);
         InitializeSelectionCommands();
+        InitializeMapCommands();
     }
 
     /// <summary>Raised when the editor-only map diagnostics changed.</summary>
@@ -251,7 +254,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         set => ActiveLayer = (MapTileLayer)Math.Clamp(value, 0, 1);
     }
 
-    /// <summary>The selected palette entry, or <see langword="null"/> when the palette is empty.</summary>
+    /// <summary>The selected palette entry, or <see langword="null"/> when there is nothing to paint with.</summary>
     public MapPaletteEntry? SelectedPaletteEntry =>
         _selectedPaletteIndex >= 0 && _selectedPaletteIndex < _palette.Count
             ? _palette[_selectedPaletteIndex].WithCell(PaintSourceX, PaintSourceY, PaintFlags)
@@ -937,14 +940,28 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             return false;
         }
 
-        MapTile value = new(
-            checked((ushort)Math.Clamp(_selectedPaletteIndex, 0, ushort.MaxValue)),
-            checked((ushort)PaintSourceX),
-            checked((ushort)PaintSourceY),
-            PaintFlags);
-        return Apply(
-            MapEditFactory.Paint(_map.Definition.Id, tile, _activeLayer, value),
-            continueStroke);
+        if (SelectedPaletteEntry is not { } entry)
+        {
+            Status = "Create a tileset first, then paint with it.";
+            return false;
+        }
+
+        var definition = _map.Definition;
+        var slot = entry.Index >= 0 ? entry.Index : definition.AssetPalette.Length;
+        var paint = MapEditFactory.Paint(
+            definition.Id,
+            tile,
+            _activeLayer,
+            new MapTile(checked((ushort)slot), checked((ushort)PaintSourceX), checked((ushort)PaintSourceY), PaintFlags));
+
+        // The first tile of a tileset also lists its image in the map.
+        return entry.Index >= 0
+            ? Apply(paint, continueStroke)
+            : ApplySequence(
+            [
+                new SetMapEdit(definition.Id, definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }),
+                paint,
+            ]);
     }
 
     private bool EraseInternal(TilePosition tile, bool continueStroke)
@@ -1282,6 +1299,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(Map));
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
+        LoadMapProperties(snapshot.Assets);
         FrameInvalidated?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1303,33 +1321,49 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(SelectedNpcIndex));
     }
 
+    /// <summary>
+    /// What can be painted: the images this map already uses, then every other tileset of the game.
+    /// </summary>
     private void RebuildPalette()
     {
+        var selected = SelectedPaletteEntry?.Asset;
         _palette.Clear();
         if (_map is { } map)
         {
-            ImmutableArray<AssetId> palette = map.Definition.AssetPalette;
+            var palette = map.Definition.AssetPalette;
             for (var index = 0; index < palette.Length; index++)
             {
-                AssetId asset = palette[index];
-                AssetDescriptor? descriptor = null;
-                if (!asset.IsEmpty)
+                if (palette[index] != BlankTileAsset.Id)
                 {
-                    _assets.TryGet(asset, out descriptor);
+                    AddEntry(index, palette[index]);
                 }
+            }
 
-                var tileset = _definitions.Tilesets.Items.FirstOrDefault(candidate => candidate.Texture == asset);
-                _palette.Add(new MapPaletteEntry(index, asset, descriptor)
+            foreach (var tileset in _definitions.Tilesets.Items)
+            {
+                if (!palette.Contains(tileset.Texture) && _palette.All(entry => entry.Asset != tileset.Texture))
                 {
-                    Name = tileset is null ? null : Text(tileset.Name),
-                });
+                    AddEntry(-1, tileset.Texture);
+                }
             }
         }
 
-        SelectedPaletteIndex = Math.Min(_selectedPaletteIndex, Math.Max(0, _palette.Count - 1));
+        var kept = _palette.FirstOrDefault(entry => entry.Asset == selected) is { } same ? _palette.IndexOf(same) : -1;
+        _selectedPaletteIndex = kept >= 0 ? kept : Math.Clamp(_selectedPaletteIndex, 0, Math.Max(0, _palette.Count - 1));
+        OnPropertyChanged(nameof(SelectedPaletteIndex));
         OnPropertyChanged(nameof(SelectedPaletteImage));
         OnPropertyChanged(nameof(SelectedPaletteEntry));
         OnPropertyChanged(nameof(PaletteSummary));
+
+        void AddEntry(int index, AssetId asset)
+        {
+            _assets.TryGet(asset, out var descriptor);
+            var tileset = _definitions.Tilesets.Items.FirstOrDefault(candidate => candidate.Texture == asset);
+            _palette.Add(new MapPaletteEntry(index, asset, descriptor)
+            {
+                Name = tileset is null ? null : GameText.Read(_localization, tileset.Name),
+            });
+        }
     }
 
     private string Text(LocalizationKey key) => _localization.Get(key);
