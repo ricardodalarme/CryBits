@@ -50,6 +50,59 @@ In JSON:
 Effects are an open set because modules add to them. C# 15 `closed` and `union`
 types are for results only the engine defines.
 
+## Movement
+
+Characters move freely in any direction ([ADR-078](../decisions/0078-characters-move-freely.md)).
+The grid is for painting maps and finding paths.
+
+```mermaid
+flowchart LR
+    keys["Keys or stick"] --> input["Direction for this tick"]
+    ai["NPC path"] --> input
+    route["Event move route"] --> input
+    input --> kernel["Movement kernel<br/>slide along walls"]
+    walls["Tile shapes, doors"] --> kernel
+    kernel --> pos["New position"] --> area["Entered an area?<br/>warp, event, safe zone"]
+```
+
+- Players, NPCs and event move routes use the same kernel.
+- A character collides with a small box at its feet, so its head can overlap a wall behind it.
+- Characters pass through each other. Doors, chests and other objects can block.
+- Arriving on a warp does not trigger it again until the character has left it.
+
+## Combat
+
+A weapon, spell or NPC skill sets its own reach, speed and shape:
+
+| Shape | Example |
+|---|---|
+| Target | bow shot, heal |
+| Arc | sword swing |
+| Line | spear, beam |
+| Circle | explosion |
+| Projectile | fireball that can hit a wall |
+
+An attack has a wind-up, a hit and a recovery, counted in ticks. The server decides who was
+hit. Animations follow these times and never change them.
+
+## NPC behaviour
+
+An NPC has a short list of rules. The first rule whose conditions hold decides what it does.
+
+```json
+[
+  { "when": "health < 30%", "do": "use_skill", "skill": "heal", "every": 300 },
+  { "when": "enemy within 2", "do": "attack" },
+  { "when": "enemy within 8", "do": "chase", "leash": 15 },
+  { "when": "time 20:00-06:00", "do": "go_to", "place": "home" },
+  { "do": "patrol", "route": "market" }
+]
+```
+
+Boss phases are the same rules with a health condition. Conditions are shared with items and
+events, and modules can add actions. The example is a sketch; the format is decided in
+E07-14.
+
 ## Stats are data
 
 Proposed in [ADR-070](../decisions/0070-stats-equipment-slots-and-item-categories-are-data.md).
@@ -118,7 +171,8 @@ twice. Each run has a command budget per tick, so an endless loop cannot stall a
 | Core | stats, combat, levels, classes, death and respawn |
 | Items | inventory, equipment, hotbar, loot tables, ground items, shops |
 | Magic | spells, status effects, projectiles, areas |
-| World | NPCs, spawns, map events, dialogue, quests, warps, PvP rules |
-| Social | chat, party, trade; later guilds, friends, bank and mail |
+| World | NPC behaviour, spawns, map events, dialogue, quests, warps, day and night, PvP rules |
+| Crafting | recipes, gathering |
+| Social | chat, party, trade; later guilds, friends, bank, mail and auction house |
 
 Every group is optional.

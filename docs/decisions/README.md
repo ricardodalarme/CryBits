@@ -28,6 +28,12 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 | 075 | [Snapshots fit one packet and are prioritised](0075-snapshots-fit-one-packet-and-are-prioritised.md) | proposed |
 | 076 | [Zero-setup development, SQLite first](0076-zero-setup-development-sqlite-first.md) | proposed |
 | 077 | [Gum draws the game's interface](0077-gum-draws-the-game-interface.md) | accepted |
+| 078 | [Characters move freely](0078-characters-move-freely.md) | accepted |
+| 079 | [Tile size is a game setting](0079-tile-size-is-a-game-setting.md) | accepted |
+| 080 | [Characters are layers with named animations](0080-characters-are-layers-with-named-animations.md) | accepted |
+| 081 | [Visual effects are content](0081-visual-effects-are-content.md) | accepted |
+| 082 | [Accounts and characters are created on the server](0082-accounts-and-characters-are-created-on-the-server.md) | accepted |
+| 083 | [Live games can be updated](0083-live-games-can-be-updated.md) | accepted |
 
 ## Earlier decisions
 

@@ -4,11 +4,13 @@
 
 ```text
 MyGame/
-  game.json                 name, start map, enabled features
+  game.json                 name, tile size, start map, enabled features
   content/
     items/iron-sword.json   one file per definition
     spells/fireball.json
     quests/lost-ring.json
+    animations/hero.json    frames and directions of a sprite sheet
+    effects/fire-hit.json   sprites, particles, light, sound
     maps/town.json
     rules/stats.json
   assets/
@@ -46,10 +48,11 @@ flowchart TB
     shell["Editor window"] --> maps["Maps"]
     shell --> defs["Definitions<br/>items, NPCs, spells, quests"]
     shell --> events["Events and dialogue"]
+    shell --> look["Animations<br/>and effects"]
     shell --> assets["Assets and text"]
     shell --> problems["Problems"]
     shell -->|Edit interface| gum["Gum tool"] --> disk
-    maps & defs & events & assets --> doc["Project documents<br/>undo, redo, dirty state"]
+    maps & defs & events & look & assets --> doc["Project documents<br/>undo, redo, dirty state"]
     doc <--> disk[("Game folder")]
     shell --> play["Play"] --> dev["Dev server and client"]
 ```
@@ -58,6 +61,10 @@ flowchart TB
   pickers, lists, effect pickers. A module gets an editor for free and can replace the
   form when it wants something better.
 - **Maps** are painted with tiles, autotiles, areas, spawns, warps and events.
+- **Tiles** have a collision shape: whole, part or one side. Objects can be placed anywhere,
+  with snapping to the grid.
+- **Animations** cuts a sheet into frames, names them and previews all layers together.
+- **Effects** edits a timeline and plays it on a test character.
 - **Edit interface** opens the Gum tool on the game's `ui/` folder. Gum is a separate
   program and comes with the download. See [the client page](client.md#game-interface).
 - **Problems** updates while you type and jumps to the source.
@@ -83,6 +90,12 @@ sequenceDiagram
 
 Production uses the same swap, but only when an operator asks for it. A revision that
 removes something players still own is refused with a list of what uses it.
+
+## Updating a live game
+
+Players get new content when they connect, and the game program updates itself. Saves have a
+version per section and are upgraded when loaded. Removing an item asks for a replacement.
+See [ADR-083](../decisions/0083-live-games-can-be-updated.md).
 
 ## Importing
 

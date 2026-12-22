@@ -1,6 +1,6 @@
 # ADR-040a: Intra-tick movement order is advance-then-start
 
-**Status:** accepted · 2026-10-23
+**Status:** superseded by [ADR-078](0078-characters-move-freely.md) · 2026-12-22
 
 Within `Simulation`, `MovementSystem` first advances every in-flight step once,
 then applies the commands accepted for that tick. A command accepted in tick T

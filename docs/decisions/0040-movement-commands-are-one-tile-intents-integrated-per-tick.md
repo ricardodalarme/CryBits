@@ -1,6 +1,6 @@
 # ADR-040: Movement commands are one-tile intents integrated per tick
 
-**Status:** accepted · 2026-10-23
+**Status:** superseded by [ADR-078](0078-characters-move-freely.md) · 2026-12-22
 
 A `MoveCommand` requests one adjacent tile. The authoritative simulation
 integrates the step over multiple ticks at `SpeedUnitsPerTick` (W3-C), updating

@@ -53,6 +53,9 @@ flowchart LR
     server <-->|commands and snapshots| c2
 ```
 
+Players use Windows, macOS or Linux. Phones stay possible because MonoGame supports them, but
+nothing is tested there. Browsers are not planned: they cannot use UDP directly.
+
 Single-player runs the same server inside the client process. There is no separate
 offline game.
 
