@@ -17,6 +17,7 @@
                         ItemsSource="{Binding MapChoices}"
                         SelectedIndex="{Binding SelectedMapIndex, Mode=TwoWay}" />
                 </StackPanel>
+                <Button Content="Fit map" VerticalAlignment="Bottom" Command="{Binding FitMapCommand}" />
                 <StackPanel Spacing="1">
                     <TextBlock Text="Tool" FontSize="11" Opacity="0.6" />
                     <ComboBox
