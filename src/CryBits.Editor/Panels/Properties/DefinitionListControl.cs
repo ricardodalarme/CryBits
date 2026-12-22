@@ -290,6 +290,16 @@ public sealed class DefinitionListControl : UserControl
     private void Commit(PropertyGridListValue value)
     {
         _value = value;
+        _updating = true;
+        try
+        {
+            Rebuild();
+        }
+        finally
+        {
+            _updating = false;
+        }
+
         ValueCommitted?.Invoke(this, value);
     }
 }

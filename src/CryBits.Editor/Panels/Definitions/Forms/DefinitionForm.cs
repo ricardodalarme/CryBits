@@ -142,7 +142,6 @@ public sealed class DefinitionForm : ViewModelBase
                     $"The form edits '{_definitionType.Name}', not '{definition.GetType().Name}'."),
                 nameof(definition));
         }
-
         _record = definition;
         _id = ReadId(definition);
         _isNew = false;
@@ -545,7 +544,7 @@ public sealed class DefinitionForm : ViewModelBase
         object next,
         List<WorkspaceEdit> extra)
     {
-        if (ReferenceEquals(current, next) || (extra.Count == 0 && Equals(current, next)))
+        if (ReferenceEquals(current, next) || (extra.Count == 0 && ContentEquality.AreEqual(current, next)))
         {
             return current;
         }
@@ -558,7 +557,6 @@ public sealed class DefinitionForm : ViewModelBase
             RefreshIssues();
             return next;
         }
-
         WorkspaceEdit definitionEdit = _isNew || !_existsInDraft
             ? DefinitionEditFactory.Add(_definitionType, next)
             : DefinitionEditFactory.Update(_definitionType, _id, next);

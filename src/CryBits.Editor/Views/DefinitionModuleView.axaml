@@ -42,19 +42,16 @@
             </Border>
 
             <Grid Grid.Column="1">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsDialogueKind}">
-                    <StackPanel Spacing="8" Margin="0,0,16,0">
-                        <TextBlock Text="Definition" FontWeight="SemiBold" />
-                        <pg:PropertyGrid
-                            x:Name="DefinitionPropertyGrid"
-                            AutomationProperties.Name="Definition form"
-                            DataContext="{Binding ActiveAdapter}"
-                            IsTitleVisible="False"
-                            IsHeaderVisible="True"
-                            IsQuickFilterVisible="True"
-                            NameWidth="140" />
-                    </StackPanel>
-                </ScrollViewer>
+                <Grid IsVisible="{Binding !IsDialogueKind}" Margin="0,0,16,0">
+                    <pg:PropertyGrid
+                        x:Name="DefinitionPropertyGrid"
+                        AutomationProperties.Name="Definition form"
+                        DataContext="{Binding ActiveAdapter}"
+                        IsTitleVisible="False"
+                        IsHeaderVisible="True"
+                        IsQuickFilterVisible="True"
+                        NameWidth="140" />
+                </Grid>
 
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsDialogueKind}">
                     <StackPanel Spacing="10" Margin="0,0,16,0">

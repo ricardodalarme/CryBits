@@ -3,6 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Services;
@@ -161,7 +162,6 @@ public sealed class DialogueEditorForm : ViewModelBase
         {
             _loading = false;
         }
-
         OnPropertyChanged(nameof(Id));
         OnPropertyChanged(nameof(IsNew));
         OnPropertyChanged(nameof(HasDefinition));
@@ -201,6 +201,7 @@ public sealed class DialogueEditorForm : ViewModelBase
             return;
         }
 
+        var previousLocalization = _localization;
         UpdateDraft(draft);
         if (draftValue is null)
         {
@@ -215,7 +216,51 @@ public sealed class DialogueEditorForm : ViewModelBase
         if (force || !ReferenceEquals(draftValue, _baseRecord))
         {
             LoadExisting(draftValue, _draft!);
+            return;
         }
+
+        RefreshLocalizedTexts(previousLocalization);
+    }
+
+    private void RefreshLocalizedTexts(LocalizationSet previous)
+    {
+        void Refresh(DialogueNodeRow node)
+        {
+            if (node.TextKey is { IsEmpty: false } nodeKey)
+            {
+                var before = GameText.Read(previous, nodeKey);
+                var after = GameText.Read(_localization, nodeKey);
+                if (!string.Equals(before, after, StringComparison.Ordinal) &&
+                    string.Equals(node.Text, before, StringComparison.Ordinal))
+                {
+                    node.Text = after;
+                }
+            }
+
+            foreach (var choice in node.Choices)
+            {
+                if (choice.TextKey is not { IsEmpty: false } choiceKey)
+                {
+                    continue;
+                }
+
+                var before = GameText.Read(previous, choiceKey);
+                var after = GameText.Read(_localization, choiceKey);
+                if (!string.Equals(before, after, StringComparison.Ordinal) &&
+                    string.Equals(choice.Text, before, StringComparison.Ordinal))
+                {
+                    choice.Text = after;
+                }
+            }
+        }
+
+        foreach (var node in _nodes)
+        {
+            Refresh(node);
+        }
+
+        BuildQuestChoices(_baseRecord);
+        OnPropertyChanged(nameof(QuestChoices));
     }
 
     /// <summary>Refreshes the quest picker choices and node target choices without discarding edits.</summary>
@@ -277,7 +322,6 @@ public sealed class DialogueEditorForm : ViewModelBase
                 Choices = choices.ToImmutable(),
             });
         }
-
         var next = new DialogueDefinition
         {
             Id = new ContentId<DialogueDefinition>(_id),
@@ -285,7 +329,7 @@ public sealed class DialogueEditorForm : ViewModelBase
             Nodes = nodes.ToImmutable(),
         };
 
-        if (_baseRecord is not null && _baseRecord.Equals(next) && edits.Count == 0)
+        if (_baseRecord is not null && ContentEquality.AreEqual(_baseRecord, next) && edits.Count == 0)
         {
             RefreshIssues();
             return false;

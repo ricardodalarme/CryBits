@@ -704,7 +704,7 @@ internal static class BuiltInSchemas
                 static (definition, value) => definition with { Experience = value },
                 minimum: 0)
             .List(
-                "Rewards", "Item rewards", "Rewards",
+                "Rewards", "Rewards", "Rewards",
                 "The items paid when the quest is handed in.",
                 static definition => definition.Rewards,
                 static (definition, value) => definition with { Rewards = value },

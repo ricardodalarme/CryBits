@@ -83,6 +83,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private object? _loadedDefinition;
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _disposed;
+    private bool _reloading;
 
     /// <summary>Creates the Definitions module.</summary>
     /// <param name="assetName">Maps an asset identity to the file name shown in pickers.</param>
@@ -136,6 +137,15 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         get => _selected;
         set
         {
+            // A list-box rebind clears its selection while the entry list refreshes. The module already
+            // holds a valid selection in that case, so treating the transient null as "start a new
+            // definition" would discard the form the author is editing.
+            if (value is null &&
+                (_reloading || (_selected is not null && _definitions.Any(entry => entry.Id == _selected.Id))))
+            {
+                return;
+            }
+
             if (SetProperty(ref _selected, value))
             {
                 LoadFormForSelection();
@@ -507,10 +517,18 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             : (Guid?)null);
         var keepNewForm = !reloadForm && IsNewSelection && _selected is null;
 
-        _definitions.Clear();
-        if (_draft is not null)
+        _reloading = true;
+        try
         {
-            PopulateEntries(_draft);
+            _definitions.Clear();
+            if (_draft is not null)
+            {
+                PopulateEntries(_draft);
+            }
+        }
+        finally
+        {
+            _reloading = false;
         }
 
         var current = previousId is { } id

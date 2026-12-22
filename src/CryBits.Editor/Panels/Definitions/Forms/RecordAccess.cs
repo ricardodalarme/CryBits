@@ -99,9 +99,11 @@ internal static class RecordAccess
             var property = FindProperty(current.GetType(), segment)
                 ?? throw new InvalidOperationException(
                     FormattableString.Invariant($"'{current.GetType().Name}' has no property '{segment}'."));
-            current = property.GetValue(current)
-                ?? throw new InvalidOperationException(
-                    FormattableString.Invariant($"'{current.GetType().Name}.{segment}' is null on the way to '{path}'."));
+            current = property.GetValue(current);
+            if (current is null)
+            {
+                return null;
+            }
         }
 
         return current;

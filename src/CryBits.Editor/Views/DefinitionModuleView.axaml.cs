@@ -31,6 +31,8 @@ public sealed partial class DefinitionModuleView : UserControl
         AddHandler(Button.ClickEvent, OnDialogueClick);
     }
 
+    private bool _commitQueued;
+
     private DefinitionEditorViewModel? Module => DataContext as DefinitionEditorViewModel;
 
     private void OnDialogueLostFocus(object? sender, RoutedEventArgs e)
@@ -70,11 +72,18 @@ public sealed partial class DefinitionModuleView : UserControl
 
     private void ScheduleCommit()
     {
+        if (_commitQueued)
+        {
+            return;
+        }
+
+        _commitQueued = true;
         // Let the bound row property receive the control's new value before staging the edit.
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (Module is { IsDialogueKind: true } module)
+                _commitQueued = false;
+                if (Module is { IsDialogueKind: true } module && !module.DialogueForm.IsApplying)
                 {
                     module.CommitActive();
                 }

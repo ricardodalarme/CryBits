@@ -7,6 +7,7 @@ using CryBits.Editor.Composition;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -114,6 +115,16 @@ public sealed class EmptyFolderTests : IDisposable
         guard.SetValue("Vitals.MaxHp", 10);
         Assert.Single(definitions.Definitions);
 
+        definitions.SelectedKind = DefinitionEditorKind.Shop;
+        definitions.StartNew();
+        var shop = definitions.ShopForm;
+        shop.SetValue("Name", "Blacksmith");
+        var itemChoice = shop.Field("Items").ListColumns![0].Choices!.First(static choice => !choice.IsNone);
+        shop.SetValue(
+            "Items",
+            new PropertyGridListValue([new PropertyGridListRow([itemChoice, 10, 5])]));
+        Assert.Single(definitions.Definitions);
+
         maps.ActiveTool = MapToolKind.Npc;
         Assert.True(maps.PlaceNpc(new TilePosition(8, 6), maps.SelectedNpc!.Value), maps.Status);
         await shell.SaveAsync(ct);
@@ -126,6 +137,9 @@ public sealed class EmptyFolderTests : IDisposable
         Assert.Equal("First village", saved.Localization.Get(map.Definition.Name));
         Assert.Equal(2, saved.Definitions.Items.Items.Single().Modifiers.Single().Amount);
         Assert.Equal("Stay on the path.", saved.Localization.Get(saved.Definitions.Npcs.Items.Single().Dialogue!.Value));
+        var savedShop = saved.Definitions.Shops.Items.Single();
+        Assert.Equal("Blacksmith", saved.Localization.Get(savedShop.Name));
+        Assert.Single(savedShop.Items);
 
         // The gold picture was never used, so it can be taken out again; the sprite cannot.
         var assets = shell.AssetsModule;
