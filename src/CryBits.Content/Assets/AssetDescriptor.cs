@@ -32,8 +32,9 @@ public sealed record AssetDescriptor
     /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty, <paramref name="contentHash"/> is
-    /// <see cref="ContentHash.Empty"/>, a frame is invalid, or a sprite sheet animation references a
-    /// missing frame.
+    /// <see cref="ContentHash.Empty"/>, a frame is invalid, a sprite sheet animation references a
+    /// missing frame, or <paramref name="spriteSheet"/> is supplied for a kind other than
+    /// <see cref="AssetKind.SpriteSheet"/>.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// A dimension, pivot, or atlas page is negative.
@@ -67,6 +68,14 @@ public sealed record AssetDescriptor
         ArgumentOutOfRangeException.ThrowIfNegative(pivotX);
         ArgumentOutOfRangeException.ThrowIfNegative(pivotY);
         ArgumentOutOfRangeException.ThrowIfNegative(atlasPage);
+        if (spriteSheet is not null && kind != AssetKind.SpriteSheet)
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"Only a {AssetKind.SpriteSheet} asset may carry a sprite sheet definition; kind {kind} cannot."),
+                nameof(spriteSheet));
+        }
+
         var normalizedFrames = ContentArrays.Normalize(frames);
         ValidateFrames(normalizedFrames, width, height);
         spriteSheet?.ValidateFrames(normalizedFrames.Length);

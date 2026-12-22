@@ -53,9 +53,9 @@ public sealed class ContentSnapshotTests
     [Fact]
     public void Construction_accepts_any_positive_schema_version()
     {
-        var snapshot = CreateSnapshot(schemaVersion: new ContentSchemaVersion(2));
+        var snapshot = CreateSnapshot(schemaVersion: new ContentSchemaVersion(ContentSchemaVersion.Current.Value + 1));
 
-        Assert.Equal(2, snapshot.SchemaVersion.Value);
+        Assert.Equal(ContentSchemaVersion.Current.Value + 1, snapshot.SchemaVersion.Value);
 
         var highest = CreateSnapshot(schemaVersion: new ContentSchemaVersion(int.MaxValue));
         Assert.Equal(int.MaxValue, highest.SchemaVersion.Value);

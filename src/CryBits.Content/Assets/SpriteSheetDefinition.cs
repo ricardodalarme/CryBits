@@ -129,12 +129,20 @@ public sealed record SpriteSheetAnimation
 /// </remarks>
 public sealed record SpriteSheetDefinition
 {
+    /// <summary>The animation name every sprite sheet uses for resting and as its fallback.</summary>
+    /// <remarks>
+    /// Every sheet requires an animation with this name so a missing clip always has a defined
+    /// fallback and a renderer never has to draw the whole sheet as one sprite.
+    /// </remarks>
+    public const string IdleAnimationName = "idle";
+
     /// <summary>Creates a sprite sheet definition.</summary>
     /// <param name="directions">The number of directions the sheet declares.</param>
     /// <param name="animations">The named animations. Names must be unique and non-empty.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="directions"/> is not defined, <paramref name="animations"/> is empty, a name
-    /// repeats, or an animation does not divide evenly by the directions.
+    /// repeats, no animation is named <see cref="IdleAnimationName"/>, or an animation does not
+    /// divide evenly by the directions.
     /// </exception>
     public SpriteSheetDefinition(
         SpriteSheetDirections directions,
@@ -179,6 +187,14 @@ public sealed record SpriteSheetDefinition
                         $"The animation '{animation.Name}' declares {animation.FrameIndices.Length} frames, which does not divide evenly into {directionCount} directions."),
                     nameof(animations));
             }
+        }
+
+        if (!names.Contains(IdleAnimationName))
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"A sprite sheet definition requires an animation named '{IdleAnimationName}'."),
+                nameof(animations));
         }
 
         Directions = directions;

@@ -20,6 +20,7 @@ public sealed class SpriteSheetCompilationTests
             var asset = root["assets"]!.AsArray()
                 .Single(node => node!["id"]!.GetValue<string>() == CompilerTestWorkspace.SpriteAssetId.ToString("D"))!
                 .AsObject();
+            asset["kind"] = "spriteSheet";
             asset["pivotX"] = 8;
             asset["pivotY"] = 10;
             asset["frames"] = BuildFrames(3, 4, 16, 16, 6);
@@ -69,7 +70,8 @@ public sealed class SpriteSheetCompilationTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
-            var manifest = files.Authoring["assets.json"];
+            var manifest = files.Authoring["assets.json"]
+                .Replace("\"kind\": \"animation\"", "\"kind\": \"spriteSheet\"", StringComparison.Ordinal);
             files.Authoring["assets.json"] = manifest.Replace(
                 """
                 "frames": [
@@ -107,7 +109,8 @@ public sealed class SpriteSheetCompilationTests
     {
         using var workspace = CompilerTestWorkspace.Create(static files =>
         {
-            var manifest = files.Authoring["assets.json"];
+            var manifest = files.Authoring["assets.json"]
+                .Replace("\"kind\": \"animation\"", "\"kind\": \"spriteSheet\"", StringComparison.Ordinal);
             files.Authoring["assets.json"] = manifest.Replace(
                 """
                 "frames": [
@@ -137,6 +140,78 @@ public sealed class SpriteSheetCompilationTests
             result.Diagnostics,
             static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
                 && diagnostic.Message.Contains("frame 4", StringComparison.Ordinal));
+    }
+
+
+    /// <summary>A sheet definition without an idle animation fails compilation.</summary>
+    [Fact]
+    public void Compile_requires_an_idle_sprite_sheet_animation()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            var root = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
+            var asset = root["assets"]!.AsArray()
+                .Single(node => node!["id"]!.GetValue<string>() == CompilerTestWorkspace.SpriteAssetId.ToString("D"))!
+                .AsObject();
+            asset["kind"] = "spriteSheet";
+            asset["sheet"] = new JsonObject
+            {
+                ["directions"] = 1,
+                ["animations"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["name"] = "walk",
+                        ["frames"] = new JsonArray(0, 1),
+                        ["loop"] = true,
+                    },
+                },
+            };
+            files.Authoring["assets.json"] = root.ToJsonString();
+        });
+
+        var result = workspace.Compile();
+
+        Assert.False(result.Success);
+        Assert.Contains(
+            result.Diagnostics,
+            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+                && diagnostic.Message.Contains("idle", StringComparison.Ordinal));
+    }
+
+    /// <summary>A sheet definition on a non-sheet asset kind fails compilation.</summary>
+    [Fact]
+    public void Compile_rejects_a_sheet_on_a_non_sheet_kind()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            var root = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
+            var asset = root["assets"]!.AsArray()
+                .Single(node => node!["id"]!.GetValue<string>() == CompilerTestWorkspace.IconAssetId.ToString("D"))!
+                .AsObject();
+            asset["sheet"] = new JsonObject
+            {
+                ["directions"] = 1,
+                ["animations"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["name"] = "idle",
+                        ["frames"] = new JsonArray(0),
+                        ["loop"] = true,
+                    },
+                },
+            };
+            files.Authoring["assets.json"] = root.ToJsonString();
+        });
+
+        var result = workspace.Compile();
+
+        Assert.False(result.Success);
+        Assert.Contains(
+            result.Diagnostics,
+            static diagnostic => diagnostic.Code == CompileDiagnosticCodes.InvalidValue
+                && diagnostic.Message.Contains("cannot declare a sprite sheet definition", StringComparison.Ordinal));
     }
 
     private static JsonArray BuildFrames(int columns, int rows, int width, int height, int durationTicks)

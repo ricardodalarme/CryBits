@@ -139,7 +139,24 @@ internal static class AssetManifestLoader
         CompileDiagnosticBag diagnostics)
     {
         var frames = MapFrames(dto.Frames, source, diagnostics);
-        var sheet = MapSheet(dto.Sheet, frames.Length, source, diagnostics);
+        SpriteSheetDefinition? sheet = null;
+        if (dto.Sheet is not null)
+        {
+            if (kind == AssetKind.SpriteSheet)
+            {
+                sheet = MapSheet(dto.Sheet, frames.Length, source, diagnostics);
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant(
+                        $"The asset kind '{kind}' cannot declare a sprite sheet definition."),
+                    source,
+                    "Remove 'sheet' or change 'kind' to 'spriteSheet'.");
+            }
+        }
+
         var fontSizes = ImmutableArray<int>.Empty;
         var fontCodepoints = ImmutableArray<int>.Empty;
 
@@ -395,6 +412,17 @@ internal static class AssetManifestLoader
 
         if (!valid || animations.Count == 0)
         {
+            return null;
+        }
+
+        if (!names.Contains(SpriteSheetDefinition.IdleAnimationName))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant(
+                    $"A sprite sheet definition requires an animation named '{SpriteSheetDefinition.IdleAnimationName}'."),
+                sheetSource,
+                "Add an 'idle' animation so a missing clip has a fallback.");
             return null;
         }
 

@@ -63,9 +63,43 @@ public sealed class SpriteSheetDefinitionTests
     public void Sprite_sheet_definition_rejects_an_out_of_range_frame()
     {
         var animation = new SpriteSheetAnimation("walk", [0, 1], loop: true);
-        var sheet = new SpriteSheetDefinition(SpriteSheetDirections.One, [animation]);
+        var idle = new SpriteSheetAnimation("idle", [0], loop: true);
+        var sheet = new SpriteSheetDefinition(SpriteSheetDirections.One, [idle, animation]);
 
         Assert.Throws<ArgumentException>(() => sheet.ValidateFrames(1));
+    }
+
+    /// <summary>Every sprite sheet definition requires an idle animation for fallback.</summary>
+    [Fact]
+    public void Sprite_sheet_definition_requires_an_idle_animation()
+    {
+        var walk = new SpriteSheetAnimation("walk", [0, 1], loop: true);
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new SpriteSheetDefinition(SpriteSheetDirections.One, [walk]));
+
+        Assert.Contains("idle", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only a sprite sheet asset may carry a sprite sheet definition.</summary>
+    [Fact]
+    public void Asset_descriptor_rejects_a_sheet_on_another_kind()
+    {
+        var sheet = new SpriteSheetDefinition(
+            SpriteSheetDirections.One,
+            [new SpriteSheetAnimation("idle", [0], loop: true)]);
+
+        Assert.Throws<ArgumentException>(() => new AssetDescriptor(
+            DefinitionTestData.AssetId,
+            AssetKind.Texture,
+            ContentHash.FromUtf8("texture-with-sheet"),
+            16,
+            16,
+            0,
+            0,
+            0,
+            [new AnimationFrame(0, 0, 16, 16, 4)],
+            sheet));
     }
 
     /// <summary>An asset descriptor carries the sheet definition and validates frame references.</summary>

@@ -51,10 +51,11 @@ internal static class AssetIndexSectionReader
         }
 
         var version = reader.ReadUInt16();
-        if (version != 1)
+        if (version != AssetSectionCodec.CurrentVersion)
         {
             throw new SectionDecodeException(
-                FormattableString.Invariant($"The assets section version {version} is not supported."),
+                FormattableString.Invariant(
+                    $"The assets section version {version} is not supported; this reader accepts version {AssetSectionCodec.CurrentVersion}."),
                 4);
         }
 
@@ -124,6 +125,14 @@ internal static class AssetIndexSectionReader
                         reader.ReadInt32(),
                         reader.ReadInt32(),
                         reader.ReadInt32()));
+            }
+
+            if ((flags & FlagHasSheet) != 0 && kind != AssetKind.SpriteSheet)
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant(
+                        $"The asset kind '{kind}' cannot carry a sprite sheet definition."),
+                    reader.Offset);
             }
 
             SpriteSheetDefinition? sheet = null;
