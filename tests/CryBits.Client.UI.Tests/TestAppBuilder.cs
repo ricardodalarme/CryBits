@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Skia;
 using CryBits.Client.UI;
 
 namespace CryBits.Client.UI.Tests;
@@ -8,8 +9,8 @@ namespace CryBits.Client.UI.Tests;
 /// The Avalonia application builder the headless test session uses.
 /// </summary>
 /// <remarks>
-/// It configures the same <see cref="App"/>, theme, and XAML as the desktop host, with headless drawing so
-/// no platform window or GPU surface is required.
+/// It configures the same <see cref="App"/>, theme, and XAML as the desktop host, with Skia rendering into the
+/// headless framebuffer so screenshots are real and still need no platform window.
 /// </remarks>
 public static class TestAppBuilder
 {
@@ -17,6 +18,7 @@ public static class TestAppBuilder
     /// <returns>The application builder.</returns>
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .UseSkia()
             .WithInterFont();
 }
