@@ -31,6 +31,14 @@
         "resolved": "12.0.0",
         "contentHash": "mHSNmYzSl5TyclIJYDGqygGTTIf6tWOTr0ugKZ76kgRJT65JjmaWyzCB+tfVDVAIgMqpGY2hhQmkBM4rebqf4Q=="
       },
+      "Avalonia.Controls.ColorPicker": {
+        "type": "Transitive",
+        "resolved": "12.2.1",
+        "contentHash": "g0eRlSTcq4fufsVP19ING5vJvCQfABHNx3A+/oMkprrQciTywl6KfTfLEyPNep+KsKznZ2MvDfDzYSqTpIdGVQ==",
+        "dependencies": {
+          "Avalonia": "12.2.1"
+        }
+      },
       "Avalonia.FreeDesktop": {
         "type": "Transitive",
         "resolved": "12.2.2",
@@ -72,6 +80,14 @@
         "resolved": "12.2.2",
         "contentHash": "B9GkI3TUEINRPs+zUWSZP9Qw2U9GWRb4KYNgcvy/V5s4yuPUDRfWGFwc/eq72oYAAaWjOGO0LgXYZE7zoEyvgw=="
       },
+      "Avalonia.Themes.Simple": {
+        "type": "Transitive",
+        "resolved": "12.1.1",
+        "contentHash": "G8PXe46MfbGDAOCtNOaeisz3d3J+i8Ea71TNxCj+mZrSuR78U7lc4Rj05NwdpPlF5jb1rcAjmnVom6/443Pk0w==",
+        "dependencies": {
+          "Avalonia": "12.1.1"
+        }
+      },
       "Avalonia.Win32": {
         "type": "Transitive",
         "resolved": "12.2.2",
@@ -91,6 +107,11 @@
           "Avalonia.FreeDesktop.AtSpi": "12.2.2",
           "Avalonia.Skia": "12.2.2"
         }
+      },
+      "bodong.PropertyModels": {
+        "type": "Transitive",
+        "resolved": "12.0.0",
+        "contentHash": "tUhF3c1tMzMVykXqzU4cCOIx3Onw0nywnshbRSjyQIyRv8cjkXt21MaLih0DzVaoVheELaDaw3wHCLjUBFiC6Q=="
       },
       "BrotliSharpLib": {
         "type": "Transitive",
@@ -374,13 +395,15 @@
           "Avalonia.Desktop": "[12.2.2, )",
           "Avalonia.Fonts.Inter": "[12.2.2, )",
           "Avalonia.Skia": "[12.2.2, )",
-          "Avalonia.Themes.Fluent": "[12.2.2, )",
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Pipeline": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
-          "SkiaSharp": "[3.119.4, )"
+          "Nox.Avalonia": "[1.1.1, )",
+          "Nox.Avalonia.PropertyGrid": "[1.1.1, )",
+          "SkiaSharp": "[3.119.4, )",
+          "bodong.Avalonia.PropertyGrid": "[12.2.1, )"
         }
       },
       "crybits.networking": {
@@ -444,13 +467,15 @@
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
         }
       },
-      "Avalonia.Themes.Fluent": {
+      "bodong.Avalonia.PropertyGrid": {
         "type": "CentralTransitive",
-        "requested": "[12.2.2, )",
-        "resolved": "12.2.2",
-        "contentHash": "bK+BEe9eORVknbfNDcjk3XFHtgkIqTOnyT4SX5IMkvN/ZVV4eby3MclqpboZam32KJLpGxLteFll2CWmg5JddA==",
+        "requested": "[12.2.1, )",
+        "resolved": "12.2.1",
+        "contentHash": "o9f2OdujYvsShv2zKYkyjqsfz6mqTaCI7E2Fl56RXiLCZJF8zu5tc65fGIU1rzfY76uFBHck9gZ4QrDHs5DB4w==",
         "dependencies": {
-          "Avalonia": "12.2.2"
+          "Avalonia": "12.2.1",
+          "Avalonia.Controls.ColorPicker": "12.2.1",
+          "bodong.PropertyModels": "12.0.0"
         }
       },
       "Gum.MonoGame": {
@@ -494,6 +519,29 @@
           "MonoGame.Library.OpenAL": "1.24.3.4",
           "MonoGame.Library.SDL": "2.32.10.2",
           "NVorbis": "0.10.4"
+        }
+      },
+      "Nox.Avalonia": {
+        "type": "CentralTransitive",
+        "requested": "[1.1.1, )",
+        "resolved": "1.1.1",
+        "contentHash": "8Ji5Dw0LwzWyK2wUDJO+CE61IxYofwmcb9+srr4D2T2f/iKActSd0m8AJgpVgKXBd3fUhXpSdtIkG833DqckBg==",
+        "dependencies": {
+          "Avalonia": "12.1.1",
+          "Avalonia.Fonts.Inter": "12.1.1",
+          "Avalonia.Themes.Simple": "12.1.1"
+        }
+      },
+      "Nox.Avalonia.PropertyGrid": {
+        "type": "CentralTransitive",
+        "requested": "[1.1.1, )",
+        "resolved": "1.1.1",
+        "contentHash": "QH7CbGQjZBlyiv3ZFfHems3oz6y1zALM97yeR3tZls+5/eUg+SKCPMhVmMgM2OTokfQ/3Fi5ooJuQTf+zwAD9Q==",
+        "dependencies": {
+          "Avalonia": "12.1.1",
+          "Nox.Avalonia": "1.1.1",
+          "bodong.Avalonia.PropertyGrid": "12.0.4.1",
+          "bodong.PropertyModels": "12.0.0"
         }
       },
       "SkiaSharp": {
