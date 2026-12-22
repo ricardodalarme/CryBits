@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CryBits.Client.App</RootNamespace>
+    <AssemblyName>CryBits.Client.App</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
+  </ItemGroup>
+
+</Project>

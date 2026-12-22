@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../Mining.Shared/Mining.Shared.csproj" />
-    <ProjectReference Include="../../../src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />
+    <ProjectReference Include="../../../src/CryBits.Client/CryBits.Client.csproj" />
   </ItemGroup>
 </Project>

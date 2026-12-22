@@ -26,7 +26,7 @@
       client projection (ReplicaComponentBodyReader). The reference is test-only so the gate reads the real
       client reader instead of a hand-copied layout.
     -->
-    <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
     <ProjectReference Include="../../src/CryBits.Server.App/CryBits.Server.App.csproj" />
   </ItemGroup>
 </Project>

@@ -21,7 +21,7 @@
     <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
-    <ProjectReference Include="../../src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
     <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
     <ProjectReference Include="../../samples/MiningModule/Mining.Server/Mining.Server.csproj" />
     <ProjectReference Include="../../samples/MiningModule/Mining.Client/Mining.Client.csproj" />

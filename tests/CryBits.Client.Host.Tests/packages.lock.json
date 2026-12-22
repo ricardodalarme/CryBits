@@ -336,38 +336,17 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
-      "crybits.client.composition": {
+      "crybits.client": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Client.Runtime": "[1.0.0, )",
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )"
-        }
-      },
-      "crybits.client.host": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Client.Composition": "[1.0.0, )",
-          "CryBits.Client.Runtime": "[1.0.0, )",
-          "CryBits.Rendering.MonoGame": "[1.0.0, )",
+          "CryBits.Rendering": "[1.0.0, )",
           "Gum.MonoGame": "[2026.12.2.1, )",
           "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
-        }
-      },
-      "crybits.client.runtime": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Input": "[1.0.0, )",
-          "CryBits.Net": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )"
         }
       },
       "crybits.content": {
@@ -394,9 +373,6 @@
         }
       },
       "crybits.core": {
-        "type": "Project"
-      },
-      "crybits.input": {
         "type": "Project"
       },
       "crybits.net": {
@@ -431,14 +407,6 @@
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.rendering.monogame": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )",
-          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
         }
       },
       "crybits.server": {
