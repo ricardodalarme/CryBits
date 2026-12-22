@@ -17,10 +17,6 @@ namespace CryBits.Client.Host.World;
 /// <summary>Draws the map and the replicated entities with a camera that follows the player.</summary>
 internal sealed class WorldView : IDisposable
 {
-    // The world is drawn at twice the art size.
-    private const int Zoom = 2;
-    private readonly int _zoomNumerator;
-    private const int ZoomDenominator = WorldUnits.PerTile;
 
     private readonly ContentSnapshot _content;
     private readonly ReplicaWorld _replica;
@@ -35,7 +31,6 @@ internal sealed class WorldView : IDisposable
     {
         _content = content;
         _replica = replica;
-        _zoomNumerator = Zoom * content.Rules.TileSize;
         _scenes = new SceneBuilder(new MapSceneBuilder(content.Assets, content.Rules.TileSize), content.Assets);
         _batch = new SpriteBatch(device);
         _adapter = new SpriteBatchAdapter(_batch);
@@ -64,10 +59,8 @@ internal sealed class WorldView : IDisposable
 
     public void Draw(MapContent map, EntityKey player, int width, int height)
     {
-        WorldPosition focus = _replica.TryGet(player, out ReplicaEntity? self) ? Placement(self) : default;
-        var origin = new WorldPosition(
-            focus.X - (width * ZoomDenominator / _zoomNumerator / 2),
-            focus.Y - (height * ZoomDenominator / _zoomNumerator / 2));
+        var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
+        CameraView camera = Camera(player, width, height, scale);
 
         var overlays = new DrawListBuilder();
         foreach (ReplicaEntity entity in _replica.Entities)
@@ -93,12 +86,28 @@ internal sealed class WorldView : IDisposable
         {
             Map = map,
             Revision = _content.Revision,
-            Camera = new CameraView(origin.X, origin.Y, _zoomNumerator, ZoomDenominator, width, height),
+            Camera = camera,
             Replica = _replica,
             Placement = Placement,
             Overlays = overlays.Build(),
         });
         _renderer.Draw(frame);
+    }
+
+    /// <summary>The camera that follows the player.</summary>
+    public CameraView Camera(EntityKey player, int width, int height, int scale)
+    {
+        WorldPosition focus = _replica.TryGet(player, out ReplicaEntity? self) ? Placement(self) : default;
+
+        // Screen pixels per world unit, as a fraction so that any tile size stays exact.
+        var numerator = scale * _content.Rules.TileSize;
+        return new CameraView(
+            Snap(focus.X - (int)((long)width * WorldUnits.PerTile / numerator / 2)),
+            Snap(focus.Y - (int)((long)height * WorldUnits.PerTile / numerator / 2)),
+            numerator,
+            WorldUnits.PerTile,
+            width,
+            height);
     }
 
     public void Dispose()
@@ -108,8 +117,17 @@ internal sealed class WorldView : IDisposable
         _batch.Dispose();
     }
 
-    private WorldPosition Placement(ReplicaEntity entity) =>
+    /// <summary>Where an entity is drawn this frame, on a whole art pixel so nothing shimmers.</summary>
+    public WorldPosition Placement(ReplicaEntity entity) =>
         _shown.TryGetValue(entity.Key, out var at)
-            ? new WorldPosition((int)at.X, (int)at.Y)
+            ? new WorldPosition(Snap((int)at.X), Snap((int)at.Y))
             : entity.Position.World;
+
+    // The first world unit of the art pixel a position falls in.
+    private int Snap(int units)
+    {
+        var tile = _content.Rules.TileSize;
+        var pixel = Math.Floor((double)units * tile / WorldUnits.PerTile);
+        return (int)Math.Ceiling(pixel * WorldUnits.PerTile / tile);
+    }
 }

@@ -38,10 +38,13 @@ public sealed record LaunchOptions
     /// <summary>A window to open once the game is entered, for screenshots.</summary>
     public string? Open { get; init; }
 
+    /// <summary>A file of input to play, as <see cref="Script.ScriptPlayer"/> reads it.</summary>
+    public string? Script { get; init; }
+
     /// <summary>The usage text.</summary>
     public const string Usage =
         "CryBits.Client.Host --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
-        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]]";
+        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>]";
 
     /// <summary>Reads the command line.</summary>
     /// <param name="args">The arguments.</param>
@@ -72,6 +75,7 @@ public sealed record LaunchOptions
                 "--screenshot" => options with { Screenshot = value },
                 "--after" => options with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) },
                 "--open" => options with { Open = value },
+                "--script" => options with { Script = value },
                 _ => throw new ArgumentException($"Unknown option '{args[index]}'. {Usage}"),
             };
         }

@@ -1,3 +1,4 @@
+using CryBits.Client.Host.Script;
 using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -23,11 +24,18 @@ public sealed class GumInterface
     /// <param name="game">The window.</param>
     /// <param name="projectPath">The <c>.gumj</c> file.</param>
     /// <param name="bindings">The names screens may use.</param>
-    public GumInterface(Game game, string projectPath, InterfaceBindings bindings)
+    /// <param name="script">Input that replaces the mouse and keyboard.</param>
+    public GumInterface(Game game, string projectPath, InterfaceBindings bindings, ScriptPlayer? script = null)
     {
         _bindings = bindings;
         _project = GumService.Default.Initialize(game, projectPath)
             ?? throw new InvalidDataException("The interface project did not load: " + projectPath);
+        if (script is not null)
+        {
+            FormsUtilities.SetCursor(new ScriptCursor(game.Window, script));
+            FormsUtilities.SetKeyboard(new ScriptKeyboard(script));
+        }
+
         GumService.Default.UseKeyboardDefaults();
     }
 
@@ -72,6 +80,49 @@ public sealed class GumInterface
 
     /// <summary>Whether the pointer is over a widget, so the world should ignore it.</summary>
     public static bool HasKeyboardFocus => InteractiveGue.CurrentInputReceiver is not null;
+
+    /// <summary>The widget of one instance name, or one row of a list in it.</summary>
+    /// <param name="name">The instance name.</param>
+    /// <param name="index">The row, or <see langword="null"/> for the widget itself.</param>
+    /// <returns>The widget, or <see langword="null"/> when it is not on screen.</returns>
+    public GraphicalUiElement? Find(string name, int? index = null)
+    {
+        GraphicalUiElement? element = _root?.GetGraphicalUiElementByName(name);
+        if (element is not null && index is { } row)
+        {
+            element = row >= 0 && row < element.Children.Count ? element.Children[row] : null;
+        }
+
+        for (var at = element; at is not null; at = at.Parent as GraphicalUiElement)
+        {
+            if (!at.Visible)
+            {
+                return null;
+            }
+        }
+
+        return element;
+    }
+
+    /// <summary>
+    /// The text of a label or button, or of everything in a container, or <see langword="null"/> when it is
+    /// not on screen.
+    /// </summary>
+    /// <param name="name">The instance name.</param>
+    public string? TextOf(string name) => Find(name) is { } element ? TextIn(element) : null;
+
+    private static string TextIn(GraphicalUiElement element) =>
+        element is InteractiveGue { FormsControlAsObject: var control } && control switch
+        {
+            Label label => label.Text,
+            TextBox box => box.Text,
+            Button button => button.Text,
+            _ => null,
+        } is { } text
+            ? text
+            : string.Join(
+                '\n',
+                (element.Children ?? []).OfType<GraphicalUiElement>().Where(c => c.Visible).Select(TextIn));
 
     private T Control<T>(string name)
         where T : FrameworkElement =>
