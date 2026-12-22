@@ -76,7 +76,7 @@ public sealed class SceneBuilder
 
         for (var index = 0; index < chunks.Count; index++)
         {
-            builder.AddRange(chunks[index].GroundWithoutAnimated);
+            builder.AddRange(StaticLayer(chunks[index], SceneLayers.Ground));
             AddAnimatedTiles(builder, request, chunks[index], SceneLayers.Ground);
         }
 
@@ -84,7 +84,7 @@ public sealed class SceneBuilder
 
         for (var index = 0; index < chunks.Count; index++)
         {
-            builder.AddRange(chunks[index].FringeWithoutAnimated);
+            builder.AddRange(StaticLayer(chunks[index], SceneLayers.Fringe));
             AddAnimatedTiles(builder, request, chunks[index], SceneLayers.Fringe);
         }
 
@@ -130,6 +130,35 @@ public sealed class SceneBuilder
         }
 
         return chunks;
+    }
+
+    /// <summary>Gets the static commands of one chunk layer for this frame.</summary>
+    /// <param name="chunk">The cached chunk templates.</param>
+    /// <param name="layer">The map layer to read.</param>
+    /// <returns>
+    /// The layer list without animated tiles. When that list is empty and the layer has no animated
+    /// tiles, the full layer list is used so a hand-built chunk with default init properties still
+    /// draws its tiles.
+    /// </returns>
+    private static DrawList StaticLayer(MapChunkDrawList chunk, int layer)
+    {
+        DrawList withoutAnimated = layer == SceneLayers.Ground
+            ? chunk.GroundWithoutAnimated
+            : chunk.FringeWithoutAnimated;
+        if (!withoutAnimated.IsEmpty)
+        {
+            return withoutAnimated;
+        }
+
+        foreach (AnimatedTileTemplate tile in chunk.AnimatedTiles)
+        {
+            if (tile.Layer == layer)
+            {
+                return withoutAnimated;
+            }
+        }
+
+        return layer == SceneLayers.Ground ? chunk.Ground : chunk.Fringe;
     }
 
     /// <summary>Adds the current frame of each animated tile on one layer.</summary>

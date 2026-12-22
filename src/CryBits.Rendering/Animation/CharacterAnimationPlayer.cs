@@ -225,23 +225,43 @@ public static class CharacterAnimationPlayer
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        int wheel = DirectionWheel(entity);
         return directions switch
         {
             SpriteSheetDirections.One => 0,
-            SpriteSheetDirections.Four => ((wheel + 1) / 2) % 4,
-            SpriteSheetDirections.Eight => wheel,
+            SpriteSheetDirections.Four => FourDirection(entity),
+            SpriteSheetDirections.Eight => EightDirection(entity),
             _ => 0,
         };
     }
 
-    private static int DirectionWheel(ReplicaEntity entity)
+    private static int FourDirection(ReplicaEntity entity)
     {
         if (entity.Movement is { Heading: > 0 and <= 64 } movement)
         {
-            // Headings are 1..64 clockwise from right; the wheel is clockwise from up.
-            int step = (movement.Heading - 1) * 8 / 64;
-            return (step + 2) % 8;
+            // Headings are 1..64 clockwise from right; round to the nearest 90-degree row, ties
+            // advancing clockwise, then map right/down/left/up onto the sheet's row order.
+            int sector = ((movement.Heading - 1) + 8) / 16 % 4;
+            return (sector + 1) % 4;
+        }
+
+        return entity.Position.Facing switch
+        {
+            Direction.Up => 0,
+            Direction.Right => 1,
+            Direction.Down => 2,
+            Direction.Left => 3,
+            _ => 2,
+        };
+    }
+
+    private static int EightDirection(ReplicaEntity entity)
+    {
+        if (entity.Movement is { Heading: > 0 and <= 64 } movement)
+        {
+            // Headings are 1..64 clockwise from right; the wheel is clockwise from up. Add half a
+            // sector before dividing so a heading picks the nearest 45-degree row, not the one below.
+            int sector = ((movement.Heading - 1) + 4) / 8 % 8;
+            return (sector + 2) % 8;
         }
 
         return entity.Position.Facing switch

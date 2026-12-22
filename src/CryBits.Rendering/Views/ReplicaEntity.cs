@@ -89,45 +89,56 @@ public sealed class ReplicaEntity
     /// <remarks>
     /// Animation phase advances by the path actually walked, including diagonals and reversals, rather
     /// than by a signed coordinate sum that freezes or runs backwards. A keyframe resets the total
-    /// because it replaces the authoritative timeline.
+    /// because it replaces the authoritative timeline, and replacing the newest sample swaps that
+    /// segment's distance so the total always matches the retained path.
     /// </remarks>
     internal long TravelledUnits { get; private set; }
 
     /// <summary>Gets the travel distance represented by the authoritative samples and a shown position.</summary>
     /// <param name="shown">The world position the entity is being drawn at this frame.</param>
-    /// <returns>The distance in world units travelled through the newest shown position.</returns>
+    /// <returns>
+    /// The non-negative distance in world units travelled through the shown position. The newest sample
+    /// matching the shown position is used when a retraced path matches several retained segments.
+    /// </returns>
     internal long TravelDistanceAt(WorldPosition shown)
     {
         if (!PositionHistory.HasSamples)
         {
-            return Distance(Position.World, shown);
+            return Math.Max(0, Distance(Position.World, shown));
         }
 
-        WorldPosition newest = Position.World;
-        if (PositionHistory.Count < 2)
+        int count = PositionHistory.Count;
+        if (count < 2)
         {
-            return Distance(newest, shown);
+            return Math.Max(0, Distance(PositionHistory.Newest.Value.World, shown));
         }
 
-        WorldPosition previous = PositionHistory.Samples[^2].Value.World;
-        long segment = Distance(previous, newest);
-        long cumulative = TravelledUnits;
-
-        long deltaX = (long)newest.X - previous.X;
-        long deltaY = (long)newest.Y - previous.Y;
-        long offsetX = (long)shown.X - previous.X;
-        long offsetY = (long)shown.Y - previous.Y;
-        Int128 lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
-        Int128 along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
-
-        if (along > 0 && along < lengthSquared)
+        long cumulativeAtNext = TravelledUnits;
+        for (var index = count - 2; index >= 0; index--)
         {
-            return cumulative - segment + Distance(previous, shown);
+            WorldPosition from = PositionHistory.Samples[index].Value.World;
+            WorldPosition to = PositionHistory.Samples[index + 1].Value.World;
+            long segment = Distance(from, to);
+            long cumulativeAtFrom = Math.Max(0, cumulativeAtNext - segment);
+            if (IsOnSegment(from, to, shown))
+            {
+                return Math.Max(0, cumulativeAtFrom + Distance(from, shown));
+            }
+
+            cumulativeAtNext = cumulativeAtFrom;
         }
 
-        return along <= 0
-            ? cumulative - segment + Distance(previous, shown)
-            : cumulative + Distance(newest, shown);
+        WorldPosition previous = PositionHistory.Samples[count - 2].Value.World;
+        WorldPosition newest = PositionHistory.Samples[count - 1].Value.World;
+        long lastSegment = Distance(previous, newest);
+        long newestCumulative = Math.Max(0, TravelledUnits);
+        if (IsBeyond(previous, newest, shown))
+        {
+            return Math.Max(0, newestCumulative + Distance(newest, shown));
+        }
+
+        long previousCumulative = Math.Max(0, newestCumulative - lastSegment);
+        return Math.Max(0, previousCumulative + Distance(previous, shown));
     }
 
     /// <summary>Re-identifies the entity under a new wire alias.</summary>
@@ -191,13 +202,59 @@ public sealed class ReplicaEntity
         return IntegerMath.Sqrt((deltaX * deltaX) + (deltaY * deltaY));
     }
 
+    private static bool IsOnSegment(WorldPosition from, WorldPosition to, WorldPosition point)
+    {
+        long deltaX = (long)to.X - from.X;
+        long deltaY = (long)to.Y - from.Y;
+        Int128 lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
+        if (lengthSquared <= 0)
+        {
+            return false;
+        }
+
+        long offsetX = (long)point.X - from.X;
+        long offsetY = (long)point.Y - from.Y;
+        Int128 along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
+        return along >= 0 && along <= lengthSquared;
+    }
+
+    private static bool IsBeyond(WorldPosition from, WorldPosition to, WorldPosition point)
+    {
+        long deltaX = (long)to.X - from.X;
+        long deltaY = (long)to.Y - from.Y;
+        Int128 lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
+        if (lengthSquared <= 0)
+        {
+            return false;
+        }
+
+        long offsetX = (long)point.X - from.X;
+        long offsetY = (long)point.Y - from.Y;
+        Int128 along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
+        return along > lengthSquared;
+    }
+
     private void Apply(in ReplicaComponentSet components, ulong serverTick, uint sequence)
     {
         if (components.Position is { } position)
         {
-            if (PositionHistory.HasSamples && serverTick > PositionHistory.NewestTick)
+            WorldPosition next = position.World;
+            if (PositionHistory.HasSamples)
             {
-                TravelledUnits += Distance(Position.World, position.World);
+                WorldPosition newest = PositionHistory.Newest.Value.World;
+                if (serverTick > PositionHistory.NewestTick)
+                {
+                    TravelledUnits += Distance(newest, next);
+                }
+                else if (PositionHistory.Count >= 2)
+                {
+                    // A duplicate or regressing tick replaces the newest sample, so swap that segment's
+                    // contribution instead of keeping the old path length beside a new endpoint.
+                    WorldPosition older = PositionHistory.Samples[^2].Value.World;
+                    long replaced = Distance(older, newest);
+                    long replacement = Distance(older, next);
+                    TravelledUnits = Math.Max(0, TravelledUnits - replaced + replacement);
+                }
             }
 
             Position = position;

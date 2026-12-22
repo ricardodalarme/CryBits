@@ -214,6 +214,63 @@ public sealed class CharacterAnimationTests
         Assert.Equal(1, CharacterAnimationPlayer.DirectionIndex(SpriteSheetDirections.Eight, diagonal));
     }
 
+    /// <summary>Eight-direction headings round to the nearest 45-degree row, not the one below.</summary>
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(4, 2)]
+    [InlineData(5, 3)]
+    [InlineData(6, 3)]
+    [InlineData(12, 3)]
+    [InlineData(13, 4)]
+    [InlineData(16, 4)]
+    [InlineData(20, 4)]
+    [InlineData(21, 5)]
+    [InlineData(28, 5)]
+    [InlineData(29, 6)]
+    [InlineData(33, 6)]
+    [InlineData(36, 6)]
+    [InlineData(37, 7)]
+    [InlineData(44, 7)]
+    [InlineData(45, 0)]
+    [InlineData(49, 0)]
+    [InlineData(52, 0)]
+    [InlineData(53, 1)]
+    [InlineData(60, 1)]
+    [InlineData(61, 2)]
+    [InlineData(64, 2)]
+    public void Eight_direction_heading_rounds_to_nearest_sector(byte heading, int expected)
+    {
+        ReplicaEntity entity = Entity(
+            Direction.Down,
+            movement: new MovementView(heading, MovementPace.Walk, false));
+
+        Assert.Equal(expected, CharacterAnimationPlayer.DirectionIndex(SpriteSheetDirections.Eight, entity));
+    }
+
+    /// <summary>Four-direction headings keep rounding to the nearest cardinal row.</summary>
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(6, 1)]
+    [InlineData(8, 1)]
+    [InlineData(9, 2)]
+    [InlineData(16, 2)]
+    [InlineData(17, 2)]
+    [InlineData(24, 2)]
+    [InlineData(25, 3)]
+    [InlineData(33, 3)]
+    [InlineData(41, 0)]
+    [InlineData(49, 0)]
+    [InlineData(57, 1)]
+    [InlineData(64, 1)]
+    public void Four_direction_heading_rounds_to_nearest_cardinal(byte heading, int expected)
+    {
+        ReplicaEntity entity = Entity(
+            Direction.Up,
+            movement: new MovementView(heading, MovementPace.Walk, false));
+
+        Assert.Equal(expected, CharacterAnimationPlayer.DirectionIndex(SpriteSheetDirections.Four, entity));
+    }
+
     /// <summary>A direction row selects that direction's frames.</summary>
     [Fact]
     public void Direction_frames_change_with_facing_row()
@@ -421,6 +478,76 @@ public sealed class CharacterAnimationTests
         Assert.Equal(new RectF(32, row * FrameHeight, FrameWidth, FrameHeight), frame);
     }
 
+    /// <summary>Replacing the newest sample on the same tick keeps travel distance consistent.</summary>
+    [Fact]
+    public void Same_tick_replacement_keeps_travel_distance_consistent()
+    {
+        ReplicaWorld replica = MovingReplica(
+            Direction.Right,
+            new MovementView(1, MovementPace.Walk, true),
+            WorldPosition.Zero);
+        Advance(replica, new WorldPosition(64, 0), serverTick: 2, sequence: 2);
+        Advance(replica, new WorldPosition(1000, 0), serverTick: 2, sequence: 3);
+
+        ReplicaEntity entity = replica.Entities.Single();
+
+        Assert.Equal(FrameRect(1, 2), Frame(entity, shown: new WorldPosition(100, 0)));
+        Assert.Equal(FrameRect(1, 3), Frame(entity, shown: new WorldPosition(700, 0)));
+    }
+
+    /// <summary>A regressing snapshot that replaces the newest sample swaps that segment's distance.</summary>
+    [Fact]
+    public void Regressing_tick_replacement_keeps_travel_distance_consistent()
+    {
+        ReplicaWorld replica = MovingReplica(
+            Direction.Right,
+            new MovementView(1, MovementPace.Walk, true),
+            WorldPosition.Zero);
+        Advance(replica, new WorldPosition(640, 0), serverTick: 5, sequence: 2);
+        Advance(replica, new WorldPosition(1280, 0), serverTick: 3, sequence: 3);
+
+        ReplicaEntity entity = replica.Entities.Single();
+
+        Assert.Equal(FrameRect(1, 3), Frame(entity, shown: new WorldPosition(640, 0)));
+        Assert.Equal(FrameRect(1, 3), Frame(entity, shown: new WorldPosition(960, 0)));
+    }
+
+    /// <summary>A shown position resolves on the retained segment that contains it.</summary>
+    [Fact]
+    public void Travel_distance_uses_the_retained_segment_containing_the_shown_position()
+    {
+        ReplicaWorld replica = MovingReplica(
+            Direction.Right,
+            new MovementView(1, MovementPace.Walk, true),
+            WorldPosition.Zero);
+        Advance(replica, new WorldPosition(640, 0), serverTick: 2);
+        Advance(replica, new WorldPosition(1280, 0), serverTick: 3);
+
+        ReplicaEntity entity = replica.Entities.Single();
+
+        // Between the two oldest retained samples: 320 units walked, not 960.
+        Assert.Equal(FrameRect(1, 2), Frame(entity, shown: new WorldPosition(320, 0)));
+        // Between the two newest retained samples: 960 units walked.
+        Assert.Equal(FrameRect(1, 3), Frame(entity, shown: new WorldPosition(960, 0)));
+    }
+
+    /// <summary>A zero-length segment and a shown position before it stay non-negative.</summary>
+    [Fact]
+    public void Travel_distance_handles_non_positive_segments_and_earlier_positions()
+    {
+        ReplicaWorld replica = MovingReplica(
+            Direction.Right,
+            new MovementView(1, MovementPace.Walk, true),
+            WorldPosition.Zero);
+        Advance(replica, new WorldPosition(0, 0), serverTick: 2);
+
+        ReplicaEntity entity = replica.Entities.Single();
+
+        Assert.Equal(FrameRect(1, 3), Frame(entity, shown: new WorldPosition(640, 0)));
+        Assert.Equal(FrameRect(1, 2), Frame(entity, shown: new WorldPosition(64, 0)));
+        Assert.Equal(FrameRect(1, 3), Frame(entity, shown: new WorldPosition(-640, 0)));
+    }
+
     private static ReplicaWorld MovingReplica(
         Direction facing,
         MovementView movement,
@@ -455,11 +582,15 @@ public sealed class CharacterAnimationTests
         return replica;
     }
 
-    private static void Advance(ReplicaWorld replica, WorldPosition position, ulong serverTick)
+    private static void Advance(
+        ReplicaWorld replica,
+        WorldPosition position,
+        ulong serverTick,
+        uint? sequence = null)
     {
         ReplicaApplyResult result = replica.Apply(new ReplicaSnapshot(
             serverTick,
-            snapshotSequence: (uint)serverTick,
+            snapshotSequence: sequence ?? (uint)serverTick,
             baselineSequence: 1,
             ackInputSequence: 0,
             keyframe: false,
