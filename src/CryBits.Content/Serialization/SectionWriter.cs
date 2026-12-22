@@ -19,61 +19,61 @@ namespace CryBits.Content.Compiler.Bundles;
 /// The writer is a compile-time helper and is not thread-safe.
 /// </para>
 /// </remarks>
-internal sealed class SectionWriter
+public sealed class SectionWriter
 {
     private readonly ArrayBufferWriter<byte> _buffer;
 
     /// <summary>Creates an empty writer.</summary>
     /// <param name="initialCapacity">The initial capacity hint.</param>
-    internal SectionWriter(int initialCapacity = 256) =>
+    public SectionWriter(int initialCapacity = 256) =>
         _buffer = new ArrayBufferWriter<byte>(initialCapacity);
 
     /// <summary>The number of bytes written so far.</summary>
-    internal int Length => _buffer.WrittenCount;
+    public int Length => _buffer.WrittenCount;
 
     /// <summary>Returns the written bytes as a new array.</summary>
-    internal byte[] ToArray() => _buffer.WrittenSpan.ToArray();
+    public byte[] ToArray() => _buffer.WrittenSpan.ToArray();
 
     /// <summary>Writes one byte.</summary>
-    internal void WriteByte(byte value)
+    public void WriteByte(byte value)
     {
         _buffer.GetSpan(1)[0] = value;
         _buffer.Advance(1);
     }
 
     /// <summary>Writes one boolean as a byte.</summary>
-    internal void WriteBool(bool value) => WriteByte(value ? (byte)1 : (byte)0);
+    public void WriteBool(bool value) => WriteByte(value ? (byte)1 : (byte)0);
 
     /// <summary>Writes an unsigned 16-bit integer.</summary>
-    internal void WriteUInt16(ushort value)
+    public void WriteUInt16(ushort value)
     {
         BinaryPrimitives.WriteUInt16LittleEndian(_buffer.GetSpan(sizeof(ushort)), value);
         _buffer.Advance(sizeof(ushort));
     }
 
     /// <summary>Writes a signed 32-bit integer.</summary>
-    internal void WriteInt32(int value)
+    public void WriteInt32(int value)
     {
         BinaryPrimitives.WriteInt32LittleEndian(_buffer.GetSpan(sizeof(int)), value);
         _buffer.Advance(sizeof(int));
     }
 
     /// <summary>Writes an unsigned 32-bit integer.</summary>
-    internal void WriteUInt32(uint value)
+    public void WriteUInt32(uint value)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(_buffer.GetSpan(sizeof(uint)), value);
         _buffer.Advance(sizeof(uint));
     }
 
     /// <summary>Writes an unsigned 64-bit integer.</summary>
-    internal void WriteUInt64(ulong value)
+    public void WriteUInt64(ulong value)
     {
         BinaryPrimitives.WriteUInt64LittleEndian(_buffer.GetSpan(sizeof(ulong)), value);
         _buffer.Advance(sizeof(ulong));
     }
 
     /// <summary>Writes a UUID in canonical big-endian byte order.</summary>
-    internal void WriteGuid(Guid value)
+    public void WriteGuid(Guid value)
     {
         var span = _buffer.GetSpan(16);
         value.TryWriteBytes(span, bigEndian: true, out _);
@@ -81,7 +81,7 @@ internal sealed class SectionWriter
     }
 
     /// <summary>Writes a 32-byte content hash in digest order.</summary>
-    internal void WriteHash(ContentHash hash)
+    public void WriteHash(ContentHash hash)
     {
         var span = _buffer.GetSpan(ContentHash.Size);
         hash.WriteTo(span);
@@ -89,7 +89,7 @@ internal sealed class SectionWriter
     }
 
     /// <summary>Writes a UTF-8 string with a 16-bit byte length prefix.</summary>
-    internal void WriteString(string value)
+    public void WriteString(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
         var count = Encoding.UTF8.GetByteCount(value);
@@ -106,7 +106,7 @@ internal sealed class SectionWriter
     }
 
     /// <summary>Writes raw bytes with no prefix.</summary>
-    internal void WriteBytes(ReadOnlySpan<byte> bytes)
+    public void WriteBytes(ReadOnlySpan<byte> bytes)
     {
         var span = _buffer.GetSpan(bytes.Length);
         bytes.CopyTo(span);
@@ -121,27 +121,27 @@ internal sealed class SectionWriter
 /// Every read is bounds-checked and throws <see cref="InvalidDataException"/> with an invariant message,
 /// so a malformed section becomes a decode failure instead of reading outside the payload.
 /// </remarks>
-internal ref struct SectionReader
+public ref struct SectionReader
 {
     private readonly ReadOnlySpan<byte> _payload;
     private int _offset;
 
     /// <summary>Creates a reader over a payload.</summary>
     /// <param name="payload">The payload to read.</param>
-    internal SectionReader(ReadOnlySpan<byte> payload)
+    public SectionReader(ReadOnlySpan<byte> payload)
     {
         _payload = payload;
         _offset = 0;
     }
 
     /// <summary>The current read offset.</summary>
-    internal readonly int Offset => _offset;
+    public readonly int Offset => _offset;
 
     /// <summary>The number of bytes that have not been read.</summary>
-    internal readonly int Remaining => _payload.Length - _offset;
+    public readonly int Remaining => _payload.Length - _offset;
 
     /// <summary>Reads one byte.</summary>
-    internal byte ReadByte()
+    public byte ReadByte()
     {
         Ensure(sizeof(byte));
         var value = _payload[_offset];
@@ -150,10 +150,10 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads one boolean.</summary>
-    internal bool ReadBool() => ReadByte() != 0;
+    public bool ReadBool() => ReadByte() != 0;
 
     /// <summary>Reads an unsigned 16-bit integer.</summary>
-    internal ushort ReadUInt16()
+    public ushort ReadUInt16()
     {
         Ensure(sizeof(ushort));
         var value = BinaryPrimitives.ReadUInt16LittleEndian(_payload[_offset..]);
@@ -162,7 +162,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads a signed 32-bit integer.</summary>
-    internal int ReadInt32()
+    public int ReadInt32()
     {
         Ensure(sizeof(int));
         var value = BinaryPrimitives.ReadInt32LittleEndian(_payload[_offset..]);
@@ -171,7 +171,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads an unsigned 32-bit integer.</summary>
-    internal uint ReadUInt32()
+    public uint ReadUInt32()
     {
         Ensure(sizeof(uint));
         var value = BinaryPrimitives.ReadUInt32LittleEndian(_payload[_offset..]);
@@ -180,7 +180,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads an unsigned 64-bit integer.</summary>
-    internal ulong ReadUInt64()
+    public ulong ReadUInt64()
     {
         Ensure(sizeof(ulong));
         var value = BinaryPrimitives.ReadUInt64LittleEndian(_payload[_offset..]);
@@ -189,7 +189,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads a UUID in canonical big-endian byte order.</summary>
-    internal Guid ReadGuid()
+    public Guid ReadGuid()
     {
         Ensure(16);
         var value = new Guid(_payload.Slice(_offset, 16), bigEndian: true);
@@ -202,7 +202,7 @@ internal ref struct SectionReader
     /// The bytes are a digest, not content: recomputing a hash over them would hash the hash. They are
     /// rendered to canonical lowercase hex and parsed back into a hash value instead.
     /// </remarks>
-    internal ContentHash ReadHash()
+    public ContentHash ReadHash()
     {
         Ensure(ContentHash.Size);
         const string Digits = "0123456789abcdef";
@@ -219,7 +219,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads a UTF-8 string with a 16-bit byte length prefix.</summary>
-    internal string ReadString()
+    public string ReadString()
     {
         var length = ReadUInt16();
         Ensure(length);
@@ -229,7 +229,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads a 32-bit length-prefixed byte sequence.</summary>
-    internal byte[] ReadBlob()
+    public byte[] ReadBlob()
     {
         var length = ReadUInt32();
         Ensure(checked((int)length));
@@ -239,7 +239,7 @@ internal ref struct SectionReader
     }
 
     /// <summary>Reads a 32-bit length-prefixed byte sequence and returns a view of the payload.</summary>
-    internal ReadOnlySpan<byte> ReadBlobView()
+    public ReadOnlySpan<byte> ReadBlobView()
     {
         var length = checked((int)ReadUInt32());
         Ensure(length);
@@ -249,11 +249,11 @@ internal ref struct SectionReader
     }
 
     /// <summary>Returns a view of the unread payload bytes.</summary>
-    internal readonly ReadOnlySpan<byte> RemainingSpan => _payload[_offset..];
+    public readonly ReadOnlySpan<byte> RemainingSpan => _payload[_offset..];
 
     /// <summary>Moves the offset forward by a number of bytes.</summary>
     /// <param name="count">The number of bytes to skip.</param>
-    internal void Skip(int count)
+    public void Skip(int count)
     {
         Ensure(count);
         _offset += count;
