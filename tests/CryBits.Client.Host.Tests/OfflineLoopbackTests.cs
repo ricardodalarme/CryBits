@@ -2,12 +2,14 @@ using System.Buffers;
 using CryBits.Client.Composition;
 using CryBits.Client.Composition.Content;
 using CryBits.Client.Composition.Session;
+using CryBits.Client.UI.Ports;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
 using CryBits.Net.Loopback;
 using CryBits.Offline.Host;
 using CryBits.Persistence.Repositories;
+using CryBits.Presentation.Views;
 using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Server.Composition;
@@ -105,46 +107,59 @@ public sealed class OfflineLoopbackTests
             bootstrap,
             runtime,
             TestContext.Current.CancellationToken);
-        uint sequence = 0;
-        TilePosition after = before;
 
-        for (var attempt = 0; attempt < 40 && after == before; attempt++)
-        {
-            sequence++;
-
-            var payload = new ArrayBufferWriter<byte>();
-            Assert.True(
-                MessageRegistry.TryWrite(
-                    MessageIds.Move,
-                    new Move(alias, sequence, WireDirection.Right, WireMovementMode.Walk),
-                    payload));
-
-            var framed = new ArrayBufferWriter<byte>();
-            FrameCodec.Write(
-                framed,
-                FrameCodec.CreateHeader(
-                    MessageIds.Move,
-                    FrameFlags.None,
-                    MessageChannel.Commands,
-                    sequence,
-                    payload.WrittenSpan),
-                payload.WrittenSpan);
-
-            await client.SendCommandFrameAsync(framed.WrittenMemory, TestContext.Current.CancellationToken);
-            await Task.Delay(150, TestContext.Current.CancellationToken);
-            client.Pump();
-            after = zone.World.Read<Position>(bootstrap.PlayerHandle).Tile;
-        }
-
+        uint sequence = 1;
+        var movePayload = new ArrayBufferWriter<byte>();
         Assert.True(
-            after.X != before.X || after.Y != before.Y,
+            MessageRegistry.TryWrite(
+                MessageIds.Move,
+                new Move(alias, sequence, WireDirection.Right, WireMovementMode.Walk),
+                movePayload));
+
+        var moveFrame = new ArrayBufferWriter<byte>();
+        FrameCodec.Write(
+            moveFrame,
+            FrameCodec.CreateHeader(
+                MessageIds.Move,
+                FrameFlags.None,
+                MessageChannel.Commands,
+                sequence,
+                movePayload.WrittenSpan),
+            movePayload.WrittenSpan);
+
+        await client.SendCommandFrameAsync(moveFrame.WrittenMemory, TestContext.Current.CancellationToken);
+
+        await WaitUntilAsync(
+            () =>
+            {
+                client.Pump();
+                TilePosition current = zone.World.Read<Position>(bootstrap.PlayerHandle).Tile;
+                return current.X != before.X || current.Y != before.Y;
+            },
             "The authoritative position did not move after the command was accepted.");
 
+        TilePosition after = zone.World.Read<Position>(bootstrap.PlayerHandle).Tile;
+
+        // The replica must converge on the exact tile the server holds, not merely receive some snapshot.
+        await WaitUntilAsync(
+            () =>
+            {
+                client.Pump();
+                return client.Runtime.Synchronizer.World.TryGet(bootstrap.PlayerKey, out ReplicaEntity? replicated)
+                    && replicated.Position.Tile == after;
+            },
+            "The client replica never matched the authoritative tile.");
+
+        Assert.True(
+            client.Runtime.Synchronizer.World.TryGet(bootstrap.PlayerKey, out ReplicaEntity? entity));
+        Assert.Equal(after, entity!.Position.Tile);
+
+        uint attackSequence = ++sequence;
         var attackPayload = new ArrayBufferWriter<byte>();
         Assert.True(
             MessageRegistry.TryWrite(
                 MessageIds.Attack,
-                new Attack(alias, ++sequence, alias),
+                new Attack(alias, attackSequence, alias),
                 attackPayload));
 
         var attackFrame = new ArrayBufferWriter<byte>();
@@ -154,22 +169,41 @@ public sealed class OfflineLoopbackTests
                 MessageIds.Attack,
                 FrameFlags.None,
                 MessageChannel.Commands,
-                sequence,
+                attackSequence,
                 attackPayload.WrittenSpan),
             attackPayload.WrittenSpan);
 
         OfflineZoneLayout layout = provider.GetRequiredService<OfflineZoneLayout>();
         await client.SendCommandFrameAsync(attackFrame.WrittenMemory, TestContext.Current.CancellationToken);
 
-        var attackDeadline = TimeProvider.System.GetTimestamp() + (long)(TimeProvider.System.TimestampFrequency * 20);
-        while (layout.Attacker.Accepted == 0 && TimeProvider.System.GetTimestamp() < attackDeadline)
-        {
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
+        await WaitUntilAsync(
+            () => layout.Attacker.Accepted > 0,
+            "The attack command never reached the simulation.");
 
-        Assert.True(layout.Attacker.Accepted > 0, "The attack command never reached the simulation.");
+        // Disconnect the client and wait for the server's drain completion signal instead of relying on a
+        // shutdown timeout: the drain enqueues the disconnect-priority snapshot deterministically.
+        ISessionManager sessions = provider.GetRequiredService<ISessionManager>();
+        SessionActor actor = Assert.Single(sessions.Sessions);
+        var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        actor.Disconnected += (_, _) => drained.TrySetResult();
+
+        ClientCommandResult disconnected = await client.DisconnectAsync(TestContext.Current.CancellationToken);
+        Assert.True(disconnected.Succeeded, disconnected.Error);
+        await drained.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Equal(SessionState.Closed, actor.State);
 
         await runtime.StopAsync(TestContext.Current.CancellationToken);
+
+        ICharacterPersistenceWorker worker = provider.GetRequiredService<ICharacterPersistenceWorker>();
+        TickCharacterPersistence persistence = provider.GetRequiredService<TickCharacterPersistence>();
+
+        Assert.Equal(0, runtime.Status.PersistenceFailures);
+        Assert.Equal(0, runtime.Status.FailedCharacters);
+        Assert.True(runtime.Status.SavedCharacters > 0, "The persistence worker never reported a save.");
+        Assert.Equal(0, worker.FailedCount);
+        Assert.True(worker.SavedCount > 0, "The persistence worker saved no character.");
+        Assert.False(persistence.IsDegraded, "The persistence boundary reported a degraded flush.");
+        Assert.Equal(0, persistence.Queue.Count);
 
         IPersistenceStoreFactory storeFactory = provider.GetRequiredService<IPersistenceStoreFactory>();
         await using IPersistenceScope scope = await storeFactory.OpenScopeAsync(
@@ -179,23 +213,10 @@ public sealed class OfflineLoopbackTests
             TestContext.Current.CancellationToken);
 
         Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Code : string.Empty);
-        // The drain flush is cooperative; on a loaded machine it can complete just after StopAsync.
-        var persistDeadline = TimeProvider.System.GetTimestamp()
-            + (long)(TimeProvider.System.TimestampFrequency * 10);
-        while ((stored.IsFailure || stored.Value.Version == 0)
-            && TimeProvider.System.GetTimestamp() < persistDeadline)
-        {
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-            await using var reread = await storeFactory.OpenScopeAsync(TestContext.Current.CancellationToken);
-            stored = await reread.Characters.GetAsync(
-                bootstrap.CharacterId,
-                TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Code : string.Empty);
         Assert.True(
             stored.Value.Version > 0,
             "The character row was never advanced by a persisted snapshot.");
+        Assert.Equal(after, stored.Value.State.Tile);
 
         pump.Stop();
     }
@@ -224,19 +245,45 @@ public sealed class OfflineLoopbackTests
             $"The player never appeared in the replica (snapshots={client.SnapshotCount}, decodeFailures={client.DecodeFailures}, events={client.EventCount}, tickFaults={runtime.Status.TickFaults}, running={runtime.Status.IsRunning}).");
     }
 
+    private static async Task WaitUntilAsync(Func<bool> condition, string detail)
+    {
+        var deadline = TimeProvider.System.GetTimestamp()
+            + (long)(TimeProvider.System.TimestampFrequency * 20);
+
+        while (TimeProvider.System.GetTimestamp() < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException(detail);
+    }
+
     /// <summary>
     /// The loopback pump as a hosted service, started explicitly by the test.
     /// </summary>
     public sealed class LegalPump : BackgroundService
     {
         private readonly LoopbackNetwork _network;
+        private CancellationTokenSource? _lifetime;
 
         public LegalPump(LoopbackNetwork network) => _network = network;
 
-        public void Start(CancellationToken ct) => _ = ExecuteAsync(ct);
+        public void Start(CancellationToken ct)
+        {
+            _lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _ = ExecuteAsync(_lifetime.Token);
+        }
 
         public void Stop()
         {
+            _lifetime?.Cancel();
+            _lifetime?.Dispose();
+            _lifetime = null;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)

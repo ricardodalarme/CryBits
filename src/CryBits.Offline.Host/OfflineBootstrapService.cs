@@ -144,13 +144,33 @@ public sealed class OfflineBootstrapService : IHostedService
 
         SessionActor actor = await WaitForActorAsync(cancellationToken).ConfigureAwait(false);
 
-        _ = actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(AccountId));
-        _ = actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
-        _ = actor.TryEnqueue(new SessionMessage.CharacterSelected(CharacterId));
-        await actor.ProcessAllAsync(cancellationToken).ConfigureAwait(false);
+        // The accept loop enqueues TransportAccepted after adding the session to the registry, so the
+        // bootstrap must wait for the actor to leave Connecting before enqueueing any lifecycle fact:
+        // a trigger delivered one state early is a protocol violation that closes the session.
+        await WaitForStateAsync(
+            actor,
+            SessionState.Authenticating,
+            "the loopback session did not accept the transport",
+            cancellationToken).ConfigureAwait(false);
 
-        await WaitAsync(
-            () => actor.State >= SessionState.LoadingContent,
+        _ = actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(AccountId));
+        await WaitForStateAsync(
+            actor,
+            SessionState.Authenticated,
+            "the offline authentication did not complete",
+            cancellationToken).ConfigureAwait(false);
+
+        _ = actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        await WaitForStateAsync(
+            actor,
+            SessionState.SelectingCharacter,
+            "the offline session did not enter character selection",
+            cancellationToken).ConfigureAwait(false);
+
+        _ = actor.TryEnqueue(new SessionMessage.CharacterSelected(CharacterId));
+        await WaitForStateAsync(
+            actor,
+            SessionState.LoadingContent,
             "the session did not enter character loading",
             cancellationToken).ConfigureAwait(false);
 
@@ -174,13 +194,18 @@ public sealed class OfflineBootstrapService : IHostedService
         PlayerKey = spawn.Key;
 
         _ = actor.TryEnqueue(new SessionMessage.ContentLoaded());
+        await WaitForStateAsync(
+            actor,
+            SessionState.EnteringZone,
+            "the offline session did not enter the zone",
+            cancellationToken).ConfigureAwait(false);
+
         _ = actor.TryEnqueue(
             new SessionMessage.ZoneReadyReceived(
                 new CryBits.Protocol.Messages.ZoneReady(zoneId.Value, snapshot.Revision.Value)));
-        await actor.ProcessAllAsync(cancellationToken).ConfigureAwait(false);
-
-        await WaitAsync(
-            () => actor.State == SessionState.Active,
+        await WaitForStateAsync(
+            actor,
+            SessionState.Active,
             "the offline session did not reach Active",
             cancellationToken).ConfigureAwait(false);
 
@@ -317,6 +342,31 @@ public sealed class OfflineBootstrapService : IHostedService
             {
                 throw new TimeoutException(
                     "The offline session refused the character binding while in state " + actor.State + ".");
+            }
+
+            await Task.Delay(10, ct).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task WaitForStateAsync(
+        SessionActor actor,
+        SessionState expected,
+        string detail,
+        CancellationToken ct)
+    {
+        var deadline = TimeProvider.System.GetTimestamp() + (long)(TimeProvider.System.TimestampFrequency * 20);
+
+        while (actor.State != expected)
+        {
+            if (actor.State is SessionState.Draining or SessionState.Closed)
+            {
+                throw new InvalidOperationException(
+                    $"{detail}: the session is {actor.State} ({actor.CloseReason}).");
+            }
+
+            if (TimeProvider.System.GetTimestamp() > deadline)
+            {
+                throw new TimeoutException($"{detail} (state={actor.State}).");
             }
 
             await Task.Delay(10, ct).ConfigureAwait(false);
