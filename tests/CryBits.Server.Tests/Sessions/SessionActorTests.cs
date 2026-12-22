@@ -13,6 +13,19 @@ namespace CryBits.Server.Tests.Sessions;
 public sealed class SessionActorTests
 {
     [Fact]
+    public async Task A_closed_session_already_has_its_close_reason()
+    {
+        var transport = new RecordingTransport();
+        var actor = TestActorFactory.Create(transport: transport);
+        var seen = (State: SessionState.Connecting, Reason: SessionCloseReason.None);
+        transport.Closing = () => seen = (actor.State, actor.CloseReason);
+
+        await actor.DrainAsync(SessionCloseReason.Timeout, TestContext.Current.CancellationToken);
+
+        Assert.Equal((SessionState.Closed, SessionCloseReason.Timeout), seen);
+    }
+
+    [Fact]
     public async Task Happy_path_reaches_active_and_enters_the_zone()
     {
         var clock = new FakeServerClock();

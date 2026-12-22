@@ -87,7 +87,7 @@ public sealed class SessionActor : IAsyncDisposable
     private Guid _characterId;
     private CharacterSnapshot? _character;
     private EntityKey _pendingSpawnKey = EntityKey.Empty;
-    private SessionCloseReason _closeReason = SessionCloseReason.None;
+    private int _closeReason;
 
     /// <summary>Creates a session actor.</summary>
     /// <param name="id">The transport session identity.</param>
@@ -171,8 +171,11 @@ public sealed class SessionActor : IAsyncDisposable
     /// <summary>The loaded character snapshot, or <see langword="null"/> before load.</summary>
     public CharacterSnapshot? Character => Volatile.Read(ref _character);
 
-    /// <summary>The reason the session closed, or <see cref="SessionCloseReason.None"/>.</summary>
-    public SessionCloseReason CloseReason => _closeReason;
+    /// <summary>
+    /// Why the session closed. It is set before <see cref="State"/> reads <see cref="SessionState.Closed"/>,
+    /// so a closed session never reports <see cref="SessionCloseReason.None"/>.
+    /// </summary>
+    public SessionCloseReason CloseReason => (SessionCloseReason)Volatile.Read(ref _closeReason);
 
     /// <summary>Returns whether <see cref="Disconnected"/> has fired.</summary>
     public bool HasDisconnected => Volatile.Read(ref _disconnected) != 0;
@@ -680,6 +683,11 @@ public sealed class SessionActor : IAsyncDisposable
 
     private async ValueTask HandleAuthenticationFailedAsync(CancellationToken cancellationToken)
     {
+        if (SessionStateMachine.IsLegal(State, SessionTrigger.AuthenticationFailed))
+        {
+            RecordCloseReason(SessionCloseReason.AuthenticationRejected);
+        }
+
         var refusal = _machine.Apply(SessionTrigger.AuthenticationFailed, _clock.NowMilliseconds);
         if (!refusal.Success)
         {
@@ -1167,6 +1175,7 @@ public sealed class SessionActor : IAsyncDisposable
             await SendProtocolErrorOnceAsync(code, detail, cancellationToken).ConfigureAwait(false);
         }
 
+        RecordCloseReason(reason);
         _machine.Apply(SessionTrigger.Close, _clock.NowMilliseconds);
         await FinishCloseAsync(reason, cancellationToken).ConfigureAwait(false);
     }
@@ -1208,6 +1217,7 @@ public sealed class SessionActor : IAsyncDisposable
             // state and arm the drain guard so a late attach or projection is rejected.
             _inbox.Complete();
             Volatile.Write(ref _drainRan, 1);
+            RecordCloseReason(reason);
             _machine.Apply(SessionTrigger.Close, _clock.NowMilliseconds);
             await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
             return;
@@ -1286,6 +1296,7 @@ public sealed class SessionActor : IAsyncDisposable
         finally
         {
             _observer.Release();
+            RecordCloseReason(reason);
             _machine.Apply(SessionTrigger.DrainCompleted, _clock.NowMilliseconds);
             await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
         }
@@ -1332,9 +1343,16 @@ public sealed class SessionActor : IAsyncDisposable
         }
     }
 
+    private void RecordCloseReason(SessionCloseReason reason) =>
+        Interlocked.CompareExchange(ref _closeReason, (int)reason, (int)SessionCloseReason.None);
+
     private async ValueTask FinishCloseAsync(SessionCloseReason reason, CancellationToken cancellationToken)
     {
         _inbox.Complete();
+
+        // The first recorded reason wins, so the transport and subscribers hear the same one.
+        RecordCloseReason(reason);
+        reason = CloseReason;
 
         if (Interlocked.Exchange(ref _transportClosed, 1) == 0)
         {
@@ -1353,7 +1371,6 @@ public sealed class SessionActor : IAsyncDisposable
 
         if (Interlocked.Exchange(ref _disconnected, 1) == 0)
         {
-            _closeReason = reason;
             Disconnected?.Invoke(this, reason);
         }
     }
