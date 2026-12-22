@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace CryBits.Tests.Architecture;
 
 /// <summary>
-/// Enforces the target project graph, legacy isolation, forbidden dependencies,
+/// Enforces the project graph, forbidden dependencies
 /// and shared build settings. The rules are intentionally explicit: adding a new
 /// target project requires registering its allowed edges here.
 /// </summary>
@@ -46,17 +46,8 @@ public sealed class ArchitectureRules
             ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Rendering", "CryBits.Rendering.Skia"],
         };
 
-    private static readonly string[] ForbiddenPackages =
-        ["SFML", "Iguina", "MemoryPack", "linq2db", "LiteNetLib"];
-
-    private static readonly string[] ForbiddenSourceTokens =
-        ["using SFML", "using Iguina", "MemoryPackable", "using LinqToDB", "using LiteNetLib"];
-
-    // The only project that may use LiteNetLib.
+    // The only project that may use LiteNetLib (ADR-063).
     private const string NetworkingProject = "CryBits.Net";
-
-    private static bool IsNetworkingPackage(string project, string package) =>
-        project == NetworkingProject && package == "LiteNetLib";
 
     [Fact]
     public void TargetProjects_HaveRegisteredAndAllowedReferences()
@@ -76,11 +67,7 @@ public sealed class ArchitectureRules
             foreach (var reference in ProjectReferences(project))
             {
                 var referenceName = Path.GetFileNameWithoutExtension(reference);
-                if (referenceName.StartsWith("CryBits.Legacy", StringComparison.Ordinal))
-                {
-                    failures.Add($"{name}: must not reference legacy project {referenceName}.");
-                }
-                else if (!allowed.Contains(referenceName, StringComparer.Ordinal))
+                if (!allowed.Contains(referenceName, StringComparer.Ordinal))
                 {
                     failures.Add($"{name}: reference to {referenceName} is not allowed by the layer graph.");
                 }
@@ -113,8 +100,6 @@ public sealed class ArchitectureRules
             "using Microsoft.Xna",
             "using SkiaSharp",
             "using Avalonia",
-            "using SFML",
-            "using Iguina",
         ];
 
         foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
@@ -139,7 +124,7 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
-    public void TargetProjects_DoNotUseForbiddenPackages()
+    public void OnlyTheNetworkingProject_UsesLiteNetLib()
     {
         var root = FindRepositoryRoot();
         var failures = new List<string>();
@@ -147,54 +132,19 @@ public sealed class ArchitectureRules
         foreach (var project in TargetProjects(root))
         {
             var name = Path.GetFileNameWithoutExtension(project);
-            foreach (var package in PackageReferences(project))
+            if (name == NetworkingProject)
             {
-                if (IsNetworkingPackage(name, package))
-                {
-                    continue;
-                }
-
-                if (ForbiddenPackages.Any(forbidden => package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
-                {
-                    failures.Add($"{name}: forbidden package {package}.");
-                }
+                continue;
             }
-        }
 
-        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
-    }
-
-    [Fact]
-    public void TargetSources_DoNotContainForbiddenStackTokens()
-    {
-        var root = FindRepositoryRoot();
-        var failures = new List<string>();
-
-        foreach (var project in TargetProjects(root))
-        {
-            var directory = Path.GetDirectoryName(project)!;
-            foreach (var file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            if (PackageReferences(project).Contains("LiteNetLib", StringComparer.OrdinalIgnoreCase))
             {
-                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
-                    file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var text = File.ReadAllText(file);
-                foreach (var token in ForbiddenSourceTokens)
-                {
-                    if (token == "using LiteNetLib" && Path.GetFileNameWithoutExtension(project) == NetworkingProject)
-                    {
-                        continue;
-                    }
-
-                    if (text.Contains(token, StringComparison.Ordinal))
-                    {
-                        failures.Add($"{Path.GetRelativePath(root, file)}: forbidden token '{token}'.");
-                    }
-                }
+                failures.Add($"{name}: must not reference LiteNetLib.");
             }
+
+            failures.AddRange(SourceFiles(project)
+                .Where(file => File.ReadAllText(file).Contains("using LiteNetLib", StringComparison.Ordinal))
+                .Select(file => $"{Path.GetRelativePath(root, file)}: must not use LiteNetLib."));
         }
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
@@ -262,8 +212,8 @@ public sealed class ArchitectureRules
         var root = FindRepositoryRoot();
         string[] projects = [Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj")];
 
-        string[] forbiddenPackages = ["MonoGame", "SFML", "Iguina", "Avalonia"];
-        string[] forbiddenTokens = ["using Microsoft.Xna", "using SFML", "using Iguina", "using Avalonia"];
+        string[] forbiddenPackages = ["MonoGame", "Avalonia"];
+        string[] forbiddenTokens = ["using Microsoft.Xna", "using Avalonia"];
         var failures = new List<string>();
 
         foreach (var project in projects)
@@ -328,7 +278,6 @@ public sealed class ArchitectureRules
 
     private static string[] TargetProjects(string root) =>
         Directory.EnumerateFiles(Path.Combine(root, "src"), "CryBits.*.csproj", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}legacy{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .ToArray();
 
     private static string[] ProjectReferences(string project) =>

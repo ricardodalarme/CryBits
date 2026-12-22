@@ -1,7 +1,6 @@
 <Project>
   <!--
-    Strict settings imported by every target-architecture project.
-    Legacy projects intentionally do not import this file.
+    Strict settings imported by every project.
   -->
   <PropertyGroup>
     <LangVersion>preview</LangVersion>

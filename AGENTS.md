@@ -56,23 +56,16 @@ cat "$work/README.md"
 ### The code is behind the documents
 
 `docs/architecture` describes the target. Until the matching ticket lands, the code
-keeps QUIC, `.cbs` schemas, 37 projects and the content service. Do
-not extend those, and do not remove them outside their ticket.
+keeps `.cbs` schemas and more projects than the target. Do not extend
+those, and do not remove them outside their ticket. The old engine is deleted; the
+`legacy-final` tag is only history, not something to copy from.
 
 An ADR marked **proposed** is not permission to build it.
 
 ## Hard boundaries
 
-### Legacy
-
-- Engine projects live under `src/CryBits.*` and `tests/CryBits.*`.
-- They never reference `src/legacy/**` or `CryBits.Legacy.*`.
-- Do not copy legacy types, static registries, service locators or mutable components.
-- Change `src/legacy/**` only when the ticket says `legacy`.
-
 ### Forbidden in engine code
 
-- `SFML`, `Iguina`, `MemoryPack`, `linq2db`.
 - `LiteNetLib` anywhere except the networking project (ADR-063).
 - `System.Random`, `DateTime.UtcNow` and `Guid.NewGuid` in authoritative code. Use
   `DeterministicRandom` and `Tick`. Inside a tick, entity keys are derived, not created with
@@ -147,7 +140,7 @@ An ADR marked **proposed** is not permission to build it.
 - The fast gate passes, and the next full gate (`eng/gates-full.sh`) is not broken by it.
 - New public APIs are XML-documented.
 - Behaviour has tests; deterministic behaviour has a fixed-seed test.
-- No forbidden dependency or legacy reference.
+- No forbidden dependency.
 - Commit subjects follow `type(scope): imperative summary`.
 - The lane is clean (`git status --short` empty).
 

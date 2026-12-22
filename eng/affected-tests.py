@@ -14,8 +14,6 @@ changed = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{base
 projects = {}
 for top in ("src", "tests", "tools", "prototypes"):
     for file in (root / top).rglob("*.csproj"):
-        if "legacy" in file.parts:
-            continue
         references = re.findall(r'<ProjectReference\s+Include="([^"]+)"', file.read_text(encoding="utf-8-sig"))
         projects[file.resolve()] = {(file.parent / r.replace("\\", "/")).resolve() for r in references}
 
