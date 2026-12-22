@@ -141,6 +141,61 @@ public sealed partial class WireContractTests
         Assert.False(WireContract.TryRead<Positive>([255, 255, 255, 255], out _));
     }
 
+    [Message("mygame.card")]
+    private readonly partial record struct Card(EntityHandle Who, int Value);
+
+    [Message("mygame.carried")]
+    private readonly partial record struct Carried(bool Flag, EntityHandle Who);
+
+    [Fact]
+    public void Entities_are_translated_both_ways()
+    {
+        var sent = new Card(new EntityHandle(2, 7), 5);
+        var bytes = WireContract.ToBytes(sent, h => new EntityHandle(h.Index + 100, h.Generation + 1));
+
+        Assert.True(WireContract.TryRead<Card>(
+            bytes, h => new EntityHandle(h.Index - 100, h.Generation - 1), out var received));
+
+        Assert.Equal(sent, received);
+        Assert.True(WireContract.TryRead<Card>(bytes, out var untranslated));
+        Assert.Equal(new EntityHandle(102, 8), untranslated.Who);
+    }
+
+    [Fact]
+    public void Cut_short_entity_bytes_do_not_call_the_translator()
+    {
+        var bytes = WireContract.ToBytes(new Carried(true, new EntityHandle(3, 4)));
+
+        for (var length = 0; length < bytes.Length; length++)
+        {
+            var calls = 0;
+            EntityHandle Count(EntityHandle handle)
+            {
+                calls++;
+                return handle;
+            }
+
+            Assert.False(WireContract.TryRead<Carried>(bytes.AsSpan(0, length), Count, out _));
+            Assert.Equal(0, calls);
+        }
+
+        Assert.False(WireContract.TryRead<Carried>([.. bytes, 0], out _));
+    }
+
+    [Fact]
+    public void Impossible_bytes_before_an_entity_do_not_call_the_translator()
+    {
+        var calls = 0;
+        EntityHandle Count(EntityHandle handle)
+        {
+            calls++;
+            return handle;
+        }
+
+        Assert.False(WireContract.TryRead<Carried>([2, 0, 0, 0, 0, 0, 0, 0, 0], Count, out _));
+        Assert.Equal(0, calls);
+    }
+
     [Fact]
     public void A_command_is_its_fields_and_nothing_else() =>
         Assert.Equal(8, WireContract.ToBytes(new Mine(new EntityHandle(1, 2))).Length);

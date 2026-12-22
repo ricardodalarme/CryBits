@@ -27,8 +27,24 @@ public ref struct WireReader(ReadOnlySpan<byte> input)
     /// <summary>Reads an entity.</summary>
     public EntityHandle Entity()
     {
+        if (Failed)
+        {
+            return default;
+        }
+
         var index = UInt32();
-        var read = new EntityHandle(index, UInt32());
+        if (Failed)
+        {
+            return default;
+        }
+
+        var generation = UInt32();
+        if (Failed)
+        {
+            return default;
+        }
+
+        var read = new EntityHandle(index, generation);
         return Entities?.Invoke(read) ?? read;
     }
 
