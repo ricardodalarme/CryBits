@@ -5,9 +5,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-# Each gate builds with a private compiler server, so the wire generator always gets a
-# fresh analyzer load per worktree. Stop the shared server only when no other lane is
-# active: shutdown stops every checkout's compiler.
+# The gate uses no compiler server (UseSharedCompilation=false): every compile runs its own
+# compiler, so the wire generator is always loaded fresh from this worktree. A server left
+# over from other builds is stopped only when no other lane is active: shutdown stops every
+# checkout's compiler.
 common_root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 other_lanes=0
 if [[ -f "$common_root/.slim/worktrees.json" ]]; then
