@@ -60,6 +60,8 @@ internal static class CryBitsModel
         entity.Property(account => account.Version).IsConcurrencyToken();
         entity.Property(account => account.CreatedAt).HasColumnType(types.Timestamp);
         entity.Property(account => account.UpdatedAt).HasColumnType(types.Timestamp);
+        entity.Property(account => account.RecoveryCodeHash).HasMaxLength(256);
+        entity.Property(account => account.RecoveryCodeScheme).HasMaxLength(64);
 
         entity.HasIndex(account => account.UsernameNormalized)
             .IsUnique()

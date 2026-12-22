@@ -141,6 +141,8 @@ public sealed class EfAccountRepository : IAccountRepository
                         .SetProperty(stored => stored.PasswordScheme, account.PasswordScheme)
                         .SetProperty(stored => stored.Access, account.Access)
                         .SetProperty(stored => stored.Status, account.Status)
+                        .SetProperty(stored => stored.RecoveryCodeHash, account.RecoveryCodeHash)
+                        .SetProperty(stored => stored.RecoveryCodeScheme, account.RecoveryCodeScheme)
                         .SetProperty(stored => stored.UpdatedAt, account.UpdatedAt.ToUniversalTime())
                         .SetProperty(stored => stored.Version, expectedVersion + 1),
                     cancellationToken)

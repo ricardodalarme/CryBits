@@ -29,6 +29,8 @@ namespace CryBits.Persistence.Models;
 /// <param name="Version">The optimistic concurrency token.</param>
 /// <param name="CreatedAt">When the account was created.</param>
 /// <param name="UpdatedAt">When the account was last changed.</param>
+/// <param name="RecoveryCodeHash">The hash of the one-time recovery code, or <see langword="null"/> when none is stored.</param>
+/// <param name="RecoveryCodeScheme">The stable name of the hashing scheme for <paramref name="RecoveryCodeHash"/>, or <see langword="null"/>.</param>
 public sealed record AccountRecord(
     Guid Id,
     string UsernameNormalized,
@@ -39,7 +41,9 @@ public sealed record AccountRecord(
     short Status,
     long Version,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? RecoveryCodeHash = null,
+    string? RecoveryCodeScheme = null)
 {
     private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
     private readonly string _usernameNormalized = ModelValidation.RequireText(UsernameNormalized, nameof(UsernameNormalized));
@@ -47,6 +51,8 @@ public sealed record AccountRecord(
     private readonly string _passwordHash = ModelValidation.RequireText(PasswordHash, nameof(PasswordHash));
     private readonly string _passwordScheme = ModelValidation.RequireText(PasswordScheme, nameof(PasswordScheme));
     private readonly long _version = ValidateVersion(Version);
+    private readonly string? _recoveryCodeHash = ModelValidation.OptionalText(RecoveryCodeHash, nameof(RecoveryCodeHash));
+    private readonly string? _recoveryCodeScheme = ModelValidation.OptionalText(RecoveryCodeScheme, nameof(RecoveryCodeScheme));
 
     /// <summary>The account identity.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
@@ -96,6 +102,22 @@ public sealed record AccountRecord(
         init => _version = ValidateVersion(value);
     }
 
+    /// <summary>The hash of the one-time recovery code, or <see langword="null"/> when none is stored.</summary>
+    /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
+    public string? RecoveryCodeHash
+    {
+        get => _recoveryCodeHash;
+        init => _recoveryCodeHash = ModelValidation.OptionalText(value, nameof(RecoveryCodeHash));
+    }
+
+    /// <summary>The stable name of the hashing scheme for <see cref="RecoveryCodeHash"/>, or <see langword="null"/>.</summary>
+    /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
+    public string? RecoveryCodeScheme
+    {
+        get => _recoveryCodeScheme;
+        init => _recoveryCodeScheme = ModelValidation.OptionalText(value, nameof(RecoveryCodeScheme));
+    }
+
     /// <summary>Writes the non-sensitive account shape, redacting credential material.</summary>
     /// <param name="builder">The record text builder.</param>
     /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>
@@ -117,7 +139,7 @@ public sealed record AccountRecord(
         builder.Append(CreatedAt);
         builder.Append(", UpdatedAt = ");
         builder.Append(UpdatedAt);
-        builder.Append(", PasswordHash = ***, PasswordScheme = ***");
+        builder.Append(", PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***");
         return true;
     }
 

@@ -10,6 +10,30 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryBits.Server.Auth;
 
+/// <summary>The outcome of a sign-up request.</summary>
+/// <param name="Error"><see cref="AccountError.None"/> on success, or why the account was refused.</param>
+/// <param name="RecoveryCode">The one-time recovery code, returned only when the account was created.</param>
+public readonly record struct RegistrationResult(AccountError Error, string? RecoveryCode)
+{
+    /// <summary>Whether the account was created.</summary>
+    public bool Succeeded => Error == AccountError.None;
+
+    /// <summary>Creates a successful result carrying the one-time recovery code.</summary>
+    /// <param name="recoveryCode">The plaintext recovery code shown once to the player.</param>
+    /// <returns>The result.</returns>
+    public static RegistrationResult Success(string recoveryCode) => new(AccountError.None, recoveryCode);
+
+    /// <summary>Creates a refusal.</summary>
+    /// <param name="error">Why the account was refused.</param>
+    /// <returns>The result.</returns>
+    public static RegistrationResult Failed(AccountError error) => new(error, null);
+
+    /// <inheritdoc />
+    public override string ToString() => Succeeded
+        ? $"{nameof(RegistrationResult)}(Succeeded, {nameof(RecoveryCode)}=***)"
+        : $"{nameof(RegistrationResult)}({Error})";
+}
+
 /// <summary>Creates accounts. It runs off the tick.</summary>
 public interface IRegistrationService
 {
@@ -19,8 +43,8 @@ public interface IRegistrationService
     /// <param name="address">Where the request comes from, or <see langword="null"/> when unknown.</param>
     /// <param name="inviteCode">The invite code, when the server is invite-only.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
-    /// <returns><see cref="AccountError.None"/>, or why the account was refused.</returns>
-    Task<AccountError> RegisterAsync(
+    /// <returns>The outcome, including the one-time recovery code on success.</returns>
+    Task<RegistrationResult> RegisterAsync(
         string username,
         string password,
         string? address = null,
@@ -110,7 +134,7 @@ public sealed class RegistrationService : IRegistrationService
     }
 
     /// <inheritdoc />
-    public async Task<AccountError> RegisterAsync(
+    public async Task<RegistrationResult> RegisterAsync(
         string username,
         string password,
         string? address = null,
@@ -119,35 +143,37 @@ public sealed class RegistrationService : IRegistrationService
     {
         if (_mode == RegistrationMode.Closed)
         {
-            return AccountError.RegistrationClosed;
+            return RegistrationResult.Failed(AccountError.RegistrationClosed);
         }
 
         // Count before validation, hashing, invite comparison or a database lookup. The address is checked
         // first, so one address cannot use up what the whole server accepts.
         if ((address is not null && !_addressLimiter.TryTake(address)) || !_limiter.TryTake(string.Empty))
         {
-            return AccountError.TooManyAttempts;
+            return RegistrationResult.Failed(AccountError.TooManyAttempts);
         }
 
         if (_mode == RegistrationMode.InviteOnly && !IsInviteValid(inviteCode))
         {
-            return string.IsNullOrWhiteSpace(inviteCode)
-                ? AccountError.InviteCodeRequired
-                : AccountError.InviteCodeInvalid;
+            return RegistrationResult.Failed(
+                string.IsNullOrWhiteSpace(inviteCode)
+                    ? AccountError.InviteCodeRequired
+                    : AccountError.InviteCodeInvalid);
         }
 
         var name = username?.Trim() ?? string.Empty;
         var nameError = NameRules.ValidateUsername(name);
         if (nameError != AccountError.None)
         {
-            return nameError;
+            return RegistrationResult.Failed(nameError);
         }
 
         if (password is null || !NameRules.IsValidPassword(password))
         {
-            return AccountError.InvalidPassword;
+            return RegistrationResult.Failed(AccountError.InvalidPassword);
         }
 
+        var recoveryCode = RecoveryCodes.Generate();
         var now = _time.GetUtcNow();
         var account = new AccountRecord(
             Guid.CreateVersion7(),
@@ -159,23 +185,25 @@ public sealed class RegistrationService : IRegistrationService
             AccountStatusPolicy.Active,
             Version: 0,
             now,
-            now);
+            now,
+            await _passwordHasher.HashAsync(recoveryCode, cancellationToken).ConfigureAwait(false),
+            _passwordHasher.Scheme);
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var stored = await scope.Accounts.CreateAsync(account, cancellationToken).ConfigureAwait(false);
         if (stored.IsSuccess)
         {
             _logger.LogInformation("Created account {AccountId}.", account.Id);
-            return AccountError.None;
+            return RegistrationResult.Success(recoveryCode);
         }
 
         if (stored.Error.Code == PersistenceErrors.Duplicate)
         {
-            return AccountError.NameTaken;
+            return RegistrationResult.Failed(AccountError.NameTaken);
         }
 
         _logger.LogWarning("Account creation failed with {ErrorCode}.", stored.Error.Code);
-        return AccountError.Internal;
+        return RegistrationResult.Failed(AccountError.Internal);
     }
 
     private bool IsInviteValid(string? inviteCode)

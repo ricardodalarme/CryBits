@@ -242,12 +242,29 @@ public sealed class GeneratedHandshakeMessageTests
     }
 
     [Fact]
+    public void Register_and_RegisterResult_RoundTrip_AndRedactSecrets()
+    {
+        var register = new Register("hero", "password-1", "join-us");
+        Register decodedRegister = Register.ReadFrom(Encode(writer => register.WriteTo(writer)));
+        Assert.Equal("hero", decodedRegister.Username);
+        Assert.Equal("password-1", decodedRegister.Password);
+        Assert.Equal("join-us", decodedRegister.InviteCode);
+        Assert.Equal(nameof(Register), register.ToString());
+
+        var result = new RegisterResult(0, "ABCD-EFGH-JKMN-PQRS");
+        RegisterResult decodedResult = RegisterResult.ReadFrom(Encode(writer => result.WriteTo(writer)));
+        Assert.Equal((ushort)0, decodedResult.ErrorCode);
+        Assert.Equal("ABCD-EFGH-JKMN-PQRS", decodedResult.RecoveryCode);
+        Assert.DoesNotContain("ABCD-EFGH-JKMN-PQRS", result.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ProtocolSchema_HashIsFrozen()
     {
         // A message, channel or component change is a deliberate protocol break: update this literal in the
         // same commit, never to make an accidental drift pass.
         Assert.Equal(
-            "7b85243975606fd1180789e8bb674e9b0a4c94901ae650faab5620de5b0c1e4c",
+            "3bd2a3383b3151ff5ae8dec781e40cb4267bcdd048f71371d5ff41d08a4160b3",
             NetworkContract.Hash.ToHex());
     }
 

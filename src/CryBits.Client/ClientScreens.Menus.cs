@@ -131,7 +131,9 @@ public sealed partial class ClientScreens
             }
 
             Screen = "Login";
-            Status = "Account created. Log in to play.";
+            Status = string.IsNullOrEmpty(result.RecoveryCode)
+                ? "Account created. Log in to play."
+                : $"Account created. Recovery code (shown once): {result.RecoveryCode}. Log in to play.";
         });
     }
 

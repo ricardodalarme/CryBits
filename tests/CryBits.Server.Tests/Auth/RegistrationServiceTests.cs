@@ -17,13 +17,21 @@ public sealed class RegistrationServiceTests
         var (service, accounts, hasher) = Create(RegistrationMode.Open);
         var ct = TestContext.Current.CancellationToken;
 
-        var error = await service.RegisterAsync("hero_1", "password-1", cancellationToken: ct);
+        var result = await service.RegisterAsync("hero_1", "password-1", cancellationToken: ct);
 
-        Assert.Equal(AccountError.None, error);
+        Assert.Equal(AccountError.None, result.Error);
+        Assert.True(result.Succeeded);
+        Assert.False(string.IsNullOrWhiteSpace(result.RecoveryCode));
         var account = Assert.Single(accounts.Accounts.Values);
         Assert.Equal("HERO_1", account.UsernameNormalized);
         Assert.Equal("hero_1", account.UsernameDisplay);
         Assert.True((await hasher.VerifyAsync(account.PasswordHash, "password-1", ct)).Succeeded);
+        Assert.NotNull(account.RecoveryCodeHash);
+        Assert.Equal(hasher.Scheme, account.RecoveryCodeScheme);
+        Assert.True((await hasher.VerifyAsync(
+            account.RecoveryCodeHash!,
+            result.RecoveryCode!,
+            ct)).Succeeded);
         var auth = new AuthenticationService(
             new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
             hasher);
@@ -36,9 +44,10 @@ public sealed class RegistrationServiceTests
         var ct = TestContext.Current.CancellationToken;
         var (service, accounts, _) = Create(RegistrationMode.Closed);
 
-        var error = await service.RegisterAsync("hero", "password-1", cancellationToken: ct);
+        var result = await service.RegisterAsync("hero", "password-1", cancellationToken: ct);
 
-        Assert.Equal(AccountError.RegistrationClosed, error);
+        Assert.Equal(AccountError.RegistrationClosed, result.Error);
+        Assert.Null(result.RecoveryCode);
         Assert.Empty(accounts.Accounts);
     }
 
@@ -50,13 +59,15 @@ public sealed class RegistrationServiceTests
 
         Assert.Equal(
             AccountError.InviteCodeRequired,
-            await service.RegisterAsync("hero", "password-1", cancellationToken: ct));
+            (await service.RegisterAsync("hero", "password-1", cancellationToken: ct)).Error);
         Assert.Equal(
             AccountError.InviteCodeInvalid,
-            await service.RegisterAsync("hero", "password-1", inviteCode: "wrong", cancellationToken: ct));
+            (await service.RegisterAsync(
+                "hero", "password-1", inviteCode: "wrong", cancellationToken: ct)).Error);
         Assert.Equal(
             AccountError.None,
-            await service.RegisterAsync("hero", "password-1", inviteCode: "secret-code", cancellationToken: ct));
+            (await service.RegisterAsync(
+                "hero", "password-1", inviteCode: "secret-code", cancellationToken: ct)).Error);
         Assert.Single(accounts.Accounts);
     }
 
@@ -67,15 +78,18 @@ public sealed class RegistrationServiceTests
         var (service, _, _) = Create(RegistrationMode.InviteOnly, "secret-code");
         Assert.Equal(
             AccountError.None,
-            await service.RegisterAsync("existing", "password-1", inviteCode: "secret-code", cancellationToken: ct));
+            (await service.RegisterAsync(
+                "existing", "password-1", inviteCode: "secret-code", cancellationToken: ct)).Error);
 
         var missingExisting = await service.RegisterAsync(
             "existing", "password-2", inviteCode: "wrong", cancellationToken: ct);
         var missingNew = await service.RegisterAsync(
             "brandnew", "password-2", inviteCode: "wrong", cancellationToken: ct);
 
-        Assert.Equal(AccountError.InviteCodeInvalid, missingExisting);
-        Assert.Equal(AccountError.InviteCodeInvalid, missingNew);
+        Assert.Equal(AccountError.InviteCodeInvalid, missingExisting.Error);
+        Assert.Equal(AccountError.InviteCodeInvalid, missingNew.Error);
+        Assert.Null(missingExisting.RecoveryCode);
+        Assert.Null(missingNew.RecoveryCode);
     }
 
     [Theory]
@@ -89,9 +103,10 @@ public sealed class RegistrationServiceTests
         var ct = TestContext.Current.CancellationToken;
         var (service, accounts, _) = Create(RegistrationMode.Open);
 
-        var error = await service.RegisterAsync(name, "password-1", cancellationToken: ct);
+        var result = await service.RegisterAsync(name, "password-1", cancellationToken: ct);
 
-        Assert.Equal(expected, error);
+        Assert.Equal(expected, result.Error);
+        Assert.Null(result.RecoveryCode);
         Assert.Empty(accounts.Accounts);
     }
 
@@ -103,18 +118,24 @@ public sealed class RegistrationServiceTests
         var (service, accounts, _) = Create(RegistrationMode.Open, logger: logger);
         const string password = "correct-horse-battery-staple";
 
-        Assert.Equal(AccountError.None, await service.RegisterAsync("hero", password, cancellationToken: ct));
-        Assert.Equal(
-            AccountError.NameTaken,
-            await service.RegisterAsync("HERO", "other-password", cancellationToken: ct));
+        var created = await service.RegisterAsync("hero", password, cancellationToken: ct);
+        var duplicate = await service.RegisterAsync("HERO", "other-password", cancellationToken: ct);
+
+        Assert.Equal(AccountError.None, created.Error);
+        Assert.Equal(AccountError.NameTaken, duplicate.Error);
+        Assert.Null(duplicate.RecoveryCode);
 
         Assert.Single(accounts.Accounts);
-        Assert.All(accounts.Accounts.Values, account =>
-        {
-            Assert.DoesNotContain(password, account.PasswordHash, StringComparison.Ordinal);
-            Assert.DoesNotContain(password, account.ToString(), StringComparison.Ordinal);
-        });
-        Assert.DoesNotContain(logger.Messages, message => message.Contains(password, StringComparison.Ordinal));
+        var account = Assert.Single(accounts.Accounts.Values);
+        Assert.DoesNotContain(password, account.PasswordHash, StringComparison.Ordinal);
+        Assert.DoesNotContain(password, account.ToString(), StringComparison.Ordinal);
+        Assert.NotNull(account.RecoveryCodeHash);
+        Assert.DoesNotContain(created.RecoveryCode!, account.RecoveryCodeHash!, StringComparison.Ordinal);
+        Assert.DoesNotContain(created.RecoveryCode!, account.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(created.RecoveryCode!, created.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(logger.Messages, message =>
+            message.Contains(password, StringComparison.Ordinal)
+            || message.Contains(created.RecoveryCode!, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -125,20 +146,22 @@ public sealed class RegistrationServiceTests
 
         for (var index = 0; index < RegistrationService.AttemptsPerAddressPerMinute; index++)
         {
-            var error = await service.RegisterAsync(
+            var result = await service.RegisterAsync(
                 $"hero{index}",
                 "password-1",
                 address: "10.0.0.1",
                 cancellationToken: ct);
-            Assert.Equal(AccountError.None, error);
+            Assert.Equal(AccountError.None, result.Error);
         }
 
         Assert.Equal(
             AccountError.TooManyAttempts,
-            await service.RegisterAsync("other", "password-1", address: "10.0.0.1", cancellationToken: ct));
+            (await service.RegisterAsync(
+                "other", "password-1", address: "10.0.0.1", cancellationToken: ct)).Error);
         Assert.Equal(
             AccountError.None,
-            await service.RegisterAsync("other", "password-1", address: "10.0.0.2", cancellationToken: ct));
+            (await service.RegisterAsync(
+                "other", "password-1", address: "10.0.0.2", cancellationToken: ct)).Error);
     }
 
     [Fact]
@@ -149,17 +172,18 @@ public sealed class RegistrationServiceTests
 
         for (var index = 0; index < RegistrationService.AttemptsPerMinute; index++)
         {
-            var error = await service.RegisterAsync(
+            var result = await service.RegisterAsync(
                 $"hero{index}",
                 "password-1",
                 address: $"10.0.{index / 250}.{index % 250 + 1}",
                 cancellationToken: ct);
-            Assert.Equal(AccountError.None, error);
+            Assert.Equal(AccountError.None, result.Error);
         }
 
         Assert.Equal(
             AccountError.TooManyAttempts,
-            await service.RegisterAsync("other", "password-1", address: "10.1.0.1", cancellationToken: ct));
+            (await service.RegisterAsync(
+                "other", "password-1", address: "10.1.0.1", cancellationToken: ct)).Error);
     }
 
     [Fact]

@@ -43,6 +43,35 @@ public sealed class SqliteAccountRepositoryTests
     }
 
     [Fact]
+    public async Task Recovery_code_fields_RoundTripAndUpdate()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var account = TestData.Account() with
+        {
+            RecoveryCodeHash = "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
+            RecoveryCodeScheme = "argon2id",
+        };
+        var created = await store.Accounts.CreateAsync(account);
+        Assert.True(created.IsSuccess, Failure(created));
+
+        var loaded = await store.Accounts.GetAsync(TestData.AccountId);
+        Assert.True(loaded.IsSuccess);
+        Assert.Equal(account.RecoveryCodeHash, loaded.Value.RecoveryCodeHash);
+        Assert.Equal(account.RecoveryCodeScheme, loaded.Value.RecoveryCodeScheme);
+
+        var updated = await store.Accounts.UpdateAsync(
+            loaded.Value with
+            {
+                RecoveryCodeHash = "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$bmV3",
+                UpdatedAt = TestData.Updated,
+            },
+            loaded.Value.Version);
+        Assert.True(updated.IsSuccess, Failure(updated));
+        Assert.Equal("$argon2id$v=19$m=8,t=1,p=1$c2FsdA$bmV3", updated.Value.RecoveryCodeHash);
+    }
+
+    [Fact]
     public async Task Update_AdvancesTheVersion()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

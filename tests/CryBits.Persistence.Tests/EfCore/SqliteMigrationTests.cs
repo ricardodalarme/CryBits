@@ -133,6 +133,20 @@ public sealed class SqliteMigrationTests
     }
 
     [Fact]
+    public async Task Migrations_AddTheAccountRecoveryCodeColumns()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+
+        var columns = await context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('accounts')")
+            .ToListAsync();
+
+        Assert.Contains("RecoveryCodeHash", columns);
+        Assert.Contains("RecoveryCodeScheme", columns);
+    }
+
+    [Fact]
     public async Task VerifyLiveRevision_FailsWhenNothingIsLive()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
