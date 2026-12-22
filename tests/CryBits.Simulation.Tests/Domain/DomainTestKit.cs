@@ -201,6 +201,15 @@ internal sealed class RecordingTradeJournal : ITradeJournal
     /// <summary>Gets the number of record attempts.</summary>
     internal int Attempts { get; private set; }
 
+    /// <summary>Gets or sets a value indicating whether accepted records are stored immediately.</summary>
+    internal bool StoreImmediately { get; set; } = true;
+
+    private readonly HashSet<TradeId> _stored = [];
+
+    /// <summary>Marks an accepted trade as durably stored.</summary>
+    /// <param name="trade">The trade identity.</param>
+    internal void MarkStored(TradeId trade) => _stored.Add(trade);
+
     /// <inheritdoc />
     public bool TryRecord(in TradeJournalEntry entry)
     {
@@ -212,8 +221,16 @@ internal sealed class RecordingTradeJournal : ITradeJournal
         }
 
         Entries.Add(entry);
+        if (StoreImmediately)
+        {
+            _stored.Add(entry.Trade);
+        }
+
         return true;
     }
+
+    /// <inheritdoc />
+    public bool IsStored(TradeId trade) => StoreImmediately || _stored.Contains(trade);
 }
 
 /// <summary>A snapshot sink that records every accepted snapshot and can refuse enqueues by zone.</summary>

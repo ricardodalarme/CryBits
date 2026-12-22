@@ -29,11 +29,17 @@ public sealed record TickPersistenceOptions
     /// <summary>The default debounce window, in seconds.</summary>
     public const int DefaultDebounceSeconds = 5;
 
+    /// <summary>The default age, in ticks, after which an unstored pair is logged as stuck.</summary>
+    public const int DefaultStuckTradeTicks = 15 * 30;
+
     /// <summary>The maximum number of characters with a pending snapshot.</summary>
     public int Capacity { get; init; } = DefaultCapacity;
 
     /// <summary>How long a dirty snapshot is coalesced, in seconds.</summary>
     public int DebounceSeconds { get; init; } = DefaultDebounceSeconds;
+
+    /// <summary>How many authoritative ticks a joint save may stay unstored before it is logged as stuck.</summary>
+    public int StuckTradeTicks { get; init; } = DefaultStuckTradeTicks;
 
     /// <summary>Resolves the debounce window to ticks at the supplied rate.</summary>
     /// <param name="rate">The fixed tick rate.</param>
@@ -174,6 +180,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private readonly CharacterSaveRequest[] _flushBuffer;
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
     private readonly List<StagedTrade> _stagedTrades = [];
+    private readonly Dictionary<TradeId, PendingTrade> _pendingTrades = [];
+    private readonly List<TradeId> _pendingTradeScratch = [];
+    private readonly int _stuckTradeTicks;
 
     /// <summary>
     /// Deferred snapshot refusals, grouped by the zone whose commit refused them. Tick-thread only.
@@ -217,6 +226,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         _queue = new CharacterSaveQueue(resolved.Capacity, resolved.ResolveDebounceTicks(rate));
         _due = new CharacterSaveRequest[resolved.Capacity];
         _flushBuffer = new CharacterSaveRequest[resolved.Capacity];
+        _stuckTradeTicks = Math.Max(resolved.StuckTradeTicks, 1);
     }
 
     /// <summary>The pending-save queue.</summary>
@@ -362,7 +372,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         {
             lock (_stateGate)
             {
-                if (_keysByCharacter.ContainsKey(characterId))
+                if (_keysByCharacter.ContainsKey(characterId)
+                    || HasPendingTradeLocked(characterId))
                 {
                     return true;
                 }
@@ -659,6 +670,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             json = string.Create(
                 CultureInfo.InvariantCulture,
                 $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}""");
+            _pendingTrades[entry.Trade] = new PendingTrade(
+                entry.ParticipantA,
+                entry.ParticipantB,
+                first.Id,
+                second.Id,
+                _tick.Value,
+                _tick.Value,
+                enqueued: false,
+                _stagingZone);
         }
 
         if (!_stagingZone.IsEmpty)
@@ -667,7 +687,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return true;
         }
 
-        return CommitTrade(in entry, first, second, json);
+        if (!CommitTrade(in entry, first, second, json))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>Hands one validated trade to the worker and updates the retained projections.</summary>
@@ -682,6 +707,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             if (Volatile.Read(ref _sealed) != 0 || !_worker.TryEnqueueTrade(first, second, json))
             {
                 _metrics?.Rejected();
+                _pendingTrades.Remove(entry.Trade);
                 return false;
             }
 
@@ -692,7 +718,38 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             _projected[entry.ParticipantB] = second;
             MarkPlayedLocked(entry.ParticipantA, first.State.PlayedTicks, entry.Tick.Value);
             MarkPlayedLocked(entry.ParticipantB, second.State.PlayedTicks, entry.Tick.Value);
+
+            if (_pendingTrades.TryGetValue(entry.Trade, out var pending))
+            {
+                pending.Enqueued = true;
+                pending.EnqueuedTick = _tick.Value;
+                pending.LastLoggedTick = _tick.Value;
+            }
+            else
+            {
+                _pendingTrades[entry.Trade] = new PendingTrade(
+                    entry.ParticipantA,
+                    entry.ParticipantB,
+                    first.Id,
+                    second.Id,
+                    _tick.Value,
+                    _tick.Value,
+                    enqueued: true,
+                    ZoneId.Empty);
+            }
+
             return true;
+        }
+    }
+
+    /// <summary>Reports whether a trade has reached durable storage.</summary>
+    /// <param name="trade">The trade identity.</param>
+    /// <returns><see langword="true"/> once the worker no longer holds the pair.</returns>
+    public bool IsStored(TradeId trade)
+    {
+        lock (_stateGate)
+        {
+            return !_pendingTrades.ContainsKey(trade);
         }
     }
 
@@ -827,6 +884,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <inheritdoc />
     public void DiscardZoneEffects()
     {
+        for (var index = 0; index < _stagedTrades.Count; index++)
+        {
+            var trade = _stagedTrades[index].Entry.Trade;
+            if (_pendingTrades.TryGetValue(trade, out var pending) && !pending.Enqueued)
+            {
+                _pendingTrades.Remove(trade);
+            }
+        }
+
         _stagedTrades.Clear();
         _stagedSnapshots.Clear();
         _stagingZone = ZoneId.Empty;
@@ -928,6 +994,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
         }
 
+        UpdatePendingTrades(tick);
+
         var depth = _queue.Count;
         _metrics?.RecordQueueDepth(depth);
 
@@ -1006,6 +1074,69 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         _projectedScratch.Clear();
     }
 
+    /// <summary>Determines whether a character is named by a not-yet-stored joint save.</summary>
+    private bool HasPendingTradeLocked(Guid characterId)
+    {
+        foreach (var pending in _pendingTrades.Values)
+        {
+            if (pending.FirstId == characterId || pending.SecondId == characterId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Marks stored pairs done and logs a pair that stays unstored past the threshold.</summary>
+    private void UpdatePendingTrades(Tick tick)
+    {
+        if (_pendingTrades.Count == 0)
+        {
+            return;
+        }
+
+        _pendingTradeScratch.Clear();
+        lock (_stateGate)
+        {
+            foreach (var pair in _pendingTrades)
+            {
+                var trade = pair.Key;
+                var pending = pair.Value;
+                if (!pending.Enqueued)
+                {
+                    continue;
+                }
+
+                if (!_worker.HasPending(pending.FirstId) && !_worker.HasPending(pending.SecondId))
+                {
+                    _pendingTradeScratch.Add(trade);
+                    continue;
+                }
+
+                var elapsed = tick.Value - pending.EnqueuedTick;
+                if (elapsed >= _stuckTradeTicks && tick.Value - pending.LastLoggedTick >= _stuckTradeTicks)
+                {
+                    pending.LastLoggedTick = tick.Value;
+                    _logger.LogError(
+                        "The joint save of trade {TradeId} for characters {FirstCharacterId} and {SecondCharacterId} has not been stored after {ElapsedTicks} ticks (threshold {ThresholdTicks}); the trade completion stays withheld while the pair is retried.",
+                        trade,
+                        pending.FirstId,
+                        pending.SecondId,
+                        elapsed,
+                        _stuckTradeTicks);
+                }
+            }
+
+            for (var index = 0; index < _pendingTradeScratch.Count; index++)
+            {
+                _pendingTrades.Remove(_pendingTradeScratch[index]);
+            }
+
+            _pendingTradeScratch.Clear();
+        }
+    }
+
     /// <summary>Reads the authoritative tick the boundary is at, on any thread.</summary>
     /// <returns>A consistent snapshot of the tick the tick thread last began.</returns>
     /// <remarks>
@@ -1075,6 +1206,42 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 return;
             }
         }
+    }
+
+    /// <summary>One joint save the worker accepted but has not yet reported stored.</summary>
+    private sealed class PendingTrade(
+        EntityKey participantA,
+        EntityKey participantB,
+        Guid firstId,
+        Guid secondId,
+        long enqueuedTick,
+        long lastLoggedTick,
+        bool enqueued,
+        ZoneId stagedZone)
+    {
+        /// <summary>The durable identity of the first participant.</summary>
+        public EntityKey ParticipantA { get; } = participantA;
+
+        /// <summary>The durable identity of the second participant.</summary>
+        public EntityKey ParticipantB { get; } = participantB;
+
+        /// <summary>The durable identity of the first stored character.</summary>
+        public Guid FirstId { get; } = firstId;
+
+        /// <summary>The durable identity of the second stored character.</summary>
+        public Guid SecondId { get; } = secondId;
+
+        /// <summary>The tick the pair was enqueued at.</summary>
+        public long EnqueuedTick { get; set; } = enqueuedTick;
+
+        /// <summary>The last tick a stuck-pair log was written.</summary>
+        public long LastLoggedTick { get; set; } = lastLoggedTick;
+
+        /// <summary>Whether the pair has been handed to the worker.</summary>
+        public bool Enqueued { get; set; } = enqueued;
+
+        /// <summary>The staged zone when not yet committed, or <see cref="ZoneId.Empty"/>.</summary>
+        public ZoneId StagedZone { get; } = stagedZone;
     }
 
     /// <summary>The authoritative played-time total of a character through one tick.</summary>

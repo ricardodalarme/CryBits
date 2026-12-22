@@ -23,4 +23,19 @@ public interface ITradeJournal
     /// <param name="entry">The trade to record. It is copied, never retained by reference.</param>
     /// <returns><see langword="true"/> when the record was accepted.</returns>
     bool TryRecord(in TradeJournalEntry entry);
+
+    /// <summary>Reports whether an accepted trade has reached durable storage.</summary>
+    /// <param name="trade">The trade identity passed to <see cref="TryRecord"/>.</param>
+    /// <returns>
+    /// <see langword="true"/> when clients may be told the trade completed; <see langword="false"/> while an
+    /// asynchronous store still owns the pair or is retrying it.
+    /// </returns>
+    /// <remarks>
+    /// An in-memory or synchronously durable journal records the pair when <see cref="TryRecord"/> returns,
+    /// so its default answer is <see langword="true"/> and the commit fact is emitted on the same tick. A
+    /// server whose worker writes off the tick thread returns <see langword="false"/> until the worker
+    /// reports the pair stored, which is what keeps "trade complete" behind durable storage without making
+    /// the tick wait on a database.
+    /// </remarks>
+    bool IsStored(TradeId trade) => true;
 }

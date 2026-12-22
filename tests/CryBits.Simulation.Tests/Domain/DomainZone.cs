@@ -51,6 +51,7 @@ internal sealed class DomainZone
         Party = new PartyRegistry(PartyRules.Default, new RecordingPartyStore());
         JournalPort = new RecordingTradeJournal();
         Trade = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, JournalPort);
+        TradeSystem = new TradeSystem(Trade);
         Sink = snapshotSink ?? new RecordingSnapshotSink();
 
         ISystem[] systems =
@@ -67,7 +68,7 @@ internal sealed class DomainZone
             new LevelingSystem(),
             new DeathSystem(),
             new PartySystem(Party),
-            new TradeSystem(Trade),
+            TradeSystem,
             new CharacterSnapshotSystem(Sink, Party),
         ];
 
@@ -103,6 +104,9 @@ internal sealed class DomainZone
 
     /// <summary>Gets the trade registry.</summary>
     internal TradeRegistry Trade { get; }
+
+    /// <summary>Gets the trade system instance the graph runs.</summary>
+    internal TradeSystem TradeSystem { get; }
 
     /// <summary>Gets the trade journal the registry writes through.</summary>
     internal RecordingTradeJournal JournalPort { get; }

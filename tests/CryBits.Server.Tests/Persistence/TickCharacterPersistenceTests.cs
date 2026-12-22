@@ -423,6 +423,157 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void A_trade_stays_pending_until_the_worker_reports_the_pair_stored()
+    {
+        var worker = new FakeWorker { TrackPending = true };
+        var persistence = NewPersistence(worker, metrics: null);
+        var first = PersistenceTestKit.Record();
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.BindCharacter(secondKey, second);
+        persistence.BeginTick(new Tick(10));
+
+        var trade = new CryBits.Simulation.Domain.Trade.TradeId(7);
+        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            trade,
+            new Tick(10),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+
+        Assert.True(persistence.TryRecord(in entry));
+        Assert.False(persistence.IsStored(trade));
+
+        // Enqueued is not stored: the pair is still pending and the pump must not release the event.
+        persistence.Pump(new Tick(11));
+        Assert.False(persistence.IsStored(trade));
+
+        worker.CompletePendingTrades();
+        persistence.Pump(new Tick(12));
+        Assert.True(persistence.IsStored(trade));
+
+        // A second trade starts pending again and is released only when its own pair is stored.
+        var later = new CryBits.Simulation.Domain.Trade.TradeId(8);
+        var laterEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            later,
+            new Tick(13),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+        Assert.True(persistence.TryRecord(in laterEntry));
+        Assert.False(persistence.IsStored(later));
+        persistence.Pump(new Tick(14));
+        Assert.False(persistence.IsStored(later));
+        worker.CompletePendingTrades();
+        persistence.Pump(new Tick(15));
+        Assert.True(persistence.IsStored(later));
+    }
+
+    [Fact]
+    public async Task A_reconnect_waits_while_a_trade_pair_is_not_stored()
+    {
+        var worker = new FakeWorker { TrackPending = true };
+        var persistence = NewPersistence(worker, metrics: null);
+        var first = PersistenceTestKit.Record();
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.BindCharacter(secondKey, second);
+        persistence.BeginTick(new Tick(10));
+
+        var trade = new CryBits.Simulation.Domain.Trade.TradeId(7);
+        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            trade,
+            new Tick(10),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+        Assert.True(persistence.TryRecord(in entry));
+
+        // Both traders left: the claim must wait until the pair is stored, not load the old inventory.
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.UnbindCharacter(secondKey));
+        Assert.True(persistence.HasPendingSave(first.Id));
+        Assert.True(persistence.HasPendingSave(second.Id));
+
+        var claims = new CryBits.Server.Characters.CharacterClaims(
+            id => persistence.HasPendingSave(id),
+            TimeSpan.FromSeconds(5));
+        Task<IDisposable?> pendingClaim = claims.TryClaimAsync(first.Id, TestContext.Current.CancellationToken);
+        Assert.False(pendingClaim.IsCompleted);
+
+        worker.CompletePendingTrades();
+        persistence.Pump(new Tick(11));
+        Assert.True(persistence.IsStored(trade));
+        Assert.False(persistence.HasPendingSave(first.Id));
+        Assert.False(persistence.HasPendingSave(second.Id));
+
+        using var claim = await pendingClaim.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.NotNull(claim);
+    }
+
+    [Fact]
+    public void A_stuck_trade_pair_is_logged_after_the_threshold()
+    {
+        var worker = new FakeWorker { TrackPending = true };
+        var logger = new RecordingLogger<TickCharacterPersistence>();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1, StuckTradeTicks = 5 },
+            logger: logger);
+        var first = PersistenceTestKit.Record();
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.BindCharacter(secondKey, second);
+        persistence.BeginTick(new Tick(10));
+
+        var trade = new CryBits.Simulation.Domain.Trade.TradeId(7);
+        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            trade,
+            new Tick(10),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Contracts.Components.InventoryState.Empty,
+            CryBits.Contracts.Components.InventoryState.Empty);
+        Assert.True(persistence.TryRecord(in entry));
+
+        persistence.Pump(new Tick(14));
+        Assert.Empty(logger.Messages);
+
+        persistence.Pump(new Tick(15));
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("threshold 5", message, StringComparison.Ordinal);
+        Assert.Contains("5 ticks", message, StringComparison.Ordinal);
+
+        // A second pump before another full threshold does not repeat the log.
+        persistence.Pump(new Tick(16));
+        Assert.Single(logger.Messages);
+    }
+
+    private sealed class RecordingLogger<T> : Microsoft.Extensions.Logging.ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+
+    [Fact]
     public void ARefusedDrainSaveRetainsTheProjectionForARetry()
     {
         var worker = new FakeWorker();
@@ -658,11 +809,16 @@ public sealed class TickCharacterPersistenceTests
 
     private sealed class FakeWorker : CryBits.Server.Persistence.ICharacterPersistenceWorker
     {
+        private readonly HashSet<Guid> _pendingTrades = [];
+
         public List<(CharacterRecord Record, bool DisconnectPriority)> Enqueued { get; } = [];
 
         public bool Accept { get; set; } = true;
 
         public bool FlushResult { get; set; } = true;
+
+        /// <summary>Whether accepted trade pairs stay pending until completed.</summary>
+        public bool TrackPending { get; set; }
 
         public int SavedCount => 0;
 
@@ -685,7 +841,7 @@ public sealed class TickCharacterPersistenceTests
 
         public List<(CharacterRecord First, CharacterRecord Second)> Trades { get; } = [];
 
-        public bool HasPending(Guid characterId) => false;
+        public bool HasPending(Guid characterId) => _pendingTrades.Contains(characterId);
 
         public bool CanEnqueueTrades(int count) => Accept;
 
@@ -697,8 +853,16 @@ public sealed class TickCharacterPersistenceTests
             }
 
             Trades.Add((first, second));
+            if (TrackPending)
+            {
+                _pendingTrades.Add(first.Id);
+                _pendingTrades.Add(second.Id);
+            }
+
             return true;
         }
+
+        public void CompletePendingTrades() => _pendingTrades.Clear();
 
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
