@@ -171,6 +171,15 @@ refuse old "has no recorded base"
 git -C "$lanes/old" rebase -q --no-update-refs "$integration"
 accept old
 
+# 6b. Several lanes land together, with one gate run, from any worktree.
+new_lane batch1
+new_lane batch2
+commit "$lanes/batch1" batch1.txt
+commit "$lanes/batch2" batch2.txt
+(cd "$lanes/batch2" && ./eng/lane-finish.sh batch1 batch2 >/dev/null 2>&1) || fail "lane-finish refused a batch"
+[[ -f "$repo/batch1.txt" && -f "$repo/batch2.txt" ]] || fail "batch did not land"
+[[ ! -d "$lanes/batch1" && ! -d "$lanes/batch2" ]] || fail "batch lanes were not cleaned up"
+
 # 7. lane-status counts against the integration branch.
 new_lane statuslane
 commit "$lanes/statuslane" status.txt
