@@ -28,7 +28,8 @@ internal static class SnapshotFactory
         EntitySpawnSnapshot[]? spawns = null,
         EntityUpdateSnapshot[]? updates = null,
         EntityDespawnSnapshot[]? despawns = null,
-        ZoneId? zone = null)
+        ZoneId? zone = null,
+        MapId? map = null)
     {
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(
@@ -39,7 +40,8 @@ internal static class SnapshotFactory
                 baselineSequence,
                 ackInputSequence,
                 zone ?? Zone,
-                keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None),
+                keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None,
+                map ?? default),
             spawns ?? [],
             updates ?? [],
             despawns ?? []);

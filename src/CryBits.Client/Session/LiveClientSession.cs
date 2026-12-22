@@ -506,6 +506,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
             // A character's entity key is its character identity, which is how the replica names the player.
             _localPlayer.Key = new EntityKey(id);
+            _runtime.SetLocalPlayer(_localPlayer.Key);
             CharacterSummary? selected = _characters.Find(character =>
                 string.Equals(character.Id, id.ToString("D"), StringComparison.OrdinalIgnoreCase));
             if (selected is not null)
@@ -583,7 +584,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         Func<EntityHandle, uint, object> create,
         string name,
         CancellationToken cancellationToken,
-        WireEntityLookup? targets = null)
+        WireEntityLookup? targets = null,
+        Func<uint, PendingCommand>? predicted = null)
     {
         if (_localPlayer.Key.IsEmpty)
         {
@@ -607,6 +609,14 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             return ClientCommandResult.Fail($"The {name} could not be encoded: " + error.Detail);
         }
 
+        // Apply the predicted effect before awaiting the transport, so the character moves in the frame
+        // the key was read. A failed send retires the pending command again.
+        PendingCommand? pending = predicted?.Invoke(sequence);
+        if (pending is { } pendingCommand)
+        {
+            _runtime.Prediction?.Predict(pendingCommand);
+        }
+
         try
         {
             await _connection!.SendFramedAsync(ChannelKind.Commands, payload.WrittenMemory, cancellationToken)
@@ -615,6 +625,11 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
+            if (pending is { } failedCommand)
+            {
+                _runtime.Prediction?.Reject(failedCommand.Sequence);
+            }
+
             return ClientCommandResult.Fail($"The {name} could not be sent: " + exception.Message);
         }
     }
@@ -744,6 +759,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     public void Reset()
     {
         _runtime.Reset(new Position(default, default, Direction.Down));
+        _runtime.SetLocalPlayer(EntityKey.Empty);
         _session.Reset();
         _handshake = null;
         _characters.Clear();

@@ -69,7 +69,11 @@ public sealed class ClientGraph : IAsyncDisposable
     private void Start(ContentCache cache)
     {
         var events = new CryBits.Client.Events.ClientEventStream();
-        Runtime = new ClientRuntime(new ReplicaSynchronizer(World, ZoneId.Empty), prediction: null, events);
+        Runtime = new ClientRuntime(
+            new ReplicaSynchronizer(World, ZoneId.Empty),
+            prediction: null,
+            events,
+            content: () => Content.Snapshot ?? Game.Snapshot);
         Session = new LiveClientSession(_connections, Game, Runtime, Player, _options, cache: cache, activeContent: Content);
     }
 }

@@ -1,4 +1,6 @@
 using System.Globalization;
+using CryBits.Client.Commands;
+using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Script;
 using CryBits.Client.World;
@@ -20,17 +22,16 @@ namespace CryBits.Client;
 /// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
 internal sealed partial class CryBitsGame : Game
 {
-    private const double StepSeconds = 1.0 / 30;
     private const int ReachUnits = 2 * 1024;
 
     private readonly ClientGraph _graph;
     private readonly LaunchOptions _options;
     private readonly GraphicsDeviceManager _graphics;
+    private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
     private ClientScreens _screens = null!;
     private GumInterface _interface = null!;
     private WorldView _world = null!;
     private KeyboardState _previous;
-    private double _sinceStep;
     private double _elapsed;
     private bool _entered;
     private bool _captured;
@@ -76,7 +77,8 @@ internal sealed partial class CryBitsGame : Game
             _graph.Game.Snapshot,
             _graph.World,
             _graph.Runtime.Events,
-            Path.Combine(Path.GetDirectoryName(_interface.ProjectPath)!, "FontCache"));
+            Path.Combine(Path.GetDirectoryName(_interface.ProjectPath)!, "FontCache"),
+            () => _graph.Runtime.Prediction);
         StartSound();
         _interface.Clicked = () => _sound.Play("click");
         Show(_screens.Screen);
@@ -173,6 +175,7 @@ internal sealed partial class CryBitsGame : Game
         }
         else
         {
+            _inputTick.Reset();
             foreach (var window in _options.Open?.Split(',') ?? [])
             {
                 if (_screens.Bindings.Actions.TryGetValue("rpg.toggle_" + window, out var toggle))
@@ -223,6 +226,8 @@ internal sealed partial class CryBitsGame : Game
         if (Pressed(Keys.Enter))
         {
             chat.IsFocused = true;
+            Stand();
+            _inputTick.Reset();
             return;
         }
 
@@ -262,24 +267,16 @@ internal sealed partial class CryBitsGame : Game
             Talk();
         }
 
-        _sinceStep += seconds;
-        if (_sinceStep < StepSeconds)
+        // One movement input per server tick, including standing, so prediction and the server process
+        // the same stream of sequences.
+        if (!_inputTick.Advance(seconds))
         {
             return;
         }
 
-        var heading = HeldHeading(keyboard);
-        if (heading != Heading.None)
-        {
-            _sinceStep = 0;
-            _moving = true;
-            var run = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-            _ = _graph.Session.SendMoveAsync(heading, run);
-        }
-        else if (_moving)
-        {
-            Stand();
-        }
+        (Heading heading, bool run) = HeldHeading(keyboard);
+        _moving = heading != Heading.None;
+        _ = _graph.Session.SendMoveAsync(heading, run);
     }
 
     private void Stand()
@@ -291,15 +288,33 @@ internal sealed partial class CryBitsGame : Game
         }
     }
 
-    private static Heading HeldHeading(KeyboardState keyboard)
+    private static (Heading Heading, bool Run) HeldHeading(KeyboardState keyboard)
     {
         int Axis(Keys negative, Keys alternative, Keys positive, Keys other) =>
             (keyboard.IsKeyDown(positive) || keyboard.IsKeyDown(other) ? 1 : 0)
             - (keyboard.IsKeyDown(negative) || keyboard.IsKeyDown(alternative) ? 1 : 0);
 
-        return Heading.FromVector(
-            Axis(Keys.A, Keys.Left, Keys.D, Keys.Right),
-            Axis(Keys.W, Keys.Up, Keys.S, Keys.Down));
+        int x = Axis(Keys.A, Keys.Left, Keys.D, Keys.Right);
+        int y = Axis(Keys.W, Keys.Up, Keys.S, Keys.Down);
+        float stickX = 0f;
+        float stickY = 0f;
+        bool run = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+
+        GamePadState pad = GamePad.GetState(PlayerIndex.One);
+        if (pad.IsConnected)
+        {
+            if (x == 0 && y == 0)
+            {
+                x = (pad.DPad.Right == ButtonState.Pressed ? 1 : 0) - (pad.DPad.Left == ButtonState.Pressed ? 1 : 0);
+                y = (pad.DPad.Down == ButtonState.Pressed ? 1 : 0) - (pad.DPad.Up == ButtonState.Pressed ? 1 : 0);
+            }
+
+            stickX = pad.ThumbSticks.Left.X;
+            stickY = pad.ThumbSticks.Left.Y;
+            run |= pad.Buttons.RightShoulder == ButtonState.Pressed || pad.Triggers.Right > 0.5f;
+        }
+
+        return (MovementInput.ToHeading(x, y, stickX, stickY), run);
     }
 
     private void Talk()

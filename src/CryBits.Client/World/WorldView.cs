@@ -1,5 +1,6 @@
 using CryBits.Rendering.Assets;
 using CryBits.Client.Events;
+using CryBits.Client.Prediction;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -7,6 +8,7 @@ using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Interpolation;
 using CryBits.Rendering.Map;
 using CryBits.Client.MonoGame;
 using CryBits.Rendering.Scenes;
@@ -26,9 +28,16 @@ internal sealed partial class WorldView : IDisposable
     private readonly SpriteBatchAdapter _adapter;
     private readonly TextureCache _textures;
     private readonly MonoGameRenderer _renderer;
-    private readonly Dictionary<EntityKey, (double X, double Y)> _shown = [];
+    private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
+    private readonly Func<PredictionQueue?> _prediction;
+    private readonly InterpolationClock _clock = new(delayTicks: 1);
+
+    private EntityKey _player;
+    private ulong _newestTick;
+    private double _tickRemainder;
+    private bool _clockStarted;
 
     public WorldView(
         GraphicsDevice device,
@@ -36,11 +45,13 @@ internal sealed partial class WorldView : IDisposable
         ContentSnapshot content,
         ReplicaWorld replica,
         ClientEventStream events,
-        string fontFolder)
+        string fontFolder,
+        Func<PredictionQueue?>? prediction = null)
     {
         var (font, page) = LoadFont(device, fontFolder);
         _labels = new WorldLabels(FontPage, font.LineHeight);
         _events = events.Subscribe();
+        _prediction = prediction ?? (static () => null);
         images = new WithFontPage(images, page);
         _content = content;
         _replica = replica;
@@ -52,32 +63,73 @@ internal sealed partial class WorldView : IDisposable
         _renderer = new MonoGameRenderer(_adapter, _textures, new GraphicsState(device), new FontAtlasCatalog([font]));
     }
 
-    /// <summary>Eases every entity toward its last replicated position.</summary>
+    /// <summary>Interpolates the other characters, advances the prediction, and collects world feedback.</summary>
     public void Update(double seconds, EntityKey player)
     {
+        _player = player;
+        if (_prediction() is { } predicted)
+        {
+            predicted.AdvanceVisual((int)Math.Round(seconds * 1000.0));
+        }
+
         _labels.Update(seconds);
         while (_events.TryRead(out ClientEvent raised))
         {
+            if (raised.Kind == ClientEventKind.ReplicaReset)
+            {
+                _clockStarted = false;
+                _shown.Clear();
+            }
+
             Feedback.Show(_labels, raised, player);
         }
 
-        var blend = Math.Min(1.0, seconds * 15.0);
+        ulong newest = 0;
         foreach (ReplicaEntity entity in _replica.Entities)
         {
-            WorldPosition target = entity.Position.World;
-            if (!_shown.TryGetValue(entity.Key, out var at)
-                || Math.Abs(target.X - at.X) > 3072
-                || Math.Abs(target.Y - at.Y) > 3072)
+            if (entity.PositionHistory.HasSamples && entity.PositionHistory.NewestTick > newest)
             {
-                at = (target.X, target.Y);
+                newest = entity.PositionHistory.NewestTick;
+            }
+        }
+
+        if (newest != 0)
+        {
+            // Start on the server timeline, and restart after a keyframe or a large jump. Between them the
+            // render clock advances with frame time, so remote characters move between two snapshots.
+            if (!_clockStarted || newest < _newestTick || newest - _newestTick > 10)
+            {
+                _clock.Reset(newest);
+                _tickRemainder = 0;
+                _clockStarted = true;
             }
 
-            _shown[entity.Key] = (at.X + ((target.X - at.X) * blend), at.Y + ((target.Y - at.Y) * blend));
+            _newestTick = newest;
+            _tickRemainder += seconds * 30.0;
+            int ticks = (int)_tickRemainder;
+            if (ticks > 0)
+            {
+                _tickRemainder -= ticks;
+                _clock.Advance(ticks);
+            }
+        }
+
+        foreach (ReplicaEntity entity in _replica.Entities)
+        {
+            if (_clockStarted && entity.PositionHistory.HasSamples)
+            {
+                _shown[entity.Key] = _clock.Resolve(entity.PositionHistory.Samples).World;
+            }
+            else
+            {
+                _shown[entity.Key] = entity.Position.World;
+            }
         }
     }
 
     public void Draw(MapContent map, EntityKey player, int width, int height)
     {
+        _player = player;
         var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
         CameraView camera = Camera(player, width, height, scale);
 
@@ -138,10 +190,18 @@ internal sealed partial class WorldView : IDisposable
     }
 
     /// <summary>Where an entity is drawn this frame, on a whole art pixel so nothing shimmers.</summary>
-    public WorldPosition Placement(ReplicaEntity entity) =>
-        _shown.TryGetValue(entity.Key, out var at)
-            ? new WorldPosition(Snap((int)at.X), Snap((int)at.Y))
+    public WorldPosition Placement(ReplicaEntity entity)
+    {
+        if (entity.Key == _player && _prediction() is { } predicted)
+        {
+            WorldPosition predictedAt = predicted.RenderWorldPosition;
+            return new WorldPosition(Snap(predictedAt.X), Snap(predictedAt.Y));
+        }
+
+        return _shown.TryGetValue(entity.Key, out WorldPosition at)
+            ? new WorldPosition(Snap(at.X), Snap(at.Y))
             : entity.Position.World;
+    }
 
     // The first world unit of the art pixel a position falls in.
     private int Snap(int units)
