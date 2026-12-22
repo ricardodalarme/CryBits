@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Text;
 using CryBits.Client.Composition.Connection;
 using CryBits.Client.Composition.Content;
 using CryBits.Client.Runtime;
@@ -536,6 +537,12 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         if (string.IsNullOrWhiteSpace(message))
         {
             return ClientCommandResult.Fail("A message is required.");
+        }
+
+        // The wire and the simulation hold 256 bytes; sending more would cut the line without a word.
+        if (Encoding.UTF8.GetByteCount(message) > FixedString256.Capacity)
+        {
+            return ClientCommandResult.Fail("That message is too long.");
         }
 
         return await SendCommandAsync(

@@ -171,6 +171,40 @@ public sealed class MultiClientConvergenceTests
         }
     }
 
+    /// <summary>A refused stat point is answered to the player who asked, and to nobody else.</summary>
+    [Fact]
+    public async Task A_refused_command_is_told_to_its_sender()
+    {
+        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        using var harness = new RuntimeHarness(layout: layout);
+        harness.Tick();
+        EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
+        _ = harness.SpawnPlayer(11, 10, SecondKey);
+        using (var progression = harness.LiveZone.World.Write<Progression>(first))
+        {
+            progression.Value = progression.Value with { StatPoints = 0 };
+        }
+
+        JoinedSession asker = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
+        JoinedSession other = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
+        harness.Tick();
+
+        Assert.True(
+            harness.QueueCommand(
+                asker,
+                RuntimeHarness.FrameCommand(
+                    MessageIds.AllocateStat,
+                    new AllocateStat(OwnAlias(harness, asker, first).Value, 1, WireAttribute.Strength),
+                    1),
+                1));
+        harness.Tick();
+
+        static bool IsRejection(byte[] frame) =>
+            FrameCodec.Read(new ReadOnlySequence<byte>(frame)).Header.MessageId == MessageIds.CommandRejected;
+        Assert.Single(asker.ControlFrames, IsRejection);
+        Assert.DoesNotContain(other.ControlFrames, IsRejection);
+    }
+
     /// <summary>
     /// A client whose acknowledgements take several ticks leaves keyframes behind as soon as the first one
     /// arrives over the wire.

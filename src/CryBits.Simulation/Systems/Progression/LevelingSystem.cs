@@ -86,6 +86,11 @@ public sealed class LevelingSystem : ISystem
         var vitals = world.Read<VitalsComponent>(handle);
         if (progression.StatPoints <= 0 || vitals.IsDead)
         {
+            context.Events?.Emit(new CommandRejectedEvent(
+                handle,
+                command.Sequence,
+                CommandRejectionReason.InvalidState,
+                context.Tick.Tick));
             return;
         }
 

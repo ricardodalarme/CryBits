@@ -34,6 +34,12 @@ public sealed class PlayToolsTests
         }
 
         await CallAsync("start_game", new() { ["players"] = 2 });
+        CallToolResult tooLong = await client.CallToolAsync(
+            "say", new Dictionary<string, object?> { ["player"] = "Alice", ["text"] = new string('a', 300) }, cancellationToken: ct);
+        Assert.Contains(
+            "too long",
+            string.Join('\n', tooLong.Content.OfType<TextContentBlock>().Select(static block => block.Text)),
+            StringComparison.Ordinal);
         await CallAsync("say", new() { ["player"] = "Alice", ["text"] = "hello there" });
         string heard = await CallAsync("wait_for", new() { ["player"] = "Bruna", ["text"] = "chat Alice: hello there" });
         Assert.StartsWith("happened", heard, StringComparison.Ordinal);
