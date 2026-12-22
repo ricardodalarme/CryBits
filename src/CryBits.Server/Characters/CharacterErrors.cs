@@ -50,4 +50,8 @@ public static class CharacterErrors
     /// <param name="error">The persistence failure.</param>
     public static Error PersistenceFailedError(Error error) =>
         new(PersistenceFailed, $"Durable storage failed: {error.Code}.");
+
+    /// <summary>Creates a failure for a character that cannot enter because live content does not describe it.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    public static Error ContentNotReadyError(string message) => new(ContentNotReady, message);
 }

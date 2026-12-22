@@ -2,6 +2,7 @@ using CryBits.Net.Abstractions;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Observability;
+using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly ICharacterService _characters;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
+    private readonly ICharacterSpawner _spawner;
+    private readonly TickCharacterPersistence _persistence;
     private readonly Options.ServerOptions _options;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ServerMetrics _metrics;
@@ -39,6 +42,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <param name="characters">The off-tick character lifecycle service.</param>
     /// <param name="world">The zone runtime the handshake enters.</param>
     /// <param name="content">The live content readiness source.</param>
+    /// <param name="spawner">The character spawn producer.</param>
+    /// <param name="persistence">The tick persistence boundary.</param>
     /// <param name="options">The server options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="metrics">The server metrics.</param>
@@ -52,6 +57,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         ICharacterService characters,
         IWorldRuntime world,
         IContentReadiness content,
+        ICharacterSpawner spawner,
+        TickCharacterPersistence persistence,
         IOptions<Options.ServerOptions> options,
         ILoggerFactory loggerFactory,
         ServerMetrics metrics)
@@ -64,6 +71,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _content = content ?? throw new ArgumentNullException(nameof(content));
+        _spawner = spawner ?? throw new ArgumentNullException(nameof(spawner));
+        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -85,6 +94,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _world,
             _entryGate,
             _content,
+            _spawner,
+            _persistence,
             _loggerFactory.CreateLogger<SessionHandshakePipeline>());
 
         var actor = new SessionActor(

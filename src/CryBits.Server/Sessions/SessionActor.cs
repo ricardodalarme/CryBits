@@ -1,4 +1,5 @@
 using System.Buffers;
+using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Errors;
 using CryBits.Protocol.Framing;
@@ -75,6 +76,7 @@ public sealed class SessionActor : IAsyncDisposable
     private int _protocolErrorSent;
     private int _authRefusalSent;
     private int _clientHelloReceived;
+    private EntityHandle _spawnHandle = EntityHandle.None;
     private int _pendingDrain;
     private int _abortReason;
     private int _drainRan;
@@ -154,6 +156,9 @@ public sealed class SessionActor : IAsyncDisposable
 
     /// <summary>The selected character, or <see cref="Guid.Empty"/> before selection.</summary>
     public Guid CharacterId => _characterId;
+
+    /// <summary>The zone-local handle of the spawned character, or <see cref="EntityHandle.None"/> before zone entry.</summary>
+    public EntityHandle SpawnHandle => _spawnHandle;
 
     /// <summary>The loaded character snapshot, or <see langword="null"/> before load.</summary>
     public CharacterSnapshot? Character => Volatile.Read(ref _character);
@@ -904,6 +909,7 @@ public sealed class SessionActor : IAsyncDisposable
                     return;
                 }
 
+                _spawnHandle = completed.Handle;
                 _observer.EnterZone(completed.Zone);
                 await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
                 return;

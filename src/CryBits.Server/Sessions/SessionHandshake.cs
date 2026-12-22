@@ -104,7 +104,11 @@ public abstract record SessionHandshakeOutcome
     /// <summary>The zone readiness was accepted and the session may enter the zone.</summary>
     /// <param name="Spawn">The selected character.</param>
     /// <param name="Zone">The zone the client reported ready.</param>
-    public sealed record Completed(CharacterSpawnRequest Spawn, ZoneId Zone) : SessionHandshakeOutcome;
+    /// <param name="Handle">The zone-local handle of the spawned entity.</param>
+    public sealed record Completed(
+        CharacterSpawnRequest Spawn,
+        ZoneId Zone,
+        EntityHandle Handle) : SessionHandshakeOutcome;
 
     /// <summary>A local rejection that must be sent as a framed <c>ProtocolError</c> before closing.</summary>
     /// <param name="Rejection">The rejection payload.</param>
@@ -148,6 +152,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly IWorldRuntime _world;
     private readonly IWorldEntryGate _entryGate;
     private readonly IContentReadiness _content;
+    private readonly ICharacterSpawner _spawner;
+    private readonly TickCharacterPersistence _persistence;
     private readonly ILogger<SessionHandshakePipeline> _logger;
     private readonly long _initialDeadline;
 
@@ -167,6 +173,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <param name="world">The zone runtime the selected character enters.</param>
     /// <param name="entryGate">The content and baseline entry gate.</param>
     /// <param name="content">The live content readiness source.</param>
+    /// <param name="spawner">The character spawn producer.</param>
+    /// <param name="persistence">The tick persistence boundary the spawned character is bound to.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
@@ -179,6 +187,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         IWorldRuntime world,
         IWorldEntryGate entryGate,
         IContentReadiness content,
+        ICharacterSpawner spawner,
+        TickCharacterPersistence persistence,
         ILogger<SessionHandshakePipeline>? logger = null)
     {
         if (sessionId.IsEmpty)
@@ -195,6 +205,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _content = content ?? throw new ArgumentNullException(nameof(content));
+        _spawner = spawner ?? throw new ArgumentNullException(nameof(spawner));
+        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
 
         _initialDeadline = NextDeadline(_clock.NowMilliseconds, ServerHandshakeState.AwaitingClientHello);
@@ -478,13 +490,24 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.InvalidState, "ZoneReady arrived before a character was selected.");
         }
 
-        if (_world.FindZone(zone) is null)
+        ZoneState? zoneState = _world.FindZone(zone);
+        ContentSnapshot? content = _content.Snapshot;
+        if (zoneState is null || content is null)
         {
             _handshake.Close();
             return new SessionHandshakeOutcome.LocalClose(SessionCloseReason.NotReady);
         }
 
-        return new SessionHandshakeOutcome.Completed(selected, zone);
+        var spawned = _spawner.Spawn(zoneState, content, selected);
+        if (spawned.IsFailure)
+        {
+            _handshake.Close();
+            return new SessionHandshakeOutcome.Reject(
+                new ProtocolRejection(ProtocolErrorCode.Internal, spawned.Error.Message));
+        }
+
+        _persistence.BindCharacter(selected.Key, selected.Record);
+        return new SessionHandshakeOutcome.Completed(selected, zone, spawned.Value);
     }
 
     private SessionHandshakeOutcome AcceptProtocolError(in WireProtocolError message)

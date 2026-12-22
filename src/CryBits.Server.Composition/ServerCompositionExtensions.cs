@@ -212,6 +212,13 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ISessionPresenceSink>(provider =>
             new PartySessionPresence(provider.GetRequiredService<ProductionServerZoneLayout>().Parties));
 
+        // The spawn producer materializes the selected character into the zone world and restores its party
+        // into the same world-scoped registry the presence sink and zone party systems use.
+        services.TryAddSingleton<ICharacterSpawner>(provider =>
+            new CharacterSpawner(
+                (provider.GetRequiredService<IServerZoneLayout>() as ProductionServerZoneLayout)?.Parties,
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>()));
+
         services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty
