@@ -12,7 +12,8 @@ MyGame/
     maps/town.json
     rules/stats.json
   assets/
-    tilesets/  sprites/  audio/  ui/
+    tilesets/  sprites/  audio/
+  ui/                       Gum project: screens, windows and their images
   text/
     en.json  pt-BR.json
   scripts/                  optional C# scripts
@@ -47,6 +48,7 @@ flowchart TB
     shell --> events["Events and dialogue"]
     shell --> assets["Assets and text"]
     shell --> problems["Problems"]
+    shell -->|Edit interface| gum["Gum tool"] --> disk
     maps & defs & events & assets --> doc["Project documents<br/>undo, redo, dirty state"]
     doc <--> disk[("Game folder")]
     shell --> play["Play"] --> dev["Dev server and client"]
@@ -56,6 +58,8 @@ flowchart TB
   pickers, lists, effect pickers. A module gets an editor for free and can replace the
   form when it wants something better.
 - **Maps** are painted with tiles, autotiles, areas, spawns, warps and events.
+- **Edit interface** opens the Gum tool on the game's `ui/` folder. Gum is a separate
+  program and comes with the download. See [the client page](client.md#game-interface).
 - **Problems** updates while you type and jumps to the source.
 - **Play** starts a server and a client on the current folder.
 
@@ -87,7 +91,7 @@ already have them. Import is one-way.
 
 ## Download and export
 
-The download contains the editor, the server and the client, and needs nothing else
+The download contains the editor, the Gum tool, the server and the client, and needs nothing else
 installed. **Export** produces a server package and a player package with the game's name,
 icon and content. Scripts are included compiled. Games with modules are exported from their
 own project.

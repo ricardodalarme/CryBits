@@ -67,8 +67,9 @@ These are enforced by `tests/CryBits.Tests.Architecture` as the packages land.
 16. Character saves cannot silently skip required state.
 17. Database I/O never runs on the tick thread.
 18. Clients never write content, maps, or server data.
-19. All UI is Avalonia; all game rendering is MonoGame behind `Rendering`;
-    the editor uses the Skia backend (ADR-062).
+19. The game's interface is Gum inside MonoGame (ADR-077); the editor's is Avalonia.
+    World rendering goes through `Rendering`: MonoGame in the game, Skia in the editor
+    (ADR-062).
 20. No shared build output folder.
 21. Protocol, content format, component schema, and state schema are generated
     from one source of truth and versioned.

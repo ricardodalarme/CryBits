@@ -11,7 +11,7 @@ and quests are modules. So is anything a game adds. Both use the same API.
 flowchart TB
     shared["Shared part<br/>definitions, components,<br/>commands, events, save sections"]
     server["Server part<br/>systems, handlers"]
-    client["Client part<br/>HUD, input, visuals, sounds"]
+    client["Client part<br/>named values, widgets,<br/>input, visuals, sounds"]
     editor["Editor part, optional<br/>custom form"]
     server --> shared
     client --> shared
@@ -59,10 +59,13 @@ Client:
 public sealed class MiningClient : IClientModule
 {
     public void Configure(ClientBuilder client) => client
-        .AddHudPanel<MiningPanel>()
+        .AddValue("mining.level", (Mining mining) => mining.Level)
         .BindCommand("Mine", Key.E, input => new Mine(input.Target));
 }
 ```
+
+The mining window itself is drawn in the Gum tool, and a label shows `mining.level`. No
+interface code is needed.
 
 The game owns its programs:
 
@@ -143,8 +146,11 @@ flowchart LR
 |---|---|---|
 | Needs the .NET SDK | no | yes |
 | React to events, add effects and conditions | yes | yes |
-| Add components, systems, network messages, HUD | no | yes |
+| Add components, systems, network messages, widgets | no | yes |
 | Runs on | server | server and client |
+
+Changing screens and windows needs neither: that is done in the
+[game interface](client.md#game-interface).
 
 The API check prevents mistakes, not attacks. Only run projects you trust. Details are in
 [ADR-074](../decisions/0074-three-levels-events-c-scripts-and-modules.md).

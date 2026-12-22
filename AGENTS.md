@@ -65,7 +65,9 @@ An ADR marked **proposed** is not permission to build it.
 - The editor does not reference the server, protocol, transport, simulation or
   persistence.
 - MonoGame draws the game and Skia draws the editor, both from the same draw list
-  (ADR-062). No MonoGame types outside its backend projects.
+  (ADR-062). Gum draws the game's interface inside MonoGame; Avalonia is only for the
+  editor (ADR-077). MonoGame and Gum types stay in client backend, client interface and
+  client module code.
 - No product `InternalsVisibleTo`. Only composition roots connect layers.
 - No project writes into another project's output directory.
 - Built-in gameplay uses the same public API as games. No private route.

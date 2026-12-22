@@ -12,7 +12,7 @@ Last checked against the code on 2026-12-22.
 | Feature | Status | What is missing |
 |---|---|---|
 | Log in, create a character, enter the world | Parts | Handshake and spawn are on an unmerged branch |
-| See the map | Parts | The client never creates a renderer |
+| See the map | Parts | The client never creates a renderer; the window moves to MonoGame |
 | Walk with prediction | Parts | Needs a visible client |
 | Fight | Parts | NPCs never attack; map PvP rule missing |
 | Gain experience and levels | Parts | Kills give no experience; no command to spend points |
@@ -31,6 +31,7 @@ Last checked against the code on 2026-12-22.
 |---|---|---|
 | Edit items, NPCs, classes, shops | Parts | Needs a running content service |
 | Edit maps and tilesets | Parts | Same |
+| Change the game's screens and windows | None | Built-in layout only; moving to Gum |
 | Add a feature without forking | None | Module API |
 | Press Play in the editor | None | |
 | Write a small script | None | Compile check works in a prototype |

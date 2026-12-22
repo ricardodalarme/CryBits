@@ -12,7 +12,7 @@ This page describes the **target**. What works today is in [the roadmap](../road
 | [Gameplay](gameplay.md) | Stats, effects, spells, events, dialogue, quests |
 | [Server and simulation](server.md) | Ticks, zones, ECS, saving, faults |
 | [Networking](networking.md) | Login, transport, snapshots, prediction |
-| [Client](client.md) | Rendering, HUD, input |
+| [Client](client.md) | Drawing, game interface, input |
 | [Content and editor](content-and-editor.md) | Project folder, compiler, editor, live reload |
 
 ## Who it serves
@@ -68,7 +68,7 @@ flowchart BT
     pers["Persistence"]
     server["Server"]
     render["Rendering<br/>draw lists, camera, Skia backend"]
-    client["Client<br/>replica, prediction, HUD,<br/>MonoGame backend"]
+    client["Client<br/>replica, prediction,<br/>MonoGame and Gum"]
     pipeline["Content.Pipeline<br/>load, validate, compile"]
     editor["Editor"]
     content --> core
@@ -129,8 +129,9 @@ boundary. Everything else is a folder. See
 | Language | C# 15 on .NET 11 | Unions and closed hierarchies are released features |
 | Simulation | Own sparse-set ECS | Already built and tested; needs dirty tracking and replay |
 | Game drawing and sound | MonoGame | Proven, with shaders, sound and gamepads |
+| Game interface | Gum | Visual editor for game makers; runs inside MonoGame |
+| Editor interface | Avalonia | Mature desktop controls |
 | Editor map drawing | SkiaSharp | Already part of Avalonia; runs the same draw list |
-| UI | Avalonia | One UI stack for HUD and editor |
 | Transport | LiteNetLib over UDP | Unreliable delivery, no native install |
 | Login | TLS | Standard and well reviewed |
 | Database | EF Core, SQLite or PostgreSQL | Zero setup locally, solid when hosted |

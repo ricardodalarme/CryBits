@@ -31,8 +31,8 @@ The gate performs:
 | Protocol | Round-trip, golden bytes, malformed input, compatibility. |
 | Persistence | Testcontainers PostgreSQL, migrations, concurrent save conflict, crash recovery. |
 | Server | Loopback multi-client flow, loss/reorder/delay, no permanent desync. |
-| Client | Prediction replay, reconciliation, content switch, Avalonia headless flows. |
-| Editors | Workspace undo/redo, validation, publish/rollback, canvas screenshots. |
+| Client | Prediction replay, reconciliation, content switch, interface values and actions without a window. |
+| Editors | Workspace undo/redo, validation, publish/rollback, canvas screenshots, Avalonia headless flows. |
 
 ## Determinism tests
 
