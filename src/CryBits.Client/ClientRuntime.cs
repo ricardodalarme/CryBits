@@ -2,6 +2,9 @@ using CryBits.Client.Diagnostics;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
+using CryBits.Content.Catalogs;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
@@ -38,9 +41,11 @@ namespace CryBits.Client;
 /// </remarks>
 public sealed class ClientRuntime : IReplicaChangeSink
 {
-    private readonly PredictionQueue? _prediction;
     private readonly ClientDiagnostics? _diagnostics;
+    private readonly Func<ContentSnapshot>? _content;
 
+    private PredictionQueue? _prediction;
+    private ContentRevision _predictionRevision;
     private ulong _tick;
 
     /// <summary>Creates a runtime façade.</summary>
@@ -48,18 +53,25 @@ public sealed class ClientRuntime : IReplicaChangeSink
     /// <param name="prediction">The local prediction, or <see langword="null"/> for a spectating session.</param>
     /// <param name="events">The event stream, or <see langword="null"/> for a private one.</param>
     /// <param name="diagnostics">The counters to update, or <see langword="null"/> for none.</param>
+    /// <param name="content">
+    /// The active content provider, or <see langword="null"/> when the host supplies its own prediction.
+    /// When set, the runtime creates the local prediction on the first snapshot that carries the local
+    /// player, using the map walls and movement rules of that content.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="synchronizer"/> is <see langword="null"/>.</exception>
     public ClientRuntime(
         ReplicaSynchronizer synchronizer,
         PredictionQueue? prediction = null,
         ClientEventStream? events = null,
-        ClientDiagnostics? diagnostics = null)
+        ClientDiagnostics? diagnostics = null,
+        Func<ContentSnapshot>? content = null)
     {
         ArgumentNullException.ThrowIfNull(synchronizer);
 
         Synchronizer = synchronizer;
         _prediction = prediction;
         _diagnostics = diagnostics;
+        _content = content;
         Events = events ?? new ClientEventStream();
     }
 
@@ -102,24 +114,46 @@ public sealed class ClientRuntime : IReplicaChangeSink
             _diagnostics?.RecordKeyframeRequested();
         }
 
-        if (result.Applied && _prediction is not null && result.LocalPlayer is { } local)
+        if (result.Applied && result.LocalPlayer is { } local)
         {
+            MapId map = Synchronizer.World.CurrentMap;
             Position authoritative = new(
-                _prediction.AuthoritativePosition.Map,
+                map,
                 local.Position.World,
                 local.Position.Facing);
 
-            PredictionReconcileResult reconcile = _prediction.Reconcile(
-                authoritative,
-                result.AckInputSequence);
+            EnsurePrediction(authoritative);
 
-            if (reconcile.CorrectionStarted)
+            if (_prediction is not null)
             {
-                _diagnostics?.RecordCorrection();
+                PredictionReconcileResult reconcile = _prediction.Reconcile(
+                    authoritative,
+                    result.AckInputSequence);
+
+                if (reconcile.CorrectionStarted)
+                {
+                    _diagnostics?.RecordCorrection();
+                }
             }
         }
 
         return result;
+    }
+
+    /// <summary>Sets the durable key of the predicted local player.</summary>
+    /// <param name="key">The local player's key, or <see cref="EntityKey.Empty"/> when nobody is predicted.</param>
+    /// <remarks>
+    /// Selecting a different character drops the prediction created for the previous one; the next
+    /// applied snapshot creates a fresh queue from the authoritative placement.
+    /// </remarks>
+    public void SetLocalPlayer(EntityKey key)
+    {
+        if (Synchronizer.LocalPlayerKey != key)
+        {
+            _prediction = null;
+        }
+
+        Synchronizer.SetLocalPlayer(key);
     }
 
     /// <summary>Records a server rejection and publishes it for the UI.</summary>
@@ -165,6 +199,34 @@ public sealed class ClientRuntime : IReplicaChangeSink
         Events.Clear();
         _diagnostics?.Reset();
         _tick = 0;
+    }
+
+    private void EnsurePrediction(in Position start)
+    {
+        if (_content is null || Synchronizer.LocalPlayerKey.IsEmpty)
+        {
+            return;
+        }
+
+        ContentSnapshot content = _content();
+        bool mapChanged = _prediction is not null && _prediction.Position.Map != start.Map;
+        bool revisionChanged = _prediction is not null && _predictionRevision != content.Revision;
+        if (_prediction is not null && !mapChanged && !revisionChanged)
+        {
+            return;
+        }
+
+        if (!Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? local))
+        {
+            return;
+        }
+
+        // The client has no simulation handle. The queue only needs a stable, non-none identity, and the
+        // wire alias is unique for the life of this session.
+        var actor = new EntityHandle(local.WireId.Value, 1);
+        var walls = new MapWalls(new MapCatalogCollision(content.Maps), start.Map);
+        _prediction = new PredictionQueue(actor, start, walls, content.Rules.Movement);
+        _predictionRevision = content.Revision;
     }
 
     /// <inheritdoc />

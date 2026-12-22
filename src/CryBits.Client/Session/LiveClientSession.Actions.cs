@@ -1,3 +1,4 @@
+using CryBits.Client.Commands;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -23,11 +24,15 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> SendMoveAsync(
         Heading heading,
         bool run,
-        CancellationToken cancellationToken = default) =>
-        SendAsync(
-            (actor, sequence) => new MoveCommand(actor, sequence, heading.Value, run ? MovementMode.Run : MovementMode.Walk),
+        CancellationToken cancellationToken = default)
+    {
+        MovementMode mode = run ? MovementMode.Run : MovementMode.Walk;
+        return SendAsync(
+            (actor, sequence) => new MoveCommand(actor, sequence, heading.Value, mode),
             "move",
-            cancellationToken);
+            cancellationToken,
+            predicted: sequence => PendingCommand.Move(sequence, heading, mode));
+    }
 
     /// <summary>Attacks another entity.</summary>
     public Task<ClientCommandResult> AttackAsync(EntityKey target, CancellationToken cancellationToken = default) =>
@@ -80,10 +85,11 @@ public sealed partial class LiveClientSession
     private Task<ClientCommandResult> SendAsync(
         Func<EntityHandle, uint, object> create,
         string name,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        Func<uint, PendingCommand>? predicted = null) =>
         !_session.CanSendCommands || _connection is null
             ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
-            : SendCommandAsync(create, name, cancellationToken);
+            : SendCommandAsync(create, name, cancellationToken, predicted: predicted);
 
     private Task<ClientCommandResult> SendTargetAsync(
         EntityKey target,

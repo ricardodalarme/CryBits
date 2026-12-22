@@ -63,8 +63,8 @@ public sealed class ReplicaSynchronizer
     private readonly SnapshotAliasTable _aliases;
     private readonly SnapshotBaselineTracker _baseline;
     private readonly ReplicaSnapshotMapper _mapper;
-    private readonly EntityKey _localPlayerKey;
 
+    private EntityKey _localPlayerKey;
     private ZoneId _zone;
 
     /// <summary>Creates a synchronizer.</summary>
@@ -102,6 +102,15 @@ public sealed class ReplicaSynchronizer
 
     /// <summary>The durable key of the predicted entity, or <see cref="EntityKey.Empty"/>.</summary>
     public EntityKey LocalPlayerKey => _localPlayerKey;
+
+    /// <summary>Sets the durable key of the predicted entity.</summary>
+    /// <param name="key">The local player's key, or <see cref="EntityKey.Empty"/> to predict nothing.</param>
+    /// <remarks>
+    /// The character is chosen after the zone is known but before the first snapshot is applied, so the
+    /// synchronizer accepts it at that point. Set it only while no snapshot stream is live; changing it
+    /// mid-stream is a reconnect or zone change, which resets the synchronizer.
+    /// </remarks>
+    public void SetLocalPlayer(EntityKey key) => _localPlayerKey = key;
 
     /// <summary>The number of aliases currently bound.</summary>
     public int AliasCount => _aliases.Count;
