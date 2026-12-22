@@ -1,3 +1,4 @@
+using CryBits.Client.Runtime.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Presentation.Views;
@@ -47,6 +48,10 @@ public sealed partial class LiveClientSession
     /// <summary>Takes off the item of one equipment slot.</summary>
     public Task<ClientCommandResult> UnequipAsync(EquipmentSlot slot, CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new UnequipCommand(actor, sequence, slot), "unequip", cancellationToken);
+
+    /// <summary>Talks to another entity. A shop keeper answers with <see cref="ClientEventKind.ShopOpened"/>.</summary>
+    public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(target, (actor, sequence, handle) => new InteractCommand(actor, sequence, handle), "interaction", cancellationToken);
 
     /// <summary>Buys from a shop.</summary>
     public Task<ClientCommandResult> BuyAsync(

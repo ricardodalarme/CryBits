@@ -216,6 +216,13 @@ public sealed partial class ClientScreens
             case ClientEventKind.Damage when raised.Target == self:
                 Log($"{NameOf(raised.Subject)} hits you for {raised.Amount}.");
                 break;
+            case ClientEventKind.ShopOpened when raised.Subject == self:
+                Shop = raised.ShopId;
+                InventoryOpen = true;
+                break;
+            case ClientEventKind.ShopClosed when raised.Subject == self:
+                Shop = null;
+                break;
             case ClientEventKind.LevelUp when raised.Subject == self:
                 _player.Level = raised.Amount;
                 Log($"You reached level {raised.Amount}!");

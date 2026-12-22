@@ -1056,6 +1056,24 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
                 break;
 
+            case MessageIds.ShopOpened:
+                if (TryRead<ShopOpened>(frame, out ShopOpened opened))
+                {
+                    _runtime.Publish(ClientEvent.ShopOpened(opened.Tick, KeyFor(opened.Entity), new ContentId<ShopDefinition>(opened.Shop)));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.ShopClosed:
+                if (TryRead<ShopClosed>(frame, out ShopClosed closed))
+                {
+                    _runtime.Publish(ClientEvent.ShopClosed(closed.Tick, KeyFor(closed.Entity)));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.ShopPurchase:
                 if (TryRead<ShopPurchase>(frame, out ShopPurchase purchase))
                 {

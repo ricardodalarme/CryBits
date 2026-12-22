@@ -198,6 +198,7 @@ public sealed class ClientCommandEncoder
             TradeConfirmCommand confirm => EncodeTargetCommand(confirm.Actor, confirm.Sequence, confirm.Target, GameplayCommandKind.TradeConfirm, destination, out error),
             TradeCancelCommand cancel => EncodeTargetCommand(cancel.Actor, cancel.Sequence, cancel.Target, GameplayCommandKind.TradeCancel, destination, out error),
             AllocateStatCommand allocate => EncodeAllocateStat(allocate, destination, out error),
+            InteractCommand interact => EncodeInteract(interact, destination, out error),
             _ => Fail(CommandEncodeErrorCode.UnknownCommand, 0, "The value is not a W3-B command contract.", out error),
         };
     }
@@ -305,6 +306,17 @@ public sealed class ClientCommandEncoder
         }
 
         return Frame(GameplayCommandKind.PickupItem, new PickupItem(_wireActor.Value, command.Sequence, groundItem), command.Sequence, destination, out error);
+    }
+
+    private bool EncodeInteract(InteractCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
+    {
+        if (!Validate(command.Actor, command.Sequence, GameplayCommandKind.Interact, out error)
+            || !TryResolve(command.Target, GameplayCommandKind.Interact, out uint target, out error))
+        {
+            return false;
+        }
+
+        return Frame(GameplayCommandKind.Interact, new Interact(_wireActor.Value, command.Sequence, target), command.Sequence, destination, out error);
     }
 
     private bool EncodeShopBuy(ShopBuyCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
@@ -624,6 +636,10 @@ public sealed class ClientCommandEncoder
             case TradeCancelCommand cancel:
                 kind = GameplayCommandKind.TradeCancel;
                 sequence = cancel.Sequence;
+                return true;
+            case InteractCommand interact:
+                kind = GameplayCommandKind.Interact;
+                sequence = interact.Sequence;
                 return true;
             case AllocateStatCommand allocate:
                 kind = GameplayCommandKind.AllocateStat;

@@ -139,6 +139,7 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.TradeOffer => ValidateTradeOffer(decoded, expectedActor, out command, out error),
             GameplayCommandKind.TradeConfirm => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.TradeCancel => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
+            GameplayCommandKind.Interact => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
             _ => Fail(
                 GameplayCommandDecodeErrorCode.UnknownMessageId,
@@ -528,6 +529,16 @@ public sealed class GeneratedCommandMessageDecoder
     {
         switch (kind)
         {
+            case GameplayCommandKind.Interact when decoded is Interact interact:
+                if (!ValidateIdentity(interact.Actor, interact.Sequence, expectedActor, out error)
+                    || !ValidateTarget(interact.Target, "interaction target", out error))
+                {
+                    command = default;
+                    return false;
+                }
+
+                return Succeed(kind, interact.Actor, interact.Sequence, interact, out command, out error);
+
             case GameplayCommandKind.PartyInvite when decoded is PartyInvite invite:
                 if (!ValidateIdentity(invite.Actor, invite.Sequence, expectedActor, out error)
                     || !ValidateTarget(invite.Target, "party target", out error))

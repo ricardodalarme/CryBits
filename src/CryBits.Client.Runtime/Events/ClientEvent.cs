@@ -49,6 +49,12 @@ public enum ClientEventKind : byte
 
     /// <summary>An entity was awarded experience.</summary>
     Experience = 12,
+
+    /// <summary>A shop opened for the local player.</summary>
+    ShopOpened = 13,
+
+    /// <summary>The server closed the local player's shop.</summary>
+    ShopClosed = 14,
 }
 
 /// <summary>
@@ -107,6 +113,24 @@ public readonly record struct ClientEvent(
     ContentId<ItemDefinition> Item,
     string? Message)
 {
+    /// <summary>Gets the shop, for <see cref="ClientEventKind.ShopOpened"/>.</summary>
+    public ContentId<ShopDefinition> ShopId { get; init; }
+
+    /// <summary>Creates a shop-opened event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The player the shop opened for.</param>
+    /// <param name="shop">The shop.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent ShopOpened(ulong serverTick, EntityKey entity, ContentId<ShopDefinition> shop) =>
+        new(ClientEventKind.ShopOpened, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null) { ShopId = shop };
+
+    /// <summary>Creates a shop-closed event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The player whose shop closed.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent ShopClosed(ulong serverTick, EntityKey entity) =>
+        new(ClientEventKind.ShopClosed, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+
     /// <summary>Creates a damage event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="attacker">The entity that dealt the damage.</param>

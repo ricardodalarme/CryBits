@@ -35,7 +35,7 @@ namespace CryBits.Simulation.Buffers;
 /// <para>
 /// <b>Only facts with a consumer.</b> The batch carries the events the replication layer can frame:
 /// chat, command rejections, damage, death, respawn, experience, level-up, item use/equip/unequip/drop/pickup, and shop
-/// purchase/sale. It deliberately carries neither the snapshot-sourced facts (movement, warp, spawn, despawn)
+/// open/close/purchase/sale. It deliberately carries neither the snapshot-sourced facts (movement, warp, spawn, despawn)
 /// nor a party change:
 /// </para>
 /// <list type="bullet">
@@ -136,6 +136,8 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         Append(events.Read<ItemUnequippedEvent>());
         Append(events.Read<ItemDroppedEvent>());
         Append(events.Read<ItemPickedUpEvent>());
+        Append(events.Read<ShopOpenedEvent>());
+        Append(events.Read<ShopClosedEvent>());
         Append(events.Read<ShopPurchaseEvent>());
         Append(events.Read<ShopSaleEvent>());
         Append(events.Read<TradeCommittedEvent>());

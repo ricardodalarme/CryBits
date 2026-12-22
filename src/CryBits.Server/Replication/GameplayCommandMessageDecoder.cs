@@ -212,6 +212,10 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                     sell.Amount));
                 return true;
 
+            case GameplayCommandKind.Interact when decoded.Payload is Interact interact:
+                destination.Add(new InteractCommand(actor, decoded.Sequence, Resolve(observer, interact.Target)));
+                return true;
+
             case GameplayCommandKind.Chat when decoded.Payload is Chat chat:
                 destination.Add(new ChatCommand(
                     actor,

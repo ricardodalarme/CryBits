@@ -69,4 +69,7 @@ public enum GameplayCommandKind : byte
 
     /// <summary>Spend one stat point (<c>AllocateStatCommand</c>).</summary>
     AllocateStat = 19,
+
+    /// <summary>Talk to or use an entity (<c>InteractCommand</c>).</summary>
+    Interact = 20,
 }

@@ -6,8 +6,8 @@ namespace CryBits.Protocol.Commands;
 /// Stable wire ids and ranges of the generated gameplay event and keyframe messages.
 /// </summary>
 /// <remarks>
-/// Ranges are append-only: <c>9..10</c> snapshot keyframes, <c>30..45</c>
-/// gameplay events. The ids come from the generated <see cref="MessageIds"/>
+/// Ranges are append-only: <c>9..10</c> snapshot keyframes, <c>30..45</c> and
+/// <c>48..49</c> gameplay events. The ids come from the generated <see cref="MessageIds"/>
 /// table so renumbering a schema declaration is a compile error here.
 /// </remarks>
 public static class GameplayEventIds
@@ -16,7 +16,7 @@ public static class GameplayEventIds
     public const ushort First = MessageIds.ChatMessage;
 
     /// <summary>Wire id of the last gameplay event.</summary>
-    public const ushort Last = MessageIds.TradeCommitted;
+    public const ushort Last = MessageIds.ShopClosed;
 
     /// <summary>Wire id of the keyframe request the client sends.</summary>
     public const ushort KeyframeRequest = MessageIds.KeyframeRequest;
@@ -46,13 +46,15 @@ public static class GameplayEventIds
         GameplayEventKind.ShopSale => MessageIds.ShopSale,
         GameplayEventKind.PartyChanged => MessageIds.PartyChanged,
         GameplayEventKind.TradeCommitted => MessageIds.TradeCommitted,
+        GameplayEventKind.ShopOpened => MessageIds.ShopOpened,
+        GameplayEventKind.ShopClosed => MessageIds.ShopClosed,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The event kind is not declared by the gameplay schema."),
     };
 
     /// <summary>Returns whether an id is a gameplay event.</summary>
     /// <param name="messageId">Stable wire id.</param>
-    /// <returns><see langword="true"/> when <paramref name="messageId"/> is in <c>30..45</c>.</returns>
-    public static bool IsEvent(ushort messageId) => messageId >= First && messageId <= Last;
+    /// <returns><see langword="true"/> when <paramref name="messageId"/> is a declared event.</returns>
+    public static bool IsEvent(ushort messageId) => TryGetKind(messageId, out _);
 
     /// <summary>Maps an event id onto its kind.</summary>
     /// <param name="messageId">Stable wire id.</param>
@@ -109,6 +111,12 @@ public static class GameplayEventIds
                 return true;
             case MessageIds.TradeCommitted:
                 kind = GameplayEventKind.TradeCommitted;
+                return true;
+            case MessageIds.ShopOpened:
+                kind = GameplayEventKind.ShopOpened;
+                return true;
+            case MessageIds.ShopClosed:
+                kind = GameplayEventKind.ShopClosed;
                 return true;
             default:
                 kind = default;

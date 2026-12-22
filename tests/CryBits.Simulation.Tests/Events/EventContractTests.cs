@@ -285,6 +285,8 @@ public sealed class EventContractTests
         new ItemUnequippedEvent(Entity, EquipmentSlot.Weapon, Tick),
         new ItemPickedUpEvent(Entity, Other, Tick),
         new ItemDroppedEvent(Entity, Other, Tick),
+        new ShopOpenedEvent(Entity, default, Tick),
+        new ShopClosedEvent(Entity, Tick),
         new ShopPurchaseEvent(Entity, Item, 1, 10, Tick),
         new ShopSaleEvent(Entity, Item, 1, 5, Tick),
         new PartyChangedEvent(Entity, PartyChangeKind.Joined, Tick),
