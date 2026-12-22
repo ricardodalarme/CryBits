@@ -1,0 +1,42 @@
+{
+  "npcs": [
+    {
+      "id": "c9975f13-c050-5439-b633-fe449273a971",
+      "name": "npc.spider.name",
+      "description": "npc.spider.description",
+      "sprite": "2b9453d4-4f9c-53ef-998b-d24224396a95",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 5,
+        "endurance": 2,
+        "intelligence": 0,
+        "agility": 3,
+        "will": 1
+      },
+      "vitals": {
+        "hp": 40,
+        "mp": 0,
+        "maxHp": 40,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 5,
+      "movementSpeed": 48,
+      "experienceReward": 40,
+      "drops": [
+        {
+          "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+          "chancePerMille": 700,
+          "minAmount": 1,
+          "maxAmount": 2
+        },
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "chancePerMille": 250,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ],
+      "respawnSeconds": 20
+    }
+  ]
+}

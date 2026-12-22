@@ -1,0 +1,41 @@
+{
+  "shops": [
+    {
+      "id": "6e59382d-8571-5f3e-91b4-c575f9830764",
+      "name": "shop.general.name",
+      "description": "shop.general.description",
+      "items": [
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "buyPrice": 15,
+          "sellPrice": 7
+        },
+        {
+          "item": "0e4b14c1-d409-5bef-882e-702cd29068d2",
+          "buyPrice": 15,
+          "sellPrice": 7
+        },
+        {
+          "item": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
+          "buyPrice": 60,
+          "sellPrice": 30
+        },
+        {
+          "item": "e74dccda-2a29-553f-baeb-8edf5829c9ea",
+          "buyPrice": 80,
+          "sellPrice": 40
+        },
+        {
+          "item": "64492d42-68c4-54ae-8dcf-341458fdc461",
+          "buyPrice": 150,
+          "sellPrice": 75
+        },
+        {
+          "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+          "buyPrice": 8,
+          "sellPrice": 4
+        }
+      ]
+    }
+  ]
+}

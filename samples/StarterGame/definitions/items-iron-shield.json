@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "id": "e74dccda-2a29-553f-baeb-8edf5829c9ea",
+      "name": "item.iron_shield.name",
+      "description": "item.iron_shield.description",
+      "icon": "ac77ab77-5341-54da-9aa9-20b1d10545b4",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "shield",
+      "price": 80,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 4
+        }
+      ],
+      "potionEffects": []
+    }
+  ]
+}

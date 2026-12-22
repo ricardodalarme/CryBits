@@ -1,0 +1,36 @@
+{
+  "fallbackLocale": "en",
+  "movement": {
+    "walkUnitsPerTick": 64,
+    "runUnitsPerTick": 128,
+    "diagonalCostNumerator": 3,
+    "diagonalCostDenominator": 2
+  },
+  "combat": {
+    "baseDamage": 10,
+    "defenseScale": 1,
+    "criticalChancePerMille": 50,
+    "criticalMultiplierPerMille": 1500,
+    "attackCooldownTicks": 23,
+    "attackRangeTiles": 1
+  },
+  "vitals": {
+    "regenIntervalTicks": 30,
+    "hpPerRegen": 1,
+    "mpPerRegen": 1
+  },
+  "progression": {
+    "baseExperience": 100,
+    "experienceGrowthPerMille": 150,
+    "maxLevel": 99,
+    "statPointsPerLevel": 3,
+    "partySharePercent": 100
+  },
+  "loot": {
+    "globalChanceMultiplierPerMille": 1000
+  },
+  "shops": {
+    "buyMultiplierPerMille": 1000,
+    "sellMultiplierPerMille": 500
+  }
+}
