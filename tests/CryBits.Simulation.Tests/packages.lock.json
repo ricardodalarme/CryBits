@@ -182,7 +182,7 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
-      "crybits.simulation.harness": {
+      "crybits.testing": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
