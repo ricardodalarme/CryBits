@@ -112,6 +112,7 @@ public sealed partial class ClientScreens
             Record(raised);
         }
 
+        UpdateQuestChanges();
         UpdateGridWaiting();
     }
 
@@ -322,6 +323,7 @@ public sealed partial class ClientScreens
         BindMenus(bindings);
         BindPlayer(bindings);
         BindDialogue(bindings);
+        BindQuests(bindings);
         BindWindows(bindings);
         return bindings;
     }

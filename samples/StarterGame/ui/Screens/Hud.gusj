@@ -4921,6 +4921,540 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.dialogue_leave"
+        },
+        {
+          "Name": "QuestTracker.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "QuestTracker.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40.0
+        },
+        {
+          "Name": "QuestTracker.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "QuestTracker.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "QuestTracker.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestTracker.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestTracker.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280.0
+        },
+        {
+          "Name": "QuestTracker.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestTracker.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "QuestTracker.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "QuestTracker.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "quest.tracker"
+        },
+        {
+          "Name": "QuestTracker.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "quest.tracker.visible"
+        },
+        {
+          "Name": "QuestLogWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "QuestLogWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "QuestLogWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "QuestLogWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "QuestLogWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "QuestLogWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "QuestLogWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 560.0
+        },
+        {
+          "Name": "QuestLogWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 440.0
+        },
+        {
+          "Name": "QuestLogWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "QuestLogWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.quest_log"
+        },
+        {
+          "Name": "QuestLogWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "QuestLogWindow"
+        },
+        {
+          "Name": "QuestLogWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "QuestLogWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "QuestLogWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "QuestLogWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "QuestLogWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "QuestLogWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "QuestLogWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "QuestLogWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "QuestLogWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "QuestLogWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "QuestLogWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "QuestLogWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "QuestLogWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "QuestLogWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "QuestLogWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "QuestLogWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "QuestLogWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "QuestLogWindow"
+        },
+        {
+          "Name": "QuestLogWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "QuestLogWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "QuestLogWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "QuestLogWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Quest log"
+        },
+        {
+          "Name": "QuestLogWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "QuestLogWindow"
+        },
+        {
+          "Name": "QuestLogWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "QuestLogWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "QuestLogWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "QuestLogWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "QuestLogWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "QuestLogWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "QuestLogWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "QuestLogWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "QuestLogWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_quest_log"
+        },
+        {
+          "Name": "QuestLogText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "QuestLogWindow"
+        },
+        {
+          "Name": "QuestLogText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "QuestLogText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "QuestLogText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "QuestLogText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 532.0
+        },
+        {
+          "Name": "QuestLogText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 340.0
+        },
+        {
+          "Name": "QuestLogText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "QuestLogText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "quest.log"
+        },
+        {
+          "Name": "QuestLogWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "QuestLogWindow"
+        },
+        {
+          "Name": "QuestLogWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "QuestLogWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "QuestLogWindowHint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowHint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowHint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "QuestLogWindowHint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "QuestLogWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 532.0
+        },
+        {
+          "Name": "QuestLogWindowHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestLogWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "QuestLogWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "quest.log.status"
         }
       ]
     }
@@ -5185,6 +5719,34 @@
     {
       "Name": "DialogueLeave",
       "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "QuestTracker",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "QuestLogWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "QuestLogWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "QuestLogWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "QuestLogWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "QuestLogText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "QuestLogWindowHint",
+      "BaseType": "Controls/Label"
     }
   ]
 }
