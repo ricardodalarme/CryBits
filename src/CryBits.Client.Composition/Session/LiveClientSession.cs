@@ -502,9 +502,6 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
                 _localPlayer.ClassId = selected.ClassId;
             }
 
-            // The server keys a character's entity by its identity; commands need to know which one is ours.
-            _localPlayer.Key = new EntityKey(id);
-
             StartReceiveLoop();
             return ClientCommandResult.Ok();
         }
