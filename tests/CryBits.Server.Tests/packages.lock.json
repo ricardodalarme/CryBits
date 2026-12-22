@@ -347,8 +347,8 @@
       "crybits.networking": {
         "type": "Project",
         "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Protocol.Schema": "[1.0.0, )",
           "LiteNetLib": "[2.1.5, )"
         }
       },
@@ -361,9 +361,6 @@
           "Microsoft.EntityFrameworkCore.Sqlite": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
         }
-      },
-      "crybits.protocol.schema": {
-        "type": "Project"
       },
       "crybits.rendering": {
         "type": "Project",

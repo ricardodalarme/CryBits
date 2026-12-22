@@ -1,3 +1,4 @@
+using CryBits.Contracts.Commands;
 using System.Buffers;
 using System.Buffers.Binary;
 using CryBits.Core.Ids;
@@ -122,9 +123,9 @@ public sealed class EventFanOutTests
 
     /// <summary>A party or trade line reaches only the sender's echo until a real audience exists.</summary>
     [Theory]
-    [InlineData(WireChatChannel.Party)]
-    [InlineData(WireChatChannel.Trade)]
-    public async Task Addressed_party_and_trade_lines_reach_only_the_sender_echo(WireChatChannel channel)
+    [InlineData(ChatChannel.Party)]
+    [InlineData(ChatChannel.Trade)]
+    public async Task Addressed_party_and_trade_lines_reach_only_the_sender_echo(ChatChannel channel)
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()]);
 
@@ -175,7 +176,7 @@ public sealed class EventFanOutTests
         harness.Tick();
         Assert.Equal(2, harness.Host.ObserverCount);
 
-        QueueChat(harness, aliceSession, alice, "hello server", sequence: 1, channel: WireChatChannel.Global);
+        QueueChat(harness, aliceSession, alice, "hello server", sequence: 1, channel: ChatChannel.Global);
         TickResult result = harness.Tick();
 
         Assert.Equal(1, result.EventsConsumed);
@@ -454,7 +455,7 @@ public sealed class EventFanOutTests
         EntityHandle sender,
         string text,
         uint sequence,
-        WireChatChannel channel = WireChatChannel.Local)
+        ChatChannel channel = ChatChannel.Local)
     {
         WireEntityId alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
@@ -477,7 +478,7 @@ public sealed class EventFanOutTests
         WireEntityId alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
             MessageIds.Chat,
-            new Chat(alias.Value, sequence, WireChatChannel.Private, text, targetName),
+            new Chat(alias.Value, sequence, ChatChannel.Private, text, targetName),
             sequence);
 
         Assert.True(harness.QueueCommand(session, frame, sequence));

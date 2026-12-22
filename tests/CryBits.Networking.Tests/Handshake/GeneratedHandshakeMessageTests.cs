@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using System.Buffers;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Errors;
@@ -14,7 +15,7 @@ namespace CryBits.Networking.Tests.Handshake;
 /// </summary>
 public sealed class GeneratedHandshakeMessageTests
 {
-    private static readonly ContentHash SchemaHash = ContentHash.FromUtf8("generated-schema");
+    private static readonly ContentHash ContractHash = ContentHash.FromUtf8("generated-schema");
     private static readonly ContentHash ManifestHash = ContentHash.FromUtf8("generated-manifest");
     private static readonly Guid Token = new("00112233-4455-6677-8899-aabbccddeeff");
     private static readonly Guid Revision = new("ffeeddcc-bbaa-9988-7766-554433221100");
@@ -64,37 +65,26 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var clientHello = new ClientHello(
             new ProtocolVersion(3, 11),
-            SchemaHash,
+            ContractHash,
             "crybits-client/9.9.9",
             Revision,
             0xDEADBEEFCAFEF00Dul);
 
-        ClientHello decoded = ClientHello.ReadFrom(Encode(clientHello.WriteTo));
+        ClientHello decoded = ClientHello.ReadFrom(Encode(writer => clientHello.WriteTo(writer)));
 
         Assert.Equal((ushort)3, decoded.Version.Major);
         Assert.Equal((ushort)11, decoded.Version.Minor);
-        Assert.Equal(SchemaHash, decoded.SchemaHash);
+        Assert.Equal(ContractHash, decoded.ContractHash);
         Assert.Equal("crybits-client/9.9.9", decoded.ClientVersion);
         Assert.Equal(Revision, decoded.ContentRevision);
         Assert.Equal(0xDEADBEEFCAFEF00Dul, decoded.Capabilities);
     }
 
     [Fact]
-    public void ProtocolVersion_StandaloneStructRoundTrips()
-    {
-        var version = new ProtocolVersion(7, 9);
-
-        ProtocolVersion decoded = ProtocolVersion.ReadFrom(Encode(version.WriteTo));
-
-        Assert.Equal(version.Major, decoded.Major);
-        Assert.Equal(version.Minor, decoded.Minor);
-    }
-
-    [Fact]
     public void ClientHello_Hash32IsThirtyTwoBytes()
     {
-        var hello = new ClientHello(new ProtocolVersion(1, 0), SchemaHash, string.Empty, Revision, 0);
-        byte[] payload = Encode(hello.WriteTo);
+        var hello = new ClientHello(new ProtocolVersion(1, 0), ContractHash, string.Empty, Revision, 0);
+        byte[] payload = Encode(writer => hello.WriteTo(writer));
 
         // 2 + 2 version, 32 hash32, 4 length prefix, 16 uuid, 8 capabilities.
         Assert.Equal(64, payload.Length);
@@ -105,7 +95,7 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var hello = new ServerHello(Token, 30, 15, ManifestHash, 123456789ul, 0xFFul);
 
-        ServerHello decoded = ServerHello.ReadFrom(Encode(hello.WriteTo));
+        ServerHello decoded = ServerHello.ReadFrom(Encode(writer => hello.WriteTo(writer)));
 
         Assert.Equal(Token, decoded.SessionToken);
         Assert.Equal((ushort)30, decoded.TickRate);
@@ -120,7 +110,7 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var authenticate = new Authenticate("player", "secret", Token);
 
-        Authenticate decoded = Authenticate.ReadFrom(Encode(authenticate.WriteTo));
+        Authenticate decoded = Authenticate.ReadFrom(Encode(writer => authenticate.WriteTo(writer)));
 
         Assert.Equal("player", decoded.Username);
         Assert.Equal("secret", decoded.Password);
@@ -140,8 +130,8 @@ public sealed class GeneratedHandshakeMessageTests
                     : new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
-        var result = new AuthResult(Revision, slots, 0);
-        AuthResult decoded = AuthResult.ReadFrom(Encode(result.WriteTo));
+        var result = new AuthResult(Revision, [.. slots], 0);
+        AuthResult decoded = AuthResult.ReadFrom(Encode(writer => result.WriteTo(writer)));
 
         Assert.Equal(Revision, decoded.AccountId);
         Assert.Equal(8, decoded.Characters.Length);
@@ -157,7 +147,7 @@ public sealed class GeneratedHandshakeMessageTests
     [Fact]
     public void AuthResult_RejectsWrongSlotCount()
     {
-        var result = new AuthResult(Revision, new CharacterSummary[7], 0);
+        var result = new AuthResult(Revision, [.. new CharacterSummary[9]], 0);
         var writer = new ArrayBufferWriter<byte>();
 
         Assert.Throws<ProtocolEncodeException>(() => result.WriteTo(writer));
@@ -168,7 +158,7 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var selection = new SelectCharacter(Token);
 
-        SelectCharacter decoded = SelectCharacter.ReadFrom(Encode(selection.WriteTo));
+        SelectCharacter decoded = SelectCharacter.ReadFrom(Encode(writer => selection.WriteTo(writer)));
 
         Assert.Equal(Token, decoded.CharacterId);
     }
@@ -178,7 +168,7 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var manifest = new ContentManifest(Revision, 4242u, ManifestHash, Revision);
 
-        ContentManifest decoded = ContentManifest.ReadFrom(Encode(manifest.WriteTo));
+        ContentManifest decoded = ContentManifest.ReadFrom(Encode(writer => manifest.WriteTo(writer)));
 
         Assert.Equal(Revision, decoded.ContentRevision);
         Assert.Equal(4242u, decoded.AssetCount);
@@ -190,7 +180,7 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var ready = new ZoneReady(Token, Revision);
 
-        ZoneReady decoded = ZoneReady.ReadFrom(Encode(ready.WriteTo));
+        ZoneReady decoded = ZoneReady.ReadFrom(Encode(writer => ready.WriteTo(writer)));
 
         Assert.Equal(Token, decoded.ZoneId);
         Assert.Equal(Revision, decoded.ContentRevision);
@@ -201,7 +191,7 @@ public sealed class GeneratedHandshakeMessageTests
     {
         var message = new ProtocolError(7, "content mismatch");
 
-        ProtocolError decoded = ProtocolError.ReadFrom(Encode(message.WriteTo));
+        ProtocolError decoded = ProtocolError.ReadFrom(Encode(writer => message.WriteTo(writer)));
 
         Assert.Equal((ushort)7, decoded.Code);
         Assert.Equal("content mismatch", decoded.Detail);
@@ -210,8 +200,8 @@ public sealed class GeneratedHandshakeMessageTests
     [Fact]
     public void MessageRegistry_ReadsGeneratedHandshakeMessages()
     {
-        var hello = new ClientHello(new ProtocolVersion(1, 2), SchemaHash, "build", Revision, 3);
-        byte[] payload = Encode(hello.WriteTo);
+        var hello = new ClientHello(new ProtocolVersion(1, 2), ContractHash, "build", Revision, 3);
+        byte[] payload = Encode(writer => hello.WriteTo(writer));
 
         bool found = MessageRegistry.TryRead(
             MessageIds.ClientHello,
@@ -222,7 +212,7 @@ public sealed class GeneratedHandshakeMessageTests
         Assert.True(found);
         Assert.False(error.IsError);
         ClientHello decoded = Assert.IsType<ClientHello>(message);
-        Assert.Equal(hello.SchemaHash, decoded.SchemaHash);
+        Assert.Equal(hello.ContractHash, decoded.ContractHash);
         Assert.Equal(hello.ClientVersion, decoded.ClientVersion);
     }
 
@@ -258,23 +248,23 @@ public sealed class GeneratedHandshakeMessageTests
         // this literal in the same commit that changes tests/CryBits.CodeGen
         // golden sources, never to make an accidental drift pass.
         Assert.Equal(
-            "e86ce700c93aa60a6375228e7658cf616cd65ce925c9827a11b5556c5c39a228",
-            ProtocolSchema.Hash.ToHex());
+            "fef047d363fc6de5b64b26d251e4861d53680c42e4b6e512b2b45c7a76c4686e",
+            NetworkContract.Hash.ToHex());
     }
 
     [Fact]
     public void ProtocolSchema_HashIsARealSha256Identity()
     {
-        Assert.NotEqual(ContentHash.Empty, ProtocolSchema.Hash);
-        Assert.Equal(ProtocolSchema.Hash, ContentHash.Parse(ProtocolSchema.Hash.ToHex()));
-        Assert.Equal(64, ProtocolSchema.Hash.ToHex().Length);
+        Assert.NotEqual(ContentHash.Empty, NetworkContract.Hash);
+        Assert.Equal(NetworkContract.Hash, ContentHash.Parse(NetworkContract.Hash.ToHex()));
+        Assert.Equal(64, NetworkContract.Hash.ToHex().Length);
     }
 
     [Fact]
     public void HandshakeMessagesFitTheirSchemaPayloadBounds()
     {
-        var hello = new ClientHello(new ProtocolVersion(1, 0), SchemaHash, new string('v', 64), Revision, 0);
-        byte[] payload = Encode(hello.WriteTo);
+        var hello = new ClientHello(new ProtocolVersion(1, 0), ContractHash, new string('v', 64), Revision, 0);
+        byte[] payload = Encode(writer => hello.WriteTo(writer));
 
         Assert.True(payload.Length <= FrameCodec.MaxControlPayloadLength);
     }

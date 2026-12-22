@@ -9,7 +9,7 @@ namespace CryBits.Networking.Tests.Framing;
 /// <summary>Builders and raw encoders shared by the framing tests.</summary>
 internal static class FrameTestData
 {
-    internal static readonly ContentHash SchemaHash = ContentHash.FromUtf8("w5-c framing test schema");
+    internal static readonly ContentHash ContractHash = ContentHash.FromUtf8("w5-c framing test schema");
 
     internal static ReadOnlySequence<byte> Sequence(byte[] bytes)
     {

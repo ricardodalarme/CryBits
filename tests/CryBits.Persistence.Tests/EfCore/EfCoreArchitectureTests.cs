@@ -82,7 +82,7 @@ public sealed class EfCoreArchitectureTests
         Assert.Contains("CryBits.Content", referenced);
         Assert.DoesNotContain("CryBits.Simulation", referenced);
         Assert.DoesNotContain("CryBits.Networking", referenced);
-        Assert.DoesNotContain("CryBits.Net", referenced);
+        Assert.DoesNotContain("CryBits.Networking", referenced);
     }
 
     private static IEnumerable<string> MemberProviderTypes(Type declaringType, MemberInfo member)

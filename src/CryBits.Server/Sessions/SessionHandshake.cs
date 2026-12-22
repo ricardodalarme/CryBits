@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Globalization;
 using CryBits.Content.Catalogs;
@@ -398,7 +399,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         var summaries = BuildCharacterSummaries(listed.Value);
-        var result = new WireAuthResult(account.Id, summaries, 0);
+        var result = new WireAuthResult(account.Id, [.. summaries], 0);
         long submitNow = _clock.NowMilliseconds;
         HandshakeStep submitted = _handshake.SubmitAuthResult(
             in result,
@@ -565,7 +566,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
         return new SessionHandshakeOutcome.Send(
             MessageIds.CharacterList,
-            new CharacterList((ushort)error, summaries),
+            new CharacterList((ushort)error, [.. summaries]),
             CloseAfterSend: false,
             SessionCloseReason.None);
     }
@@ -650,7 +651,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             empty[slot] = new WireCharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
-        var refused = new WireAuthResult(Guid.Empty, empty, errorCode);
+        var refused = new WireAuthResult(Guid.Empty, [.. empty], errorCode);
         long now = _clock.NowMilliseconds;
         HandshakeStep step = _handshake.SubmitAuthResult(
             in refused,
@@ -742,7 +743,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
         return new ServerHandshake(new ServerHandshakeOptions(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             _sessionId.Value,
             (ushort)_options.TickRate,
             (ushort)_options.SnapshotRate,

@@ -55,7 +55,7 @@ public sealed class ClientHandshake
             throw new ArgumentException("A client build string is required.", nameof(options));
         }
 
-        if (options.SchemaHash == ContentHash.Empty)
+        if (options.ContractHash == ContentHash.Empty)
         {
             throw new ArgumentException("A non-empty schema hash is required.", nameof(options));
         }
@@ -122,10 +122,11 @@ public sealed class ClientHandshake
     {
         return new ClientHello(
             _options.Version,
-            _options.SchemaHash,
+            _options.ContractHash,
             _options.ClientVersion,
             _options.ContentRevision,
-            _options.Capabilities);
+            _options.Capabilities,
+            _options.Contract);
     }
 
     /// <summary>Moves the machine from connecting to awaiting the server hello.</summary>
@@ -257,7 +258,7 @@ public sealed class ClientHandshake
                     + result.ErrorCode.ToString(CultureInfo.InvariantCulture) + ".");
         }
 
-        if (result.Characters is null || result.Characters.Length != 8)
+        if (result.Characters.IsDefault || result.Characters.Length != 8)
         {
             return Fail(ProtocolErrorCode.Internal, "AuthResult did not carry the eight character slots the schema declares.");
         }

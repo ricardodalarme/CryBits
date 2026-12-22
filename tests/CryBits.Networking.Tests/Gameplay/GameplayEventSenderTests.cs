@@ -1,3 +1,4 @@
+using CryBits.Contracts.Commands;
 using System.Buffers;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Framing;
@@ -17,7 +18,7 @@ public sealed class GameplayEventSenderTests
     [Fact]
     public void ChatEvent_EncodesAndFramesOnControl()
     {
-        var message = new ChatMessage(GameplayTestData.Actor, WireChatChannel.Party, "ready", 250);
+        var message = new ChatMessage(GameplayTestData.Actor, ChatChannel.Party, "ready", 250);
         Assert.True(Sender.TryEncode(GameplayEventKind.ChatMessage, message, out var payload, out var error));
         Assert.False(error.IsError);
 

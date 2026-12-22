@@ -1,3 +1,5 @@
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Commands;
 using System.Buffers;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;
@@ -44,20 +46,20 @@ public sealed class GeneratedGameplayMessageTests
     [Fact]
     public void Move_HasFrozenGoldenBytes()
     {
-        var move = new Move(GameplayTestData.Actor, 3, (byte)1, WireMovementMode.Run);
+        var move = new Move(GameplayTestData.Actor, 3, (byte)1, MovementMode.Run);
 
         Assert.Equal(
-            "07000000030000000101",
+            "07000000030000000101000000",
             Convert.ToHexString(GameplayTestData.Encode(MessageIds.Move, move)).ToLowerInvariant());
     }
 
     [Fact]
     public void ChatMessageEvent_HasFrozenGoldenBytes()
     {
-        var message = new ChatMessage(GameplayTestData.Actor, WireChatChannel.Global, "hi", 100);
+        var message = new ChatMessage(GameplayTestData.Actor, ChatChannel.Global, "hi", 100);
 
         Assert.Equal(
-            "0700000001020068696400000000000000",
+            "0700000001000000020068696400000000000000",
             Convert.ToHexString(GameplayTestData.Encode(MessageIds.ChatMessage, message)).ToLowerInvariant());
     }
 
@@ -132,7 +134,7 @@ public sealed class GeneratedGameplayMessageTests
     [Fact]
     public void FixedStrings_AcceptExactly256Bytes()
     {
-        var chat = new Chat(GameplayTestData.Actor, 1, WireChatChannel.Local, new string('x', 256), new string('y', 64));
+        var chat = new Chat(GameplayTestData.Actor, 1, ChatChannel.Local, new string('x', 256), new string('y', 64));
         byte[] payload = GameplayTestData.Encode(MessageIds.Chat, chat);
 
         Assert.True(MessageRegistry.TryRead(MessageIds.Chat, payload, out object? decoded, out _));
@@ -145,14 +147,14 @@ public sealed class GeneratedGameplayMessageTests
     public void FixedStrings_AcceptTheLastWholeMultiByteCharacter()
     {
         // 128 two-byte characters are exactly 256 UTF-8 bytes; 129 would need 258.
-        var accepted = new Chat(GameplayTestData.Actor, 1, WireChatChannel.Local, new string('é', 128), string.Empty);
+        var accepted = new Chat(GameplayTestData.Actor, 1, ChatChannel.Local, new string('é', 128), string.Empty);
         Assert.Equal(256, System.Text.Encoding.UTF8.GetByteCount(accepted.Message));
 
         byte[] payload = GameplayTestData.Encode(MessageIds.Chat, accepted);
         Assert.True(MessageRegistry.TryRead(MessageIds.Chat, payload, out object? decoded, out _));
         Assert.Equal(accepted.Message, Assert.IsType<Chat>(decoded).Message);
 
-        var oversized = new Chat(GameplayTestData.Actor, 1, WireChatChannel.Local, new string('é', 129), string.Empty);
+        var oversized = new Chat(GameplayTestData.Actor, 1, ChatChannel.Local, new string('é', 129), string.Empty);
         Assert.Throws<CryBits.Networking.Errors.ProtocolEncodeException>(
             () => GameplayTestData.Encode(MessageIds.Chat, oversized));
     }
@@ -160,10 +162,10 @@ public sealed class GeneratedGameplayMessageTests
     [Fact]
     public void FixedStrings_RejectOversizedTargetName()
     {
-        var accepted = new Chat(GameplayTestData.Actor, 1, WireChatChannel.Private, "hi", new string('n', 64));
+        var accepted = new Chat(GameplayTestData.Actor, 1, ChatChannel.Private, "hi", new string('n', 64));
         Assert.NotEmpty(GameplayTestData.Encode(MessageIds.Chat, accepted));
 
-        var oversized = new Chat(GameplayTestData.Actor, 1, WireChatChannel.Private, "hi", new string('n', 65));
+        var oversized = new Chat(GameplayTestData.Actor, 1, ChatChannel.Private, "hi", new string('n', 65));
         Assert.Throws<CryBits.Networking.Errors.ProtocolEncodeException>(
             () => GameplayTestData.Encode(MessageIds.Chat, oversized));
     }
@@ -171,7 +173,7 @@ public sealed class GeneratedGameplayMessageTests
     [Fact]
     public void FixedStrings_RejectOversizedValuesOnWrite()
     {
-        var chat = new Chat(GameplayTestData.Actor, 1, WireChatChannel.Global, new string('x', 257), string.Empty);
+        var chat = new Chat(GameplayTestData.Actor, 1, ChatChannel.Global, new string('x', 257), string.Empty);
         var writer = new ArrayBufferWriter<byte>();
 
         Assert.Throws<CryBits.Networking.Errors.ProtocolEncodeException>(

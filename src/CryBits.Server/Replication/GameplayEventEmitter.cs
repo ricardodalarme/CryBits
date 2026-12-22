@@ -1,3 +1,5 @@
+using CryBits.Contracts.Commands;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;
@@ -6,10 +8,6 @@ using CryBits.Server.Sessions;
 using CryBits.Contracts.Events;
 using ChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
-using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
-using WireCommandRejectionReason = CryBits.Networking.Messages.WireCommandRejectionReason;
-using WireEquipmentSlot = CryBits.Networking.Messages.WireEquipmentSlot;
-using WirePartyChangeKind = CryBits.Networking.Messages.WirePartyChangeKind;
 
 namespace CryBits.Server.Replication;
 
@@ -141,7 +139,7 @@ public sealed class GameplayEventEmitter
 
         var payload = new ChatMessage(
             sender.Value,
-            (WireChatChannel)(int)fact.Channel,
+            (ChatChannel)(int)fact.Channel,
             fact.Message.ToString(),
             (ulong)fact.Tick.Value);
 
@@ -255,7 +253,7 @@ public sealed class GameplayEventEmitter
         var payload = new CommandRejected(
             actor.Value,
             fact.Sequence,
-            (WireCommandRejectionReason)(int)fact.Reason,
+            (CommandRejectionReason)(int)fact.Reason,
             (ulong)fact.Tick.Value);
 
         return EmitAsync(GameplayEventKind.CommandRejected, payload, cancellationToken);
@@ -289,7 +287,7 @@ public sealed class GameplayEventEmitter
 
         var payload = new ItemEquipped(
             entity.Value,
-            (WireEquipmentSlot)(int)fact.Slot,
+            (EquipmentSlot)(int)fact.Slot,
             (ulong)fact.Tick.Value);
 
         return EmitAsync(GameplayEventKind.ItemEquipped, payload, cancellationToken);
@@ -308,7 +306,7 @@ public sealed class GameplayEventEmitter
 
         var payload = new ItemUnequipped(
             entity.Value,
-            (WireEquipmentSlot)(int)fact.Slot,
+            (EquipmentSlot)(int)fact.Slot,
             (ulong)fact.Tick.Value);
 
         return EmitAsync(GameplayEventKind.ItemUnequipped, payload, cancellationToken);
@@ -431,7 +429,7 @@ public sealed class GameplayEventEmitter
 
         var payload = new PartyChanged(
             entity.Value,
-            (WirePartyChangeKind)(int)fact.Kind,
+            (PartyChangeKind)(int)fact.Kind,
             (ulong)fact.Tick.Value);
 
         return EmitAsync(GameplayEventKind.PartyChanged, payload, cancellationToken);

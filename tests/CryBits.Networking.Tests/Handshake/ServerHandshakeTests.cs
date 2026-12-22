@@ -68,7 +68,7 @@ public sealed class ServerHandshakeTests
 
         Assert.True(step.IsRejected);
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, step.Error!.Value.Code);
-        Assert.Contains("build mismatch", step.Error!.Value.Detail, StringComparison.Ordinal);
+        Assert.Contains("Update required", step.Error!.Value.Detail, StringComparison.Ordinal);
         Assert.Equal(ServerHandshakeState.Closed, server.State);
     }
 
@@ -340,7 +340,7 @@ public sealed class ServerHandshakeTests
     {
         Assert.Throws<ArgumentException>(() => new ServerHandshake(new ServerHandshakeOptions(
             HandshakeTestData.Version,
-            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ContractHash,
             Guid.Empty,
             30,
             10,
@@ -356,7 +356,7 @@ public sealed class ServerHandshakeTests
     {
         Assert.Throws<ArgumentException>(() => new ServerHandshake(new ServerHandshakeOptions(
             HandshakeTestData.Version,
-            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ContractHash,
             HandshakeTestData.SessionToken,
             0,
             10,
@@ -388,7 +388,7 @@ public sealed class ServerHandshakeTests
     {
         Assert.Throws<ArgumentException>(() => new ServerHandshake(new ServerHandshakeOptions(
             new ProtocolVersion(0, 1),
-            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ContractHash,
             HandshakeTestData.SessionToken,
             30,
             10,
@@ -404,7 +404,7 @@ public sealed class ServerHandshakeTests
     {
         Assert.Throws<ArgumentException>(() => new ServerHandshake(new ServerHandshakeOptions(
             HandshakeTestData.Version,
-            HandshakeTestData.SchemaHash,
+            HandshakeTestData.ContractHash,
             HandshakeTestData.SessionToken,
             30,
             0,

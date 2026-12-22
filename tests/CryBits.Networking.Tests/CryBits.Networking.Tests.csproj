@@ -14,6 +14,5 @@
   <ItemGroup>
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" />
-    <ProjectReference Include="../../src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
   </ItemGroup>
 </Project>

@@ -311,7 +311,7 @@ public sealed class SessionActorTests
         Assert.Equal(0u, decoded.Header.Sequence);
 
         var payload = decoded.Payload.ToArray();
-        var error = WireProtocolError.ReadFrom(payload);
+        var error = (WireProtocolError)Read(MessageIds.ProtocolError, payload);
         Assert.Equal((ushort)8, error.Code);
         Assert.Equal(ChannelKind.Control, frame.Channel);
         Assert.Equal(DeliveryMode.ReliableOrdered, frame.Delivery);
@@ -334,7 +334,7 @@ public sealed class SessionActorTests
         Assert.Equal(MessageIds.AuthResult, decoded.Header.MessageId);
         Assert.Equal(MessageChannel.Control, decoded.Header.Channel);
 
-        var refusal = AuthResult.ReadFrom(decoded.Payload.ToArray());
+        var refusal = (AuthResult)Read(MessageIds.AuthResult, decoded.Payload.ToArray());
         Assert.Equal((ushort)5, refusal.ErrorCode);
         Assert.Equal(SessionState.Closed, actor.State);
         Assert.Single(transport.Closes);
@@ -587,5 +587,11 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
         actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(TestActorFactory.ZoneA, Guid.CreateVersion7())));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static object Read(ushort messageId, ReadOnlySpan<byte> payload)
+    {
+        Assert.True(MessageRegistry.TryRead(messageId, payload, out object? message));
+        return message!;
     }
 }

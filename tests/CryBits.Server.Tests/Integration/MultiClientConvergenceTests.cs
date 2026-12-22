@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using System.Buffers;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
@@ -194,7 +195,7 @@ public sealed class MultiClientConvergenceTests
                 asker,
                 RuntimeHarness.FrameCommand(
                     MessageIds.AllocateStat,
-                    new AllocateStat(OwnAlias(harness, asker, first).Value, 1, WireAttribute.Strength),
+                    new AllocateStat(OwnAlias(harness, asker, first).Value, 1, AttributeKind.Strength),
                     1),
                 1));
         harness.Tick();

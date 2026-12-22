@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Contracts.Modules.Wire;
 
@@ -86,6 +87,26 @@ public ref struct WireReader(ReadOnlySpan<byte> input)
     {
         var bytes = Take(16);
         return bytes.IsEmpty ? default : new Guid(bytes);
+    }
+
+    /// <summary>Reads a content hash.</summary>
+    public ContentHash Hash()
+    {
+        var bytes = Take(ContentHash.Size);
+        return bytes.IsEmpty ? default : ContentHash.FromBytes(bytes);
+    }
+
+    /// <summary>Reads a block of bytes; a length the input cannot back fails before anything is allocated.</summary>
+    public ReadOnlyMemory<byte> Bytes()
+    {
+        var length = UInt32();
+        if (length > WireWriter.MaxBlockBytes || length > Remaining)
+        {
+            Fail();
+            return default;
+        }
+
+        return Take((int)length).ToArray();
     }
 
     /// <summary>Reads a string; too long or not UTF-8 fails.</summary>

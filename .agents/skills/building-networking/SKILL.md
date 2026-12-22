@@ -1,6 +1,6 @@
 ---
 name: building-networking
-description: Builds CryBits client-server communication, covering message contracts, LiteNetLib over UDP, encryption, connect tokens, snapshots, interest, prediction traffic and hostile input. Use when changing src/CryBits.Net, src/CryBits.Protocol*, contract generation, snapshots or packet handling.
+description: Builds CryBits client-server communication, covering message contracts, LiteNetLib over UDP, encryption, connect tokens, snapshots, interest, prediction traffic and hostile input. Use when changing src/CryBits.Networking, contract generation, snapshots or packet handling.
 ---
 
 # Building networking
@@ -19,7 +19,8 @@ snapshots.
 5. Choose the channel by what loss means: commands reliable, movement and snapshots
    unreliable, content throttled.
 6. A snapshot differs from what the client confirmed. Private data goes only to its owner.
-7. Do not extend QUIC or the `.cbs` schema language. Remove them only in E05-06 and E06-05.
+7. A message is a `[Message]` record struct in `Messages/`, with a number in `MessageIds` and a
+   line in `MessageRegistry`. Never reuse a number.
 
 ## Security
 

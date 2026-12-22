@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using CryBits.Client.Tests;
 using System.Buffers;
 using System.Collections.Immutable;
@@ -21,7 +22,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Contracts.Components;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using ProtocolEntityKind = CryBits.Networking.Snapshots.EntityKind;
+using ProtocolEntityKind = CryBits.Contracts.Events.EntityKind;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -240,7 +241,7 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(
             MessageRegistry.TryWrite(
                 MessageIds.Move,
-                new Move(alias, sequence, CryBits.Contracts.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, WireMovementMode.Walk),
+                new Move(alias, sequence, CryBits.Contracts.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, MovementMode.Walk),
                 payload));
         return Frame(MessageIds.Move, sequence, payload.WrittenMemory);
     }
@@ -374,7 +375,7 @@ public sealed class EndToEndSessionFlowTests
                 0);
         }
 
-        return new AuthResult(AccountId, characters, 0);
+        return new AuthResult(AccountId, [.. characters], 0);
     }
 
     private static async Task WaitUntilAsync(

@@ -94,7 +94,7 @@ public sealed class SessionFrames : ISessionFrames
         return SendPayloadAsync(
             CryBits.Networking.Messages.MessageIds.ProtocolError,
             MessageChannel.Control,
-            message.WriteTo,
+            writer => MessageRegistry.TryWrite(MessageIds.ProtocolError, message, writer),
             cancellationToken);
     }
 
@@ -110,11 +110,11 @@ public sealed class SessionFrames : ISessionFrames
             characters[slot] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
-        var message = new WireAuthResult(Guid.Empty, characters, errorCode);
+        var message = new WireAuthResult(Guid.Empty, [.. characters], errorCode);
         return SendPayloadAsync(
             CryBits.Networking.Messages.MessageIds.AuthResult,
             MessageChannel.Control,
-            message.WriteTo,
+            writer => MessageRegistry.TryWrite(MessageIds.AuthResult, message, writer),
             cancellationToken);
     }
 

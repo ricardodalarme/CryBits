@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Collections.Immutable;
 using CryBits.Core.Ids;
@@ -117,7 +118,7 @@ public sealed class HandshakeCompositionTests
                 MessageIds.ClientHello,
                 new ClientHello(
                     new ProtocolVersion(1, 0),
-                    ProtocolSchema.Hash,
+                    NetworkContract.Hash,
                     "crybits-test-client",
                     content.Revision.Value,
                     (ulong)ProtocolCapabilities.Snapshots));

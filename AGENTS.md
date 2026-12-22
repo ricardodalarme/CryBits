@@ -55,11 +55,9 @@ cat "$work/README.md"
 
 ### The code is behind the documents
 
-`docs/architecture` describes the target. The project layout is in place except
-networking: until the messages leave `.cbs` schemas, `CryBits.Net`, `CryBits.Protocol`,
-`CryBits.Protocol.Schema` and `protocol/` stay where one `CryBits.Networking` project will
-be. Do not extend the schemas, and do not remove them outside their ticket. The old engine
-is deleted; the `legacy-final` tag is only history, not something to copy from.
+`docs/architecture` describes the target. The project layout is in place. Messages are C#
+types in `CryBits.Networking/Messages`; there is no schema language. The old engine is
+deleted; the `legacy-final` tag is only history, not something to copy from.
 
 An ADR marked **proposed** is not permission to build it.
 

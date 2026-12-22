@@ -56,6 +56,11 @@ public readonly struct ContentHash : IEquatable<ContentHash>
         return FromDigest(digest);
     }
 
+    /// <summary>Rebuilds a hash from the <see cref="Size"/> bytes <see cref="WriteTo"/> wrote.</summary>
+    public static ContentHash FromBytes(ReadOnlySpan<byte> digest) => digest.Length == Size
+        ? FromDigest(digest)
+        : throw new ArgumentException($"A content hash is {Size} bytes long.", nameof(digest));
+
     /// <summary>Computes the SHA-256 identity of the UTF-8 encoding of a string.</summary>
     /// <param name="value">The text to hash. Must not be <see langword="null"/>.</param>
     /// <returns>The digest of the UTF-8 bytes of <paramref name="value"/>.</returns>

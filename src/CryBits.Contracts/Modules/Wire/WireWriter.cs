@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using CryBits.Core.Hashing;
 
 namespace CryBits.Contracts.Modules.Wire;
 
@@ -9,6 +10,9 @@ public readonly ref struct WireWriter(IBufferWriter<byte> output)
 {
     /// <summary>The most bytes one string may take.</summary>
     public const int MaxStringBytes = 4096;
+
+    /// <summary>The most bytes one block of bytes may take.</summary>
+    public const int MaxBlockBytes = 1024 * 1024;
 
     /// <summary>The most entries one list may hold.</summary>
     public const int MaxEntries = 1024;
@@ -66,6 +70,26 @@ public readonly ref struct WireWriter(IBufferWriter<byte> output)
     {
         _ = value.TryWriteBytes(_output.GetSpan(16));
         _output.Advance(16);
+    }
+
+    /// <summary>Writes the 32 bytes of a content hash.</summary>
+    public void Hash(ContentHash value)
+    {
+        value.WriteTo(_output.GetSpan(ContentHash.Size));
+        _output.Advance(ContentHash.Size);
+    }
+
+    /// <summary>Writes a block of bytes behind its length.</summary>
+    /// <exception cref="InvalidOperationException">The block is longer than <see cref="MaxBlockBytes"/>.</exception>
+    public void Bytes(ReadOnlyMemory<byte> value)
+    {
+        if (value.Length > MaxBlockBytes)
+        {
+            throw new InvalidOperationException($"A block of {value.Length} bytes is over the limit of {MaxBlockBytes}.");
+        }
+
+        Int32(value.Length);
+        _output.Write(value.Span);
     }
 
     /// <summary>Writes UTF-8 behind its length. A null string is written as an empty one.</summary>

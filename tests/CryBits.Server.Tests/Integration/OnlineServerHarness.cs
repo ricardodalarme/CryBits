@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -535,7 +536,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             MessageIds.ClientHello,
             new ClientHello(
                 version ?? new ProtocolVersion(1, 0),
-                schemaHash ?? ProtocolSchema.Hash,
+                schemaHash ?? NetworkContract.Hash,
                 "crybits-test-client",
                 revision,
                 (ulong)ProtocolCapabilities.Snapshots),

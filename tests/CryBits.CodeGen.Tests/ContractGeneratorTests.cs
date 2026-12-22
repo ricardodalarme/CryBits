@@ -1,5 +1,4 @@
 using System.Linq;
-using CryBits.CodeGen.Tests.Harness;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;

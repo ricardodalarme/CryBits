@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using CryBits.Contracts.Components;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

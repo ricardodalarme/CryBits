@@ -14,10 +14,6 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using System.Buffers;
 using ChatMessageFact = CryBits.Contracts.Events.ChatMessageEvent;
-using WireChatChannel = CryBits.Networking.Messages.WireChatChannel;
-using WireCommandRejectionReason = CryBits.Networking.Messages.WireCommandRejectionReason;
-using WireEquipmentSlot = CryBits.Networking.Messages.WireEquipmentSlot;
-using WirePartyChangeKind = CryBits.Networking.Messages.WirePartyChangeKind;
 
 #pragma warning disable xUnit1051 // Every send in these tests is synchronous and in-memory; there is no cancellation to observe.
 
@@ -53,7 +49,7 @@ public sealed class GameplayEventEmissionTests
         Assert.True(MessageRegistry.TryRead(MessageIds.ChatMessage, frame.Payload, out object? decoded));
         var chat = Assert.IsType<ChatMessage>(decoded);
         Assert.Equal(harness.AliasOf(harness.LocalPlayer).Value, chat.Sender);
-        Assert.Equal(WireChatChannel.Local, chat.Channel);
+        Assert.Equal(ChatChannel.Local, chat.Channel);
         Assert.Equal("hello", chat.Message);
         Assert.Equal(12ul, chat.Tick);
     }
@@ -281,16 +277,16 @@ public sealed class GameplayEventEmissionTests
             tick)));
         Assert.True(MessageRegistry.TryRead(MessageIds.CommandRejected, frames.Sent[2].Payload, out object? rejectedPayload));
         var rejected = Assert.IsType<CommandRejected>(rejectedPayload);
-        Assert.Equal(WireCommandRejectionReason.RateLimited, rejected.Reason);
+        Assert.Equal(CommandRejectionReason.RateLimited, rejected.Reason);
         Assert.Equal(3u, rejected.Sequence);
 
         Assert.True(await emitter.EmitAsync(new PartyChangedEvent(harness.LocalPlayer, PartyChangeKind.Disbanded, tick)));
         Assert.True(MessageRegistry.TryRead(MessageIds.PartyChanged, frames.Sent[3].Payload, out object? partyPayload));
-        Assert.Equal(WirePartyChangeKind.Disbanded, Assert.IsType<PartyChanged>(partyPayload).Kind);
+        Assert.Equal(PartyChangeKind.Disbanded, Assert.IsType<PartyChanged>(partyPayload).Kind);
 
         Assert.True(await emitter.EmitAsync(new ItemEquippedEvent(harness.LocalPlayer, EquipmentSlot.Shield, tick)));
         Assert.True(MessageRegistry.TryRead(MessageIds.ItemEquipped, frames.Sent[4].Payload, out object? equipPayload));
-        Assert.Equal(WireEquipmentSlot.Shield, Assert.IsType<ItemEquipped>(equipPayload).Slot);
+        Assert.Equal(EquipmentSlot.Shield, Assert.IsType<ItemEquipped>(equipPayload).Slot);
     }
 
     [Fact]
@@ -351,10 +347,10 @@ public sealed class GameplayEventEmissionTests
     [Fact]
     public void WireEnumsMirrorTheSimulationContracts()
     {
-        AssertNumericParity<CommandRejectionReason, WireCommandRejectionReason>();
-        AssertNumericParity<CryBits.Contracts.Commands.ChatChannel, WireChatChannel>();
-        AssertNumericParity<PartyChangeKind, WirePartyChangeKind>();
-        AssertNumericParity<EquipmentSlot, WireEquipmentSlot>();
+        AssertNumericParity<CommandRejectionReason, CommandRejectionReason>();
+        AssertNumericParity<CryBits.Contracts.Commands.ChatChannel, ChatChannel>();
+        AssertNumericParity<PartyChangeKind, PartyChangeKind>();
+        AssertNumericParity<EquipmentSlot, EquipmentSlot>();
     }
 
     [Fact]

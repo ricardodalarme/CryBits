@@ -1,3 +1,4 @@
+using CryBits.Networking.Versioning;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -82,7 +83,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -122,7 +123,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 versionMismatch ? new ProtocolVersion(2, 0) : new ProtocolVersion(1, 0),
-                versionMismatch ? ProtocolSchema.Hash : ContentHash.FromUtf8("different-schema"),
+                versionMismatch ? NetworkContract.Hash : ContentHash.FromUtf8("different-schema"),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -149,7 +150,7 @@ public sealed class OnlineHandshakeTests
         SessionActor actor = await harness.ConnectAsync(TestContext.Current.CancellationToken);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
@@ -192,7 +193,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -225,7 +226,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -265,7 +266,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 "crybits-test-client",
                 Guid.Empty,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -350,7 +351,7 @@ public sealed class OnlineHandshakeTests
 
         await harness.SendCommandAsync(
             MessageIds.Move,
-            new Move(alias.Value, 1, (byte)1, WireMovementMode.Walk),
+            new Move(alias.Value, 1, (byte)1, MovementMode.Walk),
             sequence: 1,
             TestContext.Current.CancellationToken);
         await Wait.UntilAsync(() => harness.Queue.Count > 0, "the move command to be queued by the actor");
@@ -399,7 +400,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -422,7 +423,7 @@ public sealed class OnlineHandshakeTests
 
         byte[] command = harness.Frame(
             MessageIds.Move,
-            new Move(0, 1, (byte)1, WireMovementMode.Walk),
+            new Move(0, 1, (byte)1, MovementMode.Walk),
             MessageChannel.Commands,
             sequence: 1);
         router.OnReceived(actor, TransportReceiveResult.Ok(ChannelKind.Commands, command));
@@ -456,7 +457,7 @@ public sealed class OnlineHandshakeTests
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
@@ -604,7 +605,7 @@ public sealed class OnlineHandshakeTests
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
@@ -675,7 +676,7 @@ public sealed class OnlineHandshakeTests
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
@@ -733,7 +734,7 @@ public sealed class OnlineHandshakeTests
                     MessageIds.ClientHello,
                     new ClientHello(
                         new ProtocolVersion(1, 0),
-                        ProtocolSchema.Hash,
+                        NetworkContract.Hash,
                         "crybits-test-client",
                         harness.Content.Revision.Value,
                         (ulong)ProtocolCapabilities.Snapshots),
@@ -768,7 +769,7 @@ public sealed class OnlineHandshakeTests
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
@@ -830,7 +831,7 @@ public sealed class OnlineHandshakeTests
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             Guid.Empty,
             (ulong)ProtocolCapabilities.Snapshots);
@@ -910,7 +911,7 @@ public sealed class OnlineHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                ProtocolSchema.Hash,
+                NetworkContract.Hash,
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),
@@ -1092,7 +1093,7 @@ public sealed class OnlineHandshakeTests
     {
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            ProtocolSchema.Hash,
+            NetworkContract.Hash,
             "crybits-test-client",
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
