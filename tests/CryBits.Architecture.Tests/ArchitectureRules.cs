@@ -2,7 +2,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Xml.Linq;
 
-namespace CryBits.Tests.Architecture;
+namespace CryBits.Architecture.Tests;
 
 /// <summary>
 /// Enforces the layer boundaries. The rules are intentionally explicit: a new project has to be registered
