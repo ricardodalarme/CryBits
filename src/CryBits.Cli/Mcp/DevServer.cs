@@ -39,7 +39,7 @@ public sealed class DevServer : IDisposable
     {
         string folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
         BuildGame(repository, folder);
-        string program = await repository.BuildAsync("CryBits.Server.Host", cancellationToken).ConfigureAwait(false);
+        string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
         int port = FreeUdpPort();
 
         var start = new ProcessStartInfo("dotnet")
@@ -102,7 +102,7 @@ public sealed class DevServer : IDisposable
         string open,
         CancellationToken cancellationToken)
     {
-        string program = await repository.BuildAsync("CryBits.Client.Host", cancellationToken).ConfigureAwait(false);
+        string program = await repository.BuildAsync("CryBits.Client.App", cancellationToken).ConfigureAwait(false);
         string picture = Path.Combine(Folder, "picture.png");
         File.Delete(picture);
 

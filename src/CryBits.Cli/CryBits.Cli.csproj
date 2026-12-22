@@ -1,21 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>CryBits.Mcp</RootNamespace>
-    <AssemblyName>CryBits.Mcp</AssemblyName>
+    <RootNamespace>CryBits.Cli</RootNamespace>
+    <AssemblyName>crybits</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="Spectre.Console.Cli" />
     <PackageReference Include="ModelContextProtocol" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
-    <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
-    <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
     <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
   </ItemGroup>
+
 </Project>

@@ -16,13 +16,15 @@ registrar.RegisterInstance(typeof(BuildCommand), new BuildCommand(builds, consol
 var app = new CommandApp(registrar);
 app.Configure(config =>
 {
-    config.SetApplicationName("content");
+    config.SetApplicationName("crybits");
     config.UseStrictParsing();
 
     config.AddCommand<ValidateCommand>("validate")
         .WithDescription("Validate an authoring workspace ");
     config.AddCommand<BuildCommand>("build")
         .WithDescription("Compile a deterministic content bundle ");
+    config.AddCommand<CryBits.Mcp.McpCommand>("mcp")
+        .WithDescription("Serve the play tools to an AI agent over stdio ");
 });
 
 return await app.RunAsync(args);

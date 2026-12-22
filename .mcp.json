@@ -3,7 +3,7 @@
     "crybits": {
       "type": "stdio",
       "command": "dotnet",
-      "args": ["run", "--project", "src/CryBits.Mcp", "-v", "q"]
+      "args": ["run", "--project", "src/CryBits.Cli", "-v", "q", "--", "mcp"]
     }
   }
 }
