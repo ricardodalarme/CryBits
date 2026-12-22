@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:maps="using:CryBits.Editor.Panels.Maps"
     xmlns:rendering="using:CryBits.Editor.Rendering"
+    xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
     x:DataType="maps:MapEditorViewModel">
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
         <StackPanel Spacing="6">
@@ -91,7 +92,7 @@
             </StackPanel>
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="274,*,250" ColumnSpacing="10">
+        <Grid Grid.Row="1" ColumnDefinitions="274,*,320" ColumnSpacing="10">
             <Border BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground1}" Padding="6">
                 <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6">
                     <TextBlock Text="Tilesets" FontWeight="SemiBold" />
@@ -137,28 +138,18 @@
                 Background="{DynamicResource PanelBackground1}"
                 Padding="8">
                 <TabControl x:Name="SidePanel">
-                    <TabItem Header="Map" FontSize="14">
-                        <ScrollViewer>
-                            <StackPanel Spacing="4" Margin="0,0,8,0">
-                                <TextBlock Text="Name" FontSize="11" />
-                                <TextBox AutomationProperties.Name="Map name" Text="{Binding MapName, Mode=TwoWay}" />
-                                <TextBlock Text="Width and height (tiles)" FontSize="11" />
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                                    <TextBox AutomationProperties.Name="Map width" Text="{Binding MapWidth, Mode=TwoWay}" />
-                                    <TextBox Grid.Column="1" AutomationProperties.Name="Map height" Text="{Binding MapHeight, Mode=TwoWay}" />
-                                </Grid>
-                                <TextBlock Text="Music" FontSize="11" />
-                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Music" ItemsSource="{Binding MusicChoices}" SelectedItem="{Binding Music, Mode=TwoWay}" />
-                                <TextBlock Text="Weather" FontSize="11" />
-                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Weather" ItemsSource="{Binding Weathers}" SelectedItem="{Binding Weather, Mode=TwoWay}" />
-                                <TextBlock Text="Ambient light" FontSize="11" />
-                                <TextBox AutomationProperties.Name="Ambient light" Text="{Binding AmbientLight, Mode=TwoWay}" />
-                                <TextBlock Text="Fog image" FontSize="11" />
-                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Fog image" ItemsSource="{Binding FogChoices}" SelectedItem="{Binding Fog, Mode=TwoWay}" />
-                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4">
-                                    <Button Content="Apply" Command="{Binding ApplyMapCommand}" />
-                                    <Button Content="Delete map" Command="{Binding DeleteMapCommand}" />
-                                </StackPanel>
+                    <TabItem Header="Properties" FontSize="14">
+                        <Grid RowDefinitions="*,Auto" RowSpacing="6" Margin="0,0,6,0">
+                            <pg:PropertyGrid
+                                x:Name="MapPropertyGrid"
+                                AutomationProperties.Name="Map properties"
+                                DataContext="{Binding MapProperties}"
+                                IsTitleVisible="False"
+                                IsHeaderVisible="False"
+                                IsQuickFilterVisible="False"
+                                NameWidth="110" />
+                            <StackPanel Grid.Row="1" Spacing="6">
+                                <Button Content="Delete map" AutomationProperties.Name="Delete map" Command="{Binding DeleteMapCommand}" />
                                 <Separator />
                                 <TextBlock Text="New map" FontWeight="SemiBold" />
                                 <TextBlock Text="Name" FontSize="11" />
@@ -168,9 +159,9 @@
                                     <TextBox AutomationProperties.Name="New map width" Text="{Binding NewMapWidth, Mode=TwoWay}" />
                                     <TextBox Grid.Column="1" AutomationProperties.Name="New map height" Text="{Binding NewMapHeight, Mode=TwoWay}" />
                                 </Grid>
-                                <Button Content="Create map" Command="{Binding NewMapCommand}" />
+                                <Button Content="Create map" AutomationProperties.Name="Create map" Command="{Binding NewMapCommand}" />
                             </StackPanel>
-                        </ScrollViewer>
+                        </Grid>
                     </TabItem>
                     <TabItem Header="Tile" FontSize="14">
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">

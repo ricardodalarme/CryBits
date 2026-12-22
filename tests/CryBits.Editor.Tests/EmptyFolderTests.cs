@@ -72,9 +72,8 @@ public sealed class EmptyFolderTests : IDisposable
             }
         }
 
-        maps.AmbientLight = 40;
-        maps.Weather = Content.Maps.WeatherKind.Rain;
-        Assert.True(maps.ApplyMapProperties(), maps.Status);
+        SetMapProperty(maps, "AmbientLight", 40);
+        SetMapProperty(maps, "Weather", Content.Maps.WeatherKind.Rain);
         shell.Undo();
         Assert.Equal(Content.Maps.WeatherKind.None, maps.Map!.Definition.Environment.Weather);
         shell.Redo();
@@ -138,6 +137,13 @@ public sealed class EmptyFolderTests : IDisposable
     });
 
     private static T Module<T>(ShellViewModel shell) => shell.Modules.OfType<T>().Single();
+
+    private static void SetMapProperty(MapEditorViewModel maps, string property, object? value)
+    {
+        var adapter = maps.MapProperties!;
+        var descriptor = adapter.GetProperties()[property]!;
+        descriptor.SetValue(adapter, value);
+    }
 
     private static void Screenshot(ShellWindow window, ShellViewModel shell, string module)
     {
