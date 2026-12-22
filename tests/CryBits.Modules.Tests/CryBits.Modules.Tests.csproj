@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Simulation.Harness/CryBits.Simulation.Harness.csproj" />
     <ProjectReference Include="../../src/CryBits.Modules/CryBits.Modules.csproj" />
     <ProjectReference Include="../../src/CryBits.Modules.Server/CryBits.Modules.Server.csproj" />
     <ProjectReference Include="../../src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />

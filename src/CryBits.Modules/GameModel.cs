@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using CryBits.Content.Catalogs;
@@ -29,7 +28,9 @@ public sealed class GameModel
         Events = new NameTable("event", events);
         Definitions = new NameTable("definition", definitions);
         _visitors = visitors;
-        ContractHash = Hash(components, commands, events, definitions);
+        Contract = Describe(
+            ("component", components), ("command", commands), ("event", events), ("definition", definitions));
+        ContractHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', Contract))));
     }
 
     private readonly ImmutableArray<(string Name, Type Type)> _definitionTypes;
@@ -45,6 +46,9 @@ public sealed class GameModel
 
     /// <summary>The content definitions.</summary>
     public NameTable Definitions { get; }
+
+    /// <summary>One line for each registration: kind, number, name and every field. Same in equal builds.</summary>
+    public ImmutableArray<string> Contract { get; }
 
     /// <summary>Changes when a name, a number or a field changes, so two programs can tell they differ.</summary>
     public string ContractHash { get; }
@@ -94,27 +98,41 @@ public sealed class GameModel
 
     internal void Attach(object part) => _parts.Add(part.GetType(), part);
 
-    private static string Hash(params (string Name, Type Type, ushort Number)[][] tables)
+    private static ImmutableArray<string> Describe(
+        params (string Kind, (string Name, Type Type, ushort Number)[] Entries)[] tables)
     {
+        var lines = ImmutableArray.CreateBuilder<string>();
         var text = new StringBuilder();
-        foreach (var table in tables)
+        foreach (var (kind, entries) in tables)
         {
-            foreach (var (name, type, number) in table)
+            foreach (var (name, type, number) in entries)
             {
-                text.Append(number).Append(' ').Append(name);
-                foreach (var field in type
-                    .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                    .OrderBy(f => f.MetadataToken))
+                text.Clear().Append(kind).Append(' ').Append(number).Append(' ').Append(name).Append(' ');
+
+                // Definitions come from content files and may hold what the simulation must not.
+                if (TypeShape.Describe(type, text) is { } field && kind != "definition")
                 {
-                    text.Append(' ').Append(field.FieldType.ToString());
+                    throw new ModuleException(
+                        $"{kind} '{name}': field {field} is not an exact number. The server and the client must "
+                        + "compute the same result on every machine, so use int or long (fixed point) instead.");
                 }
 
-                text.Append('\n');
+                lines.Add(text.ToString());
             }
-
-            text.Append('\0');
         }
 
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+        return lines.ToImmutable();
+    }
+
+    /// <summary>The first way another build of the game differs from this one, in words, or null when they match.</summary>
+    /// <param name="theirs">The <see cref="Contract"/> of the other program.</param>
+    public string? DescribeDifference(IReadOnlyList<string> theirs)
+    {
+        ArgumentNullException.ThrowIfNull(theirs);
+        var mine = Contract.Except(theirs, StringComparer.Ordinal).FirstOrDefault();
+        var other = theirs.Except(Contract, StringComparer.Ordinal).FirstOrDefault();
+        return mine is null && other is null
+            ? null
+            : $"Update required. Here: {mine ?? "(nothing)"}. There: {other ?? "(nothing)"}.";
     }
 }

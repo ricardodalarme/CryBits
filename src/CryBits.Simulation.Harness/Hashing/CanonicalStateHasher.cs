@@ -23,8 +23,7 @@ namespace CryBits.Simulation.Harness.Hashing;
 /// <para>
 /// Every published component of <see cref="ComponentSchemaCatalog"/> has a field-wise writer here, including
 /// the inventory, equipment, hotbar, shop, and ground-item components, so a change to any of them changes the
-/// hash. A component registered by a test under an unpublished identity contributes its identity plus a
-/// reserved marker instead of a value.
+/// hash. A component a module adds is walked field by field in declaration order.
 /// </para>
 /// <para>
 /// Domain aggregates that are not components are appended after the entity stream: party rosters are visited
@@ -45,8 +44,6 @@ namespace CryBits.Simulation.Harness.Hashing;
 /// </remarks>
 public static class CanonicalStateHasher
 {
-    private const byte UnknownComponentMarker = 0xEE;
-
     /// <summary>Hashes the component state of a world.</summary>
     /// <param name="world">The world to hash.</param>
     /// <returns>The canonical 64-bit fingerprint.</returns>
@@ -246,9 +243,8 @@ public static class CanonicalStateHasher
             return;
         }
 
-        // An identity registered by a test with a type this hasher does not know. The identity was already
-        // appended, so a different registration still changes the fingerprint.
-        hasher.Append(UnknownComponentMarker);
+        // A component a module or a test added. The hasher has no hand-written writer for it.
+        AddedComponentHash.Append(ref hasher, column, handle);
     }
 
     /// <summary>Appends the placement fields.</summary>

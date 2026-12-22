@@ -84,49 +84,71 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
                 _errors.AddRange(validated.Validate().Select(problem => $"{file}: {problem}"));
             }
 
-            CheckReferences(file, definition);
+            CheckReferences(file, "", definition, 0);
         }
 
         return _errors.Count == 0 ? _set : throw new ModuleException(string.Join(Environment.NewLine, _errors));
     }
 
-    private void CheckReferences(string file, object definition)
+    /// <summary>Follows every record, list and dictionary of a definition to the ids inside it.</summary>
+    private void CheckReferences(string file, string path, object? value, int depth)
     {
-        foreach (var property in definition.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        if (value is null or string || depth > 32)
         {
-            if (property.Name == "Id" || property.GetIndexParameters().Length > 0)
+            return;
+        }
+
+        var type = value.GetType();
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ContentId<>))
+        {
+            var target = type.GetGenericArguments()[0];
+            var id = (Guid)type.GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(value)!;
+            if (_exists.TryGetValue(target, out var exists) && !exists(id))
+            {
+                _errors.Add($"{file}: field '{path}' refers to {target.Name} {id}, which does not exist.");
+            }
+
+            return;
+        }
+
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+        {
+            CheckReferences(file, $"{path} (key)", type.GetProperty("Key")!.GetValue(value), depth + 1);
+            CheckReferences(file, path, type.GetProperty("Value")!.GetValue(value), depth + 1);
+            return;
+        }
+
+        if (value is IEnumerable list)
+        {
+            // A default ImmutableArray has no entries and throws when enumerated.
+            if (type.IsValueType && value.Equals(Activator.CreateInstance(type)))
+            {
+                return;
+            }
+
+            var index = 0;
+            foreach (var item in list)
+            {
+                CheckReferences(file, $"{path}[{index++}]", item, depth + 1);
+            }
+
+            return;
+        }
+
+        if (type.IsPrimitive || type.IsEnum || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
+        {
+            return;
+        }
+
+        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
+            if (property.GetIndexParameters().Length > 0 || (depth == 0 && property.Name == "Id"))
             {
                 continue;
             }
 
-            var value = property.GetValue(definition);
-            if (value is string || (value is null))
-            {
-                continue;
-            }
-
-            // A list of references is checked entry by entry; a default ImmutableArray has none.
-            var values = value is IEnumerable list
-                ? property.PropertyType.IsValueType && value.Equals(Activator.CreateInstance(property.PropertyType))
-                    ? []
-                    : list.Cast<object?>()
-                : [value];
-
-            foreach (var reference in values)
-            {
-                var type = reference?.GetType();
-                if (type is { IsGenericType: true } && type.GetGenericTypeDefinition() == typeof(ContentId<>)
-                    && _exists.TryGetValue(type.GetGenericArguments()[0], out var exists))
-                {
-                    var id = (Guid)type.GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(reference)!;
-                    if (!exists(id))
-                    {
-                        _errors.Add(
-                            $"{file}: field '{JsonNamingPolicy.CamelCase.ConvertName(property.Name)}' refers to "
-                            + $"{type.GetGenericArguments()[0].Name} {id}, which does not exist.");
-                    }
-                }
-            }
+            var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
+            CheckReferences(file, depth == 0 ? name : $"{path}.{name}", property.GetValue(value), depth + 1);
         }
     }
 
@@ -156,6 +178,20 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
 
             public override void Write(Utf8JsonWriter writer, ContentId<T> value, JsonSerializerOptions options) =>
                 writer.WriteStringValue(value.Value);
+
+            // An id can also be the key of a dictionary.
+            public override ContentId<T> ReadAsPropertyName(
+                ref Utf8JsonReader reader,
+                Type typeToConvert,
+                JsonSerializerOptions options) =>
+                Guid.TryParse(reader.GetString(), out var id)
+                    ? new ContentId<T>(id)
+                    : throw new JsonException("A key must be a UUID.");
+
+            public override void WriteAsPropertyName(
+                Utf8JsonWriter writer,
+                ContentId<T> value,
+                JsonSerializerOptions options) => writer.WritePropertyName(value.Value.ToString());
         }
     }
 }

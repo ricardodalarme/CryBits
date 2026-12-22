@@ -1,5 +1,6 @@
 using System.Reflection;
 using CryBits.Content.Definitions;
+using CryBits.Simulation.Contracts.Components;
 
 namespace CryBits.Modules;
 
@@ -118,7 +119,8 @@ public sealed class GameBuilder
         ThrowIfBuilt();
         _built = true;
 
-        var components = _components.Freeze();
+        // Module numbers start above the engine's, whether or not RpgShared was added.
+        var components = _components.Freeze((ushort)ComponentSchemaCatalog.All.Length);
         if (components.Length > 0 && components[^1].Number > 255)
         {
             throw new ModuleException($"A game holds at most 255 components; this one needs {components[^1].Number}.");
@@ -145,6 +147,12 @@ public sealed class GameBuilder
         where T : unmanaged
     {
         ThrowIfBuilt();
+        if (number <= ComponentSchemaCatalog.All.Length && !Registry.IsEngine(CurrentModule))
+        {
+            throw new ModuleException(
+                $"{CurrentModule?.Name ?? "(program)"}: component '{name}' asks for number {number}, which belongs to the engine.");
+        }
+
         _components.Add(name, typeof(T), CurrentModule, number);
         _visitors.Add(typeof(T), static (visitor, n, id) => visitor.Component<T>(n, id));
         return this;

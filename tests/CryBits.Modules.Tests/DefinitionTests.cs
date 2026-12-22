@@ -1,4 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using Mining.Shared;
 using Xunit;
 
@@ -28,6 +31,35 @@ public sealed class DefinitionTests : IDisposable
         Assert.Equal(3, Assert.Single(set.Get<OreDefinition>().Items).Experience);
         Assert.Same(set.Items, set.Get<CryBits.Content.Definitions.ItemDefinition>());
         Assert.Empty(DefinitionSet.Empty.Get<OreDefinition>().Items);
+    }
+
+    [Definition("mygame.recipe")]
+    public sealed record RecipeDefinition : Definition<RecipeDefinition>
+    {
+        public ImmutableArray<Step> Steps { get; init; }
+
+        public Dictionary<ContentId<ItemDefinition>, int> Costs { get; init; } = [];
+    }
+
+    public sealed record Step(ContentId<ItemDefinition> Item);
+
+    [Fact]
+    public void References_inside_records_and_dictionaries_are_checked()
+    {
+        var recipes = _folder.CreateSubdirectory("definitions/mygame.recipe");
+        File.WriteAllText(Path.Combine(recipes.FullName, "r.json"), """
+            {
+              "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a60", "name": "recipe.r",
+              "steps": [ { "item": "0198f2d4-6c1a-7b3e-9d20-000000000001" } ],
+              "costs": { "0198f2d4-6c1a-7b3e-9d20-000000000002": 3 }
+            }
+            """);
+
+        var error = Assert.Throws<ModuleException>(() => new GameBuilder().AddDefinition<RecipeDefinition>().Build()
+            .LoadDefinitions(_folder.FullName, DefinitionSet.Empty));
+
+        Assert.Contains("field 'steps[0].item' refers to ItemDefinition", error.Message, StringComparison.Ordinal);
+        Assert.Contains("field 'costs[0] (key)' refers to ItemDefinition", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

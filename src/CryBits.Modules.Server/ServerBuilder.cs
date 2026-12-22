@@ -23,6 +23,21 @@ public sealed class HandlesAttribute(Type command) : Attribute
 public sealed class ServerBuilder : GamePartBuilder
 {
     private readonly List<SystemRegistration> _systems = [];
+    private readonly List<(string First, string Then)> _orders = [];
+
+    /// <summary>
+    /// Runs one system or stage before another. For a program that combines two modules which do not know
+    /// each other.
+    /// </summary>
+    /// <param name="first">A system or stage name.</param>
+    /// <param name="then">A system or stage name added by a module.</param>
+    public ServerBuilder Order(string first, string then)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(first);
+        ArgumentException.ThrowIfNullOrEmpty(then);
+        _orders.Add((first, then));
+        return this;
+    }
 
     /// <summary>Adds a system that needs nothing to be constructed.</summary>
     /// <param name="name">Overrides the name of the system's <c>[System]</c> attribute.</param>
@@ -71,7 +86,28 @@ public sealed class ServerBuilder : GamePartBuilder
             }
         }
 
-        var server = new ServerModel(model, [.. _systems.OrderBy(s => s.Name, StringComparer.Ordinal)]);
+        foreach (var (first, then) in _orders)
+        {
+            if (!_systems.Exists(s => s.Name == then || s.Stage == then))
+            {
+                var known = _systems.SelectMany(s => new[] { s.Name, s.Stage }).OfType<string>()
+                    .Distinct().Order(StringComparer.Ordinal);
+                throw new ModuleException(
+                    $"Cannot run '{then}' after '{first}': no module adds '{then}'. Known names: {string.Join(", ", known)}.");
+            }
+        }
+
+        var server = new ServerModel(
+            model,
+            [
+                .. _systems
+                    .Select(s => s with
+                    {
+                        After = [.. _orders.Where(o => o.Then == s.Name || o.Then == s.Stage)
+                            .Select(o => o.First).Order(StringComparer.Ordinal)],
+                    })
+                    .OrderBy(s => s.Name, StringComparer.Ordinal),
+            ]);
 
         // Fails at startup, not on the first zone. Systems that need services are checked with the first zone.
         if (!_systems.Exists(s => s.NeedsServices))
@@ -122,4 +158,8 @@ internal sealed record SystemRegistration(
     string? Stage,
     string Module,
     Func<IServiceProvider, ISystem> Create,
-    bool NeedsServices);
+    bool NeedsServices)
+{
+    /// <summary>Names the program asked this system to run after.</summary>
+    public ImmutableArray<string> After { get; init; } = [];
+}

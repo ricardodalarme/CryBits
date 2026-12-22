@@ -1,9 +1,11 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Modules.Server;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Harness.Hashing;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Progression;
 using Mining.Server;
@@ -31,14 +33,130 @@ public sealed class ServerModuleTests
 
         TestTick.Run(systems, world, commands, Content(model));
 
-        Assert.Equal(new MiningSkill(3, 50), world.Read<MiningSkill>(player));
+        Assert.Equal(new MiningSkill(3, 50, 21), world.Read<MiningSkill>(player));
         Assert.Empty(model.Warnings);
+    }
+
+    private static Position At(int tile) =>
+        new(default, new TilePosition(tile, 0), new TilePosition(tile, 0).ToWorld(), Direction.Down);
+
+    [Fact]
+    public void Mining_needs_reach_and_a_rest_between_swings()
+    {
+        var model = Game().Build();
+        var world = model.Server().CreateWorld();
+        var systems = model.Server().CreateSystems(world);
+        var content = Content(model);
+        var (player, near) = Spawn(world, Copper);
+        var (_, far) = Spawn(world, Copper, tilesAway: 2);
+
+        var commands = new CommandBuffer();
+        commands.Add(new PlayerCommand<Mine>(player, new Mine(far)));
+        TestTick.Run(systems, world, commands, content);
+        Assert.Equal(new MiningSkill(1, 0), world.Read<MiningSkill>(player));
+
+        commands = new CommandBuffer();
+        commands.Add(new PlayerCommand<Mine>(player, new Mine(near)));
+        TestTick.Run(systems, world, commands, content);
+        var mined = world.Read<MiningSkill>(player);
+        TestTick.Run(systems, world, commands, content);
+
+        Assert.NotEqual(new MiningSkill(1, 0), mined);
+        Assert.Equal(mined, world.Read<MiningSkill>(player));
+    }
+
+    [Fact]
+    public void Module_component_values_are_part_of_the_state_hash()
+    {
+        var world = Game().Build().Server().CreateWorld();
+        var (player, _) = Spawn(world, Copper);
+        var before = CanonicalStateHasher.Hash(world);
+
+        using (var skill = world.Write<MiningSkill>(player))
+        {
+            skill.Value = new MiningSkill(1, 1);
+        }
+
+        Assert.NotEqual(before, CanonicalStateHasher.Hash(world));
+    }
+
+    [Fact]
+    public void Module_components_are_numbered_above_the_engine()
+    {
+        var components = new GameBuilder().Add<MiningShared>().Build().Components;
+
+        Assert.True(components.NumberOf<MiningSkill>() > ComponentSchemaCatalog.All.Length);
+        Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<OtherSkill>("mygame.other", 1));
+    }
+
+    private readonly record struct Stats(int Power);
+
+    private readonly record struct Ratio(int Whole, float Part);
+
+    private readonly record struct Holder(Ratio Ratio);
+
+    private readonly record struct Outer(Stats Stats);
+
+    private readonly record struct Renamed(int Speed);
+
+    private readonly record struct OuterRenamed(Renamed Stats);
+
+    [Fact]
+    public void The_contract_covers_nested_fields_and_refuses_inexact_numbers()
+    {
+        var one = new GameBuilder().AddComponent<Outer>("mygame.outer").Build();
+        var two = new GameBuilder().AddComponent<OuterRenamed>("mygame.outer").Build();
+
+        Assert.NotEqual(one.ContractHash, two.ContractHash);
+        Assert.Contains("Power", one.DescribeDifference(two.Contract), StringComparison.Ordinal);
+        Assert.Null(one.DescribeDifference(one.Contract));
+        var error = Assert.Throws<ModuleException>(
+            () => new GameBuilder().AddComponent<Holder>("mygame.holder").Build());
+        Assert.Contains("Ratio.Part", error.Message, StringComparison.Ordinal);
+    }
+
+    [System(Name = "mygame.destroyer")]
+    private sealed class Destroyer(EntityHandle[] target) : ISystem
+    {
+        public void Execute(in SystemContext context) => context.World.Destroy(target[0]);
+    }
+
+    private sealed class Destroying(EntityHandle[] target) : IServerModule
+    {
+        public void Configure(ServerBuilder server) => server.AddSystem(() => new Destroyer(target));
+    }
+
+    [Fact]
+    public void A_module_system_cannot_destroy_what_it_did_not_declare()
+    {
+        var target = new EntityHandle[1];
+        var model = new GameBuilder().Add<MiningShared>().AddServer(new Destroying(target)).Build();
+        var world = model.Server().CreateWorld();
+        (target[0], _) = Spawn(world, Copper);
+
+        Assert.Throws<InvalidOperationException>(
+            () => TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer()));
+        Assert.True(world.Entities.IsAlive(target[0]));
+    }
+
+    [Fact]
+    public void A_program_orders_two_modules_that_do_not_know_each_other()
+    {
+        var model = Game().AddServer<SecondServer>().OrderSystems("mygame.second", "mygame.mining").Build();
+
+        var systems = model.Server().CreateSystems(model.Server().CreateWorld());
+
+        Assert.Equal([typeof(SecondWriter), typeof(MiningSystem)], systems.Systems.Select(s => s.SystemType));
+        var error = Assert.Throws<ModuleException>(
+            () => Game().OrderSystems("mygame.mining", "mygame.nothing").Build());
+        Assert.Contains("mygame.nothing", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Module_settings_reach_the_system()
     {
         var model = new GameBuilder()
+            .Add<RpgShared>()
             .Add<MiningShared>()
             .AddServer(new MiningServer(new MiningOptions(ExperiencePerLevel: 10)))
             .Build();
@@ -49,7 +167,7 @@ public sealed class ServerModuleTests
 
         TestTick.Run(model.Server().CreateSystems(world), world, commands, Content(model));
 
-        Assert.Equal(new MiningSkill(3, 5), world.Read<MiningSkill>(player));
+        Assert.Equal(new MiningSkill(3, 5, 21), world.Read<MiningSkill>(player));
     }
 
     [Fact]
@@ -229,7 +347,7 @@ public sealed class ServerModuleTests
     public void Commands_nothing_can_receive_are_reported()
     {
         var unregistered = Assert.Throws<ModuleException>(
-            () => new GameBuilder().Add<MiningWithoutCommand>().AddServer<MiningServer>().Build());
+            () => new GameBuilder().Add<RpgShared>().Add<MiningWithoutCommand>().AddServer<MiningServer>().Build());
         Assert.Contains("AddCommand", unregistered.Message, StringComparison.Ordinal);
 
         var unhandled = new GameBuilder().Add<Silent>().AddServer<Zoned>().Build();
@@ -246,12 +364,21 @@ public sealed class ServerModuleTests
         return empty.WithDefinitions(model.LoadDefinitions(folder, empty.Definitions));
     }
 
-    private static (EntityHandle Player, EntityHandle Node) Spawn(World world, ContentId<OreDefinition> ore)
+    private static (EntityHandle Player, EntityHandle Node) Spawn(
+        World world,
+        ContentId<OreDefinition> ore,
+        int tilesAway = 1)
     {
         var player = world.CreateExternal();
         world.Add(player, new MiningSkill(1, 0));
         var node = world.CreateExternal();
         world.Add(node, new OreNode(ore));
+        if (world.Components.TryGet<Position>(out _))
+        {
+            world.Add(player, At(0));
+            world.Add(node, At(tilesAway));
+        }
+
         return (player, node);
     }
 }

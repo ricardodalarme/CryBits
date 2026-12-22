@@ -41,18 +41,20 @@ internal sealed partial class Registry(string kind)
             throw new ModuleException($"{owner}: {kind} name '{name}' must look like 'mygame.thing', lowercase.");
         }
 
-        var engine = module?.Assembly.GetName().Name?.StartsWith("CryBits.", StringComparison.Ordinal) ?? false;
-        if (!engine && (name.StartsWith("rpg.", StringComparison.Ordinal) || name.StartsWith("crybits.", StringComparison.Ordinal)))
+        if (!IsEngine(module) && (name.StartsWith("rpg.", StringComparison.Ordinal) || name.StartsWith("crybits.", StringComparison.Ordinal)))
         {
             throw new ModuleException(
                 $"{owner}: {kind} name '{name}' uses a prefix reserved for the engine. Use your game's name instead.");
         }
     }
 
-    /// <summary>Fixed numbers stay; the rest follow the highest of them, in name order.</summary>
-    public (string Name, Type Type, ushort Number)[] Freeze()
+    public static bool IsEngine(Type? module) =>
+        module?.Assembly.GetName().Name?.StartsWith("CryBits.", StringComparison.Ordinal) ?? false;
+
+    /// <summary>Fixed numbers stay; the rest follow the highest of them and of the reserved range, in name order.</summary>
+    public (string Name, Type Type, ushort Number)[] Freeze(ushort reserved = 0)
     {
-        var next = _byName.Values.Max(e => e.Fixed) ?? 0;
+        var next = Math.Max(reserved, _byName.Values.Max(e => e.Fixed) ?? 0);
         return
         [
             .. _byName.OrderBy(e => e.Key, StringComparer.Ordinal)

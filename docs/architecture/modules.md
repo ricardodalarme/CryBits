@@ -128,13 +128,20 @@ before, so it never references the other module's server part:
 
 A name is one system or a stage, a group that systems join with `Stage = "..."` or when they are
 added. Both ends must be in the same phase. An unknown name stops startup and lists the known
-ones. A module system that writes a component it did not list in `Writes` throws.
+ones. When two modules do not know each other, the program orders them:
+
+```csharp
+builder.OrderSystems("fishing.catch", "mygame.mining");   // the first runs before the second
+```
+
+A module system that writes a component it did not list in `Writes` throws, and so does destroying
+an entity that has one.
 
 ## Definitions
 
 One definition per file, in `definitions/<definition name>/*.json` under the game folder.
 `GameModel.LoadDefinitions` refuses unknown fields, a failed `Validate` and a `ContentId` that
-points at nothing, naming every file and field. Systems read them with
+points at nothing, also inside nested records, lists and dictionaries, naming every file and field. Systems read them with
 `context.Content.Definitions.Get<T>()`.
 
 ## What one registration replaces
@@ -173,6 +180,11 @@ services is checked when the first zone is built.
 - A module may depend on another module's shared part, never on its server part.
 - Modules talk through events and components, not by calling each other's systems.
 - Registration order has no effect. Systems declare what they run after.
+- Module numbers start above the engine's. Names, not numbers, are what may be written to disk.
+- Components, commands and events use integers, never `float` or `double`, at any depth. Startup
+  refuses them.
+- `GameModel.ContractHash` covers every name, number and nested field. `DescribeDifference` says
+  what differs between two builds.
 - Adding a module twice, or reusing a name or a type, stops startup. Two actions on one key are
   a warning.
 
@@ -188,7 +200,8 @@ services is checked when the first zone is built.
 - **Saving and replication** of module components (E03-06).
 - **Definitions in the bundle** (E03-05). The compiler and `--game` output skip the module
   folders, and the editor has no forms for them.
-- **Access.** Writes are checked; reads and buffered structural commands are not.
+- **Access.** Writes and destroys are checked. Reads, creating an empty entity and buffered
+  structural commands are not.
 
 ## Scripts
 
