@@ -47,11 +47,9 @@ public sealed class SqliteAccountRepositoryTests
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var store = database.CreateStore();
-        var account = TestData.Account() with
-        {
-            RecoveryCodeHash = "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
-            RecoveryCodeScheme = "argon2id",
-        };
+        var account = TestData.Account(
+            recoveryCodeHash: "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
+            recoveryCodeScheme: "argon2id");
         var created = await store.Accounts.CreateAsync(account);
         Assert.True(created.IsSuccess, Failure(created));
 
@@ -118,6 +116,29 @@ public sealed class SqliteAccountRepositoryTests
         var stored = await store.Accounts.GetAsync(TestData.AccountId);
         Assert.Equal("hash:winner", stored.Value.PasswordHash);
         Assert.Equal(1, stored.Value.Version);
+    }
+
+    [Fact]
+    public async Task Reads_MapAnInconsistentOrOverlongRecoveryCodeToInvalidState()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var account = TestData.Account(recoveryCodeHash: "hash", recoveryCodeScheme: "argon2id");
+        Assert.True((await store.Accounts.CreateAsync(account)).IsSuccess);
+
+        await database.ExecuteSqlAsync("UPDATE accounts SET RecoveryCodeScheme = NULL");
+        var byId = await store.Accounts.GetAsync(account.Id);
+        var byName = await store.Accounts.FindByNormalizedUsernameAsync(account.UsernameNormalized);
+        Assert.True(byId.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, byId.Error.Code);
+        Assert.True(byName.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, byName.Error.Code);
+
+        await database.ExecuteSqlAsync(
+            $"UPDATE accounts SET RecoveryCodeScheme = 'argon2id', RecoveryCodeHash = '{new string('h', 257)}'");
+        var overlong = await store.Accounts.GetAsync(account.Id);
+        Assert.True(overlong.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, overlong.Error.Code);
     }
 
     [Fact]

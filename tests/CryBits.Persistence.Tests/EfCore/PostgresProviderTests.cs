@@ -45,6 +45,29 @@ public sealed class PostgresProviderTests
     }
 
     [Fact]
+    public async Task Migrations_AddNullableRecoveryCodeColumnsWithExpectedLengths()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+
+        var columns = await context.Database
+            .SqlQueryRaw<string>(
+                """
+                SELECT column_name || ':' || data_type || ':' || is_nullable || ':' ||
+                       coalesce(character_maximum_length::text, '') AS "Value"
+                FROM information_schema.columns
+                WHERE table_name = 'accounts'
+                  AND column_name IN ('RecoveryCodeHash', 'RecoveryCodeScheme')
+                ORDER BY column_name
+                """)
+            .ToListAsync();
+
+        Assert.Equal(
+            ["RecoveryCodeHash:character varying:YES:256", "RecoveryCodeScheme:character varying:YES:64"],
+            columns);
+    }
+
+    [Fact]
     public async Task Account_DuplicateMapsToDuplicateAndConflictIsDetected()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();

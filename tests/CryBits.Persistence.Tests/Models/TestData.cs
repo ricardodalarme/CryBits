@@ -66,12 +66,16 @@ internal static class TestData
     /// <param name="usernameDisplay">The display username.</param>
     /// <param name="id">The account identity.</param>
     /// <param name="version">The optimistic version.</param>
+    /// <param name="recoveryCodeHash">The optional recovery-code hash.</param>
+    /// <param name="recoveryCodeScheme">The optional recovery-code scheme.</param>
     /// <returns>The account record.</returns>
     public static AccountRecord Account(
         string usernameNormalized = "alice",
         string usernameDisplay = "Alice",
         Guid? id = null,
-        long version = 0) =>
+        long version = 0,
+        string? recoveryCodeHash = null,
+        string? recoveryCodeScheme = null) =>
         new(
             id ?? AccountId,
             usernameNormalized,
@@ -82,7 +86,9 @@ internal static class TestData
             1,
             version,
             Created,
-            Created);
+            Created,
+            recoveryCodeHash,
+            recoveryCodeScheme);
 
     /// <summary>Creates a valid durable character document.</summary>
     /// <param name="schemaVersion">The document schema version.</param>

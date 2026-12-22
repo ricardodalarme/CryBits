@@ -18,41 +18,75 @@ namespace CryBits.Persistence.Models;
 /// produced and verified by the authentication boundary, never by the persistence layer. Both are
 /// redacted from <see cref="ToString"/> so an accidental log line cannot leak credential material.
 /// </para>
+/// <para>
+/// <see cref="RecoveryCodeHash"/> and <see cref="RecoveryCodeScheme"/> describe the optional one-time
+/// recovery code. They are either both present or both absent, and the hash is stored in its canonical
+/// normalized form so a typed code with different separators or casing verifies against it.
+/// </para>
 /// </remarks>
-/// <param name="Id">The account identity.</param>
-/// <param name="UsernameNormalized">The unique, normalized username used for lookups.</param>
-/// <param name="UsernameDisplay">The username spelling shown to the player.</param>
-/// <param name="PasswordHash">The password hash in the format named by <paramref name="PasswordScheme"/>.</param>
-/// <param name="PasswordScheme">The stable name of the password hashing scheme.</param>
-/// <param name="Access">The provider-defined access level flags.</param>
-/// <param name="Status">The provider-defined account status flags.</param>
-/// <param name="Version">The optimistic concurrency token.</param>
-/// <param name="CreatedAt">When the account was created.</param>
-/// <param name="UpdatedAt">When the account was last changed.</param>
-/// <param name="RecoveryCodeHash">The hash of the one-time recovery code, or <see langword="null"/> when none is stored.</param>
-/// <param name="RecoveryCodeScheme">The stable name of the hashing scheme for <paramref name="RecoveryCodeHash"/>, or <see langword="null"/>.</param>
-public sealed record AccountRecord(
-    Guid Id,
-    string UsernameNormalized,
-    string UsernameDisplay,
-    string PasswordHash,
-    string PasswordScheme,
-    short Access,
-    short Status,
-    long Version,
-    DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt,
-    string? RecoveryCodeHash = null,
-    string? RecoveryCodeScheme = null)
+public sealed record AccountRecord
 {
-    private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
-    private readonly string _usernameNormalized = ModelValidation.RequireText(UsernameNormalized, nameof(UsernameNormalized));
-    private readonly string _usernameDisplay = ModelValidation.RequireText(UsernameDisplay, nameof(UsernameDisplay));
-    private readonly string _passwordHash = ModelValidation.RequireText(PasswordHash, nameof(PasswordHash));
-    private readonly string _passwordScheme = ModelValidation.RequireText(PasswordScheme, nameof(PasswordScheme));
-    private readonly long _version = ValidateVersion(Version);
-    private readonly string? _recoveryCodeHash = ModelValidation.OptionalText(RecoveryCodeHash, nameof(RecoveryCodeHash));
-    private readonly string? _recoveryCodeScheme = ModelValidation.OptionalText(RecoveryCodeScheme, nameof(RecoveryCodeScheme));
+    private const int MaxRecoveryCodeHashLength = 256;
+    private const int MaxRecoveryCodeSchemeLength = 64;
+
+    private readonly Guid _id;
+    private readonly string _usernameNormalized;
+    private readonly string _usernameDisplay;
+    private readonly string _passwordHash;
+    private readonly string _passwordScheme;
+    private readonly long _version;
+    private readonly string? _recoveryCodeHash;
+    private readonly string? _recoveryCodeScheme;
+
+    /// <summary>Creates an account record.</summary>
+    /// <param name="Id">The account identity.</param>
+    /// <param name="UsernameNormalized">The unique, normalized username used for lookups.</param>
+    /// <param name="UsernameDisplay">The username spelling shown to the player.</param>
+    /// <param name="PasswordHash">The password hash in the format named by <paramref name="PasswordScheme"/>.</param>
+    /// <param name="PasswordScheme">The stable name of the password hashing scheme.</param>
+    /// <param name="Access">The provider-defined access level flags.</param>
+    /// <param name="Status">The provider-defined account status flags.</param>
+    /// <param name="Version">The optimistic concurrency token.</param>
+    /// <param name="CreatedAt">When the account was created.</param>
+    /// <param name="UpdatedAt">When the account was last changed.</param>
+    /// <param name="RecoveryCodeHash">The hash of the one-time recovery code, or <see langword="null"/> when none is stored.</param>
+    /// <param name="RecoveryCodeScheme">The stable name of the hashing scheme for <paramref name="RecoveryCodeHash"/>, or <see langword="null"/>.</param>
+    /// <exception cref="ArgumentException">A text field is empty, too long, or the recovery pair is incomplete.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The version is negative.</exception>
+    public AccountRecord(
+        Guid Id,
+        string UsernameNormalized,
+        string UsernameDisplay,
+        string PasswordHash,
+        string PasswordScheme,
+        short Access,
+        short Status,
+        long Version,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset UpdatedAt,
+        string? RecoveryCodeHash = null,
+        string? RecoveryCodeScheme = null)
+    {
+        _id = ModelValidation.RequireId(Id, nameof(Id));
+        _usernameNormalized = ModelValidation.RequireText(UsernameNormalized, nameof(UsernameNormalized));
+        _usernameDisplay = ModelValidation.RequireText(UsernameDisplay, nameof(UsernameDisplay));
+        _passwordHash = ModelValidation.RequireText(PasswordHash, nameof(PasswordHash));
+        _passwordScheme = ModelValidation.RequireText(PasswordScheme, nameof(PasswordScheme));
+        _version = ValidateVersion(Version);
+        _recoveryCodeHash = ModelValidation.OptionalText(
+            RecoveryCodeHash,
+            nameof(RecoveryCodeHash),
+            MaxRecoveryCodeHashLength);
+        _recoveryCodeScheme = ModelValidation.OptionalText(
+            RecoveryCodeScheme,
+            nameof(RecoveryCodeScheme),
+            MaxRecoveryCodeSchemeLength);
+        ValidateRecoveryPair(_recoveryCodeHash, _recoveryCodeScheme);
+        this.Access = Access;
+        this.Status = Status;
+        this.CreatedAt = CreatedAt;
+        this.UpdatedAt = UpdatedAt;
+    }
 
     /// <summary>The account identity.</summary>
     /// <exception cref="ArgumentException">The identity is empty.</exception>
@@ -94,6 +128,12 @@ public sealed record AccountRecord(
         init => _passwordScheme = ModelValidation.RequireText(value, nameof(PasswordScheme));
     }
 
+    /// <summary>The provider-defined access level flags.</summary>
+    public short Access { get; init; }
+
+    /// <summary>The provider-defined account status flags.</summary>
+    public short Status { get; init; }
+
     /// <summary>The optimistic concurrency token.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long Version
@@ -102,20 +142,42 @@ public sealed record AccountRecord(
         init => _version = ValidateVersion(value);
     }
 
+    /// <summary>When the account was created.</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>When the account was last changed.</summary>
+    public DateTimeOffset UpdatedAt { get; init; }
+
     /// <summary>The hash of the one-time recovery code, or <see langword="null"/> when none is stored.</summary>
-    /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
+    /// <exception cref="ArgumentException">The value is blank, too long, or the scheme is missing.</exception>
     public string? RecoveryCodeHash
     {
         get => _recoveryCodeHash;
-        init => _recoveryCodeHash = ModelValidation.OptionalText(value, nameof(RecoveryCodeHash));
+        init
+        {
+            var validated = ModelValidation.OptionalText(
+                value,
+                nameof(RecoveryCodeHash),
+                MaxRecoveryCodeHashLength);
+            ValidateRecoveryPair(validated, _recoveryCodeScheme);
+            _recoveryCodeHash = validated;
+        }
     }
 
     /// <summary>The stable name of the hashing scheme for <see cref="RecoveryCodeHash"/>, or <see langword="null"/>.</summary>
-    /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
+    /// <exception cref="ArgumentException">The value is blank, too long, or the hash is missing.</exception>
     public string? RecoveryCodeScheme
     {
         get => _recoveryCodeScheme;
-        init => _recoveryCodeScheme = ModelValidation.OptionalText(value, nameof(RecoveryCodeScheme));
+        init
+        {
+            var validated = ModelValidation.OptionalText(
+                value,
+                nameof(RecoveryCodeScheme),
+                MaxRecoveryCodeSchemeLength);
+            ValidateRecoveryPair(_recoveryCodeHash, validated);
+            _recoveryCodeScheme = validated;
+        }
     }
 
     /// <summary>Writes the non-sensitive account shape, redacting credential material.</summary>
@@ -141,6 +203,15 @@ public sealed record AccountRecord(
         builder.Append(UpdatedAt);
         builder.Append(", PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***");
         return true;
+    }
+
+    private static void ValidateRecoveryPair(string? hash, string? scheme)
+    {
+        if ((hash is null) != (scheme is null))
+        {
+            throw new ArgumentException(
+                "RecoveryCodeHash and RecoveryCodeScheme must both be set or both be absent.");
+        }
     }
 
     private static long ValidateVersion(long value) =>

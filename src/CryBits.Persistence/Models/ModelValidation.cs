@@ -48,4 +48,22 @@ internal static class ModelValidation
         value is not null && string.IsNullOrWhiteSpace(value)
             ? throw new ArgumentException("A durable optional text value must be null or non-empty.", parameterName)
             : value;
+
+    /// <summary>Requires absent or non-blank optional text within a length bound.</summary>
+    /// <param name="value">The text to check.</param>
+    /// <param name="parameterName">The constructor parameter name.</param>
+    /// <param name="maxLength">The largest accepted length.</param>
+    /// <returns>The unchanged optional text.</returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="value"/> is empty, whitespace, or longer than <paramref name="maxLength"/>.
+    /// </exception>
+    public static string? OptionalText(string? value, string parameterName, int maxLength)
+    {
+        var checkedValue = OptionalText(value, parameterName);
+        return checkedValue is not null && checkedValue.Length > maxLength
+            ? throw new ArgumentException(
+                $"A durable optional text value must not exceed {maxLength} characters.",
+                parameterName)
+            : checkedValue;
+    }
 }
