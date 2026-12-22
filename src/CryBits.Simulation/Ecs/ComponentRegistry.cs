@@ -114,6 +114,13 @@ public sealed class ComponentRegistry
         return false;
     }
 
+    /// <summary>Tries to get a registered column by component id.</summary>
+    /// <param name="id">The component identity.</param>
+    /// <param name="column">The registered column, when found.</param>
+    /// <returns><see langword="true"/> when the id is registered.</returns>
+    public bool TryGet(ushort id, [MaybeNullWhen(false)] out IComponentColumn column) =>
+        _byId.TryGetValue(id, out column);
+
     /// <summary>Removes every registration and empties every column.</summary>
     /// <remarks>
     /// The registry is intended to be configured once per world; this method exists for deterministic

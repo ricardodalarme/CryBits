@@ -10,7 +10,7 @@ namespace CryBits.Simulation.Scheduling;
 /// <para>
 /// A descriptor is built once at startup, from <see cref="SystemAttribute"/> and the system instance. The
 /// graph validates it and the scheduler executes it without reflecting again; reflection is confined to
-/// <see cref="FromInstance"/>.
+/// <see cref="FromInstance(ISystem)"/>.
 /// </para>
 /// <para>
 /// The declared arrays are copied and exposed read-only, so neither the attribute instance nor a caller can
@@ -42,7 +42,21 @@ public sealed class SystemDescriptor
     /// This is the only place in the scheduling surface that reflects over a system type. Call it once,
     /// when the graph is assembled.
     /// </remarks>
-    public static SystemDescriptor FromInstance(ISystem instance)
+    public static SystemDescriptor FromInstance(ISystem instance) =>
+        FromInstance(instance, name: null, stage: null, enforceWrites: false);
+
+    /// <summary>
+    /// Builds the descriptor of a system, naming it from the place that registers it instead of its
+    /// attribute.
+    /// </summary>
+    /// <param name="instance">The system instance whose type declares the attribute.</param>
+    /// <param name="name">The name, or <see langword="null"/> to take the attribute's.</param>
+    /// <param name="stage">The stage, or <see langword="null"/> to take the attribute's.</param>
+    /// <param name="enforceWrites">Whether a write to an undeclared component throws.</param>
+    /// <returns>The immutable descriptor of the instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="instance"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The system type does not declare a single [System] attribute.</exception>
+    public static SystemDescriptor FromInstance(ISystem instance, string? name, string? stage, bool enforceWrites)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
@@ -61,7 +75,12 @@ public sealed class SystemDescriptor
             attribute.Writes,
             attribute.After,
             attribute.Before,
-            attribute.Cadence);
+            attribute.Cadence,
+            name ?? attribute.Name,
+            stage ?? attribute.Stage,
+            attribute.RunsAfter,
+            attribute.RunsBefore,
+            enforceWrites);
     }
 
     /// <summary>Creates a descriptor from an explicit contract.</summary>
@@ -72,6 +91,11 @@ public sealed class SystemDescriptor
     /// <param name="after">The system types that must run before this system. A null array means none.</param>
     /// <param name="before">The system types that must run after this system. A null array means none.</param>
     /// <param name="cadence">The every-N tick interval, where one means every tick. Must be positive.</param>
+    /// <param name="name">The name other systems order themselves against, or <see langword="null"/>.</param>
+    /// <param name="stage">The group the system belongs to, or <see langword="null"/>.</param>
+    /// <param name="runsAfter">System or stage names that must run before this system. A null array means none.</param>
+    /// <param name="runsBefore">System or stage names that must run after this system. A null array means none.</param>
+    /// <param name="enforceWrites">Whether a write to a component outside <paramref name="writes"/> throws.</param>
     /// <exception cref="ArgumentNullException"><paramref name="instance"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="phase"/> is not a defined phase, or <paramref name="cadence"/> is not positive.
@@ -84,7 +108,12 @@ public sealed class SystemDescriptor
         Type[]? writes = null,
         Type[]? after = null,
         Type[]? before = null,
-        int cadence = 1)
+        int cadence = 1,
+        string? name = null,
+        string? stage = null,
+        string[]? runsAfter = null,
+        string[]? runsBefore = null,
+        bool enforceWrites = false)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
@@ -111,7 +140,27 @@ public sealed class SystemDescriptor
         _after = Normalize(after, nameof(after));
         _before = Normalize(before, nameof(before));
         _readWriteOverlap = Intersect(_reads, _writes);
+        Name = name;
+        Stage = stage;
+        RunsAfter = Array.AsReadOnly((string[])(runsAfter?.Clone() ?? Array.Empty<string>()));
+        RunsBefore = Array.AsReadOnly((string[])(runsBefore?.Clone() ?? Array.Empty<string>()));
+        EnforceWrites = enforceWrites;
     }
+
+    /// <summary>The name other systems order themselves against, or <see langword="null"/>.</summary>
+    public string? Name { get; }
+
+    /// <summary>The group the system belongs to, or <see langword="null"/>.</summary>
+    public string? Stage { get; }
+
+    /// <summary>System or stage names that must run before this system, in the same phase.</summary>
+    public IReadOnlyList<string> RunsAfter { get; }
+
+    /// <summary>System or stage names that must run after this system, in the same phase.</summary>
+    public IReadOnlyList<string> RunsBefore { get; }
+
+    /// <summary>Whether a write to a component outside <see cref="Writes"/> throws.</summary>
+    public bool EnforceWrites { get; }
 
     /// <summary>The system instance the scheduler runs.</summary>
     public ISystem Instance { get; }
