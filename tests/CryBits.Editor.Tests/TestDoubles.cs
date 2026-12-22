@@ -393,6 +393,9 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
         _inner.Apply(edit, coalesceWithPrevious);
 
     /// <inheritdoc />
+    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits) => _inner.ApplyAll(edits);
+
+    /// <inheritdoc />
     public void Undo() => _inner.Undo();
 
     /// <inheritdoc />
@@ -501,6 +504,9 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
     /// <inheritdoc />
     public void Apply(WorkspaceEdit edit, bool coalesceWithPrevious = false) =>
         _inner.Apply(edit, coalesceWithPrevious);
+
+    /// <inheritdoc />
+    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits) => _inner.ApplyAll(edits);
 
     /// <inheritdoc />
     public void Undo() => _inner.Undo();

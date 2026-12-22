@@ -79,6 +79,10 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <exception cref="ArgumentException">The edit is not applicable to the current draft.</exception>
     void Apply(WorkspaceEdit edit, bool coalesceWithPrevious = false);
 
+    /// <summary>Stages several edits as one undo step. Nothing is kept when one of them is rejected.</summary>
+    /// <exception cref="ArgumentException">An edit does not apply to the draft.</exception>
+    void ApplyAll(IReadOnlyList<WorkspaceEdit> edits);
+
     /// <summary>Reverts the most recent edit, or the whole stroke group it belongs to.</summary>
     void Undo();
 

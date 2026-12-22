@@ -86,30 +86,17 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         _gate.Wait();
         try
         {
-            var previous = _diff;
             var continuesGroup = coalesceWithPrevious &&
                 _openGroupId != 0 &&
                 _commands.Count > 0 &&
                 _commands[^1].GroupId == _openGroupId &&
                 CanCoalesce(_commands[^1].Edit, edit);
 
-            // The workspace undo stack is never used; the session owns grouping and replays its own log,
-            // so the edit is applied plainly and every applied edit is kept.
-            _workspace.Apply(edit);
-            var current = _workspace.Diff();
-            var changed = FindChange(previous, edit.Path) != FindChange(current, edit.Path);
-            _diff = current;
-
-            if (changed)
+            if (Stage(edit, continuesGroup ? _openGroupId : ++_nextGroupId))
             {
-                var groupId = continuesGroup ? _openGroupId : ++_nextGroupId;
-                _commands.Add(new LogEntry(edit, groupId));
-
                 // A tile edit opens a stroke group even when it is the first tile of the stroke, so the
                 // following coalescible tiles join it. Any other edit closes the open group.
-                _openGroupId = edit is SetTileEdit ? groupId : 0;
-                _undone.Clear();
-                _mutationVersion++;
+                _openGroupId = edit is SetTileEdit ? _commands[^1].GroupId : 0;
             }
             else if (coalesceWithPrevious)
             {
@@ -125,6 +112,67 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         }
 
         StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <inheritdoc />
+    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        ThrowIfDisposed();
+
+        _gate.Wait();
+        try
+        {
+            var group = ++_nextGroupId;
+            var count = _commands.Count;
+            try
+            {
+                foreach (var edit in edits)
+                {
+                    if (Stage(edit, group))
+                    {
+                        _openGroupId = edit is SetTileEdit ? group : 0;
+                    }
+                }
+            }
+            catch (ArgumentException)
+            {
+                _commands.RemoveRange(count, _commands.Count - count);
+                _openGroupId = 0;
+                _workspace = Rebuild();
+                _diff = _workspace.Diff();
+                _mutationVersion++;
+                UpdateCachedState();
+                throw;
+            }
+
+            UpdateCachedState();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The workspace undo stack is never used; the session owns grouping and replays its own log, so an
+    // edit is applied plainly and every edit that changed something is kept.
+    private bool Stage(WorkspaceEdit edit, int group)
+    {
+        var previous = _diff;
+        _workspace.Apply(edit);
+        var current = _workspace.Diff();
+        var changed = FindChange(previous, edit.Path) != FindChange(current, edit.Path);
+        _diff = current;
+        if (changed)
+        {
+            _commands.Add(new LogEntry(edit, group));
+            _undone.Clear();
+            _mutationVersion++;
+        }
+
+        return changed;
     }
 
     /// <inheritdoc />

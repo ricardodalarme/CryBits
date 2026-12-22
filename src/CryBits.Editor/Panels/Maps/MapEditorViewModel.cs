@@ -1174,16 +1174,9 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
     }
 
-    /// <summary>Stages a multi-document operation and rolls it back when a step is rejected.</summary>
+    /// <summary>Stages a multi-document operation as one undo step, or nothing when a step is rejected.</summary>
     /// <param name="edits">The edits to apply in order.</param>
     /// <returns><see langword="true"/> when every step was staged.</returns>
-    /// <remarks>
-    /// <para>
-    /// The session groups only tile strokes, so each step of a placement sequence is its own undo
-    /// entry. When a later step is rejected, the already-staged steps are undone one by one, which
-    /// leaves the draft at its pre-sequence state. A single atomic group is a W9-A/W2-G follow-up.
-    /// </para>
-    /// </remarks>
     public bool ApplySequence(ImmutableArray<WorkspaceEdit> edits)
     {
         if (edits.IsDefaultOrEmpty)
@@ -1191,26 +1184,22 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             return false;
         }
 
-        var applied = 0;
-        foreach (WorkspaceEdit edit in edits)
+        if (_session is null)
         {
-            if (!Apply(edit, coalesce: false))
-            {
-                RollBack(applied);
-                return false;
-            }
-
-            applied++;
+            Status = "Open a workspace before editing.";
+            return false;
         }
 
-        return true;
-    }
-
-    private void RollBack(int applied)
-    {
-        for (var index = 0; index < applied; index++)
+        try
         {
-            _session?.Undo();
+            _session.ApplyAll(edits);
+            Status = "Edit staged.";
+            return true;
+        }
+        catch (ArgumentException exception)
+        {
+            Status = exception.Message;
+            return false;
         }
     }
 
