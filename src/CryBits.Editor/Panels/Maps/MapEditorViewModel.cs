@@ -644,6 +644,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         _maps = [];
         _npcIds = [];
         _diagnostics = [];
+        ClearMapProperties();
         ApplyAttributeCommand.RaiseCanExecuteChanged();
         FrameInvalidated?.Invoke(this, EventArgs.Empty);
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
@@ -1299,7 +1300,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(Map));
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
-        LoadMapProperties(snapshot.Assets);
+        LoadMapChoices(snapshot.Assets);
+        RefreshMapProperties(snapshot.Assets);
         FrameInvalidated?.Invoke(this, EventArgs.Empty);
     }
 

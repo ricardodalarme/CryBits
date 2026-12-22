@@ -1,0 +1,328 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.PropertyGrid.Controls;
+using Avalonia.VisualTree;
+using CryBits.Content.Assets;
+using CryBits.Content.Maps;
+using CryBits.Editor.Composition;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Panels.Properties;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace CryBits.Editor.Tests;
+
+/// <summary>
+/// The map Properties panel: generic immutable-record adaptation, workspace undo, saved files and
+/// validation rows.
+/// </summary>
+public sealed class MapPropertiesGridTests : IDisposable
+{
+    private readonly string _game = StarterGameCopy.Create();
+
+    public void Dispose() => Directory.Delete(_game, recursive: true);
+
+    [Fact]
+    public Task MapMaker_ChangesWeatherLightAndMusic_UndoesAndSeesItInTheSavedFile() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var dialogs = new FakeEditorDialogs();
+        var services = new ServiceCollection();
+        services.AddEditors(new EditorShellOptions
+        {
+            ValidationDebounce = TimeSpan.Zero,
+            RecentProjectsFile = Path.Combine(_game, ".recent"),
+        });
+        services.AddSingleton<IEditorDialogs>(dialogs);
+        using var provider = services.BuildServiceProvider();
+        var shell = provider.GetRequiredService<ShellViewModel>();
+        var window = provider.GetRequiredService<ShellWindow>();
+        window.Show();
+        await shell.OpenProjectAsync(_game, ct);
+        AvaloniaTestHost.Pump();
+        Assert.Empty(dialogs.Errors);
+
+        await shell.ImportAssetAsync(Path.Combine(_game, "audio", "click.wav"), AssetUse.Music);
+        AvaloniaTestHost.Pump();
+        Assert.True(dialogs.Errors.Count == 0, string.Join(" | ", dialogs.Errors.Select(static error => error.Title + ": " + error.Message)));
+
+        var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
+        var villageId = ProjectFolder.Open(_game).Snapshot.Maps.Items
+            .Single(static map => map.Definition.Name.Value == "map.village.name")
+            .Definition.Id;
+        maps.SelectMap(villageId);
+        AvaloniaTestHost.Pump();
+
+        var original = maps.Map!.Definition;
+        var musicChoice = maps.MusicChoices.Single(static choice => choice.Id is not null);
+        var musicId = musicChoice.Id!.Value;
+        var music = new ReferenceChoice(musicId.Value.ToString("D"), musicChoice.Label);
+        Assert.Null(original.Environment.Music);
+
+        Set(maps, "Weather", WeatherKind.Rain);
+        Assert.Equal(WeatherKind.Rain, maps.Map!.Definition.Environment.Weather);
+        Assert.Equal(WeatherKind.None, original.Environment.Weather);
+        var afterWeather = maps.Map.Definition;
+
+        Set(maps, "AmbientLight", 40);
+        Assert.Equal(40, maps.Map!.Definition.Environment.AmbientLight);
+        Assert.Equal(0, afterWeather.Environment.AmbientLight);
+        Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
+        var afterLight = maps.Map.Definition;
+
+        Set(maps, "Music", music);
+        Assert.Equal(musicId, maps.Map!.Definition.Environment.Music);
+        Assert.Null(afterLight.Environment.Music);
+        Assert.Equal(40, maps.Map.Definition.Environment.AmbientLight);
+        Assert.NotSame(original, maps.Map.Definition);
+
+        shell.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Null(maps.Map!.Definition.Environment.Music);
+        Assert.Equal(40, maps.Map.Definition.Environment.AmbientLight);
+        Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
+
+        shell.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(0, maps.Map!.Definition.Environment.AmbientLight);
+        Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
+
+        shell.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(WeatherKind.None, maps.Map!.Definition.Environment.Weather);
+        Assert.False(shell.IsDirty);
+
+        shell.Redo();
+        shell.Redo();
+        shell.Redo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(WeatherKind.Rain, maps.Map!.Definition.Environment.Weather);
+        Assert.Equal(40, maps.Map.Definition.Environment.AmbientLight);
+        Assert.Equal(musicId, maps.Map.Definition.Environment.Music);
+
+        await shell.SaveAsync(ct);
+        Assert.Equal("Saved.", shell.StatusMessage);
+        var saved = ProjectFolder.Open(_game).Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId);
+        Assert.Equal(WeatherKind.Rain, saved.Definition.Environment.Weather);
+        Assert.Equal(40, saved.Definition.Environment.AmbientLight);
+        Assert.Equal(musicId, saved.Definition.Environment.Music);
+        var text = File.ReadAllText(Path.Combine(_game, "maps", "village.json"));
+        Assert.Contains("\"weather\": \"rain\"", text, StringComparison.Ordinal);
+        Assert.Contains("\"ambientLight\": 40", text, StringComparison.Ordinal);
+        Assert.Contains($"\"music\": \"{musicId.Value:D}\"", text, StringComparison.Ordinal);
+        window.Close();
+    });
+
+    [Fact]
+    public async Task MapProperties_NameSizeAndFog_EditThroughTheAdapterAndUndo()
+    {
+        var baseSnapshot = MapTestData.PaintableBase();
+        var gateway = new FakeContentStore { BaseSnapshot = baseSnapshot };
+        using var session = new EditorWorkspaceSession(baseSnapshot, gateway);
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+
+        var original = module.Map!.Definition;
+        Set(module, "Name", "Dusk Village");
+        Assert.Equal("Dusk Village", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Test Map", baseSnapshot.Localization.Get(original.Name));
+        Assert.Equal(original.Name, module.Map.Definition.Name);
+
+        session.Undo();
+        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+
+        Set(module, "Width", 50);
+        Assert.Equal(50, module.Map!.Definition.Bounds.Width);
+        Assert.Equal(64, original.Bounds.Width);
+        session.Undo();
+
+        Set(module, "Height", 30);
+        Assert.Equal(30, module.Map!.Definition.Bounds.Height);
+        Assert.Equal(64, original.Bounds.Height);
+        session.Undo();
+
+        var fog = new ReferenceChoice(EditorTestData.TextureId.Value.ToString("D"), "tiles-nature.png");
+        Set(module, "Fog", fog);
+        Assert.Equal(EditorTestData.TextureId, module.Map!.Definition.Environment.FogTexture);
+        Assert.Null(original.Environment.FogTexture);
+        session.Undo();
+        Assert.Null(module.Map!.Definition.Environment.FogTexture);
+
+        var adapter = module.MapProperties!;
+        var width = adapter.GetProperties()["Width"]!;
+        var exception = Assert.Throws<ArgumentException>(() => width.SetValue(adapter, 0));
+        Assert.Contains("1 to 1024", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(64, module.Map!.Definition.Bounds.Width);
+
+        var name = adapter.GetProperties()["Name"]!;
+        Assert.Throws<ArgumentException>(() => name.SetValue(adapter, "  "));
+        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+    }
+
+    [Fact]
+    public Task PropertyGrid_EditsMapProperties_RefreshesAfterUndoAndShowsValidationErrors() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var musicId = new AssetId(Guid.Parse("66666666-0000-0000-0000-0000000000aa"));
+        var assets = new AssetCatalog(
+        [
+            .. MapTestData.Assets().Items,
+            new AssetDescriptor(
+                musicId,
+                AssetKind.Music,
+                ContentHash.FromUtf8("music"),
+                0,
+                0,
+                0,
+                0,
+                0),
+        ]);
+        var baseSnapshot = MapTestData.PaintableBase().WithAssets(assets);
+        var gateway = new FakeContentStore { BaseSnapshot = baseSnapshot };
+        using var session = new EditorWorkspaceSession(baseSnapshot, gateway);
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+        var view = new MapModuleView { DataContext = module };
+        var window = new Window { Content = view, Width = 1440, Height = 900 };
+        window.Show();
+        AvaloniaTestHost.Pump();
+
+        var grid = view.FindControl<PropertyGrid>("MapPropertyGrid");
+        Assert.NotNull(grid);
+        Assert.Equal("Map properties", AutomationProperties.GetName(grid!));
+        foreach (var row in new[] { "Name", "Width", "Height", "Music", "Ambient light", "Weather", "Fog image" })
+        {
+            Assert.NotNull(CellFor(grid!, row));
+        }
+
+        var name = Assert.IsType<TextBox>(CellFor(grid!, "Name"));
+        name.Text = "Meadow";
+        AvaloniaTestHost.Pump();
+        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+        name.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = name });
+        AvaloniaTestHost.Pump();
+        Assert.Equal("Meadow", TextOf(session, module.Map!.Definition.Name));
+        session.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Test Map", Assert.IsType<TextBox>(CellFor(grid!, "Name")).Text);
+
+        var original = module.Map!.Definition;
+
+        var weather = Assert.IsType<ComboBox>(CellFor(grid!, "Weather"));
+        weather.SelectedIndex = 1;
+        AvaloniaTestHost.Pump();
+        Assert.Equal(WeatherKind.Rain, module.Map!.Definition.Environment.Weather);
+        Assert.Equal(WeatherKind.None, original.Environment.Weather);
+
+        var light = Assert.IsType<NumericUpDown>(CellFor(grid!, "Ambient light"));
+        light.Value = 40;
+        light.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = light });
+        AvaloniaTestHost.Pump();
+        Assert.Equal(40, module.Map!.Definition.Environment.AmbientLight);
+        Assert.Equal(0, original.Environment.AmbientLight);
+
+        var music = Assert.IsType<ReferencePickerControl>(CellFor(grid!, "Music"));
+        var choose = music.GetVisualDescendants().OfType<Button>()
+            .Single(static button => AutomationProperties.GetName(button) == "Music: choose");
+        choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        AvaloniaTestHost.Pump();
+        var list = TopLevel.GetTopLevel(view)!.GetVisualDescendants().OfType<ListBox>()
+            .First(box => box.ItemsSource is IEnumerable<ReferenceChoice> choices && choices.Any(choice => choice.Id == musicId.Value.ToString("D")));
+        var search = TopLevel.GetTopLevel(view)!.GetVisualDescendants().OfType<TextBox>()
+            .Single(box => AutomationProperties.GetName(box) == "Search Music");
+        search.Text = "missing";
+        AvaloniaTestHost.Pump();
+        Assert.Equal(0, list.ItemCount);
+        search.Text = string.Empty;
+        AvaloniaTestHost.Pump();
+        list.SelectedItem = list.ItemsSource!.Cast<ReferenceChoice>().Single(choice => choice.Id == musicId.Value.ToString("D"));
+        AvaloniaTestHost.Pump();
+        Assert.Equal(musicId, module.Map!.Definition.Environment.Music);
+
+        var clear = music.GetVisualDescendants().OfType<Button>()
+            .Single(static button => AutomationProperties.GetName(button) == "Clear Music");
+        clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        AvaloniaTestHost.Pump();
+        Assert.Null(module.Map!.Definition.Environment.Music);
+
+        session.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(musicId, module.Map!.Definition.Environment.Music);
+
+        session.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Null(module.Map!.Definition.Environment.Music);
+
+        session.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(0, module.Map!.Definition.Environment.AmbientLight);
+        Assert.Equal(WeatherKind.Rain, module.Map.Definition.Environment.Weather);
+
+        session.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.Equal(WeatherKind.None, module.Map!.Definition.Environment.Weather);
+        Assert.Equal(0, Assert.IsType<ComboBox>(CellFor(grid!, "Weather")).SelectedIndex);
+        Assert.Equal(0, Assert.IsType<NumericUpDown>(CellFor(grid!, "Ambient light")).Value);
+
+        var width = Assert.IsType<NumericUpDown>(CellFor(grid!, "Width"));
+        width.Value = 0;
+        width.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = width });
+        AvaloniaTestHost.Pump();
+        Assert.Equal(64, module.Map!.Definition.Bounds.Width);
+        Assert.NotEmpty(DataValidationErrors.GetErrors(width) ?? []);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
+
+    private static void Set(MapEditorViewModel module, string property, object? value)
+    {
+        var adapter = module.MapProperties!;
+        var descriptor = adapter.GetProperties()[property]!;
+        descriptor.SetValue(adapter, value);
+    }
+
+    private static string TextOf(EditorWorkspaceSession session, CryBits.Content.Localization.LocalizationKey key)
+    {
+        Assert.True(session.TryGetDraftSnapshot(out var snapshot));
+        return snapshot.Localization.Get(key);
+    }
+
+    private static string DisplayText(TextBlock block) =>
+        !string.IsNullOrEmpty(block.Text)
+            ? block.Text
+            : string.Concat(block.Inlines?.OfType<Run>().Select(static run => run.Text) ?? []);
+
+    private static Control? CellFor(Visual root, string displayName)
+    {
+        foreach (var label in root.GetVisualDescendants().OfType<TextBlock>().Where(block => !block.Classes.Contains("Header") && DisplayText(block) == displayName))
+        {
+            if (label.Parent is not Grid grid)
+            {
+                continue;
+            }
+
+            var row = Grid.GetRow(label);
+            var cell = grid.Children.OfType<Control>().FirstOrDefault(child =>
+                !ReferenceEquals(child, label) &&
+                Grid.GetRow(child) == row &&
+                Grid.GetColumn(child) == 1);
+            if (cell is not null)
+            {
+                return cell;
+            }
+        }
+
+        return null;
+    }
+}
