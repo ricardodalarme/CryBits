@@ -86,7 +86,9 @@ internal static class ContentSnapshotFactory
             var snapshot = new ContentSnapshot(
                 revision,
                 schemaVersion,
-                new DefinitionSet(classes, items, npcs, shops, tilesets),
+                new DefinitionSet(classes, items, npcs, shops, tilesets)
+                    .With(BuildCatalog(authoring.Dialogues, "dialogue", diagnostics))
+                    .With(BuildCatalog(authoring.Quests, "quest", diagnostics)),
                 new MapCatalog(maps.Select(static map => map.Content)),
                 new AssetCatalog(assets),
                 authoring.Rules,

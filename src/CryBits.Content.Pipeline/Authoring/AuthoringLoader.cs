@@ -17,6 +17,8 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="Npcs">The mapped NPCs.</param>
 /// <param name="Shops">The mapped shops.</param>
 /// <param name="Tilesets">The mapped tilesets.</param>
+/// <param name="Dialogues">The mapped dialogues.</param>
+/// <param name="Quests">The mapped quests.</param>
 /// <param name="Maps">The mapped map drafts.</param>
 /// <param name="Rules">The mapped game rules.</param>
 /// <param name="FallbackLocale">The localization fallback locale.</param>
@@ -30,6 +32,8 @@ internal sealed record LoadedAuthoring(
     ImmutableArray<NpcDefinition> Npcs,
     ImmutableArray<ShopDefinition> Shops,
     ImmutableArray<TilesetDefinition> Tilesets,
+    ImmutableArray<DialogueDefinition> Dialogues,
+    ImmutableArray<QuestDefinition> Quests,
     ImmutableArray<MapMapper.MapDraft> Maps,
     GameRules Rules,
     string FallbackLocale,
@@ -99,6 +103,8 @@ internal static class AuthoringLoader
         var npcs = new List<NpcDefinition>();
         var shops = new List<ShopDefinition>();
         var tilesets = new List<TilesetDefinition>();
+        var dialogues = new List<DialogueDefinition>();
+        var quests = new List<QuestDefinition>();
 
         foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, DefinitionsDirectory, diagnostics))
         {
@@ -115,6 +121,8 @@ internal static class AuthoringLoader
             npcs.AddRange(mapped.Npcs);
             shops.AddRange(mapped.Shops);
             tilesets.AddRange(mapped.Tilesets);
+            dialogues.AddRange(mapped.Dialogues);
+            quests.AddRange(mapped.Quests);
         }
 
         var maps = new List<MapMapper.MapDraft>();
@@ -181,6 +189,8 @@ internal static class AuthoringLoader
             [.. npcs],
             [.. shops],
             [.. tilesets],
+            [.. dialogues],
+            [.. quests],
             [.. maps],
             rules.Rules,
             rules.FallbackLocale,

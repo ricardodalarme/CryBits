@@ -57,6 +57,11 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public LocalizationKey? Dialogue { get; init; }
 
     /// <summary>
+    /// The conversation held when a character talks to the NPC. It replaces <see cref="Dialogue"/>.
+    /// </summary>
+    public ContentId<DialogueDefinition>? Conversation { get; init; }
+
+    /// <summary>
     /// The shop the NPC opens when talked to, or <see langword="null"/> when it has no shop.
     /// </summary>
     /// <exception cref="ArgumentException">The value is an empty <see cref="ContentId{T}"/>.</exception>

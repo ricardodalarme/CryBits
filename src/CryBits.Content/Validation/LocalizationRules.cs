@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 
 namespace CryBits.Content.Validation;
@@ -100,6 +101,24 @@ internal static class LocalizationRules
         }
 
         foreach (var definition in context.Definitions.Tilesets.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
+        foreach (var definition in context.Definitions.Get<DialogueDefinition>().All)
+        {
+            foreach (var node in definition.Nodes)
+            {
+                Add(node.Text);
+                foreach (var choice in node.Choices)
+                {
+                    Add(choice.Text);
+                }
+            }
+        }
+
+        foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
         {
             Add(definition.Name);
             AddOptional(definition.Description, Add);
