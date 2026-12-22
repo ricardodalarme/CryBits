@@ -48,7 +48,12 @@ internal sealed class CryBitsGame : Game
 
     protected override void Initialize()
     {
-        _screens = new ClientScreens(_graph);
+        _screens = new ClientScreens(
+            _graph.Session,
+            _graph.Runtime,
+            _graph.World,
+            _graph.Player,
+            () => _graph.Game.Snapshot);
 
         // A game folder may ship its own interface; the client carries a plain default.
         var own = Path.Combine(_graph.Game.Root, "ui", "Game.gumj");

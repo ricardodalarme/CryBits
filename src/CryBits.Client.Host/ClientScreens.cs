@@ -1,6 +1,7 @@
 using System.Globalization;
 using CryBits.Client.Composition.Session;
 using CryBits.Client.Host.Interface;
+using CryBits.Client.Runtime;
 using CryBits.Client.Runtime.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -16,7 +17,10 @@ namespace CryBits.Client.Host;
 /// </summary>
 public sealed class ClientScreens
 {
-    private readonly ClientGraph _graph;
+    private readonly LiveClientSession _session;
+    private readonly ReplicaWorld _world;
+    private readonly ClientUiLocalPlayer _player;
+    private readonly Func<ContentSnapshot> _content;
     private readonly ClientEventReader _events;
     private readonly List<string> _chat = [];
     private Func<Task>? _pending;
@@ -25,12 +29,25 @@ public sealed class ClientScreens
     private int _character;
     private int _class;
 
-    /// <summary>Creates the model over one client graph.</summary>
-    /// <param name="graph">The composed client.</param>
-    public ClientScreens(ClientGraph graph)
+    /// <summary>Creates the model.</summary>
+    /// <param name="session">The session the actions use.</param>
+    /// <param name="runtime">The runtime whose events fill the chat log.</param>
+    /// <param name="world">The replicated world.</param>
+    /// <param name="player">Who plays.</param>
+    /// <param name="content">The game's content.</param>
+    public ClientScreens(
+        LiveClientSession session,
+        ClientRuntime runtime,
+        ReplicaWorld world,
+        ClientUiLocalPlayer player,
+        Func<ContentSnapshot> content)
     {
-        _graph = graph;
-        _events = graph.Runtime.Events.Subscribe();
+        ArgumentNullException.ThrowIfNull(runtime);
+        _session = session;
+        _world = world;
+        _player = player;
+        _content = content;
+        _events = runtime.Events.Subscribe();
         Bindings = Bind();
     }
 
@@ -63,9 +80,9 @@ public sealed class ClientScreens
 
     /// <summary>The player's replicated entity, once in the world.</summary>
     public ReplicaEntity? Player =>
-        _graph.World.TryGet(_graph.Player.Key, out ReplicaEntity? entity) ? entity : null;
+        _world.TryGet(_player.Key, out ReplicaEntity? entity) ? entity : null;
 
-    private ContentSnapshot Content => _graph.Game.Snapshot;
+    private ContentSnapshot Content => _content();
 
     /// <summary>Finishes the running request and collects what happened since the last frame.</summary>
     public void Update()
@@ -95,7 +112,7 @@ public sealed class ClientScreens
     public void LogIn(string user, string password) => Run(async () =>
     {
         Status = "Signing in...";
-        ClientCommandResult result = await _graph.Session.LoginAsync(user, password);
+        ClientCommandResult result = await _session.LoginAsync(user, password);
         if (!result.Succeeded)
         {
             Status = result.Error!;
@@ -121,7 +138,7 @@ public sealed class ClientScreens
         }
 
         Status = "Entering the world...";
-        ClientCommandResult result = await _graph.Session.SelectCharacterAsync(chosen.Id);
+        ClientCommandResult result = await _session.SelectCharacterAsync(chosen.Id);
         if (!result.Succeeded)
         {
             Status = result.Error!;
@@ -133,7 +150,7 @@ public sealed class ClientScreens
     });
 
     /// <summary>Sends a chat line.</summary>
-    public void Say(string text) => Send(() => _graph.Session.SendChatAsync(text));
+    public void Say(string text) => Send(() => _session.SendChatAsync(text));
 
     /// <summary>Sends a request and shows its failure in the chat log.</summary>
     public void Send(Func<Task<ClientCommandResult>> request) => _ = ReportAsync(request);
@@ -174,14 +191,14 @@ public sealed class ClientScreens
 
     private async Task RefreshCharactersAsync()
     {
-        CharacterListResult list = await _graph.Session.ListCharactersAsync();
+        CharacterListResult list = await _session.ListCharactersAsync();
         _characters = list.Characters;
         _character = Math.Clamp(_character, 0, Math.Max(0, _characters.Count - 1));
     }
 
     private void Record(in ClientEvent raised)
     {
-        var self = _graph.Player.Key;
+        var self = _player.Key;
         switch (raised.Kind)
         {
             case ClientEventKind.Chat:
@@ -196,7 +213,7 @@ public sealed class ClientScreens
                 Log($"{NameOf(raised.Subject)} hits you for {raised.Amount}.");
                 break;
             case ClientEventKind.LevelUp when raised.Subject == self:
-                _graph.Player.Level = raised.Amount;
+                _player.Level = raised.Amount;
                 Log($"You reached level {raised.Amount}!");
                 break;
         }
@@ -204,7 +221,7 @@ public sealed class ClientScreens
 
     private string NameOf(EntityKey key)
     {
-        if (!_graph.World.TryGet(key, out ReplicaEntity? entity))
+        if (!_world.TryGet(key, out ReplicaEntity? entity))
         {
             return "Someone";
         }
@@ -243,13 +260,13 @@ public sealed class ClientScreens
         b.Actions["client.register"] = () => Run(async () =>
         {
             var (user, password) = Credentials();
-            IClientSessionCommands commands = _graph.Session;
+            IClientSessionCommands commands = _session;
             ClientCommandResult result = await commands.RegisterAsync(user, password);
             Status = result.Succeeded ? "Account created. You can log in now." : result.Error!;
         });
         b.Actions["client.create_character"] = () => Run(async () =>
         {
-            ClientCommandResult result = await _graph.Session.CreateCharacterAsync(NewCharacterName());
+            ClientCommandResult result = await _session.CreateCharacterAsync(NewCharacterName());
             Status = result.Succeeded ? "Character created." : result.Error!;
             await RefreshCharactersAsync();
         });
@@ -257,7 +274,7 @@ public sealed class ClientScreens
         {
             if (_characters.ElementAtOrDefault(_character) is { } chosen)
             {
-                ClientCommandResult result = await _graph.Session.DeleteCharacterAsync(chosen.Id);
+                ClientCommandResult result = await _session.DeleteCharacterAsync(chosen.Id);
                 Status = result.Succeeded ? "Character deleted." : result.Error!;
                 await RefreshCharactersAsync();
             }
@@ -266,7 +283,7 @@ public sealed class ClientScreens
         b.Actions["client.play"] = () => Play();
         b.Actions["client.logout"] = () => Run(async () =>
         {
-            await _graph.Session.DisconnectAsync();
+            await _session.DisconnectAsync();
             Status = string.Empty;
             Screen = "Login";
         });
@@ -284,7 +301,7 @@ public sealed class ClientScreens
     private void BindPlayer(InterfaceBindings b)
     {
         b.Values["player.title"] = () =>
-            $"{_graph.Player.Name}   level {Player?.Progression?.Level ?? _graph.Player.Level}";
+            $"{_player.Name}   level {Player?.Progression?.Level ?? _player.Level}";
         b.Values["player.health"] = () => Player is { } p ? $"Health {p.Vitals.Hp}/{p.Vitals.MaxHp}" : "Health";
         b.Values["player.mana"] = () => Player is { } p ? $"Mana {p.Vitals.Mp}/{p.Vitals.MaxMp}" : "Mana";
         b.Values["player.experience"] = () => Player?.Progression is { } p
@@ -322,7 +339,7 @@ public sealed class ClientScreens
         b.Values["player." + name] = () => string.Create(
             CultureInfo.InvariantCulture,
             $"{kind}: {(Player?.Progression is { } p ? read(p) : 0)}");
-        b.Actions["rpg.spend_" + name] = () => Send(() => _graph.Session.AllocateStatAsync(kind));
+        b.Actions["rpg.spend_" + name] = () => Send(() => _session.AllocateStatAsync(kind));
     }
 
     private long ExperienceFor(int level)
@@ -383,15 +400,15 @@ public sealed class ClientScreens
     {
         if (Shop is { } shop)
         {
-            Send(() => _graph.Session.SellAsync(shop, slot.Item, 1));
+            Send(() => _session.SellAsync(shop, slot.Item, 1));
         }
         else if (Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
         {
-            Send(() => _graph.Session.EquipAsync(index));
+            Send(() => _session.EquipAsync(index));
         }
         else
         {
-            Send(() => _graph.Session.UseItemAsync(index));
+            Send(() => _session.UseItemAsync(index));
         }
     }
 
@@ -409,7 +426,7 @@ public sealed class ClientScreens
             var place = (EquipmentSlot)index;
             rows.Add(new ListEntry(
                 $"{place}: {(slot.IsEmpty ? "-" : ItemName(slot.Item))}",
-                () => Send(() => _graph.Session.UnequipAsync(place))));
+                () => Send(() => _session.UnequipAsync(place))));
         }
 
         return rows;
@@ -419,6 +436,6 @@ public sealed class ClientScreens
         Shop is { } id && Content.Definitions.Shops.TryGet(id, out var shop)
             ? [.. shop.Items.Select(stock => new ListEntry(
                 $"{ItemName(stock.Item)}  -  {stock.BuyPrice} gold",
-                () => Send(() => _graph.Session.BuyAsync(id, stock.Item, 1))))]
+                () => Send(() => _session.BuyAsync(id, stock.Item, 1))))]
             : [];
 }
