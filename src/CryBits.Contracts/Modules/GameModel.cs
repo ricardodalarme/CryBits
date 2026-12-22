@@ -19,8 +19,15 @@ public sealed class GameModel
         (string Name, Type Type, ushort Number)[] events,
         (string Name, Type Type, ushort Number)[] definitions,
         ImmutableArray<(string, ushort, Action<IComponentVisitor, string, ushort>)> visitors,
-        Dictionary<Type, Action<DefinitionLoad, string>> loaders)
+        Dictionary<Type, Action<DefinitionLoad, string>> loaders,
+        Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts,
+        ImmutableHashSet<ushort> saved,
+        ImmutableHashSet<ushort> owned)
     {
+        _commandVisitors = Visitors(commands, contracts);
+        _eventVisitors = Visitors(events, contracts);
+        SavedComponents = saved;
+        OwnerComponents = owned;
         _loaders = loaders;
         _definitionTypes = [.. definitions.OrderBy(d => d.Number).Select(d => (d.Name, d.Type))];
         Components = new NameTable("component", components);
@@ -34,6 +41,36 @@ public sealed class GameModel
     }
 
     private readonly ImmutableArray<(string Name, Type Type)> _definitionTypes;
+    private readonly ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> _commandVisitors;
+    private readonly ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> _eventVisitors;
+
+    /// <summary>The numbers of the components marked <c>Saved</c>.</summary>
+    public ImmutableHashSet<ushort> SavedComponents { get; }
+
+    /// <summary>The numbers of the components marked <c>Owner</c>.</summary>
+    public ImmutableHashSet<ushort> OwnerComponents { get; }
+
+    /// <summary>Visits every command with its type, in number order.</summary>
+    public void VisitCommands(IContractVisitor visitor) => Visit(_commandVisitors, visitor);
+
+    /// <summary>Visits every event with its type, in number order.</summary>
+    public void VisitEvents(IContractVisitor visitor) => Visit(_eventVisitors, visitor);
+
+    private static ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> Visitors(
+        (string Name, Type Type, ushort Number)[] entries,
+        Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts) =>
+        [.. entries.OrderBy(e => e.Number).Select(e => (e.Name, e.Number, contracts[e.Type]))];
+
+    private static void Visit(
+        ImmutableArray<(string Name, ushort Number, Action<IContractVisitor, string, ushort> Visit)> visitors,
+        IContractVisitor visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        foreach (var (name, number, visit) in visitors)
+        {
+            visit(visitor, name, number);
+        }
+    }
 
     /// <summary>The components.</summary>
     public NameTable Components { get; }

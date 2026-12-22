@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using CryBits.Core.Ids;
 using CryBits.Core.Hashing;
 
 namespace CryBits.Contracts.Modules.Wire;
@@ -18,6 +19,17 @@ public readonly ref struct WireWriter(IBufferWriter<byte> output)
     public const int MaxEntries = 1024;
 
     private readonly IBufferWriter<byte> _output = output;
+
+    /// <summary>Translates entities into what the receiver knows. Unchanged when null.</summary>
+    public Func<EntityHandle, EntityHandle>? Entities { get; init; }
+
+    /// <summary>Writes an entity.</summary>
+    public void Entity(EntityHandle value)
+    {
+        var sent = Entities?.Invoke(value) ?? value;
+        UInt32(sent.Index);
+        UInt32(sent.Generation);
+    }
 
     /// <summary>Writes a boolean as 0 or 1.</summary>
     public void Bool(bool value) => Byte(value ? (byte)1 : (byte)0);

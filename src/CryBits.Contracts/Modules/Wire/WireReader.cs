@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Modules.Wire;
 
@@ -19,6 +20,17 @@ public ref struct WireReader(ReadOnlySpan<byte> input)
 
     /// <summary>The bytes not read yet.</summary>
     public readonly int Remaining => _input.Length;
+
+    /// <summary>Translates entities the sender named into local ones. Unchanged when null.</summary>
+    public Func<EntityHandle, EntityHandle>? Entities { get; set; }
+
+    /// <summary>Reads an entity.</summary>
+    public EntityHandle Entity()
+    {
+        var index = UInt32();
+        var read = new EntityHandle(index, UInt32());
+        return Entities?.Invoke(read) ?? read;
+    }
 
     /// <summary>Marks the input as bad.</summary>
     public void Fail()

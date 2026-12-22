@@ -20,6 +20,7 @@ public sealed class GameBuilder
     private readonly Dictionary<Type, Action<IComponentVisitor, string, ushort>> _visitors = [];
     private readonly Dictionary<Type, GamePartBuilder> _parts = [];
     private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders = [];
+    private readonly Dictionary<Type, Action<IContractVisitor, string, ushort>> _contracts = [];
     private bool _built;
 
     /// <summary>The module being configured, or <see langword="null"/> when the program registers directly.</summary>
@@ -80,7 +81,7 @@ public sealed class GameBuilder
 
     /// <summary>Adds a command that cannot carry the attribute.</summary>
     public GameBuilder AddCommand<T>(string name)
-        where T : struct, IWireContract<T> => Add(_commands, name, typeof(T));
+        where T : struct, IWireContract<T> => AddContract<T>(_commands, name);
 
     /// <summary>Adds an event named by its <see cref="EventAttribute"/>.</summary>
     public GameBuilder AddEvent<T>()
@@ -88,7 +89,7 @@ public sealed class GameBuilder
 
     /// <summary>Adds an event that cannot carry the attribute.</summary>
     public GameBuilder AddEvent<T>(string name)
-        where T : struct, IWireContract<T> => Add(_events, name, typeof(T));
+        where T : struct, IWireContract<T> => AddContract<T>(_events, name);
 
     /// <summary>Adds a content definition named by its <see cref="DefinitionAttribute"/>.</summary>
     public GameBuilder AddDefinition<T>()
@@ -133,7 +134,10 @@ public sealed class GameBuilder
             _events.Freeze(),
             _definitions.Freeze(),
             [.. components.Select(c => (c.Name, c.Number, _visitors[c.Type]))],
-            _loaders);
+            _loaders,
+            _contracts,
+            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true }).Select(c => c.Number)],
+            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Owner: true }).Select(c => c.Number)]);
 
         // Name order, so a failure is the same whatever the registration order was.
         foreach (var part in _parts.OrderBy(p => p.Key.FullName, StringComparer.Ordinal))
@@ -156,6 +160,14 @@ public sealed class GameBuilder
 
         _components.Add(name, typeof(T), CurrentModule, number);
         _visitors.Add(typeof(T), static (visitor, n, id) => visitor.Component<T>(n, id));
+        return this;
+    }
+
+    private GameBuilder AddContract<T>(Registry registry, string name)
+        where T : struct, IWireContract<T>
+    {
+        Add(registry, name, typeof(T));
+        _contracts.TryAdd(typeof(T), static (visitor, n, id) => visitor.Contract<T>(n, id));
         return this;
     }
 

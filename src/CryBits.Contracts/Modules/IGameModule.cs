@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Modules;
@@ -20,6 +21,25 @@ public interface IGameModule
 /// <param name="Command">What they asked for. Everything in it still has to be checked.</param>
 public readonly record struct PlayerCommand<T>(EntityHandle Actor, T Command)
     where T : struct;
+
+/// <summary>An event a system emits for one player only.</summary>
+/// <param name="Player">The player's entity.</param>
+/// <param name="Event">What happened.</param>
+public readonly record struct ToPlayer<T>(EntityHandle Player, T Event)
+    where T : struct;
+
+/// <summary>An event a system emits for every player in the zone.</summary>
+/// <param name="Event">What happened.</param>
+public readonly record struct ToZone<T>(T Event)
+    where T : struct;
+
+/// <summary>Visits commands or events with their types, without reflection.</summary>
+public interface IContractVisitor
+{
+    /// <summary>Called once per contract, in ascending number order.</summary>
+    void Contract<T>(string name, ushort number)
+        where T : struct, IWireContract<T>;
+}
 
 /// <summary>A startup error. The message names the module.</summary>
 public sealed class ModuleException(string message, Exception? inner = null) : Exception(message, inner);

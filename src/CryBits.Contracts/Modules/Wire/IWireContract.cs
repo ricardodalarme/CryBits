@@ -1,4 +1,5 @@
 using System.Buffers;
+using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Modules.Wire;
 
@@ -14,7 +15,7 @@ public interface IWireContract<TSelf>
 
     /// <summary>
     /// Reads a value. Bad bytes mark the reader as failed. Only a constructor that checks its arguments can
-    /// throw, so read bytes from outside with <see cref="WireContract.TryRead"/>.
+    /// throw, so read bytes from outside with <see cref="WireContract.TryRead{T}(ReadOnlySpan{byte}, out T)"/>.
     /// </summary>
     static abstract TSelf Read(ref WireReader reader);
 }
@@ -25,10 +26,14 @@ public static class WireContract
     /// <summary>The bytes of one value.</summary>
     /// <exception cref="InvalidOperationException">A string or list is longer than the wire allows.</exception>
     public static byte[] ToBytes<T>(in T value)
+        where T : struct, IWireContract<T> => ToBytes(in value, null);
+
+    /// <summary>The bytes of one value, translating the entities into what the receiver knows.</summary>
+    public static byte[] ToBytes<T>(in T value, Func<EntityHandle, EntityHandle>? entities)
         where T : struct, IWireContract<T>
     {
         var buffer = new ArrayBufferWriter<byte>();
-        var writer = new WireWriter(buffer);
+        var writer = new WireWriter(buffer) { Entities = entities };
         T.Write(ref writer, in value);
         return buffer.WrittenSpan.ToArray();
     }
@@ -36,9 +41,14 @@ public static class WireContract
     /// <summary>Reads exactly one value from bytes that may come from anyone.</summary>
     /// <returns>False when the bytes are cut short, too long or hold an impossible value.</returns>
     public static bool TryRead<T>(ReadOnlySpan<byte> bytes, out T value)
+        where T : struct, IWireContract<T> => TryRead(bytes, null, out value);
+
+    /// <summary><see cref="TryRead{T}(ReadOnlySpan{byte}, out T)"/>, translating the entities the sender named.</summary>
+    /// <returns>False when the bytes are cut short, too long or hold an impossible value.</returns>
+    public static bool TryRead<T>(ReadOnlySpan<byte> bytes, Func<EntityHandle, EntityHandle>? entities, out T value)
         where T : struct, IWireContract<T>
     {
-        var reader = new WireReader(bytes);
+        var reader = new WireReader(bytes) { Entities = entities };
         T read;
         try
         {

@@ -282,6 +282,7 @@ internal sealed class ContractWriter
             "System.Guid" => "Guid",
             "System.ReadOnlyMemory<byte>" => "Bytes",
             "CryBits.Core.Hashing.ContentHash" => "Hash",
+            "CryBits.Core.Ids.EntityHandle" => "Entity",
             _ => null,
         },
     };
