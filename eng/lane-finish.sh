@@ -31,7 +31,26 @@ if [[ -n "$(git status --porcelain)" ]]; then
   exit 1
 fi
 
-if ! git merge-base --is-ancestor "$integration" "$branch"; then
+recorded_base="$(python3 - "$root/.slim/worktrees.json" "$slug" <<'PY'
+import json, sys
+meta, slug = sys.argv[1], sys.argv[2]
+try:
+    lanes = json.load(open(meta)).get('lanes', [])
+except Exception:
+    print('')
+    raise SystemExit
+for lane in lanes:
+    if lane.get('slug') == slug:
+        print(lane.get('base') or '')
+        break
+PY
+)"
+if [[ -n "$recorded_base" ]]; then
+  if [[ "$recorded_base" != "$integration" ]]; then
+    echo "lane $branch was based on $recorded_base, not the integration branch $integration" >&2
+    exit 1
+  fi
+elif ! git merge-base --is-ancestor "$integration" "$branch"; then
   echo "lane $branch is not based on the integration branch $integration" >&2
   echo "recreate the lane from $integration or rebase the branch onto it first" >&2
   exit 1
