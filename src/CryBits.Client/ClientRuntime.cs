@@ -87,19 +87,36 @@ public sealed class ClientRuntime : IReplicaChangeSink
     /// <summary>The durable key of the predicted entity, or <see cref="EntityKey.Empty"/>.</summary>
     public EntityKey LocalPlayerKey => Synchronizer.LocalPlayerKey;
 
-    /// <summary>Applies one decoded snapshot end to end.</summary>
+    /// <summary>Applies one decoded snapshot from the snapshot channel end to end.</summary>
     /// <param name="snapshot">The decoded snapshot.</param>
     /// <returns>What the replica pipeline did with the snapshot.</returns>
     /// <remarks>
     /// A snapshot that is superseded, rejected, or for another zone publishes nothing and does not touch
-    /// the prediction. An applied snapshot reconciles the prediction even when it acknowledges no command,
-    /// because the authoritative placement may still have moved the player.
+    /// the prediction, except that a snapshot-channel keyframe for another zone follows a warp. An applied
+    /// snapshot reconciles the prediction even when it acknowledges no command, because the authoritative
+    /// placement may still have moved the player.
     /// </remarks>
-    public SnapshotSyncResult ApplySnapshot(in SnapshotReadResult snapshot)
+    public SnapshotSyncResult ApplySnapshot(in SnapshotReadResult snapshot) =>
+        ApplySnapshotCore(in snapshot, allowZoneAdoption: true);
+
+    /// <summary>Applies one decoded keyframe response end to end.</summary>
+    /// <param name="snapshot">The decoded keyframe payload.</param>
+    /// <returns>What the replica pipeline did with the response.</returns>
+    /// <remarks>
+    /// A keyframe response is scoped to the zone that requested it and never adopts a foreign zone: a
+    /// stale response for the zone the client left is rejected without touching the replica or prediction.
+    /// </remarks>
+    public SnapshotSyncResult ApplyKeyframeResponse(in SnapshotReadResult snapshot) =>
+        ApplySnapshotCore(in snapshot, allowZoneAdoption: false);
+
+    /// <summary>Applies one decoded snapshot with an explicit zone-adoption rule.</summary>
+    private SnapshotSyncResult ApplySnapshotCore(in SnapshotReadResult snapshot, bool allowZoneAdoption)
     {
         _tick = snapshot.Success ? snapshot.Header.ServerTick : _tick;
 
-        SnapshotSyncResult result = Synchronizer.Apply(snapshot, this);
+        SnapshotSyncResult result = allowZoneAdoption
+            ? Synchronizer.Apply(snapshot, this)
+            : Synchronizer.ApplyKeyframeResponse(snapshot, this);
 
         if (result.Applied)
         {

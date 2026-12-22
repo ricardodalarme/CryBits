@@ -47,7 +47,9 @@ public readonly record struct LocalPlayerPlacement(PositionView Position, Moveme
 /// The zone is checked before the baseline: a foreign-zone snapshot never advances the baseline or the
 /// alias table, and it is reported as <paramref name="ZoneMismatch"/> with a zero
 /// <paramref name="KeyframeRequest"/>. Callers can therefore branch on
-/// <see cref="ZoneMismatch"/> without also having to special-case a missing request.
+/// <see cref="ZoneMismatch"/> without also having to special-case a missing request. A keyframe from the
+/// snapshot channel is the exception: it announces a warp, so the synchronizer adopts its zone before
+/// this check. A keyframe response never adopts a zone.
 /// </para>
 /// </remarks>
 public readonly record struct SnapshotSyncResult(

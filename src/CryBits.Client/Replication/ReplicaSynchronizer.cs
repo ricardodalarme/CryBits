@@ -16,7 +16,11 @@ namespace CryBits.Client.Replication;
 /// The zone is checked first, before the baseline and the alias table, because a snapshot for another
 /// zone shares no aliases and no sequence with this one. It is rejected without mutation and answered
 /// with a zero keyframe request, so the caller always has an actionable recovery rather than a
-/// <see cref="SnapshotApplyStatus.RequiresKeyframe"/> result with no request.
+/// <see cref="SnapshotApplyStatus.RequiresKeyframe"/> result with no request. The one exception is a
+/// keyframe received from the snapshot channel: it is the server announcing that the character warped to
+/// another zone, so the synchronizer resets every derived table and follows it. A keyframe response is
+/// answered for the zone that requested it and never adopts a foreign zone, because a stale response for
+/// the zone the client left can arrive after the new zone's snapshot.
 /// </description></item>
 /// <item><description>
 /// <see cref="SnapshotBaselineTracker"/> accepts the snapshot. It is the only authority on whether a
@@ -118,11 +122,38 @@ public sealed class ReplicaSynchronizer
     /// <summary>The last snapshot sequence the baseline accepted; zero means none.</summary>
     public uint BaselineSequence => _baseline.Baseline;
 
-    /// <summary>Offers a decoded snapshot to the pipeline.</summary>
+    /// <summary>Offers a decoded snapshot from the snapshot channel to the pipeline.</summary>
     /// <param name="snapshot">The decoded snapshot.</param>
     /// <param name="changes">The sink that receives entity-level changes, or <see langword="null"/>.</param>
     /// <returns>What the pipeline did with the snapshot.</returns>
-    public SnapshotSyncResult Apply(in SnapshotReadResult snapshot, IReplicaChangeSink? changes = null)
+    /// <remarks>
+    /// A keyframe from the snapshot channel whose header names another zone is the server's warp
+    /// announcement: every derived table is reset and the replica follows the new zone. A delta for
+    /// another zone is rejected without mutation.
+    /// </remarks>
+    public SnapshotSyncResult Apply(in SnapshotReadResult snapshot, IReplicaChangeSink? changes = null) =>
+        Apply(in snapshot, changes, allowZoneAdoption: true);
+
+    /// <summary>Offers a decoded keyframe response to the pipeline.</summary>
+    /// <param name="snapshot">The decoded keyframe payload.</param>
+    /// <param name="changes">The sink that receives entity-level changes, or <see langword="null"/>.</param>
+    /// <returns>What the pipeline did with the response.</returns>
+    /// <remarks>
+    /// A keyframe response is scoped to the zone that requested it, so it never adopts another zone. A
+    /// stale response for the zone the client left is rejected as a zone mismatch and answered with a
+    /// request for the zone the session observes now; switching back to the old zone would discard the
+    /// new zone's snapshot and baseline.
+    /// </remarks>
+    public SnapshotSyncResult ApplyKeyframeResponse(
+        in SnapshotReadResult snapshot,
+        IReplicaChangeSink? changes = null) =>
+        Apply(in snapshot, changes, allowZoneAdoption: false);
+
+    /// <summary>Applies one decoded snapshot with an explicit zone-adoption rule.</summary>
+    private SnapshotSyncResult Apply(
+        in SnapshotReadResult snapshot,
+        IReplicaChangeSink? changes,
+        bool allowZoneAdoption)
     {
         if (!snapshot.Success)
         {
@@ -131,9 +162,9 @@ public sealed class ReplicaSynchronizer
         }
 
         SnapshotHeader header = snapshot.Header;
-        if (header.Zone != _zone && (header.Flags & SnapshotFlags.Keyframe) != 0)
+        if (allowZoneAdoption && header.Zone != _zone && (header.Flags & SnapshotFlags.Keyframe) != 0)
         {
-            // A full view of another zone means the character warped there.
+            // A snapshot-channel keyframe of another zone means the character warped there.
             SetZone(header.Zone);
         }
 

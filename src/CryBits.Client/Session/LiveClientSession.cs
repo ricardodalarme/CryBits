@@ -867,7 +867,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         }
     }
 
-    private void ApplySnapshot(ReadOnlyMemory<byte> payload)
+    private void ApplySnapshot(ReadOnlyMemory<byte> payload, bool keyframeResponse = false)
     {
         if (!_session.CanApplySnapshots)
         {
@@ -891,7 +891,11 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             return;
         }
 
-        SnapshotSyncResult result = _runtime.ApplySnapshot(decoded);
+        // Only a snapshot-channel keyframe announces a warp. A keyframe response is scoped to the zone
+        // that requested it, so a stale response for the previous zone must not switch the client back.
+        SnapshotSyncResult result = keyframeResponse
+            ? _runtime.ApplyKeyframeResponse(decoded)
+            : _runtime.ApplySnapshot(decoded);
         _zone = _runtime.Synchronizer.Zone.Value;
         _snapshotCount++;
 
@@ -976,7 +980,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
                 if (keyframe.Success && keyframe.Response.Payload.Length > 0)
                 {
-                    ApplySnapshot(keyframe.Response.Payload);
+                    ApplySnapshot(keyframe.Response.Payload, keyframeResponse: true);
                 }
                 else
                 {
