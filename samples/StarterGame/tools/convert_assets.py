@@ -319,6 +319,25 @@ def character_sheet(path):
     return out
 
 
+def character_animations():
+    """Named clip indices in the 3x4 character layout (rows directions, columns frames)."""
+    def frames(*columns):
+        return [d * 3 + c for d in range(4) for c in columns]
+
+    return {
+        "directions": 4,
+        "animations": [
+            {"name": "idle", "frames": frames(0), "loop": True, "frameTicks": 10},
+            {"name": "walk", "frames": frames(1, 2), "loop": True, "frameTicks": 6},
+            {"name": "run", "frames": frames(1, 2), "loop": True, "frameTicks": 4},
+            {"name": "attack", "frames": frames(0, 1, 2), "loop": False, "frameTicks": 3},
+            {"name": "cast", "frames": frames(0, 2), "loop": False, "frameTicks": 4},
+            {"name": "hurt", "frames": frames(1), "loop": False, "frameTicks": 5},
+            {"name": "death", "frames": frames(2), "loop": False, "frameTicks": 10},
+        ],
+    }
+
+
 def boss_sheet(path, width, *frames):
     source = Image.load(path)
     out = Image(3 * width, 4 * source.height)
@@ -401,7 +420,8 @@ def main():
             "id": asset_id(path), "kind": "spriteSheet", "path": path,
             "pivotX": width // 2, "pivotY": height * 5 // 8 if width == TILE else height * 2 // 3,
             "frames": [{"x": c * width, "y": r * height, "width": width, "height": height, "durationTicks": 6}
-                       for r in range(4) for c in range(3)]})
+                       for r in range(4) for c in range(3)],
+            "sheet": character_animations()})
 
     for name, relative in SHEETS.items():
         sheet(name, character_sheet(pack / relative))

@@ -201,7 +201,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
@@ -294,7 +396,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "44ffa9bf-9bd2-5d46-9e56-1b3960011869",
@@ -387,7 +591,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "9f9d5a0c-69e5-5340-a5f2-88b58bb843f9",
@@ -480,7 +786,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "51674db2-1d86-52ec-a4bd-2b91e21fbcd9",
@@ -573,7 +981,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "d8ef41a0-02af-5dd2-a94e-eaff22a489f7",
@@ -666,7 +1176,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "44bc07e5-eeac-5f0d-b8ae-4fe68dbcd6e8",
@@ -759,7 +1371,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "e655f8bc-9ca4-5272-a95e-d8bb07d0565e",
@@ -852,7 +1566,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "579c909b-0ed6-549b-9f09-c2278498f5e5",
@@ -945,7 +1761,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "8a3140b8-5f41-548a-945f-59463de92b59",
@@ -1038,7 +1956,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "8dbab19b-5a0d-507e-a3b6-ff012382e54b",
@@ -1131,7 +2151,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "bc02851b-55a6-5921-a271-8af2f0bce999",
@@ -1224,7 +2346,109 @@
           "height": 16,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     },
     {
       "id": "3deae557-67f3-5ca8-9a8d-3ece0c8ea693",
@@ -1317,7 +2541,109 @@
           "height": 50,
           "durationTicks": 6
         }
-      ]
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 3
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 5
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 10
+          }
+        ]
+      }
     }
   ]
 }
