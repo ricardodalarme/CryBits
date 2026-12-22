@@ -1,9 +1,11 @@
 using System.Buffers;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -139,8 +141,15 @@ internal sealed class RepositoryWriteWorker : ICharacterPersistenceWorker
 internal sealed class StubCharacterService : ICharacterService
 {
     private readonly CharacterRecord _record;
+    private readonly CryBits.Core.Results.Error _selectError;
 
-    public StubCharacterService(CharacterRecord record) => _record = record;
+    public StubCharacterService(
+        CharacterRecord record,
+        CryBits.Core.Results.Error? selectError = null)
+    {
+        _record = record;
+        _selectError = selectError ?? CharacterErrors.MissingStateError("class");
+    }
 
     public Task<Result<ImmutableArray<CharacterListEntry>>> ListAsync(
         Guid accountId,
@@ -162,8 +171,7 @@ internal sealed class StubCharacterService : ICharacterService
         byte accessLevel,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(
-            Result<CharacterSpawnRequest>.Fail(
-                CharacterErrors.MissingStateError("class")));
+            Result<CharacterSpawnRequest>.Fail(_selectError));
 
     public Task<Result<CharacterRecord>> SaveAsync(
         ServerCharacterSnapshot snapshot,
@@ -184,8 +192,10 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     private readonly ILoggerFactory _loggerFactory = NullLoggerFactory.Instance;
     private readonly List<SessionActor> _created = [];
     private Task? _runTask;
+    private bool _managerStarted;
     private long _tick;
     private uint _handshakeSequence;
+    private readonly Dictionary<SessionId, int> _controlCursors = [];
 
     public OnlineServerHarness(
         bool publishContent = true,
@@ -193,7 +203,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         IAuthenticationService? authentication = null,
         SessionTimeoutOptions? timeouts = null,
         PartyRecord? party = null,
-        bool startSessionManager = true)
+        bool startSessionManager = true,
+        Func<PartyRegistry, ICharacterSpawner>? spawnerFactory = null)
     {
         Clock = new FakeServerClock();
         Content = BuildContent();
@@ -221,7 +232,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         PartyService = new PartyService(StoreFactory);
         Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher);
         Characters = characters ?? new CharacterService(StoreFactory, PartyService);
-        Spawner = new CharacterSpawner(Parties);
+        Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);
         Persistence = new TickCharacterPersistence(
             Worker,
@@ -229,6 +240,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 });
 
         Queue = new SessionCommandQueue(256);
+        SpawnRequests = new CharacterSpawnQueue(256);
         Interest = new InterestManager(new InterestPolicy(2));
         Decoder = new GameplayCommandMessageDecoder(Interest);
         Metrics = new ServerMetrics();
@@ -288,7 +300,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Metrics,
             Microsoft.Extensions.Options.Options.Create(_options),
             _loggerFactory,
-            presence: new PartySessionPresence(Parties));
+            presence: new PartySessionPresence(Parties),
+            spawnRequests: SpawnRequests,
+            spawner: Spawner);
 
         if (publishContent)
         {
@@ -343,6 +357,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public SessionCommandQueue Queue { get; }
 
+    public CharacterSpawnQueue SpawnRequests { get; }
+
     public InterestManager Interest { get; }
 
     public GameplayCommandMessageDecoder Decoder { get; }
@@ -371,7 +387,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public string Password => "secret";
 
-    public static ContentSnapshot BuildContent()
+    public static ContentSnapshot BuildContent(IEnumerable<TilePosition>? blockedTiles = null)
     {
         var basic = ReplicationTestKit.NewContent();
         var classDefinition = new ClassDefinition
@@ -393,39 +409,115 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             basic.Definitions.Shops,
             basic.Definitions.Tilesets);
 
+        CollisionMask collisionMask = CollisionMask.Empty;
+        if (blockedTiles is not null)
+        {
+            foreach (var blocked in blockedTiles)
+            {
+                collisionMask = collisionMask.WithBlocked(blocked.X, blocked.Y, true);
+            }
+        }
+
+        var chunk = new MapChunk(
+            new ChunkCoord(0, 0),
+            1,
+            CryBits.Core.Hashing.ContentHash.FromUtf8("w7k.chunk.0.0"),
+            TileLayer.Empty,
+            TileLayer.Empty,
+            collisionMask);
+
+        var mapDefinition = new MapDefinition
+        {
+            Id = TestData.Map,
+            Zone = TestData.Zone,
+            Name = new LocalizationKey("map.w7k.test"),
+            Bounds = new TileRect(0, 0, 64, 64),
+            Environment = MapEnvironment.Default,
+            Revision = 1,
+        };
+
+        var map = new MapContent(
+            mapDefinition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(new ChunkCoord(0, 0), chunk));
+
         return new ContentSnapshot(
             TestData.Revision,
             basic.SchemaVersion,
             definitions,
-            basic.Maps,
+            new MapCatalog([map]),
             basic.Assets,
             basic.Rules,
             basic.Localization);
     }
 
+    public sealed record OnlineClient(SessionActor Actor, FakeSessionChannel Channel);
+
     public async Task<SessionActor> ConnectAsync(CancellationToken cancellationToken = default)
     {
-        Channel = new FakeSessionChannel();
-        _runTask = Manager.RunAsync(Listener, _lifetime.Token);
-        Listener.Enqueue(Channel);
+        OnlineClient client = await ConnectClientAsync(cancellationToken);
+        Actor = client.Actor;
+        Channel = client.Channel;
+        return client.Actor;
+    }
 
-        await Wait.UntilAsync(() => Actor is not null && Manager.Count == 1, "the session to be accepted");
+    public async Task<OnlineClient> ConnectClientAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_managerStarted)
+        {
+            _runTask = Manager.RunAsync(Listener, _lifetime.Token);
+            _managerStarted = true;
+        }
+
+        var channel = new FakeSessionChannel();
+        Listener.Enqueue(channel);
+
         await Wait.UntilAsync(
-            () => Actor!.State == SessionState.Authenticating,
+            () => Manager.TryGet(channel.Id, out _),
+            "the session to be accepted");
+        SessionActor actor = Manager.Sessions.Single(candidate => candidate.Id == channel.Id);
+        await Wait.UntilAsync(
+            () => actor.State == SessionState.Authenticating,
             "the session to accept the transport");
-        return Actor!;
+        return new OnlineClient(actor, channel);
     }
 
     public async Task<SessionActor> CompleteHandshakeAsync(
         CancellationToken cancellationToken = default,
         Guid? contentRevision = null,
         ProtocolVersion? version = null,
-        ContentHash? schemaHash = null)
+        ContentHash? schemaHash = null,
+        bool tickAfterReady = true,
+        bool waitForSpawnTicket = true)
     {
-        var actor = await ConnectAsync(cancellationToken);
+        OnlineClient client = await ConnectClientAsync(cancellationToken);
+        Actor = client.Actor;
+        Channel = client.Channel;
+        return await CompleteHandshakeOnAsync(
+            client,
+            cancellationToken,
+            contentRevision,
+            version,
+            schemaHash,
+            tickAfterReady,
+            waitForSpawnTicket);
+    }
+
+    public async Task<SessionActor> CompleteHandshakeOnAsync(
+        OnlineClient client,
+        CancellationToken cancellationToken = default,
+        Guid? contentRevision = null,
+        ProtocolVersion? version = null,
+        ContentHash? schemaHash = null,
+        bool tickAfterReady = true,
+        bool waitForSpawnTicket = true)
+    {
+        SessionActor actor = client.Actor;
+        Channel = client.Channel;
+        Actor = actor;
         Guid revision = contentRevision ?? (Readiness.IsContentReady ? Content.Revision.Value : Guid.Empty);
 
         await SendHandshakeAsync(
+            client.Channel,
             MessageIds.ClientHello,
             new ClientHello(
                 version ?? new ProtocolVersion(1, 0),
@@ -435,7 +527,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                 (ulong)ProtocolCapabilities.Snapshots),
             cancellationToken);
 
-        var hello = await ReadControlAsync(cancellationToken);
+        var hello = await ReadControlAsync(client.Channel, cancellationToken);
         Assert.Equal(MessageIds.ServerHello, hello.MessageId);
         var serverHello = Assert.IsType<ServerHello>(hello.Payload);
         Assert.NotEqual(Guid.Empty, serverHello.SessionToken);
@@ -444,10 +536,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Assert.Equal((ushort)ProtocolCapabilities.Snapshots, (ushort)serverHello.Capabilities);
 
         await SendHandshakeAsync(
+            client.Channel,
             MessageIds.Authenticate,
             new Authenticate(Username, Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
             cancellationToken);
-        var auth = await ReadControlAsync(cancellationToken);
+        var auth = await ReadControlAsync(client.Channel, cancellationToken);
         Assert.Equal(MessageIds.AuthResult, auth.MessageId);
         var authResult = Assert.IsType<AuthResult>(auth.Payload);
         Assert.Equal(0, authResult.ErrorCode);
@@ -456,31 +549,78 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Assert.Equal(Character.Id, authResult.Characters[0].CharacterId);
 
         await SendHandshakeAsync(
+            client.Channel,
             MessageIds.SelectCharacter,
             new SelectCharacter(Character.Id),
             cancellationToken);
-        var manifest = await ReadControlAsync(cancellationToken);
+        var manifest = await ReadControlAsync(client.Channel, cancellationToken);
         Assert.Equal(MessageIds.ContentManifest, manifest.MessageId);
         var contentManifest = Assert.IsType<ContentManifest>(manifest.Payload);
         Assert.Equal(Content.Revision, new ContentRevision(contentManifest.ContentRevision));
         Assert.Equal((uint)Content.Assets.Count, contentManifest.AssetCount);
 
         await SendHandshakeAsync(
+            client.Channel,
             MessageIds.ZoneReady,
             new ZoneReady(TestData.Zone.Value, contentManifest.ContentRevision),
             cancellationToken);
 
-        await Wait.UntilAsync(() => actor.State == SessionState.Active, "the session to become active");
+        await Wait.UntilAsync(
+            () => actor.State is SessionState.EnteringZone or SessionState.Active or SessionState.Closed,
+            "the session to await the tick-boundary spawn");
+        if (!tickAfterReady && waitForSpawnTicket)
+        {
+            await Wait.UntilAsync(
+                () => actor.State is SessionState.Active or SessionState.Closed
+                    || (actor.State == SessionState.EnteringZone && SpawnRequests.Count > 0),
+                "the session to enqueue its spawn ticket");
+        }
+
+        if (tickAfterReady && actor.State == SessionState.EnteringZone)
+        {
+            Tick();
+        }
+
+        if (tickAfterReady)
+        {
+            await Wait.UntilAsync(
+                () => actor.State is SessionState.Active or SessionState.Closed,
+                "the session to confirm the spawn result");
+        }
+
         return actor;
     }
 
-    public async Task SendHandshakeAsync(ushort messageId, object payload, CancellationToken cancellationToken = default)
+    public Task SendHandshakeAsync(
+        ushort messageId,
+        object payload,
+        CancellationToken cancellationToken = default) =>
+        SendHandshakeAsync(
+            Channel ?? throw new InvalidOperationException("Connect before sending handshake frames."),
+            messageId,
+            payload,
+            cancellationToken);
+
+    public async Task SendHandshakeAsync(
+        FakeSessionChannel channel,
+        ushort messageId,
+        object payload,
+        CancellationToken cancellationToken = default)
     {
-        var channel = Channel ?? throw new InvalidOperationException("Connect before sending handshake frames.");
         uint sequence = _handshakeSequence++;
         channel.Push(
             ChannelKind.Control,
             Frame(messageId, payload, MessageChannel.Control, sequence));
+        await Task.CompletedTask;
+    }
+
+    public async Task SendRawAsync(
+        FakeSessionChannel channel,
+        ChannelKind kind,
+        byte[] payload,
+        CancellationToken cancellationToken = default)
+    {
+        channel.Push(kind, payload);
         await Task.CompletedTask;
     }
 
@@ -497,22 +637,29 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         await Task.CompletedTask;
     }
 
+    public Task<(ushort MessageId, object? Payload, byte[] Raw)> ReadControlAsync(
+        CancellationToken cancellationToken = default) =>
+        ReadControlAsync(
+            Channel ?? throw new InvalidOperationException("Connect before reading frames."),
+            cancellationToken);
+
     public async Task<(ushort MessageId, object? Payload, byte[] Raw)> ReadControlAsync(
+        FakeSessionChannel channel,
         CancellationToken cancellationToken = default)
     {
-        var channel = Channel ?? throw new InvalidOperationException("Connect before reading frames.");
+        int cursor = _controlCursors.GetValueOrDefault(channel.Id);
         await Wait.UntilAsync(
-            () => ControlFrameCount(channel) > _controlCursor,
+            () => ControlFrameCount(channel) > cursor,
             "a control frame from the server");
 
         byte[] raw;
         lock (channel.Sent)
         {
             raw = channel.Sent.Where(static entry => entry.Channel == ChannelKind.Control)
-                .ElementAt(_controlCursor).Payload;
+                .ElementAt(cursor).Payload;
         }
 
-        _controlCursor++;
+        _controlCursors[channel.Id] = cursor + 1;
         var frame = FrameCodec.Read(new ReadOnlySequence<byte>(raw));
         Assert.True(frame.Success, frame.Error?.Detail);
         byte[] body = frame.Payload.IsSingleSegment
@@ -534,6 +681,49 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, bodyWriter.WrittenSpan),
             bodyWriter.WrittenSpan);
         return framed.WrittenMemory.ToArray();
+    }
+
+    public static byte[] RawFrame(
+        ushort messageId,
+        MessageChannel channel,
+        uint sequence,
+        ReadOnlySpan<byte> payload)
+    {
+        byte[] raw = new byte[FrameCodec.StreamHeaderLength + payload.Length];
+        Span<byte> header = raw.AsSpan(0, FrameCodec.StreamHeaderLength);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header, (uint)payload.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header[4..], messageId);
+        header[6] = 0;
+        header[7] = (byte)channel;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header[8..], sequence);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+            header[12..],
+            CryBits.Protocol.Framing.Crc32C.Compute(payload));
+        payload.CopyTo(raw.AsSpan(FrameCodec.StreamHeaderLength));
+        return raw;
+    }
+
+    public IReadOnlyList<ushort> SentControlMessageIds(FakeSessionChannel channel)
+    {
+        var ids = new List<ushort>();
+        lock (channel.Sent)
+        {
+            foreach (var entry in channel.Sent)
+            {
+                if (entry.Channel != ChannelKind.Control)
+                {
+                    continue;
+                }
+
+                var frame = FrameCodec.Read(new ReadOnlySequence<byte>(entry.Payload));
+                if (frame.Success)
+                {
+                    ids.Add(frame.Header.MessageId);
+                }
+            }
+        }
+
+        return ids;
     }
 
     public IReadOnlyList<ushort> SentControlMessageIds()
@@ -583,12 +773,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             NullLogger<SessionActor>.Instance,
             Metrics,
             transport,
-            pipeline);
+            pipeline,
+            SpawnRequests);
         _created.Add(actor);
         return actor;
     }
-
-    private int _controlCursor;
 
     private int ControlFrameCount(FakeSessionChannel channel)
     {
@@ -624,7 +813,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             NullLogger<SessionActor>.Instance,
             Metrics,
             transport,
-            pipeline);
+            pipeline,
+            SpawnRequests);
         _created.Add(actor);
         Actor = actor;
         return actor;
@@ -641,8 +831,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             World,
             World,
             Readiness,
-            Spawner,
-            Persistence,
             NullLogger<SessionHandshakePipeline>.Instance);
 
     /// <inheritdoc />

@@ -15,6 +15,7 @@ using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Zones;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 using WireProtocolError = CryBits.Protocol.Messages.ProtocolError;
 
@@ -301,6 +302,40 @@ public sealed class OnlineHandshakeTests
     }
 
     [Fact]
+    public async Task Zone_ready_does_not_mutate_world_spatial_or_party_state_before_a_tick()
+    {
+        PartyRecord party = TestData.Party(TestData.CharacterId, OtherCharacterId);
+        await using var harness = new OnlineServerHarness(party: party);
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(
+            client,
+            TestContext.Current.CancellationToken,
+            tickAfterReady: false);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.EnteringZone,
+            "the session to await its tick-boundary spawn");
+
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.Equal(0, harness.Zone.Spatial.Count);
+        Assert.Equal(0, harness.Parties.ActivePartyCount);
+        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
+        Assert.Equal(1, harness.SpawnRequests.Count);
+
+        harness.Tick();
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Active,
+            "the tick to spawn the character");
+
+        Assert.True(harness.Zone.World.Entities.IsAlive(client.Actor.SpawnHandle));
+        Assert.Equal(1, harness.Zone.Spatial.Count);
+        Assert.Equal(1, harness.Parties.ActivePartyCount);
+        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(0, harness.SpawnRequests.Count);
+    }
+
+    [Fact]
     public async Task Spawned_character_accepts_movement_and_attack_and_persists_on_drain()
     {
         await using var harness = new OnlineServerHarness();
@@ -405,6 +440,688 @@ public sealed class OnlineHandshakeTests
                     new System.Buffers.ReadOnlySequence<byte>(entry.Payload));
                 return frame.Success && frame.Header.MessageId == MessageIds.ProtocolError;
             });
+    }
+
+    [Theory]
+    [InlineData("authenticate-before-hello")]
+    [InlineData("select-before-auth-result")]
+    [InlineData("zone-ready-before-selection")]
+    [InlineData("duplicate-authenticate")]
+    [InlineData("duplicate-selection")]
+    [InlineData("duplicate-zone-ready-after-active")]
+    public async Task Invalid_handshake_transitions_are_rejected_once(string scenario)
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            ProtocolSchema.Hash,
+            "crybits-test-client",
+            harness.Content.Revision.Value,
+            (ulong)ProtocolCapabilities.Snapshots);
+
+        switch (scenario)
+        {
+            case "authenticate-before-hello":
+                await harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.Authenticate,
+                    new Authenticate(harness.Username, harness.Password, Guid.NewGuid()),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "select-before-auth-result":
+                await SendHelloAndReadAsync(harness, client, hello);
+                await harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.SelectCharacter,
+                    new SelectCharacter(harness.Character.Id),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "zone-ready-before-selection":
+                await SendHelloAndReadAsync(harness, client, hello);
+                await SendCredentialsAndReadAsync(harness, client);
+                await harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.ZoneReady,
+                    new ZoneReady(TestData.Zone.Value, harness.Content.Revision.Value),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "duplicate-authenticate":
+                await SendHelloAndReadAsync(harness, client, hello);
+                await SendCredentialsAndReadAsync(harness, client);
+                await harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.Authenticate,
+                    new Authenticate(harness.Username, harness.Password, Guid.CreateVersion7()),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "duplicate-selection":
+                await SendHelloAndReadAsync(harness, client, hello);
+                await SendCredentialsAndReadAsync(harness, client);
+                await SelectAndReadManifestAsync(harness, client);
+                await harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.SelectCharacter,
+                    new SelectCharacter(harness.Character.Id),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "duplicate-zone-ready-after-active":
+                await harness.CompleteHandshakeOnAsync(client, TestContext.Current.CancellationToken);
+                Assert.Equal(SessionState.Active, client.Actor.State);
+                await harness.SendHandshakeAsync(
+                    client.Channel,
+                    MessageIds.ZoneReady,
+                    new ZoneReady(TestData.Zone.Value, harness.Content.Revision.Value),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            default:
+                throw new InvalidOperationException("Unknown scenario " + scenario + ".");
+        }
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.InvalidState,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the invalid transition to close once");
+        Assert.Single(harness.SentControlMessageIds(client.Channel), id => id == MessageIds.ProtocolError);
+    }
+
+    [Fact]
+    public async Task Zone_ready_with_wrong_revision_is_rejected()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await ReachZoneReadyAsync(harness, client);
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ZoneReady,
+            new ZoneReady(TestData.Zone.Value, Guid.CreateVersion7()),
+            TestContext.Current.CancellationToken);
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.ContentMismatch,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the revision mismatch to close once");
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+    }
+
+    [Fact]
+    public async Task Zone_ready_for_unknown_zone_is_refused_without_entering_the_world()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await ReachZoneReadyAsync(harness, client);
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ZoneReady,
+            new ZoneReady(Guid.CreateVersion7(), harness.Content.Revision.Value),
+            TestContext.Current.CancellationToken);
+
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the unknown zone refusal to close once");
+        Assert.Equal(SessionCloseReason.NotReady, client.Actor.CloseReason);
+        Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.DoesNotContain((ushort)MessageIds.ProtocolError, harness.SentControlMessageIds(client.Channel));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Handshake_timeout_closes_once_in_pre_active_states(int state)
+    {
+        var timeouts = new SessionTimeoutOptions
+        {
+            ConnectingMilliseconds = 1_000,
+            AuthenticatingMilliseconds = 1_000,
+            SelectingCharacterMilliseconds = 1_000,
+            LoadingContentMilliseconds = 1_000,
+            EnteringZoneMilliseconds = 1_000,
+            ActiveIdleMilliseconds = 60_000,
+            DrainingMilliseconds = 5_000,
+        };
+        await using var harness = new OnlineServerHarness(timeouts: timeouts);
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            ProtocolSchema.Hash,
+            "crybits-test-client",
+            harness.Content.Revision.Value,
+            (ulong)ProtocolCapabilities.Snapshots);
+
+        if (state >= 1)
+        {
+            await SendHelloAndReadAsync(harness, client, hello);
+        }
+
+        if (state >= 2)
+        {
+            await SendCredentialsAndReadAsync(harness, client);
+        }
+
+        harness.Clock.Advance(5_000);
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.Timeout,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the handshake timeout to close once");
+        Assert.Equal(SessionCloseReason.Timeout, client.Actor.CloseReason);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Peer_protocol_error_terminates_without_a_reply(bool active)
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+
+        if (active)
+        {
+            await harness.CompleteHandshakeOnAsync(client, TestContext.Current.CancellationToken);
+            Assert.Equal(SessionState.Active, client.Actor.State);
+        }
+
+        int replies = harness.SentControlMessageIds(client.Channel).Count;
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ProtocolError,
+            new WireProtocolError((ushort)ProtocolErrorCode.InvalidState, "peer terminated"),
+            TestContext.Current.CancellationToken);
+
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the peer protocol error to close once");
+        Assert.Equal(SessionCloseReason.PeerProtocolError, client.Actor.CloseReason);
+        Assert.Equal(replies, harness.SentControlMessageIds(client.Channel).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Character_not_found_or_unowned_is_rejected(bool notOwned)
+    {
+        CryBits.Core.Results.Error error = notOwned
+            ? CharacterErrors.NotOwnedError("The character belongs to another account.")
+            : CharacterErrors.NotFoundError("The character does not exist.");
+        await using var harness = new OnlineServerHarness(
+            characters: new StubCharacterService(TestData.Character(), error));
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            ProtocolSchema.Hash,
+            "crybits-test-client",
+            harness.Content.Revision.Value,
+            (ulong)ProtocolCapabilities.Snapshots);
+
+        await SendHelloAndReadAsync(harness, client, hello);
+        await SendCredentialsAndReadAsync(harness, client);
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.SelectCharacter,
+            new SelectCharacter(harness.Character.Id),
+            TestContext.Current.CancellationToken);
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.CharacterNotFound,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the character lookup refusal to close once");
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+    }
+
+    [Theory]
+    [InlineData("malformed", (ushort)ProtocolErrorCode.BadFrame)]
+    [InlineData("unknown", (ushort)ProtocolErrorCode.UnknownMessage)]
+    [InlineData("wrong-channel", (ushort)ProtocolErrorCode.BadFrame)]
+    public async Task Malformed_unknown_and_wrong_channel_handshake_frames_are_rejected(
+        string scenario,
+        ushort expectedCode)
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+
+        switch (scenario)
+        {
+            case "malformed":
+                await harness.SendRawAsync(
+                    client.Channel,
+                    ChannelKind.Control,
+                    [1, 2, 3],
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "unknown":
+                await harness.SendRawAsync(
+                    client.Channel,
+                    ChannelKind.Control,
+                    OnlineServerHarness.RawFrame(60_000, MessageChannel.Control, 0, [1]),
+                    TestContext.Current.CancellationToken);
+                break;
+
+            case "wrong-channel":
+                byte[] hello = harness.Frame(
+                    MessageIds.ClientHello,
+                    new ClientHello(
+                        new ProtocolVersion(1, 0),
+                        ProtocolSchema.Hash,
+                        "crybits-test-client",
+                        harness.Content.Revision.Value,
+                        (ulong)ProtocolCapabilities.Snapshots),
+                    MessageChannel.Control,
+                    0);
+                await harness.SendRawAsync(
+                    client.Channel,
+                    ChannelKind.Commands,
+                    hello,
+                    TestContext.Current.CancellationToken);
+                break;
+
+            default:
+                throw new InvalidOperationException("Unknown scenario " + scenario + ".");
+        }
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
+        Assert.Equal(expectedCode, Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the malformed handshake frame to close once");
+        Assert.Equal(0, harness.Queue.Count);
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+    }
+
+    [Fact]
+    public async Task Publishing_content_mid_handshake_is_rejected_at_zone_ready()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            ProtocolSchema.Hash,
+            "crybits-test-client",
+            harness.Content.Revision.Value,
+            (ulong)ProtocolCapabilities.Snapshots);
+        await SendHelloAndReadAsync(harness, client, hello);
+        await SendCredentialsAndReadAsync(harness, client);
+        ContentManifest manifest = await SelectAndReadManifestAsync(harness, client);
+
+        harness.Readiness.Publish(harness.Content.WithRevision(new ContentRevision(Guid.CreateVersion7())));
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ZoneReady,
+            new ZoneReady(TestData.Zone.Value, manifest.ContentRevision),
+            TestContext.Current.CancellationToken);
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.ContentMismatch,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the mid-handshake content publish to close once");
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.Equal(0, harness.SpawnRequests.Count);
+    }
+
+    [Fact]
+    public async Task Publishing_content_after_zone_ready_fails_the_tick_boundary_spawn()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(
+            client,
+            TestContext.Current.CancellationToken,
+            tickAfterReady: false);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.EnteringZone,
+            "the session to await its tick-boundary spawn");
+
+        harness.Readiness.Publish(harness.Content.WithRevision(new ContentRevision(Guid.CreateVersion7())));
+        harness.Tick();
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.Internal,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the changed-content spawn failure to close once");
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+    }
+
+    [Fact]
+    public async Task Publishing_the_first_content_after_hello_is_rejected_instead_of_reusing_the_empty_revision()
+    {
+        await using var harness = new OnlineServerHarness(publishContent: false);
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            ProtocolSchema.Hash,
+            "crybits-test-client",
+            Guid.Empty,
+            (ulong)ProtocolCapabilities.Snapshots);
+        await SendHelloAndReadAsync(harness, client, hello);
+        await SendCredentialsAndReadAsync(harness, client);
+        ContentManifest manifest = await SelectAndReadManifestAsync(harness, client);
+        Assert.Equal(Guid.Empty, manifest.ContentRevision);
+
+        harness.Readiness.Publish(harness.Content);
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ZoneReady,
+            new ZoneReady(TestData.Zone.Value, Guid.Empty),
+            TestContext.Current.CancellationToken);
+
+        var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.ContentMismatch,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the first content publish to close once");
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+    }
+
+    [Fact]
+    public async Task Zone_entry_wait_for_a_spawn_result_times_out_and_the_late_ticket_is_skipped()
+    {
+        var timeouts = new SessionTimeoutOptions
+        {
+            ConnectingMilliseconds = 10_000,
+            AuthenticatingMilliseconds = 10_000,
+            SelectingCharacterMilliseconds = 10_000,
+            LoadingContentMilliseconds = 10_000,
+            EnteringZoneMilliseconds = 1_000,
+            ActiveIdleMilliseconds = 60_000,
+            DrainingMilliseconds = 5_000,
+        };
+        await using var harness = new OnlineServerHarness(timeouts: timeouts);
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(
+            client,
+            TestContext.Current.CancellationToken,
+            tickAfterReady: false);
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.EnteringZone,
+            "the session to await the tick-boundary spawn");
+        Assert.Equal(1, harness.SpawnRequests.Count);
+
+        harness.Clock.Advance(5_000);
+
+        await Wait.UntilAsync(
+            () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
+            "the pending spawn wait to time out once");
+        Assert.Equal(SessionCloseReason.Timeout, client.Actor.CloseReason);
+
+        harness.Tick();
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
+    }
+
+    [Fact]
+    public async Task Duplicate_login_of_the_same_character_is_rejected_while_the_first_stays_active()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient first = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(first, TestContext.Current.CancellationToken);
+        Assert.Equal(SessionState.Active, first.Actor.State);
+        EntityHandle original = first.Actor.SpawnHandle;
+
+        OnlineServerHarness.OnlineClient second = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(second, TestContext.Current.CancellationToken);
+
+        var refusal = await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.InvalidState,
+            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        await Wait.UntilAsync(
+            () => second.Actor.State == SessionState.Closed && second.Channel.CloseCount == 1,
+            "the duplicate login to close once");
+
+        Assert.Equal(SessionState.Active, first.Actor.State);
+        Assert.Equal(original, first.Actor.SpawnHandle);
+        Assert.True(harness.Zone.World.Entities.IsAlive(original));
+        Assert.Equal(1, CountEntitiesWithKey(harness.Zone, EntityKeyFor(harness.Character.Id)));
+    }
+
+    [Fact]
+    public async Task Reconnect_despawns_the_released_character_at_the_tick_boundary_and_spawns_a_new_handle()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient first = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(first, TestContext.Current.CancellationToken);
+        EntityHandle original = first.Actor.SpawnHandle;
+        Assert.Equal(SessionState.Active, first.Actor.State);
+
+        await first.Actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+        harness.Tick();
+
+        Assert.False(harness.Zone.World.Entities.IsAlive(original));
+        Assert.Equal(0, CountEntitiesWithKey(harness.Zone, EntityKeyFor(harness.Character.Id)));
+        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+
+        OnlineServerHarness.OnlineClient second = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(second, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Active, second.Actor.State);
+        Assert.NotEqual(EntityHandle.None, second.Actor.SpawnHandle);
+        Assert.True(harness.Zone.World.Entities.IsAlive(second.Actor.SpawnHandle));
+        Assert.Equal(1, CountEntitiesWithKey(harness.Zone, EntityKeyFor(harness.Character.Id)));
+        Assert.Equal(1, harness.Zone.Spatial.Count);
+        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+    }
+
+    [Fact]
+    public async Task Concurrent_tick_loop_and_handshake_spawn_only_on_the_tick_thread()
+    {
+        var spawner = new ThreadRecordingSpawnerFactory();
+        await using var harness = new OnlineServerHarness(
+            spawnerFactory: parties => spawner.Create(parties));
+
+        var tickThread = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stopping = new CancellationTokenSource();
+        Task ticks = Task.Factory.StartNew(
+            () =>
+            {
+                tickThread.SetResult(Environment.CurrentManagedThreadId);
+                while (!stopping.IsCancellationRequested)
+                {
+                    harness.Tick();
+                    Thread.Sleep(1);
+                }
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+
+        int tickThreadId = await tickThread.Task.WaitAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+                TestContext.Current.CancellationToken);
+            await harness.CompleteHandshakeOnAsync(
+                client,
+                TestContext.Current.CancellationToken,
+                tickAfterReady: false,
+                waitForSpawnTicket: false);
+            await Wait.UntilAsync(
+                () => client.Actor.State is SessionState.Active or SessionState.Closed,
+                "the concurrent tick loop to spawn and activate the character");
+
+            Assert.Equal(SessionState.Active, client.Actor.State);
+            Assert.NotEqual(EntityHandle.None, client.Actor.SpawnHandle);
+            Assert.True(harness.Zone.World.Entities.IsAlive(client.Actor.SpawnHandle));
+            Assert.Single(spawner.ThreadIds);
+            Assert.Equal(tickThreadId, spawner.ThreadIds.Single());
+        }
+        finally
+        {
+            stopping.Cancel();
+            await ticks.WaitAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Tick_boundary_spawn_binds_persistence_once_before_the_observer_registers()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
+            TestContext.Current.CancellationToken);
+        await harness.CompleteHandshakeOnAsync(client, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SessionState.Active, client.Actor.State);
+        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+
+        harness.Tick();
+        Assert.Equal(1, harness.Host.ObserverCount);
+        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+    }
+
+    private static async Task SendHelloAndReadAsync(
+        OnlineServerHarness harness,
+        OnlineServerHarness.OnlineClient client,
+        ClientHello hello)
+    {
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ClientHello,
+            hello,
+            TestContext.Current.CancellationToken);
+        var reply = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ServerHello, reply.MessageId);
+    }
+
+    private static async Task SendCredentialsAndReadAsync(
+        OnlineServerHarness harness,
+        OnlineServerHarness.OnlineClient client)
+    {
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.Authenticate,
+            new Authenticate(
+                harness.Username,
+                harness.Password,
+                Guid.Parse("a0000000-0000-4000-8000-000000000001")),
+            TestContext.Current.CancellationToken);
+        var reply = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.AuthResult, reply.MessageId);
+    }
+
+    private static async Task<ContentManifest> SelectAndReadManifestAsync(
+        OnlineServerHarness harness,
+        OnlineServerHarness.OnlineClient client)
+    {
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.SelectCharacter,
+            new SelectCharacter(harness.Character.Id),
+            TestContext.Current.CancellationToken);
+        var reply = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
+        Assert.Equal(MessageIds.ContentManifest, reply.MessageId);
+        return Assert.IsType<ContentManifest>(reply.Payload);
+    }
+
+    private static async Task ReachZoneReadyAsync(
+        OnlineServerHarness harness,
+        OnlineServerHarness.OnlineClient client)
+    {
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            ProtocolSchema.Hash,
+            "crybits-test-client",
+            harness.Content.Revision.Value,
+            (ulong)ProtocolCapabilities.Snapshots);
+        await SendHelloAndReadAsync(harness, client, hello);
+        await SendCredentialsAndReadAsync(harness, client);
+        await SelectAndReadManifestAsync(harness, client);
+        await Task.Delay(10, TestContext.Current.CancellationToken);
+    }
+
+    private static int CountEntitiesWithKey(ZoneState zone, EntityKey key)
+    {
+        var count = 0;
+        foreach (var handle in zone.World.Entities.Alive())
+        {
+            if (zone.World.Entities.Key(handle).Equals(key))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private sealed class ThreadRecordingSpawnerFactory
+    {
+        public List<int> ThreadIds { get; } = [];
+
+        public ICharacterSpawner Create(PartyRegistry parties) =>
+            new ThreadRecordingSpawner(new CharacterSpawner(parties), ThreadIds);
+    }
+
+    private sealed class ThreadRecordingSpawner : ICharacterSpawner
+    {
+        private readonly ICharacterSpawner _inner;
+        private readonly List<int> _threadIds;
+
+        public ThreadRecordingSpawner(ICharacterSpawner inner, List<int> threadIds)
+        {
+            _inner = inner;
+            _threadIds = threadIds;
+        }
+
+        public CryBits.Core.Results.Result<EntityHandle> Spawn(
+            ZoneState zone,
+            CryBits.Content.Catalogs.ContentSnapshot content,
+            CharacterSpawnRequest spawn,
+            CryBits.Core.Time.Tick tick = default)
+        {
+            lock (_threadIds)
+            {
+                _threadIds.Add(Environment.CurrentManagedThreadId);
+            }
+
+            return _inner.Spawn(zone, content, spawn, tick);
+        }
     }
 
     private static EntityKey EntityKeyFor(Guid characterId) => new(characterId);

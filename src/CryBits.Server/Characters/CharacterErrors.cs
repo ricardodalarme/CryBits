@@ -26,6 +26,15 @@ public static class CharacterErrors
     /// <summary>The character cannot enter because content is not ready.</summary>
     public const string ContentNotReady = "character.content_not_ready";
 
+    /// <summary>The character is already live in a simulated zone.</summary>
+    public const string AlreadyOnline = "character.already_online";
+
+    /// <summary>The character's durable party could not be restored into the world registry.</summary>
+    public const string PartyRestoreFailed = "character.party_restore_failed";
+
+    /// <summary>No free spawn tile is available at the requested or adjacent tiles.</summary>
+    public const string NoSpawnTile = "character.no_spawn_tile";
+
     /// <summary>The character's zone has no snapshot baseline yet.</summary>
     public const string NoBaseline = "character.no_baseline";
 
@@ -54,4 +63,16 @@ public static class CharacterErrors
     /// <summary>Creates a failure for a character that cannot enter because live content does not describe it.</summary>
     /// <param name="message">The human-readable detail.</param>
     public static Error ContentNotReadyError(string message) => new(ContentNotReady, message);
+
+    /// <summary>Creates a failure for a character that is already live in a zone.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    public static Error AlreadyOnlineError(string message) => new(AlreadyOnline, message);
+
+    /// <summary>Creates a failure for a party membership that could not be restored.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    public static Error PartyRestoreFailedError(string message) => new(PartyRestoreFailed, message);
+
+    /// <summary>Creates a failure for a spawn with no available tile.</summary>
+    /// <param name="message">The human-readable detail.</param>
+    public static Error NoSpawnTileError(string message) => new(NoSpawnTile, message);
 }

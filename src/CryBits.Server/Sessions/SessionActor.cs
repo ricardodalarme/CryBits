@@ -62,6 +62,7 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly ServerMetrics? _metrics;
     private readonly ISessionTransport? _snapshots;
     private readonly ISessionHandshake? _handshake;
+    private readonly ICharacterSpawnRequestSink? _spawnRequests;
     private readonly SessionInbox _inbox;
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
@@ -85,6 +86,7 @@ public sealed class SessionActor : IAsyncDisposable
     private Guid _accountId;
     private Guid _characterId;
     private CharacterSnapshot? _character;
+    private EntityKey _pendingSpawnKey = EntityKey.Empty;
     private SessionCloseReason _closeReason = SessionCloseReason.None;
 
     /// <summary>Creates a session actor.</summary>
@@ -107,6 +109,10 @@ public sealed class SessionActor : IAsyncDisposable
     /// The per-session wire handshake pipeline, or <see langword="null"/> when the host drives the actor
     /// lifecycle directly with already-decoded facts.
     /// </param>
+    /// <param name="spawnRequests">
+    /// The tick-boundary character spawn sink, or <see langword="null"/> when the host cannot spawn a
+    /// handshake-selected character.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     public SessionActor(
@@ -121,7 +127,8 @@ public sealed class SessionActor : IAsyncDisposable
         ILogger<SessionActor>? logger = null,
         ServerMetrics? metrics = null,
         ISessionTransport? snapshots = null,
-        ISessionHandshake? handshake = null)
+        ISessionHandshake? handshake = null,
+        ICharacterSpawnRequestSink? spawnRequests = null)
     {
         if (id.IsEmpty)
         {
@@ -138,6 +145,7 @@ public sealed class SessionActor : IAsyncDisposable
         _metrics = metrics;
         _snapshots = snapshots;
         _handshake = handshake;
+        _spawnRequests = spawnRequests;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
     }
@@ -421,9 +429,11 @@ public sealed class SessionActor : IAsyncDisposable
                 return;
             }
 
-            if (State != SessionState.Active)
+            if (!_handshake.IsActive && State != SessionState.Active)
             {
-                // The handshake owns the pre-Active deadlines; the actor idle deadline applies once active.
+                // Before ZoneReady the handshake owns the deadline. After it, the zone-entry wait for the
+                // tick-boundary spawn result uses the actor lifecycle deadline, and once Active the idle
+                // deadline applies.
                 return;
             }
         }
@@ -606,6 +616,14 @@ public sealed class SessionActor : IAsyncDisposable
                 await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
                 break;
 
+            case SessionMessage.CharacterSpawned spawned:
+                await HandleCharacterSpawnedAsync(spawned, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case SessionMessage.CharacterSpawnFailed failed:
+                await HandleCharacterSpawnFailedAsync(failed, cancellationToken).ConfigureAwait(false);
+                break;
+
             case SessionMessage.CommandPayload command:
                 await HandleCommandAsync(command, cancellationToken).ConfigureAwait(false);
                 break;
@@ -723,6 +741,63 @@ public sealed class SessionActor : IAsyncDisposable
 
         _observer.EnterZone(new CryBits.Core.Ids.ZoneId(zone));
         await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleCharacterSpawnedAsync(
+        SessionMessage.CharacterSpawned spawned,
+        CancellationToken cancellationToken)
+    {
+        if (State == SessionState.Closed)
+        {
+            return;
+        }
+
+        if (State != SessionState.EnteringZone
+            || _character is null
+            || !_pendingSpawnKey.Equals(spawned.Key)
+            || !_pendingSpawnKey.Equals(_character.Key))
+        {
+            await CloseLocalAsync(
+                    SessionCloseReason.ProtocolViolation,
+                    sendProtocolError: true,
+                    ProtocolErrorCode.InvalidState,
+                    "The spawn confirmation did not match the pending zone entry.",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        _pendingSpawnKey = EntityKey.Empty;
+        _spawnHandle = spawned.Handle;
+        _observer.EnterZone(spawned.Zone);
+        await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask HandleCharacterSpawnFailedAsync(
+        SessionMessage.CharacterSpawnFailed failed,
+        CancellationToken cancellationToken)
+    {
+        if (State == SessionState.Closed)
+        {
+            return;
+        }
+
+        _pendingSpawnKey = EntityKey.Empty;
+        ProtocolErrorCode code = failed.Code == CharacterErrors.AlreadyOnline
+            ? ProtocolErrorCode.InvalidState
+            : ProtocolErrorCode.Internal;
+        _logger.LogWarning(
+            "Session {SessionId} character spawn in zone {ZoneId} failed with {ErrorCode}.",
+            Id,
+            failed.Zone,
+            failed.Code);
+        await CloseLocalAsync(
+                SessionCloseReason.NotReady,
+                sendProtocolError: true,
+                code,
+                failed.Detail,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask HandleCommandAsync(
@@ -904,14 +979,40 @@ public sealed class SessionActor : IAsyncDisposable
                     await ApplyAsync(SessionTrigger.ContentLoadCompleted, cancellationToken).ConfigureAwait(false);
                 }
 
-                if (State == SessionState.Closed)
+                if (State != SessionState.EnteringZone)
                 {
+                    if (State != SessionState.Closed)
+                    {
+                        await CloseLocalAsync(
+                                SessionCloseReason.ProtocolViolation,
+                                sendProtocolError: true,
+                                ProtocolErrorCode.InvalidState,
+                                "ZoneReady arrived while the session was not loading content.",
+                                cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
                     return;
                 }
 
-                _spawnHandle = completed.Handle;
-                _observer.EnterZone(completed.Zone);
-                await ApplyAsync(SessionTrigger.ZoneEntered, cancellationToken).ConfigureAwait(false);
+                var ticket = new CharacterSpawnTicket(Id, completed.Zone, completed.Content, completed.Spawn);
+                if (_spawnRequests is null || !_spawnRequests.TryEnqueue(ticket))
+                {
+                    _logger.LogWarning(
+                        "Session {SessionId} could not enqueue its character spawn request for zone {ZoneId}.",
+                        Id,
+                        completed.Zone);
+                    await CloseLocalAsync(
+                            SessionCloseReason.NotReady,
+                            sendProtocolError: false,
+                            ProtocolErrorCode.None,
+                            string.Empty,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                _pendingSpawnKey = completed.Spawn.Key;
                 return;
 
             case SessionHandshakeOutcome.Reject reject:

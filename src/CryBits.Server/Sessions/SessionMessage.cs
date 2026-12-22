@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Messages;
 
@@ -51,6 +52,18 @@ public abstract record SessionMessage
 
     /// <summary>The session entered its zone.</summary>
     public sealed record ZoneEntered : SessionMessage;
+
+    /// <summary>The authoritative tick spawned the session's character in its zone.</summary>
+    /// <param name="Zone">The zone the character entered.</param>
+    /// <param name="Handle">The zone-local handle of the spawned entity.</param>
+    /// <param name="Key">The durable character key bound to the entity.</param>
+    public sealed record CharacterSpawned(ZoneId Zone, EntityHandle Handle, EntityKey Key) : SessionMessage;
+
+    /// <summary>The authoritative tick refused to spawn the session's character.</summary>
+    /// <param name="Zone">The zone the character attempted to enter.</param>
+    /// <param name="Code">The stable character error code.</param>
+    /// <param name="Detail">The deterministic, non-sensitive explanation.</param>
+    public sealed record CharacterSpawnFailed(ZoneId Zone, string Code, string Detail) : SessionMessage;
 
     /// <summary>A command payload arrived from the transport.</summary>
     /// <param name="Channel">The channel it arrived on.</param>

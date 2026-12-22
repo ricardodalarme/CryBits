@@ -11,9 +11,7 @@ using CryBits.Protocol.Messages;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Options;
-using CryBits.Server.Persistence;
 using CryBits.Server.World;
-using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WireAuthResult = CryBits.Protocol.Messages.AuthResult;
@@ -36,9 +34,6 @@ public interface ISessionHandshake
 {
     /// <summary>Returns whether the handshake completed and the session may accept gameplay traffic.</summary>
     bool IsActive { get; }
-
-    /// <summary>Returns whether the handshake machine is closed.</summary>
-    bool IsClosed { get; }
 
     /// <summary>Decodes and routes one inbound frame from the peer.</summary>
     /// <param name="channel">The transport channel the frame arrived on.</param>
@@ -101,14 +96,14 @@ public abstract record SessionHandshakeOutcome
         CharacterSpawnRequest Spawn,
         ContentManifest Manifest) : SessionHandshakeOutcome;
 
-    /// <summary>The zone readiness was accepted and the session may enter the zone.</summary>
+    /// <summary>The zone readiness was accepted and the tick may spawn the character.</summary>
     /// <param name="Spawn">The selected character.</param>
     /// <param name="Zone">The zone the client reported ready.</param>
-    /// <param name="Handle">The zone-local handle of the spawned entity.</param>
+    /// <param name="Content">The content snapshot pinned for the whole handshake.</param>
     public sealed record Completed(
         CharacterSpawnRequest Spawn,
         ZoneId Zone,
-        EntityHandle Handle) : SessionHandshakeOutcome;
+        ContentSnapshot Content) : SessionHandshakeOutcome;
 
     /// <summary>A local rejection that must be sent as a framed <c>ProtocolError</c> before closing.</summary>
     /// <param name="Rejection">The rejection payload.</param>
@@ -152,8 +147,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly IWorldRuntime _world;
     private readonly IWorldEntryGate _entryGate;
     private readonly IContentReadiness _content;
-    private readonly ICharacterSpawner _spawner;
-    private readonly TickCharacterPersistence _persistence;
     private readonly ILogger<SessionHandshakePipeline> _logger;
     private readonly long _initialDeadline;
 
@@ -173,8 +166,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <param name="world">The zone runtime the selected character enters.</param>
     /// <param name="entryGate">The content and baseline entry gate.</param>
     /// <param name="content">The live content readiness source.</param>
-    /// <param name="spawner">The character spawn producer.</param>
-    /// <param name="persistence">The tick persistence boundary the spawned character is bound to.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
@@ -187,8 +178,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         IWorldRuntime world,
         IWorldEntryGate entryGate,
         IContentReadiness content,
-        ICharacterSpawner spawner,
-        TickCharacterPersistence persistence,
         ILogger<SessionHandshakePipeline>? logger = null)
     {
         if (sessionId.IsEmpty)
@@ -205,8 +194,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _content = content ?? throw new ArgumentNullException(nameof(content));
-        _spawner = spawner ?? throw new ArgumentNullException(nameof(spawner));
-        _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
 
         _initialDeadline = NextDeadline(_clock.NowMilliseconds, ServerHandshakeState.AwaitingClientHello);
@@ -216,12 +203,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     /// <inheritdoc />
     public bool IsActive => _handshake.State == ServerHandshakeState.Active;
-
-    /// <inheritdoc />
-    public bool IsClosed => _handshake.IsClosed;
-
-    /// <summary>The selected character's spawn request, or <see langword="null"/> before selection.</summary>
-    public CharacterSpawnRequest? SelectedCharacter => _selected;
 
     /// <inheritdoc />
     public async ValueTask<SessionHandshakeOutcome> ReceiveAsync(
@@ -490,24 +471,23 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.InvalidState, "ZoneReady arrived before a character was selected.");
         }
 
-        ZoneState? zoneState = _world.FindZone(zone);
-        ContentSnapshot? content = _content.Snapshot;
-        if (zoneState is null || content is null)
+        ContentSnapshot? pinned = _handshakeContent;
+        ContentSnapshot? live = _content.Snapshot;
+        if (pinned is null || live is null || live.Revision != pinned.Revision)
+        {
+            _handshake.Close();
+            return Reject(
+                ProtocolErrorCode.ContentMismatch,
+                "Live content changed while the handshake was in progress; open a new session.");
+        }
+
+        if (_world.FindZone(zone) is null)
         {
             _handshake.Close();
             return new SessionHandshakeOutcome.LocalClose(SessionCloseReason.NotReady);
         }
 
-        var spawned = _spawner.Spawn(zoneState, content, selected);
-        if (spawned.IsFailure)
-        {
-            _handshake.Close();
-            return new SessionHandshakeOutcome.Reject(
-                new ProtocolRejection(ProtocolErrorCode.Internal, spawned.Error.Message));
-        }
-
-        _persistence.BindCharacter(selected.Key, selected.Record);
-        return new SessionHandshakeOutcome.Completed(selected, zone, spawned.Value);
+        return new SessionHandshakeOutcome.Completed(selected, zone, pinned);
     }
 
     private SessionHandshakeOutcome AcceptProtocolError(in WireProtocolError message)
@@ -609,6 +589,9 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private ServerHandshake BuildHandshake(ContentSnapshot? content, long deadline)
     {
         Guid revision = content?.Revision.Value ?? Guid.Empty;
+        // The protocol carries a manifest hash, while the content snapshot exposes no bundle hash today.
+        // Derive a deterministic identity from the pinned revision and schema so the field is stable for
+        // one pinned handshake; this fabricated value is recorded for the orchestrator as a follow-up.
         ContentHash manifestHash = content is null
             ? ContentHash.FromUtf8("crybits-content:none")
             : ContentHash.FromUtf8(

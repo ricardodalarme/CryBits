@@ -193,6 +193,12 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(static _ => new BoundedPartyStore());
         services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
 
+        // One explicit world-scoped party registry is shared by the zones, the presence sink, and the spawn
+        // producer. It is a service seam rather than a cast on the zone layout, so an alternate layout never
+        // silently borrows or drops the production registry.
+        services.TryAddSingleton(provider =>
+            new PartyRegistry(PartyRules.Default, provider.GetRequiredService<IPartyStore>()));
+
         // The production gameplay layout: the full component registry, the merged W4 system graph, and one
         // factory per configured zone. It replaces the empty layout, which stays available for a host or a
         // test that deliberately simulates nothing. The concrete registration is shared so the presence seam
@@ -203,20 +209,31 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ICharacterSnapshotSink>(),
                 provider.GetRequiredService<IPartyStore>(),
                 provider.GetRequiredService<ITradeJournal>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
+                provider.GetRequiredService<PartyRegistry>()));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 
         // A released character is reported to the world-scoped party registry, or a disconnected member would
         // stay online in a registry no tick repairs.
         services.TryAddSingleton<ISessionPresenceSink>(provider =>
-            new PartySessionPresence(provider.GetRequiredService<ProductionServerZoneLayout>().Parties));
+            new PartySessionPresence(provider.GetRequiredService<PartyRegistry>()));
+
+        // The tick-boundary spawn queue is shared by the session actors (producer) and the tick host (drain).
+        services.TryAddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            var capacity = Math.Clamp(options.MaxSessions * 4, 64, 65_536);
+            return new CharacterSpawnQueue(capacity);
+        });
+        services.TryAddSingleton<ICharacterSpawnRequestSink>(provider =>
+            provider.GetRequiredService<CharacterSpawnQueue>());
 
         // The spawn producer materializes the selected character into the zone world and restores its party
-        // into the same world-scoped registry the presence sink and zone party systems use.
+        // into the same explicit world-scoped registry the presence sink and production zone systems use.
         services.TryAddSingleton<ICharacterSpawner>(provider =>
             new CharacterSpawner(
-                (provider.GetRequiredService<IServerZoneLayout>() as ProductionServerZoneLayout)?.Parties,
+                provider.GetRequiredService<PartyRegistry>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>()));
 
         services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
@@ -242,7 +259,9 @@ public static class ServerCompositionExtensions
                 loggerFactory,
                 provider.GetRequiredService<IGlobalDomainStep>(),
                 tickMetrics: provider.GetRequiredService<TickMetrics>(),
-                presence: provider.GetRequiredService<ISessionPresenceSink>());
+                presence: provider.GetRequiredService<ISessionPresenceSink>(),
+                spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
+                spawner: provider.GetRequiredService<ICharacterSpawner>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 
