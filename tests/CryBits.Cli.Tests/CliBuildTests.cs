@@ -1,7 +1,7 @@
 using CryBits.Cli.Services;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>Verifies the CLI's validate and build paths and exit codes.</summary>
 public sealed class CliBuildTests

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// Builds a tiny, fully deterministic TrueType font for the compiler tests.

@@ -5,7 +5,7 @@ using CryBits.Content.Pipeline;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Tests.Samples;
+namespace CryBits.Cli.Tests;
 
 public sealed class StarterGameTests
 {

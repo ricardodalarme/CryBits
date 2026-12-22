@@ -1,4 +1,4 @@
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// The checked-in golden bundle produced from <see cref="CompilerTestWorkspace"/>.

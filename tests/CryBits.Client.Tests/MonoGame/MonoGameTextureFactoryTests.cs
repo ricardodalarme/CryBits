@@ -1,7 +1,7 @@
 using CryBits.Rendering.Assets;
 using CryBits.Client.MonoGame;
 
-namespace CryBits.Rendering.Tests.MonoGame;
+namespace CryBits.Client.Tests.MonoGame;
 
 /// <summary>Upload byte conversion, verified without a graphics device.</summary>
 public sealed class MonoGameTextureFactoryTests

@@ -1,10 +1,11 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Tests.Validation;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies the workspace boundary: no IO, network, or server dependency.</summary>
 public sealed class WorkspaceBoundaryTests

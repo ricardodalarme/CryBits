@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Diagnostics;
@@ -7,7 +8,7 @@ using CryBits.Core.Hashing;
 using System.Globalization;
 using System.Text;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// End-to-end compile tests: success, determinism, blocking rules, and structured failures.

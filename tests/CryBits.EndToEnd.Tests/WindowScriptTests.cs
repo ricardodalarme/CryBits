@@ -1,6 +1,7 @@
+using CryBits.Client.Tests;
 using System.Diagnostics;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>
 /// The real client program, in a window, driven through its screens by mouse and keyboard input. It needs a

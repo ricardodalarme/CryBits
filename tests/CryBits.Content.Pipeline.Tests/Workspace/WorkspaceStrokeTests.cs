@@ -1,10 +1,11 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies explicit stroke coalescing across three or more tiles.</summary>
 public sealed class WorkspaceStrokeTests

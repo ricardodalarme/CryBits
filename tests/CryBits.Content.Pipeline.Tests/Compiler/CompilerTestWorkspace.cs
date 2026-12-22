@@ -8,7 +8,7 @@ using CryBits.Core.Ids;
 using SkiaSharp;
 using System.Text;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// A throwaway authoring workspace with a small, valid content fixture.

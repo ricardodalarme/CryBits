@@ -3,7 +3,7 @@ using CryBits.Rendering.DrawLists;
 using CryBits.Editor.Skia;
 using SkiaSharp;
 
-namespace CryBits.Rendering.Tests.Skia;
+namespace CryBits.Editor.Tests.Skia;
 
 /// <summary>The real Skia image upload path, headless through an in-memory surface.</summary>
 public sealed class SkiaImageFactoryTests

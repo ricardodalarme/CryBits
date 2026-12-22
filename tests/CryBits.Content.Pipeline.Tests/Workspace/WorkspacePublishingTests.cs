@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Tests.Validation;
@@ -7,7 +8,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies candidate compilation through the publishing port.</summary>
 public sealed class WorkspacePublishingTests

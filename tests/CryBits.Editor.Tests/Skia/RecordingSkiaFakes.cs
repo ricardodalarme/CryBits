@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Editor.Skia;
 
-namespace CryBits.Rendering.Tests.Skia;
+namespace CryBits.Editor.Tests.Skia;
 
 /// <summary>A recorded canvas operation.</summary>
 internal abstract record RecordedCanvasOperation;

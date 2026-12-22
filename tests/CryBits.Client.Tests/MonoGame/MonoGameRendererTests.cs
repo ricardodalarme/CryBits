@@ -10,7 +10,7 @@ using CryBits.Rendering.Text;
 using CryBits.Rendering.Tests.Scenes;
 using Microsoft.Xna.Framework;
 
-namespace CryBits.Rendering.Tests.MonoGame;
+namespace CryBits.Client.Tests.MonoGame;
 
 /// <summary>Draw command to sprite batch mapping, exercised through the headless batch seam.</summary>
 public sealed class MonoGameRendererTests

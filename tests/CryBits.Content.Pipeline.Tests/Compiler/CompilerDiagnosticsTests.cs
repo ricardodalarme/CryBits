@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Diagnostics;
@@ -6,7 +7,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Text;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// Failure-path tests: every invalid input becomes a structured diagnostic instead of an exception,

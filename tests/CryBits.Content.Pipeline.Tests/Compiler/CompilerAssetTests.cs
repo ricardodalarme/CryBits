@@ -1,8 +1,9 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>Additional asset pipeline coverage: JPEG, multi-page atlases, fonts, and kerning.</summary>
 public sealed class CompilerAssetTests

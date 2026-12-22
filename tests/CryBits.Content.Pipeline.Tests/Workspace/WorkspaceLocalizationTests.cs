@@ -1,8 +1,9 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Editing;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies locale catalog normalization during materialization.</summary>
 public sealed class WorkspaceLocalizationTests

@@ -6,7 +6,7 @@ using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Contracts.Components;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>Builds decoded snapshot payloads for the client session tests.</summary>
 internal static class SnapshotTestKit

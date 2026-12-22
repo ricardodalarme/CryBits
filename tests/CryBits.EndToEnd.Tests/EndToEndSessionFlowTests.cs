@@ -1,3 +1,4 @@
+using CryBits.Client.Tests;
 using System.Buffers;
 using System.Collections.Immutable;
 using CryBits.Client;
@@ -22,7 +23,7 @@ using CryBits.Contracts.Components;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
 using ProtocolEntityKind = CryBits.Protocol.Snapshots.EntityKind;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>
 /// Drives the real client session through login, character select, world entry, movement, combat,

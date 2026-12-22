@@ -1,8 +1,9 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>Pins the whole compile pipeline to the checked-in golden bundle.</summary>
 /// <remarks>

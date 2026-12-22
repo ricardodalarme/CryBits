@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Definitions;
@@ -13,7 +14,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Deterministic fixtures and helpers shared by the workspace tests.</summary>
 internal static class WorkspaceTestData

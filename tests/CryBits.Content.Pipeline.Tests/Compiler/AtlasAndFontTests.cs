@@ -1,9 +1,10 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>
 /// Texture atlas and font atlas tests over a compiled bundle.

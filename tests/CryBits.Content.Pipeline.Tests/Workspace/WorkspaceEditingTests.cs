@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -10,7 +11,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies workspace edit application, undo/redo, reverting, and stroke coalescing.</summary>
 public sealed class WorkspaceEditingTests

@@ -1,3 +1,4 @@
+using CryBits.Client.Tests;
 using CryBits.Client;
 using CryBits.Client.Content;
 using CryBits.Client.Session;
@@ -14,7 +15,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>Regressions for the online session flow.</summary>
 public sealed class LiveSessionTests

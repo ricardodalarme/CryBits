@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -12,7 +13,7 @@ using Mining.Server;
 using Mining.Shared;
 using Xunit;
 
-namespace CryBits.Contracts.Modules.Tests;
+namespace CryBits.Simulation.Tests.Modules;
 
 public sealed class ServerModuleTests
 {

@@ -12,12 +12,12 @@ using CryBits.Content.Serialization;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Content.Tests.Compiler;
+using CryBits.Content.Pipeline.Tests.Compiler;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Format;
+namespace CryBits.Content.Pipeline.Tests;
 
 /// <summary>
 /// Pins the runtime bundle decoder to the compiler: a compiled fixture must decode into the same

@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -9,7 +10,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies workspace validation, cancellation, and diagnostic navigation.</summary>
 public sealed class WorkspaceValidationTests

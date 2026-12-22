@@ -1,9 +1,10 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Buffers.Binary;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>WAV normalization and OGG pass-through tests.</summary>
 public sealed class AudioTests

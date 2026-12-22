@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Tests.Validation;
@@ -6,7 +7,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies tombstone normalization and null edit payload handling.</summary>
 public sealed class WorkspaceTombstoneTests

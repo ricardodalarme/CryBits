@@ -3,7 +3,7 @@ using CryBits.Rendering.Assets;
 using CryBits.Client.MonoGame;
 using CryBits.Rendering.Tests.Assets;
 
-namespace CryBits.Rendering.Tests.MonoGame;
+namespace CryBits.Client.Tests.MonoGame;
 
 /// <summary>On-demand upload and revision activation without a graphics device.</summary>
 public sealed class TextureCacheTests

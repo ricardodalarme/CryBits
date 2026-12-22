@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -5,7 +6,7 @@ using CryBits.Core.Ids;
 using Mining.Shared;
 using Xunit;
 
-namespace CryBits.Contracts.Modules.Tests;
+namespace CryBits.Contracts.Tests.Modules;
 
 public sealed class DefinitionTests : IDisposable
 {

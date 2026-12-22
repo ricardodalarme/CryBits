@@ -1,3 +1,4 @@
+using CryBits.Client.Tests;
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
@@ -18,7 +19,7 @@ using CryBits.Server.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.EndToEnd.Tests;
 
 /// <summary>Two real clients join a real server over UDP on this computer.</summary>
 public sealed class OnlineTwoPlayerTests

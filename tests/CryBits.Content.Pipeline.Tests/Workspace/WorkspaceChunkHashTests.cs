@@ -1,3 +1,4 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Definitions;
 using CryBits.Content.Tests.Validation;
@@ -7,7 +8,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Pins the chunk hash format and verifies map revision stamping.</summary>
 public sealed class WorkspaceChunkHashTests

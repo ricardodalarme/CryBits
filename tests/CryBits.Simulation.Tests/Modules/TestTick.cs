@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -8,7 +9,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 
-namespace CryBits.Contracts.Modules.Tests;
+namespace CryBits.Simulation.Tests.Modules;
 
 internal static class TestTick
 {

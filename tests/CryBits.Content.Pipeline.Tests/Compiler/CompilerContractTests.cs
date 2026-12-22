@@ -1,7 +1,8 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Diagnostics;
 
-namespace CryBits.Content.Tests.Compiler;
+namespace CryBits.Content.Pipeline.Tests.Compiler;
 
 /// <summary>Identity and document-shape contract tests for the authoring workspace.</summary>
 public sealed class CompilerContractTests

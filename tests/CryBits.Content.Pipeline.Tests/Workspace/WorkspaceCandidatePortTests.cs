@@ -1,7 +1,8 @@
+using CryBits.Content.Tests;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Editing;
 
-namespace CryBits.Content.Tests.Workspace;
+namespace CryBits.Content.Pipeline.Tests.Workspace;
 
 /// <summary>Verifies the candidate port carries UI documents and deterministic snapshots.</summary>
 public sealed class WorkspaceCandidatePortTests
