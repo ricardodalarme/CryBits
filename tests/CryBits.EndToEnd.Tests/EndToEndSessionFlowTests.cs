@@ -18,7 +18,7 @@ using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
 using ProtocolEntityKind = CryBits.Protocol.Snapshots.EntityKind;
 
@@ -239,7 +239,7 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(
             MessageRegistry.TryWrite(
                 MessageIds.Move,
-                new Move(alias, sequence, CryBits.Simulation.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, WireMovementMode.Walk),
+                new Move(alias, sequence, CryBits.Contracts.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, WireMovementMode.Walk),
                 payload));
         return Frame(MessageIds.Move, sequence, payload.WrittenMemory);
     }
@@ -288,7 +288,7 @@ public sealed class EndToEndSessionFlowTests
             MovementMode.Walk,
             32,
             Moving: false));
-        player.WriteVitals(new CryBits.Simulation.Contracts.Components.Vitals(100, 50, 100, 50));
+        player.WriteVitals(new CryBits.Contracts.Components.Vitals(100, 50, 100, 50));
         player.WriteAppearance(new Appearance(
             new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
             2,

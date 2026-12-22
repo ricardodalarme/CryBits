@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// The audience a chat message is addressed to.

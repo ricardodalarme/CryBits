@@ -2,9 +2,9 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -13,7 +13,7 @@ using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain.Trade;
 

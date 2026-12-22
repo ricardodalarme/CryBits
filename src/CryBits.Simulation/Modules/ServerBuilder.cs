@@ -1,4 +1,4 @@
-using CryBits.Modules;
+using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using System.Reflection;
 using CryBits.Simulation.Scheduling;

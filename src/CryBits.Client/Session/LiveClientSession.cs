@@ -18,9 +18,9 @@ using CryBits.Protocol.Framing;
 using CryBits.Protocol.Handshake;
 using CryBits.Protocol.Messages;
 using CryBits.Protocol.Snapshots;
-using CryBits.Simulation.Contracts;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using WireCharacterSummary = CryBits.Protocol.Messages.CharacterSummary;
 using ClientChatChannel = CryBits.Client.Events.ChatChannel;
 
@@ -547,7 +547,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             (actor, sequence) => new ChatCommand(
                 actor,
                 sequence,
-                CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+                CryBits.Contracts.Commands.ChatChannel.Local,
                 FixedString256.From(message),
                 default),
             "chat message",
@@ -940,10 +940,10 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
                 if (TryRead<CommandRejected>(frame, out CommandRejected rejection))
                 {
                     _runtime.ApplyCommandRejection(
-                        new CryBits.Simulation.Contracts.Events.CommandRejectedEvent(
+                        new CryBits.Contracts.Events.CommandRejectedEvent(
                             EntityHandle.None,
                             rejection.Sequence,
-                            (CryBits.Simulation.Contracts.Commands.CommandRejectionReason)(byte)rejection.Reason,
+                            (CryBits.Contracts.Commands.CommandRejectionReason)(byte)rejection.Reason,
                             new CryBits.Core.Time.Tick((long)rejection.Tick)));
                     _eventCount++;
                 }

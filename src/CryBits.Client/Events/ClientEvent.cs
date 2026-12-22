@@ -84,7 +84,7 @@ public enum ClientEventKind : byte
 /// <para>
 /// <see cref="Channel"/>, <see cref="PartyChangeKind"/>, and <see cref="CommandRejectionReason"/> are
 /// mirrors owned by this namespace. The stream therefore stays consumable by the UI and audio layers
-/// without a reference to <c>CryBits.Simulation.Contracts</c>.
+/// without a reference to <c>CryBits.Contracts</c>.
 /// </para>
 /// <para>
 /// <see cref="Message"/> is the only reference field and is only set for chat. Strings are immutable, so

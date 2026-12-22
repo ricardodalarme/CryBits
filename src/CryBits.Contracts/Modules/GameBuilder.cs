@@ -1,9 +1,9 @@
 using System.Reflection;
 using CryBits.Content.Definitions;
-using CryBits.Modules.Wire;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Components;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>
 /// Collects what the modules of a game add, then freezes it into a <see cref="GameModel"/>. Nothing is kept

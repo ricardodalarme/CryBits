@@ -1,7 +1,7 @@
 using CryBits.Client.Commands;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Collections.Immutable;
 
 namespace CryBits.Client.Tests.Prediction;

@@ -7,7 +7,7 @@ namespace CryBits.Client.Events;
 /// <para>
 /// This is a deliberate mirror of the simulation contract enum, owned by the event contract so a UI or
 /// audio project can consume <see cref="ClientEvent"/> without referencing
-/// <c>CryBits.Simulation.Contracts</c>. The runtime maps the contract value when it publishes the fact;
+/// <c>CryBits.Contracts</c>. The runtime maps the contract value when it publishes the fact;
 /// the numeric values are wire-adjacent and are pinned by a parity test.
 /// </para>
 /// <para>
@@ -70,7 +70,7 @@ public enum PartyChangeKind : byte
 /// </summary>
 /// <remarks>
 /// This mirrors the simulation contract enum so the rejection can be explained without referencing
-/// <c>CryBits.Simulation.Contracts</c>. Values are wire data: never renumber an existing member, only
+/// <c>CryBits.Contracts</c>. Values are wire data: never renumber an existing member, only
 /// append. The numeric values are pinned by a parity test.
 /// </remarks>
 public enum CommandRejectionReason : byte

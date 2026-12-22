@@ -1,4 +1,4 @@
-using CryBits.Modules;
+using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 
 namespace CryBits.Client.Modules;

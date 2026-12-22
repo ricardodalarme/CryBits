@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The item worn in each <see cref="EquipmentSlot"/>.

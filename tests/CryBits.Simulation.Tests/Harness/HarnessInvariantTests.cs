@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Testing;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Invariants;

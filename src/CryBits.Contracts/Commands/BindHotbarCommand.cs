@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>A request to bind the item of an inventory slot to a hotbar position, or to clear it.</summary>
 public readonly record struct BindHotbarCommand

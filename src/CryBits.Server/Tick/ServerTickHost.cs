@@ -17,8 +17,8 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -919,7 +919,7 @@ public sealed class ServerTickHost :
     /// because a rejection names the actor that must learn about it.
     /// </para>
     /// </remarks>
-    public void Reject(in CryBits.Simulation.Contracts.Events.CommandRejectedEvent rejection)
+    public void Reject(in CryBits.Contracts.Events.CommandRejectedEvent rejection)
     {
         if (!TryFindSession(rejection.Actor, out var session)
             || !_observers.TryGetValue(session, out var entry))

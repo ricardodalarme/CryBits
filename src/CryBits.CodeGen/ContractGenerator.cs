@@ -8,7 +8,7 @@ namespace CryBits.CodeGen;
 
 /// <summary>
 /// Generates the serializer of every struct marked <c>[Command]</c>, <c>[Event]</c>, <c>[Message]</c> or
-/// <c>[Component]</c> from <c>CryBits.Modules</c> (ADR-066).
+/// <c>[Component]</c> from <c>CryBits.Contracts.Modules</c> (ADR-066).
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class ContractGenerator : IIncrementalGenerator
@@ -16,10 +16,10 @@ public sealed class ContractGenerator : IIncrementalGenerator
     /// <summary>The name of the model step, for tests that check caching.</summary>
     public const string ModelStep = "CryBits.Contracts";
 
-    private const string Command = "CryBits.Modules.CommandAttribute";
-    private const string Event = "CryBits.Modules.EventAttribute";
-    private const string Message = "CryBits.Modules.MessageAttribute";
-    private const string Component = "CryBits.Modules.ComponentAttribute";
+    private const string Command = "CryBits.Contracts.Modules.CommandAttribute";
+    private const string Event = "CryBits.Contracts.Modules.EventAttribute";
+    private const string Message = "CryBits.Contracts.Modules.MessageAttribute";
+    private const string Component = "CryBits.Contracts.Modules.ComponentAttribute";
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)

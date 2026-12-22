@@ -5,8 +5,8 @@ using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 
 namespace CryBits.Client;
 

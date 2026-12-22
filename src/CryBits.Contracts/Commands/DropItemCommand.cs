@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// A request to drop part of one inventory stack on the ground.

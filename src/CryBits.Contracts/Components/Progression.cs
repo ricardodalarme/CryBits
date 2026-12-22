@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The experience, level, and allocated attributes of an entity.

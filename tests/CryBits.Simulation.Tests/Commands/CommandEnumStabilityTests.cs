@@ -1,4 +1,4 @@
-using CryBits.Simulation.Contracts.Commands;
+using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Tests.Commands;
 

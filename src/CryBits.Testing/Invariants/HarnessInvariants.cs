@@ -1,11 +1,11 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using System.Collections.Immutable;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using MovementComponent = CryBits.Contracts.Components.Movement;
 
 namespace CryBits.Testing.Invariants;
 

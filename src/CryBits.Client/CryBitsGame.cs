@@ -6,7 +6,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Free;
 using Gum;
 using Gum.Forms.Controls;
 using Gum.Wireframe;

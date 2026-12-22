@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// A request for a full zone snapshot when the client's baseline is no longer usable.

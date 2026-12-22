@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Modules;
+using CryBits.Contracts.Modules;
 
 namespace Mining.Shared;
 

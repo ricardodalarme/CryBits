@@ -2,10 +2,10 @@ using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
-using CryBits.Simulation.Contracts;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Free;
 
 namespace CryBits.Client.Session;
 

@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// The replicated placement of an entity.

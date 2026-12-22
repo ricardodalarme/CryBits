@@ -11,7 +11,7 @@ using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;

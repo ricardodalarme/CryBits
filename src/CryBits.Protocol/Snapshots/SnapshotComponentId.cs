@@ -8,7 +8,7 @@ namespace CryBits.Protocol.Snapshots;
 /// <remarks>
 /// <para>
 /// These are the protocol-local mirror of the simulation component ids. The
-/// protocol package never references <c>CryBits.Simulation.Contracts</c>, so the
+/// protocol package never references <c>CryBits.Contracts</c>, so the
 /// numeric values are declared here as well; they are wire data and must never be
 /// renumbered or reused.
 /// </para>

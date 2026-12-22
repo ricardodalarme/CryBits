@@ -5,7 +5,7 @@ namespace CryBits.Simulation.Domain.Party;
 /// </summary>
 /// <remarks>
 /// The value is internal scheduling data, not wire data. The hosting system maps it to a stable
-/// <see cref="CryBits.Simulation.Contracts.Commands.CommandRejectionReason"/> before emitting a rejection,
+/// <see cref="CryBits.Contracts.Commands.CommandRejectionReason"/> before emitting a rejection,
 /// so a client never depends on this numbering.
 /// </remarks>
 public enum PartyFailure

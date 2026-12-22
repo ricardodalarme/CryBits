@@ -4,7 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Client.Tests;
 

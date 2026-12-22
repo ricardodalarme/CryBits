@@ -12,11 +12,11 @@ using CryBits.Server.Replication;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Movement;
-using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

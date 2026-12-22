@@ -1,4 +1,4 @@
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Tests.Components;
 

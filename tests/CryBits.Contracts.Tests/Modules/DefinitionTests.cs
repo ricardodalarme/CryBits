@@ -5,7 +5,7 @@ using CryBits.Core.Ids;
 using Mining.Shared;
 using Xunit;
 
-namespace CryBits.Modules.Tests;
+namespace CryBits.Contracts.Modules.Tests;
 
 public sealed class DefinitionTests : IDisposable
 {

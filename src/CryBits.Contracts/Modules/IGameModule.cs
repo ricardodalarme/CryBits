@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>
 /// The shared part of a feature: its definitions, components, commands and events. Both the server and the

@@ -5,8 +5,8 @@ using CryBits.Server.Ingress;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Server.Tests.Ingress;

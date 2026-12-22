@@ -3,8 +3,8 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 
 namespace CryBits.Simulation.Tests.Events;
 
@@ -14,7 +14,7 @@ namespace CryBits.Simulation.Tests.Events;
 /// </summary>
 public sealed class EventContractTests
 {
-    private const string EventsNamespace = "CryBits.Simulation.Contracts.Events";
+    private const string EventsNamespace = "CryBits.Contracts.Events";
 
     private static readonly Tick Tick = new(4321);
     private static readonly EntityHandle Entity = new(3, 1);

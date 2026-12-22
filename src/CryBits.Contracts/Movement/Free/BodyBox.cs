@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Movement.Free;
+namespace CryBits.Contracts.Movement.Free;
 
 /// <summary>
 /// The box at a character's feet that collides with walls, centred on the character's position.

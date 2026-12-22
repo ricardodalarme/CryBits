@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.GroundItems;
@@ -10,10 +10,10 @@ using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.GroundItems;
 using System.Buffers.Binary;
-using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using SpawnComponent = CryBits.Simulation.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using SpawnComponent = CryBits.Contracts.Components.Spawn;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Spawning;
 

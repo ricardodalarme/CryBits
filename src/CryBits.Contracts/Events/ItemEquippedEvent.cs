@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// A fact: an item was equipped into one slot.

@@ -2,7 +2,7 @@ using System.Globalization;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Server.Observability;
 using CryBits.Server.Ticking;

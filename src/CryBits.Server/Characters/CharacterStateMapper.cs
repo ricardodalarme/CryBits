@@ -3,9 +3,9 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.Contracts.Components;
-using InventoryState = CryBits.Simulation.Contracts.Components.InventoryState;
-using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+using CryBits.Contracts.Components;
+using InventoryState = CryBits.Contracts.Components.InventoryState;
+using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Characters;
 

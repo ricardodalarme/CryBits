@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Commands;
+using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Systems.Chat;
 
@@ -16,7 +16,7 @@ namespace CryBits.Simulation.Systems.Chat;
 /// </para>
 /// <para>
 /// A <see langword="null"/> query is the documented seam: party and trade messages are accepted and the
-/// emitted <see cref="CryBits.Simulation.Contracts.Events.ChatMessageEvent"/> is the routing fact the
+/// emitted <see cref="CryBits.Contracts.Events.ChatMessageEvent"/> is the routing fact the
 /// server delivers once W4-J exists. The chat system never invents a party or trade aggregate.
 /// </para>
 /// <para>

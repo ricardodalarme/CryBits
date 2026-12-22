@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Movement.Free;
+namespace CryBits.Contracts.Movement.Free;
 
 /// <summary>
 /// A movement direction stored as one byte: none, or one of <see cref="Count"/> angles.

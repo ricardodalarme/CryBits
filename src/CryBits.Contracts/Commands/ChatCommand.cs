@@ -1,7 +1,7 @@
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// A request to send a chat message on one channel.
@@ -13,7 +13,7 @@ namespace CryBits.Simulation.Contracts.Commands;
 /// channel so server-authored notices can use the same type, and gameplay rejects a client-sent
 /// <see cref="ChatChannel.System"/> with
 /// <see cref="CommandRejectionReason.Unauthorized"/> through a
-/// <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/>.
+/// <see cref="CryBits.Contracts.Events.CommandRejectedEvent"/>.
 /// </para>
 /// <para>
 /// Chat text is capped at 256 UTF-8 bytes by <see cref="FixedString256"/>, never at 256 characters:

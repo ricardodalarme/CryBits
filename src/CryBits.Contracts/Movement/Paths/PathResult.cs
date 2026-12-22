@@ -1,7 +1,7 @@
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Simulation.Movement.Paths;
+namespace CryBits.Contracts.Movement.Paths;
 
 /// <summary>
 /// The outcome of one deterministic path search.

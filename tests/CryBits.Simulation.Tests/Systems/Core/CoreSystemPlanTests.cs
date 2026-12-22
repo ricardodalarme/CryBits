@@ -2,16 +2,16 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Vitals;
-using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

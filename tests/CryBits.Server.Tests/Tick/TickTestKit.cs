@@ -7,7 +7,7 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 

@@ -17,7 +17,7 @@ using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Configuration;

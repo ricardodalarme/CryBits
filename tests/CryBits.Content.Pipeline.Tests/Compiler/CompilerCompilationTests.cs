@@ -234,8 +234,8 @@ public sealed class CompilerCompilationTests
         var forbidden = new[]
         {
             "CryBits.Simulation",
-            "CryBits.Simulation.Contracts",
-            "CryBits.Simulation.Movement",
+            "CryBits.Contracts",
+            "CryBits.Contracts.Movement",
             "CryBits.Protocol",
             "CryBits.Net",
             "CryBits.Persistence",

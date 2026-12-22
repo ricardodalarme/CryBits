@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Movement.Collision;
+using CryBits.Contracts.Movement.Collision;
 using System.Collections.Immutable;
 
-namespace CryBits.Simulation.Movement.Paths;
+namespace CryBits.Contracts.Movement.Paths;
 
 /// <summary>
 /// Deterministic four-directional A* over the tiles of one map.

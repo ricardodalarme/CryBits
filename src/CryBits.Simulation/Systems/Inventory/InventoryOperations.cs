@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Systems.Inventory;
 
@@ -10,7 +10,7 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// </summary>
 /// <remarks>
 /// The value is internal scheduling data, not wire data. Callers map it to a stable
-/// <see cref="CryBits.Simulation.Contracts.Commands.CommandRejectionReason"/> before emitting a
+/// <see cref="CryBits.Contracts.Commands.CommandRejectionReason"/> before emitting a
 /// rejection, so the reason a client sees never depends on an internal enum numbering.
 /// </remarks>
 internal enum InventoryFailure

@@ -4,8 +4,8 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
-using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 
 namespace CryBits.Mcp;
 

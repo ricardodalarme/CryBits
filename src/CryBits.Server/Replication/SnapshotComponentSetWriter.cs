@@ -1,5 +1,5 @@
 using CryBits.Protocol.Snapshots;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Buffers;
 using System.Buffers.Binary;
 

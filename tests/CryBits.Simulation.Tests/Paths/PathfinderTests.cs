@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Paths;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Paths;
 using CryBits.Simulation.Tests.Motion;
 
 namespace CryBits.Simulation.Tests.Paths;

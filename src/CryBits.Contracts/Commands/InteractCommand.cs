@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>A request to talk to or use another entity, such as a shop keeper.</summary>
 public readonly record struct InteractCommand

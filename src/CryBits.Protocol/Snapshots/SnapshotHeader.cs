@@ -21,7 +21,7 @@ namespace CryBits.Protocol.Snapshots;
 /// <para>
 /// This is the protocol-local wire shape. The server maps its simulation
 /// snapshot contracts onto it before encoding, so the protocol package never
-/// references <c>CryBits.Simulation.Contracts</c>.
+/// references <c>CryBits.Contracts</c>.
 /// </para>
 /// </remarks>
 public readonly record struct SnapshotHeader(

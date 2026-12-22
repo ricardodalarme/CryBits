@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// A pending transfer of an entity to another zone.

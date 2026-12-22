@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Movement.Free;
+namespace CryBits.Contracts.Movement.Free;
 
 /// <summary>What a move ran into.</summary>
 [Flags]

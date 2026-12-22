@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Testing;
 using CryBits.Testing.Replay;
 using CryBits.Testing.Scenarios;

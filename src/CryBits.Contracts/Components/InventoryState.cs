@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The fixed slot storage of an inventory, carried inline so the component stays unmanaged.

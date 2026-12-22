@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>One namespace of names, filled by modules and checked as it fills.</summary>
 internal sealed partial class Registry(string kind)

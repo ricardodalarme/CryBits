@@ -5,7 +5,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
@@ -32,7 +32,7 @@ using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using System.Globalization;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using MovementComponent = CryBits.Contracts.Components.Movement;
 
 namespace CryBits.Testing;
 

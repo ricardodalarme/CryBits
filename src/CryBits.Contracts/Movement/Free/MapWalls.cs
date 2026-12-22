@@ -1,9 +1,9 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Movement.Collision;
+using CryBits.Contracts.Movement.Collision;
 
-namespace CryBits.Simulation.Movement.Free;
+namespace CryBits.Contracts.Movement.Free;
 
 /// <summary>The walls of one published map.</summary>
 /// <param name="Collision">The collision view over the map catalog.</param>

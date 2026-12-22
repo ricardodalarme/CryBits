@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 
@@ -63,7 +63,7 @@ internal static class SpatialIndexSync
     /// A change that keeps the map and tile -- a sub-tile step or a facing change -- leaves the index
     /// untouched. Otherwise an already indexed entity is moved, and an entity that the index does not
     /// know yet is added at its new position. Players and NPCs carry a
-    /// <see cref="CryBits.Simulation.Contracts.Components.Movement"/> component and therefore block
+    /// <see cref="CryBits.Contracts.Components.Movement"/> component and therefore block
     /// their tile; every other positioned entity is indexed as non-collidable.
     /// </remarks>
     internal static void Reconcile(

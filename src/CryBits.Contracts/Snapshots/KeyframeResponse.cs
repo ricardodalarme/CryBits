@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// A full zone snapshot that the client applies atomically.

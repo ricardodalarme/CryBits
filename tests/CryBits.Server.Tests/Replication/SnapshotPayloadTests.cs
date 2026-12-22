@@ -85,7 +85,7 @@ public sealed class SnapshotPayloadTests
 
             foreach (CryBits.Core.Ids.EntityHandle handle in handles)
             {
-                if (zone.World.Has<CryBits.Simulation.Contracts.Components.NpcState>(handle))
+                if (zone.World.Has<CryBits.Contracts.Components.NpcState>(handle))
                 {
                     ReplicationTestKit.Move(zone, handle, 11, 12);
                 }

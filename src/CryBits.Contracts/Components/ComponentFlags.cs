@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// Describes how a component crosses the authority boundary and whether it survives a restart.

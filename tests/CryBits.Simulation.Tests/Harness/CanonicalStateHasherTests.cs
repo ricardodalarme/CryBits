@@ -2,11 +2,11 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Testing.Hashing;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
-using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Components.Movement;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;
 

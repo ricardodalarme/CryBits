@@ -4,7 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Interest;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Interest;

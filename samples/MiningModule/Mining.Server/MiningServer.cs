@@ -1,7 +1,7 @@
 using CryBits.Core.Math;
-using CryBits.Modules;
+using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Scheduling;
 using Mining.Shared;
 

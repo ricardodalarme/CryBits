@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
@@ -12,7 +12,7 @@ using Mining.Server;
 using Mining.Shared;
 using Xunit;
 
-namespace CryBits.Modules.Tests;
+namespace CryBits.Contracts.Modules.Tests;
 
 public sealed class ServerModuleTests
 {

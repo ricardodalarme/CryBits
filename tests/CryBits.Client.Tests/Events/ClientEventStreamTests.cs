@@ -11,12 +11,12 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using ClientChatChannel = CryBits.Client.Events.ChatChannel;
 using ClientPartyChange = CryBits.Client.Events.PartyChangeKind;
 using ClientRejectionReason = CryBits.Client.Events.CommandRejectionReason;
-using SimCommandRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
+using SimCommandRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
 
 namespace CryBits.Client.Tests.Events;
 
@@ -309,7 +309,7 @@ public sealed class ClientEventStreamTests
         var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new OpenFloor(), rules);
         var runtime = new ClientRuntime(sync, prediction);
         ClientEventReader reader = runtime.Events.Subscribe();
-        prediction.Predict(PendingCommand.Move(4, CryBits.Simulation.Movement.Free.Heading.Right, MovementMode.Walk));
+        prediction.Predict(PendingCommand.Move(4, CryBits.Contracts.Movement.Free.Heading.Right, MovementMode.Walk));
 
         bool removed = runtime.ApplyCommandRejection(
             new CommandRejectedEvent(new EntityHandle(1, 1), 4, SimCommandRejectionReason.InvalidState, new Tick(42)));
@@ -368,7 +368,7 @@ public sealed class ClientEventStreamTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClientEventStream(0));
     }
 
-    private sealed class OpenFloor : CryBits.Simulation.Movement.Free.IWallGrid
+    private sealed class OpenFloor : CryBits.Contracts.Movement.Free.IWallGrid
     {
         public bool IsSolid(TilePosition tile) => false;
     }

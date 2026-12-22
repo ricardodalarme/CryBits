@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CryBits.Content.Catalogs;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>Everything a game is made of. Immutable once built.</summary>
 public sealed class GameModel

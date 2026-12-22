@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The health and mana pools of an entity.
@@ -12,7 +12,7 @@ namespace CryBits.Simulation.Contracts.Components;
 /// This type name deliberately mirrors <see cref="CryBits.Content.Definitions.Vitals"/>, which carries
 /// the definition-time vital pool of a class or NPC. They are different types on purpose: the content
 /// definition is immutable authored data, while this component is the mutable runtime pool. Files that
-/// need both use an XML documentation alias (<c>using Vitals = CryBits.Simulation.Contracts.Components.Vitals;</c>)
+/// need both use an XML documentation alias (<c>using Vitals = CryBits.Contracts.Components.Vitals;</c>)
 /// and refer to the content type by its namespace. Do not rename either type.
 /// </para>
 /// </remarks>

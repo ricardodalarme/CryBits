@@ -2,9 +2,9 @@ using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Movement.Collision;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Collision;
+using MovementComponent = CryBits.Contracts.Components.Movement;
 
 namespace CryBits.Simulation.Tests.Motion;
 

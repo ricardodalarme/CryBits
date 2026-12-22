@@ -1,4 +1,4 @@
-using CryBits.Modules;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Client.Input;
 

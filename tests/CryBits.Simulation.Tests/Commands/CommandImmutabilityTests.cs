@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using CryBits.Simulation.Contracts.Commands;
+using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Tests.Commands;
 
@@ -11,7 +11,7 @@ namespace CryBits.Simulation.Tests.Commands;
 /// </summary>
 public sealed class CommandImmutabilityTests
 {
-    private const string CommandsNamespace = "CryBits.Simulation.Contracts.Commands";
+    private const string CommandsNamespace = "CryBits.Contracts.Commands";
 
     /// <summary>Every public command type is a readonly value type with only immutable state.</summary>
     [Fact]

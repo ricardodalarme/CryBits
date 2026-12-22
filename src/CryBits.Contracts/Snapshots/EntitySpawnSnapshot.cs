@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// A spawn record: a wire alias was bound to an entity identity.

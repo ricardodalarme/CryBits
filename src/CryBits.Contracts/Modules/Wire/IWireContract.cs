@@ -1,6 +1,6 @@
 using System.Buffers;
 
-namespace CryBits.Modules.Wire;
+namespace CryBits.Contracts.Modules.Wire;
 
 /// <summary>
 /// A type that travels between programs. Do not implement it by hand: put <c>[Command]</c>, <c>[Event]</c>,

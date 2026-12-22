@@ -14,14 +14,14 @@ using CryBits.Protocol.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
 using SimulationWorld = CryBits.Simulation.Ecs.World;
-using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Replication;
 

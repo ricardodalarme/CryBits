@@ -336,16 +336,16 @@ internal sealed class ContractWriter
             text.Append("partial ").Append(keyword).Append(" @").Append(type.Name);
             if (SymbolEqualityComparer.Default.Equals(type, _root))
             {
-                text.Append(" : global::CryBits.Modules.Wire.IWireContract<").Append(self).Append('>');
+                text.Append(" : global::CryBits.Contracts.Modules.Wire.IWireContract<").Append(self).Append('>');
             }
 
             text.AppendLine("\n{");
         }
 
-        text.Append("public static void Write(ref global::CryBits.Modules.Wire.WireWriter writer, in ").Append(self)
+        text.Append("public static void Write(ref global::CryBits.Contracts.Modules.Wire.WireWriter writer, in ").Append(self)
             .Append(" value)\n{\n").Append(_write).AppendLine("}");
         text.Append("public static ").Append(self)
-            .Append(" Read(ref global::CryBits.Modules.Wire.WireReader reader)\n{\n").Append(_read)
+            .Append(" Read(ref global::CryBits.Contracts.Modules.Wire.WireReader reader)\n{\n").Append(_read)
             .Append("return ").Append(result).AppendLine(";\n}");
 
         foreach (var _ in chain)

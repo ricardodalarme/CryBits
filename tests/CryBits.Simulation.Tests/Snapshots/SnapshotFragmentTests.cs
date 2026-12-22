@@ -1,4 +1,4 @@
-using CryBits.Simulation.Contracts.Snapshots;
+using CryBits.Contracts.Snapshots;
 
 namespace CryBits.Simulation.Tests.Snapshots;
 

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace CryBits.Simulation.Contracts.Components;
+namespace CryBits.Contracts.Components;
 
 /// <summary>
 /// The authoritative registry of every simulation component schema.

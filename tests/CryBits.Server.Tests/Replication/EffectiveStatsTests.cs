@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Protocol.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Integration;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Replication;

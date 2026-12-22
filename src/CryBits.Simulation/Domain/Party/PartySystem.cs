@@ -1,13 +1,13 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
-using PartyVitals = CryBits.Simulation.Contracts.Components.Vitals;
+using PartyVitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Domain.Party;
 
@@ -27,7 +27,7 @@ namespace CryBits.Simulation.Domain.Party;
 /// Membership changes reach clients through exactly one path: the registry's
 /// <see cref="PartyRegistry.PendingChanges"/> ring, which the world coordinator drains every tick and routes
 /// to the zone that hosts each member. The system deliberately emits no
-/// <see cref="CryBits.Simulation.Contracts.Events.PartyChangedEvent"/> of its own, because a second,
+/// <see cref="CryBits.Contracts.Events.PartyChangedEvent"/> of its own, because a second,
 /// partial event source would disagree with the drained facts for every member that is not the command
 /// actor. Only command rejections are emitted here.
 /// </para>

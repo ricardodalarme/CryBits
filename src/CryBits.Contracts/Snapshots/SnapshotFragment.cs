@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// One MTU-sized piece of a snapshot that was split for transport.

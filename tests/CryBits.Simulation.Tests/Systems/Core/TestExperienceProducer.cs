@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Simulation.Contracts.Components.Progression;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

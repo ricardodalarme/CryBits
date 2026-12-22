@@ -9,11 +9,11 @@ using CryBits.Protocol.Framing;
 using CryBits.Protocol.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Contracts.Commands;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using System.Buffers;
-using ChatMessageFact = CryBits.Simulation.Contracts.Events.ChatMessageEvent;
+using ChatMessageFact = CryBits.Contracts.Events.ChatMessageEvent;
 using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
 using WireCommandRejectionReason = CryBits.Protocol.Messages.WireCommandRejectionReason;
 using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
@@ -40,7 +40,7 @@ public sealed class GameplayEventEmissionTests
 
         var fact = new ChatMessageFact(
             harness.LocalPlayer,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Local,
+            CryBits.Contracts.Commands.ChatChannel.Local,
             FixedString256.From("hello"),
             new Tick(12));
 
@@ -69,7 +69,7 @@ public sealed class GameplayEventEmissionTests
         Tick tick = new(5);
         var whisper = new ChatMessageFact(
             npc,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Commands.ChatChannel.Private,
             FixedString256.From("for you only"),
             tick,
             recipientKey);
@@ -102,7 +102,7 @@ public sealed class GameplayEventEmissionTests
 
         var whisper = new ChatMessageFact(
             npc,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Commands.ChatChannel.Private,
             FixedString256.From("for you only"),
             new Tick(5),
             recipientKey);
@@ -126,7 +126,7 @@ public sealed class GameplayEventEmissionTests
 
         var malformed = new ChatMessageFact(
             npc,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Commands.ChatChannel.Private,
             FixedString256.From("who?"),
             new Tick(5));
 
@@ -155,7 +155,7 @@ public sealed class GameplayEventEmissionTests
 
         var whisper = new ChatMessageFact(
             npc,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Commands.ChatChannel.Private,
             FixedString256.From("for you only"),
             new Tick(5),
             new EntityKey(Guid.CreateVersion7()));
@@ -180,7 +180,7 @@ public sealed class GameplayEventEmissionTests
         // character key and let the line through a keyless emitter.
         var malformed = new ChatMessageFact(
             npc,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Commands.ChatChannel.Private,
             FixedString256.From("who?"),
             new Tick(5));
 
@@ -339,7 +339,7 @@ public sealed class GameplayEventEmissionTests
         // and the payload carries no display name, so the emitter drops the line and meters the skip.
         var fact = new ChatMessageFact(
             new EntityHandle(4242, 3),
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Global,
+            CryBits.Contracts.Commands.ChatChannel.Global,
             FixedString256.From("hello world"),
             new Tick(4));
 
@@ -352,7 +352,7 @@ public sealed class GameplayEventEmissionTests
     public void WireEnumsMirrorTheSimulationContracts()
     {
         AssertNumericParity<CommandRejectionReason, WireCommandRejectionReason>();
-        AssertNumericParity<CryBits.Simulation.Contracts.Commands.ChatChannel, WireChatChannel>();
+        AssertNumericParity<CryBits.Contracts.Commands.ChatChannel, WireChatChannel>();
         AssertNumericParity<PartyChangeKind, WirePartyChangeKind>();
         AssertNumericParity<EquipmentSlot, WireEquipmentSlot>();
     }

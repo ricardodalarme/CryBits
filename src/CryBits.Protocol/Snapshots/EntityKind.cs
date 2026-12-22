@@ -6,7 +6,7 @@ namespace CryBits.Protocol.Snapshots;
 /// <remarks>
 /// <para>
 /// This is the protocol-local mirror of the simulation replication kind. The
-/// protocol package must not reference <c>CryBits.Simulation.Contracts</c>
+/// protocol package must not reference <c>CryBits.Contracts</c>
 /// (layer inversion), so the numeric wire values are declared here as well.
 /// </para>
 /// <para>

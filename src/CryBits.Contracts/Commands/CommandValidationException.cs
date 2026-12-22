@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Commands;
+namespace CryBits.Contracts.Commands;
 
 /// <summary>
 /// The structured rejection a command contract raises when a value cannot be a client command at all.
@@ -8,11 +8,11 @@ namespace CryBits.Simulation.Contracts.Commands;
 /// This is an ingress-boundary signal, not a gameplay verdict. A command constructor raises it for values
 /// that no client is ever allowed to send, such as a zero sequence, an absent actor, or an empty chat
 /// message. A value that passes these guards can still be rejected by the simulation, which answers with
-/// <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/> instead.
+/// <see cref="CryBits.Contracts.Events.CommandRejectedEvent"/> instead.
 /// </para>
 /// <para>
 /// Ingress catches this exception, emits
-/// <see cref="CryBits.Simulation.Contracts.Events.CommandRejectedEvent"/> carrying
+/// <see cref="CryBits.Contracts.Events.CommandRejectedEvent"/> carrying
 /// <see cref="Reason"/>, and keeps the session alive: it never tears the session down and never aborts the
 /// tick. <see cref="CommandValidation.ToRejection"/> builds that event. Anything else thrown while
 /// decoding a message is a malformed-frame fault and is not this contract.

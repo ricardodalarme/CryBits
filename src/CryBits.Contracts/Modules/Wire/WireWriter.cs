@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace CryBits.Modules.Wire;
+namespace CryBits.Contracts.Modules.Wire;
 
 /// <summary>Writes contract fields, little endian. Used by generated code.</summary>
 public readonly ref struct WireWriter(IBufferWriter<byte> output)

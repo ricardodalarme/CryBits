@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Composition;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 

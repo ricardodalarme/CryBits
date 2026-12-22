@@ -8,7 +8,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Messages;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Content.Assets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;

@@ -16,11 +16,11 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Commands;
+using CryBits.Contracts.Commands;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
@@ -39,10 +39,10 @@ using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
-using Movement = CryBits.Simulation.Contracts.Components.Movement;
+using Movement = CryBits.Contracts.Components.Movement;
 using PartySystem = CryBits.Simulation.Domain.Party.PartySystem;
 using TradeSystem = CryBits.Simulation.Domain.Trade.TradeSystem;
-using Vitals = CryBits.Simulation.Contracts.Components.Vitals;
+using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -323,14 +323,14 @@ public sealed class ProductionZoneLayoutTests
         Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
             leader,
             1,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Party,
+            CryBits.Contracts.Commands.ChatChannel.Party,
             CryBits.Core.Collections.FixedString256.From("party up"),
             default)));
 
         Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
             leader,
             2,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Trade,
+            CryBits.Contracts.Commands.ChatChannel.Trade,
             CryBits.Core.Collections.FixedString256.From("deal?"),
             default)));
 
@@ -338,7 +338,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Empty(ExecuteChat(zone, content, chat, new ChatCommand(
             outsider,
             3,
-            CryBits.Simulation.Contracts.Commands.ChatChannel.Party,
+            CryBits.Contracts.Commands.ChatChannel.Party,
             CryBits.Core.Collections.FixedString256.From("let me in"),
             default)));
 
@@ -604,7 +604,7 @@ public sealed class ProductionZoneLayoutTests
 
                 if (batch is not null && damage is not null)
                 {
-                    foreach (var fact in batch.Read<CryBits.Simulation.Contracts.Events.DamageDealtEvent>())
+                    foreach (var fact in batch.Read<CryBits.Contracts.Events.DamageDealtEvent>())
                     {
                         damage.Add(fact.Amount);
                     }

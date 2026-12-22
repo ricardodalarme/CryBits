@@ -6,7 +6,7 @@ using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Contracts.Events;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;

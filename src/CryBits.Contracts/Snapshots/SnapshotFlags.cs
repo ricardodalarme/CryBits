@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Snapshots;
+namespace CryBits.Contracts.Snapshots;
 
 /// <summary>
 /// Bits in <see cref="SnapshotHeader.Flags"/> that describe how a snapshot must be read.

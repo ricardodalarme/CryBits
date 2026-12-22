@@ -7,7 +7,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>One pass over the module definition files of a game folder.</summary>
 internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)

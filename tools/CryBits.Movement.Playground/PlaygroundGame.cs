@@ -1,5 +1,5 @@
 using CryBits.Core.Math;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Movement.Free;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;

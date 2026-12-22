@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Contracts.Events;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// The kind of thing an entity represents.

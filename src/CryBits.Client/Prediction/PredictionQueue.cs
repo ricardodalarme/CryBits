@@ -2,9 +2,9 @@ using CryBits.Client.Commands;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Contracts.Events;
-using CryBits.Simulation.Movement.Free;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Movement.Free;
 
 namespace CryBits.Client.Prediction;
 

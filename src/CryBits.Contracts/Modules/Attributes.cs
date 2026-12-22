@@ -1,4 +1,4 @@
-namespace CryBits.Modules;
+namespace CryBits.Contracts.Modules;
 
 /// <summary>Names a component struct so it can be registered with <see cref="GameBuilder.AddComponent{T}()"/>.</summary>
 [AttributeUsage(AttributeTargets.Struct)]

@@ -7,10 +7,10 @@ using ClientPartyChange = CryBits.Client.Events.PartyChangeKind;
 using ClientRejectionReason = CryBits.Client.Events.CommandRejectionReason;
 using PresentationKind = CryBits.Rendering.Views.EntityKind;
 using ProtocolKind = CryBits.Protocol.Snapshots.EntityKind;
-using SimChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
-using SimPartyChange = CryBits.Simulation.Contracts.Events.PartyChangeKind;
-using SimRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
-using SimulationMode = CryBits.Simulation.Contracts.Components.MovementMode;
+using SimChatChannel = CryBits.Contracts.Commands.ChatChannel;
+using SimPartyChange = CryBits.Contracts.Events.PartyChangeKind;
+using SimRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
+using SimulationMode = CryBits.Contracts.Components.MovementMode;
 
 namespace CryBits.Client.Tests.Replication;
 

@@ -1,6 +1,6 @@
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Commands;
+using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Tests.Commands;
 

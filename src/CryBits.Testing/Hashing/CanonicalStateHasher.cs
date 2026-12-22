@@ -1,10 +1,10 @@
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
+using MovementComponent = CryBits.Contracts.Components.Movement;
 
 namespace CryBits.Testing.Hashing;
 

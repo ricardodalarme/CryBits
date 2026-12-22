@@ -1,6 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Buffers.Binary;
 using System.Text;
 

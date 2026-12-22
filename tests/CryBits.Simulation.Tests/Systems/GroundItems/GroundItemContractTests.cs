@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;

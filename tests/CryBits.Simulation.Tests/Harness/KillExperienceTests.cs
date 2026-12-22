@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
+using CryBits.Contracts.Components;
 using CryBits.Testing.Scenarios;
 
 namespace CryBits.Simulation.Tests.Harness;
@@ -52,7 +52,7 @@ public sealed class KillExperienceTests
 
         var alice = world.FindHandle(HarnessFixtures.Alice);
         var before = world.World.Read<Progression>(alice);
-        var maxHp = world.World.Read<CryBits.Simulation.Contracts.Components.Vitals>(alice).MaxHp;
+        var maxHp = world.World.Read<CryBits.Contracts.Components.Vitals>(alice).MaxHp;
 
         world.Run(21);
 
@@ -60,7 +60,7 @@ public sealed class KillExperienceTests
         Assert.Equal(before.StatPoints - 1, after.StatPoints);
         Assert.Equal(before.Endurance + 1, after.Endurance);
         // The recompute adds the class base endurance on top of the point.
-        Assert.True(world.World.Read<CryBits.Simulation.Contracts.Components.Vitals>(alice).MaxHp > maxHp);
+        Assert.True(world.World.Read<CryBits.Contracts.Components.Vitals>(alice).MaxHp > maxHp);
     }
 
     [Fact]
