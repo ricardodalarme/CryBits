@@ -54,7 +54,7 @@ internal static class InterestTestKit
     internal static Position Place(int x, int y, MapId? map = null)
     {
         var tile = new TilePosition(x, y);
-        return new Position(map ?? Map, tile, WorldPosition.FromTile(tile), Direction.None);
+        return new Position(map ?? Map, WorldPosition.FromTile(tile), Direction.None);
     }
 
     /// <summary>Creates an entity in the world without indexing it in the spatial index.</summary>

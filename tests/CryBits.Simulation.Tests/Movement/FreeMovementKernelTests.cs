@@ -167,7 +167,7 @@ public sealed class FreeMovementKernelTests
             }
         }
 
-        Assert.Equal(6667602710631230765L, checksum);
+        Assert.Equal(-6191851546586133862L, checksum);
     }
 
     [Fact]

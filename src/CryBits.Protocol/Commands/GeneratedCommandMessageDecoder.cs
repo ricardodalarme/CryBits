@@ -165,11 +165,11 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
-        if (move.Direction == WireDirection.None)
+        if (move.Heading > 64)
         {
             return Fail(
                 GameplayCommandDecodeErrorCode.OutOfRange,
-                "A move command needs one of the four cardinal directions.",
+                "A movement heading is between 0 and 64.",
                 out command,
                 out error);
         }
@@ -194,7 +194,7 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
-        if (!ValidateTarget(attack.Target, "attack", out error))
+        if (attack.Target != 0 && !ValidateTarget(attack.Target, "attack", out error))
         {
             command = default;
             return false;

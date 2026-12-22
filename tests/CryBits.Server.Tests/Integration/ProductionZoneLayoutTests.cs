@@ -22,7 +22,6 @@ using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
@@ -73,7 +72,6 @@ public sealed class ProductionZoneLayoutTests
         ZoneTickPlan plan = ZoneTickPlan.Create(zone, definition.ScheduledSystems);
         Type[] scheduled = [.. plan.Graph.Systems.Select(system => system.SystemType)];
 
-        Assert.Contains(typeof(NpcPathSystem), scheduled);
         Assert.Contains(typeof(MovementSystem), scheduled);
         Assert.Contains(typeof(CombatSystem), scheduled);
         Assert.Contains(typeof(VitalsRegenSystem), scheduled);
@@ -146,8 +144,8 @@ public sealed class ProductionZoneLayoutTests
         EntityHandle attacker = AddPlayer(zone, content, 20, 20, AttackerKey);
         EntityHandle victim = AddPlayer(zone, content, 21, 20, VictimKey);
 
-        // One walk command, then enough ticks for the 64-unit step to cross a 1024-unit tile.
-        plan.Boundary.Commands.Add(new MoveCommand(mover, 1, Direction.Right, MovementMode.Walk));
+        // Held for enough ticks for the 64-unit step to cross a 1024-unit tile.
+        plan.Boundary.Commands.Add(new MoveCommand(mover, 1, (byte)1, MovementMode.Walk));
 
         var clock = new TestClock(content);
         clock.Run(plan, zone, 1);
@@ -155,7 +153,11 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(zone.World.Read<Movement>(mover).Moving);
         Assert.Equal(new TilePosition(10, 10), zone.World.Read<Position>(mover).Tile);
 
-        clock.Run(plan, zone, 20);
+        for (uint sequence = 2; sequence <= 21; sequence++)
+        {
+            plan.Boundary.Commands.Add(new MoveCommand(mover, sequence, (byte)1, MovementMode.Walk));
+            clock.Run(plan, zone, 1);
+        }
 
         Assert.Equal(new TilePosition(11, 10), zone.World.Read<Position>(mover).Tile);
 
@@ -496,14 +498,14 @@ public sealed class ProductionZoneLayoutTests
         int hp = 100)
     {
         var tile = new TilePosition(x, y);
-        var center = MovementKernel.TileCenter(tile);
-        var position = new Position(ReplicationTestKit.Map, tile, center, Direction.Down);
+        var center = tile.ToWorldCenter();
+        var position = new Position(ReplicationTestKit.Map, center, Direction.Down);
 
         EntityHandle handle = zone.World.Create(key);
         _ = zone.World.Add(handle, position);
         _ = zone.World.Add(
             handle,
-            new Movement(center, tile, Direction.Down, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false));
+            new Movement(0, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false));
         _ = zone.World.Add(handle, new Vitals(hp, 50, 100, 50));
         _ = zone.World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), default, 0));
@@ -517,7 +519,7 @@ public sealed class ProductionZoneLayoutTests
         _ = zone.World.Add(handle, PathFollow.Empty);
         _ = zone.World.Add(handle, default(ZoneTransfer));
 
-        zone.Spatial.Add(handle, position, collidable: true);
+        zone.Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 

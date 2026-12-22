@@ -1,3 +1,4 @@
+using CryBits.Simulation.Movement.Free;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -196,7 +197,13 @@ internal sealed class MoveAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new MoveCommand(world.FindHandle(_actor), _sequence, _direction, _mode));
+        world.Enqueue(new MoveCommand(world.FindHandle(_actor), _sequence, HeadingOf(_direction), _mode));
+
+    private static byte HeadingOf(Direction direction)
+    {
+        var delta = direction.Delta();
+        return Heading.FromVector(delta.X, delta.Y).Value;
+    }
 }
 
 /// <summary>Enqueues an <see cref="AttackCommand"/> for scenario keys.</summary>

@@ -28,7 +28,7 @@ public sealed class ZoneSpatialIndexTests
     {
         var handle = world.Create(EntityKey.New());
         var tile = new TilePosition(x, y);
-        _ = world.Add(handle, new Position(map ?? Map, tile, WorldPosition.FromTile(tile), Direction.None));
+        _ = world.Add(handle, new Position(map ?? Map, WorldPosition.FromTile(tile), Direction.None));
         return handle;
     }
 
@@ -36,7 +36,7 @@ public sealed class ZoneSpatialIndexTests
     private static Position Place(int x, int y, MapId? map = null)
     {
         var tile = new TilePosition(x, y);
-        return new Position(map ?? Map, tile, WorldPosition.FromTile(tile), Direction.None);
+        return new Position(map ?? Map, WorldPosition.FromTile(tile), Direction.None);
     }
 
     /// <summary>Add places the handle in the bucket of the chunk that contains its tile.</summary>
@@ -704,12 +704,12 @@ public sealed class ZoneSpatialIndexTests
         for (var i = 0; i < handles.Length; i++)
         {
             var tile = new TilePosition((i * 7) - 20, (i * 3) - 10);
-            forward.Add(handles[i], new Position(Map, tile, WorldPosition.FromTile(tile), Direction.None), i % 2 == 0);
+            forward.Add(handles[i], new Position(Map, WorldPosition.FromTile(tile), Direction.None), i % 2 == 0);
             var last = handles.Length - 1 - i;
             var lastTile = new TilePosition((last * 7) - 20, (last * 3) - 10);
             backward.Add(
                 handles[last],
-                new Position(Map, lastTile, WorldPosition.FromTile(lastTile), Direction.None),
+                new Position(Map, WorldPosition.FromTile(lastTile), Direction.None),
                 last % 2 == 0);
         }
 

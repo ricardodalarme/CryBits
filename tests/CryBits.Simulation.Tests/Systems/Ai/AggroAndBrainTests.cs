@@ -4,7 +4,6 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Movement.Collision;
 using CryBits.Simulation.Movement.Paths;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Ai;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
@@ -142,21 +141,19 @@ public sealed class AggroSystemTests
 /// <summary>Verifies deterministic behaviour selection and bounded path planning.</summary>
 public sealed class NpcBrainSystemTests
 {
-    /// <summary>An aggressive NPC plans a route towards its aggro target.</summary>
+    /// <summary>With nothing in the way the NPC heads straight for its target.</summary>
     [Fact]
     public void Aggressive_npc_plans_towards_its_target()
     {
         var zone = new AiZone(AiTestKit.NewContent());
         var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(1, 1), AiTestKit.AggressiveNpc);
         AiTestKit.AddPlayer(zone, 2, new TilePosition(5, 1));
+        var start = zone.World.Read<Position>(npc).World;
 
-        zone.RunGameplay(1);
+        zone.RunGameplay(20);
 
-        var path = zone.World.Read<PathFollow>(npc);
-        Assert.False(path.IsComplete);
-        Assert.True(path.GetStep(0).IsCardinal());
-        Assert.Equal(1, DistanceAfterPath(new TilePosition(1, 1), path, new TilePosition(5, 1)));
-        Assert.Equal(AiTestKit.Key(2), zone.World.Entities.Key(zone.World.Read<NpcState>(npc).Target));
+        var target = new TilePosition(5, 1).ToWorldCenter();
+        Assert.True(zone.World.Read<Position>(npc).World.DistanceSquared(target) < start.DistanceSquared(target));
     }
 
     /// <summary>Wandering is a pure function of the seed, the tick, and the spawn.</summary>
@@ -169,30 +166,29 @@ public sealed class NpcBrainSystemTests
         var second = new AiZone(AiTestKit.NewContent());
         var secondNpc = AiTestKit.AddNpc(second, 1, new TilePosition(4, 4), AiTestKit.WanderNpc);
 
-        first.RunGameplay(5);
-        second.RunGameplay(5);
+        first.RunGameplay(300);
+        second.RunGameplay(300);
 
         var firstMovement = first.World.Read<MovementComponent>(firstNpc);
         var secondMovement = second.World.Read<MovementComponent>(secondNpc);
 
-        Assert.True(firstMovement.Moving);
         Assert.Equal(firstMovement, secondMovement);
         Assert.Equal(first.World.Read<PathFollow>(firstNpc), second.World.Read<PathFollow>(secondNpc));
     }
 
-    /// <summary>A fleeing NPC steps away from its aggro target.</summary>
+    /// <summary>A fleeing NPC gets farther from its threat.</summary>
     [Fact]
     public void Flee_steps_away_from_the_target()
     {
         var zone = new AiZone(AiTestKit.NewContent());
         var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(4, 4), AiTestKit.FleeNpc);
-        AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 1));
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 3));
+        var threat = zone.World.Read<Position>(player).World;
+        var start = zone.World.Read<Position>(npc).World.DistanceSquared(threat);
 
-        zone.RunGameplay(1);
+        zone.RunGameplay(10);
 
-        var path = zone.World.Read<PathFollow>(npc);
-        Assert.False(path.IsComplete);
-        Assert.Equal(Direction.Down, path.GetStep(0));
+        Assert.True(zone.World.Read<Position>(npc).World.DistanceSquared(threat) > start);
     }
 
     /// <summary>An idle NPC never requests a path.</summary>
@@ -205,124 +201,6 @@ public sealed class NpcBrainSystemTests
 
         zone.RunGameplay(1);
 
-        Assert.True(zone.World.Read<PathFollow>(npc).IsComplete);
-    }
-
-    /// <summary>A planned route is capped at the path-follow capacity.</summary>
-    [Fact]
-    public void Planned_path_is_capped()
-    {
-        var collision = new OpenCollision(width: 200, height: 4);
-
-        var success = NpcPathPlanner.TryPlan(
-            collision,
-            AiTestKit.Map,
-            new TilePosition(0, 0),
-            new TilePosition(150, 0),
-            EntityHandle.None,
-            stackalloc Direction[PathFollow.Capacity],
-            out var length,
-            out var reason);
-
-        Assert.True(success);
-        Assert.Equal(PathFollow.Capacity, length);
-        Assert.Equal(PathFailureReason.None, reason);
-    }
-
-    /// <summary>A turn queued behind an in-flight step is validated from the step destination.</summary>
-    [Fact]
-    public void Path_system_checks_the_in_flight_destination()
-    {
-        var zone = new AiZone(AiTestKit.NewContent(blocked: tile => tile == new TilePosition(3, 3)));
-        var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(2, 2), AiTestKit.IdleNpc);
-
-        using (var write = zone.World.Write<MovementComponent>(npc))
-        {
-            write.Value = new MovementComponent(
-                MovementKernel.TileCenter(new TilePosition(3, 2)),
-                new TilePosition(3, 2),
-                Direction.Right,
-                MovementMode.Walk,
-                64,
-                Moving: true);
-        }
-
-        using (var write = zone.World.Write<PathFollow>(npc))
-        {
-            write.Value = PathFollow.Empty.WithPath([Direction.Down]);
-        }
-
-        zone.RunPhase(SystemPhase.PreSimulation, 1);
-
-        Assert.True(zone.World.Read<PathFollow>(npc).IsComplete);
-    }
-
-    /// <summary>A blocked next step is cleared before movement sees the path.</summary>
-    [Fact]
-    public void Path_system_clears_a_blocked_step()
-    {
-        var zone = new AiZone(AiTestKit.NewContent(blocked: tile => tile == new TilePosition(2, 4)));
-        var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(1, 4), AiTestKit.IdleNpc);
-
-        using (var write = zone.World.Write<PathFollow>(npc))
-        {
-            write.Value = PathFollow.Empty.WithPath([Direction.Right]);
-        }
-
-        zone.RunPhase(SystemPhase.PreSimulation, 1);
-
-        Assert.True(zone.World.Read<PathFollow>(npc).IsComplete);
-    }
-
-    /// <summary>An unreachable aggressive goal leaves the NPC without a route and never throws.</summary>
-    [Fact]
-    public void Unreachable_aggressive_goal_clears_the_path()
-    {
-        var zone = new AiZone(AiTestKit.NewContent(blocked: tile => tile.X == 3));
-        var npc = AiTestKit.AddNpc(zone, 1, new TilePosition(1, 4), AiTestKit.AggressiveNpc);
-        AiTestKit.AddPlayer(zone, 2, new TilePosition(5, 4));
-
-        zone.RunGameplay(1);
-
-        Assert.True(zone.World.Read<PathFollow>(npc).IsComplete);
-        Assert.Equal(AiTestKit.Key(2), zone.World.Entities.Key(zone.World.Read<NpcState>(npc).Target));
-    }
-
-    /// <summary>Computes the Chebyshev distance from the end of a full planned route to a tile.</summary>
-    private static int DistanceAfterPath(TilePosition start, PathFollow path, TilePosition target)
-    {
-        var tile = start;
-
-        for (var index = 0; index < path.Length; index++)
-        {
-            tile += path.GetStep(index).Delta();
-        }
-
-        var dx = Math.Abs(tile.X - target.X);
-        var dy = Math.Abs(tile.Y - target.Y);
-        return Math.Max(dx, dy);
-    }
-
-    /// <summary>An open collision view used to exercise the path cap without a large map.</summary>
-    private sealed class OpenCollision : IMapCollision    {
-        private readonly int _width;
-        private readonly int _height;
-
-        internal OpenCollision(int width, int height)
-        {
-            _width = width;
-            _height = height;
-        }
-
-        public bool IsInBounds(MapId map, TilePosition tile) =>
-            tile.X >= 0 && tile.X < _width && tile.Y >= 0 && tile.Y < _height;
-
-        public bool IsBlocked(MapId map, TilePosition tile) =>
-            !IsInBounds(map, tile);
-
-        public bool IsBlocked(MapId map, TilePosition tile, EntityHandle ignore) =>
-            IsBlocked(map, tile);
-
-        public WarpTarget? GetWarp(MapId map, TilePosition tile) => null;
+        Assert.False(zone.World.Read<PathFollow>(npc).Active);
     }
 }

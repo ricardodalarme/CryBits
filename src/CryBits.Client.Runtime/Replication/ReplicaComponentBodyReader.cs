@@ -30,10 +30,7 @@ namespace CryBits.Client.Runtime.Replication;
 /// </para>
 /// <list type="bullet">
 /// <item><description><c>Position</c> (17): <c>i32 tileX, i32 tileY, i32 worldX, i32 worldY, u8 facing</c>.</description></item>
-/// <item><description>
-/// <c>Movement</c> (11): <c>i32 targetX, i32 targetY, u8 direction, u8 pace, u8 moving</c>. The
-/// destination tile and the speed are derived by the client, exactly as ADR-040 requires.
-/// </description></item>
+/// <item><description><c>Movement</c> (3): <c>u8 heading, u8 pace, u8 moving</c>.</description></item>
 /// <item><description><c>Vitals</c> (16): <c>i32 hp, i32 mp, i32 maxHp, i32 maxMp</c>.</description></item>
 /// <item><description>
 /// <c>Appearance</c> (23): <c>16-byte asset id, i32 palette, u8 gender, u8 hair, u8 body</c>.
@@ -58,7 +55,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 {
     private const int EntryHeaderSize = 4;
     private const int PositionBodySize = 17;
-    private const int MovementBodySize = 11;
+    private const int MovementBodySize = 3;
     private const int VitalsBodySize = 16;
     private const int AppearanceBodySize = 23;
     private const int InventoryHeaderSize = 2;
@@ -250,18 +247,10 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             return false;
         }
 
-        byte direction = body[2 * sizeof(int)];
-        byte pace = body[(2 * sizeof(int)) + 1];
-        byte moving = body[(2 * sizeof(int)) + 2];
-
         movement = new MovementView(
-            new WorldPosition(
-                BinaryPrimitives.ReadInt32LittleEndian(body),
-                BinaryPrimitives.ReadInt32LittleEndian(body[sizeof(int)..])),
-            direction <= (byte)Direction.Left ? (Direction)direction : Direction.None,
-            pace <= (byte)MovementPace.Run ? (MovementPace)pace : MovementPace.Walk,
-            moving != 0);
-
+            body[0],
+            body[1] == (byte)MovementPace.Run ? MovementPace.Run : MovementPace.Walk,
+            body[2] != 0);
         return true;
     }
 

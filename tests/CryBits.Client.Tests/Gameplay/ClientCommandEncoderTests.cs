@@ -36,7 +36,7 @@ public sealed class ClientCommandEncoderTests
     public void Move_RoundTripsFromTypedCommandToTypedCommand()
     {
         var encoder = CreateEncoder();
-        var command = new MoveCommand(Actor, 1, ContractDirection.Right, ContractMovementMode.Run);
+        var command = new MoveCommand(Actor, 1, (byte)1, ContractMovementMode.Run);
         var writer = new ArrayBufferWriter<byte>();
 
         Assert.True(encoder.TryEncode(command, writer, out CommandEncodeError error));
@@ -59,7 +59,7 @@ public sealed class ClientCommandEncoderTests
         var move = Assert.IsType<Move>(decoded.Payload);
         Assert.Equal(command.Actor, Actor);
         Assert.Equal(command.Sequence, move.Sequence);
-        Assert.Equal((byte)command.Direction, (byte)move.Direction);
+        Assert.Equal(command.Heading, move.Heading);
         Assert.Equal((byte)command.Mode, (byte)move.Mode);
     }
 
@@ -114,8 +114,8 @@ public sealed class ClientCommandEncoderTests
         var encoder = CreateEncoder();
         var writer = new ArrayBufferWriter<byte>();
 
-        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 5, ContractDirection.Up, ContractMovementMode.Walk), writer, out _));
-        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 4, ContractDirection.Up, ContractMovementMode.Walk), writer, out CommandEncodeError error));
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 5, (byte)49, ContractMovementMode.Walk), writer, out _));
+        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 4, (byte)49, ContractMovementMode.Walk), writer, out CommandEncodeError error));
 
         Assert.Equal(CommandEncodeErrorCode.InvalidSequence, error.Code);
         Assert.Equal(MessageIds.Move, error.MessageId);
@@ -128,7 +128,7 @@ public sealed class ClientCommandEncoderTests
         var writer = new ArrayBufferWriter<byte>();
 
         Assert.False(encoder.TryEncode(
-            new MoveCommand(new EntityHandle(9, 1), 1, ContractDirection.Up, ContractMovementMode.Walk),
+            new MoveCommand(new EntityHandle(9, 1), 1, (byte)49, ContractMovementMode.Walk),
             writer,
             out CommandEncodeError error));
 
@@ -175,11 +175,11 @@ public sealed class ClientCommandEncoderTests
     public void CommandGeneratorSequence_IsPreservedOnTheWire()
     {
         var generator = new CommandGenerator(Actor);
-        var pending = generator.Generate(0, new InputFrame(ContractDirection.Left, ContractMovementMode.Walk, false, null, null));
+        var pending = generator.Generate(0, new InputFrame(CryBits.Core.Math.Direction.Left, ContractMovementMode.Walk, false, null, null));
         Assert.Single(pending);
         PendingCommand generated = pending[0];
 
-        var command = new MoveCommand(generator.Actor, generated.Sequence, generated.Direction, generated.Mode);
+        var command = new MoveCommand(generator.Actor, generated.Sequence, generated.Heading, generated.Mode);
         var encoder = new ClientCommandEncoder(generator.Actor, WireActor);
         var writer = new ArrayBufferWriter<byte>();
 
@@ -205,8 +205,8 @@ public sealed class ClientCommandEncoderTests
         var encoder = CreateEncoder();
         var writer = new ArrayBufferWriter<byte>();
 
-        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 5, ContractDirection.Up, ContractMovementMode.Walk), writer, out _));
-        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 5, ContractDirection.Up, ContractMovementMode.Walk), writer, out CommandEncodeError error));
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 5, (byte)49, ContractMovementMode.Walk), writer, out _));
+        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 5, (byte)49, ContractMovementMode.Walk), writer, out CommandEncodeError error));
 
         Assert.Equal(CommandEncodeErrorCode.InvalidSequence, error.Code);
     }
@@ -216,7 +216,7 @@ public sealed class ClientCommandEncoderTests
     {
         var encoder = CreateEncoder();
         var writer = new ArrayBufferWriter<byte>();
-        var command = new MoveCommand(Actor, 4, ContractDirection.Up, ContractMovementMode.Walk);
+        var command = new MoveCommand(Actor, 4, (byte)49, ContractMovementMode.Walk);
 
         Assert.False(encoder.TryEncode(command, 5, writer, out CommandEncodeError mismatch));
         Assert.Equal(CommandEncodeErrorCode.InvalidSequence, mismatch.Code);
@@ -363,9 +363,9 @@ public sealed class ClientCommandEncoderTests
         var encoder = CreateEncoder();
         var writer = new ArrayBufferWriter<byte>();
 
-        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 42, ContractDirection.Up, ContractMovementMode.Walk), writer, out _));
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 42, (byte)49, ContractMovementMode.Walk), writer, out _));
         Assert.Equal(42u, encoder.LastSequence);
-        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 41, ContractDirection.Up, ContractMovementMode.Walk), writer, out CommandEncodeError error));
+        Assert.False(encoder.TryEncode(new MoveCommand(Actor, 41, (byte)49, ContractMovementMode.Walk), writer, out CommandEncodeError error));
         Assert.Equal(CommandEncodeErrorCode.InvalidSequence, error.Code);
     }
 
@@ -383,10 +383,10 @@ public sealed class ClientCommandEncoderTests
         var encoder = CreateEncoder();
         var writer = new ArrayBufferWriter<byte>();
 
-        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 1, ContractDirection.Right, ContractMovementMode.Run), writer, out _));
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 1, (byte)1, ContractMovementMode.Run), writer, out _));
 
         Assert.Equal(
-            "0a0000000b0000010100000006a7b8a207000000010000000201",
+            "0a0000000b000001010000009f0f5f9607000000010000000101",
             Convert.ToHexString(writer.WrittenSpan.ToArray()).ToLowerInvariant());
     }
 
@@ -396,10 +396,10 @@ public sealed class ClientCommandEncoderTests
         var encoder = CreateEncoder();
         var writer = new ArrayBufferWriter<byte>();
 
-        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 9, ContractDirection.Up, ContractMovementMode.Walk), writer, out _));
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 9, (byte)49, ContractMovementMode.Walk), writer, out _));
         encoder.Reset();
 
-        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 1, ContractDirection.Down, ContractMovementMode.Walk), writer, out CommandEncodeError error));
+        Assert.True(encoder.TryEncode(new MoveCommand(Actor, 1, (byte)17, ContractMovementMode.Walk), writer, out CommandEncodeError error));
         Assert.False(error.IsError);
     }
 
@@ -437,7 +437,7 @@ public sealed class ClientCommandEncoderTests
     {
         return
         [
-            new MoveCommand(Actor, 1, ContractDirection.Right, ContractMovementMode.Run),
+            new MoveCommand(Actor, 1, (byte)1, ContractMovementMode.Run),
             new AttackCommand(Actor, 2, Target),
             new UseItemCommand(Actor, 3, 4),
             new UseHotbarCommand(Actor, 4, 5),
@@ -479,7 +479,7 @@ public sealed class ClientCommandEncoderTests
     {
         return decoded.Payload switch
         {
-            Move move => new MoveCommand(Actor, move.Sequence, (ContractDirection)(byte)move.Direction, (ContractMovementMode)(byte)move.Mode),
+            Move move => new MoveCommand(Actor, move.Sequence, move.Heading, (ContractMovementMode)(byte)move.Mode),
             Attack attack => new AttackCommand(Actor, attack.Sequence, FromWire(attack.Target)),
             UseItem use => new UseItemCommand(Actor, use.Sequence, use.InventorySlot),
             UseHotbar use => new UseHotbarCommand(Actor, use.Sequence, use.HotbarSlot),

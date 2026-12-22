@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -98,10 +99,37 @@ internal static class ReplicationTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            MapCatalog.Empty,
+            OpenMaps(),
             AssetCatalog.Empty,
             GameRules.Default,
             LocalizationSet.Empty);
+    }
+
+    private static MapCatalog OpenMaps()
+    {
+        var chunks = ImmutableDictionary<ChunkCoord, MapChunk>.Empty;
+        foreach (var coord in new[] { new ChunkCoord(0, 0), new ChunkCoord(1, 0), new ChunkCoord(0, 1), new ChunkCoord(1, 1) })
+        {
+            chunks = chunks.Add(coord, new MapChunk(
+                coord,
+                1,
+                CryBits.Core.Hashing.ContentHash.FromUtf8($"open.{coord.X}.{coord.Y}"),
+                TileLayer.Empty,
+                TileLayer.Empty,
+                CollisionMask.Empty));
+        }
+
+        var definition = new MapDefinition
+        {
+            Id = Map,
+            Zone = TestData.Zone,
+            Name = new LocalizationKey("map.open.name"),
+            Bounds = new TileRect(0, 0, 64, 64),
+            Environment = MapEnvironment.Default,
+            Revision = 1,
+        };
+
+        return new MapCatalog([new MapContent(definition, chunks)]);
     }
 
     /// <summary>Creates a zone with every replicated component registered.</summary>
@@ -150,14 +178,14 @@ internal static class ReplicationTestKit
 
     /// <summary>Builds an authoritative placement on a tile.</summary>
     internal static Position Place(int x, int y) =>
-        new(Map, new TilePosition(x, y), WorldPosition.FromTile(new TilePosition(x, y)), Direction.Down);
+        new(Map, WorldPosition.FromTile(new TilePosition(x, y)), Direction.Down);
 
     /// <summary>Creates a player entity and indexes it in the zone.</summary>
     internal static EntityHandle NewPlayer(ZoneState zone, int x, int y, string name = "Hero", EntityKey? key = null)
     {
         EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
-        _ = zone.World.Add(handle, new Movement(default, default, Direction.Down, MovementMode.Walk, 32, false));
+        _ = zone.World.Add(handle, new Movement(0, MovementMode.Walk, 32, false));
         _ = zone.World.Add(handle, new Vitals(100, 50, 100, 50));
         _ = zone.World.Add(handle, new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
         _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From(name), default, 0));
@@ -189,7 +217,7 @@ internal static class ReplicationTestKit
     {
         EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
-        _ = zone.World.Add(handle, new Movement(default, default, Direction.Down, MovementMode.Walk, 32, false));
+        _ = zone.World.Add(handle, new Movement(0, MovementMode.Walk, 32, false));
         _ = zone.World.Add(handle, new Vitals(10, 0, 10, 0));
         _ = zone.World.Add(handle, new NpcState(definition ?? NpcId, EntityHandle.None, 0, 0));
         Index(zone, handle);

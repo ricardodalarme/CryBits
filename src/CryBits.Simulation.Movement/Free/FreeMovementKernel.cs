@@ -89,6 +89,8 @@ public static class FreeMovementKernel
             var dx = Part(totalX, part, parts);
             var dy = Part(totalY, part, parts);
 
+            var fromX = x;
+            var fromY = y;
             var freeX = Sweep(walls, x, y, body.HalfWidth, body.HalfHeight, dx, vertical: false);
             var blockedX = freeX != x + dx;
             x = freeX;
@@ -102,7 +104,8 @@ public static class FreeMovementKernel
                     var shift = Nudge(walls, x, y, body.HalfWidth, body.HalfHeight, Math.Sign(dx), cornerNudge, vertical: false);
                     if (shift != 0)
                     {
-                        dy = Math.Sign(shift) * Math.Min(Math.Abs(shift), Math.Abs(dx));
+                        // The sideways step spends only what the wall left unused, so a nudge is never faster.
+                        dy = Math.Sign(shift) * Math.Min(Math.Abs(shift), Math.Abs(dx) - Math.Abs(x - fromX));
                         hits |= MoveHits.Nudged;
                     }
                 }
@@ -119,7 +122,8 @@ public static class FreeMovementKernel
                     var shift = Nudge(walls, y, x, body.HalfHeight, body.HalfWidth, Math.Sign(dy), cornerNudge, vertical: true);
                     if (shift != 0)
                     {
-                        var side = Math.Sign(shift) * Math.Min(Math.Abs(shift), Math.Abs(dy));
+                        var left = Math.Abs(dy) - Math.Abs(y - fromY) - Math.Abs(x - fromX);
+                        var side = Math.Sign(shift) * Math.Min(Math.Abs(shift), Math.Max(0, left));
                         x = Sweep(walls, x, y, body.HalfWidth, body.HalfHeight, side, vertical: false);
                         hits |= MoveHits.Nudged;
                     }

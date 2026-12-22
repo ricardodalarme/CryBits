@@ -26,7 +26,7 @@ public sealed class GameplayDecodeTests
 
         byte[] payload = Encode(
             MessageIds.Move,
-            new Move(harness.AliasOf(harness.LocalPlayer).Value, 7, WireDirection.Right, WireMovementMode.Run));
+            new Move(harness.AliasOf(harness.LocalPlayer).Value, 7, (byte)1, WireMovementMode.Run));
 
         var buffer = new CommandBuffer();
         CommandDecodeStatus status = Decoder(harness).Decode(
@@ -37,7 +37,7 @@ public sealed class GameplayDecodeTests
         MoveCommand command = Assert.Single(buffer.Get<MoveCommand>().ToArray());
         Assert.Equal(harness.LocalPlayer, command.Actor);
         Assert.Equal(7u, command.Sequence);
-        Assert.Equal(CryBits.Core.Math.Direction.Right, command.Direction);
+        Assert.Equal((byte)1, command.Heading);
         Assert.Equal(MovementMode.Run, command.Mode);
     }
 
@@ -129,7 +129,7 @@ public sealed class GameplayDecodeTests
 
         var cases = new (ushort Id, object Payload, Func<CommandBuffer, int> Count)[]
         {
-            (MessageIds.Move, new Move(actor, 1, WireDirection.Up, WireMovementMode.Walk), b => b.Get<MoveCommand>().Length),
+            (MessageIds.Move, new Move(actor, 1, (byte)49, WireMovementMode.Walk), b => b.Get<MoveCommand>().Length),
             (MessageIds.Attack, new Attack(actor, 2, target), b => b.Get<AttackCommand>().Length),
             (MessageIds.UseItem, new UseItem(actor, 3, 0), b => b.Get<UseItemCommand>().Length),
             (MessageIds.UseHotbar, new UseHotbar(actor, 4, 0), b => b.Get<UseHotbarCommand>().Length),

@@ -9,6 +9,7 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Collision;
+using CryBits.Simulation.Movement.Free;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -47,14 +48,13 @@ public interface ICharacterSpawner
 /// failure, never a defaulted component.
 /// </para>
 /// <para>
-/// Spawn reads both authored collision and the zone's dynamic tile occupancy before creating the entity.
-/// The preferred tile is used when free; otherwise the fixed cardinal neighbours are tried in order, so
-/// two characters with the same class start never stack on one tile. When no tile is free the spawn fails
-/// with <see cref="CharacterErrors.NoSpawnTile"/> and leaves no entity behind.
+/// A saved position that overlaps a wall is moved to the centre of the nearest open tile. When none is
+/// within reach the spawn fails with <see cref="CharacterErrors.NoSpawnTile"/> and leaves no entity
+/// behind. Characters do not block each other.
 /// </para>
 /// <para>
 /// Every required player component is added before the entity becomes visible to any query, and the
-/// spatial index is reconciled as collidable because players block their tile. Any failure after the
+/// spatial index is reconciled. Any failure after the
 /// entity exists destroys it again and removes its spatial entry, so a refused spawn never leaves a
 /// half-built player in the world.
 /// </para>
@@ -70,6 +70,8 @@ public interface ICharacterSpawner
 /// </remarks>
 public sealed class CharacterSpawner : ICharacterSpawner
 {
+    private const int FreeSearchRadiusTiles = 8;
+
     private readonly PartyRegistry? _parties;
     private readonly ILogger<CharacterSpawner> _logger;
 
@@ -113,33 +115,21 @@ public sealed class CharacterSpawner : ICharacterSpawner
             return Result<EntityHandle>.Fail(positionError);
         }
 
-        var collision = new MapCatalogCollision(
-            content.Maps,
-            (map, tile, ignore) =>
-                zone.Spatial.FindBlockingEntity(map, tile) is { } occupant && occupant != ignore);
-
-        if (!TryFindFreeTile(collision, position.Map, position.Tile, out TilePosition tile))
+        var walls = new MapWalls(new MapCatalogCollision(content.Maps), position.Map);
+        if (!FreeMovementKernel.Fits(walls, position.World, CharacterBody.Box))
         {
-            return Result<EntityHandle>.Fail(
-                CharacterErrors.NoSpawnTileError(
-                    $"No free spawn tile is available for map {position.Map} near {position.Tile}."));
-        }
+            if (!TryFindFreeTile(walls, position.Tile, out TilePosition free))
+            {
+                return Result<EntityHandle>.Fail(
+                    CharacterErrors.NoSpawnTileError(
+                        $"No free spawn tile is available for map {position.Map} near {position.Tile}."));
+            }
 
-        if (tile != position.Tile)
-        {
-            position = position with { Tile = tile, World = tile.ToWorldCenter() };
+            position = position with { World = free.ToWorldCenter() };
         }
 
         PlayerSpawnComponents components = spawn.Components;
-        Movement movement = position.Equals(components.Position)
-            ? components.Movement
-            : new Movement(
-                position.World,
-                position.Tile,
-                position.Facing,
-                components.Movement.Mode,
-                components.Movement.SpeedUnitsPerTick,
-                Moving: false);
+        var movement = new Movement(0, components.Movement.Mode, 0, Moving: false);
         var appearance = new Appearance(classDefinition.Sprite, Palette: 0, Gender: 0, Hair: 0, Body: 0);
 
         EntityHandle handle = EntityHandle.None;
@@ -166,7 +156,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                     CharacterErrors.MissingStateError("player components"));
             }
 
-            zone.Spatial.Add(handle, position, collidable: true);
+            zone.Spatial.Add(handle, position, collidable: false);
             indexed = true;
 
             Result party = RestoreParty(spawn, tick);
@@ -218,7 +208,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
 
         position = new Position(
             classDefinition.StartMap,
-            classDefinition.StartPosition,
             classDefinition.StartPosition.ToWorldCenter(),
             classDefinition.StartDirection);
         return true;
@@ -229,48 +218,28 @@ public sealed class CharacterSpawner : ICharacterSpawner
         && content.Maps.TryGet(map, out var contentMap)
         && contentMap.Definition.Zone == zone;
 
-    private static bool TryFindFreeTile(
-        MapCatalogCollision collision,
-        MapId map,
-        TilePosition preferred,
-        out TilePosition tile)
+    /// <summary>Finds the open tile nearest to a preferred one, searching outward ring by ring.</summary>
+    private static bool TryFindFreeTile(MapWalls walls, TilePosition preferred, out TilePosition tile)
     {
-        if (!collision.IsBlocked(map, preferred, EntityHandle.None))
+        for (var radius = 0; radius <= FreeSearchRadiusTiles; radius++)
         {
-            tile = preferred;
-            return true;
-        }
-
-        for (var index = 0; index < 4; index++)
-        {
-            var delta = CardinalAt(index).Delta();
-            var x = (long)preferred.X + delta.X;
-            var y = (long)preferred.Y + delta.Y;
-
-            if (x is < int.MinValue or > int.MaxValue || y is < int.MinValue or > int.MaxValue)
+            for (var y = -radius; y <= radius; y++)
             {
-                continue;
-            }
-
-            var candidate = new TilePosition((int)x, (int)y);
-            if (!collision.IsBlocked(map, candidate, EntityHandle.None))
-            {
-                tile = candidate;
-                return true;
+                for (var x = -radius; x <= radius; x++)
+                {
+                    tile = new TilePosition(preferred.X + x, preferred.Y + y);
+                    if (Math.Max(Math.Abs(x), Math.Abs(y)) == radius
+                        && FreeMovementKernel.Fits(walls, tile.ToWorldCenter(), CharacterBody.Box))
+                    {
+                        return true;
+                    }
+                }
             }
         }
 
         tile = preferred;
         return false;
     }
-
-    private static Direction CardinalAt(int index) => index switch
-    {
-        0 => Direction.Up,
-        1 => Direction.Right,
-        2 => Direction.Down,
-        _ => Direction.Left,
-    };
 
     private static bool ContainsKey(ZoneState zone, EntityKey key)
     {

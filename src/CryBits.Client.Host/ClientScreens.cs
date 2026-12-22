@@ -320,9 +320,29 @@ public sealed class ClientScreens
             }
         };
 
-        // The server does not replicate gold yet.
-        b.Values["player.gold"] = () => string.Empty;
+        b.Values["player.gold"] = () => Gold().ToString(CultureInfo.InvariantCulture);
         b.Values["game.hint"] = () => string.Empty;
+    }
+
+    // Money is the currency item in the bag.
+    private long Gold()
+    {
+        long total = 0;
+        if (Player?.Inventory is { } inventory)
+        {
+            for (var index = 0; index < inventory.Slots.Length; index++)
+            {
+                var slot = inventory[index];
+                if (!slot.IsEmpty
+                    && Content.Definitions.Items.TryGet(slot.Item, out var item)
+                    && item.Kind == ItemKind.Currency)
+                {
+                    total += slot.Amount;
+                }
+            }
+        }
+
+        return total;
     }
 
     private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)

@@ -107,13 +107,13 @@ public sealed class ComponentSchemaTests
     {
         (ushort Id, string Name, int Size)[] expected =
         [
-            (ComponentId.Position, nameof(Position), 36),
-            (ComponentId.Movement, "Movement", 32),
+            (ComponentId.Position, nameof(Position), 28),
+            (ComponentId.Movement, "Movement", 36),
             (ComponentId.Vitals, nameof(Vitals), 16),
             (ComponentId.Appearance, nameof(Appearance), 24),
             (ComponentId.PlayerProfile, nameof(PlayerProfile), 88),
             (ComponentId.NpcState, nameof(NpcState), 40),
-            (ComponentId.PathFollow, nameof(PathFollow), 24),
+            (ComponentId.PathFollow, nameof(PathFollow), 12),
             (ComponentId.Aggro, nameof(Aggro), 24),
             (ComponentId.Combat, nameof(Combat), 24),
             (ComponentId.Progression, nameof(Progression), 40),

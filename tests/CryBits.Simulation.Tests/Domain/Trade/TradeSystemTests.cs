@@ -7,7 +7,6 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
@@ -221,7 +220,7 @@ public sealed class TradeSystemTests
 
         var tile = new TilePosition(1, 1);
         var ground = world.Create(DomainTestKit.Key(900));
-        world.Add(ground, new Position(DomainTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
+        world.Add(ground, new Position(DomainTestKit.Map, tile.ToWorldCenter(), Direction.Down));
         world.Add(ground, new GroundItem(InventoryTestKit.Gold, 1, 0));
 
         boundary.Commands.Add(new PickupItemCommand(player, 1, ground));

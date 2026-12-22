@@ -21,7 +21,7 @@ public sealed class CommandValidationBoundaryTests
     public void A_rejection_preserves_the_command_identity_and_reason()
     {
         var exception = Assert.Throws<CommandValidationException>(
-            () => new MoveCommand(Actor, 0, Direction.Up, MovementMode.Walk));
+            () => new MoveCommand(Actor, 0, (byte)49, MovementMode.Walk));
 
         var rejection = CommandValidation.ToRejection(exception, Actor, sequence: 0, Tick);
 

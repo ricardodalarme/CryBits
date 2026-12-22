@@ -106,13 +106,11 @@ public sealed class ClientRuntime : IReplicaChangeSink
         {
             Position authoritative = new(
                 _prediction.AuthoritativePosition.Map,
-                local.Position.Tile,
                 local.Position.World,
                 local.Position.Facing);
 
             PredictionReconcileResult reconcile = _prediction.Reconcile(
                 authoritative,
-                local.Movement,
                 result.AckInputSequence);
 
             if (reconcile.CorrectionStarted)

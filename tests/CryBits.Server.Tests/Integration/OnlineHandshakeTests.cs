@@ -350,7 +350,7 @@ public sealed class OnlineHandshakeTests
 
         await harness.SendCommandAsync(
             MessageIds.Move,
-            new Move(alias.Value, 1, WireDirection.Right, WireMovementMode.Walk),
+            new Move(alias.Value, 1, (byte)1, WireMovementMode.Walk),
             sequence: 1,
             TestContext.Current.CancellationToken);
         await Wait.UntilAsync(() => harness.Queue.Count > 0, "the move command to be queued by the actor");
@@ -422,7 +422,7 @@ public sealed class OnlineHandshakeTests
 
         byte[] command = harness.Frame(
             MessageIds.Move,
-            new Move(0, 1, WireDirection.Right, WireMovementMode.Walk),
+            new Move(0, 1, (byte)1, WireMovementMode.Walk),
             MessageChannel.Commands,
             sequence: 1);
         router.OnReceived(actor, TransportReceiveResult.Ok(ChannelKind.Commands, command));

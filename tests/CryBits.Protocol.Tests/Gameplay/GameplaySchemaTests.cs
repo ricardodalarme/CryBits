@@ -144,12 +144,6 @@ public sealed class GameplaySchemaTests
     {
         // The wire enums are generated because Protocol cannot reference
         // Simulation.Contracts. These literals are the W3-B definitions.
-        Assert.Equal(0, (int)WireDirection.None);
-        Assert.Equal(1, (int)WireDirection.Up);
-        Assert.Equal(2, (int)WireDirection.Right);
-        Assert.Equal(3, (int)WireDirection.Down);
-        Assert.Equal(4, (int)WireDirection.Left);
-
         Assert.Equal(0, (int)WireMovementMode.Walk);
         Assert.Equal(1, (int)WireMovementMode.Run);
 

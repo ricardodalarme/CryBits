@@ -8,7 +8,6 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Chat;
@@ -300,13 +299,13 @@ internal sealed class ChatZone
     {
         var handle = World.Create(AiTestKit.Key(key));
         var tile = new TilePosition(key, 2);
-        var position = new Position(AiTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
         World.Add(handle, new VitalsComponent(hp, 0, 100, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From(name), CoreSystemTestKit.ClassId, 0));
-        World.Add(handle, AiTestKit.IdleMovement(tile, 1024));
-        Spatial.Add(handle, position, collidable: true);
+        World.Add(handle, AiTestKit.IdleMovement(1024));
+        Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 

@@ -33,22 +33,6 @@ public sealed class CharacterSpawnerTests
     private static readonly Guid MemberId = Guid.Parse("d1000000-0000-4000-8000-000000000006");
 
     [Fact]
-    public void Spawn_moves_to_an_adjacent_free_tile_when_the_saved_tile_is_occupied()
-    {
-        var content = OnlineServerHarness.BuildContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        Occupy(zone, 4, 5);
-        var spawner = new CharacterSpawner();
-        var spawn = SpawnRequest(TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-000000000001")));
-
-        var result = spawner.Spawn(zone, content, spawn);
-
-        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
-        Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(result.Value).Tile);
-        Assert.Equal(2, zone.Spatial.Count);
-    }
-
-    [Fact]
     public void Spawn_treats_a_static_blocked_tile_as_occupied()
     {
         var content = OnlineServerHarness.BuildContent([new TilePosition(4, 5)]);
@@ -64,35 +48,10 @@ public sealed class CharacterSpawnerTests
     }
 
     [Fact]
-    public void Two_characters_with_the_same_class_start_do_not_stack()
-    {
-        var content = OnlineServerHarness.BuildContent();
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        var spawner = new CharacterSpawner();
-        var firstRecord = ClassStartRecord("Alice", Guid.Parse("d2000000-0000-4000-8000-000000000003"));
-        var secondRecord = ClassStartRecord("Bob", Guid.Parse("d2000000-0000-4000-8000-000000000004"));
-
-        var first = spawner.Spawn(zone, content, SpawnRequest(firstRecord));
-        var second = spawner.Spawn(zone, content, SpawnRequest(secondRecord));
-
-        Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Code : string.Empty);
-        Assert.True(second.IsSuccess, second.IsFailure ? second.Error.Code : string.Empty);
-        Assert.Equal(new TilePosition(4, 5), zone.World.Read<Position>(first.Value).Tile);
-        Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(second.Value).Tile);
-        Assert.Equal(2, zone.Spatial.Count);
-    }
-
-    [Fact]
-    public void Spawn_fails_cleanly_when_every_preferred_and_adjacent_tile_is_blocked()
+    public void Spawn_fails_cleanly_when_no_tile_nearby_is_open()
     {
         var content = OnlineServerHarness.BuildContent(
-        [
-            new TilePosition(4, 5),
-            new TilePosition(4, 4),
-            new TilePosition(5, 5),
-            new TilePosition(4, 6),
-            new TilePosition(3, 5),
-        ]);
+            [.. from x in Enumerable.Range(0, 13) from y in Enumerable.Range(0, 14) select new TilePosition(x, y)]);
         ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
         var spawner = new CharacterSpawner();
         var spawn = SpawnRequest(TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-000000000005")));
@@ -254,11 +213,10 @@ public sealed class CharacterSpawnerTests
         EntityHandle handle = zone.World.Create(EntityKey.New());
         var position = new Position(
             TestData.Map,
-            new TilePosition(x, y),
             new TilePosition(x, y).ToWorldCenter(),
             Direction.Down);
         _ = zone.World.Add(handle, position);
-        zone.Spatial.Add(handle, position, collidable: true);
+        zone.Spatial.Add(handle, position, collidable: false);
     }
 
     [Fact]
@@ -288,7 +246,7 @@ public sealed class CharacterSpawnerTests
         Assert.Equal(new TilePosition(4, 5), zone.World.Read<Position>(handle).Tile);
         Assert.Equal(TestData.Map, zone.World.Read<Position>(handle).Map);
         Assert.Equal(Direction.Down, zone.World.Read<Position>(handle).Facing);
-        Assert.Equal(new TilePosition(4, 5), zone.World.Read<Movement>(handle).Destination);
+        Assert.Equal(0, zone.World.Read<Movement>(handle).Heading);
         Assert.True(zone.World.Has<Appearance>(handle));
         Assert.True(zone.World.Has<PlayerProfile>(handle));
         Assert.True(zone.World.Has<VitalsComponent>(handle));

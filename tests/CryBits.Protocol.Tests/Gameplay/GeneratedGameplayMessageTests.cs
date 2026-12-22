@@ -44,10 +44,10 @@ public sealed class GeneratedGameplayMessageTests
     [Fact]
     public void Move_HasFrozenGoldenBytes()
     {
-        var move = new Move(GameplayTestData.Actor, 3, WireDirection.Right, WireMovementMode.Run);
+        var move = new Move(GameplayTestData.Actor, 3, (byte)1, WireMovementMode.Run);
 
         Assert.Equal(
-            "07000000030000000201",
+            "07000000030000000101",
             Convert.ToHexString(GameplayTestData.Encode(MessageIds.Move, move)).ToLowerInvariant());
     }
 

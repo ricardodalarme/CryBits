@@ -149,12 +149,15 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 destination.Add(new MoveCommand(
                     actor,
                     decoded.Sequence,
-                    (CryBits.Core.Math.Direction)(int)move.Direction,
+                    move.Heading,
                     (MovementMode)(int)move.Mode));
                 return true;
 
             case GameplayCommandKind.Attack when decoded.Payload is Attack attack:
-                destination.Add(new AttackCommand(actor, decoded.Sequence, Resolve(observer, attack.Target)));
+                destination.Add(new AttackCommand(
+                    actor,
+                    decoded.Sequence,
+                    attack.Target == 0 ? EntityHandle.None : Resolve(observer, attack.Target)));
                 return true;
 
             case GameplayCommandKind.UseItem when decoded.Payload is UseItem useItem:

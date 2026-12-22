@@ -1,3 +1,5 @@
+using CryBits.Core.Math;
+
 namespace CryBits.Simulation.Movement.Free;
 
 /// <summary>
@@ -60,6 +62,28 @@ public readonly record struct Heading(byte Value)
                 2 => (-a, -b),
                 _ => (b, -a),
             };
+        }
+    }
+
+    /// <summary>
+    /// Gets the four-way facing to animate: the dominant axis, horizontal on an exact diagonal.
+    /// </summary>
+    public Direction Facing
+    {
+        get
+        {
+            var (x, y) = Vector;
+            if (x == 0 && y == 0)
+            {
+                return Direction.None;
+            }
+
+            if (Math.Abs(x) >= Math.Abs(y))
+            {
+                return x > 0 ? Direction.Right : Direction.Left;
+            }
+
+            return y > 0 ? Direction.Down : Direction.Up;
         }
     }
 

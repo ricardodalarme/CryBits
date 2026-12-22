@@ -8,7 +8,6 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
@@ -52,7 +51,6 @@ public sealed class NpcSpawningTests
         Assert.Equal(0, zone.World.Read<NpcState>(handle).SpawnIndex);
         Assert.Equal(7, zone.World.Read<SpawnComponent>(handle).RespawnSeconds);
         Assert.Equal(AiTestKit.Map, zone.World.Read<SpawnComponent>(handle).SpawnMap);
-        Assert.NotNull(zone.Spatial.FindBlockingEntity(AiTestKit.Map, PlacementTile));
         zone.Spatial.Validate(zone.World);
     }
 
@@ -85,23 +83,6 @@ public sealed class NpcSpawningTests
         zone.RunTick(0);
 
         Assert.Empty(zone.Npcs());
-    }
-
-    /// <summary>An occupied placement tile defers the spawn until the occupant leaves.</summary>
-    [Fact]
-    public void Placement_on_an_occupied_tile_spawns_after_the_occupant_leaves()
-    {
-        var zone = new SpawnZone(Content(new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)));
-        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 10, PlacementTile);
-
-        zone.RunTick(0);
-        Assert.Empty(zone.Npcs());
-
-        zone.Spatial.Remove(player);
-        zone.World.Destroy(player);
-
-        zone.RunTick(1);
-        Assert.Single(zone.Npcs());
     }
 
     /// <summary>A placement authored for another zone is never materialized by this zone.</summary>
@@ -191,14 +172,14 @@ public sealed class NpcSpawningTests
         zone.RunTick(0);
         var npc = Assert.Single(zone.Npcs());
         var oldPosition = zone.World.Read<Position>(npc);
-        var newPosition = oldPosition with { Map = AiTestKit.SecondMap, World = CryBits.Simulation.Movement.Steps.MovementKernel.TileCenter(PlacementTile) };
+        var newPosition = oldPosition with { Map = AiTestKit.SecondMap, World = PlacementTile.ToWorldCenter() };
 
         using (var write = zone.World.Write<Position>(npc))
         {
             write.Value = newPosition;
         }
 
-        zone.Spatial.Move(npc, oldPosition, newPosition, collidable: true);
+        zone.Spatial.Move(npc, oldPosition, newPosition, collidable: false);
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Single(zone.Npcs());
@@ -229,7 +210,7 @@ public sealed class NpcSpawningTests
 
         using (var write = zone.World.Write<PathFollow>(npc))
         {
-            write.Value = PathFollow.Empty.WithPath([Direction.Right]);
+            write.Value = new PathFollow(new WorldPosition(9000, 0), Active: true);
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, 5);
@@ -239,48 +220,13 @@ public sealed class NpcSpawningTests
         Assert.Equal(0, zone.World.Read<NpcState>(npc).RespawnTick);
         Assert.False(zone.World.Read<Aggro>(npc).HasTarget);
         Assert.False(zone.World.Read<CombatComponent>(npc).HasTarget);
-        Assert.True(zone.World.Read<PathFollow>(npc).IsComplete);
+        Assert.False(zone.World.Read<PathFollow>(npc).Active);
         Assert.False(zone.World.Read<ZoneTransfer>(npc).HasTarget);
 
         var events = zone.Events<EntityRespawnedEvent>();
         var respawned = Assert.Single(events.ToArray());
         Assert.Equal(npc, respawned.Entity);
         Assert.Equal(new TilePosition(2, 2), respawned.Position);
-        zone.Spatial.Validate(zone.World);
-    }
-
-    /// <summary>A blocked and occupied spawn tile defers the respawn; the next free tick succeeds.</summary>
-    [Fact]
-    public void Respawn_on_an_unavailable_tile_is_deferred()
-    {
-        var spawn = new TilePosition(2, 2);
-        var zone = new SpawnZone(
-            Content(
-                blocked: tile => tile is { X: 2, Y: 1 } or { X: 2, Y: 3 } or { X: 1, Y: 2 } or { X: 3, Y: 2 }));
-        var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(2, 4), AiTestKit.AggressiveNpc, hp: 0);
-        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 2, spawn);
-
-        using (var write = zone.World.Write<SpawnComponent>(npc))
-        {
-            write.Value = zone.World.Read<SpawnComponent>(npc) with { SpawnTile = spawn };
-        }
-
-        using (var write = zone.World.Write<NpcState>(npc))
-        {
-            write.Value = zone.World.Read<NpcState>(npc) with { RespawnTick = 5 };
-        }
-
-        zone.RunPhase(SystemPhase.PostSimulation, 5);
-
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(npc).Hp);
-        Assert.Equal(6, zone.World.Read<NpcState>(npc).RespawnTick);
-
-        zone.Spatial.Remove(player);
-        zone.World.Destroy(player);
-        zone.RunPhase(SystemPhase.PostSimulation, 6);
-
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
-        Assert.Equal(spawn, zone.World.Read<Position>(npc).Tile);
         zone.Spatial.Validate(zone.World);
     }
 
@@ -367,7 +313,6 @@ internal sealed class SpawnZone
 
         ISystem[] systems =
         [
-            new NpcPathSystem(),
             new AggroSystem(),
             new NpcBrainSystem(),
             new MovementSystem(),
@@ -446,7 +391,7 @@ internal sealed class SpawnZone
         long despawnTick = 0)
     {
         var handle = World.Create(AiTestKit.Key(key));
-        var position = new Position(AiTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
         World.Add(handle, new GroundItem(item, amount, despawnTick));

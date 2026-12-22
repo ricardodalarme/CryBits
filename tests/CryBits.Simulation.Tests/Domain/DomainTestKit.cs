@@ -9,7 +9,6 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Inventory;
@@ -148,7 +147,7 @@ internal static class DomainTestKit
         var handle = world.Create(Key(key));
         var tile = new TilePosition(1, 1);
 
-        world.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
+        world.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Down));
         world.Add(handle, new VitalsComponent(100, 50, 100, 50));
         world.Add(handle, new Appearance(default, 0, 0, 0, 0));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));

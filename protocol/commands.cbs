@@ -19,20 +19,10 @@
 // bounds, state, and visibility before a typed command reaches the simulation.
 //
 // Enum values are wire data and must stay identical to the W3-B contracts:
-//   Direction          None=0 Up=1 Right=2 Down=3 Left=4
 //   MovementMode       Walk=0 Run=1
 //   EquipmentSlot      Weapon=0 Armor=1 Helmet=2 Shield=3 Boots=4 Accessory=5
 //   ChatChannel        Local=0 Global=1 Party=2 Trade=3 Private=4 System=5
 package crybits.game.v1;
-
-/// <summary>The cardinal facing a movement command asks for; matches W3-B exactly.</summary>
-enum WireDirection {
-    None = 0;
-    Up = 1;
-    Right = 2;
-    Down = 3;
-    Left = 4;
-}
 
 /// <summary>The pace of a movement command; matches W3-B exactly.</summary>
 enum WireMovementMode {
@@ -61,15 +51,16 @@ enum WireChatChannel {
     System = 5;
 }
 
-/// <summary>Request one cardinal step.</summary>
+/// <summary>One tick of movement input.</summary>
+/// <remarks><c>heading</c> is the movement kernel's: 0 stands, 1 to 64 is an angle.</remarks>
 message Move(id = 11, channel = commands) {
     1: u32 actor;
     2: u32 sequence;
-    3: WireDirection direction;
+    3: u8 heading;
     4: WireMovementMode mode;
 }
 
-/// <summary>Request an attack against one session-scoped alias.</summary>
+/// <summary>Swing an attack; a zero target swings the way the actor faces.</summary>
 message Attack(id = 12, channel = commands) {
     1: u32 actor;
     2: u32 sequence;

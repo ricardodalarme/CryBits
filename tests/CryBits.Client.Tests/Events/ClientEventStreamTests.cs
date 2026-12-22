@@ -275,13 +275,12 @@ public sealed class ClientEventStreamTests
         var rules = new MovementRules(walkUnitsPerTick: 256, runUnitsPerTick: 512, diagonalCostNumerator: 2, diagonalCostDenominator: 2);
         var start = new Position(
             new MapId(Guid.Parse("55555555-5555-4555-8555-555555555555")),
-            TilePosition.Zero,
             new WorldPosition(512, 512),
             Direction.Right);
 
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
-        var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new CryBits.Client.Tests.Prediction.FakeCollision(), rules);
+        var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new OpenFloor(), rules);
         var runtime = new ClientRuntime(sync, prediction);
 
         SnapshotSyncResult result = runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
@@ -301,16 +300,15 @@ public sealed class ClientEventStreamTests
         var rules = new MovementRules(walkUnitsPerTick: 256, runUnitsPerTick: 512, diagonalCostNumerator: 2, diagonalCostDenominator: 2);
         var start = new Position(
             new MapId(Guid.Parse("55555555-5555-4555-8555-555555555555")),
-            TilePosition.Zero,
             new WorldPosition(512, 512),
             Direction.Right);
 
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
-        var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new CryBits.Client.Tests.Prediction.FakeCollision(), rules);
+        var prediction = new PredictionQueue(new EntityHandle(1, 1), start, new OpenFloor(), rules);
         var runtime = new ClientRuntime(sync, prediction);
         ClientEventReader reader = runtime.Events.Subscribe();
-        prediction.Enqueue(PendingCommand.Move(4, Direction.Right, MovementMode.Walk));
+        prediction.Predict(PendingCommand.Move(4, CryBits.Simulation.Movement.Free.Heading.Right, MovementMode.Walk));
 
         bool removed = runtime.ApplyCommandRejection(
             new CommandRejectedEvent(new EntityHandle(1, 1), 4, SimCommandRejectionReason.InvalidState, new Tick(42)));
@@ -320,7 +318,7 @@ public sealed class ClientEventStreamTests
         Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
         Assert.Equal(42ul, rejected.ServerTick);
         Assert.Equal((int)ClientRejectionReason.InvalidState, rejected.Detail);
-        Assert.Equal(0, prediction.UnackedCount);
+        Assert.Empty(prediction.Unacked);
     }
 
     [Fact]
@@ -353,7 +351,6 @@ public sealed class ClientEventStreamTests
 
         var start = new Position(
             new MapId(Guid.Parse("55555555-5555-4555-8555-555555555555")),
-            TilePosition.Zero,
             new WorldPosition(512, 512),
             Direction.Right);
         runtime.Reset(start);
@@ -368,5 +365,10 @@ public sealed class ClientEventStreamTests
     public void Stream_RejectsNonPositiveCapacity()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClientEventStream(0));
+    }
+
+    private sealed class OpenFloor : CryBits.Simulation.Movement.Free.IWallGrid
+    {
+        public bool IsSolid(TilePosition tile) => false;
     }
 }

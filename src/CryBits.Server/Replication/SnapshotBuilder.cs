@@ -1,3 +1,4 @@
+using CryBits.Simulation.Contracts.Components;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -71,7 +72,7 @@ namespace CryBits.Server.Replication;
 public sealed class SnapshotBuilder
 {
     private const int RecordScratch = 64;
-    private const int HeaderReserve = 64;
+    private const int HeaderReserve = 80;
 
     private readonly ZoneState _zone;
     private readonly SnapshotProjection _projection;
@@ -540,9 +541,10 @@ public sealed class SnapshotBuilder
             (ulong)_zone.Tick.Value,
             sequence,
             baseline,
-            observer.LastAckedInput,
+            LastProcessedMove(observer),
             _zone.Id,
-            keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None);
+            keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None,
+            observer.Position.Map);
 
         _payload.ResetWrittenCount();
 
@@ -597,6 +599,18 @@ public sealed class SnapshotBuilder
             _pendingAliases.Count == 0 ? [] : _pendingAliases.ToArray(),
             _despawnAliases.Count == 0 ? [] : _despawnAliases.ToArray(),
             _spawned.Count == 0 ? [] : _spawned.ToArray());
+    }
+
+    /// <summary>Gets the last move input the simulation processed for the observer's character.</summary>
+    private uint LastProcessedMove(ObserverInterest observer)
+    {
+        var self = observer.LocalPlayerHandle;
+        return !self.IsNone
+            && _zone.World.Entities.IsAlive(self)
+            && _zone.World.Components.TryGet<Movement>(out var movements)
+            && movements.Has(self)
+                ? movements.Read(self).Sequence
+                : observer.LastAckedInput;
     }
 
     /// <summary>Advances the per-observer state of one successfully produced snapshot.</summary>

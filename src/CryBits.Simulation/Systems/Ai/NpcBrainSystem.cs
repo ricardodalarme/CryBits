@@ -5,38 +5,22 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Collision;
+using CryBits.Simulation.Movement.Free;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Common;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Ai;
 
 /// <summary>
-/// The deterministic behaviour selection of a zone's non-player characters.
+/// Chooses where each NPC walks: toward its target, away from it, or around at random.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The brain runs in <see cref="SystemPhase.Simulation"/> after <see cref="AggroSystem"/> and before
-/// <see cref="Movement.MovementSystem"/>, so a path planned here can start its first step in the same
-/// tick. It reads the authoritative position, movement, vitals, aggro, and path state and writes only
-/// <see cref="NpcState"/> (the recorded focus) and <see cref="PathFollow"/> (the planned route).
-/// </para>
-/// <para>
-/// Behaviours follow <see cref="NpcBehavior"/>: <c>Idle</c> never requests a path, <c>Wander</c> picks a
-/// cardinal tile within <see cref="WanderRadiusTiles"/>, <c>Aggressive</c> pursues the aggro target's
-/// cardinal neighbourhood, and <c>Flee</c> retreats from the aggro target. Wander and flee draw from
-/// <see cref="RandomStream.Ai"/> through the zone's seeded streams; aggressive selection is pure. The
-/// brain never attacks: player attacks stay command-driven.
-/// </para>
-/// <para>
-/// A plan that fails (no route, blocked start or goal, node limit) clears the path and records a trace
-/// diagnostic. Paths are capped at <see cref="PathFollow.Capacity"/> by
-/// <see cref="NpcPathPlanner"/>; the brain replans when the truncated path finishes. No draw, tick, or
-/// decision is kept in a field, so a replay reproduces the same behaviour.
-/// </para>
+/// An NPC that can walk straight to its goal does. Otherwise it searches the tile grid and walks to the
+/// farthest point of that path it can reach in a straight line. Searches are limited per tick and
+/// spread over <see cref="ReplanInterval"/> ticks. Chasers head for different points around their
+/// target, chosen by handle index, so they do not stand on one spot.
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
@@ -55,31 +39,40 @@ namespace CryBits.Simulation.Systems.Ai;
     Cadence = 1)]
 public sealed class NpcBrainSystem : ISystem
 {
-    /// <summary>The maximum Chebyshev distance of a wander destination.</summary>
+    /// <summary>The farthest tile offset a wander goal is chosen at.</summary>
     public const int WanderRadiusTiles = 3;
 
-    /// <summary>The preferred Chebyshev distance of a flee destination.</summary>
+    /// <summary>How far a fleeing NPC tries to get, in tiles.</summary>
     public const int FleeDistanceTiles = 4;
 
-    private static readonly Direction[] CardinalOrder =
-    [
-        Direction.Up,
-        Direction.Right,
-        Direction.Down,
-        Direction.Left,
-    ];
+    /// <summary>The largest number of path searches one tick may run.</summary>
+    public const int MaxSearchesPerTick = 8;
+
+    /// <summary>How often a walking NPC searches again, in ticks.</summary>
+    public const int ReplanInterval = 6;
+
+    /// <summary>How far from its target's centre a chaser stands, in world units.</summary>
+    public const int ChaseSpacing = 800;
 
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
-    private ZoneSpatialIndex? _collisionSpatial;
+    private int _searches;
+
+    /// <summary>Gets the number of path searches the last tick ran.</summary>
+    public int LastSearchCount => _searches;
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
         var world = context.World;
         var random = context.Random.For(context.Tick.Tick, RandomStream.Ai);
-        var collision = GetCollision(context);
-        Span<Direction> steps = stackalloc Direction[PathFollow.Capacity];
+        if (!ReferenceEquals(_collisionContent, context.Content))
+        {
+            _collisionContent = context.Content;
+            _collision = new MapCatalogCollision(context.Content.Maps);
+        }
+
+        _searches = 0;
 
         foreach (var handle in world.Query<NpcState, Position>())
         {
@@ -97,17 +90,11 @@ public sealed class NpcBrainSystem : ISystem
                 continue;
             }
 
-            var desiredFocus = ResolveFocus(world, handle);
-            if (npc.Target != desiredFocus)
+            var focus = ResolveFocus(world, handle);
+            if (npc.Target != focus)
             {
                 using var write = world.Write<NpcState>(handle);
-                write.Value = npc with { Target = desiredFocus };
-            }
-
-            var path = world.Read<PathFollow>(handle);
-            if (!path.IsComplete || world.Read<MovementComponent>(handle).Moving)
-            {
-                continue;
+                write.Value = npc with { Target = focus };
             }
 
             if (definition.MovementSpeed <= 0)
@@ -116,19 +103,27 @@ public sealed class NpcBrainSystem : ISystem
             }
 
             var position = world.Read<Position>(handle);
+            var due = (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0;
 
             switch (definition.Behavior)
             {
                 case NpcBehavior.Aggressive:
-                    PlanAggressive(world, handle, collision, definition, position, desiredFocus, steps);
+                    Chase(world, handle, position, focus, definition, due);
                     break;
 
                 case NpcBehavior.Flee:
-                    PlanFlee(world, handle, collision, position, desiredFocus, steps, ref random);
+                    Flee(world, handle, position, focus, definition, due);
                     break;
 
                 case NpcBehavior.Wander:
-                    PlanWander(world, handle, collision, position, definition.Id, steps, ref random);
+                    if (!world.Read<PathFollow>(handle).Active && random.NextInt32(60) == 0)
+                    {
+                        var goal = new TilePosition(
+                            position.Tile.X + random.NextInt32((2 * WanderRadiusTiles) + 1) - WanderRadiusTiles,
+                            position.Tile.Y + random.NextInt32((2 * WanderRadiusTiles) + 1) - WanderRadiusTiles);
+                        Steer(world, handle, position, goal.ToWorldCenter(), definition, due: true);
+                    }
+
                     break;
 
                 default:
@@ -137,7 +132,6 @@ public sealed class NpcBrainSystem : ISystem
         }
     }
 
-    /// <summary>Resolves the entity the NPC currently focuses, if any.</summary>
     private static EntityHandle ResolveFocus(World world, EntityHandle handle)
     {
         if (!world.Has<Aggro>(handle))
@@ -157,112 +151,69 @@ public sealed class NpcBrainSystem : ISystem
         return aggro.Target;
     }
 
-    /// <summary>Pursues a focus target by planning to one of its free cardinal neighbours.</summary>
-    private void PlanAggressive(
+    private void Chase(
         World world,
         EntityHandle handle,
-        MapCatalogCollision collision,
+        in Position position,
+        EntityHandle focus,
         NpcDefinition definition,
-        in Position position,
-        EntityHandle focus,
-        Span<Direction> steps)
+        bool due)
     {
-        if (focus.IsNone || !world.Has<Position>(focus))
+        if (focus.IsNone || !world.Has<Position>(focus) || world.Read<Position>(focus).Map != position.Map)
         {
             ClearPath(world, handle);
             return;
         }
 
-        var targetPosition = world.Read<Position>(focus);
-        if (targetPosition.Map != position.Map)
+        var target = world.Read<Position>(focus).World;
+        var (x, y) = new Heading((byte)(1 + (handle.Index * 11 % Heading.Count))).Vector;
+        var goal = new WorldPosition(
+            target.X + (x * ChaseSpacing / Heading.Scale),
+            target.Y + (y * ChaseSpacing / Heading.Scale));
+
+        if (!FreeMovementKernel.Fits(new MapWalls(_collision!, position.Map), goal, CharacterBody.Box))
+        {
+            goal = target;
+        }
+
+        var near = (long)definition.MovementSpeed * definition.MovementSpeed;
+        if (position.World.DistanceSquared(goal) <= near)
         {
             ClearPath(world, handle);
             return;
         }
 
-        if (ChebyshevDistance(position.Tile, targetPosition.Tile) <= 1)
-        {
-            ClearPath(world, handle);
-            return;
-        }
-
-        for (var index = 0; index < CardinalOrder.Length; index++)
-        {
-            var delta = CardinalOrder[index].Delta();
-            var goal = new TilePosition(targetPosition.Tile.X + delta.X, targetPosition.Tile.Y + delta.Y);
-
-            if (goal == position.Tile)
-            {
-                ClearPath(world, handle);
-                return;
-            }
-
-            if (collision.IsBlocked(position.Map, goal, handle))
-            {
-                continue;
-            }
-
-            if (NpcPathPlanner.TryPlan(
-                collision,
-                position.Map,
-                position.Tile,
-                goal,
-                handle,
-                steps,
-                out var length,
-                out var reason))
-            {
-                WritePath(world, handle, steps[..length]);
-                return;
-            }
-
-            NpcDiagnostics.PlanFailed(handle, definition.Id, reason);
-        }
-
-        ClearPath(world, handle);
+        Steer(world, handle, position, goal, definition, due);
     }
 
-    /// <summary>Retreats from the focus target, preferring the dominant axis away from it.</summary>
-    private void PlanFlee(
+    private void Flee(
         World world,
         EntityHandle handle,
-        MapCatalogCollision collision,
         in Position position,
         EntityHandle focus,
-        Span<Direction> steps,
-        ref DeterministicRandom random)
+        NpcDefinition definition,
+        bool due)
     {
-        if (focus.IsNone || !world.Has<Position>(focus))
+        if (focus.IsNone || !world.Has<Position>(focus) || world.Read<Position>(focus).Map != position.Map)
         {
             ClearPath(world, handle);
             return;
         }
 
-        var targetPosition = world.Read<Position>(focus);
-        if (targetPosition.Map != position.Map)
+        if (!due && world.Read<PathFollow>(handle).Active)
         {
-            ClearPath(world, handle);
             return;
         }
 
-        var dx = (long)position.Tile.X - targetPosition.Tile.X;
-        var dy = (long)position.Tile.Y - targetPosition.Tile.Y;
+        var threat = world.Read<Position>(focus).World;
+        var dx = position.World.X - threat.X;
+        var dy = position.World.Y - threat.Y;
+        var across = new TilePosition(dx >= 0 ? 1 : -1, 0);
+        var down = new TilePosition(0, dy >= 0 ? 1 : -1);
+        var (first, second) = Math.Abs(dx) >= Math.Abs(dy) ? (across, down) : (down, across);
 
-        var horizontal = dx > 0 ? Direction.Right : Direction.Left;
-        var vertical = dy > 0 ? Direction.Down : Direction.Up;
-
-        if (dx == 0 && dy == 0)
-        {
-            var chosen = (Direction)(1 + random.NextInt32(4));
-            TryRetreat(world, handle, collision, position, chosen, steps);
-            return;
-        }
-
-        var primary = Math.Abs(dx) >= Math.Abs(dy) ? horizontal : vertical;
-        var secondary = primary == horizontal ? vertical : horizontal;
-
-        if (TryRetreat(world, handle, collision, position, primary, steps)
-            || TryRetreat(world, handle, collision, position, secondary, steps))
+        if (TryRetreat(world, handle, position, first, definition)
+            || TryRetreat(world, handle, position, second, definition))
         {
             return;
         }
@@ -270,34 +221,19 @@ public sealed class NpcBrainSystem : ISystem
         ClearPath(world, handle);
     }
 
-    /// <summary>Plans a retreat along one axis, shortening the distance until a route exists.</summary>
-    private static bool TryRetreat(
+    private bool TryRetreat(
         World world,
         EntityHandle handle,
-        MapCatalogCollision collision,
         in Position position,
-        Direction direction,
-        Span<Direction> steps)
+        TilePosition step,
+        NpcDefinition definition)
     {
-        var delta = direction.Delta();
-
         for (var distance = FleeDistanceTiles; distance >= 1; distance--)
         {
-            var goal = new TilePosition(
-                position.Tile.X + (delta.X * distance),
-                position.Tile.Y + (delta.Y * distance));
-
-            if (NpcPathPlanner.TryPlan(
-                collision,
-                position.Map,
-                position.Tile,
-                goal,
-                handle,
-                steps,
-                out var length,
-                out _))
+            var goal = new TilePosition(position.Tile.X + (step.X * distance), position.Tile.Y + (step.Y * distance));
+            if (!_collision!.IsBlocked(position.Map, goal))
             {
-                WritePath(world, handle, steps[..length]);
+                Steer(world, handle, position, goal.ToWorldCenter(), definition, due: true);
                 return true;
             }
         }
@@ -305,101 +241,94 @@ public sealed class NpcBrainSystem : ISystem
         return false;
     }
 
-    /// <summary>Wanders to one random cardinally aligned tile inside the wander radius.</summary>
-    private static void PlanWander(
+    private void Steer(
         World world,
         EntityHandle handle,
-        MapCatalogCollision collision,
         in Position position,
-        ContentId<NpcDefinition> definition,
-        Span<Direction> steps,
-        ref DeterministicRandom random)
+        WorldPosition goal,
+        NpcDefinition definition,
+        bool due)
     {
-        var direction = (Direction)(1 + random.NextInt32(4));
-        var distance = 1 + random.NextInt32(WanderRadiusTiles);
-        var delta = direction.Delta();
-        var goal = new TilePosition(
-            position.Tile.X + (delta.X * distance),
-            position.Tile.Y + (delta.Y * distance));
+        var walls = new MapWalls(_collision!, position.Map);
+        if (IsStraightClear(walls, position.World, goal))
+        {
+            WritePath(world, handle, new PathFollow(goal, Active: true));
+            return;
+        }
 
+        if ((!due && world.Read<PathFollow>(handle).Active) || _searches >= MaxSearchesPerTick)
+        {
+            return;
+        }
+
+        _searches++;
+        Span<Direction> steps = stackalloc Direction[NpcPathPlanner.Capacity];
         if (!NpcPathPlanner.TryPlan(
-            collision,
+            _collision!,
             position.Map,
             position.Tile,
-            goal,
+            goal.ToTile(),
             handle,
             steps,
             out var length,
             out var reason))
         {
-            NpcDiagnostics.PlanFailed(handle, definition, reason);
+            NpcDiagnostics.PlanFailed(handle, definition.Id, reason);
             ClearPath(world, handle);
             return;
         }
 
-        WritePath(world, handle, steps[..length]);
+        // The own tile centre is the fallback: it lines the body up with a narrow way out.
+        var waypoint = position.Tile.ToWorldCenter();
+        var tile = position.Tile;
+        for (var index = 0; index < length; index++)
+        {
+            tile += steps[index].Delta();
+            var center = tile.ToWorldCenter();
+            if (!IsStraightClear(walls, position.World, center))
+            {
+                break;
+            }
+
+            waypoint = center;
+        }
+
+        WritePath(world, handle, new PathFollow(waypoint, Active: true));
     }
 
-    /// <summary>Writes a planned route, or clears the path when the plan is empty.</summary>
-    private static void WritePath(World world, EntityHandle handle, ReadOnlySpan<Direction> steps)
+    private static bool IsStraightClear(MapWalls walls, WorldPosition from, WorldPosition to)
     {
-        if (steps.IsEmpty)
+        const int Spacing = WorldUnits.PerTile / 8;
+        const int MaxSamples = 256;
+
+        var span = Math.Max(Math.Abs((long)to.X - from.X), Math.Abs((long)to.Y - from.Y));
+        var samples = (int)Math.Min(MaxSamples + 1, (span / Spacing) + 1);
+        if (samples > MaxSamples)
         {
-            ClearPath(world, handle);
-            return;
+            return false;
         }
 
-        var path = world.Read<PathFollow>(handle);
-        var updated = path.WithPath(steps);
-        if (updated.Equals(path))
+        for (var sample = 1; sample <= samples; sample++)
+        {
+            if (!FreeMovementKernel.Fits(walls, WorldPosition.Lerp(from, to, sample, samples), CharacterBody.Box))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void WritePath(World world, EntityHandle handle, PathFollow path)
+    {
+        if (world.Read<PathFollow>(handle) == path)
         {
             return;
         }
 
         using var write = world.Write<PathFollow>(handle);
-        write.Value = updated;
+        write.Value = path;
     }
 
-    /// <summary>Clears the queued route; an already empty path is left untouched.</summary>
-    private static void ClearPath(World world, EntityHandle handle)
-    {
-        if (!world.Has<PathFollow>(handle))
-        {
-            return;
-        }
-
-        var path = world.Read<PathFollow>(handle);
-        if (path.Length == 0 && path.Index == 0)
-        {
-            return;
-        }
-
-        using var write = world.Write<PathFollow>(handle);
-        write.Value = PathFollow.Empty;
-    }
-
-    /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when inputs change.</summary>
-    private MapCatalogCollision GetCollision(in SystemContext context)
-    {
-        if (_collision is null
-            || !ReferenceEquals(_collisionContent, context.Content)
-            || !ReferenceEquals(_collisionSpatial, context.Spatial))
-        {
-            _collisionContent = context.Content;
-            _collisionSpatial = context.Spatial;
-            _collision = new MapCatalogCollision(
-                context.Content.Maps,
-                new SpatialTileOccupancy(context.Spatial));
-        }
-
-        return _collision;
-    }
-
-    /// <summary>Computes the Chebyshev tile distance without overflowing.</summary>
-    private static long ChebyshevDistance(TilePosition left, TilePosition right)
-    {
-        var dx = Math.Abs((long)left.X - right.X);
-        var dy = Math.Abs((long)left.Y - right.Y);
-        return Math.Max(dx, dy);
-    }
+    private static void ClearPath(World world, EntityHandle handle) => WritePath(world, handle, PathFollow.Empty);
 }

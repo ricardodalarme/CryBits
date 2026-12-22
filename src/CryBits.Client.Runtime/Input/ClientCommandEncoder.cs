@@ -7,7 +7,6 @@ using CryBits.Protocol.Messages;
 using CryBits.Simulation.Contracts.Commands;
 using ContractChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
 using WireChatChannel = CryBits.Protocol.Messages.WireChatChannel;
-using WireDirection = CryBits.Protocol.Messages.WireDirection;
 using WireEquipmentSlot = CryBits.Protocol.Messages.WireEquipmentSlot;
 using WireMovementMode = CryBits.Protocol.Messages.WireMovementMode;
 
@@ -213,7 +212,7 @@ public sealed class ClientCommandEncoder
         var message = new Move(
             _wireActor.Value,
             command.Sequence,
-            (WireDirection)(byte)command.Direction,
+            command.Heading,
             (WireMovementMode)(byte)command.Mode);
         return Frame(GameplayCommandKind.Move, message, command.Sequence, destination, out error);
     }

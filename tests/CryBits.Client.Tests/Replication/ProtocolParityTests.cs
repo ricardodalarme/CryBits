@@ -99,13 +99,12 @@ public sealed class ProtocolParityTests
     public void Reader_DecodesMovementUnderTheDeclaredComponentId()
     {
         byte[] components = SnapshotFactory.Set(
-            (SnapshotComponentId.Movement, SnapshotFactory.Movement(1536, 512, CryBits.Core.Math.Direction.Right, moving: true)));
+            (SnapshotComponentId.Movement, SnapshotFactory.Movement(heading: 17, moving: true)));
 
         ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(components);
 
         Assert.NotNull(set.Movement);
-        Assert.Equal(new CryBits.Core.Math.WorldPosition(1536, 512), set.Movement!.Value.Target);
-        Assert.Equal(CryBits.Core.Math.Direction.Right, set.Movement.Value.Direction);
+        Assert.Equal(17, set.Movement!.Value.Heading);
         Assert.Equal(MovementPace.Walk, set.Movement.Value.Pace);
         Assert.True(set.Movement.Value.Moving);
     }
@@ -113,24 +112,14 @@ public sealed class ProtocolParityTests
     [Fact]
     public void Reader_DecodesTheMovementBodyGoldenVector()
     {
-        // W7-F owns the canonical Movement body (protocol id 2); this vector pins the provisional layout
-        // the client projection reads: i32 targetX, i32 targetY, u8 direction, u8 pace, u8 moving. The
-        // bytes are written by hand so a silent layout drift fails here instead of at runtime.
-        byte[] body =
-        [
-            0x00, 0x06, 0x00, 0x00, // targetX = 1536
-            0x00, 0x02, 0x00, 0x00, // targetY = 512
-            0x02,                   // Direction.Right
-            0x01,                   // MovementPace.Run
-            0x01,                   // moving
-        ];
+        // u8 heading, u8 pace, u8 moving, written by hand so a silent layout drift fails here.
+        byte[] body = [17, 0x01, 0x01];
 
         ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(
             SnapshotFactory.Set((SnapshotComponentId.Movement, body)));
 
         Assert.NotNull(set.Movement);
-        Assert.Equal(new CryBits.Core.Math.WorldPosition(1536, 512), set.Movement!.Value.Target);
-        Assert.Equal(CryBits.Core.Math.Direction.Right, set.Movement.Value.Direction);
+        Assert.Equal(17, set.Movement!.Value.Heading);
         Assert.Equal(MovementPace.Run, set.Movement.Value.Pace);
         Assert.True(set.Movement.Value.Moving);
     }
@@ -139,7 +128,7 @@ public sealed class ProtocolParityTests
     public void Reader_DropsAMalformedMovementBody()
     {
         byte[] components = SnapshotFactory.Set(
-            (SnapshotComponentId.Movement, [0x01, 0x02, 0x03]));
+            (SnapshotComponentId.Movement, [0x01, 0x02]));
 
         ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(components);
 

@@ -1,37 +1,6 @@
 using CryBits.Core.Math;
-using CryBits.Simulation.Contracts.Components;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
 namespace CryBits.Client.Runtime.Prediction;
-
-/// <summary>
-/// The locally simulated state of the player character.
-/// </summary>
-/// <remarks>
-/// The state is what the client believes the server will confirm: a position and the movement step the
-/// last command started. It is produced by replaying <c>MovementKernel</c> only, so it is bit-identical
-/// to the authoritative result for the same command sequence.
-/// </remarks>
-/// <param name="Position">The predicted placement.</param>
-/// <param name="Movement">The predicted in-flight movement; idle after a completed step.</param>
-public readonly record struct PredictedPlayerState(Position Position, MovementComponent Movement)
-{
-    /// <summary>Creates a state resting on an authoritative position.</summary>
-    /// <param name="authoritative">The authoritative placement to rest on.</param>
-    /// <returns>An idle predicted state at <paramref name="authoritative"/>.</returns>
-    public static PredictedPlayerState At(in Position authoritative)
-    {
-        return new PredictedPlayerState(
-            authoritative,
-            new MovementComponent(
-                authoritative.World,
-                authoritative.Tile,
-                authoritative.Facing,
-                MovementMode.Walk,
-                SpeedUnitsPerTick: 0,
-                Moving: false));
-    }
-}
 
 /// <summary>
 /// A purely visual correction from a rendered position to the new predicted position.

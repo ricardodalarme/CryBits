@@ -2,9 +2,9 @@ using CryBits.Client.Host.Interface;
 using CryBits.Client.Host.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Presentation.Views;
+using CryBits.Simulation.Movement.Free;
 using Gum;
 using Gum.Forms.Controls;
 using Gum.Wireframe;
@@ -18,7 +18,7 @@ namespace CryBits.Client.Host;
 /// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
 internal sealed class CryBitsGame : Game
 {
-    private const double StepSeconds = 0.05;
+    private const double StepSeconds = 1.0 / 30;
     private const int ReachUnits = 2 * 1024;
 
     private readonly ClientGraph _graph;
@@ -32,6 +32,7 @@ internal sealed class CryBitsGame : Game
     private double _elapsed;
     private bool _entered;
     private bool _captured;
+    private bool _moving;
 
     public CryBitsGame(ClientGraph graph, LaunchOptions options)
     {
@@ -157,22 +158,16 @@ internal sealed class CryBitsGame : Game
 
     private MapContent? CurrentMap()
     {
-        // Snapshots name no map yet, so the client assumes the class's starting map.
         var content = _graph.Game.Snapshot;
-        var replicated = _screens.Player?.Profile?.Class;
-        var chosen = Guid.TryParse(_graph.Player.ClassId, out var id) ? new ContentId<ClassDefinition>(id) : default;
-        if (content.Definitions.Classes.TryGet(replicated ?? chosen, out var definition))
+        foreach (MapContent map in content.Maps.All)
         {
-            foreach (MapContent map in content.Maps.All)
+            if (map.Definition.Id == _graph.World.CurrentMap)
             {
-                if (map.Definition.Id == definition.StartMap)
-                {
-                    return map;
-                }
+                return map;
             }
         }
 
-        return content.Maps.Count > 0 ? content.Maps.All[0] : null;
+        return null;
     }
 
     private void ReadKeys(KeyboardState keyboard, double seconds)
@@ -182,6 +177,8 @@ internal sealed class CryBitsGame : Game
         TextBox chat = _interface.TextBox("ChatBox");
         if (chat.IsFocused)
         {
+            Stand();
+
             if (Pressed(Keys.Enter) || Pressed(Keys.Escape))
             {
                 if (Pressed(Keys.Enter) && !string.IsNullOrWhiteSpace(chat.Text))
@@ -239,33 +236,43 @@ internal sealed class CryBitsGame : Game
         }
 
         _sinceStep += seconds;
-        if (_sinceStep >= StepSeconds && HeldDirection(keyboard) is { } direction)
+        if (_sinceStep < StepSeconds)
+        {
+            return;
+        }
+
+        var heading = HeldHeading(keyboard);
+        if (heading != Heading.None)
         {
             _sinceStep = 0;
+            _moving = true;
             var run = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-            // Rejected steps are normal while the previous one is still running, so nothing is logged.
-            _ = _graph.Session.SendStepAsync(direction, run);
+            _ = _graph.Session.SendMoveAsync(heading, run);
+        }
+        else if (_moving)
+        {
+            Stand();
         }
     }
 
-    private static Direction? HeldDirection(KeyboardState keyboard)
+    private void Stand()
     {
-        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up))
+        if (_moving)
         {
-            return Direction.Up;
+            _moving = false;
+            _ = _graph.Session.SendMoveAsync(Heading.None, run: false);
         }
+    }
 
-        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down))
-        {
-            return Direction.Down;
-        }
+    private static Heading HeldHeading(KeyboardState keyboard)
+    {
+        int Axis(Keys negative, Keys alternative, Keys positive, Keys other) =>
+            (keyboard.IsKeyDown(positive) || keyboard.IsKeyDown(other) ? 1 : 0)
+            - (keyboard.IsKeyDown(negative) || keyboard.IsKeyDown(alternative) ? 1 : 0);
 
-        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
-        {
-            return Direction.Left;
-        }
-
-        return keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right) ? Direction.Right : null;
+        return Heading.FromVector(
+            Axis(Keys.A, Keys.Left, Keys.D, Keys.Right),
+            Axis(Keys.W, Keys.Up, Keys.S, Keys.Down));
     }
 
     private void Talk()

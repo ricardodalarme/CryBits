@@ -58,12 +58,12 @@ public static class SnapshotCodec
     /// <summary>
     /// Size of the fixed snapshot header fields in bytes: <c>u64 server_tick,
     /// u32 snapshot_seq, u32 baseline_seq, u32 ack_input_seq, uuid zone_id,
-    /// u8 flags</c>. The prefix emitted before the alias entries is 39 bytes: these
+    /// u8 flags, uuid map_id</c>. The prefix emitted before the alias entries is 55 bytes: these
     /// fields plus the <c>u16</c> alias count. The full header prefix is
-    /// <see cref="HeaderSize"/> + <c>4 * sizeof(ushort)</c> (45) bytes because the
+    /// <see cref="HeaderSize"/> + <c>4 * sizeof(ushort)</c> (61) bytes because the
     /// spawn, update, and despawn section counts follow the alias entries.
     /// </summary>
-    public const int HeaderSize = 37;
+    public const int HeaderSize = 53;
 
     /// <summary>Largest snapshot payload the codec accepts (1 MiB).</summary>
     public const int MaxSnapshotBytes = 1024 * 1024;
@@ -468,6 +468,7 @@ public static class SnapshotCodec
         cursor.ReadUInt32(out uint ackInputSequence);
         cursor.ReadBytes(16, out ReadOnlySpan<byte> zone);
         cursor.ReadUInt8(out byte flags);
+        cursor.ReadBytes(16, out ReadOnlySpan<byte> map);
 
         var typedFlags = (SnapshotFlags)flags;
         if ((typedFlags & ~KnownFlags) != 0)
@@ -485,7 +486,8 @@ public static class SnapshotCodec
             baselineSequence,
             ackInputSequence,
             new ZoneId(new Guid(zone)),
-            typedFlags);
+            typedFlags,
+            new MapId(new Guid(map)));
         return true;
     }
 
@@ -820,6 +822,12 @@ public static class SnapshotCodec
         offset += 16;
         destination[offset] = (byte)header.Flags;
         offset++;
+        if (!header.Map.Value.TryWriteBytes(destination.Slice(offset, 16)))
+        {
+            throw new ArgumentException("The map identity could not be encoded.", nameof(header));
+        }
+
+        offset += 16;
         BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), (ushort)aliasCount);
         return offset + sizeof(ushort);
     }

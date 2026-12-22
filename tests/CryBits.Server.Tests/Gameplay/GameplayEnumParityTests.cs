@@ -2,7 +2,6 @@ using CryBits.Protocol.Commands;
 using CryBits.Protocol.Messages;
 using ContractChatChannel = CryBits.Simulation.Contracts.Commands.ChatChannel;
 using ContractCommandRejectionReason = CryBits.Simulation.Contracts.Commands.CommandRejectionReason;
-using ContractDirection = CryBits.Core.Math.Direction;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using ContractMovementMode = CryBits.Simulation.Contracts.Components.MovementMode;
 using ContractPartyChangeKind = CryBits.Simulation.Contracts.Events.PartyChangeKind;
@@ -16,12 +15,6 @@ namespace CryBits.Server.Tests.Gameplay;
 /// </summary>
 public sealed class GameplayEnumParityTests
 {
-    [Fact]
-    public void Direction_MatchesTheCoreContract()
-    {
-        AssertParity<WireDirection, ContractDirection>();
-    }
-
     [Fact]
     public void MovementMode_MatchesTheContractsEnum()
     {

@@ -5,7 +5,6 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Tests.Systems.Core;
@@ -36,7 +35,7 @@ public sealed class CharacterSnapshotSystemTests
         var handle = DomainTestKit.AddPlayer(world, 1, inventory, equipment, hotbar);
 
         var tile = new TilePosition(3, 4);
-        var position = new Position(DomainTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Left);
+        var position = new Position(DomainTestKit.Map, tile.ToWorldCenter(), Direction.Left);
         var profile = new PlayerProfile(
             CryBits.Core.Collections.FixedString64.From("Snapshot"),
             InventoryTestKit.HeroClass,

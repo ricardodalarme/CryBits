@@ -3,7 +3,6 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
 namespace CryBits.Simulation.Systems.Common;
 
@@ -79,16 +78,13 @@ internal static class SpatialIndexSync
             return;
         }
 
-        var collidable = world.Components.TryGet<MovementComponent>(out _)
-            && world.Has<MovementComponent>(handle);
-
         if (IsIndexed(spatial, handle, from.Map, from.Tile))
         {
-            spatial.Move(handle, from, to, collidable);
+            spatial.Move(handle, from, to, collidable: false);
         }
         else
         {
-            spatial.Add(handle, to, collidable);
+            spatial.Add(handle, to, collidable: false);
         }
     }
 }

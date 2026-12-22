@@ -23,7 +23,7 @@ namespace CryBits.Server.Replication;
 /// <para>
 /// The layouts are fixed-width and documented per method. The five components the merged W8-A
 /// <c>ReplicaComponentBodyReader</c> projects are byte-identical to that reader:
-/// <c>Position</c> (17 bytes), <c>Movement</c> (11), <c>Vitals</c> (16), <c>Appearance</c> (23), and
+/// <c>Position</c> (17 bytes), <c>Movement</c> (3), <c>Vitals</c> (16), <c>Appearance</c> (23), and
 /// <c>Inventory</c> (<c>2 + 21 * slotCount</c>). A parity test pins those five against the real client
 /// reader, so a drift fails the build instead of desynchronizing a client at runtime.
 /// </para>
@@ -51,7 +51,7 @@ public static class SnapshotComponentBodyCodec
     public const int PositionBodySize = 17;
 
     /// <summary>The size of a <c>Movement</c> body.</summary>
-    public const int MovementBodySize = 11;
+    public const int MovementBodySize = 3;
 
     /// <summary>The size of a <c>Vitals</c> body.</summary>
     public const int VitalsBodySize = 16;
@@ -84,7 +84,7 @@ public static class SnapshotComponentBodyCodec
     public const int AggroBodySize = sizeof(int) + sizeof(long);
 
     /// <summary>The size of a <c>PathFollow</c> body.</summary>
-    public const int PathFollowBodySize = (2 * sizeof(ulong)) + 1 + 1;
+    public const int PathFollowBodySize = (2 * sizeof(int)) + 1;
 
     /// <summary>The size of a <c>Spawn</c> body.</summary>
     public const int SpawnBodySize = GuidSize + (2 * sizeof(int)) + sizeof(int) + sizeof(long) + GuidSize;
@@ -132,9 +132,6 @@ public static class SnapshotComponentBodyCodec
         byte facing = body[4 * sizeof(int)];
         value = new Position(
             MapId.Empty,
-            new CryBits.Core.Math.TilePosition(
-                BinaryPrimitives.ReadInt32LittleEndian(body),
-                BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(int)))),
             new CryBits.Core.Math.WorldPosition(
                 BinaryPrimitives.ReadInt32LittleEndian(body.Slice(2 * sizeof(int))),
                 BinaryPrimitives.ReadInt32LittleEndian(body.Slice(3 * sizeof(int)))),
@@ -147,27 +144,21 @@ public static class SnapshotComponentBodyCodec
     /// <summary>Writes the body of a <c>Movement</c> component.</summary>
     /// <param name="writer">Destination buffer writer.</param>
     /// <param name="value">Movement to encode.</param>
-    /// <remarks>
-    /// <c>i32 targetX, i32 targetY, u8 direction, u8 pace, u8 moving</c>. The destination tile and the
-    /// speed are derived by the client from the rules, exactly as ADR-040 requires, so they are not on
-    /// the wire.
-    /// </remarks>
+    /// <remarks><c>u8 heading, u8 pace, u8 moving</c>. The position carries where the entity is.</remarks>
     public static void WriteMovement(IBufferWriter<byte> writer, in Movement value)
     {
         ArgumentNullException.ThrowIfNull(writer);
 
         Span<byte> body = writer.GetSpan(MovementBodySize);
-        BinaryPrimitives.WriteInt32LittleEndian(body, value.Target.X);
-        BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(int)), value.Target.Y);
-        body[2 * sizeof(int)] = EncodeDirection(value.Direction);
-        body[(2 * sizeof(int)) + 1] = value.Mode == MovementMode.Run ? (byte)1 : (byte)0;
-        body[(2 * sizeof(int)) + 2] = value.Moving ? (byte)1 : (byte)0;
+        body[0] = value.Heading;
+        body[1] = value.Mode == MovementMode.Run ? (byte)1 : (byte)0;
+        body[2] = value.Moving ? (byte)1 : (byte)0;
         writer.Advance(MovementBodySize);
     }
 
     /// <summary>Reads the body of a <c>Movement</c> component.</summary>
     /// <param name="body">Encoded body.</param>
-    /// <param name="value">Decoded movement without a destination tile or speed.</param>
+    /// <param name="value">Decoded movement without server-only input state.</param>
     /// <returns><see langword="true"/> when the body has the declared shape.</returns>
     public static bool TryReadMovement(ReadOnlySpan<byte> body, out Movement value)
     {
@@ -177,19 +168,11 @@ public static class SnapshotComponentBodyCodec
             return false;
         }
 
-        byte direction = body[2 * sizeof(int)];
-        byte mode = body[(2 * sizeof(int)) + 1];
         value = new Movement(
-            new CryBits.Core.Math.WorldPosition(
-                BinaryPrimitives.ReadInt32LittleEndian(body),
-                BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(int)))),
-            default,
-            direction <= (byte)CryBits.Core.Math.Direction.Left
-                ? (CryBits.Core.Math.Direction)direction
-                : CryBits.Core.Math.Direction.None,
-            mode == (byte)MovementMode.Run ? MovementMode.Run : MovementMode.Walk,
+            body[0],
+            body[1] == (byte)MovementMode.Run ? MovementMode.Run : MovementMode.Walk,
             0,
-            body[(2 * sizeof(int)) + 2] != 0);
+            body[2] != 0);
         return true;
     }
 
@@ -666,10 +649,9 @@ public static class SnapshotComponentBodyCodec
         ArgumentNullException.ThrowIfNull(writer);
 
         Span<byte> body = writer.GetSpan(PathFollowBodySize);
-        BinaryPrimitives.WriteUInt64LittleEndian(body, value.Steps0);
-        BinaryPrimitives.WriteUInt64LittleEndian(body.Slice(sizeof(ulong)), value.Steps1);
-        body[2 * sizeof(ulong)] = value.Length;
-        body[(2 * sizeof(ulong)) + 1] = value.Index;
+        BinaryPrimitives.WriteInt32LittleEndian(body, value.Waypoint.X);
+        BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(int)), value.Waypoint.Y);
+        body[2 * sizeof(int)] = value.Active ? (byte)1 : (byte)0;
         writer.Advance(PathFollowBodySize);
     }
 
@@ -685,18 +667,11 @@ public static class SnapshotComponentBodyCodec
             return false;
         }
 
-        byte length = body[2 * sizeof(ulong)];
-        byte index = body[(2 * sizeof(ulong)) + 1];
-        if (length > PathFollow.Capacity || index > length)
-        {
-            return false;
-        }
-
         value = new PathFollow(
-            BinaryPrimitives.ReadUInt64LittleEndian(body),
-            BinaryPrimitives.ReadUInt64LittleEndian(body.Slice(sizeof(ulong))),
-            length,
-            index);
+            new CryBits.Core.Math.WorldPosition(
+                BinaryPrimitives.ReadInt32LittleEndian(body),
+                BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(int)))),
+            body[2 * sizeof(int)] != 0);
         return true;
     }
 

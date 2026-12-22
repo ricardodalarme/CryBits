@@ -24,11 +24,11 @@ public static class ComponentSchemaCatalog
     [
         Register<Position>(
             ComponentId.Position,
-            36,
+            28,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Movement>(
             ComponentId.Movement,
-            32,
+            36,
             ComponentFlags.Replicated),
         Register<Vitals>(
             ComponentId.Vitals,
@@ -48,7 +48,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.ServerOnly),
         Register<PathFollow>(
             ComponentId.PathFollow,
-            24,
+            12,
             ComponentFlags.ServerOnly),
         Register<Aggro>(
             ComponentId.Aggro,

@@ -27,7 +27,7 @@ public sealed class CommandValidationTests
 
     private static readonly CommandFactory[] Factories =
     [
-        new(nameof(MoveCommand), (actor, sequence) => new MoveCommand(actor, sequence, Direction.Down, MovementMode.Run)),
+        new(nameof(MoveCommand), (actor, sequence) => new MoveCommand(actor, sequence, (byte)17, MovementMode.Run)),
         new(nameof(AttackCommand), (actor, sequence) => new AttackCommand(actor, sequence, Target)),
         new(nameof(UseItemCommand), (actor, sequence) => new UseItemCommand(actor, sequence, 0)),
         new(nameof(UseHotbarCommand), (actor, sequence) => new UseHotbarCommand(actor, sequence, 0)),
@@ -106,21 +106,6 @@ public sealed class CommandValidationTests
         Assert.Equal(reflected, covered);
     }
 
-    /// <summary>A move needs a cardinal direction; the zero direction is not a step.</summary>
-    [Fact]
-    public void Move_command_requires_a_cardinal_direction()
-    {
-        Assert.Equal(
-            CommandRejectionReason.OutOfRange,
-            Assert.Throws<CommandValidationException>(
-                () => new MoveCommand(Actor, 1, Direction.None, MovementMode.Walk)).Reason);
-
-        Assert.Equal(
-            CommandRejectionReason.OutOfRange,
-            Assert.Throws<CommandValidationException>(
-                () => new MoveCommand(Actor, 1, (Direction)9, MovementMode.Walk)).Reason);
-    }
-
     /// <summary>An undefined movement mode is a programming error, not a mode.</summary>
     [Fact]
     public void Move_command_requires_a_defined_movement_mode()
@@ -128,7 +113,7 @@ public sealed class CommandValidationTests
         Assert.Equal(
             CommandRejectionReason.OutOfRange,
             Assert.Throws<CommandValidationException>(
-                () => new MoveCommand(Actor, 1, Direction.Up, (MovementMode)2)).Reason);
+                () => new MoveCommand(Actor, 1, (byte)49, (MovementMode)2)).Reason);
     }
 
     /// <summary>Inventory slot commands reject both the negative and the one-past-the-end slot.</summary>
@@ -214,9 +199,6 @@ public sealed class CommandValidationTests
     [Fact]
     public void Target_commands_reject_the_none_handle()
     {
-        Assert.Equal(
-            CommandRejectionReason.OutOfRange,
-            Assert.Throws<CommandValidationException>(() => new AttackCommand(Actor, 1, EntityHandle.None)).Reason);
         Assert.Equal(
             CommandRejectionReason.OutOfRange,
             Assert.Throws<CommandValidationException>(() => new PickupItemCommand(Actor, 1, EntityHandle.None)).Reason);
