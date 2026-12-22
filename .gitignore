@@ -345,6 +345,7 @@ Dev/
 .slim/worktrees/
 .slim/worktrees.json
 .slim/deepwork/
+.slim/full-gate/
 # END oh-my-opencode-slim worktrees
 
 # Engine program local state
