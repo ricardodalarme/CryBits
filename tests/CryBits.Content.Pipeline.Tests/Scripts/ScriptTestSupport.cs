@@ -24,8 +24,16 @@ internal static class ScriptTestApi
         }
         """;
 
-    /// <summary>Compiles the API source into an additional reference assembly.</summary>
-    internal static ScriptReferenceAssembly CompileReference()
+    private static readonly Lazy<ScriptReferenceAssembly> CachedReference = new(CompileReference);
+    private static readonly Lazy<ScriptCompiler> Compiler = new(static () => new ScriptCompiler());
+
+    /// <summary>The compiled test API reference, shared by the tests.</summary>
+    internal static ScriptReferenceAssembly Reference => CachedReference.Value;
+
+    /// <summary>A warm compiler shared by the tests.</summary>
+    internal static ScriptCompiler SharedCompiler => Compiler.Value;
+
+    private static ScriptReferenceAssembly CompileReference()
     {
         var compiler = new ScriptCompiler();
         var result = compiler.Compile(new ScriptCompilationRequest(

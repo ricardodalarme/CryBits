@@ -14,7 +14,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_accepts_a_valid_script()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
 
         var result = compiler.Compile(ScriptRequests.One(ScriptRequests.MagicChest, reference));
@@ -29,7 +29,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_is_byte_deterministic()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
         var request = ScriptRequests.One(ScriptRequests.MagicChest, reference);
 
@@ -44,7 +44,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_is_deterministic_across_compilers()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var request = ScriptRequests.One(ScriptRequests.MagicChest, reference);
 
         var first = new ScriptCompiler().Compile(request);
@@ -58,7 +58,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_is_independent_of_source_order()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
         var request = new ScriptCompilationRequest(
         [
@@ -88,7 +88,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_is_culture_invariant()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var request = ScriptRequests.One(ScriptRequests.MagicChest, reference);
         var expected = new ScriptCompiler().Compile(request).AssemblyBytes;
 
@@ -112,7 +112,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_does_not_embed_source_paths()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var result = new ScriptCompiler().Compile(
             ScriptRequests.One(ScriptRequests.MagicChest, reference, "scripts/MagicChest.cs"));
 
@@ -126,7 +126,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_reports_typo_with_location_and_suggestion()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
         var source = ScriptRequests.MagicChest.Replace("e.Level < 10", "e.Levl < 10", StringComparison.Ordinal);
 
@@ -148,7 +148,7 @@ public sealed class ScriptCompilerTests
     [Fact]
     public void Compile_suggests_a_name_in_scope()
     {
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var source = """
             using Api;
 
@@ -194,7 +194,7 @@ public sealed class ScriptCompilerTests
         using var directory = ScriptTestDirectory.Create();
         directory.Write("MagicChest.cs", ScriptRequests.MagicChest);
         directory.Write("shop/Helper.cs", "using Api; public static class ShopHelper { public static void Open(EventContext e) { e.Say(e.Levl.ToString()); } }");
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
 
         var result = compiler.CompileDirectory(directory.Root, [reference]);
@@ -212,7 +212,7 @@ public sealed class ScriptCompilerTests
     {
         using var directory = ScriptTestDirectory.Create();
         directory.Write("MagicChest.cs", ScriptRequests.MagicChest);
-        var reference = ScriptTestApi.CompileReference();
+        var reference = ScriptTestApi.Reference;
         var compiler = new ScriptCompiler();
 
         var result = compiler.CompileDirectory(directory.Root, [reference]);
