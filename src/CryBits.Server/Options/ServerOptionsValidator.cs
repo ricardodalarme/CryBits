@@ -171,9 +171,11 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
     {
         ArgumentNullException.ThrowIfNull(hashing);
 
-        if (hashing.MemorySizeKb < 8)
+        // Argon2 needs four blocks of 1 KiB per lane, or the first login fails.
+        if (hashing.MemorySizeKb < Math.Max(8, 4L * hashing.Parallelism))
         {
-            failures.Add($"{nameof(PasswordHashingOptions.MemorySizeKb)} must be at least 8.");
+            failures.Add(
+                $"{nameof(PasswordHashingOptions.MemorySizeKb)} must be at least 8 and four per unit of parallelism.");
         }
         else if (hashing.MemorySizeKb > Argon2Parameters.MaxDecodedMemorySizeKb)
         {

@@ -324,10 +324,8 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
             AuthResult result = await ReadAsync<AuthResult>(MessageIds.AuthResult, deadline.Token)
                 .ConfigureAwait(false);
 
-            HandshakeStep accepted = _handshake.AcceptAuthResult(
-                result,
-                _clock(),
-                _clock() + _options.Connection.ProtocolHandshakeTimeoutMilliseconds);
+            // The player takes as long as they like to choose; the server owns that timeout.
+            HandshakeStep accepted = _handshake.AcceptAuthResult(result, _clock(), long.MaxValue);
             EnsureAccepted(accepted, "the credentials were refused");
 
             if (_session.Fire(ClientSessionEvent.Authenticated, _clock()).Terminated)
@@ -335,24 +333,13 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
                 return ClientCommandResult.Fail("The server rejected the session.");
             }
 
-            _characters.Clear();
-            foreach (WireCharacterSummary character in result.Characters)
-            {
-                if (character.CharacterId != Guid.Empty)
-                {
-                    _characters.Add(
-                        new UiCharacterSummary(
-                            character.CharacterId.ToString("D"),
-                            character.Name,
-                            character.Level,
-                            string.Empty));
-                }
-            }
+            ReadCharacters(result.Characters);
 
             return ClientCommandResult.Ok();
         }
         catch (ClientProtocolException exception)
         {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
             return ClientCommandResult.Fail(exception.Message);
         }
     }
@@ -368,21 +355,122 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
         return Task.FromResult(CharacterListResult.Ok([.. _characters]));
     }
 
+    /// <summary>
+    /// Creates an account. The session is disconnected afterwards, so the next login starts clean.
+    /// </summary>
+    /// <param name="username">The account name: letters, digits and underscores.</param>
+    /// <param name="password">The password, at least eight characters.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the server refused.</returns>
+    public async Task<ClientCommandResult> RegisterAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        {
+            return ClientCommandResult.Fail("A username and password are required.");
+        }
+
+        if (_session.State >= ClientSessionState.CharacterSelect)
+        {
+            return ClientCommandResult.Fail("Log out before creating another account.");
+        }
+
+        try
+        {
+            await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(MessageIds.Register, new Register(username, password), deadline.Token)
+                .ConfigureAwait(false);
+            RegisterResult result = await ReadAsync<RegisterResult>(MessageIds.RegisterResult, deadline.Token)
+                .ConfigureAwait(false);
+            return result.ErrorCode == 0
+                ? ClientCommandResult.Ok()
+                : ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+        finally
+        {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <inheritdoc />
     public Task<ClientCommandResult> CreateCharacterAsync(
         string name,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(
-            ClientCommandResult.Fail(
-                "Character creation is not part of protocol v1 yet; it is deferred to the server character flow."));
+        ChangeCharactersAsync(MessageIds.CreateCharacter, new CreateCharacter(name, Guid.Empty), cancellationToken);
 
     /// <inheritdoc />
     public Task<ClientCommandResult> DeleteCharacterAsync(
         string characterId,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(
-            ClientCommandResult.Fail(
-                "Character deletion is not part of protocol v1 yet; it is deferred to the server character flow."));
+        Guid.TryParse(characterId, out Guid id)
+            ? ChangeCharactersAsync(MessageIds.DeleteCharacter, new DeleteCharacter(id), cancellationToken)
+            : Task.FromResult(ClientCommandResult.Fail("Select a character to delete."));
+
+    private async Task<ClientCommandResult> ChangeCharactersAsync<T>(
+        ushort messageId,
+        T request,
+        CancellationToken cancellationToken)
+        where T : struct
+    {
+        if (_handshake is null || _session.State != ClientSessionState.CharacterSelect)
+        {
+            return ClientCommandResult.Fail("Authenticate before changing characters.");
+        }
+
+        try
+        {
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(messageId, request, deadline.Token).ConfigureAwait(false);
+            CharacterList list = await ReadAsync<CharacterList>(MessageIds.CharacterList, deadline.Token)
+                .ConfigureAwait(false);
+            _handshake.ReplaceCharacters([.. list.Characters.Select(static character => character.CharacterId)]);
+            ReadCharacters(list.Characters);
+            return list.ErrorCode == 0
+                ? ClientCommandResult.Ok()
+                : ClientCommandResult.Fail(Describe((AccountError)list.ErrorCode));
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+    }
+
+    private void ReadCharacters(IEnumerable<WireCharacterSummary> characters)
+    {
+        _characters.Clear();
+        foreach (WireCharacterSummary character in characters)
+        {
+            if (character.CharacterId != Guid.Empty)
+            {
+                _characters.Add(
+                    new UiCharacterSummary(
+                        character.CharacterId.ToString("D"),
+                        character.Name,
+                        character.Level,
+                        string.Empty));
+            }
+        }
+    }
+
+    private static string Describe(AccountError error) => error switch
+    {
+        AccountError.InvalidName => "That name is not allowed. Use 3 or more letters and digits.",
+        AccountError.NameTaken => "That name is already taken.",
+        AccountError.InvalidPassword => "The password must have 8 to 128 characters.",
+        AccountError.RegistrationClosed => "This server does not accept new accounts.",
+        AccountError.TooManyAttempts => "Too many attempts. Wait a minute and try again.",
+        AccountError.TooManyCharacters => "This account has no free character slot.",
+        AccountError.UnknownClass => "The game has no such class.",
+        AccountError.CharacterNotFound => "That character no longer exists.",
+        _ => "The server could not complete the request.",
+    };
 
     /// <inheritdoc />
     public async Task<ClientCommandResult> SelectCharacterAsync(
@@ -486,6 +574,9 @@ public sealed class LiveClientSession : IClientSessionCommands, IAsyncDisposable
                 _localPlayer.Name = selected.Name;
                 _localPlayer.Level = selected.Level;
             }
+
+            // The server keys a character's entity by its identity; commands need to know which one is ours.
+            _localPlayer.Key = new EntityKey(id);
 
             StartReceiveLoop();
             return ClientCommandResult.Ok();

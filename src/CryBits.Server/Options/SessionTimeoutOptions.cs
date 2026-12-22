@@ -16,7 +16,7 @@ public sealed record SessionTimeoutOptions
     public int AuthenticatingMilliseconds { get; init; } = 15_000;
 
     /// <summary>How long the character list may be shown before a selection is required.</summary>
-    public int SelectingCharacterMilliseconds { get; init; } = 30_000;
+    public int SelectingCharacterMilliseconds { get; init; } = 600_000;
 
     /// <summary>How long loading content and the character may take.</summary>
     public int LoadingContentMilliseconds { get; init; } = 30_000;
