@@ -85,8 +85,8 @@
 | W7-G | `BLOCKED` | W7-F, W2-H | Content agent. |
 | W7-H | `READY` | W7-D | Tick persistence boundary merged; composition wiring remains. |
 | W7-I | `BLOCKED` | W7-H | Admin/observability. |
-| W7-J | `IN_PROGRESS` | W7-H | Branch `feat/w7-j-integration` @ `edce6a10` green in-lane; blocked on the offline-loopback flake; targeted re-verify pending. |
-| W7-K | `READY` | W7-A, W7-H | Server handshake wiring + character spawn producer (online session cannot reach Active otherwise). |
+| W7-J | `MERGED` | W7-H | `bf00f674`; whole-tick event fan-out, production zone layout, multi-client convergence, fail-closed chat. |
+| W7-K | `IN_PROGRESS` | W7-A, W7-H | `feat/w7-k-handshake-wiring`; server handshake + character spawn producer. |
 | W8-A | `MERGED` | W5-D, W3-C | `2682abec`; replica/runtime/prediction/event streams. |
 | W8-B | `MERGED` | W8-A, W5-C | Delivered in the W8-A lane (runtime, cache, session). |
 | W8-C | `MERGED` | W8-B, W3-C | Delivered in the W8-A lane (prediction/reconciliation). |
@@ -95,7 +95,7 @@
 | W8-F | `MERGED` | W8-B | `b257b991`; audio pools/backend, action maps, neutral input. |
 | W8-G | `MERGED` | W8-C, W8-D | `0abef853`; typed HUD, Avalonia screens, focus routing, viewport seam. |
 | W8-H | `BLOCKED` | W8-G, W7-A | Client/offline hosts. |
-| W8-I | `BLOCKED` | W8-H | Headless UI tests. |
+| W8-I | `IN_PROGRESS` | W8-H | `feat/w8-i-headless-tests`; headless client/UI flows. |
 | W9-A | `MERGED` | W2-G, W2-H, W8-G | `96e3c216`; editor shell, workspace session, validation, publish. |
 | W9-B | `BLOCKED` | W9-A, W2-B | Map editor/Skia. |
 | W9-C | `BLOCKED` | W9-A, W2-A | Definition/tileset editors. |
@@ -128,3 +128,8 @@ post-merge gates for W8-H and W9-C; both are merged and green in isolation.
   targeted re-verify the chat fix, then merge.
 - Remaining packages: W8-I (headless client), W9-D/E, W7-K (server handshake + spawn producer),
   W7-I (admin/observability + party-changed/global-chat/rejection ownership), W10-C/D/E.
+
+## Toolchain
+
+- .NET SDK **11.0.101** (GA) pinned in `global.json` (`allowPrerelease: false`), upgraded 2026-12-22.
+- Package graph refreshed to latest compatible releases (see ADR-060).
