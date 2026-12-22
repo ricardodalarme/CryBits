@@ -1,11 +1,11 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
+using CryBits.Content.Pipeline;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Publishing;
+namespace CryBits.Content.Pipeline.Workspace.Publishing;
 
 /// <summary>The outcome of compiling authored content.</summary>
 /// <param name="Success">Whether the bundle was written.</param>

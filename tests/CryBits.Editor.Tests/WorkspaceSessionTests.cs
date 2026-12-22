@@ -1,4 +1,4 @@
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Editors.Services;
 using Xunit;
@@ -46,7 +46,7 @@ public sealed class WorkspaceSessionTests
         var gateway = new FakeContentStore();
         using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
-        session.Apply(new CryBits.Content.Workspace.Editing.SetLocalizationEdit("en", new CryBits.Content.Localization.LocalizationKey("item.other"), "Shield"));
+        session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetLocalizationEdit("en", new CryBits.Content.Localization.LocalizationKey("item.other"), "Shield"));
 
         session.RevertAll();
 
@@ -64,7 +64,7 @@ public sealed class WorkspaceSessionTests
         using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
 
         Assert.Throws<ArgumentException>(() =>
-            session.Apply(new CryBits.Content.Workspace.Editing.SetTileEdit(
+            session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetTileEdit(
                 new CryBits.Core.Ids.MapId(Guid.NewGuid()),
                 new CryBits.Core.Math.ChunkCoord(0, 0),
                 MapTileLayer.Ground,

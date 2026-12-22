@@ -1,6 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 

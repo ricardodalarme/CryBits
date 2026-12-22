@@ -1,12 +1,12 @@
-using CryBits.Content.Compiler.Authoring;
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Authoring;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Maps;
+namespace CryBits.Content.Pipeline.Maps;
 
 /// <summary>One encoded chunk payload in manifest order.</summary>
 /// <param name="Coord">The chunk coordinate.</param>

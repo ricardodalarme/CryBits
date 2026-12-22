@@ -1,7 +1,7 @@
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Diffs;
+namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
 /// <summary>
 /// Builds the stable document diff of a draft overlay against its base snapshot.

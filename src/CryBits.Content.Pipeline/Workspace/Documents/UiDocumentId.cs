@@ -1,4 +1,4 @@
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// Stable identity of one typed UI document.

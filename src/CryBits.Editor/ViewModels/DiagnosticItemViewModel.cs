@@ -1,4 +1,4 @@
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using System.Windows.Input;
 

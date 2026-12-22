@@ -5,7 +5,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the compiler's maps section, including every chunk payload, into a <see cref="MapCatalog"/>.

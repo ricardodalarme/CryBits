@@ -26,7 +26,7 @@ public sealed class AssetUsageTests
         Assert.Contains(textureUsages, usage => usage.Kind == AssetUsageKind.ClassSprite);
         Assert.Contains(
             textureUsages,
-            usage => usage.Path == CryBits.Content.Workspace.Documents.DocumentPath.Definition(EditorTestData.TilesetId));
+            usage => usage.Path == CryBits.Content.Pipeline.Workspace.Documents.DocumentPath.Definition(EditorTestData.TilesetId));
 
         var iconUsages = index.UsageFor(EditorTestData.IconId);
         Assert.Contains(iconUsages, usage => usage.Kind == AssetUsageKind.ItemIcon);

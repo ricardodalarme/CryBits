@@ -1,8 +1,8 @@
 using CryBits.Client.Runtime.Content;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler.Assets;
-using CryBits.Content.Format.Bundles;
-using CryBits.Content.Format.Reading;
+using CryBits.Content.Assets;
+using CryBits.Content.Bundles;
+using CryBits.Content.Reading;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;

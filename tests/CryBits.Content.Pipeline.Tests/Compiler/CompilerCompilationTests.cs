@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
-using CryBits.Content.Compiler.Diagnostics;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Bundles;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using System.Globalization;

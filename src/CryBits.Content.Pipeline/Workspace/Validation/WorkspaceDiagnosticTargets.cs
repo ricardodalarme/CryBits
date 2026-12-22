@@ -1,11 +1,11 @@
 using CryBits.Content.Localization;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Globalization;
 
-namespace CryBits.Content.Workspace.Validation;
+namespace CryBits.Content.Pipeline.Workspace.Validation;
 
 /// <summary>
 /// Maps a validation diagnostic source back to the workspace document it belongs to.

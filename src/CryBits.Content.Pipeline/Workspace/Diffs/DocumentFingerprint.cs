@@ -1,11 +1,11 @@
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using System.Collections;
 using System.Globalization;
 using System.Text;
 
-namespace CryBits.Content.Workspace.Diffs;
+namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
 /// <summary>
 /// Computes the stable document hashes used by diffs and three-way merges.

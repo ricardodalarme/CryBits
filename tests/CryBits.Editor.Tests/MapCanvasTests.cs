@@ -57,10 +57,10 @@ public sealed class MapCanvasTests
         Assert.Equal(1, scene.Chunks.Misses);
 
         var tile = new TilePosition(3, 3);
-        session.Apply(new CryBits.Content.Workspace.Editing.SetTileEdit(
+        session.Apply(new CryBits.Content.Pipeline.Workspace.Editing.SetTileEdit(
             EditorTestData.MapId,
             TileGeometry.ChunkOf(tile),
-            CryBits.Content.Workspace.Documents.MapTileLayer.Ground,
+            CryBits.Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
             TileGeometry.LocalIndex(tile),
             new MapTile(0, 4, 0, TileFlags.None)));
 

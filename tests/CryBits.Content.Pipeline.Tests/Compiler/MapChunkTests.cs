@@ -1,5 +1,5 @@
-using CryBits.Content.Compiler.Maps;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Pipeline.Maps;
+using CryBits.Content.Bundles;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;

@@ -3,9 +3,9 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Tests.Validation;
 using CryBits.Content.Validation;
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Math;
 

@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// Identifies the logical content section that a bundle payload belongs to.

@@ -19,7 +19,7 @@ public sealed class EditorArchitectureTests
             .Select(static name => name!)
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.DoesNotContain("CryBits.Content.Compiler", references);
+        Assert.DoesNotContain("CryBits.Content.Pipeline", references);
 
         string[] forbidden =
         [

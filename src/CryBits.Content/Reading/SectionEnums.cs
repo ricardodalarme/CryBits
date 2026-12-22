@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Derives section-level enum masks from the content model instead of restating them.

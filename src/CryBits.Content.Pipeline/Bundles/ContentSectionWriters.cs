@@ -1,3 +1,4 @@
+using CryBits.Content.Serialization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -6,7 +7,7 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Bundles;
+namespace CryBits.Content.Pipeline.Bundles;
 
 /// <summary>
 /// Encodes the definitions, rules, localization, UI, metadata, and maps sections.

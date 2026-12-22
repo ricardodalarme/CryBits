@@ -1,5 +1,5 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Format.Reading;
+using CryBits.Content.Reading;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 

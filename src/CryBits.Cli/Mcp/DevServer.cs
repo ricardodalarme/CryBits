@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
+using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 
 namespace CryBits.Mcp;

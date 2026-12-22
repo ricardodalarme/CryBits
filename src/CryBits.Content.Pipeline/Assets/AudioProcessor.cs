@@ -1,8 +1,9 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Assets;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using System.Buffers.Binary;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Pipeline.Assets;
 
 /// <summary>A processed audio payload and its normalized metadata.</summary>
 /// <param name="Bytes">The stored payload.</param>

@@ -1,7 +1,7 @@
 using CryBits.Content.Cli.Services;
 using CryBits.Content.Definitions;
-using CryBits.Content.Format.Reading;
-using CryBits.Content.Compiler;
+using CryBits.Content.Reading;
+using CryBits.Content.Pipeline;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 

@@ -1,10 +1,10 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Diffs;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
-using CryBits.Content.Workspace.Validation;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;

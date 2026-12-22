@@ -1,11 +1,11 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Authoring;
+namespace CryBits.Content.Pipeline.Authoring;
 
 /// <summary>
 /// Maps a map authoring document to the immutable map definition plus its authored chunks.

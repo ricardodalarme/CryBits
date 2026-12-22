@@ -1,4 +1,4 @@
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// One named payload inside a <see cref="ContentBundle"/>.

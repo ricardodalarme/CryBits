@@ -2,7 +2,7 @@ using CryBits.Content.Assets;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Pipeline.Assets;
 
 /// <summary>
 /// One asset the compiler must process, resolved from the asset manifest.

@@ -1,4 +1,4 @@
-namespace CryBits.Content.Workspace.Diffs;
+namespace CryBits.Content.Pipeline.Workspace.Diffs;
 
 /// <summary>
 /// How a document changed between the base snapshot and a draft.

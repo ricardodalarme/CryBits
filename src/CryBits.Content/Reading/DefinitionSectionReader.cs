@@ -6,7 +6,7 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the compiler's definitions section back into a <see cref="DefinitionSet"/>.

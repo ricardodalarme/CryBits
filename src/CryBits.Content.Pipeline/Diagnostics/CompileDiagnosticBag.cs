@@ -1,7 +1,7 @@
 using CryBits.Core.Diagnostics;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Compiler.Diagnostics;
+namespace CryBits.Content.Pipeline.Diagnostics;
 
 /// <summary>
 /// Collects compiler diagnostics, merges validation diagnostics, and orders the final sequence.

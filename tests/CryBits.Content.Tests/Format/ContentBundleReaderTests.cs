@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 using System.Text;
-using CryBits.Content.Format.Bundles;
-using CryBits.Content.Format.Hashing;
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Bundles;
+using CryBits.Content.Hashing;
+using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 

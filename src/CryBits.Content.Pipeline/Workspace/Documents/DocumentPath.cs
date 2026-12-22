@@ -3,7 +3,7 @@ using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// The stable, typed key of one editable content document.

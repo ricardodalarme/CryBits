@@ -1,4 +1,4 @@
-namespace CryBits.Content.Workspace.Documents;
+namespace CryBits.Content.Pipeline.Workspace.Documents;
 
 /// <summary>
 /// The tile layer of a chunk that a workspace edit addresses.

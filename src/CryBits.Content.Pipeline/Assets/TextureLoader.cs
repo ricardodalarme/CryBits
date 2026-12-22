@@ -1,8 +1,9 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Assets;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using SkiaSharp;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Pipeline.Assets;
 
 /// <summary>A decoded texture with its source identity.</summary>
 /// <param name="Width">The pixel width.</param>

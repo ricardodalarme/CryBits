@@ -1,5 +1,5 @@
-using CryBits.Content.Compiler;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 
 namespace CryBits.Content.Tests.Compiler;

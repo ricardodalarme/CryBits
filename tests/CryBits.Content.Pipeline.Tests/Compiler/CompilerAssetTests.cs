@@ -1,5 +1,5 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Compiler.Assets;
+using CryBits.Content.Pipeline.Assets;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Compiler;

@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 

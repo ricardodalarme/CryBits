@@ -1,5 +1,5 @@
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Editing;
 
 namespace CryBits.Content.Tests.Workspace;
 
@@ -37,7 +37,7 @@ public sealed class WorkspaceCandidatePortTests
             new SetTileEdit(
                 WorkspaceTestData.FirstMapId,
                 WorkspaceTestData.ChunkCoord,
-                CryBits.Content.Workspace.Documents.MapTileLayer.Ground,
+                CryBits.Content.Pipeline.Workspace.Documents.MapTileLayer.Ground,
                 LocalIndex: 0,
                 WorkspaceTestData.Tile()));
         workspace.Apply(

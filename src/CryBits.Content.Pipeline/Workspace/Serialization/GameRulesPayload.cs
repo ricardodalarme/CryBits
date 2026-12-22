@@ -1,6 +1,6 @@
 using CryBits.Content.Rules;
 
-namespace CryBits.Content.Workspace.Serialization;
+namespace CryBits.Content.Pipeline.Workspace.Serialization;
 
 /// <summary>The serializable form of the game rule tunables.</summary>
 /// <remarks>

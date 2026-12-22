@@ -1,6 +1,6 @@
 using ZstdSharp;
 
-namespace CryBits.Content.Format.Serialization;
+namespace CryBits.Content.Serialization;
 
 /// <summary>
 /// The Zstd codec used for section payloads.

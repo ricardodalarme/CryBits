@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
-using CryBits.Content.Workspace.Diffs;
-using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Diffs;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editors.Modules.Definitions;
 using CryBits.Editors.Services;
 using Xunit;

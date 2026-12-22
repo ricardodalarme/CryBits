@@ -1,11 +1,11 @@
-using CryBits.Content.Compiler.Maps;
+using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Editing;
+namespace CryBits.Content.Pipeline.Workspace.Editing;
 
 /// <summary>
 /// Shrinks the gap between the immutable chunk model and single-tile edits.

@@ -1,6 +1,6 @@
-using CryBits.Content.Format.Serialization;
+using CryBits.Content.Serialization;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the compiler's metadata section.

@@ -1,4 +1,4 @@
-namespace CryBits.Content.Compiler.Diagnostics;
+namespace CryBits.Content.Pipeline.Diagnostics;
 
 /// <summary>
 /// The stable diagnostic codes reported by the content compiler.

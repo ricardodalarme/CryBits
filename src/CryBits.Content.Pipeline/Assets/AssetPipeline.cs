@@ -1,12 +1,12 @@
 using CryBits.Content.Assets;
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace CryBits.Content.Compiler.Assets;
+namespace CryBits.Content.Pipeline.Assets;
 
 /// <summary>
 /// Turns asset requests into one deterministic compiled assets section.

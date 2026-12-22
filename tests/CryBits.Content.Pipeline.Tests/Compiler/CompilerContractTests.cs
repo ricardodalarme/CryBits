@@ -1,4 +1,4 @@
-using CryBits.Content.Compiler.Diagnostics;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Diagnostics;
 
 namespace CryBits.Content.Tests.Compiler;

@@ -1,6 +1,6 @@
 using CryBits.Content.Localization;
-using CryBits.Content.Workspace;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Workspace.Editing;
 
 namespace CryBits.Content.Tests.Workspace;
 

@@ -1,14 +1,14 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
-using CryBits.Content.Format.Hashing;
-using CryBits.Content.Format.Serialization;
-using CryBits.Content.Format.Versioning;
+using CryBits.Content.Hashing;
+using CryBits.Content.Serialization;
+using CryBits.Content.Versioning;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using ZstdSharp;
 
-namespace CryBits.Content.Format.Bundles;
+namespace CryBits.Content.Bundles;
 
 /// <summary>
 /// Validates bundle bytes and materializes a <see cref="ContentBundle"/>.

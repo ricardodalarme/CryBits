@@ -1,7 +1,7 @@
-using CryBits.Content.Compiler;
+using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 
-namespace CryBits.Content.Workspace.Publishing;
+namespace CryBits.Content.Pipeline.Workspace.Publishing;
 
 /// <summary>
 /// The host port that turns a validated workspace draft into a compiled content bundle.

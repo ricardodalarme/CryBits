@@ -1,6 +1,6 @@
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Format.Serialization;
+namespace CryBits.Content.Serialization;
 
 /// <summary>
 /// The fixed layout constants of the content bundle format.

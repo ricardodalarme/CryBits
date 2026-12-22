@@ -1,8 +1,8 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
-using CryBits.Content.Compiler.Assets;
-using CryBits.Content.Format.Bundles;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Assets;
+using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using SkiaSharp;

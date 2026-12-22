@@ -1,4 +1,4 @@
-using CryBits.Content.Workspace.Validation;
+using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Editors.Services;
 using Xunit;
 

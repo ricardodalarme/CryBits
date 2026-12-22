@@ -1,10 +1,10 @@
 using CryBits.Content.Maps;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Editing;
+namespace CryBits.Content.Pipeline.Workspace.Editing;
 
 /// <summary>
 /// Adds one chunk payload to a map.

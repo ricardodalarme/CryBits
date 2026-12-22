@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using CryBits.Content.Localization;
 using CryBits.Core.Hashing;
 
-namespace CryBits.Content.Workspace.Serialization;
+namespace CryBits.Content.Pipeline.Workspace.Serialization;
 
 /// <summary>
 /// The canonical JSON settings used by the content service for edit logs and reports.

@@ -1,5 +1,5 @@
 using CryBits.Content.Rules;
-using CryBits.Content.Workspace.Editing;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 

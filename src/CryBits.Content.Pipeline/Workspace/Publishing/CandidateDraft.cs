@@ -1,8 +1,8 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Workspace.Documents;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Workspace.Publishing;
+namespace CryBits.Content.Pipeline.Workspace.Publishing;
 
 /// <summary>
 /// The complete, validated draft handed to a candidate compiler.

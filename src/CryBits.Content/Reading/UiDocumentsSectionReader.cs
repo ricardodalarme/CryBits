@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the compiler's UI documents section.

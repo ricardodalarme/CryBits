@@ -1,6 +1,6 @@
 using CryBits.Content.Rules;
 
-namespace CryBits.Content.Format.Reading;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// Decodes the compiler's rules section into a <see cref="GameRules"/> value.
