@@ -35,7 +35,6 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
     private int _startY;
     private Direction _startDirection = Direction.Down;
     private bool _isNew = true;
-    private ImmutableArray<ItemStackDefinition> _startingItems = [];
     private ImmutableArray<DefinitionFormIssue> _issues = [];
     private static readonly ImmutableArray<Direction> DirectionChoices =
         [Direction.Up, Direction.Right, Direction.Down, Direction.Left];
@@ -196,7 +195,10 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
     }
 
     /// <summary>The number of authored starting items, preserved while the array editor is absent.</summary>
-    public int StartingItemCount => _startingItems.Length;
+    public int StartingItemCount => StartingItems.Rows.Count;
+
+    /// <summary>What a new character carries: item and amount.</summary>
+    public ItemRowList StartingItems { get; } = new(first: 1);
 
     /// <summary>The form issues of the last load or build attempt.</summary>
     public ImmutableArray<DefinitionFormIssue> Issues => _issues;
@@ -211,7 +213,10 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
 
         Sprite.Load(draft.Assets);
         FemaleSprite.Load(draft.Assets);
-        StartMap.Load(draft.Maps.Items.Select(static map => map.Definition));
+        StartMap.Load(draft.Maps.Items.Select(static map => map.Definition), draft.Localization);
+        StartingItems.Load(
+            draft,
+            (definition?.StartingItems ?? []).Select(static stack => (stack.Item, stack.Amount, 0, 0)));
 
         if (definition is null)
         {
@@ -234,7 +239,6 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
             StartX = 0;
             StartY = 0;
             StartDirection = Direction.Down;
-            _startingItems = [];
         }
         else
         {
@@ -258,7 +262,6 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
             StartX = definition.StartPosition.X;
             StartY = definition.StartPosition.Y;
             StartDirection = definition.StartDirection;
-            _startingItems = definition.StartingItems;
         }
 
         OnPropertyChanged(nameof(Id));
@@ -295,7 +298,7 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
                 AllowedGenders = AllowedGenders,
                 BaseStats = new StatBlock(Strength, Endurance, Intelligence, Agility, Will),
                 BaseVitals = new Vitals(Hp, Mp, MaxHp, MaxMp),
-                StartingItems = _startingItems,
+                StartingItems = [.. StartingItems.Rows.Select(static row => new ItemStackDefinition(row.Item.SelectedId!.Value, row.First))],
                 StartMap = StartMap.SelectedId!.Value,
                 StartPosition = new TilePosition(StartX, StartY),
                 StartDirection = StartDirection,
@@ -361,6 +364,13 @@ public sealed class ClassDefinitionFormViewModel : ViewModelBase
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.InvalidValue,
                 "The maximum vital pool must not be negative."));
+        }
+
+        if (StartingItems.IsIncomplete || StartingItems.Rows.Any(static row => row.First < 1))
+        {
+            builder.Add(new DefinitionFormIssue(
+                DefinitionFormIssue.RequiredReference,
+                "Every starting item needs an item and an amount of 1 or more."));
         }
 
         return builder;

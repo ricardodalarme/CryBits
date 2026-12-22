@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Editors.ViewModels;
@@ -67,7 +68,8 @@ public sealed class DefinitionReferencePicker<T> : ViewModelBase
     /// <summary>Reloads the options from a catalog and keeps a still-valid selection.</summary>
     /// <param name="catalog">The catalog to list.</param>
     /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is <see langword="null"/>.</exception>
-    public void Load(DefinitionCatalog<T> catalog)
+    /// <param name="text">The game text, to label options by name.</param>
+    public void Load(DefinitionCatalog<T> catalog, LocalizationSet? text = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
 
@@ -75,7 +77,7 @@ public sealed class DefinitionReferencePicker<T> : ViewModelBase
         _options.Clear();
         foreach (var definition in catalog.Items)
         {
-            _options.Add(new DefinitionReferenceOption<T>(definition.Id, LabelFor(definition)));
+            _options.Add(new DefinitionReferenceOption<T>(definition.Id, LabelFor(definition, text)));
         }
 
         Selected = previous is { } id
@@ -90,13 +92,8 @@ public sealed class DefinitionReferencePicker<T> : ViewModelBase
             ? _options.FirstOrDefault(option => option.Id == value)
             : null;
 
-    private static string LabelFor(T definition)
-    {
-        var id = definition.Id.Value.ToString("D");
-        return definition.Name.IsEmpty
-            ? id
-            : FormattableString.Invariant($"{definition.Name.Value} · {id}");
-    }
+    private static string LabelFor(T definition, LocalizationSet? text) =>
+        DefinitionLabel.For(definition.Id.Value, definition.Name, text);
 }
 
 /// <summary>One selectable asset in a typed asset picker.</summary>
@@ -141,6 +138,9 @@ public sealed class AssetReferencePicker : ViewModelBase
     /// <summary>The selectable assets, in catalog order.</summary>
     public IReadOnlyList<AssetReferenceOption> Options => _options;
 
+    /// <summary>The file name of an asset, when the open game knows it.</summary>
+    public Func<AssetId, string?>? NameOf { get; set; }
+
     /// <summary>The selected asset, or <see langword="null"/> when none is selected.</summary>
     public AssetReferenceOption? Selected
     {
@@ -170,7 +170,7 @@ public sealed class AssetReferencePicker : ViewModelBase
             _options.Add(new AssetReferenceOption(
                 asset.Id,
                 asset.Kind,
-                FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")));
+                NameOf?.Invoke(asset.Id) ?? FormattableString.Invariant($"{asset.Kind} · {asset.Id.Value:D}")));
         }
 
         Selected = previous is { } id
@@ -228,7 +228,8 @@ public sealed class MapReferencePicker : ViewModelBase
     /// <summary>Reloads the options from the draft maps.</summary>
     /// <param name="maps">The draft maps.</param>
     /// <exception cref="ArgumentNullException"><paramref name="maps"/> is <see langword="null"/>.</exception>
-    public void Load(IEnumerable<MapDefinition> maps)
+    /// <param name="text">The game text, to label options by name.</param>
+    public void Load(IEnumerable<MapDefinition> maps, LocalizationSet? text = null)
     {
         ArgumentNullException.ThrowIfNull(maps);
 
@@ -243,7 +244,7 @@ public sealed class MapReferencePicker : ViewModelBase
 
             _options.Add(new MapReferenceOption(
                 map.Id,
-                FormattableString.Invariant($"{map.Id.Value:D} · {map.Name.Value}")));
+                DefinitionLabel.For(map.Id.Value, map.Name, text)));
         }
 
         Selected = previous is { } id
