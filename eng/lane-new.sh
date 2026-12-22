@@ -30,6 +30,12 @@ fi
 git worktree add -b "$branch" "$path" "$base"
 mkdir -p "$root/.slim"
 
+# Tools that read .claude/skills need the untracked link in every worktree.
+if [[ -L "$root/.claude/skills" && ! -e "$path/.claude" ]]; then
+  mkdir -p "$path/.claude"
+  ln -s ../.agents/skills "$path/.claude/skills"
+fi
+
 python3 - "$root" "$slug" "$branch" "$path" "$base" <<'PY'
 import json, sys
 from datetime import datetime, timezone

@@ -337,12 +337,9 @@ Dev/
 # MacOS
 .DS_Store
 
-# AI
-.opencode/*
-!.opencode/agents/
-!.opencode/agents/**
-!.opencode/skills/
-!.opencode/skills/**
+# AI tools: shared instructions live in .agents
+.opencode/
+.claude/
 
 # BEGIN oh-my-opencode-slim worktrees
 .slim/worktrees/
