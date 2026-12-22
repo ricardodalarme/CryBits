@@ -41,9 +41,16 @@ internal static class AvaloniaTestHost
     /// <summary>Runs one asynchronous operation on the Avalonia UI thread.</summary>
     /// <param name="action">The operation to run.</param>
     /// <returns>The operation's task.</returns>
-    public static async Task RunAsync(Func<Task> action)
-    {
-        var inner = await LazySession.Value.Dispatch(action, CancellationToken.None).ConfigureAwait(false);
-        await inner.ConfigureAwait(false);
-    }
+    /// <remarks>
+    /// The session pumps the dispatcher until the operation completes, so work that resumes from a
+    /// background thread is not left waiting.
+    /// </remarks>
+    public static Task RunAsync(Func<Task> action) =>
+        LazySession.Value.Dispatch(
+            async () =>
+            {
+                await action();
+                return true;
+            },
+            CancellationToken.None);
 }

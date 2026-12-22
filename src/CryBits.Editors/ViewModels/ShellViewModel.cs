@@ -34,11 +34,12 @@ namespace CryBits.Editors.ViewModels;
 /// promote or rollback changes what is live.
 /// </para>
 /// </remarks>
-public sealed class ShellViewModel : ViewModelBase, IDisposable
+public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 {
     private readonly IEditorWorkspaceSessionFactory _sessionFactory;
     private readonly IEditorDialogs _dialogs;
     private readonly EditorShellOptions _options;
+    private readonly IAssetPayloadStore _assetPayloads;
     private readonly EditorValidationCoordinator _validation = new();
     private readonly ObservableCollection<DiagnosticItemViewModel> _diagnostics = [];
     private readonly ObservableCollection<DiffItemViewModel> _diffChanges = [];
@@ -98,6 +99,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         _dialogs = dialogs;
         _options = options;
         var payloads = assetPayloads;
+        _assetPayloads = assetPayloads;
         _mapModule = new MapEditorViewModel();
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule = new DefinitionEditorViewModel();
@@ -138,7 +140,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             Fault("Validate"));
         PublishCommand = new AsyncRelayCommand(
             () => PublishAsync(),
-            () => _session?.HasChanges == true && !IsBusy,
+            () => _folder is null && _session?.HasChanges == true && !IsBusy,
             Fault("Publish"));
         PromoteCommand = new AsyncRelayCommand(
             () => PromoteAsync(),
@@ -153,6 +155,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             () => _session is not null && !IsBusy,
             Fault("Refresh revisions"));
         NavigateDiagnosticCommand = new RelayCommand(NavigateSelectedDiagnostic);
+        InitializeProjectCommands();
     }
 
     /// <summary>The navigation modules in shell order.</summary>
@@ -381,13 +384,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         try
         {
             var session = await _sessionFactory.OpenAsync(baseRevision, ct).ConfigureAwait(true);
-            _session?.Dispose();
-            _session = session;
-            session.StateChanged += OnSessionStateChanged;
-            _mapModule.AttachSession(session);
-            _definitionModule.AttachSession(session);
-            _tilesetModule.AttachSession(session);
-            _localizationModule.AttachSession(session);
+            _folder = null;
+            Attach(session);
 
             RevisionInput = baseRevision.IsEmpty
                 ? string.Empty
@@ -396,9 +394,7 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
                 ? "Content workspace · live"
                 : FormattableString.Invariant($"Content workspace · base {Short(baseRevision)}");
             ParentRevisionText = baseRevision.IsEmpty ? "—" : baseRevision.Value.ToString("D", CultureInfo.InvariantCulture);
-            RefreshFromSession();
             StatusMessage = "Workspace opened. Validation is running.";
-            OnPropertyChanged(nameof(IsWorkspaceOpen));
             RaiseCommandStates();
 
             await ValidateAsync(ct).ConfigureAwait(true);
@@ -425,6 +421,20 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         {
             IsBusy = false;
         }
+    }
+
+    private void Attach(IEditorWorkspaceSession session)
+    {
+        _session?.Dispose();
+        _session = session;
+        session.StateChanged += OnSessionStateChanged;
+        _mapModule.AttachSession(session);
+        _definitionModule.AttachSession(session);
+        _tilesetModule.AttachSession(session);
+        _localizationModule.AttachSession(session);
+        RefreshFromSession();
+        OnPropertyChanged(nameof(IsWorkspaceOpen));
+        OnPropertyChanged(nameof(ProjectPath));
     }
 
     /// <summary>Stages one typed edit and starts a debounced background validation.</summary>
@@ -980,5 +990,8 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
         RollbackCommand.RaiseCanExecuteChanged();
         RefreshRevisionsCommand.RaiseCanExecuteChanged();
         OpenWorkspaceCommand.RaiseCanExecuteChanged();
+        NewProjectCommand.RaiseCanExecuteChanged();
+        OpenProjectCommand.RaiseCanExecuteChanged();
+        SaveCommand.RaiseCanExecuteChanged();
     }
 }

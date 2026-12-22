@@ -9,9 +9,24 @@
     Height="900"
     MinWidth="1024"
     MinHeight="640">
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="Meta+S" Command="{Binding SaveCommand}" />
+    </Window.KeyBindings>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
         <Border Grid.Row="0" Padding="16,12" BorderThickness="0,0,0,1" BorderBrush="#2A2A31" Background="#1B1B21">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="10">
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
+                    <Button Content="New project…" Command="{Binding NewProjectCommand}" />
+                    <Button Content="Open folder…" Command="{Binding OpenProjectCommand}" />
+                    <ComboBox
+                        Width="360"
+                        AutomationProperties.Name="Recent projects"
+                        PlaceholderText="Recent projects"
+                        ItemsSource="{Binding RecentProjects}"
+                        SelectedItem="{Binding SelectedRecentProject, Mode=TwoWay}" />
+                    <Button Content="Save" Command="{Binding SaveCommand}" />
+                </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="CryBits Content Editors" FontSize="20" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding WorkspaceTitle}" Opacity="0.8" />
