@@ -217,58 +217,52 @@ internal static class ContentMaterializer
             }
 
             var definition = map.Definition;
-            if (overlay.TryGetValue(DocumentPath.Map(id), out var mapValue) && mapValue is MapDefinition updated)
+            if (overlay.TryGetValue(DocumentPath.Map(id), out var mapValue))
             {
-                definition = updated;
-            }
-
-            var chunks = new List<MapChunk>(map.Chunks.Count);
-            foreach (var pair in map.Chunks)
-            {
-                chunks.Add(pair.Value);
-            }
-
-            chunks.Sort(CompareChunks);
-
-            foreach (var pair in overlay)
-            {
-                if (pair.Key.Kind != DocumentKind.MapChunk || pair.Key.Id != id.Value)
+                if (mapValue is null)
                 {
                     continue;
                 }
 
-                var index = chunks.FindIndex(chunk => chunk.Coord == pair.Key.ChunkCoord);
-                if (pair.Value is null)
-                {
-                    if (index >= 0)
-                    {
-                        chunks.RemoveAt(index);
-                    }
-
-                    continue;
-                }
-
-                if (pair.Value is not MapChunk changed)
-                {
-                    throw new InvalidOperationException(
-                        FormattableString.Invariant($"The overlay value for '{pair.Key}' is not a map chunk."));
-                }
-
-                if (index >= 0)
-                {
-                    chunks[index] = changed;
-                }
-                else
-                {
-                    chunks.Add(changed);
-                    chunks.Sort(CompareChunks);
-                }
+                definition = (MapDefinition)mapValue;
             }
 
-            maps.Add(BuildMapContent(definition, chunks));
+            maps.Add(BuildMapContent(definition, Chunks(map.Chunks.Values, id, overlay)));
+        }
+
+        foreach (var id in affected)
+        {
+            if (!baseMaps.TryGet(id, out _) &&
+                overlay.TryGetValue(DocumentPath.Map(id), out var added) && added is MapDefinition definition)
+            {
+                maps.Add(BuildMapContent(definition, Chunks([], id, overlay)));
+            }
         }
 
         return new MapCatalog(maps);
+    }
+
+    private static List<MapChunk> Chunks(
+        IEnumerable<MapChunk> baseChunks,
+        MapId id,
+        IReadOnlyDictionary<DocumentPath, object?> overlay)
+    {
+        var chunks = baseChunks.ToList();
+        foreach (var pair in overlay)
+        {
+            if (pair.Key.Kind != DocumentKind.MapChunk || pair.Key.Id != id.Value)
+            {
+                continue;
+            }
+
+            chunks.RemoveAll(chunk => chunk.Coord == pair.Key.ChunkCoord);
+            if (pair.Value is MapChunk changed)
+            {
+                chunks.Add(changed);
+            }
+        }
+
+        return chunks;
     }
 
     private static MapContent BuildMapContent(MapDefinition definition, IEnumerable<MapChunk> chunks)
