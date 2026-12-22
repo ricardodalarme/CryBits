@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Reading;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
@@ -13,22 +14,27 @@ public static class GameContent
 
     /// <summary>Reads, decodes and validates the bundle at a path.</summary>
     /// <param name="path">A bundle file, or a folder that holds one <c>*.cbz</c> bundle.</param>
+    /// <param name="effects">
+    /// The effect registry that recognizes custom effects, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
     /// <returns>The validated snapshot.</returns>
     /// <exception cref="InvalidOperationException">The bundle is missing or broken; the message names it.</exception>
-    public static ContentSnapshot Load(string path)
+    public static ContentSnapshot Load(string path, EffectRegistry? effects = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var registry = effects ?? EffectRegistry.BuiltIn;
 
         var file = Locate(Path.GetFullPath(path));
         var schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
-        var decoded = ContentBundleSnapshotReader.Read(File.ReadAllBytes(file), schema);
+        var decoded = ContentBundleSnapshotReader.Read(File.ReadAllBytes(file), schema, effects: registry);
         if (!decoded.Success || decoded.Snapshot is null)
         {
             var error = decoded.Error!.Value;
             throw new InvalidOperationException($"The game bundle '{file}' cannot be read: {error.Message}");
         }
 
-        var report = ContentValidator.Validate(decoded.Snapshot);
+        var report = ContentValidator.Validate(decoded.Snapshot, registry);
         if (report.HasErrors)
         {
             var codes = string.Join(

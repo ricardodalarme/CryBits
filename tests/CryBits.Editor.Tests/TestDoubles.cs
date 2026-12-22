@@ -140,7 +140,7 @@ internal static class EditorTestData
             MaxStack = 10,
             Price = 5,
             Modifiers = [new AttributeModifier(AttributeKind.Strength, 1)],
-            PotionEffects = [new PotionEffect(VitalKind.Hp, 5, 0)],
+            Effects = [new HealEffect(5)],
         };
         var npc = new NpcDefinition
         {

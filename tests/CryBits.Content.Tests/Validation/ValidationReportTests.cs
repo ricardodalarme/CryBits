@@ -175,7 +175,7 @@ public sealed class ValidationReportTests
                 {
                     Icon = default,
                     Modifiers = default,
-                    PotionEffects = default,
+                    Effects = default,
                     Kind = (ItemKind)(-1),
                 },
             ],

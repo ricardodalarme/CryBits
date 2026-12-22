@@ -1,5 +1,6 @@
 using CryBits.Content.Serialization;
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Maps;
@@ -38,6 +39,7 @@ internal static class ContentBundleAssembler
     /// <param name="schemaHash">The schema identity of the bundle.</param>
     /// <param name="errorCount">The number of error diagnostics.</param>
     /// <param name="warningCount">The number of warning diagnostics.</param>
+    /// <param name="effects">The effect registry used to encode definitions.</param>
     /// <returns>The serialized bundle bytes.</returns>
     internal static byte[] Assemble(
         SnapshotCompilation compilation,
@@ -45,7 +47,8 @@ internal static class ContentBundleAssembler
         LoadedAuthoring authoring,
         ContentHash schemaHash,
         int errorCount,
-        int warningCount)
+        int warningCount,
+        EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(compilation);
         ArgumentNullException.ThrowIfNull(assets);
@@ -97,7 +100,9 @@ internal static class ContentBundleAssembler
             new ContentSection(
                 ContentSectionId.Definitions,
                 2,
-                ContentSectionWriters.WriteDefinitions(snapshot.Definitions),
+                ContentSectionWriters.WriteDefinitions(
+                    snapshot.Definitions,
+                    effects ?? EffectRegistry.BuiltIn),
                 false),
             new ContentSection(
                 ContentSectionId.Maps,

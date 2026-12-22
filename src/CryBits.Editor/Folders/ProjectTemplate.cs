@@ -1,6 +1,6 @@
 namespace CryBits.Editor.Folders;
 
-/// <summary>The starter game written by <see cref="ProjectFolder.Create"/>.</summary>
+/// <summary>The starter game written by <see cref="ProjectFolder.Create(string)"/>.</summary>
 internal static class ProjectTemplate
 {
     // A 32x32 red potion bottle.
@@ -72,8 +72,8 @@ internal static class ProjectTemplate
                   "price": 25,
                   "potionExperience": 0,
                   "modifiers": [],
-                  "potionEffects": [
-                    { "vital": "hp", "amount": 30, "durationTicks": 0 }
+                  "effects": [
+                    { "type": "heal", "amount": 30 }
                   ]
                 }
               ]

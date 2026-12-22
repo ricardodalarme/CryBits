@@ -139,7 +139,7 @@ public sealed class IdentityValidationTests
     {
         var item = ValidationTestData.CreateItem() with
         {
-            PotionEffects = [new PotionEffect((VitalKind)99, 10, 0)],
+            Effects = [new ChangeVitalEffect((VitalKind)99, 10)],
         };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));

@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Localization;
 using CryBits.Content.Validation;
@@ -50,6 +51,7 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
 {
     private readonly ContentSnapshot _base;
     private readonly ICandidateCompiler? _compiler;
+    private readonly EffectRegistry _effects;
     private readonly Dictionary<DocumentPath, object?> _overlay = [];
     private readonly List<AppliedEdit> _undo = [];
     private readonly List<AppliedEdit> _redo = [];
@@ -57,10 +59,14 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
     private ReadOnlyCollection<DocumentPath>? _dirty;
     private ContentRevision _draftRevision;
 
-    private ContentWorkspace(ContentSnapshot baseSnapshot, ICandidateCompiler? compiler)
+    private ContentWorkspace(
+        ContentSnapshot baseSnapshot,
+        ICandidateCompiler? compiler,
+        EffectRegistry? effects)
     {
         _base = baseSnapshot;
         _compiler = compiler;
+        _effects = effects ?? EffectRegistry.BuiltIn;
         _draftRevision = baseSnapshot.Revision;
     }
 
@@ -103,27 +109,36 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
 
     /// <summary>Opens a workspace against a base snapshot.</summary>
     /// <param name="baseSnapshot">The immutable snapshot to edit against.</param>
+    /// <param name="effects">
+    /// The effect registry that recognizes custom effects during validation, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
     /// <returns>An empty workspace with no changes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="baseSnapshot"/> is <see langword="null"/>.</exception>
-    public static ContentWorkspace Open(ContentSnapshot baseSnapshot)
+    public static ContentWorkspace Open(ContentSnapshot baseSnapshot, EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
-        return new ContentWorkspace(baseSnapshot, null);
+        return new ContentWorkspace(baseSnapshot, null, effects);
     }
 
     /// <summary>Opens a workspace against a base snapshot with a candidate compiler.</summary>
     /// <param name="baseSnapshot">The immutable snapshot to edit against.</param>
     /// <param name="candidateCompiler">The host port used by <see cref="BuildCandidate"/>.</param>
+    /// <param name="effects">
+    /// The effect registry that recognizes custom effects during validation, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
     /// <returns>An empty workspace with no changes.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static ContentWorkspace Open(
         ContentSnapshot baseSnapshot,
-        ICandidateCompiler candidateCompiler)
+        ICandidateCompiler candidateCompiler,
+        EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
         ArgumentNullException.ThrowIfNull(candidateCompiler);
 
-        return new ContentWorkspace(baseSnapshot, candidateCompiler);
+        return new ContentWorkspace(baseSnapshot, candidateCompiler, effects);
     }
 
     /// <summary>Assigns the revision that <see cref="BuildDraftSnapshot"/> will report.</summary>
@@ -293,7 +308,7 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
         }
 
         var result = WorkspaceValidationResult.FromReport(
-            ContentValidator.Validate(Materialize(revision)));
+            ContentValidator.Validate(Materialize(revision), _effects));
         ct.ThrowIfCancellationRequested();
         return result;
     }
@@ -326,7 +341,7 @@ public sealed class ContentWorkspace : IWorkspaceEditContext
         }
 
         var draft = Materialize(revision);
-        var report = ContentValidator.Validate(draft);
+        var report = ContentValidator.Validate(draft, _effects);
         if (report.HasErrors)
         {
             return new ContentCompileResult(

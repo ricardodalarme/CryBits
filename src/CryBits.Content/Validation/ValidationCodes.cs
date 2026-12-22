@@ -54,6 +54,12 @@ public static class ValidationCodes
     /// <summary>A quest is named that does not exist.</summary>
     public const string MissingQuest = "content.reference.missing-quest";
 
+    /// <summary>An effect type is not one the content model knows.</summary>
+    public const string UnknownEffect = "content.identity.unknown-effect";
+
+    /// <summary>An item effect has a field value outside its meaningful range.</summary>
+    public const string InvalidEffect = "content.gameplay.invalid-effect";
+
     /// <summary>A dialogue has no nodes, repeats a key, has too many choices or jumps nowhere.</summary>
     public const string InvalidDialogue = "content.gameplay.invalid-dialogue";
 

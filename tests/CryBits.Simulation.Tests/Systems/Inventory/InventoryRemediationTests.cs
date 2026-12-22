@@ -1,7 +1,9 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Contracts.Commands;
@@ -508,25 +510,6 @@ public sealed class InventoryRemediationTests
         Assert.Equal(opened, zone.World.Revision);
     }
 
-    /// <summary>A timed potion effect is unsupported and is rejected without consuming the item (ADR-047).</summary>
-    [Fact]
-    public void Timed_potion_effect_is_rejected()
-    {
-        var zone = Zone(content: InventoryTestKit.NewContent(elixirEffectDurationTicks: 5));
-        var player = zone.AddPlayer(
-            1,
-            new TilePosition(1, 1),
-            hp: 50,
-            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
-
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
-        zone.RunPhase(SystemPhase.Simulation, 1);
-
-        AssertRejected(zone, CommandRejectionReason.InvalidState);
-        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
-        Assert.Equal(50, zone.World.Read<VitalsComponent>(player).Hp);
-    }
-
     /// <summary>Two runs of the same command log produce the same authoritative state hash.</summary>
     [Fact]
     public void Command_log_replay_is_deterministic()
@@ -536,6 +519,72 @@ public sealed class InventoryRemediationTests
 
         Assert.NotEqual(ContentHash.Empty, first);
         Assert.Equal(first, second);
+    }
+
+
+    /// <summary>A consumable without a vitals component is rejected before consuming the item.</summary>
+    [Fact]
+    public void Consumable_without_vitals_is_rejected_without_consuming()
+    {
+        var zone = Zone();
+        var actor = zone.World.Create(CoreSystemTestKit.Key(77));
+        zone.World.Add(actor, InventoryState.Empty.WithSlot(0, new ItemStack(InventoryTestKit.Elixir, 1)));
+
+        zone.AddCommand(new UseItemCommand(actor, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(1, zone.World.Read<InventoryState>(actor).GetSlot(0).Amount);
+        Assert.Empty(zone.Events<ItemUsedEvent>().ToArray());
+    }
+
+    /// <summary>An item above the per-item effect limit is rejected before consuming instead of applying partly.</summary>
+    [Fact]
+    public void Item_above_effect_limit_is_rejected_without_consuming()
+    {
+        var baseContent = InventoryTestKit.NewContent();
+        var overloadedId = new ContentId<ItemDefinition>(Guid.Parse("10000000-0000-4000-8000-0000000000ff"));
+        var overloaded = new ItemDefinition
+        {
+            Id = overloadedId,
+            Name = new LocalizationKey("item.overloaded.name"),
+            Icon = CoreSystemTestKit.Asset,
+            Kind = ItemKind.Consumable,
+            Stackable = true,
+            MaxStack = 1,
+            Price = 1,
+            Effects =
+            [
+                .. Enumerable.Range(0, EffectLimits.MaxEffectsPerItem + 1)
+                    .Select(static _ => (Effect)new HealEffect(1)),
+            ],
+        };
+        var definitions = baseContent.Definitions;
+        var content = new ContentSnapshot(
+            baseContent.Revision,
+            baseContent.SchemaVersion,
+            new DefinitionSet(
+                definitions.Classes,
+                new DefinitionCatalog<ItemDefinition>([.. definitions.Items.Items, overloaded]),
+                definitions.Npcs,
+                definitions.Shops,
+                definitions.Tilesets),
+            baseContent.Maps,
+            baseContent.Assets,
+            baseContent.Rules,
+            baseContent.Localization);
+        var zone = Zone(content: content);
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((overloadedId, 1)));
+
+        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        Assert.Empty(zone.Events<ItemUsedEvent>().ToArray());
     }
 
     /// <summary>Runs one fixed command-log scenario and returns the final state hash.</summary>

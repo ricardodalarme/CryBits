@@ -196,9 +196,9 @@ public sealed partial class ClientScreens
             text.Append(CultureInfo.InvariantCulture, $"\n{modifier.Amount:+0;-0} {modifier.Kind}");
         }
 
-        foreach (var effect in item.PotionEffects)
+        foreach (var effect in item.Effects)
         {
-            text.Append(CultureInfo.InvariantCulture, $"\n{effect.Amount:+0;-0} {effect.Vital}");
+            text.Append('\n').Append(DescribeEffect(effect));
         }
 
         return text.Append('\n').Append(hint).ToString();
@@ -675,4 +675,18 @@ public sealed partial class ClientScreens
         public long Since;
         public (object? Inventory, object? Equipment, object? Hotbar) Stamp;
     }
+
+    private static string DescribeEffect(Effect effect) => effect switch
+    {
+        DamageEffect damage => FormattableString.Invariant($"-{damage.Amount} hp"),
+        HealEffect heal => FormattableString.Invariant($"+{heal.Amount} hp"),
+        ChangeVitalEffect change => FormattableString.Invariant($"{change.Amount:+0;-0} {change.Vital}"),
+        GiveItemEffect give => FormattableString.Invariant($"+{give.Amount} item"),
+        TakeItemEffect take => FormattableString.Invariant($"-{take.Amount} item"),
+        GiveExperienceEffect experience => FormattableString.Invariant($"+{experience.Amount} experience"),
+        WarpEffect warp => FormattableString.Invariant($"warp to ({warp.Position.X}, {warp.Position.Y})"),
+        ApplyStatusEffect apply => FormattableString.Invariant($"{apply.Status} for {apply.DurationTicks} ticks"),
+        RemoveStatusEffect remove => FormattableString.Invariant($"remove {remove.Status}"),
+        _ => effect.Type,
+    };
 }

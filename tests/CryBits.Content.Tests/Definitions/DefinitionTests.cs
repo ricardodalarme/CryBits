@@ -80,8 +80,8 @@ public sealed class DefinitionTests
         Assert.Equal(15, definition.PotionExperience);
         Assert.Single(definition.Modifiers);
         Assert.Equal(new AttributeModifier(AttributeKind.Intelligence, 2), definition.Modifiers[0]);
-        Assert.Single(definition.PotionEffects);
-        Assert.Equal(new PotionEffect(VitalKind.Hp, 30, 0), definition.PotionEffects[0]);
+        Assert.Single(definition.Effects);
+        Assert.Equal(new HealEffect(30), definition.Effects[0]);
     }
 
     /// <summary>An NPC definition preserves optional references and collection data.</summary>
@@ -232,8 +232,8 @@ public sealed class DefinitionTests
 
         Assert.False(definition.Modifiers.IsDefault);
         Assert.Empty(definition.Modifiers);
-        Assert.False(definition.PotionEffects.IsDefault);
-        Assert.Empty(definition.PotionEffects);
+        Assert.False(definition.Effects.IsDefault);
+        Assert.Empty(definition.Effects);
 
         var npc = DefinitionTestData.CreateNpc() with { Drops = [] };
         Assert.False(npc.Drops.IsDefault);
@@ -259,13 +259,13 @@ public sealed class DefinitionTests
         var item = DefinitionTestData.CreateItem() with
         {
             Modifiers = default,
-            PotionEffects = default,
+            Effects = default,
         };
 
         Assert.False(item.Modifiers.IsDefault);
         Assert.Empty(item.Modifiers);
-        Assert.False(item.PotionEffects.IsDefault);
-        Assert.Empty(item.PotionEffects);
+        Assert.False(item.Effects.IsDefault);
+        Assert.Empty(item.Effects);
 
         var npc = DefinitionTestData.CreateNpc() with { Drops = default };
         Assert.False(npc.Drops.IsDefault);
@@ -329,16 +329,18 @@ public sealed class DefinitionTests
         }
     }
 
-    /// <summary>A negative potion duration is invalid, while a negative amount models a damage potion.</summary>
+    /// <summary>Built-in effect records preserve their fields and discriminate by the JSON type name.</summary>
     [Fact]
-    public void Potion_effect_validates_amount_and_duration()
+    public void Effect_records_preserve_values()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => _ = new PotionEffect(VitalKind.Hp, 10, -1));
+        var damage = new DamageEffect(10);
+        var change = new ChangeVitalEffect(VitalKind.Hp, -10);
 
-        var damage = new PotionEffect(VitalKind.Hp, -10, 0);
-        Assert.Equal(-10, damage.Amount);
-        Assert.Equal(0, damage.DurationTicks);
+        Assert.Equal(10, damage.Amount);
+        Assert.Equal(EffectTypes.Damage, damage.Type);
+        Assert.Equal(VitalKind.Hp, change.Vital);
+        Assert.Equal(-10, change.Amount);
+        Assert.Equal(EffectTypes.ChangeVital, change.Type);
     }
 
     /// <summary>An optional female sprite accepts null and rejects an empty identity.</summary>

@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "id": "b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60",
+      "name": "item.knockback_hammer.name",
+      "description": "item.knockback_hammer.description",
+      "icon": "b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f61",
+      "kind": "consumable",
+      "stackable": false,
+      "maxStack": 1,
+      "price": 75,
+      "potionExperience": 10,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "mygame.knockback",
+          "tiles": 2
+        }
+      ]
+    }
+  ]
+}

@@ -17,7 +17,7 @@
           "amount": 4
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "370b1b46-ed73-540c-a441-50fc42345aa1",
@@ -40,7 +40,7 @@
           "amount": 2
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "8952676e-bfd0-52b4-b492-ee14bbba8823",
@@ -63,7 +63,7 @@
           "amount": 2
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "64492d42-68c4-54ae-8dcf-341458fdc461",
@@ -86,7 +86,7 @@
           "amount": -1
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "1252967e-5cee-567b-8290-f7091dfaaea2",
@@ -105,7 +105,7 @@
           "amount": 11
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "7bf9051f-c3bd-5cb3-b331-d9f9f6fb33e8",
@@ -128,7 +128,7 @@
           "amount": 3
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "b65ed617-5043-5711-bf2a-c1b82e870e4e",
@@ -147,7 +147,7 @@
           "amount": 5
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "865bd6bf-6fec-5b72-858d-fddb024f3b8e",
@@ -166,7 +166,7 @@
           "amount": 11
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "d06bf496-4ac8-573d-9ff6-e8b71eee1afc",
@@ -185,7 +185,7 @@
           "amount": 4
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "e74dccda-2a29-553f-baeb-8edf5829c9ea",
@@ -204,7 +204,7 @@
           "amount": 4
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "793856f6-632c-5b53-842e-e98c7d1d3803",
@@ -227,7 +227,7 @@
           "amount": 1
         }
       ],
-      "potionEffects": []
+      "effects": []
     },
     {
       "id": "49a592a2-2d43-5519-b39a-cf071ff6d71d",
@@ -250,7 +250,7 @@
           "amount": 4
         }
       ],
-      "potionEffects": []
+      "effects": []
     }
   ]
 }

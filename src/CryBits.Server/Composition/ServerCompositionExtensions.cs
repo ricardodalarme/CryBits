@@ -11,8 +11,10 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Content.Definitions;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -135,7 +137,9 @@ public static class ServerCompositionExtensions
             var game = provider.GetRequiredService<IOptions<ServerOptions>>().Value.Game;
             if (!string.IsNullOrWhiteSpace(game))
             {
-                readiness.Publish(GameContent.Load(game));
+                readiness.Publish(GameContent.Load(
+                    game,
+                    provider.GetService<EffectRegistry>() ?? EffectRegistry.BuiltIn));
             }
 
             return readiness;
@@ -205,7 +209,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ITradeJournal>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
                 provider.GetRequiredService<PartyRegistry>(),
-                provider.GetRequiredService<ContentReadinessState>().Snapshot));
+                provider.GetRequiredService<ContentReadinessState>().Snapshot,
+                provider.GetService<EffectHandlerRegistry>()));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 

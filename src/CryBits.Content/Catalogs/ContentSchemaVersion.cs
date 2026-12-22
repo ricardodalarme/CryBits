@@ -10,7 +10,8 @@ namespace CryBits.Content.Catalogs;
 /// <see cref="CryBits.Core.Ids.ContentRevision"/>, while a change to the shape of the model bumps
 /// this value. Adding named sprite sheet definitions to asset descriptors bumped it to version 2;
 /// the asset section version was bumped with it, while the bundle container format stayed at
-/// version 1 because its envelope did not change.
+/// version 1 because its envelope did not change. Replacing potion effects with shared item
+/// effects bumped it to version 3; the definitions section version was bumped with it.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -22,5 +23,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(2);
+    public static readonly ContentSchemaVersion Current = new(3);
 }

@@ -454,8 +454,24 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Single(item.Modifiers);
         Assert.Equal(AttributeKind.Intelligence, item.Modifiers[0].Kind);
         Assert.Equal(2, item.Modifiers[0].Amount);
-        Assert.Single(item.PotionEffects);
-        Assert.Equal(new PotionEffect(VitalKind.Hp, 30, 0), item.PotionEffects[0]);
+        Assert.Equal(9, item.Effects.Length);
+        Assert.Equal(new DamageEffect(10), item.Effects[0]);
+        Assert.Equal(new HealEffect(30), item.Effects[1]);
+        Assert.Equal(new ChangeVitalEffect(VitalKind.Mp, -5), item.Effects[2]);
+        Assert.Equal(
+            new GiveItemEffect(new ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
+            item.Effects[3]);
+        Assert.Equal(
+            new TakeItemEffect(new ContentId<ItemDefinition>(CompilerTestWorkspace.ItemId), 1),
+            item.Effects[4]);
+        Assert.Equal(new GiveExperienceEffect(25), item.Effects[5]);
+        Assert.Equal(
+            new WarpEffect(
+                new MapId(CompilerTestWorkspace.FirstMapId),
+                new TilePosition(5, 5)),
+            item.Effects[6]);
+        Assert.Equal(new ApplyStatusEffect("burning", 10), item.Effects[7]);
+        Assert.Equal(new RemoveStatusEffect("burning"), item.Effects[8]);
 
         Assert.Equal(1, definitions.Npcs.Count);
         var npc = definitions.Npcs.All[0];

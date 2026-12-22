@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -17,8 +18,16 @@ public sealed record SourceCompilation(bool Success, ContentHash SchemaHash, Imm
 public static class SourceCompiler
 {
     /// <summary>Compiles the content under a root into a bundle at <paramref name="outputPath"/>.</summary>
+    /// <param name="authoringRoot">The folder that holds rules.json and the authoring folders.</param>
+    /// <param name="assetRoot">The folder that holds the source assets.</param>
+    /// <param name="outputPath">The bundle path to write.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <remarks>Warnings do not block, so unfinished content can still be opened and fixed.</remarks>
-    public static SourceCompilation Compile(string authoringRoot, string assetRoot, string outputPath)
+    public static SourceCompilation Compile(
+        string authoringRoot,
+        string assetRoot,
+        string outputPath,
+        EffectRegistry? effects = null)
     {
         var result = ContentCompiler.Compile(new ContentCompileRequest(
             authoringRoot,
@@ -26,7 +35,8 @@ public static class SourceCompiler
             ContentRevision.New(),
             ContentSchemaVersion.Current,
             Strict: false,
-            outputPath));
+            outputPath,
+            effects));
         return new SourceCompilation(result.Success, result.SchemaHash, result.Diagnostics);
     }
 }

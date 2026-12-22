@@ -1,5 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Reading;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -36,12 +37,18 @@ public sealed class ProjectFolder
     private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip };
 
     private Dictionary<string, ContentHash> _seen;
+    private readonly EffectRegistry _effects;
 
-    private ProjectFolder(string path, ContentSnapshot snapshot, Dictionary<string, ContentHash> seen)
+    private ProjectFolder(
+        string path,
+        ContentSnapshot snapshot,
+        Dictionary<string, ContentHash> seen,
+        EffectRegistry effects)
     {
         Path = path;
         Snapshot = snapshot;
         _seen = seen;
+        _effects = effects;
     }
 
     /// <summary>The absolute folder path.</summary>
@@ -50,11 +57,22 @@ public sealed class ProjectFolder
     /// <summary>The content as last opened or saved.</summary>
     public ContentSnapshot Snapshot { get; private set; }
 
+    /// <summary>The effect registry used to compile, read, validate, and write this project.</summary>
+    public EffectRegistry Effects => _effects;
+
     /// <summary>Opens a project folder.</summary>
+    /// <param name="path">The project folder path.</param>
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(string path)
+    public static ProjectFolder Open(string path) => Open(path, null);
+
+    /// <summary>Opens a project folder with an effect registry.</summary>
+    /// <param name="path">The project folder path.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
+    /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
+    public static ProjectFolder Open(string path, EffectRegistry? effects)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var registry = effects ?? EffectRegistry.BuiltIn;
         var root = System.IO.Path.GetFullPath(path);
         if (!File.Exists(System.IO.Path.Combine(root, "rules.json")))
         {
@@ -66,7 +84,7 @@ public sealed class ProjectFolder
         var output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crybits-{Guid.NewGuid():N}.cbz");
         try
         {
-            var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output);
+            var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output, registry);
             if (!result.Success)
             {
                 var problems = result.Diagnostics
@@ -76,9 +94,12 @@ public sealed class ProjectFolder
                     $"The project has problems:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
             }
 
-            var read = ContentBundleSnapshotReader.Read(File.ReadAllBytes(output), result.SchemaHash);
+            var read = ContentBundleSnapshotReader.Read(
+                File.ReadAllBytes(output),
+                result.SchemaHash,
+                effects: registry);
             return read.Success
-                ? new ProjectFolder(root, read.Snapshot!, seen)
+                ? new ProjectFolder(root, read.Snapshot!, seen, registry)
                 : throw new ProjectFolderException(read.Error!.Value.Message);
         }
         finally
@@ -88,8 +109,15 @@ public sealed class ProjectFolder
     }
 
     /// <summary>Writes a starter game into a new or empty folder and opens it.</summary>
+    /// <param name="path">The project folder path.</param>
     /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder Create(string path)
+    public static ProjectFolder Create(string path) => Create(path, null);
+
+    /// <summary>Writes a starter game into a new or empty folder and opens it with an effect registry.</summary>
+    /// <param name="path">The project folder path.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
+    /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
+    public static ProjectFolder Create(string path, EffectRegistry? effects)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = System.IO.Path.GetFullPath(path);
@@ -99,7 +127,7 @@ public sealed class ProjectFolder
         }
 
         ProjectTemplate.Write(root);
-        return Open(root);
+        return Open(root, effects);
     }
 
     /// <summary>Saves a draft of <see cref="Snapshot"/>.</summary>
@@ -389,8 +417,8 @@ public sealed class ProjectFolder
 
     private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
     {
-        var before = DefinitionJson.All(Snapshot.Definitions);
-        var after = DefinitionJson.All(draft.Definitions);
+        var before = DefinitionJson.All(Snapshot.Definitions, _effects);
+        var after = DefinitionJson.All(draft.Definitions, _effects);
         var changed = before.Keys.Union(after.Keys)
             .Where(key => !JsonNode.DeepEquals(before.GetValueOrDefault(key), after.GetValueOrDefault(key)))
             .ToArray();
