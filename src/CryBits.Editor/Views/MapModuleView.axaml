@@ -91,7 +91,7 @@
             </StackPanel>
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="274,*,200" ColumnSpacing="10">
+        <Grid Grid.Row="1" ColumnDefinitions="274,*,250" ColumnSpacing="10">
             <Border BorderThickness="1" BorderBrush="#3A3A44" Background="#17171C" Padding="6">
                 <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6">
                     <TextBlock Text="Tilesets" FontWeight="SemiBold" />
@@ -136,8 +136,45 @@
                 BorderBrush="#3A3A44"
                 Background="#17171C"
                 Padding="8">
+                <TabControl x:Name="SidePanel">
+                    <TabItem Header="Map" FontSize="14">
+                        <ScrollViewer>
+                            <StackPanel Spacing="4" Margin="0,0,8,0">
+                                <TextBlock Text="Name" FontSize="11" />
+                                <TextBox AutomationProperties.Name="Map name" Text="{Binding MapName, Mode=TwoWay}" />
+                                <TextBlock Text="Width and height (tiles)" FontSize="11" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                    <TextBox AutomationProperties.Name="Map width" Text="{Binding MapWidth, Mode=TwoWay}" />
+                                    <TextBox Grid.Column="1" AutomationProperties.Name="Map height" Text="{Binding MapHeight, Mode=TwoWay}" />
+                                </Grid>
+                                <TextBlock Text="Music" FontSize="11" />
+                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Music" ItemsSource="{Binding MusicChoices}" SelectedItem="{Binding Music, Mode=TwoWay}" />
+                                <TextBlock Text="Weather" FontSize="11" />
+                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Weather" ItemsSource="{Binding Weathers}" SelectedItem="{Binding Weather, Mode=TwoWay}" />
+                                <TextBlock Text="Ambient light" FontSize="11" />
+                                <TextBox AutomationProperties.Name="Ambient light" Text="{Binding AmbientLight, Mode=TwoWay}" />
+                                <TextBlock Text="Fog image" FontSize="11" />
+                                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Fog image" ItemsSource="{Binding FogChoices}" SelectedItem="{Binding Fog, Mode=TwoWay}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4">
+                                    <Button Content="Apply" Command="{Binding ApplyMapCommand}" />
+                                    <Button Content="Delete map" Command="{Binding DeleteMapCommand}" />
+                                </StackPanel>
+                                <Separator />
+                                <TextBlock Text="New map" FontWeight="SemiBold" />
+                                <TextBlock Text="Name" FontSize="11" />
+                                <TextBox AutomationProperties.Name="New map name" Text="{Binding NewMapName, Mode=TwoWay}" />
+                                <TextBlock Text="Width and height (tiles)" FontSize="11" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                    <TextBox AutomationProperties.Name="New map width" Text="{Binding NewMapWidth, Mode=TwoWay}" />
+                                    <TextBox Grid.Column="1" AutomationProperties.Name="New map height" Text="{Binding NewMapHeight, Mode=TwoWay}" />
+                                </Grid>
+                                <Button Content="Create map" Command="{Binding NewMapCommand}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Tile" FontSize="14">
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
-                    <TextBlock Text="Selection" FontWeight="SemiBold" />
+                    <TextBlock Text="Tile under the Select tool" Opacity="0.7" />
                     <WrapPanel Grid.Row="1">
                         <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
                         <TextBox Width="60" Text="{Binding AttributeLight, Mode=TwoWay}" />
@@ -166,6 +203,8 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </Grid>
+                    </TabItem>
+                </TabControl>
             </Border>
         </Grid>
     </Grid>

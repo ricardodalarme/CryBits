@@ -174,7 +174,6 @@ public sealed class ProjectFolder
     public AssetCatalog Import(string source, AssetUse use)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
-        const string Manifest = "assets.json";
         var extension = System.IO.Path.GetExtension(source).ToLowerInvariant();
         var audio = use is AssetUse.Sound or AssetUse.Music;
         if (audio ? extension is not (".wav" or ".ogg") : extension is not (".png" or ".jpg" or ".jpeg"))
@@ -191,7 +190,7 @@ public sealed class ProjectFolder
             AssetUse.Music => ("music", "music"),
             _ => ("textures", "texture"),
         };
-        var entry = new JsonObject { ["id"] = Guid.NewGuid().ToString("D"), ["kind"] = kind };
+        var entry = new JsonObject { ["kind"] = kind };
         var frames = use == AssetUse.Character ? CharacterFrames(source) : null;
 
         var name = System.IO.Path.GetFileNameWithoutExtension(source);
@@ -201,12 +200,38 @@ public sealed class ProjectFolder
             path = $"{directory}/{name}-{number}{extension}";
         }
 
-        entry["path"] = path;
         if (frames is not null)
         {
             entry["frames"] = frames;
         }
 
+        return AddAsset(Guid.NewGuid(), path, entry, File.ReadAllBytes(source));
+    }
+
+    /// <summary>
+    /// Adds the transparent image that unpainted map cells show, unless the game has it. Like an import,
+    /// it is written at once.
+    /// </summary>
+    /// <returns>The assets of the game.</returns>
+    public AssetCatalog EnsureBlankTile()
+    {
+        if (Snapshot.Assets.TryGet(BlankTileAsset.Id, out _))
+        {
+            return Snapshot.Assets;
+        }
+
+        return AddAsset(
+            BlankTileAsset.Id.Value,
+            BlankTileAsset.Path,
+            new JsonObject { ["kind"] = "texture" },
+            BlankTileAsset.Png());
+    }
+
+    private AssetCatalog AddAsset(Guid id, string path, JsonObject entry, byte[] content)
+    {
+        const string Manifest = "assets.json";
+        entry["id"] = id.ToString("D");
+        entry["path"] = path;
         if (!Matches(Manifest))
         {
             throw new ProjectFolderException("assets.json changed outside the editor. Open the project again.");
@@ -224,7 +249,7 @@ public sealed class ProjectFolder
         var bytes = Serialize(root);
         try
         {
-            Write(Full($"assets/{path}"), File.ReadAllBytes(source));
+            Write(Full($"assets/{path}"), content);
             Write(Full(Manifest), bytes);
             var assets = Open(Path).Snapshot.Assets;
             _seen[Manifest] = ContentHash.From(bytes);

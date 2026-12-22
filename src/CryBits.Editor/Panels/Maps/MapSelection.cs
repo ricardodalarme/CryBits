@@ -31,7 +31,7 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
 
     /// <summary>The label shown by the palette picker.</summary>
     public string DisplayText => Name is { } name
-        ? FormattableString.Invariant($"{Index}: {name}")
+        ? name
         : IsEmpty
         ? FormattableString.Invariant($"{Index}: empty")
         : Descriptor is { } descriptor

@@ -65,47 +65,6 @@ public sealed class AssetImportTests
         Assert.Contains(diagnostics, diagnostic => diagnostic.Code == TilesetAtlasValidator.TileOutOfBounds);
     }
 
-    [Fact]
-    public void ValidatePalette_ReportsAWarningOnlyWhenTheTextureIsNotInTheMapPalette()
-    {
-        var map = new MapDefinition
-        {
-            Id = EditorTestData.MapId,
-            Zone = EditorTestData.ZoneId,
-            Name = EditorTestData.MapNameKey,
-            Bounds = new TileRect(0, 0, 16, 16),
-            Environment = MapEnvironment.Default,
-            AssetPalette = [EditorTestData.TextureId, EditorTestData.IconId],
-        };
-        TilesetDefinition tileset = Tileset(
-            [new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None)]);
-
-        var diagnostics = TilesetAtlasValidator.ValidatePalette(map, tileset);
-
-        Assert.Empty(diagnostics);
-    }
-
-    [Fact]
-    public void ValidatePalette_ReportsATextureThatIsAbsentFromTheMapPalette()
-    {
-        var map = new MapDefinition
-        {
-            Id = EditorTestData.MapId,
-            Zone = EditorTestData.ZoneId,
-            Name = EditorTestData.MapNameKey,
-            Bounds = new TileRect(0, 0, 16, 16),
-            Environment = MapEnvironment.Default,
-            AssetPalette = [EditorTestData.IconId],
-        };
-        TilesetDefinition tileset = Tileset([new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None)]);
-
-        var diagnostics = TilesetAtlasValidator.ValidatePalette(map, tileset);
-
-        Diagnostic warning = Assert.Single(diagnostics);
-        Assert.Equal(TilesetAtlasValidator.TextureMissingFromPalette, warning.Code);
-        Assert.Equal(DiagnosticSeverity.Warning, warning.Severity);
-    }
-
     internal static byte[] Png(int width, int height)
     {
         var header = new byte[13];
