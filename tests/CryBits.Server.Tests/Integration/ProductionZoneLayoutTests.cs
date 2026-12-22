@@ -466,7 +466,7 @@ public sealed class ProductionZoneLayoutTests
         throw new Xunit.Sdk.XunitException($"The production graph does not schedule {systemType.Name}.");
     }
 
-    /// <summary>Lists the seventeen published component ids.</summary>
+    /// <summary>Lists the nineteen published component ids.</summary>
     private static ushort[] PublishedComponentIds() =>
     [
         ComponentId.Position,
@@ -486,6 +486,8 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.Hotbar,
         ComponentId.ShopSession,
         ComponentId.GroundItem,
+        ComponentId.DialogueSession,
+        ComponentId.QuestLog,
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>
@@ -514,6 +516,8 @@ public sealed class ProductionZoneLayoutTests
         _ = zone.World.Add(handle, EquipmentState.Empty);
         _ = zone.World.Add(handle, HotbarState.Empty);
         _ = zone.World.Add(handle, default(ShopSession));
+        _ = zone.World.Add(handle, default(DialogueSession));
+        _ = zone.World.Add(handle, default(QuestLog));
         _ = zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
         _ = zone.World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         _ = zone.World.Add(handle, PathFollow.Empty);

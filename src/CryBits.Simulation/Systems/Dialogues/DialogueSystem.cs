@@ -1,0 +1,367 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Systems.Shops;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Systems.Dialogues;
+
+/// <summary>
+/// Talks: an <see cref="InteractCommand"/> makes an NPC speak and a <see cref="DialogueChooseCommand"/> answers it.
+/// </summary>
+/// <remarks>
+/// An answer can accept a quest, hand one in or open the shop. A hand-in takes the items, gives the reward
+/// and marks the quest in one tick, or changes nothing. An NPC with no conversation says its line, and one
+/// with a shop and no conversation opens it at once.
+/// </remarks>
+[System(
+    Phase = SystemPhase.Simulation,
+    Reads = [
+        typeof(DialogueSession),
+        typeof(QuestLog),
+        typeof(InventoryState),
+        typeof(ProgressionComponent),
+        typeof(VitalsComponent),
+        typeof(Position),
+        typeof(NpcState),
+        typeof(ZoneTransfer),
+        typeof(ShopSession),
+    ],
+    Writes = [
+        typeof(DialogueSession),
+        typeof(QuestLog),
+        typeof(InventoryState),
+        typeof(ProgressionComponent),
+        typeof(VitalsComponent),
+        typeof(ShopSession),
+    ],
+    After = [typeof(ShopSystem)],
+    Cadence = 1)]
+public sealed class DialogueSystem : ISystem
+{
+    /// <summary>The distance, in world units, at which a conversation can start.</summary>
+    public const int InteractionRange = ShopSystem.InteractionRange;
+
+    /// <summary>The distance at which a conversation ends.</summary>
+    public const int LeaveRange = ShopSystem.LeaveRange;
+
+    private readonly IInventoryReservationQuery? _reservations;
+
+    /// <summary>Initializes the system.</summary>
+    /// <param name="reservations">The trade reservations, so a hand-in cannot take an offered item.</param>
+    public DialogueSystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var world = context.World;
+        CloseInvalid(context, world);
+
+        if (context.Commands is not { } commands)
+        {
+            return;
+        }
+
+        var interactions = commands.Get<InteractCommand>();
+        for (var index = 0; index < interactions.Length; index++)
+        {
+            Interact(context, interactions[index]);
+        }
+
+        var answers = commands.Get<DialogueChooseCommand>();
+        for (var index = 0; index < answers.Length; index++)
+        {
+            Choose(context, answers[index]);
+        }
+    }
+
+    private static void Interact(in SystemContext context, in InteractCommand command)
+    {
+        var world = context.World;
+        var actor = command.Actor;
+        var npc = command.Target;
+        if (!world.Entities.IsAlive(actor) || !world.Entities.IsAlive(npc))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.UnknownTarget);
+            return;
+        }
+
+        if (!world.Has<DialogueSession>(actor)
+            || !world.Has<Position>(actor)
+            || !world.Has<Position>(npc)
+            || !world.Has<NpcState>(npc)
+            || IsDead(world, actor)
+            || IsDead(world, npc)
+            || !context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var speaker))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if (!Within(world.Read<Position>(actor), world.Read<Position>(npc), InteractionRange))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
+            return;
+        }
+
+        if (speaker.Conversation is { } conversation
+            && context.Content.Definitions.Get<DialogueDefinition>().TryGet(conversation, out var dialogue))
+        {
+            for (var node = 0; node < dialogue.Nodes.Length; node++)
+            {
+                if (QuestRules.Holds(world, context.Content, actor, dialogue.Nodes[node].When))
+                {
+                    Show(context, actor, npc, speaker.Id, dialogue, node);
+                    return;
+                }
+            }
+
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var opened = speaker.Shop is not null && OpenShop(context, actor, npc);
+        if (speaker.Dialogue is not null)
+        {
+            context.Events?.Emit(new DialogueShownEvent(actor, speaker.Id, default, 0, 0, context.Tick.Tick));
+        }
+        else if (!opened)
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+        }
+    }
+
+    private void Choose(in SystemContext context, in DialogueChooseCommand command)
+    {
+        var world = context.World;
+        var actor = command.Actor;
+        if (!world.Entities.IsAlive(actor)
+            || !world.Has<DialogueSession>(actor)
+            || world.Read<DialogueSession>(actor) is not { IsOpen: true } session
+            || !context.Content.Definitions.Get<DialogueDefinition>().TryGet(session.Dialogue, out var dialogue))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        if (command.Choice == DialogueChooseCommand.Leave)
+        {
+            Close(context, actor);
+            return;
+        }
+
+        if (command.Node != session.Node
+            || (uint)session.Node >= (uint)dialogue.Nodes.Length
+            || (uint)command.Choice >= (uint)dialogue.Nodes[session.Node].Choices.Length
+            || !QuestRules.Holds(world, context.Content, actor, dialogue.Nodes[session.Node].Choices[command.Choice].When))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var choice = dialogue.Nodes[session.Node].Choices[command.Choice];
+        if (choice.FinishesQuest is { } finished && !TryFinish(context, actor, finished, out var reason))
+        {
+            Reject(context, actor, command.Sequence, reason);
+            return;
+        }
+
+        if (choice.StartsQuest is { } started && !TryStart(context, actor, started))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var speaker = session.Speaker;
+        if (choice.OpensShop)
+        {
+            OpenShop(context, actor, speaker);
+        }
+
+        for (var node = 0; node < dialogue.Nodes.Length; node++)
+        {
+            if (dialogue.Nodes[node].Key == choice.Next)
+            {
+                Show(context, actor, speaker, world.Read<NpcState>(speaker).Definition, dialogue, node);
+                return;
+            }
+        }
+
+        Close(context, actor);
+    }
+
+    private static void Show(
+        in SystemContext context,
+        EntityHandle actor,
+        EntityHandle npc,
+        ContentId<NpcDefinition> speaker,
+        DialogueDefinition dialogue,
+        int node)
+    {
+        var world = context.World;
+        var choices = dialogue.Nodes[node].Choices;
+        var offered = 0;
+        for (var index = 0; index < choices.Length; index++)
+        {
+            if (QuestRules.Holds(world, context.Content, actor, choices[index].When))
+            {
+                offered |= 1 << index;
+            }
+        }
+
+        var session = new DialogueSession(npc, dialogue.Id, node);
+        if (world.Read<DialogueSession>(actor) != session)
+        {
+            using var write = world.Write<DialogueSession>(actor);
+            write.Value = session;
+        }
+
+        context.Events?.Emit(new DialogueShownEvent(actor, speaker, dialogue.Id, node, offered, context.Tick.Tick));
+    }
+
+    private static bool OpenShop(in SystemContext context, EntityHandle actor, EntityHandle npc)
+    {
+        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out _))
+        {
+            return false;
+        }
+
+        context.Events?.Emit(
+            new ShopOpenedEvent(actor, context.World.Read<ShopSession>(actor).Shop, context.Tick.Tick));
+        return true;
+    }
+
+    private static bool TryStart(in SystemContext context, EntityHandle actor, ContentId<QuestDefinition> quest)
+    {
+        var world = context.World;
+        if (QuestRules.State(world, context.Content, actor, quest) != QuestState.Available)
+        {
+            return false;
+        }
+
+        var log = world.Read<QuestLog>(actor);
+        var slot = log.IndexOf(default);
+        if (slot < 0)
+        {
+            return false;
+        }
+
+        using var write = world.Write<QuestLog>(actor);
+        write.Value = log.With(slot, new QuestEntry(quest, 0, 0, 0, 0, Done: false));
+        return true;
+    }
+
+    private bool TryFinish(
+        in SystemContext context,
+        EntityHandle actor,
+        ContentId<QuestDefinition> id,
+        out CommandRejectionReason reason)
+    {
+        var world = context.World;
+        reason = CommandRejectionReason.InvalidState;
+        if (QuestRules.State(world, context.Content, actor, id) != QuestState.Ready
+            || !context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
+            || !world.Has<InventoryState>(actor))
+        {
+            return false;
+        }
+
+        var owner = world.Entities.Key(actor);
+        var inventory = world.Read<InventoryState>(actor);
+        var next = inventory;
+        foreach (var objective in quest.Objectives)
+        {
+            if (objective.Item is { } item)
+            {
+                if (InventoryOperations.TryRemove(
+                        context.Content, next, item, objective.Count, _reservations, owner, out var removed)
+                    != InventoryFailure.None)
+                {
+                    reason = CommandRejectionReason.ReservationConflict;
+                    return false;
+                }
+
+                next = removed;
+            }
+        }
+
+        foreach (var reward in quest.Rewards)
+        {
+            if (InventoryOperations.TryAdd(
+                    context.Content, next, reward.Item, reward.Amount, _reservations, owner, out var added)
+                != InventoryFailure.None)
+            {
+                reason = CommandRejectionReason.InventoryFull;
+                return false;
+            }
+
+            next = added;
+        }
+
+        if (next != inventory)
+        {
+            using var write = world.Write<InventoryState>(actor);
+            write.Value = next;
+        }
+
+        var log = world.Read<QuestLog>(actor);
+        var slot = log.IndexOf(id);
+        using (var write = world.Write<QuestLog>(actor))
+        {
+            write.Value = log.With(slot, log[slot] with { Done = true });
+        }
+
+        LevelingSystem.Award(context, actor, quest.Experience);
+        return true;
+    }
+
+    private static void CloseInvalid(in SystemContext context, World world)
+    {
+        foreach (var actor in world.Query<DialogueSession>())
+        {
+            var session = world.Read<DialogueSession>(actor);
+            if (!session.IsOpen)
+            {
+                continue;
+            }
+
+            var npc = session.Speaker;
+            if (IsDead(world, actor)
+                || (world.Has<ZoneTransfer>(actor) && world.Read<ZoneTransfer>(actor).HasTarget)
+                || !world.Entities.IsAlive(npc)
+                || IsDead(world, npc)
+                || !Within(world.Read<Position>(actor), world.Read<Position>(npc), LeaveRange))
+            {
+                Close(context, actor);
+            }
+        }
+    }
+
+    private static void Close(in SystemContext context, EntityHandle actor)
+    {
+        using (var write = context.World.Write<DialogueSession>(actor))
+        {
+            write.Value = default;
+        }
+
+        context.Events?.Emit(new DialogueClosedEvent(actor, context.Tick.Tick));
+    }
+
+    private static bool Within(in Position from, in Position to, long range) =>
+        from.Map == to.Map && from.World.DistanceSquared(to.World) <= range * range;
+
+    private static bool IsDead(World world, EntityHandle entity) =>
+        world.Has<VitalsComponent>(entity) && world.Read<VitalsComponent>(entity).IsDead;
+
+    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
+        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+}

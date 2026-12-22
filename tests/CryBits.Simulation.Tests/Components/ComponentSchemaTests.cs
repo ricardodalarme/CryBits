@@ -29,6 +29,9 @@ public sealed class ComponentSchemaTests
         AssertUnmanaged<HotbarState>();
         AssertUnmanaged<ShopSession>();
         AssertUnmanaged<GroundItem>();
+        AssertUnmanaged<DialogueSession>();
+        AssertUnmanaged<QuestLog>();
+        AssertUnmanaged<QuestEntry>();
         AssertUnmanaged<ItemStack>();
         AssertUnmanaged<HotbarSlot>();
         AssertUnmanaged<MovementMode>();
@@ -73,6 +76,10 @@ public sealed class ComponentSchemaTests
             ComponentFlags.Replicated | ComponentFlags.Persistent);
         AssertSchema<ShopSession>(ComponentId.ShopSession, ComponentFlags.Replicated);
         AssertSchema<GroundItem>(ComponentId.GroundItem, ComponentFlags.Replicated);
+        AssertSchema<DialogueSession>(ComponentId.DialogueSession, ComponentFlags.ServerOnly);
+        AssertSchema<QuestLog>(
+            ComponentId.QuestLog,
+            ComponentFlags.Replicated | ComponentFlags.Persistent);
     }
 
     /// <summary>The catalog registers every component exactly once, in ascending identity order.</summary>
@@ -81,7 +88,7 @@ public sealed class ComponentSchemaTests
     {
         var schemas = ComponentSchemaCatalog.All;
 
-        Assert.Equal(17, schemas.Length);
+        Assert.Equal(19, schemas.Length);
 
         for (var index = 0; index < schemas.Length; index++)
         {
@@ -124,6 +131,8 @@ public sealed class ComponentSchemaTests
             (ComponentId.Hotbar, nameof(HotbarState), 200),
             (ComponentId.ShopSession, nameof(ShopSession), 20),
             (ComponentId.GroundItem, nameof(GroundItem), 32),
+            (ComponentId.DialogueSession, nameof(DialogueSession), 28),
+            (ComponentId.QuestLog, nameof(QuestLog), 1152),
         ];
 
         var schemas = ComponentSchemaCatalog.All;
@@ -161,7 +170,7 @@ public sealed class ComponentSchemaTests
     /// <summary>An unknown identity is rejected by both lookup paths.</summary>
     [Theory]
     [InlineData(0)]
-    [InlineData(18)]
+    [InlineData(20)]
     [InlineData(ushort.MaxValue)]
     public void Unknown_identity_is_rejected(ushort id)
     {
@@ -192,6 +201,7 @@ public sealed class ComponentSchemaTests
             ComponentId.Combat,
             ComponentId.Spawn,
             ComponentId.ZoneTransfer,
+            ComponentId.DialogueSession,
         ];
 
         foreach (var id in serverOnly)
@@ -217,6 +227,7 @@ public sealed class ComponentSchemaTests
             ComponentId.Inventory,
             ComponentId.Equipment,
             ComponentId.Hotbar,
+            ComponentId.QuestLog,
         ];
 
         foreach (var id in durable)

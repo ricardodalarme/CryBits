@@ -28,6 +28,8 @@ public sealed class RpgShared : IGameModule
             .AddComponent<EquipmentState>("rpg.equipment", ComponentId.Equipment)
             .AddComponent<HotbarState>("rpg.hotbar", ComponentId.Hotbar)
             .AddComponent<ShopSession>("rpg.shop_session", ComponentId.ShopSession)
-            .AddComponent<GroundItem>("rpg.ground_item", ComponentId.GroundItem);
+            .AddComponent<GroundItem>("rpg.ground_item", ComponentId.GroundItem)
+            .AddComponent<DialogueSession>("rpg.dialogue_session", ComponentId.DialogueSession)
+            .AddComponent<QuestLog>("rpg.quest_log", ComponentId.QuestLog);
     }
 }

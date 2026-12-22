@@ -47,7 +47,7 @@ namespace CryBits.Simulation.Systems.Shops;
 /// on disconnect, when the session's entity is leaving the zone.
 /// </para>
 /// <para>
-/// A player opens a shop with an <see cref="InteractCommand"/>. The stock and prices are content, so
+/// A player opens a shop by talking to its keeper, which the dialogue system handles. The stock and prices are content, so
 /// <see cref="ShopOpenedEvent"/> only names the shop.
 /// </para>
 /// </remarks>
@@ -94,12 +94,6 @@ public sealed class ShopSystem : ISystem
         if (commands is null)
         {
             return;
-        }
-
-        var interactions = commands.Get<InteractCommand>();
-        for (var index = 0; index < interactions.Length; index++)
-        {
-            Interact(context, interactions[index]);
         }
 
         // Buys are resolved before sells in one tick. Cross-type command order is the scheduler's
@@ -218,22 +212,6 @@ public sealed class ShopSystem : ISystem
 
         using var write = world.Write<ShopSession>(actor);
         write.Value = new ShopSession(ContentId<ShopDefinition>.Empty, Open: false);
-    }
-
-    /// <summary>Opens the shop of the NPC a player talks to.</summary>
-    private static void Interact(in SystemContext context, in InteractCommand command)
-    {
-        var world = context.World;
-
-        if (!TryGetActor(world, command.Actor, out var reason)
-            || !TryOpen(world, context.Content, command.Actor, command.Target, out reason))
-        {
-            Reject(context, command.Actor, command.Sequence, reason);
-            return;
-        }
-
-        context.Events?.Emit(
-            new ShopOpenedEvent(command.Actor, world.Read<ShopSession>(command.Actor).Shop, context.Tick.Tick));
     }
 
     /// <summary>Whether a living NPC that keeps <paramref name="shop"/> is close to the actor.</summary>

@@ -38,6 +38,7 @@ public sealed class CommandValidationTests
         new(nameof(MoveItemCommand), (actor, sequence) => new MoveItemCommand(actor, sequence, 0, 1, 1)),
         new(nameof(BindHotbarCommand), (actor, sequence) => new BindHotbarCommand(actor, sequence, 0, BindHotbarCommand.Clear)),
         new(nameof(InteractCommand), (actor, sequence) => new InteractCommand(actor, sequence, GroundItem)),
+        new(nameof(DialogueChooseCommand), (actor, sequence) => new DialogueChooseCommand(actor, sequence, 0, 0)),
         new(nameof(ShopBuyCommand), (actor, sequence) => new ShopBuyCommand(actor, sequence, Shop, Item, 1)),
         new(nameof(ShopSellCommand), (actor, sequence) => new ShopSellCommand(actor, sequence, Shop, Item, 1)),
         new(nameof(ChatCommand), (actor, sequence) => new ChatCommand(actor, sequence, ChatChannel.Local, Message, TargetName)),

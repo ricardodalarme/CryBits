@@ -15,6 +15,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
+using CryBits.Simulation.Systems.Dialogues;
 using CryBits.Simulation.Systems.Equipment;
 using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Inventory;
@@ -409,6 +410,7 @@ internal sealed class InventoryZone
             new InventorySystem(reservations),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations),
+            new DialogueSystem(reservations),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -488,6 +490,8 @@ internal sealed class InventoryZone
         World.Add(handle, equipment ?? EquipmentState.Empty);
         World.Add(handle, hotbar ?? HotbarState.Empty);
         World.Add(handle, session ?? default(ShopSession));
+        World.Add(handle, default(DialogueSession));
+        World.Add(handle, default(QuestLog));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
@@ -532,6 +536,8 @@ internal sealed class InventoryZone
         World.Add(handle, EquipmentState.Empty);
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
+        World.Add(handle, default(DialogueSession));
+        World.Add(handle, default(QuestLog));
 
         Spatial.Add(handle, new Position(placement, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
@@ -614,6 +620,8 @@ internal sealed class InventoryZone
         world.Components.Register<EquipmentState>(ComponentId.Equipment);
         world.Components.Register<HotbarState>(ComponentId.Hotbar);
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
+        world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
+        world.Components.Register<QuestLog>(ComponentId.QuestLog);
         return world;
     }
 }
