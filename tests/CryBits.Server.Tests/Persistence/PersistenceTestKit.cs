@@ -30,10 +30,11 @@ internal static class PersistenceTestKit
         int inventorySlot = 3,
         ContentId<ClassDefinition>? classId = null,
         QuestLog? quests = null,
-        long tick = 12)
+        long tick = 12,
+        InventoryState? inventoryOverride = null)
     {
         var record = Record();
-        var inventory = InventoryState.Empty.WithSlot(
+        var inventory = inventoryOverride ?? InventoryState.Empty.WithSlot(
             inventorySlot,
             new ItemStack(new ContentId<ItemDefinition>(Guid.Parse("77777777-7777-7777-7777-777777777777")), 2));
 

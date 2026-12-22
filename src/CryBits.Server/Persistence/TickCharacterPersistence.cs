@@ -1,10 +1,13 @@
+using System.Collections.Immutable;
 using System.Globalization;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Server.Observability;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Snapshots;
@@ -113,7 +116,7 @@ public sealed record TickPersistenceOptions
 /// drain enqueue may interleave with a tick pump.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IPersistenceZoneStaging
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IItemCustodyJournal, IPersistenceZoneStaging
 {
     private readonly ICharacterPersistenceWorker _worker;
     private readonly CharacterSaveQueue _queue;
@@ -182,6 +185,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private readonly List<StagedTrade> _stagedTrades = [];
     private readonly Dictionary<TradeId, PendingTrade> _pendingTrades = [];
     private readonly List<TradeId> _pendingTradeScratch = [];
+    private readonly Dictionary<EntityKey, GroundEscrow> _escrows = [];
+    private readonly List<StagedCustody> _stagedCustody = [];
+    private readonly Dictionary<EntityKey, long> _projectedTicks = [];
     private readonly int _stuckTradeTicks;
 
     /// <summary>
@@ -314,6 +320,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             // produced is stale for the new entity, and the character has at most one binding at a time.
             DiscardProjectionLocked(record.Id);
 
+            // A stored record keeps dropped stacks with their owner while the ground entity is still live.
+            // Reconnecting to that same live server must not also see those stacks on the ground.
+            record = RemoveEscrowFromLoadedLocked(record);
+
             _bindings[key] = record;
             _keysByCharacter[record.Id] = key;
             _played[key] = new PlayedClock(record.State.PlayedTicks, _tick.Value);
@@ -431,6 +441,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                     var total = elapsed > 0 ? clock.TotalTicks + elapsed : clock.TotalTicks;
                     record = WithPlayedTicks(record, total);
                 }
+
+                record = OverlayEscrowLocked(snapshot.Key, record);
             }
 
             // The queue is entered outside the gate: it is independently synchronized, and a refused enqueue must
@@ -615,31 +627,549 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <summary>Applies one projected snapshot to the projection table and the save queue.</summary>
     private bool CommitSnapshot(EntityKey key, Tick tick, CharacterRecord record)
     {
+        CharacterRecord durable;
         lock (_stateGate)
         {
             // The projection is the freshest durable state the boundary knows, whether or not the queue below
             // accepts it. A drain that arrives later must write this record, not the session's selection state.
             _projected[key] = record;
+            _projectedTicks[key] = tick.Value;
+            durable = OverlayEscrowLocked(key, record);
         }
 
-        var queued = _queue.TryEnqueue(record, CharacterSavePriority.Dirty, _tick);
+        var queued = _queue.TryEnqueue(durable, CharacterSavePriority.Dirty, _tick);
 
         if (!queued)
         {
             _metrics?.Rejected();
             _logger.LogWarning(
                 "The character persistence queue refused the dirty save of character {CharacterId}; the snapshot is retried on a later tick.",
-                record.Id);
+                durable.Id);
             return false;
         }
 
         lock (_stateGate)
         {
-            _played[key] = new PlayedClock(record.State.PlayedTicks, tick.Value);
+            _played[key] = new PlayedClock(durable.State.PlayedTicks, tick.Value);
         }
 
         return true;
     }
+
+    /// <inheritdoc />
+    public bool TryRecordDrop(in ItemDropCustody drop)
+    {
+        if (Volatile.Read(ref _sealed) != 0
+            || drop.GroundItem.IsEmpty
+            || drop.Owner.IsEmpty
+            || drop.Item.IsEmpty
+            || drop.Amount <= 0
+            || (uint)drop.Slot >= InventorySlotState.Capacity)
+        {
+            return false;
+        }
+
+        lock (_stateGate)
+        {
+            if (!_projected.ContainsKey(drop.Owner) && !_bindings.ContainsKey(drop.Owner))
+            {
+                return false;
+            }
+
+            if (_escrows.ContainsKey(drop.GroundItem) || HasStagedGroundLocked(drop.GroundItem))
+            {
+                return false;
+            }
+
+            if (!_stagingZone.IsEmpty)
+            {
+                if (!drop.Zone.Equals(_stagingZone))
+                {
+                    _logger.LogError(
+                        "A drop in zone {DropZone} was offered while zone {StagingZone} had an open effect scope; the drop was refused.",
+                        drop.Zone,
+                        _stagingZone);
+                    return false;
+                }
+
+                _stagedCustody.Add(StagedCustody.ForDrop(drop));
+                return true;
+            }
+
+            return CommitDropLocked(in drop);
+        }
+    }
+
+    /// <inheritdoc />
+    public bool TryRecordPickup(in ItemPickupCustody pickup)
+    {
+        if (Volatile.Read(ref _sealed) != 0 || pickup.GroundItem.IsEmpty || pickup.Actor.IsEmpty)
+        {
+            return false;
+        }
+
+        lock (_stateGate)
+        {
+            if (!_projected.ContainsKey(pickup.Actor) && !_bindings.ContainsKey(pickup.Actor))
+            {
+                return false;
+            }
+
+            if (!TryResolveOwnerLocked(pickup.GroundItem, out var ownerKey))
+            {
+                // A loot stack or any other ground stack without a tracked drop has no second character:
+                // the picker's own snapshot save is sufficient.
+                return true;
+            }
+
+            if (!_projected.ContainsKey(ownerKey) && !_bindings.ContainsKey(ownerKey))
+            {
+                return false;
+            }
+
+            var resolved = pickup with { Owner = ownerKey };
+            if (!_stagingZone.IsEmpty)
+            {
+                if (!pickup.Zone.Equals(_stagingZone))
+                {
+                    _logger.LogError(
+                        "A pickup in zone {PickupZone} was offered while zone {StagingZone} had an open effect scope; the pickup was refused.",
+                        pickup.Zone,
+                        _stagingZone);
+                    return false;
+                }
+
+                _stagedCustody.Add(StagedCustody.ForPickup(resolved));
+                return true;
+            }
+
+            return CommitPickupLocked(in resolved, ownerKey);
+        }
+    }
+
+    /// <inheritdoc />
+    public void DiscardGround(ZoneId zone, EntityKey groundItem)
+    {
+        if (groundItem.IsEmpty)
+        {
+            return;
+        }
+
+        lock (_stateGate)
+        {
+            if (!_escrows.ContainsKey(groundItem) && !HasStagedDropLocked(groundItem))
+            {
+                return;
+            }
+
+            if (!_stagingZone.IsEmpty)
+            {
+                if (zone.Equals(_stagingZone))
+                {
+                    _stagedCustody.Add(StagedCustody.ForDiscard(zone, groundItem));
+                }
+
+                return;
+            }
+
+            _escrows.Remove(groundItem);
+        }
+    }
+
+    /// <summary>Records one drop as an escrow that keeps the stack durable with its owner.</summary>
+    private bool CommitDropLocked(in ItemDropCustody drop)
+    {
+        if (!TryGetKnownRecordLocked(drop.Owner, out var ownerRecord)
+            || _escrows.ContainsKey(drop.GroundItem))
+        {
+            return false;
+        }
+
+        _escrows[drop.GroundItem] = new GroundEscrow(
+            drop.GroundItem,
+            drop.Owner,
+            ownerRecord.Id,
+            drop.Slot,
+            drop.Item,
+            drop.Amount,
+            drop.Tick.Value,
+            drop.OwnerInventory,
+            drop.OwnerEquipment);
+        return true;
+    }
+
+    /// <summary>Removes escrow custody and pairs the owner removal with the picker addition when different.</summary>
+    private bool CommitPickupLocked(in ItemPickupCustody pickup, EntityKey ownerKey)
+    {
+        if (!_escrows.Remove(pickup.GroundItem, out var escrow))
+        {
+            // A same-tick staged drop was applied earlier in this commit only if it exists; no escrow means
+            // there is nothing durable to move.
+            return true;
+        }
+
+        if (ownerKey.Equals(pickup.Actor))
+        {
+            return true;
+        }
+
+        try
+        {
+            if (!TryGetKnownRecordLocked(pickup.Actor, out _)
+                || !TryApplyInventoryStateLocked(pickup.Actor, pickup.ActorInventory, pickup.ActorEquipment, pickup.Tick.Value, out var actorRaw))
+            {
+                _escrows[pickup.GroundItem] = escrow;
+                return false;
+            }
+
+            CharacterRecord ownerRaw;
+            if (pickup.HasOwnerState && pickup.Owner.Equals(ownerKey))
+            {
+                if (!TryApplyInventoryStateLocked(ownerKey, pickup.OwnerInventory, pickup.OwnerEquipment, pickup.Tick.Value, out ownerRaw))
+                {
+                    _escrows[pickup.GroundItem] = escrow;
+                    return false;
+                }
+            }
+            else if (_projected.TryGetValue(ownerKey, out var currentOwner)
+                && _projectedTicks.TryGetValue(ownerKey, out var projectedTick)
+                && projectedTick >= escrow.DropTick)
+            {
+                var played = PlayedAtLocked(ownerKey, pickup.Tick.Value, currentOwner.State.PlayedTicks);
+                ownerRaw = currentOwner.WithState(
+                    currentOwner.State with { PlayedTicks = played },
+                    currentOwner.ContentRevision,
+                    _timeProvider.GetUtcNow(),
+                    currentOwner.LastSeenAt);
+            }
+            else if (!TryApplyInventoryStateLocked(ownerKey, escrow.OwnerInventory, escrow.OwnerEquipment, pickup.Tick.Value, out ownerRaw))
+            {
+                _escrows[pickup.GroundItem] = escrow;
+                return false;
+            }
+
+            var ownerDurable = OverlayEscrowLocked(ownerKey, ownerRaw);
+            var actorDurable = OverlayEscrowLocked(pickup.Actor, actorRaw);
+            var json = string.Create(
+                CultureInfo.InvariantCulture,
+                $$"""{"item":"{{pickup.GroundItem}}","tick":{{pickup.Tick.Value}},"characters":["{{ownerRaw.Id}}","{{actorRaw.Id}}"]}""");
+
+            if (Volatile.Read(ref _sealed) != 0 || !_worker.TryEnqueueTrade(ownerDurable, actorDurable, json))
+            {
+                _metrics?.Rejected();
+                _escrows[pickup.GroundItem] = escrow;
+                return false;
+            }
+
+            _queue.Discard(ownerRaw.Id);
+            _queue.Discard(actorRaw.Id);
+            _projected[ownerKey] = ownerRaw;
+            _projected[pickup.Actor] = actorRaw;
+            _projectedTicks[ownerKey] = pickup.Tick.Value;
+            _projectedTicks[pickup.Actor] = pickup.Tick.Value;
+            MarkPlayedLocked(ownerKey, ownerRaw.State.PlayedTicks, pickup.Tick.Value);
+            MarkPlayedLocked(pickup.Actor, actorRaw.State.PlayedTicks, pickup.Tick.Value);
+            return true;
+        }
+        catch
+        {
+            _escrows[pickup.GroundItem] = escrow;
+            throw;
+        }
+    }
+
+    /// <summary>Builds a new durable record from one participant's post-change inventory.</summary>
+    private bool TryApplyInventoryStateLocked(
+        EntityKey key,
+        InventoryState inventory,
+        EquipmentState? equipment,
+        long tick,
+        out CharacterRecord record)
+    {
+        if (!TryGetKnownRecordLocked(key, out var current))
+        {
+            record = null!;
+            return false;
+        }
+
+        record = current.WithState(
+            current.State with
+            {
+                Inventory = CharacterSnapshotProjector.ProjectInventory(inventory),
+                Equipment = equipment is { } worn
+                    ? CharacterSnapshotProjector.ProjectEquipment(worn)
+                    : current.State.Equipment,
+                PlayedTicks = PlayedAtLocked(key, tick, current.State.PlayedTicks),
+            },
+            current.ContentRevision,
+            _timeProvider.GetUtcNow(),
+            current.LastSeenAt);
+        return true;
+    }
+
+    /// <summary>Finds the current durable record of a bound or projected character.</summary>
+    private bool TryGetKnownRecordLocked(EntityKey key, out CharacterRecord record)
+    {
+        if (_projected.TryGetValue(key, out record!))
+        {
+            return true;
+        }
+
+        if (_bindings.TryGetValue(key, out record!))
+        {
+            return true;
+        }
+
+        record = null!;
+        return false;
+    }
+
+    /// <summary>Resolves the owner of a tracked ground stack from committed or staged custody.</summary>
+    private bool TryResolveOwnerLocked(EntityKey groundItem, out EntityKey owner)
+    {
+        if (_escrows.TryGetValue(groundItem, out var escrow))
+        {
+            owner = escrow.OwnerKey;
+            return true;
+        }
+
+        for (var index = _stagedCustody.Count - 1; index >= 0; index--)
+        {
+            var staged = _stagedCustody[index];
+            if (!staged.GroundItem.Equals(groundItem))
+            {
+                continue;
+            }
+
+            if (staged.Kind == CustodyKind.Drop)
+            {
+                owner = staged.Drop.Owner;
+                return true;
+            }
+
+            owner = EntityKey.Empty;
+            return false;
+        }
+
+        owner = EntityKey.Empty;
+        return false;
+    }
+
+    /// <summary>Determines whether a ground key is already pending in the staged custody list.</summary>
+    private bool HasStagedGroundLocked(EntityKey groundItem)
+    {
+        for (var index = 0; index < _stagedCustody.Count; index++)
+        {
+            if (_stagedCustody[index].GroundItem.Equals(groundItem))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Determines whether a staged drop names a ground key.</summary>
+    private bool HasStagedDropLocked(EntityKey groundItem)
+    {
+        for (var index = _stagedCustody.Count - 1; index >= 0; index--)
+        {
+            var staged = _stagedCustody[index];
+            if (staged.GroundItem.Equals(groundItem))
+            {
+                return staged.Kind == CustodyKind.Drop;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Applies active escrow stacks to a record before it is written.</summary>
+    private CharacterRecord OverlayEscrowLocked(EntityKey key, CharacterRecord record)
+    {
+        var any = false;
+        foreach (var escrow in _escrows.Values)
+        {
+            if (escrow.OwnerKey.Equals(key))
+            {
+                any = true;
+                break;
+            }
+        }
+
+        if (!any)
+        {
+            return record;
+        }
+
+        var slots = new InventorySlotState[InventorySlotState.Capacity];
+        foreach (var slot in record.State.Inventory)
+        {
+            if (slot.IsValid)
+            {
+                slots[slot.Slot] = slot;
+            }
+        }
+
+        foreach (var escrow in _escrows.Values)
+        {
+            if (!escrow.OwnerKey.Equals(key))
+            {
+                continue;
+            }
+
+            AddEscrowSlot(slots, escrow);
+        }
+
+        var builder = ImmutableArray.CreateBuilder<InventorySlotState>();
+        for (var index = 0; index < slots.Length; index++)
+        {
+            if (!slots[index].IsEmpty)
+            {
+                builder.Add(slots[index]);
+            }
+        }
+
+        return record.WithState(
+            record.State with { Inventory = builder.ToImmutable() },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+    }
+
+    /// <summary>Adds one escrowed stack to the sparse slot scratch, preferring its original slot.</summary>
+    private void AddEscrowSlot(InventorySlotState[] slots, GroundEscrow escrow)
+    {
+        if ((uint)escrow.Slot < (uint)slots.Length)
+        {
+            ref var slot = ref slots[escrow.Slot];
+            if (slot.IsEmpty)
+            {
+                slot = new InventorySlotState(escrow.Slot, escrow.Item, escrow.Amount);
+                return;
+            }
+
+            if (slot.Item.Equals(escrow.Item))
+            {
+                slot = new InventorySlotState(escrow.Slot, escrow.Item, slot.Amount + escrow.Amount);
+                return;
+            }
+        }
+
+        var empty = -1;
+        for (var index = 0; index < slots.Length; index++)
+        {
+            if (slots[index].IsEmpty)
+            {
+                if (empty < 0)
+                {
+                    empty = index;
+                }
+
+                continue;
+            }
+
+            if (slots[index].Item.Equals(escrow.Item))
+            {
+                slots[index] = new InventorySlotState(slots[index].Slot, escrow.Item, slots[index].Amount + escrow.Amount);
+                return;
+            }
+        }
+
+        if (empty >= 0)
+        {
+            slots[empty] = new InventorySlotState(empty, escrow.Item, escrow.Amount);
+            return;
+        }
+
+        _logger.LogError(
+            "The dropped stack {Item} x{Amount} of character {CharacterId} could not be overlaid on its durable inventory because no slot or matching stack was free.",
+            escrow.Item,
+            escrow.Amount,
+            escrow.OwnerCharacterId);
+    }
+
+    /// <summary>Removes active escrow stacks from a loaded record so a live ground stack is not duplicated.</summary>
+    private CharacterRecord RemoveEscrowFromLoadedLocked(CharacterRecord record)
+    {
+        var any = false;
+        foreach (var escrow in _escrows.Values)
+        {
+            if (escrow.OwnerCharacterId == record.Id)
+            {
+                any = true;
+                break;
+            }
+        }
+
+        if (!any)
+        {
+            return record;
+        }
+
+        var slots = new InventorySlotState[InventorySlotState.Capacity];
+        foreach (var slot in record.State.Inventory)
+        {
+            if (slot.IsValid)
+            {
+                slots[slot.Slot] = slot;
+            }
+        }
+
+        foreach (var escrow in _escrows.Values)
+        {
+            if (escrow.OwnerCharacterId != record.Id)
+            {
+                continue;
+            }
+
+            var remaining = escrow.Amount;
+            for (var index = slots.Length - 1; index >= 0 && remaining > 0; index--)
+            {
+                var slot = slots[index];
+                if (slot.IsEmpty || !slot.Item.Equals(escrow.Item))
+                {
+                    continue;
+                }
+
+                var take = Math.Min(slot.Amount, remaining);
+                remaining -= take;
+                slots[index] = slot.Amount == take
+                    ? default
+                    : new InventorySlotState(slot.Slot, slot.Item, slot.Amount - take);
+            }
+
+            if (remaining > 0)
+            {
+                _logger.LogError(
+                    "The loaded record of character {CharacterId} could not remove {Remaining} of the escrowed {Item} while its ground stack is still live.",
+                    record.Id,
+                    remaining,
+                    escrow.Item);
+            }
+        }
+
+        var builder = ImmutableArray.CreateBuilder<InventorySlotState>();
+        for (var index = 0; index < slots.Length; index++)
+        {
+            if (!slots[index].IsEmpty)
+            {
+                builder.Add(slots[index]);
+            }
+        }
+
+        return record.WithState(
+            record.State with { Inventory = builder.ToImmutable() },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+    }
+
+    /// <summary>Reads the played total of a character at one authoritative tick.</summary>
+    private long PlayedAtLocked(EntityKey key, long tick, long fallback) =>
+        _played.TryGetValue(key, out var clock)
+            ? clock.TotalTicks + Math.Max(0, tick - clock.SavedAtTick)
+            : fallback;
 
     /// <inheritdoc />
     /// <remarks>
@@ -704,7 +1234,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         lock (_stateGate)
         {
-            if (Volatile.Read(ref _sealed) != 0 || !_worker.TryEnqueueTrade(first, second, json))
+            var firstDurable = OverlayEscrowLocked(entry.ParticipantA, first);
+            var secondDurable = OverlayEscrowLocked(entry.ParticipantB, second);
+            if (Volatile.Read(ref _sealed) != 0 || !_worker.TryEnqueueTrade(firstDurable, secondDurable, json))
             {
                 _metrics?.Rejected();
                 _pendingTrades.Remove(entry.Trade);
@@ -716,6 +1248,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             _queue.Discard(second.Id);
             _projected[entry.ParticipantA] = first;
             _projected[entry.ParticipantB] = second;
+            _projectedTicks[entry.ParticipantA] = entry.Tick.Value;
+            _projectedTicks[entry.ParticipantB] = entry.Tick.Value;
             MarkPlayedLocked(entry.ParticipantA, first.State.PlayedTicks, entry.Tick.Value);
             MarkPlayedLocked(entry.ParticipantB, second.State.PlayedTicks, entry.Tick.Value);
 
@@ -768,6 +1302,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         _stagedSnapshots.Clear();
         _stagedTrades.Clear();
+        _stagedCustody.Clear();
         _stagingZone = zone;
     }
 
@@ -795,10 +1330,55 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
         }
 
-        if (_stagedTrades.Count > 0 && !_worker.CanEnqueueTrades(_stagedTrades.Count))
+        var pairPickups = 0;
+        lock (_stateGate)
+        {
+            for (var index = 0; index < _stagedCustody.Count; index++)
+            {
+                var staged = _stagedCustody[index];
+                if (staged.Kind == CustodyKind.Drop)
+                {
+                    if (!_projected.ContainsKey(staged.Drop.Owner) && !_bindings.ContainsKey(staged.Drop.Owner))
+                    {
+                        throw CommitRefusal(
+                            $"The staged drop of ground item {staged.GroundItem} in zone {_stagingZone} names an owner without a durable binding and cannot be committed.");
+                    }
+
+                    continue;
+                }
+
+                if (staged.Kind != CustodyKind.Pickup)
+                {
+                    continue;
+                }
+
+                var pickup = staged.Pickup;
+                if (!_projected.ContainsKey(pickup.Actor) && !_bindings.ContainsKey(pickup.Actor))
+                {
+                    throw CommitRefusal(
+                        $"The staged pickup of ground item {staged.GroundItem} in zone {_stagingZone} names a picker without a durable binding and cannot be committed.");
+                }
+
+                if (pickup.Owner.IsEmpty || pickup.Owner.Equals(pickup.Actor))
+                {
+                    continue;
+                }
+
+                if (!_projected.ContainsKey(pickup.Owner) && !_bindings.ContainsKey(pickup.Owner))
+                {
+                    throw CommitRefusal(
+                        $"The staged pickup of ground item {staged.GroundItem} in zone {_stagingZone} names an owner without a durable binding and cannot be committed as a pair.");
+                }
+
+                pairPickups++;
+            }
+        }
+
+        var pairs = _stagedTrades.Count + pairPickups;
+        if (pairs > 0 && !_worker.CanEnqueueTrades(pairs))
         {
             throw CommitRefusal(
-                $"The persistence worker cannot accept {_stagedTrades.Count} staged trade(s) from zone {_stagingZone}; the tick is refused before any durable effect is applied.");
+                $"The persistence worker cannot accept {pairs} staged pair save(s) from zone {_stagingZone}; the tick is refused before any durable effect is applied.");
         }
     }
 
@@ -815,6 +1395,41 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         try
         {
+            // Ground items move before trades in the global-domain phase, so their custody effects commit
+            // first; a refusal still aborts before any trade or snapshot is handed to the worker.
+            for (var index = 0; index < _stagedCustody.Count; index++)
+            {
+                var staged = _stagedCustody[index];
+                bool committed;
+                lock (_stateGate)
+                {
+                    if (staged.Kind == CustodyKind.Drop)
+                    {
+                        var drop = staged.Drop;
+                        committed = CommitDropLocked(in drop);
+                    }
+                    else if (staged.Kind == CustodyKind.Pickup)
+                    {
+                        var pickup = staged.Pickup;
+                        committed = CommitPickupLocked(in pickup, pickup.Owner);
+                    }
+                    else
+                    {
+                        committed = DiscardEscrowLocked(staged.GroundItem);
+                    }
+                }
+
+                if (!committed)
+                {
+                    _logger.LogError(
+                        "A staged item custody effect for ground item {GroundItem} in zone {ZoneId} was refused when its zone committed; the tick is aborted.",
+                        staged.GroundItem,
+                        zone);
+                    throw CommitRefusal(
+                        $"The staged item custody effect for ground item {staged.GroundItem} of zone {zone} was refused when its zone committed; the zone tick must not commit.");
+                }
+            }
+
             // Trades are recorded in the global-domain phase and snapshots in the persistence phase, so this
             // is the same order the effects would have been applied in without staging.
             for (var index = 0; index < _stagedTrades.Count; index++)
@@ -852,6 +1467,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         {
             _stagedTrades.Clear();
             _stagedSnapshots.Clear();
+            _stagedCustody.Clear();
         }
     }
 
@@ -895,6 +1511,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         _stagedTrades.Clear();
         _stagedSnapshots.Clear();
+        _stagedCustody.Clear();
         _stagingZone = ZoneId.Empty;
     }
 
@@ -918,6 +1535,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         return exception;
     }
 
+    /// <summary>Removes an escrowed stack when its ground entity expired without a pickup.</summary>
+    private bool DiscardEscrowLocked(EntityKey groundItem)
+    {
+        _escrows.Remove(groundItem);
+        return true;
+    }
+
     private bool TryApplyTrade(
         in TradeJournalEntry entry,
         EntityKey key,
@@ -931,9 +1555,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return false;
         }
 
-        var playedTicks = _played.TryGetValue(key, out var clock)
-            ? clock.TotalTicks + Math.Max(0, entry.Tick.Value - clock.SavedAtTick)
-            : current.State.PlayedTicks;
+        var playedTicks = PlayedAtLocked(key, entry.Tick.Value, current.State.PlayedTicks);
 
         record = current.WithState(
             current.State with
@@ -1069,6 +1691,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         for (var index = 0; index < _projectedScratch.Count; index++)
         {
             _projected.Remove(_projectedScratch[index]);
+            _projectedTicks.Remove(_projectedScratch[index]);
         }
 
         _projectedScratch.Clear();
@@ -1206,6 +1829,80 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 return;
             }
         }
+    }
+
+    /// <summary>One dropped ground stack held durably by its owner until it is picked up or removed.</summary>
+    private sealed class GroundEscrow(
+        EntityKey groundKey,
+        EntityKey ownerKey,
+        Guid ownerCharacterId,
+        int slot,
+        ContentId<ItemDefinition> item,
+        int amount,
+        long dropTick,
+        InventoryState ownerInventory,
+        EquipmentState? ownerEquipment)
+    {
+        /// <summary>The durable key of the ground entity.</summary>
+        public EntityKey GroundKey { get; } = groundKey;
+
+        /// <summary>The durable identity of the owner.</summary>
+        public EntityKey OwnerKey { get; } = ownerKey;
+
+        /// <summary>The durable character identity of the owner.</summary>
+        public Guid OwnerCharacterId { get; } = ownerCharacterId;
+
+        /// <summary>The inventory slot the stack came from.</summary>
+        public int Slot { get; } = slot;
+
+        /// <summary>The dropped item.</summary>
+        public ContentId<ItemDefinition> Item { get; } = item;
+
+        /// <summary>The dropped amount.</summary>
+        public int Amount { get; } = amount;
+
+        /// <summary>The authoritative tick of the drop.</summary>
+        public long DropTick { get; } = dropTick;
+
+        /// <summary>The owner's inventory after the drop, used when the owner is not live at pickup.</summary>
+        public InventoryState OwnerInventory { get; } = ownerInventory;
+
+        /// <summary>The owner's equipment at the drop.</summary>
+        public EquipmentState? OwnerEquipment { get; } = ownerEquipment;
+    }
+
+    /// <summary>The staged item custody operation kind.</summary>
+    private enum CustodyKind
+    {
+        /// <summary>A drop that creates custody of the stack.</summary>
+        Drop = 0,
+
+        /// <summary>A pickup that moves custody to the picker.</summary>
+        Pickup = 1,
+
+        /// <summary>A ground removal that releases custody.</summary>
+        Discard = 2,
+    }
+
+    /// <summary>One item custody effect waiting for its zone tick to commit.</summary>
+    private readonly record struct StagedCustody(
+        CustodyKind Kind,
+        ItemDropCustody Drop,
+        ItemPickupCustody Pickup,
+        ZoneId Zone,
+        EntityKey GroundItem)
+    {
+        /// <summary>Stages one drop.</summary>
+        public static StagedCustody ForDrop(in ItemDropCustody drop) =>
+            new(CustodyKind.Drop, drop, default, drop.Zone, drop.GroundItem);
+
+        /// <summary>Stages one pickup.</summary>
+        public static StagedCustody ForPickup(in ItemPickupCustody pickup) =>
+            new(CustodyKind.Pickup, default, pickup, pickup.Zone, pickup.GroundItem);
+
+        /// <summary>Stages one ground removal.</summary>
+        public static StagedCustody ForDiscard(ZoneId zone, EntityKey groundItem) =>
+            new(CustodyKind.Discard, default, default, zone, groundItem);
     }
 
     /// <summary>One joint save the worker accepted but has not yet reported stored.</summary>

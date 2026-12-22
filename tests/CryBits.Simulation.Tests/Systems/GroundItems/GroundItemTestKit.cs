@@ -216,10 +216,12 @@ internal sealed class GroundZone
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="reservations">The reservation stub, or <see langword="null"/>.</param>
     /// <param name="despawnTicks">The lifetime of a new stack, or a negative value for never.</param>
+    /// <param name="custody">The durable item-custody seam, or <see langword="null"/>.</param>
     internal GroundZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
-        int despawnTicks = GroundItemSystem.DefaultDespawnTicks)
+        int despawnTicks = GroundItemSystem.DefaultDespawnTicks,
+        IItemCustodyJournal? custody = null)
     {
         Content = content;
         World = GroundItemTestKit.NewWorld();
@@ -228,7 +230,7 @@ internal sealed class GroundZone
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
 
-        var descriptor = SystemDescriptor.FromInstance(new GroundItemSystem(reservations, despawnTicks));
+        var descriptor = SystemDescriptor.FromInstance(new GroundItemSystem(reservations, despawnTicks, custody));
         Graph = SystemGraph.Build(World.Components, [descriptor], Boundary);
     }
 

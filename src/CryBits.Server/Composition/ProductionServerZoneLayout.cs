@@ -219,7 +219,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 snapshotOptions,
                 effectHandlers,
                 modules,
-                _services);
+                _services,
+                tradeJournal as IItemCustodyJournal);
 
             return (
                 ServerZoneDefinition.Create(
@@ -521,7 +522,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         CharacterSnapshotOptions? snapshotOptions,
         EffectHandlerRegistry? effectHandlers,
         ServerModel? modules,
-        IServiceProvider? services)
+        IServiceProvider? services,
+        IItemCustodyJournal? custody)
     {
         var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
         ISystem[] systems =
@@ -539,7 +541,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new DialogueSystem(trades),
             new QuestSystem(parties),
             new ChatSystem(routing: new ServerChatRoutingQuery(parties, trades)),
-            new GroundItemSystem(trades, groundItemDespawnTicks),
+            new GroundItemSystem(trades, groundItemDespawnTicks, custody),
             new NpcSpawnSystem(),
             new LevelingSystem(),
             new NpcRespawnSystem(),

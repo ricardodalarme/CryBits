@@ -48,8 +48,9 @@ namespace CryBits.Simulation.Systems.GroundItems;
 /// A ground-item entity is created through the world's structural create API at one call site, outside
 /// any query, because <see cref="ItemDroppedEvent"/> must carry the handle in the same tick while the
 /// structural command buffer only applies at the phase boundary. The entity is indexed as non-collidable
-/// immediately. The system draws no wall clock, uses no LINQ, and keeps no authoritative state in a
-/// field.
+/// immediately. The system draws no wall clock, uses no LINQ, and keeps no authoritative world state in a
+/// field; the only field map remembers which player dropped a tracked ground stack so a pickup can pass
+/// the owner to the durability seam, and it is cleared when the stack is destroyed.
 /// </para>
 /// </remarks>
 [System(
@@ -76,8 +77,10 @@ public sealed class GroundItemSystem : ISystem
     public const int PerMille = 1000;
 
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly IItemCustodyJournal? _custody;
     private readonly int _despawnTicks;
     private readonly List<EntityHandle> _removing = [];
+    private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
 
     /// <summary>Initializes the ground-item system.</summary>
     /// <param name="reservations">
@@ -88,12 +91,18 @@ public sealed class GroundItemSystem : ISystem
     /// The lifetime of a newly created stack in ticks. Zero or a negative value means the stack never
     /// expires.
     /// </param>
+    /// <param name="custody">
+    /// The durability seam that holds a dropped stack as its owner's custody and pairs a pickup between
+    /// two characters, or <see langword="null"/> for an ephemeral host with no durable item custody.
+    /// </param>
     public GroundItemSystem(
         IInventoryReservationQuery? reservations = null,
-        int despawnTicks = DefaultDespawnTicks)
+        int despawnTicks = DefaultDespawnTicks,
+        IItemCustodyJournal? custody = null)
     {
         _reservations = reservations;
         _despawnTicks = despawnTicks;
+        _custody = custody;
     }
 
     /// <inheritdoc />
@@ -179,13 +188,43 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var position = world.Read<Position>(command.Actor);
+        var groundKey = GroundKey(context, spawnIndex);
+
+        if (_custody is not null)
+        {
+            var drop = new ItemDropCustody(
+                context.Random.Zone,
+                groundKey,
+                owner,
+                command.InventorySlot,
+                stack.Item,
+                command.Amount,
+                context.Tick.Tick,
+                updated)
+            {
+                OwnerEquipment = world.Has<EquipmentState>(command.Actor)
+                    ? world.Read<EquipmentState>(command.Actor)
+                    : null,
+            };
+
+            if (!_custody.TryRecordDrop(in drop))
+            {
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                return;
+            }
+        }
 
         using (var write = world.Write<InventoryState>(command.Actor))
         {
             write.Value = updated;
         }
 
-        var ground = Spawn(context, world, stack.Item, command.Amount, position.Map, position.Tile, tick, ref spawnIndex);
+        var ground = Spawn(context, world, groundKey, stack.Item, command.Amount, position.Map, position.Tile, tick, ref spawnIndex);
+        if (_custody is not null)
+        {
+            _owners[groundKey] = new OwnedDrop(owner, command.Actor);
+        }
+
         context.Events?.Emit(new ItemDroppedEvent(command.Actor, ground, context.Tick.Tick));
     }
 
@@ -253,6 +292,46 @@ public sealed class GroundItemSystem : ISystem
         {
             Reject(context, command.Actor, command.Sequence, MapFailure(failure));
             return;
+        }
+
+        if (_custody is not null)
+        {
+            var groundKey = world.Entities.Key(command.GroundItem);
+            var pickup = new ItemPickupCustody(
+                context.Random.Zone,
+                groundKey,
+                owner,
+                context.Tick.Tick,
+                updated)
+            {
+                ActorEquipment = world.Has<EquipmentState>(command.Actor)
+                    ? world.Read<EquipmentState>(command.Actor)
+                    : null,
+            };
+
+            if (_owners.TryGetValue(groundKey, out var owned)
+                && world.Entities.IsAlive(owned.Handle)
+                && world.Entities.Key(owned.Handle).Equals(owned.Key)
+                && world.Has<InventoryState>(owned.Handle))
+            {
+                pickup = pickup with
+                {
+                    Owner = owned.Key,
+                    OwnerInventory = world.Read<InventoryState>(owned.Handle),
+                    OwnerEquipment = world.Has<EquipmentState>(owned.Handle)
+                        ? world.Read<EquipmentState>(owned.Handle)
+                        : null,
+                    HasOwnerState = true,
+                };
+            }
+
+            if (!_custody.TryRecordPickup(in pickup))
+            {
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                return;
+            }
+
+            _owners.Remove(groundKey);
         }
 
         using (var write = world.Write<InventoryState>(command.Actor))
@@ -324,7 +403,7 @@ public sealed class GroundItemSystem : ISystem
                     ? minimum
                     : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
 
-                Spawn(context, world, entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
+                Spawn(context, world, GroundKey(context, spawnIndex), entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
             }
         }
     }
@@ -373,6 +452,7 @@ public sealed class GroundItemSystem : ISystem
     private EntityHandle Spawn(
         in SystemContext context,
         World world,
+        EntityKey key,
         ContentId<ItemDefinition> item,
         int amount,
         MapId map,
@@ -380,12 +460,6 @@ public sealed class GroundItemSystem : ISystem
         long tick,
         ref int spawnIndex)
     {
-        var key = DeterministicEntityKeys.ForGroundItem(
-            context.Tick.WorldSeed,
-            context.Random.Zone,
-            context.Tick.Tick,
-            spawnIndex);
-
         spawnIndex++;
 
         var handle = world.Create(key);
@@ -396,6 +470,14 @@ public sealed class GroundItemSystem : ISystem
         context.Spatial.Add(handle, position, collidable: false);
         return handle;
     }
+
+    /// <summary>Computes the deterministic durable key of the next ground stack.</summary>
+    private static EntityKey GroundKey(in SystemContext context, int spawnIndex) =>
+        DeterministicEntityKeys.ForGroundItem(
+            context.Tick.WorldSeed,
+            context.Random.Zone,
+            context.Tick.Tick,
+            spawnIndex);
 
     /// <summary>Computes the inclusive despawn tick, or zero for a stack that never expires.</summary>
     private long DespawnTick(long tick)
@@ -420,6 +502,13 @@ public sealed class GroundItemSystem : ISystem
         }
 
         _removing.Add(handle);
+
+        if (_custody is not null && world.Entities.IsAlive(handle) && world.Has<GroundItem>(handle))
+        {
+            var groundKey = world.Entities.Key(handle);
+            _owners.Remove(groundKey);
+            _custody.DiscardGround(context.Random.Zone, groundKey);
+        }
 
         if (world.Has<Position>(handle))
         {
@@ -483,6 +572,9 @@ public sealed class GroundItemSystem : ISystem
         var dy = Math.Abs((long)left.Y - right.Y);
         return Math.Max(dx, dy);
     }
+
+    /// <summary>The durable owner and zone-local handle of a drop, kept until the stack is destroyed.</summary>
+    private readonly record struct OwnedDrop(EntityKey Key, EntityHandle Handle);
 
     /// <summary>Emits the structured rejection fact of a command.</summary>
     private static void Reject(

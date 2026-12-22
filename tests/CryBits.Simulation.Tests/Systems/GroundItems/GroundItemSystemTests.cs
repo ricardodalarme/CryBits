@@ -103,6 +103,129 @@ public sealed class GroundItemSystemTests
         Assert.True(zone.World.Entities.IsAlive(ground));
     }
 
+    /// <summary>A refused drop custody leaves the inventory and creates no ground stack.</summary>
+    [Fact]
+    public void A_refused_drop_custody_changes_nothing()
+    {
+        var custody = new RecordingCustody { AcceptDrops = false };
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), custody: custody);
+        var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
+
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(3, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        var found = 0;
+        foreach (var _ in zone.World.Query<GroundItem>())
+        {
+            found++;
+        }
+
+        Assert.Equal(0, found);
+        Assert.Empty(custody.Pickups);
+    }
+
+    /// <summary>A pickup by another character records the owner's live state with the picker's new stack.</summary>
+    [Fact]
+    public void A_pickup_by_another_character_records_both_sides()
+    {
+        var custody = new RecordingCustody();
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), custody: custody);
+        var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
+        var picker = zone.AddPlayer(2, Tile);
+
+        zone.AddCommand(new DropItemCommand(owner, 1, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        var ground = SingleGround(zone);
+        var drop = Assert.Single(custody.Drops);
+        Assert.Equal(zone.World.Entities.Key(owner), drop.Owner);
+        Assert.Equal(zone.World.Entities.Key(ground), drop.GroundItem);
+        Assert.Equal(1, drop.OwnerInventory.GetSlot(0).Amount);
+
+        zone.AddCommand(new PickupItemCommand(picker, 2, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        var pickup = Assert.Single(custody.Pickups);
+        Assert.Equal(zone.World.Entities.Key(picker), pickup.Actor);
+        Assert.Equal(zone.World.Entities.Key(owner), pickup.Owner);
+        Assert.True(pickup.HasOwnerState);
+        Assert.Equal(1, pickup.OwnerInventory.GetSlot(0).Amount);
+        Assert.Equal(2, pickup.ActorInventory.GetSlot(0).Amount);
+        Assert.Equal(3, Total(zone, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>Dropping then picking up in the same tick records the drop before the pickup.</summary>
+    [Fact]
+    public void A_same_tick_drop_and_pickup_records_the_owner()
+    {
+        var custody = new RecordingCustody();
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), custody: custody);
+        var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
+        var picker = zone.AddPlayer(2, Tile);
+
+        zone.AddCommand(new DropItemCommand(owner, 1, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        var ground = SingleGround(zone);
+
+        zone.AddCommand(new DropItemCommand(owner, 2, 0, 1));
+        zone.AddCommand(new PickupItemCommand(picker, 3, ground));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        Assert.Equal(2, custody.Drops.Count);
+        var pickup = Assert.Single(custody.Pickups);
+        Assert.Equal(zone.World.Entities.Key(owner), pickup.Owner);
+        Assert.Equal(zone.World.Entities.Key(picker), pickup.Actor);
+    }
+
+    /// <summary>Expiring a tracked ground stack releases custody after the destroy stage.</summary>
+    [Fact]
+    public void Expiring_a_tracked_stack_discards_custody()
+    {
+        var custody = new RecordingCustody();
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), despawnTicks: 5, custody: custody);
+        var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
+
+        zone.AddCommand(new DropItemCommand(owner, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        var groundKey = zone.World.Entities.Key(SingleGround(zone));
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 6);
+
+        var discarded = Assert.Single(custody.Discarded);
+        Assert.Equal(groundKey, discarded);
+    }
+
+    private sealed class RecordingCustody : IItemCustodyJournal
+    {
+        public bool AcceptDrops { get; set; } = true;
+
+        public List<ItemDropCustody> Drops { get; } = [];
+
+        public List<ItemPickupCustody> Pickups { get; } = [];
+
+        public List<EntityKey> Discarded { get; } = [];
+
+        public bool TryRecordDrop(in ItemDropCustody drop)
+        {
+            if (!AcceptDrops)
+            {
+                return false;
+            }
+
+            Drops.Add(drop);
+            return true;
+        }
+
+        public bool TryRecordPickup(in ItemPickupCustody pickup)
+        {
+            Pickups.Add(pickup);
+            return true;
+        }
+
+        public void DiscardGround(ZoneId zone, EntityKey groundItem) => Discarded.Add(groundItem);
+    }
+
     /// <summary>A pickup splits across stacks without exceeding the authored stack cap.</summary>
     [Fact]
     public void Pickup_respects_the_stack_cap()
