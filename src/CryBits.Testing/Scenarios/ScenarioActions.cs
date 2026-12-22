@@ -9,7 +9,7 @@ using CryBits.Simulation.Ecs;
 using System.Globalization;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
-namespace CryBits.Simulation.Harness.Scenarios;
+namespace CryBits.Testing.Scenarios;
 
 /// <summary>Creates the player entity described by a <see cref="PlayerSpawn"/>.</summary>
 internal sealed class SpawnPlayerAction : ScenarioAction

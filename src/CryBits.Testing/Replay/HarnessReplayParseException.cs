@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Harness.Replay;
+namespace CryBits.Testing.Replay;
 
 /// <summary>
 /// The structured error of a canonical replay text that cannot be read as a record.

@@ -5,7 +5,7 @@ using CryBits.Simulation.Modules;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Harness.Hashing;
+using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Progression;
 using Mining.Server;

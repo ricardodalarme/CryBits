@@ -10,8 +10,8 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Harness;
-using CryBits.Simulation.Harness.Scenarios;
+using CryBits.Testing;
+using CryBits.Testing.Scenarios;
 using System.Collections.Immutable;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
 

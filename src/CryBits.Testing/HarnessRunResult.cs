@@ -1,8 +1,8 @@
 using CryBits.Core.Time;
-using CryBits.Simulation.Harness.Invariants;
+using CryBits.Testing.Invariants;
 using System.Collections.Immutable;
 
-namespace CryBits.Simulation.Harness;
+namespace CryBits.Testing;
 
 /// <summary>
 /// The outcome of one simulated tick.

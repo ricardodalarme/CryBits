@@ -5,7 +5,7 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 
-namespace CryBits.Simulation.Harness.Scenarios;
+namespace CryBits.Testing.Scenarios;
 
 /// <summary>
 /// Schedules actions at one tick of a <see cref="HarnessScenario"/>.

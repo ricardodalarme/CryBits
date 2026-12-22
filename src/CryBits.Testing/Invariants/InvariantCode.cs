@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Harness.Invariants;
+namespace CryBits.Testing.Invariants;
 
 /// <summary>
 /// The class of a per-tick harness invariant failure.

@@ -4,7 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Harness.Hashing;
+using CryBits.Testing.Hashing;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 

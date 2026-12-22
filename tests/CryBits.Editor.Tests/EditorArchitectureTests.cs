@@ -28,7 +28,7 @@ public sealed class EditorArchitectureTests
             "CryBits.Net",
             "CryBits.Simulation",
             "CryBits.Simulation.Contracts",
-            "CryBits.Simulation.Harness",
+            "CryBits.Testing",
             "CryBits.Persistence",
             "CryBits.Client.Runtime",
             "CryBits.Client.UI",

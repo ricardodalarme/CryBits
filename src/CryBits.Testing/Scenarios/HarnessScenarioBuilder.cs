@@ -10,7 +10,7 @@ using CryBits.Simulation.Systems.GroundItems;
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace CryBits.Simulation.Harness.Scenarios;
+namespace CryBits.Testing.Scenarios;
 
 /// <summary>
 /// Builds a <see cref="HarnessScenario"/> with a fluent, deterministic scheduling DSL.

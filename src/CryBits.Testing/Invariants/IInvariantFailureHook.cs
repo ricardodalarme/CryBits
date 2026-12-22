@@ -1,6 +1,6 @@
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Harness.Invariants;
+namespace CryBits.Testing.Invariants;
 
 /// <summary>
 /// A harness hook that can inject a synthetic invariant violation at one tick.

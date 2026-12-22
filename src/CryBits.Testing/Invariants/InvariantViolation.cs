@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using System.Globalization;
 
-namespace CryBits.Simulation.Harness.Invariants;
+namespace CryBits.Testing.Invariants;
 
 /// <summary>
 /// One detected invariant violation at one tick.

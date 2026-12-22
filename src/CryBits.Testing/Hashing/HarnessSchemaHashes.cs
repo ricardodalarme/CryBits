@@ -4,7 +4,7 @@ using CryBits.Simulation.Contracts.Components;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace CryBits.Simulation.Harness.Hashing;
+namespace CryBits.Testing.Hashing;
 
 /// <summary>
 /// The schema identity a harness run and its replay record must agree on.

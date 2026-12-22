@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Harness.Scenarios;
+using CryBits.Testing.Scenarios;
 
 namespace CryBits.Simulation.Tests.Harness;
 

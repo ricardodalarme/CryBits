@@ -3,12 +3,12 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Harness.Hashing;
+using CryBits.Testing.Hashing;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 
-namespace CryBits.Simulation.Harness.Replay;
+namespace CryBits.Testing.Replay;
 
 /// <summary>
 /// The replayable record of one harness run.

@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Harness;
-using CryBits.Simulation.Harness.Fakes;
-using CryBits.Simulation.Harness.Invariants;
+using CryBits.Testing;
+using CryBits.Testing.Fakes;
+using CryBits.Testing.Invariants;
 
 namespace CryBits.Simulation.Tests.Harness;
 

@@ -6,7 +6,7 @@ using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
-namespace CryBits.Simulation.Harness.Hashing;
+namespace CryBits.Testing.Hashing;
 
 /// <summary>
 /// Computes the canonical, process-stable state fingerprint of a simulated world.

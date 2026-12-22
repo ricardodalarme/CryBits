@@ -1,6 +1,6 @@
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Harness;
+namespace CryBits.Testing;
 
 /// <summary>
 /// The virtual tick clock of a harness run.

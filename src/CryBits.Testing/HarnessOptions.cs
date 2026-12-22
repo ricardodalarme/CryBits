@@ -3,12 +3,12 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Harness.Invariants;
+using CryBits.Testing.Invariants;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
 using System.Collections.Immutable;
 
-namespace CryBits.Simulation.Harness;
+namespace CryBits.Testing;
 
 /// <summary>
 /// The configuration of one headless harness world.
@@ -21,7 +21,7 @@ namespace CryBits.Simulation.Harness;
 /// harness never reads the wall clock: <see cref="StartTick"/> is the only notion of when a run begins.
 /// </para>
 /// <para>
-/// The persistence ports default to the in-memory fakes of <c>CryBits.Simulation.Harness.Fakes</c>, so an
+/// The persistence ports default to the in-memory fakes of <c>CryBits.Testing.Fakes</c>, so an
 /// isolated run needs no database, journal, or server composition. A host that wants to assert on the
 /// durable side passes its own implementation.
 /// </para>

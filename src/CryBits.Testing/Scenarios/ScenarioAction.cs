@@ -1,6 +1,6 @@
 using CryBits.Core.Time;
 
-namespace CryBits.Simulation.Harness.Scenarios;
+namespace CryBits.Testing.Scenarios;
 
 /// <summary>
 /// One scheduled step of a scenario, applied at the start of its tick.

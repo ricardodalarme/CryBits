@@ -4,9 +4,9 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Harness;
-using CryBits.Simulation.Harness.Replay;
-using CryBits.Simulation.Harness.Scenarios;
+using CryBits.Testing;
+using CryBits.Testing.Replay;
+using CryBits.Testing.Scenarios;
 using System.Collections.Immutable;
 
 namespace CryBits.Simulation.Tests.Harness;

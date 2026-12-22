@@ -10,10 +10,10 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Harness.Fakes;
-using CryBits.Simulation.Harness.Hashing;
-using CryBits.Simulation.Harness.Invariants;
-using CryBits.Simulation.Harness.Scenarios;
+using CryBits.Testing.Fakes;
+using CryBits.Testing.Hashing;
+using CryBits.Testing.Invariants;
+using CryBits.Testing.Scenarios;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
@@ -34,7 +34,7 @@ using System.Globalization;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
-namespace CryBits.Simulation.Harness;
+namespace CryBits.Testing;
 
 /// <summary>
 /// A headless, deterministic simulation world built from the real systems and a fixture content snapshot.

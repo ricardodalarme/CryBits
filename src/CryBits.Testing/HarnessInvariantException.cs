@@ -1,8 +1,8 @@
-using CryBits.Simulation.Harness.Invariants;
+using CryBits.Testing.Invariants;
 using System.Collections.Immutable;
 using System.Text;
 
-namespace CryBits.Simulation.Harness;
+namespace CryBits.Testing;
 
 /// <summary>
 /// The exception a harness run throws when a per-tick invariant check fails.

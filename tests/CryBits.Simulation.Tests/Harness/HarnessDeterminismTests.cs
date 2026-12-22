@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
-using CryBits.Simulation.Harness;
+using CryBits.Testing;
 using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;

@@ -1,4 +1,4 @@
-using CryBits.Simulation.Harness.Replay;
+using CryBits.Testing.Replay;
 
 namespace CryBits.Simulation.Tests.Harness;
 
