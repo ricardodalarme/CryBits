@@ -4,9 +4,9 @@
     "net11.0": {
       "MonoGame.Framework.DesktopGL": {
         "type": "Direct",
-        "requested": "[3.8.6, )",
-        "resolved": "3.8.6",
-        "contentHash": "pVAwFo+wNCco7881v8VAkPcls/jYVyfzxx/eSBMuT45ZqZcTFqptsZxd8KwBEE5PQc5UxbX5erGh0rwtFGsKVg==",
+        "requested": "[3.8.6.1, )",
+        "resolved": "3.8.6.1",
+        "contentHash": "jhwekPAUveWBg+qq1hMco0Hc/HKjm65ebEFJAa4BOWVhFEhmQABH0Pmza+/FcVa1PyKo0l0/GLJYPD5Ku+V63A==",
         "dependencies": {
           "MonoGame.Library.OpenAL": "1.24.3.4",
           "MonoGame.Library.SDL": "2.32.10.2",

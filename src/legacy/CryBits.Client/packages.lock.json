@@ -4,9 +4,9 @@
     "net11.0": {
       "Iguina": {
         "type": "Direct",
-        "requested": "[1.1.8, )",
-        "resolved": "1.1.8",
-        "contentHash": "Sgte3q3tJbZClBwlNOQiyqdZfUmNT1i/1Tni4W/QuQiZDywzZEZvU51tOnev/EWZTjWZWXs748jUZS5dkf71rg=="
+        "requested": "[1.1.11, )",
+        "resolved": "1.1.11",
+        "contentHash": "M7mHXXt3u+CBjpfWYHHoO3OB5EhaDsFDJoft8kMWCDlXiK1RMeKOrLwzLsAZRNa8yLtPXHCxi1eKmtaXYgFzVw=="
       },
       "Iguina.Drivers.Sfml": {
         "type": "Direct",
@@ -22,9 +22,9 @@
       },
       "LiteNetLib": {
         "type": "Direct",
-        "requested": "[2.1.4, )",
-        "resolved": "2.1.4",
-        "contentHash": "KWlxvMw3Urpqj9joD96LRiK+LC62pQNs/zkXRJc+rHnxgkGp+vV703xzDrxRmv+V1YhCFfIGzs5nrVWtREIlyA=="
+        "requested": "[2.1.5, )",
+        "resolved": "2.1.5",
+        "contentHash": "inIiisoxrbxLgTPeKDzkfdEVuQuITo/cCdZYrNs0iUNTlg1AnnTi2orYqHL5Dqz0yo5qeOX5zvywh0RIUi675g=="
       },
       "SFML.Audio": {
         "type": "Direct",
@@ -64,23 +64,23 @@
       },
       "linq2db.Analyzers": {
         "type": "Transitive",
-        "resolved": "6.5.0",
-        "contentHash": "H8QO/xN1TOXTSEFM0kVV5w+wwNEsxwI6NBurj8j4iUP+uJGURkhPAGQpVlVlGFcJLxchdXeb2H9nfR1g/bsvfA=="
+        "resolved": "6.6.0",
+        "contentHash": "0P5SWSs7d2lhYzCQprw/ZxcqWnctypXwoyQc0ecaQm6Hs3jGijXTjxJpe5Sj6NO+MEsVoimP2jIDOD/4dWb/6g=="
       },
       "MemoryPack.Core": {
         "type": "Transitive",
-        "resolved": "1.21.4",
-        "contentHash": "6RszGorZ0ejNmp37ZcboPBMvvPCuNW2jlrdQfcs/lMzE5b3pmPF6hsm/laDc34hRlbAST1ZxaX/DvYu2DF5sBQ=="
+        "resolved": "1.22.0",
+        "contentHash": "67t5cwTs+ZZy+JlRftrxuENq/ZfzJZT+w9S/JHWamcMk1PD6/0XXb3930bgY2lNX0EziFbC42Auju7RQoT89vA=="
       },
       "MemoryPack.Generator": {
         "type": "Transitive",
-        "resolved": "1.21.4",
-        "contentHash": "g14EsSS85yn0lHTi0J9ivqlZMf09A2iI51fmI+0KkzIzyCbWOBWPi5mdaY7YWmXprk12aYh9u/qfWHQUYthlwg=="
+        "resolved": "1.22.0",
+        "contentHash": "KbpoSqEv8JDEXophjCdVNlL1JW8mEY4Z+ETp1chkTOZqJbv15TQ2KCYmSZlT80Jcw5L0wbpzaCHBCuhmrUcJqA=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
-        "resolved": "11.0.0-rc.2.26504.105",
-        "contentHash": "1QCO8UCqwSbdNbNkf5B1RIDf7crc67HrnizWRM+4kr9nF+KjKdum8H+mnfekz6VoYlTzDsvbqRQkUz8hZho4MQ==",
+        "resolved": "11.0.1",
+        "contentHash": "TqjPTtEYDg8y1MtKDZvCaKQCG5cj1t8QwHNPPqNxyQw/tS6waHPZ+an3nGAauQyMEWSmrn99+Q5ueUdVTKorwQ==",
         "dependencies": {
           "SQLitePCLRaw.core": "3.0.5"
         }
@@ -126,8 +126,8 @@
           "CryBits.Legacy.Persistence": "[1.0.0, )",
           "CryBits.Legacy.Protocol": "[1.0.0, )",
           "CryBits.Legacy.Transport": "[1.0.0, )",
-          "Iguina": "[1.1.8, )",
-          "MemoryPack": "[1.21.4, )",
+          "Iguina": "[1.1.11, )",
+          "MemoryPack": "[1.22.0, )",
           "SFML.Audio": "[3.0.0, )",
           "SFML.Graphics": "[3.0.0, )",
           "SFML.Window": "[3.0.0, )"
@@ -136,23 +136,23 @@
       "crybits.legacy.definitions": {
         "type": "Project",
         "dependencies": {
-          "MemoryPack": "[1.21.4, )"
+          "MemoryPack": "[1.22.0, )"
         }
       },
       "crybits.legacy.persistence": {
         "type": "Project",
         "dependencies": {
           "CryBits.Legacy.Definitions": "[1.0.0, )",
-          "Microsoft.Data.Sqlite": "[11.0.0-rc.2.26504.105, )",
+          "Microsoft.Data.Sqlite": "[11.0.1, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
-          "linq2db": "[6.5.0, )"
+          "linq2db": "[6.6.0, )"
         }
       },
       "crybits.legacy.protocol": {
         "type": "Project",
         "dependencies": {
           "CryBits.Legacy.Definitions": "[1.0.0, )",
-          "MemoryPack": "[1.21.4, )"
+          "MemoryPack": "[1.22.0, )"
         }
       },
       "crybits.legacy.simulation": {
@@ -160,41 +160,41 @@
         "dependencies": {
           "CryBits.Legacy.Definitions": "[1.0.0, )",
           "CryBits.Legacy.Protocol": "[1.0.0, )",
-          "MemoryPack": "[1.21.4, )"
+          "MemoryPack": "[1.22.0, )"
         }
       },
       "crybits.legacy.transport": {
         "type": "Project",
         "dependencies": {
-          "LiteNetLib": "[2.1.4, )"
+          "LiteNetLib": "[2.1.5, )"
         }
       },
       "linq2db": {
         "type": "CentralTransitive",
-        "requested": "[6.5.0, )",
-        "resolved": "6.5.0",
-        "contentHash": "vNcQsEXqPIW71xghPZWJRpkY6gYnoM61ZiU13jrn1ImakKv9217gP7rSaF57WzcW3JwT4D4PzBGS+rJXxXy/FA==",
+        "requested": "[6.6.0, )",
+        "resolved": "6.6.0",
+        "contentHash": "sn8qoy0zjMfbvpDebvhtCpMn190PhYj0WBkhTqtqZT0sDadhohaM3/o4TAC3tRwXgbOi5+iK6PpYopffNfapjg==",
         "dependencies": {
-          "linq2db.Analyzers": "6.5.0"
+          "linq2db.Analyzers": "6.6.0"
         }
       },
       "MemoryPack": {
         "type": "CentralTransitive",
-        "requested": "[1.21.4, )",
-        "resolved": "1.21.4",
-        "contentHash": "wy3JTBNBsO8LfQcBvvYsWr3lm2Oakolrfu0UQ3oSJSEiD+7ye0GUhYTaXuYYBowqsXBXWD9gf2218ae0JRiYVQ==",
+        "requested": "[1.22.0, )",
+        "resolved": "1.22.0",
+        "contentHash": "pTTDAD2q5kqk/nqzjNhhPPQ1/JRfkn5Y0m+WULAi+AEAOVWHOLTHYohUAWRLaA+8HgDjwDvUJ4pPFTNVgRG6UA==",
         "dependencies": {
-          "MemoryPack.Core": "1.21.4",
-          "MemoryPack.Generator": "1.21.4"
+          "MemoryPack.Core": "1.22.0",
+          "MemoryPack.Generator": "1.22.0"
         }
       },
       "Microsoft.Data.Sqlite": {
         "type": "CentralTransitive",
-        "requested": "[11.0.0-rc.2.26504.105, )",
-        "resolved": "11.0.0-rc.2.26504.105",
-        "contentHash": "HTMsR2yafphuj6o0EdYPEsB2CBBSz/ixCew7/LblqmT31q1HiG5qKYy8s2XDM5YM7lmtNOhe7lNPiffcMe8j7A==",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "c5wvzCbCL/1rG0CwWsRxiEyNbOvhWo6SuYbnvXvmjqctxzfQdVeXHhG9Oy0w7Fj2pqZ5nq8qmb/EONffm4lBRg==",
         "dependencies": {
-          "Microsoft.Data.Sqlite.Core": "[11.0.0-rc.2.26504.105, 12.0.0-a)",
+          "Microsoft.Data.Sqlite.Core": "[11.0.1, 12.0.0-a)",
           "SQLitePCLRaw.bundle_e_sqlite3": "3.0.5",
           "SQLitePCLRaw.core": "3.0.5"
         }

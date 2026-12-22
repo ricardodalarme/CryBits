@@ -90,6 +90,7 @@ public sealed class SkiaCanvas : ISkiaCanvas
             handle.Image,
             sourceRect,
             new SKRect(0, 0, destination.Width, destination.Height),
+            new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None),
             paint);
         _canvas.Restore();
     }
