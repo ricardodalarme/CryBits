@@ -10,8 +10,8 @@ namespace CryBits.Server.Options;
 /// hardcoded secret.
 /// </para>
 /// <para>
-/// <see cref="ConnectionString"/> and <see cref="ContentServiceEndpoint"/> are deployment values. A
-/// command-line configuration provider or environment variables supply them, never source code.
+/// <see cref="ConnectionString"/> is a deployment value. A command-line configuration provider or
+/// environment variables supply it, never source code.
 /// </para>
 /// </remarks>
 public sealed record ServerOptions
@@ -45,9 +45,6 @@ public sealed record ServerOptions
 
     /// <summary>How long a graceful shutdown may wait, in seconds.</summary>
     public int ShutdownTimeoutSeconds { get; init; } = 30;
-
-    /// <summary>The content service gRPC endpoint. Empty disables the content agent seam.</summary>
-    public string ContentServiceEndpoint { get; init; } = "";
 
     /// <summary>
     /// The zone identities the server simulates, as GUID strings.
@@ -85,6 +82,9 @@ public sealed record ServerOptions
     /// <summary>The database connection string. Test hosts supply SQLite; production supplies PostgreSQL.</summary>
     public string ConnectionString { get; init; } = "";
 
+    /// <summary>The game folder to run: the output of the content build. Empty runs no game.</summary>
+    public string Game { get; init; } = "";
+
     /// <summary>The listener address.</summary>
     public ServerNetworkOptions Network { get; init; } = new();
 
@@ -109,7 +109,13 @@ public sealed record ServerOptions
 
     /// <summary>Returns the resolved storage connection string.</summary>
     /// <returns>The persistence connection string, falling back to the top-level value.</returns>
-    public string ResolveConnectionString() => Persistence.ResolveConnectionString(ConnectionString);
+    public string ResolveConnectionString()
+    {
+        var configured = Persistence.ResolveConnectionString(ConnectionString);
+        return string.IsNullOrWhiteSpace(configured) && Persistence.Provider == ServerPersistenceProvider.Sqlite
+            ? "Data Source=crybits.db"
+            : configured;
+    }
 
     /// <inheritdoc />
     public override string ToString() =>

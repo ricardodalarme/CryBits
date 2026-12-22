@@ -9,7 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
-    <ProjectReference Include="../CryBits.Content.Store/CryBits.Content.Store.csproj" />
     <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
     <ProjectReference Include="../CryBits.Net/CryBits.Net.csproj" />
     <ProjectReference Include="../CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />

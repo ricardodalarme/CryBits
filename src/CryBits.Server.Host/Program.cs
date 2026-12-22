@@ -4,7 +4,22 @@ using CryBits.Server.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrate = args.Contains("--migrate", StringComparer.Ordinal);
+var arguments = args.Where(static argument => argument != "--migrate").ToArray();
+var builder = WebApplication.CreateBuilder(arguments);
+builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
+{
+    ["--game"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Game)}",
+    ["--listen"] = $"{ServerOptions.SectionName}:Network:ListenHost",
+    ["--port"] = $"{ServerOptions.SectionName}:Network:ListenPort",
+    ["--database"] = $"{ServerOptions.SectionName}:ConnectionString",
+});
+
+// Health and metrics stay on this computer. The default port 5000 is taken by AirPlay on macOS.
+if (string.IsNullOrEmpty(builder.Configuration["urls"]))
+{
+    builder.WebHost.UseUrls("http://127.0.0.1:7780");
+}
 
 builder.Services.AddCryBitsServer(builder.Configuration);
 builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
@@ -18,23 +33,16 @@ builder.Services.Configure<HostOptions>(
 
 var app = builder.Build();
 
-if (args.Any(argument => string.Equals(argument, "--migrate", StringComparison.Ordinal)))
+var startupOptions = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
+if (migrate)
 {
-    var options = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
-    var validation = new ServerOptionsValidator().Validate(null, options);
-    if (validation.Failed)
-    {
-        throw new InvalidOperationException(
-            "Server configuration is invalid: " + string.Join(" ", validation.Failures ?? []));
-    }
-
-    await PersistenceBootstrapper.ApplyMigrationsAsync(options);
+    await PersistenceBootstrapper.ApplyMigrationsAsync(startupOptions);
     return;
 }
 
-// Production startup never migrates implicitly: a stale schema fails fast instead of being mutated by
-// a running process. An operator applies migrations explicitly with `--migrate`.
-var startupOptions = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
+// A new SQLite file gets its schema. An existing database is never migrated by a running server: a stale
+// schema fails fast, and an operator applies migrations with `--migrate`.
+await PersistenceBootstrapper.CreateIfMissingAsync(startupOptions);
 var schema = await PersistenceBootstrapper.VerifyAsync(startupOptions);
 if (schema.IsFailure)
 {

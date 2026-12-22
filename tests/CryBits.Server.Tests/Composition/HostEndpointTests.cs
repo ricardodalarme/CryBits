@@ -161,7 +161,6 @@ public sealed class HostEndpointTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new CryBits.Server.Observability.ServerMetrics(),
-            Array.Empty<CryBits.Server.Content.IContentAgent>(),
             Microsoft.Extensions.Options.Options.Create(
                 new CryBits.Server.Options.ServerOptions
                 {

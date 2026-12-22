@@ -43,17 +43,11 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add($"{nameof(ServerOptions.ShutdownTimeoutSeconds)} must be greater than zero.");
         }
 
-        if (string.IsNullOrWhiteSpace(options.ConnectionString) &&
+        if (options.Persistence.Provider != ServerPersistenceProvider.Sqlite &&
+            string.IsNullOrWhiteSpace(options.ConnectionString) &&
             string.IsNullOrWhiteSpace(options.Persistence.ConnectionString))
         {
             failures.Add("A database connection string must be configured.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(options.ContentServiceEndpoint) &&
-            (!Uri.TryCreate(options.ContentServiceEndpoint, UriKind.Absolute, out var contentUri) ||
-             (contentUri.Scheme != Uri.UriSchemeHttp && contentUri.Scheme != Uri.UriSchemeHttps)))
-        {
-            failures.Add($"{nameof(ServerOptions.ContentServiceEndpoint)} must be an absolute HTTP or HTTPS URI.");
         }
 
         ValidateNetwork(failures, options.Network);

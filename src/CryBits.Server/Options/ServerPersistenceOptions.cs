@@ -10,7 +10,7 @@ namespace CryBits.Server.Options;
 public sealed record ServerPersistenceOptions
 {
     /// <summary>The provider the composition root selects.</summary>
-    public ServerPersistenceProvider Provider { get; init; } = ServerPersistenceProvider.Postgres;
+    public ServerPersistenceProvider Provider { get; init; } = ServerPersistenceProvider.Sqlite;
 
     /// <summary>The provider connection string, or blank to use <see cref="ServerOptions.ConnectionString"/>.</summary>
     public string ConnectionString { get; init; } = "";

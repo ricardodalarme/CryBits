@@ -30,6 +30,28 @@ public static class PersistenceBootstrapper
         await EfPersistenceSchema.ApplyMigrationsAsync(context, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Creates a SQLite database that has no schema yet; any other database is left alone.</summary>
+    /// <param name="options">The server options.</param>
+    /// <param name="cancellationToken">Cancels the creation.</param>
+    /// <returns>A task that completes when a new database is ready.</returns>
+    public static async Task CreateIfMissingAsync(
+        ServerOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.Persistence.Provider != ServerPersistenceProvider.Sqlite)
+        {
+            return;
+        }
+
+        await using var context = CreateContext(options);
+        var applied = await context.Database.GetAppliedMigrationsAsync(cancellationToken).ConfigureAwait(false);
+        if (!applied.Any())
+        {
+            await EfPersistenceSchema.ApplyMigrationsAsync(context, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Verifies that the schema matches this build.</summary>
     /// <param name="options">The server options.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
