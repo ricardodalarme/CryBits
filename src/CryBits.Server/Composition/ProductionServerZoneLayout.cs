@@ -70,12 +70,13 @@ namespace CryBits.Server.Composition;
 public sealed class ProductionServerZoneLayout : IServerZoneLayout
 {
     /// <summary>
-    /// The zone identity a server serves when no zone is configured.
+    /// The zone identity a server serves when no zone is configured and the game's maps name none.
     /// </summary>
     /// <remarks>
-    /// A fresh deployment has to admit a player before an operator configures its shard set. Character states
-    /// written against another zone identity stay unroutable until that identity is declared in
-    /// <see cref="ServerOptions.ZoneIds"/>, so a real deployment configures the zones it actually persists.
+    /// A fresh deployment with no game content and no configured zone still has to admit a player. Character
+    /// states written against another zone identity stay unroutable until that identity is declared in
+    /// <see cref="ServerOptions.ZoneIds"/> or a map names it, so a real deployment configures the zones it
+    /// actually persists.
     /// </remarks>
     public static readonly ZoneId DefaultZone = new(Guid.Parse("9f1c2a4e-7b3d-4c5a-8e6f-0a1b2c3d4e5f"));
 
@@ -329,9 +330,11 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
     /// <remarks>
-    /// An unconfigured host serves <see cref="DefaultZone"/>, so a fresh deployment admits a player instead of
-    /// reporting zero zones. A configured list is authoritative: the identity in a character's saved state
-    /// has to match one of these zones, or that character is refused entry until the zone is declared.
+    /// An unconfigured host serves every zone the loaded game's maps name (one map is one zone unless the map
+    /// names another), falling back to <see cref="DefaultZone"/> only when no map names one, so a fresh
+    /// deployment admits a player instead of reporting zero zones. A configured list is authoritative: the
+    /// identity in a character's saved state has to match one of these zones, or that character is refused
+    /// entry until the zone is declared.
     /// </remarks>
     public static ProductionServerZoneLayout Create(
         ServerOptions options,

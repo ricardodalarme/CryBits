@@ -24,7 +24,7 @@ public sealed class ServerRuntimeHealthTests
     [Fact]
     public void AFaultedTickLoopDegradesTheVerdictWithoutFalsifyingRunning()
     {
-        // ADR-055: a recoverable tick fault is an abort-and-resume event. It degrades the verdict and is
+        // ADR-069: a recoverable tick fault restarts the faulted zone. It degrades the verdict and is
         // reported through TickFaults, but IsRunning/Accepting describe the listener and session loops and
         // must not be falsified by a tick fault.
         var status = Status(tickFaults: 1, decoderBound: true);

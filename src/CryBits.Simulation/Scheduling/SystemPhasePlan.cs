@@ -54,7 +54,8 @@ internal sealed class SystemPhasePlan
             catch (Exception exception)
             {
                 // Named for the host's fault report; the exception itself is unchanged.
-                exception.Data[SystemGraph.FaultedSystemKey] = _systems[i].Name;
+                exception.Data[SystemGraph.FaultedSystemKey] =
+                    _systems[i].Name ?? _systems[i].SystemType.Name;
                 throw;
             }
             finally

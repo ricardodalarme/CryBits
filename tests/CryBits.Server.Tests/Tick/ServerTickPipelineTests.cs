@@ -17,6 +17,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Tests.Ticking;
 
@@ -178,6 +179,41 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(-1, plan.Boundary.Events.Phase);
         Assert.Equal(0, zone.World.Entities.AliveCount);
         Assert.False(zone.IsTickOpen);
+    }
+
+    [Fact]
+    public void Pipeline_FaultLogNamesZoneTickAndSystemAndOtherZonesContinue()
+    {
+        var logger = new RecordingLogger<ServerTickPipeline>();
+        var faultedZone = TickTestKit.NewZone(TickTestKit.ZoneA);
+        var healthyZone = TickTestKit.NewZone(TickTestKit.ZoneB);
+        var healthySystem = new CountingSystem();
+
+        var plans = new ZoneTickRegistry(
+        [
+            ZoneTickPlan.Create(faultedZone, [SystemDescriptor.FromInstance(new ThrowingSystem())]),
+            ZoneTickPlan.Create(healthyZone, [SystemDescriptor.FromInstance(healthySystem)]),
+        ]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            plans,
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(TickTestKit.NewContent()),
+            new RecordingPersistenceStep(new List<string>()),
+            logger: logger);
+
+        TickResult result = pipeline.Execute(new Tick(42));
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Equal(1, result.ZonesTicked);
+        Assert.Equal(1, healthySystem.Executions);
+
+        string message = Assert.Single(logger.Messages);
+        Assert.Contains(new ZoneId(TickTestKit.ZoneA).ToString(), message, StringComparison.Ordinal);
+        Assert.Contains("42", message, StringComparison.Ordinal);
+        Assert.Contains(nameof(ThrowingSystem), message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -470,7 +506,8 @@ public sealed class ServerTickPipelineTests
         IContentReadiness content,
         IPersistenceTickStep persistence,
         IReplicationTickStep? replication = null,
-        IEventFanOutStep? fanOut = null) =>
+        IEventFanOutStep? fanOut = null,
+        ILogger<ServerTickPipeline>? logger = null) =>
         new(
             ingress,
             zones,
@@ -479,6 +516,7 @@ public sealed class ServerTickPipelineTests
             content,
             persistence,
             ThirtyHertz,
+            logger,
             replication: replication,
             fanOut: fanOut);
 
@@ -673,6 +711,27 @@ public sealed class ServerTickPipelineTests
 
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(true);
+    }
+
+    /// <summary>Captures the formatted log messages of one category.</summary>
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Messages.Add(formatter(state, exception));
+        }
     }
 
     private sealed class RecordingPersistenceStep : IPersistenceTickStep

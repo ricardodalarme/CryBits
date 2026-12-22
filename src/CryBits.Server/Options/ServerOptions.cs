@@ -51,10 +51,11 @@ public sealed record ServerOptions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// A zone is a server shard, not a content map, so its identity is deployment configuration: a character's
-    /// saved state names the zone it was last in, and the server can only admit it to a zone it actually
-    /// simulates. An empty list serves a single default zone, so a fresh deployment admits a player instead of
-    /// reporting zero zones.
+    /// A zone is a running map instance, not a content map, so its identity is deployment configuration: a
+    /// character's saved state names the zone it was last in, and the server can only admit it to a zone it
+    /// actually simulates. An empty list serves every zone the loaded game's maps name (one map is one zone
+    /// unless the map names another), or a single default zone when no map names one, so a fresh deployment
+    /// admits a player instead of reporting zero zones.
     /// </para>
     /// <para>
     /// Each identity is validated at startup; a duplicate or a non-GUID fails composition rather than being
