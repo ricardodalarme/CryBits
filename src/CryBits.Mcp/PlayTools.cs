@@ -57,23 +57,23 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        Func<TilePosition> goal;
-        var within = 0;
+        Func<WorldPosition> goal;
+        var reach = Walking.OnSpot;
         if (target is not null)
         {
             ReplicaEntity entity = game.With(() => game.Target(who, target));
-            within = entity.Kind == EntityKind.GroundItem ? 0 : 1;
-            goal = () => entity.Position.Tile;
+            reach = entity.Kind == EntityKind.GroundItem ? Walking.OnSpot : Walking.Beside;
+            goal = () => entity.Position.World;
         }
         else
         {
             var tile = new TilePosition(
                 x ?? throw new InvalidOperationException("Give x and y, or a target."),
                 y ?? throw new InvalidOperationException("Give x and y, or a target."));
-            goal = () => tile;
+            goal = () => tile.ToWorldCenter();
         }
 
-        string ended = await Walking.ToAsync(game, who, goal, within, run, 30, cancellationToken).ConfigureAwait(false);
+        string ended = await Walking.ToAsync(game, who, goal, reach, run, 30, cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{ended}\n{game.Status(who)}\n{PlaySession.News(who)}");
     });
 
@@ -106,7 +106,7 @@ public sealed class PlayTools(PlaySession game)
                 break;
             }
 
-            string walked = await Walking.ToAsync(game, who, () => enemy.Position.Tile, 1, run: false, 10, cancellationToken).ConfigureAwait(false);
+            string walked = await Walking.ToAsync(game, who, () => enemy.Position.World, Walking.Beside, run: false, 10, cancellationToken).ConfigureAwait(false);
             if (walked != "arrived")
             {
                 ended = walked;
@@ -127,7 +127,7 @@ public sealed class PlayTools(PlaySession game)
     {
         Player who = game.Find(player);
         ReplicaEntity item = game.With(() => game.Target(who, target, EntityKind.GroundItem));
-        string walked = await Walking.ToAsync(game, who, () => item.Position.Tile, 0, run: false, 20, cancellationToken).ConfigureAwait(false);
+        string walked = await Walking.ToAsync(game, who, () => item.Position.World, Walking.OnSpot, run: false, 20, cancellationToken).ConfigureAwait(false);
         await game.SendAsync(() => who.Session.PickUpAsync(item.Key, cancellationToken)).ConfigureAwait(false);
         bool gone = await PlaySession.UntilAsync(() => game.With(() => !who.World.TryGet(item.Key, out _)), 2, cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{walked}, {(gone ? "picked up" : "the item is still there")}\n{Inventory(who)}");

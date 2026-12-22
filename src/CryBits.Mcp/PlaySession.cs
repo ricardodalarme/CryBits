@@ -74,26 +74,23 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
     }
 
-    /// <summary>Brings a player into the world, retrying while a new server is still starting.</summary>
+    /// <summary>Brings a player into the world.</summary>
     public async Task<Player> JoinAsync(string name, bool register, CancellationToken cancellationToken)
     {
         DevServer server = Server;
-        var waited = Stopwatch.StartNew();
-        Player? player = null;
-        while (player is null)
+        if (With(() => _players.ContainsKey(name)))
         {
-            try
-            {
-                player = await Player.JoinAsync(name, server, register, cancellationToken).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException) when (server.IsRunning && waited.Elapsed < TimeSpan.FromSeconds(30))
-            {
-                await Task.Delay(500, cancellationToken).ConfigureAwait(false);
-            }
-            catch (InvalidOperationException exception)
-            {
-                throw new InvalidOperationException($"{name} could not join: {exception.Message}\n{server.Log(15)}", exception);
-            }
+            throw new InvalidOperationException($"{name} is already playing.");
+        }
+
+        Player player;
+        try
+        {
+            player = await Player.JoinAsync(name, server, register, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"{name} could not join: {exception.Message}\n{server.Log(15)}", exception);
         }
 
         lock (_lock)
@@ -204,7 +201,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             return text.ToString();
         }
 
-        text.Append("map: ").AppendLine(Walking.MapName(Content));
+        text.Append("map: ").AppendLine(Walking.MapName(Content, player.World.CurrentMap));
         if (self.Progression is { } progress)
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"str {progress.Strength} end {progress.Endurance} int {progress.Intelligence} agi {progress.Agility} wil {progress.Will}");

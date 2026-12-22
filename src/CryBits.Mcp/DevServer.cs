@@ -69,6 +69,20 @@ public sealed class DevServer : IDisposable
         process.ErrorDataReceived += server.Keep;
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+
+        var waited = Stopwatch.StartNew();
+        while (!server._log.Any(static line => line.Contains("Application started", StringComparison.Ordinal)))
+        {
+            if (process.HasExited || waited.Elapsed > TimeSpan.FromSeconds(60))
+            {
+                string log = server.Log(20);
+                server.Dispose();
+                throw new InvalidOperationException("The server did not start:\n" + log);
+            }
+
+            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+
         return server;
     }
 
