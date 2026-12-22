@@ -84,7 +84,8 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly List<ZoneId> _faultedZones = [];
 
     /// <summary>The zones the last <see cref="Execute"/> aborted; the host restarts them.</summary>
-    public IReadOnlyList<ZoneId> FaultedZones => _faultedZones;
+    /// <remarks>The returned list is a copy; mutating it cannot change the pipeline's state.</remarks>
+    public IReadOnlyList<ZoneId> FaultedZones => [.. _faultedZones];
 
     /// <summary>Creates the pipeline.</summary>
     /// <param name="ingress">The command ingress of the same host.</param>
