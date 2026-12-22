@@ -66,4 +66,10 @@ public static class ComponentId
 
     /// <summary>Identifies <c>GroundItem</c>: a stack of items lying on the ground.</summary>
     public const ushort GroundItem = 17;
+
+    /// <summary>Identifies <c>DialogueSession</c>: the conversation an entity is in.</summary>
+    public const ushort DialogueSession = 18;
+
+    /// <summary>Identifies <c>QuestLog</c>: the quests a character accepted.</summary>
+    public const ushort QuestLog = 19;
 }

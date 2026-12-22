@@ -140,6 +140,8 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         Append(events.Read<ShopClosedEvent>());
         Append(events.Read<ShopPurchaseEvent>());
         Append(events.Read<ShopSaleEvent>());
+        Append(events.Read<DialogueShownEvent>());
+        Append(events.Read<DialogueClosedEvent>());
         Append(events.Read<TradeCommittedEvent>());
     }
 

@@ -25,6 +25,8 @@ using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Dialogues;
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
@@ -424,6 +426,8 @@ public sealed class HarnessWorld
         World.Add(handle, spawn.Equipment);
         World.Add(handle, spawn.Hotbar);
         World.Add(handle, default(ShopSession));
+        World.Add(handle, default(DialogueSession));
+        World.Add(handle, default(QuestLog));
         World.Add(handle, new Combat(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
@@ -471,6 +475,8 @@ public sealed class HarnessWorld
         World.Add(handle, EquipmentState.Empty);
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
+        World.Add(handle, default(DialogueSession));
+        World.Add(handle, default(QuestLog));
 
         Spatial.Add(handle, position, collidable: false);
         return handle;
@@ -543,6 +549,8 @@ public sealed class HarnessWorld
             new InventorySystem(trades),
             new EquipmentSystem(trades),
             new ShopSystem(trades),
+            new DialogueSystem(trades),
+            new QuestSystem(parties),
             new GroundItemSystem(trades, options.GroundItemDespawnTicks),
             new NpcSpawnSystem(),
             new NpcRespawnSystem(),
@@ -585,6 +593,8 @@ public sealed class HarnessWorld
         world.Components.Register<HotbarState>(ComponentId.Hotbar);
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
+        world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
+        world.Components.Register<QuestLog>(ComponentId.QuestLog);
 
         return world;
     }

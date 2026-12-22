@@ -19,6 +19,8 @@ using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Dialogues;
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
@@ -381,6 +383,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         world.Components.Register<HotbarState>(ComponentId.Hotbar);
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
+        world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
+        world.Components.Register<QuestLog>(ComponentId.QuestLog);
     }
 
     /// <summary>Creates the zone factory of one definition.</summary>
@@ -425,6 +429,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new InventorySystem(trades),
             new EquipmentSystem(trades),
             new ShopSystem(trades),
+            new DialogueSystem(trades),
+            new QuestSystem(parties),
             new ChatSystem(routing: new ServerChatRoutingQuery(parties, trades)),
             new GroundItemSystem(trades, groundItemDespawnTicks),
             new NpcSpawnSystem(),

@@ -243,6 +243,18 @@ public static class CanonicalStateHasher
             return;
         }
 
+        if (type == typeof(DialogueSession))
+        {
+            AppendDialogueSession(ref hasher, ((ComponentColumn<DialogueSession>)column).Read(handle));
+            return;
+        }
+
+        if (type == typeof(QuestLog))
+        {
+            AppendQuestLog(ref hasher, ((ComponentColumn<QuestLog>)column).Read(handle));
+            return;
+        }
+
         // A component a module or a test added. The hasher has no hand-written writer for it.
         AddedComponentHash.Append(ref hasher, column, handle);
     }
@@ -415,6 +427,29 @@ public static class CanonicalStateHasher
         AppendGuid(ref hasher, value.Item.Value);
         hasher.Append(value.Amount);
         hasher.Append(value.DespawnTick);
+    }
+
+    /// <summary>Appends the conversation fields.</summary>
+    private static void AppendDialogueSession(ref StateHasher hasher, in DialogueSession value)
+    {
+        AppendHandle(ref hasher, value.Speaker);
+        AppendGuid(ref hasher, value.Dialogue.Value);
+        hasher.Append(value.Node);
+    }
+
+    /// <summary>Appends every quest slot in slot order, including the empty ones.</summary>
+    private static void AppendQuestLog(ref StateHasher hasher, in QuestLog value)
+    {
+        for (var slot = 0; slot < QuestLog.Capacity; slot++)
+        {
+            var entry = value[slot];
+            AppendGuid(ref hasher, entry.Quest.Value);
+            hasher.Append(entry.Kills0);
+            hasher.Append(entry.Kills1);
+            hasher.Append(entry.Kills2);
+            hasher.Append(entry.Kills3);
+            hasher.Append(entry.Done ? (byte)1 : (byte)0);
+        }
     }
 
     /// <summary>Appends the slot and generation of a component handle reference.</summary>

@@ -90,6 +90,14 @@ public static class ComponentSchemaCatalog
             ComponentId.GroundItem,
             32,
             ComponentFlags.Replicated),
+        Register<DialogueSession>(
+            ComponentId.DialogueSession,
+            28,
+            ComponentFlags.ServerOnly),
+        Register<QuestLog>(
+            ComponentId.QuestLog,
+            1152,
+            ComponentFlags.Replicated | ComponentFlags.Persistent),
     ];
 
     static ComponentSchemaCatalog() => Validate();
@@ -141,18 +149,18 @@ public static class ComponentSchemaCatalog
     /// <para>
     /// Validation requires the registered set and order to match the <see cref="ComponentId"/>
     /// constants: exactly one entry per identity, from <see cref="ComponentId.Position"/> through
-    /// <see cref="ComponentId.GroundItem"/>, in ascending order. It also requires every component to be
+    /// <see cref="ComponentId.QuestLog"/>, in ascending order. It also requires every component to be
     /// exactly one of <see cref="ComponentFlags.Replicated"/> or <see cref="ComponentFlags.ServerOnly"/>,
     /// because the authority boundary is a total decision.
     /// </para>
     /// </remarks>
     public static void Validate()
     {
-        if (Registrations.Length != ComponentId.GroundItem)
+        if (Registrations.Length != ComponentId.QuestLog)
         {
             throw new InvalidOperationException(
                 $"The catalog must register one component per identity from {ComponentId.Position} to " +
-                $"{ComponentId.GroundItem}, but it registers {Registrations.Length} components.");
+                $"{ComponentId.QuestLog}, but it registers {Registrations.Length} components.");
         }
 
         for (var index = 0; index < Registrations.Length; index++)
