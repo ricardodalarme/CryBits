@@ -304,12 +304,9 @@ internal sealed partial class CryBitsGame : Game
 
     private void Talk()
     {
-        if (Nearest(EntityKind.Npc) is { Npc: { } npc }
-            && _graph.Game.Snapshot.Definitions.Npcs.TryGet(npc, out var definition)
-            && definition.Shop is { } shop)
+        if (Nearest(EntityKind.Npc) is { } npc)
         {
-            _screens.Shop = shop;
-            _screens.InventoryOpen = true;
+            _screens.Send(() => _graph.Session.InteractAsync(npc.Key));
         }
     }
 

@@ -50,6 +50,10 @@ public sealed class TradeSystemTests
             write.Value = new ShopSession(InventoryTestKit.Market, Open: true);
         }
 
+        var keeper = zone.World.Create(CoreSystemTestKit.Key(900));
+        zone.World.Add(keeper, zone.World.Read<Position>(actor));
+        zone.World.Add(keeper, new NpcState(InventoryTestKit.Merchant, EntityHandle.None, -1, 0));
+
         zone.AddCommand(new ShopSellCommand(actor, 2, InventoryTestKit.Market, InventoryTestKit.Sword, 1));
         zone.RunPhase(SystemPhase.Simulation, 2);
 

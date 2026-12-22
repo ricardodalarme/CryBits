@@ -57,4 +57,10 @@ public enum GameplayEventKind : byte
 
     /// <summary>A trade committed (<c>TradeCommittedEvent</c>).</summary>
     TradeCommitted = 15,
+
+    /// <summary>A shop opened (<c>ShopOpenedEvent</c>).</summary>
+    ShopOpened = 16,
+
+    /// <summary>A shop closed (<c>ShopClosedEvent</c>).</summary>
+    ShopClosed = 17,
 }

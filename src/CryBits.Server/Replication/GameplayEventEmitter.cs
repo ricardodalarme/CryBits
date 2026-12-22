@@ -346,6 +346,36 @@ public sealed class GameplayEventEmitter
         return EmitAsync(GameplayEventKind.ItemPickedUp, payload, cancellationToken);
     }
 
+    /// <summary>Emits one opened shop.</summary>
+    /// <param name="fact">The fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ShopOpenedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ShopOpened(entity.Value, fact.Shop.Value, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.ShopOpened, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one closed shop.</summary>
+    /// <param name="fact">The fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in ShopClosedEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new ShopClosed(entity.Value, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.ShopClosed, payload, cancellationToken);
+    }
+
     /// <summary>Emits one shop purchase.</summary>
     /// <param name="fact">The purchase fact.</param>
     /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>

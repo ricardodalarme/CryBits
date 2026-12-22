@@ -16,7 +16,9 @@
 //   11..29   gameplay commands (commands.cbs)
 //   30..45   gameplay server events (this file)
 //   46       stat allocation command (commands.cbs)
-//   47..999  reserved for future command/event declarations
+//   47       interact command (commands.cbs)
+//   48..49   shop window events (events.cbs)
+//   50..999  reserved for future command/event declarations
 //   1000+    reserved for non-gameplay message families
 //
 // Event payloads carry session-scoped WireEntityId aliases (u32) only, never a
@@ -185,4 +187,17 @@ message TradeCommitted(id = 45, channel = control) {
     1: u32 a;
     2: u32 b;
     3: u64 tick;
+}
+
+/// <summary>A shop is open for the receiving player; its stock and prices are content.</summary>
+message ShopOpened(id = 48, channel = control) {
+    1: u32 entity;
+    2: uuid shop;
+    3: u64 tick;
+}
+
+/// <summary>The server closed the receiving player's shop.</summary>
+message ShopClosed(id = 49, channel = control) {
+    1: u32 entity;
+    2: u64 tick;
 }

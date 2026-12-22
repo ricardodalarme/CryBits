@@ -258,7 +258,7 @@ public sealed class GeneratedHandshakeMessageTests
         // this literal in the same commit that changes tests/CryBits.CodeGen
         // golden sources, never to make an accidental drift pass.
         Assert.Equal(
-            "602a4095e8ffc8e03b36eafa7d430c0d7d340685d751113ca031f784cd9cfbfc",
+            "1046b40fec1014c21b23902b0cc84a6f0d6004cd9a5c3d24f213032046019ecb",
             ProtocolSchema.Hash.ToHex());
     }
 

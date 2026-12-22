@@ -3,6 +3,7 @@ using CryBits.Client.Composition.Connection;
 using CryBits.Client.Composition.Content;
 using CryBits.Client.Composition.Session;
 using CryBits.Client.Runtime.Content;
+using CryBits.Client.Runtime.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Compiler;
 using CryBits.Content.Format.Reading;
@@ -108,6 +109,85 @@ public sealed class OnlineTwoPlayerTests
             await TickAsync(first, second, ct);
             ticks++;
         }
+    }
+
+    [Fact]
+    public async Task A_player_talks_to_the_shopkeeper_buys_sells_and_is_refused_what_they_cannot_afford()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession client = server.Client();
+        await JoinAsync(client, "first_player", "Alice", ct);
+        ClientEventReader events = client.Runtime.Events.Subscribe();
+        await WaitUntilAsync(
+            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _)
+                && Nearest(client, EntityKind.Npc) is not null,
+            client.Pump,
+            ct);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        ReplicaEntity keeper = Nearest(client, EntityKind.Npc)!;
+        while (Distance(Self(client), keeper) > 1500)
+        {
+            await StepAsync(client, keeper.Position.World, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            client.Pump();
+        }
+
+        await client.InteractAsync(keeper.Key, ct);
+        ContentId<ShopDefinition> shop = (await NextAsync(client, events, ClientEventKind.ShopOpened, ct)).ShopId;
+        var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
+        var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
+        var potions = Count(client, potion);
+        Assert.Equal(50, Count(client, gold));
+
+        await client.BuyAsync(shop, potion, 1, ct);
+        await WaitUntilAsync(() => Count(client, potion) == potions + 1, client.Pump, ct);
+        await WaitUntilAsync(() => Count(client, gold) == 35, client.Pump, ct);
+
+        await client.SellAsync(shop, potion, 1, ct);
+        await WaitUntilAsync(() => Count(client, potion) == potions, client.Pump, ct);
+        await WaitUntilAsync(() => Count(client, gold) == 42, client.Pump, ct);
+
+        await client.BuyAsync(shop, potion, 10, ct);
+        ClientEvent refused = await NextAsync(client, events, ClientEventKind.CommandRejected, ct);
+        Assert.Equal((int)CommandRejectionReason.NotEnoughCurrency, refused.Detail);
+
+        // Walking away closes the shop.
+        WorldPosition away = keeper.Position.World with { X = keeper.Position.World.X - (8 * 1024) };
+        while (Distance(Self(client), keeper) < 5000)
+        {
+            await StepAsync(client, away, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            client.Pump();
+        }
+
+        await NextAsync(client, events, ClientEventKind.ShopClosed, ct);
+    }
+
+    private static async Task<ClientEvent> NextAsync(
+        LiveClientSession client,
+        ClientEventReader events,
+        ClientEventKind kind,
+        CancellationToken ct)
+    {
+        ClientEvent found = default;
+        var matched = false;
+        await WaitUntilAsync(
+            () =>
+            {
+                while (!matched && events.TryRead(out ClientEvent raised))
+                {
+                    matched = raised.Kind == kind;
+                    found = raised;
+                }
+
+                return matched;
+            },
+            client.Pump,
+            ct);
+        return found;
     }
 
     private static ReplicaEntity Self(LiveClientSession client)

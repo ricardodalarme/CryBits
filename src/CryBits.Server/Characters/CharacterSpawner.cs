@@ -148,6 +148,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, components.Inventory)
                 & zone.World.Add(handle, components.Equipment)
                 & zone.World.Add(handle, components.Hotbar)
+                & zone.World.Add(handle, default(ShopSession))
                 & zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
 
             if (!complete)

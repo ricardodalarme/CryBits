@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
@@ -46,10 +47,8 @@ namespace CryBits.Simulation.Systems.Shops;
 /// on disconnect, when the session's entity is leaving the zone.
 /// </para>
 /// <para>
-/// Opening is not a command: W3-B froze the command set and defines only the buy and sell commands, so
-/// this package exposes the open/close seam as public helpers instead of inventing wire messages. The
-/// target architecture's <c>ShopOpenedEvent</c>/<c>ShopClosedEvent</c> are not in the W3-B event set
-/// either; the next protocol package can emit them from this seam without changing the simulation logic.
+/// A player opens a shop with an <see cref="InteractCommand"/>. The stock and prices are content, so
+/// <see cref="ShopOpenedEvent"/> only names the shop.
 /// </para>
 /// </remarks>
 [System(
@@ -67,8 +66,11 @@ namespace CryBits.Simulation.Systems.Shops;
     Cadence = 1)]
 public sealed class ShopSystem : ISystem
 {
-    /// <summary>The tile distance at which an actor may open an NPC's shop.</summary>
-    public const int InteractionRangeTiles = 1;
+    /// <summary>The distance, in world units, at which an actor may open an NPC's shop.</summary>
+    public const int InteractionRange = 2 * WorldUnits.PerTile;
+
+    /// <summary>The distance at which an open shop closes; wider than opening so a step does not close it.</summary>
+    public const int LeaveRange = 3 * WorldUnits.PerTile;
 
     private readonly IInventoryReservationQuery? _reservations;
 
@@ -92,6 +94,12 @@ public sealed class ShopSystem : ISystem
         if (commands is null)
         {
             return;
+        }
+
+        var interactions = commands.Get<InteractCommand>();
+        for (var index = 0; index < interactions.Length; index++)
+        {
+            Interact(context, interactions[index]);
         }
 
         // Buys are resolved before sells in one tick. Cross-type command order is the scheduler's
@@ -120,7 +128,7 @@ public sealed class ShopSystem : ISystem
     /// <returns><see langword="true"/> when the session was opened.</returns>
     /// <remarks>
     /// <para>
-    /// The actor and the NPC must be alive and on the same map, within <see cref="InteractionRangeTiles"/>
+    /// The actor and the NPC must be alive and on the same map, within <see cref="InteractionRange"/>
     /// inclusive. A dead actor or NPC, an NPC without a shop, an NPC outside interaction range, or a shop
     /// identity that does not resolve in the snapshot is rejected without a write.
     /// </para>
@@ -169,12 +177,7 @@ public sealed class ShopSystem : ISystem
             return false;
         }
 
-        var actorPosition = world.Read<Position>(actor);
-        var npcPosition = world.Read<Position>(npc);
-
-        if (actorPosition.Map != npcPosition.Map
-            || ChebyshevDistance(actorPosition.Tile.X, actorPosition.Tile.Y, npcPosition.Tile.X, npcPosition.Tile.Y)
-                > InteractionRangeTiles)
+        if (!Within(world.Read<Position>(actor), world.Read<Position>(npc), InteractionRange))
         {
             reason = CommandRejectionReason.OutOfRangeTarget;
             return false;
@@ -217,7 +220,50 @@ public sealed class ShopSystem : ISystem
         write.Value = new ShopSession(ContentId<ShopDefinition>.Empty, Open: false);
     }
 
-    /// <summary>Closes the sessions that death, a zone transfer, or stale content invalidated.</summary>
+    /// <summary>Opens the shop of the NPC a player talks to.</summary>
+    private static void Interact(in SystemContext context, in InteractCommand command)
+    {
+        var world = context.World;
+
+        if (!TryGetActor(world, command.Actor, out var reason)
+            || !TryOpen(world, context.Content, command.Actor, command.Target, out reason))
+        {
+            Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        context.Events?.Emit(
+            new ShopOpenedEvent(command.Actor, world.Read<ShopSession>(command.Actor).Shop, context.Tick.Tick));
+    }
+
+    /// <summary>Whether a living NPC that keeps <paramref name="shop"/> is close to the actor.</summary>
+    private static bool HasKeeperNearby(in SystemContext context, World world, EntityHandle actor, ContentId<ShopDefinition> shop)
+    {
+        if (!world.Has<Position>(actor))
+        {
+            return false;
+        }
+
+        var position = world.Read<Position>(actor);
+        foreach (var npc in world.Query<NpcState>())
+        {
+            if (!IsDead(world, npc)
+                && world.Has<Position>(npc)
+                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var definition)
+                && definition.Shop == shop
+                && Within(position, world.Read<Position>(npc), LeaveRange))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Within(in Position from, in Position to, long range) =>
+        from.Map == to.Map && from.World.DistanceSquared(to.World) <= range * range;
+
+    /// <summary>Closes the sessions that death, distance, a zone transfer, or stale content invalidated.</summary>
     private static void CloseInvalidSessions(in SystemContext context, World world)
     {
         foreach (var handle in world.Query<ShopSession>())
@@ -230,12 +276,14 @@ public sealed class ShopSystem : ISystem
 
             var invalid = IsDead(world, handle)
                 || (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
-                || !context.Content.Definitions.Shops.TryGet(session.Shop, out _);
+                || !context.Content.Definitions.Shops.TryGet(session.Shop, out _)
+                || !HasKeeperNearby(context, world, handle, session.Shop);
 
             if (invalid)
             {
                 using var write = world.Write<ShopSession>(handle);
                 write.Value = new ShopSession(ContentId<ShopDefinition>.Empty, Open: false);
+                context.Events?.Emit(new ShopClosedEvent(handle, context.Tick.Tick));
             }
         }
     }
@@ -536,10 +584,6 @@ public sealed class ShopSystem : ISystem
         var total = (long)unitPrice * amount;
         return total > int.MaxValue ? int.MaxValue : (int)total;
     }
-
-    /// <summary>Computes the Chebyshev tile distance between two points.</summary>
-    private static int ChebyshevDistance(int leftX, int leftY, int rightX, int rightY) =>
-        Math.Max(Math.Abs(leftX - rightX), Math.Abs(leftY - rightY));
 
     /// <summary>Determines whether the entity is dead.</summary>
     private static bool IsDead(World world, EntityHandle actor) =>

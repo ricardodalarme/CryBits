@@ -493,6 +493,12 @@ internal sealed class InventoryZone
         World.Add(handle, PathFollow.Empty);
 
         Spatial.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
+        if (session is { IsOpen: true })
+        {
+            // An open shop closes unless its keeper stands near the buyer.
+            AddNpc(900 + key, tile, InventoryTestKit.Merchant);
+        }
+
         return handle;
     }
 

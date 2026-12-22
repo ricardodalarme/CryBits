@@ -665,6 +665,25 @@ public sealed class ServerTickHost :
             EmitFact(entry, pickedUp[index]);
         }
 
+        // The shop window concerns only the player who asked.
+        var opened = batch.Read<ShopOpenedEvent>();
+        for (var index = 0; index < opened.Length; index++)
+        {
+            if (opened[index].Entity == entry.LocalPlayer)
+            {
+                EmitFact(entry, opened[index]);
+            }
+        }
+
+        var closed = batch.Read<ShopClosedEvent>();
+        for (var index = 0; index < closed.Length; index++)
+        {
+            if (closed[index].Entity == entry.LocalPlayer)
+            {
+                EmitFact(entry, closed[index]);
+            }
+        }
+
         var purchased = batch.Read<ShopPurchaseEvent>();
         for (var index = 0; index < purchased.Length; index++)
         {
@@ -727,6 +746,14 @@ public sealed class ServerTickHost :
 
     /// <summary>Frames one pickup fact for one observer.</summary>
     private void EmitFact(ServerObserverReplication entry, in ItemPickedUpEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one shop-opened fact for its player.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ShopOpenedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one shop-closed fact for its player.</summary>
+    private void EmitFact(ServerObserverReplication entry, in ShopClosedEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Frames one shop-purchase fact for one observer.</summary>
