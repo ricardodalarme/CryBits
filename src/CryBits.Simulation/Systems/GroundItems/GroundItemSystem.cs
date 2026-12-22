@@ -60,7 +60,6 @@ namespace CryBits.Simulation.Systems.GroundItems;
         typeof(VitalsComponent),
         typeof(NpcState),
         typeof(InventoryState),
-        typeof(ShopSession),
         typeof(PlayerProfile),
     ],
     Writes = [typeof(InventoryState), typeof(GroundItem), typeof(Position)],
@@ -145,12 +144,6 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (HasOpenShop(world, command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
         if ((uint)command.InventorySlot >= InventoryState.Capacity || command.Amount <= 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
@@ -210,12 +203,6 @@ public sealed class GroundItemSystem : ISystem
         }
 
         if (!world.Has<InventoryState>(command.Actor) || !world.Has<Position>(command.Actor))
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if (HasOpenShop(world, command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -477,10 +464,6 @@ public sealed class GroundItemSystem : ISystem
 
         return true;
     }
-
-    /// <summary>Determines whether the entity currently has a shop window open.</summary>
-    private static bool HasOpenShop(World world, EntityHandle actor) =>
-        world.Has<ShopSession>(actor) && world.Read<ShopSession>(actor).IsOpen;
 
     /// <summary>Maps an inventory failure onto the stable client reason.</summary>
     private static CommandRejectionReason MapFailure(InventoryFailure failure) => failure switch
