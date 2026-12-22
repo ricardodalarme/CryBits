@@ -179,8 +179,22 @@
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )"
         }
       },
+      "crybits.content": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.core": {
         "type": "Project"
+      },
+      "crybits.modules": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Simulation.Contracts": "[1.0.0, )"
+        }
       },
       "crybits.protocol": {
         "type": "Project",
@@ -191,6 +205,13 @@
       },
       "crybits.protocol.schema": {
         "type": "Project"
+      },
+      "crybits.simulation.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
       },
       "Microsoft.CodeAnalysis.Common": {
         "type": "CentralTransitive",

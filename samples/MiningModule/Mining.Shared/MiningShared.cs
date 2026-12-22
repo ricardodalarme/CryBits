@@ -28,7 +28,7 @@ public readonly record struct OreNode(ContentId<OreDefinition> Ore);
 
 /// <summary>A player asks to mine a node.</summary>
 [Command("mygame.mine")]
-public readonly record struct Mine(EntityHandle Node);
+public readonly partial record struct Mine(EntityHandle Node);
 
 public sealed class MiningShared : IGameModule
 {
