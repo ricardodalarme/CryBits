@@ -1,39 +1,40 @@
 # Project layers
 
-The code as it is today, enforced by `tests/CryBits.Tests.Architecture`. The target is 16
-projects ([ADR-068](../../../../docs/decisions/0068-from-37-projects-to-about-17.md)). Change this page and the tests together.
+Enforced by `tests/CryBits.Architecture.Tests`, on the project files and on the compiled
+assemblies, so a type that arrives through another project's reference counts too. The layout
+is [ADR-068](../../../../docs/decisions/0068-from-37-projects-to-about-17.md). Change this page
+and the tests together. All names start with `CryBits.`.
 
-A project references only its own layer or lower ones. Composition roots may reference what they
-compose.
-
-| Layer | Projects | May reference |
+| Project | Holds | May use |
 |---|---|---|
-| 0 Foundation | `Core` | — |
-| 0 Foundation | `Content` | `Core` |
-| 0 Foundation | `Content.Format` | `Core`, `Content` |
-| 0 Foundation | `Protocol` | `Core` |
-| 0 Foundation | `Net` | `Core` |
-| 1 Content tooling | `Content.Compiler`, `Content.Workspace`, `Content.Cli` | foundation + content tooling below them |
-| 2 Simulation | `Simulation.Contracts` | `Core`, `Content` |
-| 2 Simulation | `Simulation.Movement` | `Core`, `Content`, `Simulation.Contracts` |
-| 2 Simulation | `Simulation` | `Core`, `Content`, `Simulation.Contracts`, `Simulation.Movement` |
-| 2 Simulation | `Simulation.Harness` | simulation + foundation |
-| 3 Persistence | `Persistence` | `Core`, `Content` |
-| 3 Persistence | `Persistence.EntityFrameworkCore` | `Core`, `Content`, `Persistence` |
-| 4 Server | `Server` | server-layer + `Core`, `Content`, `Protocol`, `Net`, `Simulation*`, `Persistence` |
-| 4 Server | `Server.Composition` | all server-layer projects + EF provider |
-| 4 Server | `Server.Host` | `Server.Composition` |
-| 5 Client | `Presentation` | `Core`, `Content` |
-| 5 Client | `Client.Runtime` | foundation + `Simulation.Contracts`, `Simulation.Movement`, `Presentation`, `Input` |
-| 5 Client | `Rendering`, `Rendering.MonoGame`, `Rendering.Skia`, `Input` | presentation/foundation |
-| 5 Client | `Client.Composition`, `Client.Host`, `Mcp` | client-layer below them |
-| 6 Editors | `Editors` | foundation, content tooling, `Rendering`, `Rendering.Skia` |
-| 7 Verification | `Testing`, `Tests.*`, `Benchmarks` | everything they test |
+| `Core` | ids, math, time, random | — |
+| `Content` | definitions, maps, bundle reading and writing | `Core` |
+| `Content.Pipeline` | load, validate, compile, editing workspace | `Core`, `Content` |
+| `Contracts` | components, commands, events, module API, movement kernel | `Core`, `Content` |
+| `Simulation` | ECS, scheduler, zones, server side of modules | `Core`, `Content`, `Contracts` |
+| `Testing` | scenarios, replay, invariants | `Core`, `Content`, `Contracts`, `Simulation` |
+| `Net`, `Protocol`, `Protocol.Schema`, `CodeGen` | transport, messages, generators | `Core`; each other |
+| `Persistence` | records, repositories, EF Core (`EntityFrameworkCore/`) | `Core`, `Content` |
+| `Server` | sessions, ticking, replication, composition | `Core`, `Content`, `Contracts`, `Protocol`, `Net`, `Simulation`, `Persistence` |
+| `Server.App` | the server program | `Core`, `Server` |
+| `Rendering` | draw lists, camera, views; no backend | `Core`, `Content` |
+| `Client` | replica, prediction, MonoGame, input, Gum, client side of modules | `Core`, `Content`, `Contracts`, `Protocol`, `Net`, `Rendering` |
+| `Client.App` | the client program | `Client` |
+| `Editor` | Avalonia editor and its Skia backend | `Core`, `Content`, `Content.Pipeline`, `Rendering` |
+| `Cli` | `crybits build`, `validate`, `mcp` | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering`, `Client` |
 
-## Forbidden edges
+## Third-party stacks
 
-- `Simulation → Protocol | Net | Persistence | Rendering | UI | Content.Format`
-- `Client.Runtime → Simulation` (the server ECS)
-- `Editors → Server | Protocol | Net | Simulation | Persistence`
-- `Content →` any serialization library, file I/O, JSON, database, or logging
+| Stack | Only in |
+|---|---|
+| LiteNetLib | `Net` |
+| MonoGame, Gum | `Client` |
+| Avalonia | `Editor` |
+| SkiaSharp | `Editor`, `Content.Pipeline` |
+| EF Core, database providers | `Persistence`, `Server` |
+
+## Also forbidden
+
+- `Content →` any database, or file I/O
+- `Client/Input →` the rest of the client, the simulation, or a backend
 - Any product assembly → `InternalsVisibleTo`

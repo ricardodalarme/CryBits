@@ -22,11 +22,11 @@ Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can han
 | Change | Proof |
 |---|---|
 | Rule or calculation | Unit test with edges: zero, negative, overflow, full, empty |
-| Tick behaviour | `CryBits.Simulation.Harness` scenario, same hash twice, events checked |
+| Tick behaviour | `CryBits.Testing` scenario, same hash twice, events checked |
 | Message | Round trip, golden bytes, random bytes |
 | Online flow | Two clients on loopback, then with delay and loss |
 | Saving | SQLite and PostgreSQL, crash and duplicate cases |
-| Boundary | `tests/CryBits.Tests.Architecture` |
+| Boundary | `tests/CryBits.Architecture.Tests` |
 | Editor or game screen | Headless test of the flow, plus a picture that you look at |
 | Speed | Benchmark before and after, same computer, in Release |
 | Whole feature | Played through the MCP Play tools (E17) once they exist |

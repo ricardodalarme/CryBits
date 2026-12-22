@@ -3,7 +3,8 @@
 An AI agent can make a game, use the editor and play the result. "Make a cave with three
 goblins and test it" should work. Engine contributors use the same tools for testing.
 
-> Target design. Only a prototype of the editor tools exists. See
+> Target design. `dotnet run --project src/CryBits.Cli -- mcp` serves the first play tools
+> (`.mcp.json` registers it). The editor tools are a prototype. See
 > [ADR-084](../decisions/0084-ai-agents-use-crybits-through-one-mcp-server.md).
 
 ```mermaid

@@ -3,8 +3,8 @@
 A module is one feature: its data, its rules and its screens. Combat, items, spells
 and quests are modules. So is anything a game adds. Both use the same API.
 
-> The API is approved. `CryBits.Modules`, `CryBits.Modules.Server` and `CryBits.Modules.Client`
-> hold it, and `samples/MiningModule` uses it. **The server, client and editor programs do not load
+> The API is approved. The `Modules` folders of `CryBits.Contracts`, `CryBits.Simulation` and
+> `CryBits.Client` hold it, and `samples/MiningModule` uses it. **The server, client and editor programs do not load
 > modules yet**, so a module runs in tests only. [Still open](#still-open) lists what else is missing.
 
 ## Parts of a feature
