@@ -14,9 +14,9 @@ namespace CryBits.Simulation.Systems.Progression;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system reads the experience facts of the tick from the event buffer and applies them in emission
-/// order. Party sharing is W4-J; in v1 the awarded entity -- the killer named by the producer -- takes
-/// the whole award. Experience is an accumulated <see cref="long"/> total, so a level-up compares the
+/// The system reads the experience facts of the previous phase from the event buffer and applies them in
+/// emission order. The producer decides who receives how much; kills are shared and applied by
+/// <see cref="Death.DeathSystem"/>. Experience is an accumulated <see cref="long"/> total, so a level-up compares the
 /// total against the threshold of the next level and never subtracts, which keeps the arithmetic
 /// unambiguous and saturating.
 /// </para>
@@ -56,26 +56,33 @@ public sealed class LevelingSystem : ISystem
             return;
         }
 
-        var world = context.World;
-        var rules = context.Content.Rules.Progression;
-
         for (var i = 0; i < awards.Length; i++)
         {
-            var award = awards[i];
-            if (award.Amount <= 0 || !world.Entities.IsAlive(award.Entity))
-            {
-                continue;
-            }
-
-            if (!world.Has<ProgressionComponent>(award.Entity)
-                || !world.Has<VitalsComponent>(award.Entity)
-                || !world.Has<PlayerProfile>(award.Entity))
-            {
-                continue;
-            }
-
-            Apply(context, world, award.Entity, award.Amount, rules);
+            Award(context, awards[i].Entity, awards[i].Amount);
         }
+    }
+
+    /// <summary>
+    /// Applies one experience award to a player. Ignores a non-positive amount and an entity that is not
+    /// a player.
+    /// </summary>
+    /// <remarks>
+    /// A producer that runs in the same phase as this system calls this directly, because the event it
+    /// emits only becomes readable in the next phase.
+    /// </remarks>
+    internal static void Award(in SystemContext context, CryBits.Core.Ids.EntityHandle handle, long amount)
+    {
+        var world = context.World;
+        if (amount <= 0
+            || !world.Entities.IsAlive(handle)
+            || !world.Has<ProgressionComponent>(handle)
+            || !world.Has<VitalsComponent>(handle)
+            || !world.Has<PlayerProfile>(handle))
+        {
+            return;
+        }
+
+        Apply(context, world, handle, amount, context.Content.Rules.Progression);
     }
 
     /// <summary>Applies one award: accumulates experience, levels up, and recomputes derived vitals.</summary>

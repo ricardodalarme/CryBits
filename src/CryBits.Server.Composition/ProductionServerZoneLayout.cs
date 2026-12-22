@@ -414,7 +414,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new NpcSpawnSystem(),
             new LevelingSystem(),
             new NpcRespawnSystem(),
-            new DeathSystem(),
+            new DeathSystem(parties),
             new PartySystem(parties),
             new TradeSystem(trades),
             new CharacterSnapshotSystem(snapshotSink, parties, snapshotOptions),

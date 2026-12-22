@@ -549,7 +549,7 @@ public sealed class HarnessWorld
             new NpcSpawnSystem(),
             new NpcRespawnSystem(),
             new LevelingSystem(),
-            new DeathSystem(),
+            new DeathSystem(parties),
             new PartySystem(parties),
             new TradeSystem(trades),
             new CharacterSnapshotSystem(sink, parties, options.SnapshotOptions),
