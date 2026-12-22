@@ -67,6 +67,31 @@ public sealed class CharacterPersistenceWorkerTests
     }
 
     [Fact]
+    public async Task ShutdownFlush_WritesASnapshotTheRunningLoopIsTakingFromTheQueue()
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var character = TestData.Character();
+        gateway.Seed(character);
+
+        // The flush has to land while the loop is between waking up and scheduling the snapshot. That window
+        // cannot be held open from outside, so the race is offered many times.
+        for (var attempt = 0; attempt < 2_000; attempt++)
+        {
+            var worker = CreateWorker(gateway, debounce: TimeSpan.Zero);
+            using var stop = new CancellationTokenSource();
+            var run = worker.RunAsync(stop.Token);
+
+            Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Disconnect));
+            var flush = await worker.FlushAsync(WaitLimit);
+
+            Assert.True(flush.IsComplete);
+            Assert.True(worker.SavedCount == 1, $"Attempt {attempt}: the flush completed before the snapshot was written.");
+            await stop.CancelAsync();
+            await run.WaitAsync(WaitLimit);
+        }
+    }
+
+    [Fact]
     public async Task ShutdownFlush_WritesSnapshotsThatAreStillDebouncing()
     {
         var gateway = new FakeCharacterPersistenceGateway();

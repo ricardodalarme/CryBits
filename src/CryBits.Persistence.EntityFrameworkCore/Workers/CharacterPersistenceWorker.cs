@@ -143,22 +143,16 @@ public sealed class CharacterPersistenceWorker
                     return;
                 }
 
-                CharacterSnapshotWorkItem? item;
                 try
                 {
-                    item = await _queue
-                        .WaitAsync(NextWait(), cancellationToken)
-                        .ConfigureAwait(false);
+                    await _queue.WaitAsync(NextWait(), cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
                     return;
                 }
 
-                if (item is not null)
-                {
-                    Accept(item);
-                }
+                AcceptQueued();
             }
         }
         finally
@@ -179,8 +173,7 @@ public sealed class CharacterPersistenceWorker
         var limit = timeout ?? _options.FlushTimeout;
         var deadline = _timeProvider.GetUtcNow() + limit;
 
-        DrainQueueIntoDue();
-        Pump();
+        MakeEverythingDue();
 
         while (true)
         {
@@ -210,44 +203,37 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
-    private void Accept(CharacterSnapshotWorkItem item)
-    {
-        lock (_gate)
-        {
-            if (_inFlight.ContainsKey(item.CharacterId))
-            {
-                _deferred[item.CharacterId] = Better(_deferred.GetValueOrDefault(item.CharacterId), item);
-                return;
-            }
-
-            Schedule(item, _timeProvider.GetUtcNow(), debounce: true);
-        }
-    }
-
-    private void DrainQueueIntoDue()
+    /// <summary>Moves every queued snapshot into the schedule.</summary>
+    /// <remarks>
+    /// Dequeue and scheduling happen under one hold of the gate, so <see cref="PendingCount"/> always sees
+    /// an accepted snapshot and a flush cannot complete ahead of it.
+    /// </remarks>
+    private void AcceptQueued()
     {
         lock (_gate)
         {
             var now = _timeProvider.GetUtcNow();
-            while (_queue.TryDequeue(out var queued) && queued is not null)
+            while (_queue.TryDequeue(out var item) && item is not null)
             {
-                if (_inFlight.ContainsKey(queued.CharacterId))
+                if (_inFlight.ContainsKey(item.CharacterId))
                 {
-                    _deferred[queued.CharacterId] = Better(
-                        _deferred.GetValueOrDefault(queued.CharacterId),
-                        queued);
+                    _deferred[item.CharacterId] = Better(_deferred.GetValueOrDefault(item.CharacterId), item);
                 }
                 else
                 {
-                    Schedule(queued, now, debounce: false);
+                    Schedule(item, now);
                 }
             }
+        }
+    }
 
-            if (_due.Count == 0)
-            {
-                return;
-            }
+    private void MakeEverythingDue()
+    {
+        lock (_gate)
+        {
+            AcceptQueued();
 
+            var now = _timeProvider.GetUtcNow();
             foreach (var characterId in _due.Keys.ToArray())
             {
                 _due[characterId] = new DueSnapshot(_due[characterId].Item, now);
@@ -258,23 +244,17 @@ public sealed class CharacterPersistenceWorker
     /// <summary>Schedules a snapshot without letting a lower-priority item replace a higher-priority one.</summary>
     /// <param name="item">The incoming snapshot.</param>
     /// <param name="now">The current time.</param>
-    /// <param name="debounce">Whether the debounce window applies to the incoming snapshot.</param>
-    private void Schedule(CharacterSnapshotWorkItem item, DateTimeOffset now, bool debounce)
+    private void Schedule(CharacterSnapshotWorkItem item, DateTimeOffset now)
     {
         if (_due.TryGetValue(item.CharacterId, out var existing) && existing.Item is not null)
         {
             if (!ReferenceEquals(Better(existing.Item, item), item))
             {
-                if (!debounce)
-                {
-                    _due[item.CharacterId] = new DueSnapshot(existing.Item, now);
-                }
-
                 return;
             }
         }
 
-        var dueAt = debounce && item.Priority > CharacterSnapshotPriority.Disconnect
+        var dueAt = item.Priority > CharacterSnapshotPriority.Disconnect
             ? now + _options.Debounce
             : now;
         _due[item.CharacterId] = new DueSnapshot(item, dueAt);
