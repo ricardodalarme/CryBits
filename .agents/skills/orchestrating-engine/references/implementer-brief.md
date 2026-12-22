@@ -14,6 +14,8 @@ Shared files you may edit: <list, or none>
 Do not touch: everything else, the main checkout, other worktrees
 Already decided: <ADR numbers and anything learned from earlier tickets>
 Show that it works by: <command, test or picture>
+Speed: land-ready in about 30 minutes. Commit each working step. Build and test only the
+       projects you touch; do not run eng/gates.sh or stress loops.
 
 Stop and report instead of guessing when an API, a design decision or a shared file is
 missing. Report in the format of the implementing-tickets skill.

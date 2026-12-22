@@ -20,32 +20,39 @@ python3 .work/work.py ready
 Finish lanes that already exist before opening new ones. Never delete a worktree with
 uncommitted or unmerged work: read it, then finish it or ask its owner.
 
-## The loop
+## Ship in batches
 
-1. **Choose** the highest-priority ready ticket on the path to the current milestone. See
-   [references/milestones.md](references/milestones.md).
-2. **Check it is still true.** Read the code it cites. Correct the ticket if the code moved.
-   Split a ticket that cannot be reviewed in one sitting.
-3. **Claim and open a lane:** `python3 .work/work.py claim <id> <name>`, then
+The goal is working commits on the integration branch every 20 to 30 minutes.
+
+1. **Choose** two or three ready tickets in different projects on the path to the current
+   milestone ([references/milestones.md](references/milestones.md)). Split anything that
+   cannot land in about 30 minutes.
+2. **Open a lane each:** `python3 .work/work.py claim <id> <name>`, then
    `./eng/lane-new.sh <slug>`.
-4. **Delegate** with [references/implementer-brief.md](references/implementer-brief.md).
-   Without subagents, do the work yourself inside the lane.
-5. **Read the whole diff.** A report is a claim, not evidence.
-6. **Review** in a fresh context with the `reviewing-changes` skill. One fix round, then a
-   second review of the blockers only. Still blocked: rethink the approach, do not patch.
-7. **Integrate** one lane at a time: check commits (`committing-changes`), then
-   `./eng/lane-finish.sh <slug>`.
-8. **Record:** `python3 .work/work.py set <id> done`, commits in the ticket log, and
+3. **Delegate** with [references/implementer-brief.md](references/implementer-brief.md).
+   An implementer commits as it goes, builds and tests only the projects it touched, never
+   runs `eng/gates.sh`, and never runs long stress loops.
+4. **Refill** a free lane as soon as its agent reports. Never wait for the whole batch.
+5. **Review** everything that is ready with one reviewer in a fresh context
+   (`reviewing-changes`). Read the diff yourself. Only blockers hold a lane back; warnings
+   become tickets unless the fix takes minutes. One fix round, then check the blockers.
+6. **Land** the ready lanes together: `./eng/lane-finish.sh <slug> <slug>...`. It stacks
+   them, runs the gates once on the tip and fast-forwards. A lane that is not ready waits
+   for the next batch. If the gates fail, drop the lane at fault and land the rest.
+7. **Record:** `python3 .work/work.py set <id> done`, commits in the ticket log, and
    `docs/roadmap.md` when someone can now do something new.
-9. Go to 1.
+8. Go to 1.
+
+Proof that takes long, such as 50 runs under load, runs in the background after landing;
+the ticket stays in `review` until it passes.
 
 ## Parallel work
 
-- Two or three lanes at most, and only when they touch different projects.
-- Run one full `eng/gates.sh` at a time. Two at once make timing tests fail.
+- Three lanes at most, and only when they touch different projects.
+- Run one `eng/gates.sh` at a time. Two at once make timing tests fail.
 - Shared files (`CryBits.slnx`, `Directory.*.props`, `eng/`, `.github/`, `docs/`,
   `AGENTS.md`) belong to one lane at a time. Give them to the ticket that needs them.
-- After integrating, rebase the other open lanes.
+- After landing, rebase the other open lanes with `git rebase --no-update-refs`.
 
 ## Milestone check
 

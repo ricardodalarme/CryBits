@@ -131,7 +131,8 @@ An ADR marked **proposed** is not permission to build it.
 2. Work only in your worktree under `.slim/worktrees/<slug>`.
 3. Read the ticket, the architecture page and the skill before editing.
 4. Implement only the declared scope.
-5. Run `./eng/gates.sh` (build, tests, dependency guard).
+5. Build and test what you changed. `./eng/gates.sh` runs once per batch, at landing
+   (`./eng/lane-finish.sh`); run it yourself when you work without an orchestrator.
 6. Commit with Angular conventional commits, one logical change per commit.
 7. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
 
