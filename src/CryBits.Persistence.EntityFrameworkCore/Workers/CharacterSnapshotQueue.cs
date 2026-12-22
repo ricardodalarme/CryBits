@@ -99,25 +99,16 @@ internal sealed class CharacterSnapshotQueue
         }
     }
 
-    /// <summary>Waits for a pending snapshot or the supplied timeout.</summary>
-    /// <param name="timeout">How long to wait, or <see langword="null"/> to wait indefinitely.</param>
+    /// <summary>Waits until a snapshot is enqueued, the queue completes, or the timeout elapses.</summary>
+    /// <param name="timeout">How long to wait.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The snapshot, or <see langword="null"/> when the wait elapsed or the queue completed.</returns>
-    public async Task<CharacterSnapshotWorkItem?> WaitAsync(
-        TimeSpan? timeout,
-        CancellationToken cancellationToken)
-    {
-        var signalled = await _signal
-            .WaitAsync(timeout ?? Timeout.InfiniteTimeSpan, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!signalled)
-        {
-            return null;
-        }
-
-        return TryDequeue(out var item) ? item : null;
-    }
+    /// <returns>A task that completes when there may be something to take.</returns>
+    /// <remarks>
+    /// Waiting takes nothing out. The consumer dequeues under its own lock, so a snapshot is never outside
+    /// both the queue and the consumer's bookkeeping, where a shutdown flush would not see it.
+    /// </remarks>
+    public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
+        _signal.WaitAsync(timeout, cancellationToken);
 
     /// <summary>Returns <see langword="true"/> when the queue no longer accepts items.</summary>
     public bool IsCompleted
