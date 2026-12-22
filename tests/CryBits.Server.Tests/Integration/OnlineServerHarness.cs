@@ -1,0 +1,683 @@
+using System.Buffers;
+using System.Collections.Immutable;
+using System.Globalization;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Results;
+using CryBits.Core.Time;
+using CryBits.Net.Abstractions;
+using CryBits.Persistence.Models;
+using CryBits.Protocol.Errors;
+using CryBits.Protocol.Framing;
+using CryBits.Protocol.Handshake;
+using CryBits.Protocol.Messages;
+using CryBits.Server.Auth;
+using CryBits.Server.Characters;
+using CryBits.Server.Interest;
+using CryBits.Server.Observability;
+using CryBits.Server.Options;
+using CryBits.Server.Persistence;
+using CryBits.Server.Replication;
+using CryBits.Server.Sessions;
+using CryBits.Server.Snapshots;
+using CryBits.Server.Ticking;
+using CryBits.Server.World;
+using CryBits.Server.Tests.Replication;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using VitalsComponent = CryBits.Simulation.Contracts.Components.Vitals;
+using ServerCharacterSnapshot = CryBits.Server.Characters.CharacterSnapshot;
+using ContentVitals = CryBits.Content.Definitions.Vitals;
+
+namespace CryBits.Server.Tests.Integration;
+
+/// <summary>Counts accepted attack requests for the online handshake harness.</summary>
+[System(Phase = SystemPhase.Simulation)]
+internal sealed class AttackCommandProbeSystem : ISystem
+{
+    /// <summary>The attacking handles recorded since the system started.</summary>
+    public List<EntityHandle> Attacked { get; } = [];
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        if (context.Commands is null)
+        {
+            return;
+        }
+
+        foreach (var command in context.Commands.Get<AttackCommand>())
+        {
+            Attacked.Add(command.Actor);
+        }
+    }
+}
+
+/// <summary>
+/// Persists enqueued character records through the fake repository and records the stored versions.
+/// </summary>
+internal sealed class RepositoryWriteWorker : ICharacterPersistenceWorker
+{
+    private readonly FakeCharacterRepository _repository;
+    private readonly List<(CharacterRecord Record, bool DisconnectPriority)> _pending = [];
+
+    public RepositoryWriteWorker(FakeCharacterRepository repository) => _repository = repository;
+
+    /// <summary>The records handed to the worker before the flush.</summary>
+    public List<(CharacterRecord Record, bool DisconnectPriority)> Enqueued { get; } = [];
+
+    /// <summary>The records stored by the last flush, in write order.</summary>
+    public List<CharacterRecord> Written { get; } = [];
+
+    /// <inheritdoc />
+    public int SavedCount => Written.Count;
+
+    /// <inheritdoc />
+    public int FailedCount { get; private set; }
+
+    /// <inheritdoc />
+    public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public bool TryEnqueue(CharacterRecord record, bool disconnectPriority)
+    {
+        Enqueued.Add((record, disconnectPriority));
+        lock (_pending)
+        {
+            _pending.Add((record, disconnectPriority));
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        List<(CharacterRecord Record, bool DisconnectPriority)> batch;
+        lock (_pending)
+        {
+            batch = [.. _pending];
+            _pending.Clear();
+        }
+
+        foreach (var item in batch)
+        {
+            if (!_repository.Characters.TryGetValue(item.Record.Id, out var current))
+            {
+                FailedCount++;
+                return false;
+            }
+
+            var stored = await _repository
+                .UpdateAsync(item.Record, current.Version, cancellationToken)
+                .ConfigureAwait(false);
+            if (stored.IsFailure)
+            {
+                FailedCount++;
+                return false;
+            }
+
+            Written.Add(stored.Value);
+        }
+
+        return true;
+    }
+}
+
+internal sealed class StubCharacterService : ICharacterService
+{
+    private readonly CharacterRecord _record;
+
+    public StubCharacterService(CharacterRecord record) => _record = record;
+
+    public Task<Result<ImmutableArray<CharacterListEntry>>> ListAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            Result<ImmutableArray<CharacterListEntry>>.Ok(
+                ImmutableArray.Create(
+                    new CharacterListEntry(_record.Id, _record.NameDisplay, _record.ClassId, _record.State.Level))));
+
+    public Task<Result<CharacterRecord>> CreateAsync(
+        Guid accountId,
+        CreateCharacterRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<CharacterRecord>.Fail(CharacterErrors.MissingStateError("unsupported")));
+
+    public Task<Result<CharacterSpawnRequest>> SelectAsync(
+        Guid accountId,
+        Guid characterId,
+        byte accessLevel,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            Result<CharacterSpawnRequest>.Fail(
+                CharacterErrors.MissingStateError("class")));
+
+    public Task<Result<CharacterRecord>> SaveAsync(
+        ServerCharacterSnapshot snapshot,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<CharacterRecord>.Fail(CharacterErrors.MissingStateError("unsupported")));
+}
+
+/// <summary>
+/// A full online server-facing harness over a real in-memory channel, session manager, handshake pipeline,
+/// tick host, and character persistence boundary.
+/// </summary>
+internal sealed class OnlineServerHarness : IAsyncDisposable
+{
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly SessionTimeoutOptions _timeouts;
+    private readonly ServerOptions _options;
+    private readonly SessionDrainer _drainer;
+    private readonly ILoggerFactory _loggerFactory = NullLoggerFactory.Instance;
+    private readonly List<SessionActor> _created = [];
+    private Task? _runTask;
+    private long _tick;
+    private uint _handshakeSequence;
+
+    public OnlineServerHarness(
+        bool publishContent = true,
+        ICharacterService? characters = null,
+        IAuthenticationService? authentication = null,
+        SessionTimeoutOptions? timeouts = null,
+        PartyRecord? party = null,
+        bool startSessionManager = true)
+    {
+        Clock = new FakeServerClock();
+        Content = BuildContent();
+        Zone = ReplicationTestKit.NewZone(Content, zoneId: TestData.Zone);
+        Readiness = new ContentReadinessState();
+        Snapshots = new SnapshotService();
+        World = new WorldRuntime(Readiness, Snapshots);
+        _ = World.AdoptZone(Zone);
+        Parties = new PartyRegistry(PartyRules.Default);
+
+        Accounts = new FakeAccountRepository();
+        CharactersRepository = new FakeCharacterRepository();
+        PartyRepository = new FakePartyRepository { Party = party };
+        StoreFactory = new FakePersistenceStoreFactory(Accounts, CharactersRepository, PartyRepository);
+
+        var hasher = new Argon2IdPasswordHasher(
+            new Argon2Parameters(MemorySizeKb: 8, Iterations: 1, Parallelism: 1));
+        var account = TestData.Account(username: Username, passwordHash: hasher.Hash(Password));
+        Accounts.Accounts[account.Id] = account;
+        Account = account;
+
+        Character = TestData.Character("Alice", accountId: account.Id) with { Version = 0 };
+        CharactersRepository.Characters[Character.Id] = Character;
+
+        PartyService = new PartyService(StoreFactory);
+        Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher);
+        Characters = characters ?? new CharacterService(StoreFactory, PartyService);
+        Spawner = new CharacterSpawner(Parties);
+        Worker = new RepositoryWriteWorker(CharactersRepository);
+        Persistence = new TickCharacterPersistence(
+            Worker,
+            new TickRate(30),
+            new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 });
+
+        Queue = new SessionCommandQueue(256);
+        Interest = new InterestManager(new InterestPolicy(2));
+        Decoder = new GameplayCommandMessageDecoder(Interest);
+        Metrics = new ServerMetrics();
+        MoveProbe = new MoveCommandProbeSystem();
+        AttackProbe = new AttackCommandProbeSystem();
+
+        _timeouts = timeouts ?? new SessionTimeoutOptions();
+        _options = new ServerOptions
+        {
+            TickRate = 30,
+            SnapshotRate = 30,
+            MaxSessions = 8,
+            SessionInboxCapacity = 32,
+            SessionTimeouts = _timeouts,
+            ZoneIds = [TestData.Zone.Value.ToString("D", CultureInfo.InvariantCulture)],
+        };
+
+        _drainer = new SessionDrainer(
+            new TickCharacterSessionPersistence(Persistence),
+            PartyService,
+            new TradeSessionRegistry(),
+            NullLogger<SessionDrainer>.Instance,
+            Metrics);
+
+        Listener = new ScriptedTransportListener();
+        Manager = new SessionManager(
+            new DelegateSessionActorFactory(CreateActor),
+            _options.MaxSessions,
+            Clock,
+            NullLogger<SessionManager>.Instance,
+            TimeSpan.FromMilliseconds(10),
+            Metrics);
+
+        var descriptors = new List<SystemDescriptor>
+        {
+            SystemDescriptor.FromInstance(MoveProbe),
+            SystemDescriptor.FromInstance(AttackProbe),
+            SystemDescriptor.FromInstance(new CharacterSnapshotSystem(Persistence, Parties)),
+        };
+        var definitions = new List<ServerZoneDefinition>
+        {
+            ServerZoneDefinition.Create(TestData.Zone, 7, descriptors, _ => Zone),
+        };
+        Layout = new TestServerZoneLayout(definitions);
+
+        Host = new ServerTickHost(
+            Manager,
+            World,
+            Readiness,
+            Layout,
+            Interest,
+            Queue,
+            Decoder,
+            Persistence,
+            Snapshots,
+            new ManualMonotonicClock(),
+            Metrics,
+            Microsoft.Extensions.Options.Options.Create(_options),
+            _loggerFactory,
+            presence: new PartySessionPresence(Parties));
+
+        if (publishContent)
+        {
+            Readiness.Publish(Content);
+            Snapshots.MarkBaseline(TestData.Zone);
+        }
+        else
+        {
+            Snapshots.MarkBaseline(TestData.Zone);
+        }
+
+        StartManager = startSessionManager;
+    }
+
+    public FakeServerClock Clock { get; }
+
+    public ContentSnapshot Content { get; }
+
+    public ZoneState Zone { get; }
+
+    public ContentReadinessState Readiness { get; }
+
+    public SnapshotService Snapshots { get; }
+
+    public WorldRuntime World { get; }
+
+    public PartyRegistry Parties { get; }
+
+    public FakeAccountRepository Accounts { get; }
+
+    public FakeCharacterRepository CharactersRepository { get; }
+
+    public FakePartyRepository PartyRepository { get; }
+
+    public FakePersistenceStoreFactory StoreFactory { get; }
+
+    public AccountRecord Account { get; }
+
+    public CharacterRecord Character { get; }
+
+    public PartyService PartyService { get; }
+
+    public IAuthenticationService Authentication { get; }
+
+    public ICharacterService Characters { get; }
+
+    public ICharacterSpawner Spawner { get; }
+
+    public RepositoryWriteWorker Worker { get; }
+
+    public TickCharacterPersistence Persistence { get; }
+
+    public SessionCommandQueue Queue { get; }
+
+    public InterestManager Interest { get; }
+
+    public GameplayCommandMessageDecoder Decoder { get; }
+
+    public ServerMetrics Metrics { get; }
+
+    public MoveCommandProbeSystem MoveProbe { get; }
+
+    public AttackCommandProbeSystem AttackProbe { get; }
+
+    public ScriptedTransportListener Listener { get; }
+
+    public SessionManager Manager { get; }
+
+    public IServerZoneLayout Layout { get; }
+
+    public ServerTickHost Host { get; }
+
+    public FakeSessionChannel? Channel { get; private set; }
+
+    public SessionActor? Actor { get; private set; }
+
+    public bool StartManager { get; }
+
+    public string Username => "alice";
+
+    public string Password => "secret";
+
+    public static ContentSnapshot BuildContent()
+    {
+        var basic = ReplicationTestKit.NewContent();
+        var classDefinition = new ClassDefinition
+        {
+            Id = TestData.ClassId,
+            Name = new LocalizationKey("class.online.test"),
+            Sprite = new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
+            AllowedGenders = Gender.Unisex,
+            BaseStats = new StatBlock(2, 3, 4, 5, 6),
+            BaseVitals = new ContentVitals(100, 30, 100, 30),
+            StartMap = TestData.Map,
+            StartPosition = new TilePosition(4, 5),
+            StartDirection = Direction.Down,
+        };
+        var definitions = new DefinitionSet(
+            new DefinitionCatalog<ClassDefinition>([classDefinition]),
+            basic.Definitions.Items,
+            basic.Definitions.Npcs,
+            basic.Definitions.Shops,
+            basic.Definitions.Tilesets);
+
+        return new ContentSnapshot(
+            TestData.Revision,
+            basic.SchemaVersion,
+            definitions,
+            basic.Maps,
+            basic.Assets,
+            basic.Rules,
+            basic.Localization);
+    }
+
+    public async Task<SessionActor> ConnectAsync(CancellationToken cancellationToken = default)
+    {
+        Channel = new FakeSessionChannel();
+        _runTask = Manager.RunAsync(Listener, _lifetime.Token);
+        Listener.Enqueue(Channel);
+
+        await Wait.UntilAsync(() => Actor is not null && Manager.Count == 1, "the session to be accepted");
+        await Wait.UntilAsync(
+            () => Actor!.State == SessionState.Authenticating,
+            "the session to accept the transport");
+        return Actor!;
+    }
+
+    public async Task<SessionActor> CompleteHandshakeAsync(
+        CancellationToken cancellationToken = default,
+        Guid? contentRevision = null,
+        ProtocolVersion? version = null,
+        ContentHash? schemaHash = null)
+    {
+        var actor = await ConnectAsync(cancellationToken);
+        Guid revision = contentRevision ?? (Readiness.IsContentReady ? Content.Revision.Value : Guid.Empty);
+
+        await SendHandshakeAsync(
+            MessageIds.ClientHello,
+            new ClientHello(
+                version ?? new ProtocolVersion(1, 0),
+                schemaHash ?? ProtocolSchema.Hash,
+                "crybits-test-client",
+                revision,
+                (ulong)ProtocolCapabilities.Snapshots),
+            cancellationToken);
+
+        var hello = await ReadControlAsync(cancellationToken);
+        Assert.Equal(MessageIds.ServerHello, hello.MessageId);
+        var serverHello = Assert.IsType<ServerHello>(hello.Payload);
+        Assert.NotEqual(Guid.Empty, serverHello.SessionToken);
+        Assert.Equal((ushort)30, serverHello.TickRate);
+        Assert.Equal((ushort)30, serverHello.SnapshotRate);
+        Assert.Equal((ushort)ProtocolCapabilities.Snapshots, (ushort)serverHello.Capabilities);
+
+        await SendHandshakeAsync(
+            MessageIds.Authenticate,
+            new Authenticate(Username, Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
+            cancellationToken);
+        var auth = await ReadControlAsync(cancellationToken);
+        Assert.Equal(MessageIds.AuthResult, auth.MessageId);
+        var authResult = Assert.IsType<AuthResult>(auth.Payload);
+        Assert.Equal(0, authResult.ErrorCode);
+        Assert.Equal(Account.Id, authResult.AccountId);
+        Assert.Equal(8, authResult.Characters.Length);
+        Assert.Equal(Character.Id, authResult.Characters[0].CharacterId);
+
+        await SendHandshakeAsync(
+            MessageIds.SelectCharacter,
+            new SelectCharacter(Character.Id),
+            cancellationToken);
+        var manifest = await ReadControlAsync(cancellationToken);
+        Assert.Equal(MessageIds.ContentManifest, manifest.MessageId);
+        var contentManifest = Assert.IsType<ContentManifest>(manifest.Payload);
+        Assert.Equal(Content.Revision, new ContentRevision(contentManifest.ContentRevision));
+        Assert.Equal((uint)Content.Assets.Count, contentManifest.AssetCount);
+
+        await SendHandshakeAsync(
+            MessageIds.ZoneReady,
+            new ZoneReady(TestData.Zone.Value, contentManifest.ContentRevision),
+            cancellationToken);
+
+        await Wait.UntilAsync(() => actor.State == SessionState.Active, "the session to become active");
+        return actor;
+    }
+
+    public async Task SendHandshakeAsync(ushort messageId, object payload, CancellationToken cancellationToken = default)
+    {
+        var channel = Channel ?? throw new InvalidOperationException("Connect before sending handshake frames.");
+        uint sequence = _handshakeSequence++;
+        channel.Push(
+            ChannelKind.Control,
+            Frame(messageId, payload, MessageChannel.Control, sequence));
+        await Task.CompletedTask;
+    }
+
+    public async Task SendCommandAsync(
+        ushort messageId,
+        object payload,
+        uint sequence,
+        CancellationToken cancellationToken = default)
+    {
+        var channel = Channel ?? throw new InvalidOperationException("Connect before sending commands.");
+        channel.Push(
+            ChannelKind.Commands,
+            Frame(messageId, payload, MessageChannel.Commands, sequence));
+        await Task.CompletedTask;
+    }
+
+    public async Task<(ushort MessageId, object? Payload, byte[] Raw)> ReadControlAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var channel = Channel ?? throw new InvalidOperationException("Connect before reading frames.");
+        await Wait.UntilAsync(
+            () => ControlFrameCount(channel) > _controlCursor,
+            "a control frame from the server");
+
+        byte[] raw;
+        lock (channel.Sent)
+        {
+            raw = channel.Sent.Where(static entry => entry.Channel == ChannelKind.Control)
+                .ElementAt(_controlCursor).Payload;
+        }
+
+        _controlCursor++;
+        var frame = FrameCodec.Read(new ReadOnlySequence<byte>(raw));
+        Assert.True(frame.Success, frame.Error?.Detail);
+        byte[] body = frame.Payload.IsSingleSegment
+            ? frame.Payload.FirstSpan.ToArray()
+            : frame.Payload.ToArray();
+        Assert.True(
+            MessageRegistry.TryRead(frame.Header.MessageId, body, out object? message, out var error),
+            error.Detail);
+        return (frame.Header.MessageId, message, raw);
+    }
+
+    public byte[] Frame(ushort messageId, object payload, MessageChannel channel, uint sequence)
+    {
+        var bodyWriter = new ArrayBufferWriter<byte>();
+        Assert.True(MessageRegistry.TryWrite(messageId, payload, bodyWriter));
+        var framed = new ArrayBufferWriter<byte>();
+        FrameCodec.Write(
+            framed,
+            FrameCodec.CreateHeader(messageId, FrameFlags.None, channel, sequence, bodyWriter.WrittenSpan),
+            bodyWriter.WrittenSpan);
+        return framed.WrittenMemory.ToArray();
+    }
+
+    public IReadOnlyList<ushort> SentControlMessageIds()
+    {
+        var channel = Channel ?? throw new InvalidOperationException("Connect before reading frames.");
+        var ids = new List<ushort>();
+        lock (channel.Sent)
+        {
+            foreach (var entry in channel.Sent)
+            {
+                if (entry.Channel != ChannelKind.Control)
+                {
+                    continue;
+                }
+
+                var frame = FrameCodec.Read(new ReadOnlySequence<byte>(entry.Payload));
+                if (frame.Success)
+                {
+                    ids.Add(frame.Header.MessageId);
+                }
+            }
+        }
+
+        return ids;
+    }
+
+    public TickResult Tick()
+    {
+        _tick++;
+        return Host.Execute(new Tick(_tick));
+    }
+
+    public SessionActor CreateDetachedActor(RecordingTransport transport)
+    {
+        var sessionId = new SessionId(Guid.CreateVersion7());
+        var frames = new SessionFrames(transport);
+        var pipeline = CreateHandshakePipeline(sessionId);
+        var actor = new SessionActor(
+            sessionId,
+            Clock,
+            frames,
+            _drainer,
+            Queue,
+            World,
+            _timeouts,
+            _options.SessionInboxCapacity,
+            NullLogger<SessionActor>.Instance,
+            Metrics,
+            transport,
+            pipeline);
+        _created.Add(actor);
+        return actor;
+    }
+
+    private int _controlCursor;
+
+    private int ControlFrameCount(FakeSessionChannel channel)
+    {
+        lock (channel.Sent)
+        {
+            var count = 0;
+            foreach (var entry in channel.Sent)
+            {
+                if (entry.Channel == ChannelKind.Control)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    private SessionActor CreateActor(ISessionChannel channel)
+    {
+        var transport = new SessionChannelTransport(channel);
+        var frames = new SessionFrames(transport);
+        var pipeline = CreateHandshakePipeline(channel.Id);
+        var actor = new SessionActor(
+            channel.Id,
+            Clock,
+            frames,
+            _drainer,
+            Queue,
+            World,
+            _timeouts,
+            _options.SessionInboxCapacity,
+            NullLogger<SessionActor>.Instance,
+            Metrics,
+            transport,
+            pipeline);
+        _created.Add(actor);
+        Actor = actor;
+        return actor;
+    }
+
+    private SessionHandshakePipeline CreateHandshakePipeline(SessionId sessionId) =>
+        new(
+            sessionId,
+            Clock,
+            _timeouts,
+            _options,
+            Authentication,
+            Characters,
+            World,
+            World,
+            Readiness,
+            Spawner,
+            Persistence,
+            NullLogger<SessionHandshakePipeline>.Instance);
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (StartManager)
+        {
+            await Manager.StopAcceptingAsync().ConfigureAwait(false);
+            await Manager.StopIngressAsync(TimeSpan.FromSeconds(5), CancellationToken.None).ConfigureAwait(false);
+        }
+
+        await _lifetime.CancelAsync().ConfigureAwait(false);
+        if (_runTask is not null)
+        {
+            try
+            {
+                await _runTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        await Listener.DisposeAsync().ConfigureAwait(false);
+        await Host.DisposeAsync().ConfigureAwait(false);
+        Metrics.Dispose();
+        _lifetime.Dispose();
+    }
+
+    private sealed class DelegateSessionActorFactory : ISessionActorFactory
+    {
+        private readonly Func<ISessionChannel, SessionActor> _create;
+
+        public DelegateSessionActorFactory(Func<ISessionChannel, SessionActor> create) => _create = create;
+
+        public SessionActor Create(ISessionChannel channel) => _create(channel);
+    }
+}
