@@ -1,6 +1,9 @@
+using System.Globalization;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Server.Observability;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Snapshots;
@@ -103,7 +106,7 @@ public sealed record TickPersistenceOptions
 /// drain enqueue may interleave with a tick pump.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep, ITradeJournal
 {
     private readonly ICharacterPersistenceWorker _worker;
     private readonly CharacterSaveQueue _queue;
@@ -358,46 +361,51 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        CharacterRecord record;
-
+        // Held across the queue handover (the queue never takes the gate back), so a trade cannot land
+        // between reading the record and queuing it.
         lock (_stateGate)
         {
-            record = _projected.TryGetValue(snapshot.Key, out var projected)
-                ? projected
-                : snapshot.Record;
+            CharacterRecord record;
 
-            if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
+            lock (_stateGate)
             {
-                var elapsed = _tick.Value - savedAt;
-                if (elapsed > 0)
+                record = _projected.TryGetValue(snapshot.Key, out var projected)
+                    ? projected
+                    : snapshot.Record;
+
+                if (_playedSince.TryGetValue(snapshot.Key, out var savedAt))
                 {
-                    record = WithPlayedTicks(record, record.State.PlayedTicks + elapsed);
+                    var elapsed = _tick.Value - savedAt;
+                    if (elapsed > 0)
+                    {
+                        record = WithPlayedTicks(record, record.State.PlayedTicks + elapsed);
+                    }
                 }
             }
-        }
 
-        // The queue is entered outside the gate: it is independently synchronized, and a refused enqueue must
-        // not hold the tick thread behind a draining session.
-        if (!RequestSave(record, priority))
-        {
-            // The projection is retained, not consumed: the queue refused the save, and a retry still has to
-            // write the freshest simulated state instead of the session's selection-time record.
-            return false;
-        }
-
-        lock (_stateGate)
-        {
-            // The drain save consumed the projection: a second save must not resurrect state that was already
-            // written, and the entry must not outlive the character's world lifetime once it is persisted.
-            _projected.Remove(snapshot.Key);
-
-            if (_bindings.ContainsKey(snapshot.Key))
+            // The queue is entered outside the gate: it is independently synchronized, and a refused enqueue must
+            // not hold the tick thread behind a draining session.
+            if (!RequestSave(record, priority))
             {
-                _playedSince[snapshot.Key] = _tick.Value;
+                // The projection is retained, not consumed: the queue refused the save, and a retry still has to
+                // write the freshest simulated state instead of the session's selection-time record.
+                return false;
             }
-        }
 
-        return true;
+            lock (_stateGate)
+            {
+                // The drain save consumed the projection: a second save must not resurrect state that was already
+                // written, and the entry must not outlive the character's world lifetime once it is persisted.
+                _projected.Remove(snapshot.Key);
+
+                if (_bindings.ContainsKey(snapshot.Key))
+                {
+                    _playedSince[snapshot.Key] = _tick.Value;
+                }
+            }
+
+            return true;
+        }
     }
 
     /// <inheritdoc />
@@ -540,6 +548,57 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _playedSince[snapshot.Key] = snapshot.Tick.Value;
         }
 
+        return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Refuses, which cancels the trade, when either character cannot be saved. An accepted trade is written
+    /// as one transaction with both characters.
+    /// </remarks>
+    public bool TryRecord(in TradeJournalEntry entry)
+    {
+        lock (_stateGate)
+        {
+            if (Volatile.Read(ref _sealed) != 0
+                || !TryApplyTrade(entry.ParticipantA, entry.InventoryA, out var first)
+                || !TryApplyTrade(entry.ParticipantB, entry.InventoryB, out var second))
+            {
+                return false;
+            }
+
+            var json = string.Create(
+                CultureInfo.InvariantCulture,
+                $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}""");
+
+            if (!_worker.TryEnqueueTrade(first, second, json))
+            {
+                _metrics?.Rejected();
+                return false;
+            }
+
+            // Anything still queued here predates the trade.
+            _queue.Discard(first.Id);
+            _queue.Discard(second.Id);
+            _projected[entry.ParticipantA] = first;
+            _projected[entry.ParticipantB] = second;
+            return true;
+        }
+    }
+
+    private bool TryApplyTrade(EntityKey key, InventoryState inventory, out CharacterRecord record)
+    {
+        if (!_projected.TryGetValue(key, out var current) && !_bindings.TryGetValue(key, out current))
+        {
+            record = null!;
+            return false;
+        }
+
+        record = current.WithState(
+            current.State with { Inventory = CharacterSnapshotProjector.ProjectInventory(inventory) },
+            current.ContentRevision,
+            _timeProvider.GetUtcNow(),
+            current.LastSeenAt);
         return true;
     }
 

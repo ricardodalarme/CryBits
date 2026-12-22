@@ -328,6 +328,55 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void A_trade_is_handed_over_as_one_pair_and_drops_the_older_queued_saves()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var first = PersistenceTestKit.Record();
+        var secondKey = new EntityKey(Guid.CreateVersion7());
+        var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.BindCharacter(secondKey, second);
+        persistence.BeginTick(new Tick(10));
+        var older = PersistenceTestKit.Snapshot(hp: 17);
+        Assert.True(persistence.TryEnqueue(in older));
+
+        var item = new CryBits.Simulation.Contracts.Components.ItemStack(
+            new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7()), 3);
+        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            default,
+            new Tick(10),
+            PersistenceTestKit.Key,
+            secondKey,
+            CryBits.Simulation.Contracts.Components.InventoryState.Empty,
+            CryBits.Simulation.Contracts.Components.InventoryState.Empty.WithSlot(0, item));
+
+        Assert.True(persistence.TryRecord(in entry));
+
+        var trade = Assert.Single(worker.Trades);
+        Assert.Empty(trade.First.State.Inventory);
+        Assert.Equal(17, trade.First.State.Vitals.Hp);
+        Assert.Equal(3, Assert.Single(trade.Second.State.Inventory).Amount);
+        Assert.Equal(0, persistence.Queue.Count);
+
+        worker.Accept = false;
+        Assert.False(persistence.TryRecord(in entry));
+    }
+
+    [Fact]
+    public void A_trade_with_a_character_that_cannot_be_saved_is_refused()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+            default, new Tick(1), PersistenceTestKit.Key, new EntityKey(Guid.CreateVersion7()), default, default);
+
+        Assert.False(persistence.TryRecord(in entry));
+        Assert.Empty(worker.Trades);
+    }
+
+    [Fact]
     public void ARefusedDrainSaveRetainsTheProjectionForARetry()
     {
         var worker = new FakeWorker();
@@ -588,6 +637,19 @@ public sealed class TickCharacterPersistenceTests
             return true;
         }
 
+        public List<(CharacterRecord First, CharacterRecord Second)> Trades { get; } = [];
+
+        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson)
+        {
+            if (!Accept)
+            {
+                return false;
+            }
+
+            Trades.Add((first, second));
+            return true;
+        }
+
         public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
             FlushCount++;
@@ -612,6 +674,8 @@ public sealed class TickCharacterPersistenceTests
                 record,
                 disconnectPriority ? CharacterSnapshotPriority.Disconnect : CharacterSnapshotPriority.Dirty);
 
+        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
+
         public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
         {
             var result = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
@@ -635,5 +699,10 @@ public sealed class TickCharacterPersistenceTests
             long expectedVersion,
             CancellationToken cancellationToken) =>
             _repository.UpdateAsync(record, expectedVersion, cancellationToken);
+
+        public Task<CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
+            System.Collections.Immutable.ImmutableArray<CharacterRecord> records,
+            System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Outbox.OutboxMessage> changes,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

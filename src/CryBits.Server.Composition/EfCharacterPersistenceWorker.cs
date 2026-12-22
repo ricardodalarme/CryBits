@@ -17,6 +17,7 @@ namespace CryBits.Server.Composition;
 public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
 {
     private readonly CharacterPersistenceWorker _worker;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the adapter.</summary>
     /// <param name="options">The server options.</param>
@@ -40,6 +41,7 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
             FlushTimeout = TimeSpan.FromSeconds(options.Persistence.FlushTimeoutSeconds),
         };
 
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _worker = new CharacterPersistenceWorker(gateway, workerOptions, timeProvider);
     }
 
@@ -57,6 +59,20 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
         _worker.TryEnqueue(
             record,
             disconnectPriority ? CharacterSnapshotPriority.Disconnect : CharacterSnapshotPriority.Dirty);
+
+    /// <inheritdoc />
+    public bool TryEnqueueTrade(
+        CryBits.Persistence.Models.CharacterRecord first,
+        CryBits.Persistence.Models.CharacterRecord second,
+        string tradeJson)
+    {
+        var now = _timeProvider.GetUtcNow();
+        return _worker.TryEnqueueTogether(
+            first,
+            second,
+            new CryBits.Persistence.Outbox.OutboxMessage(
+                Guid.CreateVersion7(now), "trade.committed", tradeJson, now, ProcessedAt: null, Attempts: 0));
+    }
 
     /// <inheritdoc />
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)

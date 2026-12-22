@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 
@@ -26,5 +28,15 @@ public interface ICharacterPersistenceGateway
     Task<Result<CharacterRecord>> SaveAsync(
         CharacterRecord record,
         long expectedVersion,
+        CancellationToken cancellationToken);
+
+    /// <summary>Writes several characters and the records of why they changed in one transaction.</summary>
+    /// <param name="records">The characters to write, each carrying the version it expects to replace.</param>
+    /// <param name="changes">The durable records of the change, such as committed trades.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The stored characters, or a stable failure after which nothing was written.</returns>
+    Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
+        ImmutableArray<CharacterRecord> records,
+        ImmutableArray<OutboxMessage> changes,
         CancellationToken cancellationToken);
 }

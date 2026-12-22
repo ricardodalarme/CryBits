@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Repositories;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 
@@ -54,5 +56,50 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
         return await store.Characters
             .UpdateAsync(record, expectedVersion, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
+        ImmutableArray<CharacterRecord> records,
+        ImmutableArray<OutboxMessage> changes,
+        CancellationToken cancellationToken)
+    {
+        await using var store = _storeFactory();
+
+        var begun = await store.UnitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (begun.IsFailure)
+        {
+            return Result<ImmutableArray<CharacterRecord>>.Fail(begun.Error);
+        }
+
+        // Disposing an uncommitted transaction rolls it back, which covers every early return.
+        await using var transaction = begun.Value;
+        var stored = ImmutableArray.CreateBuilder<CharacterRecord>(records.Length);
+        foreach (var record in records)
+        {
+            var saved = await store.Characters
+                .UpdateAsync(record, record.Version, cancellationToken)
+                .ConfigureAwait(false);
+            if (saved.IsFailure)
+            {
+                return Result<ImmutableArray<CharacterRecord>>.Fail(saved.Error);
+            }
+
+            stored.Add(saved.Value);
+        }
+
+        foreach (var change in changes)
+        {
+            var appended = await store.Outbox.EnqueueAsync(change, cancellationToken).ConfigureAwait(false);
+            if (appended.IsFailure)
+            {
+                return Result<ImmutableArray<CharacterRecord>>.Fail(appended.Error);
+            }
+        }
+
+        var committed = await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return committed.IsSuccess
+            ? Result<ImmutableArray<CharacterRecord>>.Ok(stored.MoveToImmutable())
+            : Result<ImmutableArray<CharacterRecord>>.Fail(committed.Error);
     }
 }

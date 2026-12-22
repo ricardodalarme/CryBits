@@ -26,6 +26,16 @@ public interface ICharacterPersistenceWorker
     /// <returns><see langword="true"/> when the snapshot was accepted.</returns>
     bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority);
 
+    /// <summary>Queues two characters that traded, to be written in one transaction with the trade record.</summary>
+    /// <param name="first">The first character after the trade.</param>
+    /// <param name="second">The second character after the trade.</param>
+    /// <param name="tradeJson">The trade record.</param>
+    /// <returns><see langword="true"/> when the pair was accepted.</returns>
+    bool TryEnqueueTrade(
+        CryBits.Persistence.Models.CharacterRecord first,
+        CryBits.Persistence.Models.CharacterRecord second,
+        string tradeJson);
+
     /// <summary>Stops accepting snapshots and flushes everything already queued.</summary>
     /// <param name="timeout">The flush deadline, or <see langword="null"/> for the configured default.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>

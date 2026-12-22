@@ -188,8 +188,7 @@ public static class ServerCompositionExtensions
         // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox and party
         // repository wiring is the persistence worker's job, and the tick must never block on storage. They
         // are registered as singletons so a drain step can be attached without re-composing the layout.
-        services.TryAddSingleton(static _ => new BoundedTradeJournal());
-        services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<BoundedTradeJournal>());
+        services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton(static _ => new BoundedPartyStore());
         services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
 

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
+using InventoryState = CryBits.Simulation.Contracts.Components.InventoryState;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Persistence;
@@ -150,7 +151,7 @@ public static class CharacterSnapshotProjector
                     progression.Agility,
                     progression.Will),
                 new Vitals(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
-                ProjectInventory(in snapshot),
+                ProjectInventory(snapshot.Inventory),
                 ProjectEquipment(in snapshot),
                 ProjectHotbar(in snapshot),
                 baseline.State.PartyId,
@@ -166,9 +167,8 @@ public static class CharacterSnapshotProjector
     }
 
     /// <summary>Copies the occupied inventory slots into the durable sparse form.</summary>
-    private static ImmutableArray<InventorySlotState> ProjectInventory(in SimulationSnapshot snapshot)
+    internal static ImmutableArray<InventorySlotState> ProjectInventory(InventoryState inventory)
     {
-        var inventory = snapshot.Inventory;
         var slots = inventory.Slots;
         var builder = ImmutableArray.CreateBuilder<InventorySlotState>(inventory.UsedSlotCount);
 

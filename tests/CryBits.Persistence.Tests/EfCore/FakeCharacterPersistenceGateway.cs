@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
@@ -151,6 +153,39 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
         finally
         {
             Interlocked.Decrement(ref _active);
+        }
+    }
+
+    /// <summary>The number of joint saves that still fail before one succeeds.</summary>
+    public int FailJointSaves { get; set; }
+
+    /// <summary>The joint saves that were applied.</summary>
+    public List<ImmutableArray<CharacterRecord>> JointSaves { get; } = [];
+
+    /// <inheritdoc />
+    public Task<Result<ImmutableArray<CharacterRecord>>> SaveTogetherAsync(
+        ImmutableArray<CharacterRecord> records,
+        ImmutableArray<OutboxMessage> changes,
+        CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (FailJointSaves > 0)
+            {
+                FailJointSaves--;
+                return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
+                    PersistenceErrors.UnavailableError("Injected outage.")));
+            }
+
+            ImmutableArray<CharacterRecord> stored =
+                [.. records.Select(record => record with { Version = record.Version + 1 })];
+            foreach (var record in stored)
+            {
+                _stored[record.Id] = record;
+            }
+
+            JointSaves.Add(stored);
+            return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Ok(stored));
         }
     }
 

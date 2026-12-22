@@ -1,0 +1,113 @@
+using System.Collections.Immutable;
+using CryBits.Persistence.EntityFrameworkCore.Workers;
+using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
+
+#pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
+
+namespace CryBits.Persistence.Tests.EfCore;
+
+/// <summary>A trade stores both characters or neither, wherever the write stops.</summary>
+public sealed class TradeSaveTests
+{
+    private const int Items = 5;
+
+    [Fact]
+    public async Task Sqlite_keeps_every_item_when_the_trade_write_stops_at_any_step()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await StopAtEveryStepAsync(database);
+    }
+
+    [Fact]
+    public async Task A_failed_trade_save_is_retried_as_a_pair_with_the_newest_state()
+    {
+        var gateway = new FakeCharacterPersistenceGateway { FailJointSaves = 2 };
+        var (giver, taker) = Pair();
+        var worker = new CharacterPersistenceWorker(
+            gateway,
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+
+        Assert.True(worker.TryEnqueue(giver, CharacterSnapshotPriority.Dirty));
+        Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
+        var later = Holding(taker, Items);
+        later = later.WithState(later.State with { Level = 7 }, later.ContentRevision, TestData.Updated, null);
+        Assert.True(worker.TryEnqueue(later, CharacterSnapshotPriority.Disconnect));
+
+        var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(flush.IsComplete);
+        Assert.Empty(gateway.Saves);
+        var saved = Assert.Single(gateway.JointSaves);
+        Assert.Equal(Items, saved.Sum(Count));
+        Assert.Equal(7, saved.Single(record => record.Id == taker.Id).State.Level);
+    }
+
+    internal static async Task StopAtEveryStepAsync(ProviderTestDatabase database)
+    {
+        var (giver, taker) = Pair();
+        var account = TestData.Account();
+        await database.SeedAsync(giver, account);
+        await database.SeedAsync(taker, account);
+        var gateway = new EfCharacterPersistenceGateway(database.CreateStore);
+        ImmutableArray<CharacterRecord> after = [Holding(giver, 0), Holding(taker, Items)];
+
+        // Stops after the first character: the second cannot be written.
+        var secondFails = await gateway.SaveTogetherAsync(
+            [after[0], after[1] with { Version = 40 }], [Trade()], CancellationToken.None);
+        Assert.True(secondFails.IsFailure);
+        await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: Items, takerItems: 0);
+
+        // Stops after both characters: the trade record cannot be written.
+        var trade = Trade();
+        await using (var store = database.CreateStore())
+        {
+            Assert.True((await store.Outbox.EnqueueAsync(trade)).IsSuccess);
+        }
+
+        var recordFails = await gateway.SaveTogetherAsync(after, [trade], CancellationToken.None);
+        Assert.True(recordFails.IsFailure);
+        await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: Items, takerItems: 0);
+
+        // Nothing stops it.
+        var committed = await gateway.SaveTogetherAsync(after, [Trade()], CancellationToken.None);
+        Assert.True(committed.IsSuccess, committed.IsFailure ? committed.Error.Message : null);
+        await AssertStoredAsync(gateway, giver.Id, taker.Id, giverItems: 0, takerItems: Items);
+    }
+
+    private static async Task AssertStoredAsync(
+        EfCharacterPersistenceGateway gateway,
+        Guid giver,
+        Guid taker,
+        int giverItems,
+        int takerItems)
+    {
+        var first = await gateway.LoadAsync(giver, CancellationToken.None);
+        var second = await gateway.LoadAsync(taker, CancellationToken.None);
+        Assert.Equal(giverItems, Count(first.Value));
+        Assert.Equal(takerItems, Count(second.Value));
+    }
+
+    private static (CharacterRecord Giver, CharacterRecord Taker) Pair() =>
+        (
+            Holding(TestData.Character(), Items),
+            Holding(
+                TestData.Character(id: TestData.OtherCharacterId, nameNormalized: "zoe", nameDisplay: "Zoe"),
+                0)
+        );
+
+    private static CharacterRecord Holding(CharacterRecord character, int amount) =>
+        character.WithState(
+            character.State with
+            {
+                Inventory = amount == 0 ? [] : [new InventorySlotState(0, TestData.ItemId, amount)],
+            },
+            character.ContentRevision,
+            TestData.Updated,
+            null);
+
+    private static int Count(CharacterRecord record) => record.State.Inventory.Sum(slot => slot.Amount);
+
+    private static OutboxMessage Trade() =>
+        new(Guid.CreateVersion7(), "trade.committed", "{}", TestData.Updated, ProcessedAt: null, Attempts: 0);
+}

@@ -18,6 +18,14 @@ namespace CryBits.Persistence.Tests.EfCore;
 /// </remarks>
 public sealed class PostgresProviderTests
 {
+    // Here rather than with the other trade tests: this class alone may reset the shared database.
+    [Fact]
+    public async Task Postgres_keeps_every_item_when_the_trade_write_stops_at_any_step()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await TradeSaveTests.StopAtEveryStepAsync(database);
+    }
+
     [Fact]
     public async Task Migrations_ApplyFromEmptyAndAreIdempotent()
     {

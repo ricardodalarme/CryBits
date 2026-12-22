@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Outbox;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 
@@ -43,6 +45,9 @@ public sealed class CharacterPersistenceWorker
     private readonly Dictionary<Guid, CharacterSnapshotWorkItem> _deferred = [];
     private readonly Dictionary<Guid, Task> _inFlight = [];
     private readonly Dictionary<Guid, long> _savedVersions = [];
+
+    /// <summary>Unwritten joint saves, oldest first. Guarded by the gate.</summary>
+    private readonly List<Group> _groups = [];
     private int _isRunning;
     private int _saved;
     private int _failed;
@@ -120,6 +125,45 @@ public sealed class CharacterPersistenceWorker
     {
         ArgumentNullException.ThrowIfNull(item);
         return _queue.TryEnqueue(item);
+    }
+
+    /// <summary>Queues two characters that changed together, to be written in one transaction.</summary>
+    /// <param name="first">The first character after the change.</param>
+    /// <param name="second">The second character after the change.</param>
+    /// <param name="change">The durable record of the change, written in the same transaction.</param>
+    /// <returns><see langword="true"/> when the pair was accepted.</returns>
+    /// <remarks>
+    /// Older pending snapshots of both characters are dropped, and every later snapshot replaces the
+    /// character inside the pair until it is written, so neither is ever stored without the other. A failed
+    /// write is retried and never split.
+    /// </remarks>
+    public bool TryEnqueueTogether(CharacterRecord first, CharacterRecord second, OutboxMessage change)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        ArgumentNullException.ThrowIfNull(change);
+
+        lock (_gate)
+        {
+            if (_queue.IsCompleted || _groups.Count >= _options.Capacity || first.Id == second.Id)
+            {
+                return false;
+            }
+
+            var group = new Group(change, _timeProvider.GetUtcNow());
+            foreach (var record in (ReadOnlySpan<CharacterRecord>)[first, second])
+            {
+                _queue.Discard(record.Id);
+                _due.Remove(record.Id);
+                _deferred.Remove(record.Id);
+                group.Members[record.Id] = record;
+            }
+
+            _groups.Add(group);
+        }
+
+        _queue.Wake();
+        return true;
     }
 
     /// <summary>Runs the worker until the token is cancelled or the queue is completed and drained.</summary>
@@ -215,7 +259,11 @@ public sealed class CharacterPersistenceWorker
             var now = _timeProvider.GetUtcNow();
             while (_queue.TryDequeue(out var item) && item is not null)
             {
-                if (_inFlight.ContainsKey(item.CharacterId))
+                if (NewestGroupOf(item.CharacterId) is { IsWriting: false } group)
+                {
+                    group.Members[item.CharacterId] = item.Snapshot;
+                }
+                else if (_inFlight.ContainsKey(item.CharacterId))
                 {
                     _deferred[item.CharacterId] = Better(_deferred.GetValueOrDefault(item.CharacterId), item);
                 }
@@ -237,6 +285,11 @@ public sealed class CharacterPersistenceWorker
             foreach (var characterId in _due.Keys.ToArray())
             {
                 _due[characterId] = new DueSnapshot(_due[characterId].Item, now);
+            }
+
+            foreach (var group in _groups)
+            {
+                group.DueAt = now;
             }
         }
     }
@@ -265,6 +318,7 @@ public sealed class CharacterPersistenceWorker
         lock (_gate)
         {
             var now = _timeProvider.GetUtcNow();
+            PumpGroups(now);
             List<CharacterSnapshotWorkItem>? ready = null;
             foreach (var (characterId, due) in _due)
             {
@@ -296,6 +350,109 @@ public sealed class CharacterPersistenceWorker
             }
         }
     }
+
+    private void PumpGroups(DateTimeOffset now)
+    {
+        // A group waits for every older group that shares a character, so changes land in order.
+        HashSet<Guid> earlier = [];
+        foreach (var group in _groups)
+        {
+            var blocked = group.IsWriting
+                || group.DueAt > now
+                || group.Members.Keys.Any(id => earlier.Contains(id) || _inFlight.ContainsKey(id));
+            earlier.UnionWith(group.Members.Keys);
+            if (blocked || !_saveSlots.Wait(0))
+            {
+                continue;
+            }
+
+            group.IsWriting = true;
+            var write = Task.Run(() => SaveGroupAsync(group), CancellationToken.None);
+            foreach (var characterId in group.Members.Keys)
+            {
+                _inFlight[characterId] = write;
+            }
+        }
+    }
+
+    private async Task SaveGroupAsync(Group group)
+    {
+        ImmutableArray<CharacterRecord> records;
+        lock (_gate)
+        {
+            records =
+            [
+                .. group.Members.Values.Select(record =>
+                    _savedVersions.TryGetValue(record.Id, out var version) && version > record.Version
+                        ? record with { Version = version }
+                        : record),
+            ];
+        }
+
+        Result<ImmutableArray<CharacterRecord>> result;
+        try
+        {
+            result = await _gateway
+                .SaveTogetherAsync(records, [group.Change], CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            result = Result<ImmutableArray<CharacterRecord>>.Fail(
+                PersistenceErrors.UnavailableError($"Writing a joint save failed: {exception.Message}"));
+        }
+
+        lock (_gate)
+        {
+            group.IsWriting = false;
+            foreach (var characterId in group.Members.Keys.ToArray())
+            {
+                _inFlight.Remove(characterId);
+                var hasNewer = _deferred.Remove(characterId, out var newer);
+                if (result.IsSuccess)
+                {
+                    if (hasNewer)
+                    {
+                        _due[characterId] = new DueSnapshot(newer!, _timeProvider.GetUtcNow());
+                    }
+                }
+                else if (hasNewer)
+                {
+                    // Writing it alone would store one side of the change.
+                    (NewestGroupOf(characterId) ?? group).Members[characterId] = newer!.Snapshot;
+                }
+            }
+
+            if (result.IsSuccess)
+            {
+                _groups.Remove(group);
+                foreach (var stored in result.Value)
+                {
+                    _savedVersions[stored.Id] = stored.Version;
+                }
+
+                _saved += result.Value.Length;
+            }
+            else
+            {
+                group.DueAt = _timeProvider.GetUtcNow() + _options.IdlePollInterval;
+                _failed++;
+            }
+        }
+
+        _saveSlots.Release();
+
+        foreach (var record in records)
+        {
+            _observer?.Invoke(new CharacterPersistenceOutcome(
+                record.Id,
+                result.IsSuccess ? CharacterPersistenceDisposition.Saved : CharacterPersistenceDisposition.Failed,
+                result.IsSuccess ? null : result.Error));
+        }
+    }
+
+    private Group? NewestGroupOf(Guid characterId) =>
+        _groups.FindLast(group => group.Members.ContainsKey(characterId));
 
     private async Task SaveAsync(CharacterSnapshotWorkItem item)
     {
@@ -454,7 +611,7 @@ public sealed class CharacterPersistenceWorker
     {
         lock (_gate)
         {
-            return _due.Count + _deferred.Count + _inFlight.Count + _queue.Count;
+            return _due.Count + _deferred.Count + _inFlight.Count + _queue.Count + _groups.Count;
         }
     }
 
@@ -486,4 +643,15 @@ public sealed class CharacterPersistenceWorker
     }
 
     private readonly record struct DueSnapshot(CharacterSnapshotWorkItem Item, DateTimeOffset DueAt);
+
+    private sealed class Group(OutboxMessage change, DateTimeOffset dueAt)
+    {
+        public OutboxMessage Change { get; } = change;
+
+        public Dictionary<Guid, CharacterRecord> Members { get; } = [];
+
+        public DateTimeOffset DueAt { get; set; } = dueAt;
+
+        public bool IsWriting { get; set; }
+    }
 }

@@ -321,6 +321,11 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority) => true;
 
+    public bool TryEnqueueTrade(
+        CryBits.Persistence.Models.CharacterRecord first,
+        CryBits.Persistence.Models.CharacterRecord second,
+        string tradeJson) => true;
+
     public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         FlushCount++;
