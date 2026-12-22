@@ -1,0 +1,101 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Presentation.Views;
+using CryBits.Simulation.Contracts;
+using CryBits.Simulation.Contracts.Commands;
+using CryBits.Simulation.Contracts.Components;
+
+namespace CryBits.Client.Composition.Session;
+
+/// <summary>
+/// The gameplay requests of the local player that protocol v1 already carries. The server decides every
+/// one of them; the next snapshot or event shows the result.
+/// </summary>
+public sealed partial class LiveClientSession
+{
+    /// <summary>Asks for one cardinal step.</summary>
+    /// <param name="direction">The step direction.</param>
+    /// <param name="run">Whether to run.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public Task<ClientCommandResult> SendStepAsync(
+        Direction direction,
+        bool run,
+        CancellationToken cancellationToken = default) =>
+        SendAsync(
+            (actor, sequence) => new MoveCommand(actor, sequence, direction, run ? MovementMode.Run : MovementMode.Walk),
+            "step",
+            cancellationToken);
+
+    /// <summary>Attacks another entity.</summary>
+    public Task<ClientCommandResult> AttackAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(target, (actor, sequence, handle) => new AttackCommand(actor, sequence, handle), "attack", cancellationToken);
+
+    /// <summary>Picks up an item lying on the ground.</summary>
+    public Task<ClientCommandResult> PickUpAsync(EntityKey groundItem, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(groundItem, (actor, sequence, handle) => new PickupItemCommand(actor, sequence, handle), "pickup", cancellationToken);
+
+    /// <summary>Uses the item of one inventory slot.</summary>
+    public Task<ClientCommandResult> UseItemAsync(int slot, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new UseItemCommand(actor, sequence, slot), "item use", cancellationToken);
+
+    /// <summary>Equips the item of one inventory slot.</summary>
+    public Task<ClientCommandResult> EquipAsync(int slot, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new EquipCommand(actor, sequence, slot), "equip", cancellationToken);
+
+    /// <summary>Takes off the item of one equipment slot.</summary>
+    public Task<ClientCommandResult> UnequipAsync(EquipmentSlot slot, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new UnequipCommand(actor, sequence, slot), "unequip", cancellationToken);
+
+    /// <summary>Buys from a shop.</summary>
+    public Task<ClientCommandResult> BuyAsync(
+        ContentId<ShopDefinition> shop,
+        ContentId<ItemDefinition> item,
+        int amount,
+        CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new ShopBuyCommand(actor, sequence, shop, item, amount), "purchase", cancellationToken);
+
+    /// <summary>Sells to a shop.</summary>
+    public Task<ClientCommandResult> SellAsync(
+        ContentId<ShopDefinition> shop,
+        ContentId<ItemDefinition> item,
+        int amount,
+        CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new ShopSellCommand(actor, sequence, shop, item, amount), "sale", cancellationToken);
+
+    private Task<ClientCommandResult> SendAsync(
+        Func<EntityHandle, uint, object> create,
+        string name,
+        CancellationToken cancellationToken) =>
+        !_session.CanSendCommands || _connection is null
+            ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
+            : SendCommandAsync(create, name, cancellationToken);
+
+    private Task<ClientCommandResult> SendTargetAsync(
+        EntityKey target,
+        Func<EntityHandle, uint, EntityHandle, object> create,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        if (!_runtime.Synchronizer.World.TryGet(target, out ReplicaEntity? entity))
+        {
+            return Task.FromResult(ClientCommandResult.Fail("That is no longer there."));
+        }
+
+        // The command types name targets by local handle; the encoder turns it back into the wire alias.
+        var handle = new EntityHandle(1, 1);
+        WireEntityId alias = entity.WireId;
+        return !_session.CanSendCommands || _connection is null
+            ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
+            : SendCommandAsync(
+                (actor, sequence) => create(actor, sequence, handle),
+                name,
+                cancellationToken,
+                (EntityHandle wanted, out WireEntityId id) =>
+                {
+                    id = alias;
+                    return wanted == handle;
+                });
+    }
+}

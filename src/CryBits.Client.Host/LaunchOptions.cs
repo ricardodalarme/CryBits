@@ -1,0 +1,95 @@
+using System.Globalization;
+
+namespace CryBits.Client.Host;
+
+/// <summary>What the command line asks for.</summary>
+public sealed record LaunchOptions
+{
+    /// <summary>The compiled game folder.</summary>
+    public string Game { get; init; } = "artifacts/game";
+
+    /// <summary>The server host.</summary>
+    public string Host { get; init; } = "127.0.0.1";
+
+    /// <summary>The server port.</summary>
+    public int Port { get; init; } = 7777;
+
+    /// <summary>The zone to enter.</summary>
+    public Guid Zone { get; init; } = Guid.Parse("9f1c2a4e-7b3d-4c5a-8e6f-0a1b2c3d4e5f");
+
+    /// <summary>The window size.</summary>
+    public (int Width, int Height) Size { get; init; } = (1280, 720);
+
+    /// <summary>An account to log in with at start.</summary>
+    public string? User { get; init; }
+
+    /// <summary>The password of <see cref="User"/>.</summary>
+    public string? Password { get; init; }
+
+    /// <summary>A character of <see cref="User"/> to enter the game with at start.</summary>
+    public string? Character { get; init; }
+
+    /// <summary>A PNG to write before closing.</summary>
+    public string? Screenshot { get; init; }
+
+    /// <summary>Seconds before the screenshot is written and the program closes.</summary>
+    public double ScreenshotAfter { get; init; } = 3;
+
+    /// <summary>A window to open once the game is entered, for screenshots.</summary>
+    public string? Open { get; init; }
+
+    /// <summary>The usage text.</summary>
+    public const string Usage =
+        "CryBits.Client.Host --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
+        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]]";
+
+    /// <summary>Reads the command line.</summary>
+    /// <param name="args">The arguments.</param>
+    /// <returns>The options.</returns>
+    /// <exception cref="ArgumentException">An argument is unknown or malformed.</exception>
+    public static LaunchOptions Parse(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+
+        var options = new LaunchOptions();
+        for (var index = 0; index < args.Count; index += 2)
+        {
+            if (index + 1 >= args.Count)
+            {
+                throw new ArgumentException($"'{args[index]}' needs a value. {Usage}");
+            }
+
+            string value = args[index + 1];
+            options = args[index] switch
+            {
+                "--game" => options with { Game = value },
+                "--server" => options.WithServer(value),
+                "--zone" => options with { Zone = Guid.Parse(value) },
+                "--size" => options with { Size = ParseSize(value) },
+                "--user" => options with { User = value },
+                "--password" => options with { Password = value },
+                "--character" => options with { Character = value },
+                "--screenshot" => options with { Screenshot = value },
+                "--after" => options with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) },
+                "--open" => options with { Open = value },
+                _ => throw new ArgumentException($"Unknown option '{args[index]}'. {Usage}"),
+            };
+        }
+
+        return options;
+    }
+
+    private LaunchOptions WithServer(string value)
+    {
+        int colon = value.LastIndexOf(':');
+        return colon < 0
+            ? this with { Host = value }
+            : this with { Host = value[..colon], Port = int.Parse(value[(colon + 1)..], CultureInfo.InvariantCulture) };
+    }
+
+    private static (int, int) ParseSize(string value)
+    {
+        string[] parts = value.Split('x');
+        return (int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
+    }
+}

@@ -9,7 +9,6 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Net.Abstractions;
 using CryBits.Protocol.Messages;
-using CryBits.Client.UI.Ports;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Content.Assets;
 using CryBits.Content.Localization;
@@ -74,7 +73,7 @@ public sealed class LiveSessionTests
         ClientCompositionOptions options = HostTestKit.OnlineOptions();
         ContentRevision revision = new(Guid.Parse("44444444-4444-4444-4444-444444444444"));
         var cache = new ContentCache();
-        var active = new CryBits.Client.Composition.Assets.ActiveContent();
+        var active = new ActiveContent();
         var loader = new StubContentLoader(cache, revision);
 
         var factory = new ScriptedConnectionFactory();
@@ -102,9 +101,9 @@ public sealed class LiveSessionTests
     [Fact]
     public async Task Keyframe_gap_requests_a_keyframe_and_applies_the_response()
     {
-        ClientCompositionOptions options = HostTestKit.OnlineOptions();
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
+        LiveClientSession session = await ActiveSessionAsync(factory, connection);
 
         connection.EnqueueRaw(
             ChannelKind.Snapshots,
@@ -112,8 +111,6 @@ public sealed class LiveSessionTests
             MessageChannel.Snapshots,
             SnapshotTestKit.Delta(Zone, 5, 99));
 
-        LiveClientSession session = HostTestKit.Session(options, factory);
-        await EnterActiveAsync(session, connection, EntityKey.Empty);
 
         await WaitUntilAsync(
             () =>
@@ -177,10 +174,10 @@ public sealed class LiveSessionTests
     [Fact]
     public async Task Chat_uses_one_frame_sequence_starting_at_one()
     {
-        ClientCompositionOptions options = HostTestKit.OnlineOptions();
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
-        EntityKey key = EntityKey.New();
+        LiveClientSession session = await ActiveSessionAsync(factory, connection);
+        var key = new EntityKey(CharacterId);
 
         connection.EnqueueRaw(
             ChannelKind.Bulk,
@@ -191,8 +188,6 @@ public sealed class LiveSessionTests
                 1,
                 SnapshotTestKit.PlayerKeyframe(Zone, key, 1, 1)));
 
-        LiveClientSession session = HostTestKit.Session(options, factory);
-        await EnterActiveAsync(session, connection, key);
 
         await WaitUntilAsync(
             () =>
@@ -202,7 +197,7 @@ public sealed class LiveSessionTests
             },
             $"the local player never appeared in the replica (snapshots={session.SnapshotCount}, decode={session.DecodeFailures})");
 
-        Assert.Equal(key, session.LocalPlayer.Key);
+        Assert.Equal(new EntityKey(CharacterId), session.LocalPlayer.Key);
 
         Assert.True((await session.SendChatAsync("one", TestContext.Current.CancellationToken)).Succeeded);
         Assert.True((await session.SendChatAsync("two", TestContext.Current.CancellationToken)).Succeeded);
@@ -226,9 +221,9 @@ public sealed class LiveSessionTests
     [Fact]
     public async Task Receive_loop_coalesces_snapshots_to_the_newest()
     {
-        ClientCompositionOptions options = HostTestKit.OnlineOptions();
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
+        LiveClientSession session = await ActiveSessionAsync(factory, connection);
 
         for (uint sequence = 1; sequence <= 3; sequence++)
         {
@@ -239,8 +234,6 @@ public sealed class LiveSessionTests
                 SnapshotTestKit.EmptyKeyframe(Zone, sequence));
         }
 
-        LiveClientSession session = HostTestKit.Session(options, factory);
-        await EnterActiveAsync(session, connection, EntityKey.Empty);
 
         await WaitUntilAsync(
             () => session.HasPendingSnapshot && session.CoalescedSnapshots > 0,
@@ -254,17 +247,15 @@ public sealed class LiveSessionTests
     [Fact]
     public async Task Control_facts_are_published_to_the_event_stream()
     {
-        ClientCompositionOptions options = HostTestKit.OnlineOptions();
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
+        LiveClientSession session = await ActiveSessionAsync(factory, connection);
 
         connection.Enqueue(
             MessageIds.DamageDealt,
             MessageChannel.Control,
             new DamageDealt(1, 2, 17, critical: true, tick: 3));
 
-        LiveClientSession session = HostTestKit.Session(options, factory);
-        await EnterActiveAsync(session, connection, EntityKey.Empty);
 
         ClientEventReader reader = session.Runtime.Events.Subscribe();
 
@@ -284,32 +275,45 @@ public sealed class LiveSessionTests
     [Fact]
     public async Task Local_player_key_is_exposed_to_the_ui()
     {
-        ClientCompositionOptions options = HostTestKit.OnlineOptions();
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
-        EntityKey key = EntityKey.New();
+        LiveClientSession session = await ActiveSessionAsync(factory, connection);
 
-        LiveClientSession session = HostTestKit.Session(options, factory);
-        await EnterActiveAsync(session, connection, key);
 
-        Assert.Equal(key, session.LocalPlayer.Key);
+        Assert.Equal(new EntityKey(CharacterId), session.LocalPlayer.Key);
     }
 
     private static async Task EnterActiveAsync(
         LiveClientSession session,
         FakeClientConnection connection,
-        EntityKey localPlayerKey)
+        StubContentLoader loader)
     {
-        await session.ConnectTransportAsync(TestContext.Current.CancellationToken);
-        await session.CompleteOfflineEntryAsync(
-            Zone,
-            new ContentRevision(Guid.Parse("55555555-5555-5555-5555-555555555555")),
-            "Hero",
-            1,
-            localPlayerKey);
+        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
+        connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
+        connection.Enqueue(
+            MessageIds.ContentManifest,
+            MessageChannel.Control,
+            new ContentManifest(loader.Revision.Value, 1, ContentHash.FromUtf8("manifest")));
 
+        await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
+        ClientCommandResult selected = await session.SelectCharacterAsync(
+            CharacterId.ToString("D"),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(selected.Succeeded, selected.Error);
         Assert.True(session.IsActive);
-        _ = connection;
+    }
+
+    /// <summary>Starts a live session; frames a test enqueues afterwards reach the receive loop.</summary>
+    private static async Task<LiveClientSession> ActiveSessionAsync(
+        ScriptedConnectionFactory factory,
+        FakeClientConnection connection)
+    {
+        var cache = new ContentCache();
+        var loader = new StubContentLoader(cache, new ContentRevision(Guid.Parse("55555555-5555-5555-5555-555555555555")));
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory, loader, cache);
+        await EnterActiveAsync(session, connection, loader);
+        return session;
     }
 
     private static ServerHello ServerHelloValue() =>
@@ -365,6 +369,8 @@ public sealed class LiveSessionTests
         private readonly ContentCache _cache;
         private readonly ContentRevision _revision;
         private readonly byte[] _bundle = "bundle-bytes"u8.ToArray();
+
+        public ContentRevision Revision => _revision;
 
         public StubContentLoader(ContentCache cache, ContentRevision revision)
         {

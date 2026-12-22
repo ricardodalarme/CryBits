@@ -9,13 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="Avalonia.Headless" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,10 +18,8 @@
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
-    <ProjectReference Include="../../src/CryBits.Client.UI/CryBits.Client.UI.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Composition/CryBits.Client.Composition.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Host/CryBits.Client.Host.csproj" />
-    <ProjectReference Include="../../src/CryBits.Offline.Host/CryBits.Offline.Host.csproj" />
     <ProjectReference Include="../../src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
   </ItemGroup>
 </Project>
