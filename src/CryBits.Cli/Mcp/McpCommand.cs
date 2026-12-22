@@ -1,0 +1,29 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Spectre.Console.Cli;
+
+namespace CryBits.Mcp;
+
+/// <summary><c>crybits mcp</c>: serves the play tools to an AI agent over standard input and output.</summary>
+public sealed class McpCommand : AsyncCommand
+{
+    /// <inheritdoc />
+    public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellationToken)
+    {
+        var builder = Host.CreateApplicationBuilder();
+
+        // Standard output carries the protocol, so every log line goes to standard error.
+        builder.Logging.ClearProviders();
+        builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+
+        builder.Services.AddSingleton(new Repository(Repository.Find()));
+        builder.Services.AddSingleton<PlaySession>();
+        builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<PlayTools>();
+
+        // The container disposes the session when the client closes the pipe, which stops everything it started.
+        await builder.Build().RunAsync(cancellationToken).ConfigureAwait(false);
+        return 0;
+    }
+}

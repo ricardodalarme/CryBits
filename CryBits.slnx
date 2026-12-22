@@ -5,6 +5,7 @@
     <Project Path="samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/CryBits.Cli/CryBits.Cli.csproj" />
     <Project Path="src/CryBits.Editor/CryBits.Editor.csproj" />
     <Project Path="src/CryBits.Client.App/CryBits.Client.App.csproj" />
     <Project Path="src/CryBits.Client/CryBits.Client.csproj" />
@@ -14,7 +15,6 @@
     <Project Path="src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
-    <Project Path="src/CryBits.Content.Cli/CryBits.Content.Cli.csproj" />
     <Project Path="src/CryBits.Protocol/CryBits.Protocol.csproj" />
     <Project Path="src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
     <Project Path="src/CryBits.CodeGen/CryBits.CodeGen.csproj" />
@@ -23,7 +23,6 @@
     <Project Path="src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
-    <Project Path="src/CryBits.Mcp/CryBits.Mcp.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/CryBits.Movement.Playground/CryBits.Movement.Playground.csproj" />
