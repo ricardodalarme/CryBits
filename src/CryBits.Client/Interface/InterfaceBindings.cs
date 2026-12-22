@@ -2,17 +2,52 @@ using CryBits.Core.Ids;
 
 namespace CryBits.Client.Interface;
 
+/// <summary>How rare an item is, used for the tooltip title and a small cell accent.</summary>
+public enum ItemRarity : byte
+{
+    /// <summary>The common rarity; the default.</summary>
+    Common,
+
+    /// <summary>An uncommon item.</summary>
+    Uncommon,
+
+    /// <summary>A rare item.</summary>
+    Rare,
+
+    /// <summary>An epic item.</summary>
+    Epic,
+
+    /// <summary>A legendary item.</summary>
+    Legendary,
+}
+
 /// <summary>One row of a list the interface fills.</summary>
 /// <param name="Text">What the row shows.</param>
-/// <param name="Activate">What clicking the row does.</param>
+/// <param name="Activate">What clicking, or confirming with keyboard or gamepad, does.</param>
 /// <param name="Slot">When set, the row is shown as a square of an item grid.</param>
-public sealed record ListEntry(string Text, Action Activate, ItemSlot? Slot = null);
+/// <param name="Equip">What the equip key or button does, or <see langword="null"/> when the row cannot be equipped.</param>
+public sealed record ListEntry(string Text, Action Activate, ItemSlot? Slot = null, Action? Equip = null);
 
 /// <summary>One square of an item grid.</summary>
-/// <param name="Icon">The item picture, or <see langword="null"/> for an empty square.</param>
+/// <param name="Icon">The item picture, or <see langword="null"/> for a square without an icon.</param>
 /// <param name="Badge">A short text in the corner, such as a stack count or a price.</param>
 /// <param name="Tooltip">What hovering shows, or empty.</param>
-public sealed record ItemSlot(AssetId? Icon, string Badge = "", string Tooltip = "");
+/// <param name="Rarity">How rare the item is, used for the tooltip colour and cell accent.</param>
+/// <param name="IsEmpty">Whether the square is an empty slot that cannot be dragged.</param>
+public sealed record ItemSlot(
+    AssetId? Icon,
+    string Badge = "",
+    string Tooltip = "",
+    ItemRarity Rarity = ItemRarity.Common,
+    bool IsEmpty = false);
+
+/// <summary>An item dropped from one grid cell onto another grid cell.</summary>
+/// <param name="SourceGrid">The list name of the grid the drag started in.</param>
+/// <param name="FromIndex">The cell the drag started from.</param>
+/// <param name="TargetGrid">The list name of the grid the drag ended on.</param>
+/// <param name="ToIndex">The cell the drag ended on.</param>
+/// <param name="Split">Whether the player asked to split the stack instead of moving all of it.</param>
+public sealed record ItemGridDrop(string SourceGrid, int FromIndex, string TargetGrid, int ToIndex, bool Split);
 
 /// <summary>
 /// The names a screen file may use. An instance picks one with its <c>ValueName</c>, <c>ActionName</c>,
@@ -34,6 +69,12 @@ public sealed class InterfaceBindings
 
     /// <summary>Rows of a container.</summary>
     public Dictionary<string, Func<IReadOnlyList<ListEntry>>> Lists { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>What happens when an item is dropped onto a cell; keyed by the source grid's list name.</summary>
+    public Dictionary<string, Action<ItemGridDrop>> GridDrops { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a grid is waiting for the server; keyed by the grid's list name.</summary>
+    public Dictionary<string, Func<bool>> GridWaiting { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Whether a name of one kind of variable exists.</summary>
     /// <param name="variable">The variable, such as <c>ValueName</c>.</param>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using CryBits.Client.Script;
 using Gum;
 using Gum.DataTypes;
@@ -5,11 +6,13 @@ using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
 using Gum.GueDeriving;
+using Gum.Input;
 using Gum.Managers;
 using Gum.Wireframe;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using RenderingLibrary.Graphics;
 
 namespace CryBits.Client.Interface;
 
@@ -17,6 +20,7 @@ namespace CryBits.Client.Interface;
 public sealed class GumInterface
 {
     private const string ButtonComponent = "Controls/ButtonStandard";
+    private const float DragThreshold = 4f;
 
     private readonly InterfaceBindings _bindings;
     private readonly GumProjectSave _project;
@@ -25,6 +29,10 @@ public sealed class GumInterface
     private GraphicalUiElement? _root;
     private readonly List<ItemGrid> _grids = [];
     private Tooltip? _tooltip;
+    private ItemGrid? _activeGrid;
+    private Drag? _drag;
+    private Press? _press;
+    private ContainerRuntime? _preview;
 
     /// <summary>Loads the project.</summary>
     /// <param name="game">The window.</param>
@@ -68,6 +76,10 @@ public sealed class GumInterface
         _root?.RemoveFromRoot();
         _refresh.Clear();
         _grids.Clear();
+        _activeGrid = null;
+        _drag = null;
+        _press = null;
+        _preview = null;
         _root = screen.ToGraphicalUiElement();
         _root.AddToRoot();
         _tooltip?.Visual.RemoveFromRoot();
@@ -90,7 +102,352 @@ public sealed class GumInterface
             refresh();
         }
 
+        UpdatePointer();
         ShowTooltip();
+    }
+
+    /// <summary>Cycles the active item grid when more than one is open.</summary>
+    /// <returns><see langword="true"/> when another grid became active.</returns>
+    internal bool NextGrid()
+    {
+        List<ItemGrid> visible = VisibleGrids();
+        if (visible.Count == 0)
+        {
+            return false;
+        }
+
+        int current = _activeGrid is null ? -1 : visible.IndexOf(_activeGrid);
+        SetActiveGrid(visible[(current + 1) % visible.Count]);
+        if (_activeGrid is { Model.HasSelection: false } active)
+        {
+            active.Select(0);
+        }
+
+        return true;
+    }
+
+    /// <summary>Moves the active grid's selection in a direction.</summary>
+    /// <param name="direction">The direction to move.</param>
+    /// <returns><see langword="true"/> when the selection moved.</returns>
+    internal bool NavigateGrid(ItemGridDirection direction)
+    {
+        if (EnsureActiveGrid() is not { } grid)
+        {
+            return false;
+        }
+
+        bool moved = grid.MoveSelection(direction);
+        if (moved)
+        {
+            PlaceKeyboardPreview();
+        }
+
+        return moved;
+    }
+
+    /// <summary>Activates the selected cell, or drops the picked-up stack onto it.</summary>
+    /// <param name="split">Whether a picked-up stack splits when dropped.</param>
+    /// <returns><see langword="true"/> when the input was handled.</returns>
+    internal bool ActivateGrid(bool split = false)
+    {
+        if (_drag is { Pointer: false } picked)
+        {
+            return DropPicked(split);
+        }
+
+        if (EnsureActiveGrid() is not { Model: { HasSelection: true } model } grid)
+        {
+            return false;
+        }
+
+        grid.Activate(model.SelectedIndex);
+        return true;
+    }
+
+    /// <summary>Runs the equip action of the selected cell.</summary>
+    /// <returns><see langword="true"/> when the selected cell was handled.</returns>
+    internal bool EquipGrid()
+    {
+        if (EnsureActiveGrid() is not { Model: { HasSelection: true } model } grid)
+        {
+            return false;
+        }
+
+        return grid.Equip(model.SelectedIndex);
+    }
+
+    /// <summary>Picks up the selected non-empty cell for keyboard or gamepad moving.</summary>
+    /// <returns><see langword="true"/> when a stack was picked up.</returns>
+    internal bool BeginGridMove()
+    {
+        if (EnsureActiveGrid() is not { Model: { HasSelection: true } model } grid)
+        {
+            return false;
+        }
+
+        if (!grid.BeginDrag(model.SelectedIndex))
+        {
+            return false;
+        }
+
+        _drag = new Drag(grid, model.SelectedIndex, Pointer: false);
+        ShowPreview(grid, model.SelectedIndex);
+        PlaceKeyboardPreview();
+        return true;
+    }
+
+    /// <summary>Drops a picked-up stack onto the active grid's selected cell.</summary>
+    /// <param name="split">Whether to split the stack.</param>
+    /// <returns><see langword="true"/> when a picked-up stack was dropped.</returns>
+    internal bool DropPicked(bool split)
+    {
+        if (_drag is not { Pointer: false } picked || EnsureActiveGrid() is not { Model: { HasSelection: true } model } target)
+        {
+            return false;
+        }
+
+        CompleteDrop(picked.Grid, picked.Index, target, model.SelectedIndex, split);
+        return true;
+    }
+
+    /// <summary>Cancels a keyboard or gamepad move, if one is active.</summary>
+    /// <returns><see langword="true"/> when a move was cancelled.</returns>
+    internal bool CancelGrid()
+    {
+        if (_drag is not { Pointer: false } picked)
+        {
+            return false;
+        }
+
+        picked.Grid.CancelDrag();
+        ClearDrag();
+        return true;
+    }
+
+    /// <summary>The selected cell of the active grid, or -1 when nothing is selected.</summary>
+    internal int SelectedCell => _activeGrid is { Model.HasSelection: true } grid ? grid.Model.SelectedIndex : -1;
+
+    /// <summary>The list name of the active grid, or empty when none is active.</summary>
+    internal string ActiveGridName => _activeGrid?.Name ?? string.Empty;
+
+    private void UpdatePointer()
+    {
+        if (_tooltip is null)
+        {
+            return;
+        }
+
+        Cursor cursor = GumService.Default.Cursor;
+        float x = cursor.XRespectingGumZoomAndBounds();
+        float y = cursor.YRespectingGumZoomAndBounds();
+
+        if (_preview is not null)
+        {
+            if (_drag is { Pointer: true })
+            {
+                PlacePreview(x, y);
+            }
+            else
+            {
+                PlaceKeyboardPreview();
+            }
+        }
+
+        if (cursor.PrimaryPush)
+        {
+            _press = null;
+            if (GridAt(x, y, out ItemGrid? grid, out int index) && grid is not null)
+            {
+                SetActiveGrid(grid);
+                grid.Select(index);
+                if (!grid.Model.IsBusy)
+                {
+                    _press = new Press(grid, index, x, y);
+                }
+            }
+        }
+
+        if (cursor.PrimaryDown && _drag is null && _press is { } press)
+        {
+            if (MathF.Abs(x - press.X) >= DragThreshold || MathF.Abs(y - press.Y) >= DragThreshold)
+            {
+                if (press.Grid.BeginDrag(press.Index))
+                {
+                    _drag = new Drag(press.Grid, press.Index, Pointer: true);
+                    ShowPreview(press.Grid, press.Index);
+                }
+
+                _press = null;
+            }
+        }
+
+        if (cursor.PrimaryDown)
+        {
+            return;
+        }
+
+        if (_drag is { Pointer: true } || _press is not null)
+        {
+            CompletePointerRelease();
+        }
+    }
+
+    private void CompletePointerRelease()
+    {
+        Cursor cursor = GumService.Default.Cursor;
+        float x = cursor.XRespectingGumZoomAndBounds();
+        float y = cursor.YRespectingGumZoomAndBounds();
+
+        if (_drag is { Pointer: true } drag)
+        {
+            if (GridAt(x, y, out ItemGrid? target, out int index)
+                && target is not null
+                && !(ReferenceEquals(target, drag.Grid) && index == drag.Index))
+            {
+                CompleteDrop(drag.Grid, drag.Index, target, index, SplitHeld());
+            }
+            else
+            {
+                drag.Grid.CancelDrag();
+                ClearDrag();
+            }
+
+            _press = null;
+            return;
+        }
+
+        if (_press is { } press)
+        {
+            if (GridAt(x, y, out ItemGrid? target, out int index)
+                && ReferenceEquals(target, press.Grid)
+                && index == press.Index)
+            {
+                press.Grid.Activate(press.Index);
+            }
+
+            _press = null;
+        }
+    }
+
+    private void CompleteDrop(ItemGrid source, int from, ItemGrid target, int to, bool split)
+    {
+        source.EndDrag();
+        ClearDrag();
+        if (target.Model.IsBusy || source.Model.IsBusy)
+        {
+            return;
+        }
+
+        SetActiveGrid(target);
+        target.Select(to);
+        source.Drop(new ItemGridDrop(source.Name, from, target.Name, to, split));
+    }
+
+    private void ShowPreview(ItemGrid source, int index)
+    {
+        RemovePreview();
+        if (_root is null || source.SlotAt(index) is not { IsEmpty: false } slot)
+        {
+            return;
+        }
+
+        var preview = new ContainerRuntime
+        {
+            Name = "DragPreview",
+            Width = source.CellWidth,
+            WidthUnits = DimensionUnitType.Absolute,
+            Height = source.CellHeight,
+            HeightUnits = DimensionUnitType.Absolute,
+            XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall,
+            YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall,
+            HasEvents = false,
+        };
+        var back = new RectangleRuntime
+        {
+            WidthUnits = DimensionUnitType.RelativeToParent,
+            Width = 0,
+            HeightUnits = DimensionUnitType.RelativeToParent,
+            Height = 0,
+            IsFilled = true,
+            FillColor = new Color(40, 46, 62, 235),
+        };
+        int iconSize = Math.Max(8, Math.Min(source.CellWidth, source.CellHeight) - 10);
+        var icon = new SpriteRuntime
+        {
+            Width = iconSize,
+            WidthUnits = DimensionUnitType.Absolute,
+            Height = iconSize,
+            HeightUnits = DimensionUnitType.Absolute,
+            Visible = slot.Icon is not null,
+        };
+        if (slot.Icon is { } id)
+        {
+            icon.Texture = _icons(id);
+        }
+
+        Anchor(icon, HorizontalAlignment.Center, VerticalAlignment.Center);
+        var badge = new TextRuntime
+        {
+            Font = Tooltip.Font,
+            FontSize = 10,
+            Text = slot.Badge,
+            Visible = slot.Badge.Length > 0,
+            WidthUnits = DimensionUnitType.RelativeToChildren,
+            Width = 0,
+            HeightUnits = DimensionUnitType.RelativeToChildren,
+            Height = 0,
+        };
+        Anchor(badge, HorizontalAlignment.Right, VerticalAlignment.Bottom);
+        badge.X = -3;
+        badge.Y = -2;
+
+        preview.Children.Add(back);
+        preview.Children.Add(icon);
+        preview.Children.Add(badge);
+        _root.Children.Add(preview);
+        _preview = preview;
+    }
+
+    private void PlaceKeyboardPreview()
+    {
+        if (_preview is null || _activeGrid is not { } grid)
+        {
+            return;
+        }
+
+        int index = grid.Model.SelectedIndex;
+        if (grid.TryCellCenter(index, out float x, out float y))
+        {
+            PlacePreview(x, y);
+        }
+    }
+
+    private void PlacePreview(float x, float y)
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        _preview.X = x - (_preview.Width / 2f);
+        _preview.Y = y - (_preview.Height / 2f);
+    }
+
+    private void ClearDrag()
+    {
+        _drag = null;
+        RemovePreview();
+    }
+
+    private void RemovePreview()
+    {
+        if (_preview is null)
+        {
+            return;
+        }
+
+        _root?.Children.Remove(_preview);
+        _preview = null;
     }
 
     private void ShowTooltip()
@@ -100,12 +457,100 @@ public sealed class GumInterface
             return;
         }
 
-        var cursor = GumService.Default.Cursor;
+        Cursor cursor = GumService.Default.Cursor;
         var over = cursor.VisualOver;
-        _tooltip.Show(
-            _grids.Select(grid => grid.TooltipAt(over)).FirstOrDefault(text => text is not null),
-            (int)cursor.XRespectingGumZoomAndBounds(),
-            (int)cursor.YRespectingGumZoomAndBounds());
+        ItemGridTooltip? found = null;
+        foreach (ItemGrid grid in _grids)
+        {
+            found = grid.TooltipAt(over);
+            if (found is not null)
+            {
+                break;
+            }
+        }
+
+        if (found is { } tip)
+        {
+            _tooltip.Show(
+                tip.Text,
+                tip.Rarity == ItemRarity.Common ? new Color(255, 255, 255, 255) : ItemGrid.RarityColor(tip.Rarity),
+                (int)cursor.XRespectingGumZoomAndBounds(),
+                (int)cursor.YRespectingGumZoomAndBounds());
+        }
+        else
+        {
+            _tooltip.Show(
+                null,
+                null,
+                (int)cursor.XRespectingGumZoomAndBounds(),
+                (int)cursor.YRespectingGumZoomAndBounds());
+        }
+    }
+
+    private bool GridAt(float x, float y, out ItemGrid? grid, out int index)
+    {
+        for (var at = _grids.Count - 1; at >= 0; at--)
+        {
+            ItemGrid candidate = _grids[at];
+            if (candidate.TryHit(x, y, out index))
+            {
+                grid = candidate;
+                return true;
+            }
+        }
+
+        grid = null;
+        index = -1;
+        return false;
+    }
+
+    private List<ItemGrid> VisibleGrids() =>
+        [.. _grids.Where(grid => grid.IsVisible && grid.Entries.Any(entry => entry.Slot is not null))];
+
+    private ItemGrid? EnsureActiveGrid()
+    {
+        if (_activeGrid is { IsVisible: true } active)
+        {
+            return active;
+        }
+
+        SetActiveGrid(VisibleGrids().FirstOrDefault());
+        return _activeGrid;
+    }
+
+    private void SetActiveGrid(ItemGrid? grid)
+    {
+        if (ReferenceEquals(_activeGrid, grid))
+        {
+            return;
+        }
+
+        _activeGrid = grid;
+        foreach (ItemGrid other in _grids)
+        {
+            if (!ReferenceEquals(other, grid))
+            {
+                other.Select(-1);
+            }
+        }
+    }
+
+    private static bool SplitHeld()
+    {
+        IInputReceiverKeyboard? keyboard = FormsUtilities.Keyboard;
+        return keyboard is not null && (keyboard.IsShiftDown || keyboard.IsCtrlDown);
+    }
+
+    private static void Anchor(GraphicalUiElement child, HorizontalAlignment x, VerticalAlignment y)
+    {
+        child.XOrigin = x;
+        child.YOrigin = y;
+        child.XUnits = x == HorizontalAlignment.Center
+            ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
+            : Gum.Converters.GeneralUnitType.PixelsFromLarge;
+        child.YUnits = y == VerticalAlignment.Center
+            ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
+            : Gum.Converters.GeneralUnitType.PixelsFromLarge;
     }
 
     /// <summary>The text box of one instance name.</summary>
@@ -219,7 +664,7 @@ public sealed class GumInterface
 
         if (Read("ListName") is { } list)
         {
-            BindList(Element(instance.Name), _bindings.Lists[list]);
+            BindList(screen, instance, Element(instance.Name), list);
         }
     }
 
@@ -227,17 +672,32 @@ public sealed class GumInterface
         _root?.GetGraphicalUiElementByName(name)
         ?? throw new InvalidDataException($"Screen '{ScreenName}' has no element named '{name}'.");
 
-    private void BindList(GraphicalUiElement container, Func<IReadOnlyList<ListEntry>> rows)
+    private void BindList(ScreenSave screen, InstanceSave instance, GraphicalUiElement container, string list)
     {
-        ComponentSave template = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
+        ItemGridStyle style = ReadGridStyle(screen, instance);
+        ComponentSave gridTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == style.CellComponent)
+            ?? throw new InvalidDataException(
+                $"Screen '{ScreenName}' list '{list}' needs the component '{style.CellComponent}'.");
+        ComponentSave buttonTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
             ?? throw new InvalidDataException($"The interface needs the component '{ButtonComponent}' for lists.");
+
         var buttons = new List<(Button Button, Action[] Click)>();
-        var grid = new ItemGrid(container, () => template.ToGraphicalUiElement(), _icons, () => Clicked?.Invoke());
+        _bindings.GridDrops.TryGetValue(list, out Action<ItemGridDrop>? drop);
+        _bindings.GridWaiting.TryGetValue(list, out Func<bool>? waiting);
+        var grid = new ItemGrid(
+            container,
+            list,
+            style,
+            () => gridTemplate.ToGraphicalUiElement(),
+            _icons,
+            () => Clicked?.Invoke(),
+            drop,
+            waiting);
         _grids.Add(grid);
 
         _refresh.Add(() =>
         {
-            IReadOnlyList<ListEntry> entries = rows();
+            IReadOnlyList<ListEntry> entries = _bindings.Lists[list]();
             if (entries.Any(entry => entry.Slot is not null))
             {
                 grid.Show(entries);
@@ -247,7 +707,7 @@ public sealed class GumInterface
             grid.Show([]);
             while (buttons.Count < entries.Count)
             {
-                GraphicalUiElement visual = template.ToGraphicalUiElement();
+                GraphicalUiElement visual = buttonTemplate.ToGraphicalUiElement();
                 var button = (Button)((InteractiveGue)visual).FormsControlAsObject!;
                 visual.Width = container.AbsoluteWidth;
                 visual.Height = 28;
@@ -275,4 +735,48 @@ public sealed class GumInterface
             }
         });
     }
+
+    private static ItemGridStyle ReadGridStyle(ScreenSave screen, InstanceSave instance)
+    {
+        var style = ItemGridStyle.Default;
+        if (ReadString(screen, instance, "CellComponent") is { Length: > 0 } component)
+        {
+            style = style with { CellComponent = component };
+        }
+
+        if (ReadInt(screen, instance, "CellWidth") is { } width && width > 0)
+        {
+            style = style with { CellWidth = width };
+        }
+
+        if (ReadInt(screen, instance, "CellHeight") is { } height && height > 0)
+        {
+            style = style with { CellHeight = height };
+        }
+
+        if (ReadInt(screen, instance, "CellGap") is { } gap && gap >= 0)
+        {
+            style = style with { Gap = gap };
+        }
+
+        return style;
+    }
+
+    private static string? ReadString(ScreenSave screen, InstanceSave instance, string variable) =>
+        screen.DefaultState?.GetValue($"{instance.Name}.{variable}") as string;
+
+    private static int? ReadInt(ScreenSave screen, InstanceSave instance, string variable) =>
+        screen.DefaultState?.GetValue($"{instance.Name}.{variable}") switch
+        {
+            int value => value,
+            float value => (int)MathF.Round(value),
+            double value => (int)Math.Round(value),
+            string value when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) =>
+                parsed,
+            _ => null,
+        };
+
+    private sealed record Drag(ItemGrid Grid, int Index, bool Pointer);
+
+    private readonly record struct Press(ItemGrid Grid, int Index, float X, float Y);
 }
