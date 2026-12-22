@@ -39,6 +39,15 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// </remarks>
 public sealed class CharacterPersistenceWorker
 {
+    /// <summary>How many times a lost joint-save race reloads both versions before backing off.</summary>
+    /// <remarks>
+    /// A conflict that never clears must not reload both rows in a tight loop forever. After this many
+    /// version refreshes the pair stays pending and keeps retrying with the longer poll interval, so no
+    /// side is ever written alone and an operator sees the failures through the outcome observer and the
+    /// server's stuck-pair log.
+    /// </remarks>
+    public const int MaxJointConflictRetries = 3;
+
     private readonly ICharacterPersistenceGateway _gateway;
     private readonly CharacterPersistenceWorkerOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -454,8 +463,12 @@ public sealed class CharacterPersistenceWorker
                 .ConfigureAwait(false);
 
             // A lost acknowledgement or a deleted character would otherwise fail the same way forever.
+            // A conflict refreshes both versions a bounded number of times; past that the pair keeps
+            // retrying with a slower poll instead of reloading both rows on every attempt.
             if (result.IsFailure
-                && (result.Error.Code == PersistenceErrors.Conflict || result.Error.Code == PersistenceErrors.NotFound))
+                && (result.Error.Code == PersistenceErrors.NotFound
+                    || (result.Error.Code == PersistenceErrors.Conflict
+                        && group.ConflictRetries < MaxJointConflictRetries)))
             {
                 foreach (var record in records)
                 {
@@ -543,7 +556,20 @@ public sealed class CharacterPersistenceWorker
                     _groups.Remove(group);
                 }
 
-                group.DueAt = _timeProvider.GetUtcNow() + _options.IdlePollInterval;
+                group.Attempts++;
+                if (result.Error.Code == PersistenceErrors.Conflict)
+                {
+                    group.ConflictRetries++;
+                }
+
+                // A flush has no time to back off; otherwise a conflict that exhausted its version
+                // refreshes drops to a long poll so it cannot spin on the same stale pair.
+                var polls = _queue.IsCompleted
+                    ? 1
+                    : group.ConflictRetries > MaxJointConflictRetries
+                        ? 100
+                        : Math.Min(1 << Math.Min(group.Attempts, 7), 100);
+                group.DueAt = _timeProvider.GetUtcNow() + (_options.IdlePollInterval * polls);
                 _failed++;
             }
         }
@@ -810,5 +836,9 @@ public sealed class CharacterPersistenceWorker
         public DateTimeOffset DueAt { get; set; } = dueAt;
 
         public bool IsWriting { get; set; }
+
+        public int Attempts { get; set; }
+
+        public int ConflictRetries { get; set; }
     }
 }

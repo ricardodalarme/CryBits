@@ -180,6 +180,9 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
     /// <summary>The number of joint saves that are cancelled before one succeeds.</summary>
     public int CancelJointSaves { get; set; }
 
+    /// <summary>When set, every joint save fails with a version conflict.</summary>
+    public bool AlwaysConflictJointSaves { get; set; }
+
     /// <summary>The joint saves that were applied.</summary>
     public List<ImmutableArray<CharacterRecord>> JointSaves { get; } = [];
 
@@ -202,6 +205,12 @@ internal sealed class FakeCharacterPersistenceGateway : ICharacterPersistenceGat
             {
                 CancelJointSaves--;
                 throw new OperationCanceledException();
+            }
+
+            if (AlwaysConflictJointSaves)
+            {
+                return Task.FromResult(Result<ImmutableArray<CharacterRecord>>.Fail(
+                    PersistenceErrors.ConflictError("Injected permanent conflict.")));
             }
 
             // Unseeded characters are accepted, so most tests need no setup.

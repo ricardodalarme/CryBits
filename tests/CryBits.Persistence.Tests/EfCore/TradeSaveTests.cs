@@ -70,6 +70,36 @@ public sealed class TradeSaveTests
     }
 
     [Fact]
+    public async Task A_pair_in_persistent_conflict_reloads_versions_a_bounded_number_of_times()
+    {
+        var gateway = new FakeCharacterPersistenceGateway { AlwaysConflictJointSaves = true };
+        var (giver, taker) = Pair();
+        gateway.Seed(giver);
+        gateway.Seed(taker);
+        var outcomes = new System.Collections.Concurrent.ConcurrentBag<CharacterPersistenceOutcome>();
+        var worker = new CharacterPersistenceWorker(
+            gateway,
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) },
+            observer: outcomes.Add);
+        Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
+
+        var flush = await worker.FlushAsync(TimeSpan.FromMilliseconds(200));
+
+        Assert.False(flush.IsComplete);
+        Assert.True(worker.HasPending(giver.Id));
+        Assert.True(worker.HasPending(taker.Id));
+        Assert.True(gateway.Loads.Count <= 2 * CharacterPersistenceWorker.MaxJointConflictRetries);
+        Assert.True(gateway.Loads.Count > 0);
+        Assert.NotEmpty(outcomes);
+        Assert.All(outcomes, outcome =>
+        {
+            Assert.Equal(CharacterPersistenceDisposition.Failed, outcome.Disposition);
+            Assert.Equal(PersistenceErrors.Conflict, outcome.Error?.Code);
+        });
+        Assert.Empty(gateway.JointSaves);
+    }
+
+    [Fact]
     public async Task A_cancelled_write_releases_the_pair_for_a_retry()
     {
         var gateway = new FakeCharacterPersistenceGateway { CancelJointSaves = 1 };
