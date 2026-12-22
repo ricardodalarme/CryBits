@@ -359,6 +359,49 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task Invite_only_sign_up_from_the_client_screens_uses_the_typed_code()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct, RegistrationMode.InviteOnly, "join-us");
+        await using LiveClientSession client = server.Client();
+        var screens = new ClientScreens(
+            client,
+            client.Runtime,
+            client.Runtime.Synchronizer.World,
+            client.LocalPlayer,
+            () => ContentSnapshot.Empty);
+        screens.Credentials = () => ("hero", "password-1");
+        screens.ConfirmPassword = () => "password-1";
+        screens.InviteCode = () => string.Empty;
+
+        screens.Bindings.Actions["client.show_register"]();
+        screens.Bindings.Actions["client.register"]();
+        await PumpUntilAsync(
+            screens,
+            () => screens.Status.Contains("invite-only", StringComparison.OrdinalIgnoreCase),
+            ct);
+        Assert.Equal("Register", screens.Screen);
+
+        screens.InviteCode = () => "wrong";
+        screens.Bindings.Actions["client.register"]();
+        await PumpUntilAsync(
+            screens,
+            () => screens.Status.Contains("not valid", StringComparison.OrdinalIgnoreCase),
+            ct);
+        Assert.Equal("Register", screens.Screen);
+
+        screens.InviteCode = () => "join-us";
+        screens.Bindings.Actions["client.register"]();
+        await PumpUntilAsync(
+            screens,
+            () => screens.Screen == "Login"
+                && screens.Status.Contains("Account created", StringComparison.Ordinal),
+            ct);
+        Assert.Contains("Recovery code", screens.Status, StringComparison.Ordinal);
+        AssertOk(await client.LoginAsync("hero", "password-1", ct));
+    }
+
+    [Fact]
     public async Task Closed_server_refuses_new_accounts()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -428,6 +471,24 @@ public sealed class OnlineTwoPlayerTests
         AssertOk(await client.CreateCharacterAsync(character, ct));
         var created = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
         AssertOk(await client.SelectCharacterAsync(created.Id, ct));
+    }
+
+    private static async Task PumpUntilAsync(
+        ClientScreens screens,
+        Func<bool> done,
+        CancellationToken ct)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        while (!done())
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            screens.Update();
+            await Task.Delay(16, deadline.Token);
+        }
+
+        // Let the completed request settle so the next action is not queued behind it.
+        await Task.Delay(16, deadline.Token);
     }
 
     private static void AssertOk(ClientCommandResult result) =>

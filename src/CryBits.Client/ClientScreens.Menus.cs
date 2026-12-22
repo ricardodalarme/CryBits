@@ -119,11 +119,15 @@ public sealed partial class ClientScreens
             return;
         }
 
+        var invite = InviteCode().Trim();
         Run(async () =>
         {
             Status = "Creating the account...";
             IClientSessionCommands commands = _session;
-            ClientCommandResult result = await commands.RegisterAsync(user, password);
+            ClientCommandResult result = await commands.RegisterAsync(
+                user,
+                password,
+                invite.Length == 0 ? null : invite);
             if (!result.Succeeded)
             {
                 Status = Friendly(result.Error!);
