@@ -180,14 +180,14 @@ public sealed class ReplicaWorldTests
     }
 
     [Fact]
-    public void Apply_DespawnForUnboundAlias_RequiresKeyframe()
+    public void Apply_DespawnForUnboundAlias_IsIgnored()
     {
         var world = new ReplicaWorld();
         world.Apply(Delta(1, spawns: [Spawn(7, KeyA)]));
 
         ReplicaApplyResult result = world.Apply(Delta(2, despawns: [new ReplicaDespawn(new WireEntityId(42))]));
 
-        Assert.True(result.RequiresKeyframe);
+        Assert.False(result.RequiresKeyframe);
         Assert.Equal(1, world.Count);
     }
 

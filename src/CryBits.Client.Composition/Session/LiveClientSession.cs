@@ -875,6 +875,30 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         {
             RequestKeyframe();
         }
+        else if (result.Applied)
+        {
+            AcknowledgeSnapshot(decoded.Header.Zone, result.SnapshotSequence);
+        }
+    }
+
+    private void AcknowledgeSnapshot(ZoneId zone, uint sequence)
+    {
+        if (_connection is not null && _session.IsActive)
+        {
+            _ = SendAcknowledgementAsync(new SnapshotAck(zone.Value, sequence));
+        }
+    }
+
+    private async Task SendAcknowledgementAsync(SnapshotAck acknowledgement)
+    {
+        try
+        {
+            await SendAsync(MessageIds.SnapshotAck, acknowledgement, EnsureLifetime().Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // A lost acknowledgement costs nothing but bandwidth: the next one supersedes it.
+        }
     }
 
     private void RequestKeyframe()

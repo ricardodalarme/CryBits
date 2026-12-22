@@ -273,7 +273,9 @@ public sealed class ObserverReplicationLedger
         _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, pending, despawns);
         _count++;
 
-        if (keyframe)
+        // Deltas wait for the first unconfirmed keyframe, not the newest one: a client a round trip behind
+        // would otherwise never catch up with the keyframes built while its acknowledgement travels.
+        if (keyframe && _keyframeOutstanding == 0)
         {
             _keyframeOutstanding = sequence;
         }
@@ -425,7 +427,7 @@ public sealed class ObserverReplicationLedger
             }
 
             _resyncRequired = false;
-            if (_keyframeOutstanding == entry.Sequence)
+            if (_keyframeOutstanding != 0 && entry.Sequence >= _keyframeOutstanding)
             {
                 _keyframeOutstanding = 0;
             }

@@ -25,3 +25,9 @@ message ProtocolError(id = 8, channel = control) {
     1: u16 code;
     2: string detail;
 }
+
+/// The newest snapshot the client applied. The server encodes its deltas against it.
+message SnapshotAck(id = 105, channel = control) {
+    1: uuid zone_id;
+    2: u32 snapshot_sequence;
+}

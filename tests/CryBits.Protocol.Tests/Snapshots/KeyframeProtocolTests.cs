@@ -127,10 +127,21 @@ public sealed class KeyframeProtocolTests
     {
         var tracker = new SnapshotBaselineTracker(5);
 
-        SnapshotApplyResult result = tracker.Apply(Header(sequence: 9, baseline: 3));
+        SnapshotApplyResult result = tracker.Apply(Header(sequence: 9, baseline: 7));
 
         Assert.True(result.RequiresKeyframe);
         Assert.Equal(5u, tracker.Baseline);
+    }
+
+    [Fact]
+    public void OlderBaseline_Applies()
+    {
+        var tracker = new SnapshotBaselineTracker(5);
+
+        SnapshotApplyResult result = tracker.Apply(Header(sequence: 9, baseline: 3));
+
+        Assert.False(result.RequiresKeyframe);
+        Assert.Equal(9u, tracker.Baseline);
     }
 
     [Fact]

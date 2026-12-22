@@ -81,12 +81,14 @@ public abstract record SessionMessage
     /// <summary>The client acknowledged the snapshots and the inputs it has applied.</summary>
     /// <param name="SnapshotSequence">The newest snapshot baseline the client adopted; zero for none.</param>
     /// <param name="InputSequence">The newest input sequence the client applied; zero for none.</param>
+    /// <param name="Zone">The zone the sequences belong to; empty for the observed zone.</param>
     /// <remarks>
     /// This is a replica fact, not a command: it changes no world state and is never converted into a typed
     /// command. The session actor applies it to its observer state, which the tick's handoff copies into the
     /// interest state the snapshot builder reads as the baseline.
     /// </remarks>
-    public sealed record SnapshotAcknowledged(uint SnapshotSequence, uint InputSequence) : SessionMessage;
+    public sealed record SnapshotAcknowledged(uint SnapshotSequence, uint InputSequence, ZoneId Zone = default)
+        : SessionMessage;
 
     /// <summary>The peer reported a terminal protocol error.</summary>
     /// <param name="Error">The decoded rejection.</param>

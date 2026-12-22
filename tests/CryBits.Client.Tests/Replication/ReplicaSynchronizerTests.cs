@@ -206,6 +206,35 @@ public sealed class ReplicaSynchronizerTests
     }
 
     [Fact]
+    public void Apply_DeltaFromAnOlderBaseline_ToleratesWhatItRepeats()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)])));
+        sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            spawns: [SnapshotFactory.PlayerSpawn(8, SnapshotFactory.NewKey(0x02), 2, 2)],
+            despawns: [SnapshotFactory.Despawn(7)])));
+
+        // The server has not heard about snapshot 2, so snapshot 3 says it all again.
+        SnapshotSyncResult result = sync.Apply(Decode(SnapshotFactory.Encode(
+            3,
+            baselineSequence: 1,
+            spawns: [SnapshotFactory.PlayerSpawn(8, SnapshotFactory.NewKey(0x02), 3, 3)],
+            despawns: [SnapshotFactory.Despawn(7)])));
+
+        Assert.True(result.Applied);
+        Assert.Equal(0, result.Spawned);
+        Assert.Equal(1, world.Count);
+        Assert.Equal(1, sync.AliasCount);
+        Assert.Equal(3u, sync.BaselineSequence);
+    }
+
+    [Fact]
     public void Reset_ClearsEveryDerivedTable()
     {
         var world = new ReplicaWorld();

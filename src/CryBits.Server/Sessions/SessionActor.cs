@@ -673,6 +673,13 @@ public sealed class SessionActor : IAsyncDisposable
     /// </remarks>
     private void HandleSnapshotAcknowledged(SessionMessage.SnapshotAcknowledged acknowledged)
     {
+        // Sequences restart per zone, so an acknowledgement still in flight from the zone the character just
+        // left must not become the baseline of the new one.
+        if (!acknowledged.Zone.IsEmpty && acknowledged.Zone != _observer.Zone)
+        {
+            return;
+        }
+
         _ = _observer.AcknowledgeSnapshot(acknowledged.SnapshotSequence);
 
         if (acknowledged.InputSequence != 0)

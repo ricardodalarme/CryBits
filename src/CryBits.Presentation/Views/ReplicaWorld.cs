@@ -225,6 +225,13 @@ public sealed class ReplicaWorld
                 continue;
             }
 
+            // A repeated spawn of a live entity is an update: announcing it again would replay its arrival.
+            if (_byWireId.TryGetValue(spawn.Id.Value, out ReplicaEntity? live))
+            {
+                ApplyUpdate(live, spawn.Components, snapshot.ServerTick, snapshot.SnapshotSequence, changes);
+                continue;
+            }
+
             Add(spawn, snapshot.ServerTick, snapshot.SnapshotSequence, resetHistory: false, changes);
             spawned++;
         }
@@ -338,7 +345,7 @@ public sealed class ReplicaWorld
         for (var index = 0; index < snapshot.Despawns.Count; index++)
         {
             WireEntityId id = snapshot.Despawns[index].Id;
-            if (id.IsNone || !despawned.Add(id.Value) || !_knownAliases.Contains(id.Value))
+            if (id.IsNone || !despawned.Add(id.Value))
             {
                 return false;
             }
@@ -368,12 +375,21 @@ public sealed class ReplicaWorld
         {
             ReplicaSpawn spawn = snapshot.Spawns[index];
 
-            // A delta may not rebind a live alias; the server must despawn it in an earlier snapshot.
-            // The spawn and despawn sections are disjoint by protocol, so an alias being despawned in
-            // this same snapshot cannot legitimately be respawned either.
-            if (_knownAliases.Contains(spawn.Id.Value) || despawned.Contains(spawn.Id.Value))
+            // The spawn and despawn sections are disjoint by protocol.
+            if (despawned.Contains(spawn.Id.Value))
             {
                 return false;
+            }
+
+            // A delta repeats a spawn until it is acknowledged, but may not rebind a live alias.
+            if (_knownAliases.Contains(spawn.Id.Value))
+            {
+                if (_byWireId.TryGetValue(spawn.Id.Value, out ReplicaEntity? live) && live.Key != spawn.Key)
+                {
+                    return false;
+                }
+
+                continue;
             }
 
             // A durable key may only move to a new alias when the snapshot also despawns the old one;

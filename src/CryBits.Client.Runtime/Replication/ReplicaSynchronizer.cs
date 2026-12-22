@@ -254,12 +254,16 @@ public sealed class ReplicaSynchronizer
         for (var index = 0; index < snapshot.Despawns.Count; index++)
         {
             WireEntityId id = snapshot.Despawns[index].Id;
-            if (id.IsNone || !seenIds.Add(id.Value) || !_aliases.TryGet(id, out EntityKey key))
+            if (id.IsNone || !seenIds.Add(id.Value))
             {
                 return false;
             }
 
-            freedKeys.Add(key);
+            // Unknown when an earlier delta already removed it and the server has not heard yet.
+            if (_aliases.TryGet(id, out EntityKey key))
+            {
+                freedKeys.Add(key);
+            }
         }
 
         for (var index = 0; index < snapshot.Updates.Count; index++)
@@ -283,10 +287,15 @@ public sealed class ReplicaSynchronizer
         {
             EntitySpawnSnapshot spawn = snapshot.Spawns[index];
 
-            // A delta may not rebind a live alias; the server must despawn it in an earlier snapshot.
-            if (_aliases.TryGet(spawn.Id, out _))
+            // A delta repeats a spawn until it is acknowledged, but may not rebind a live alias.
+            if (_aliases.TryGet(spawn.Id, out EntityKey bound))
             {
-                return false;
+                if (bound != spawn.Key)
+                {
+                    return false;
+                }
+
+                continue;
             }
 
             // A durable key may only move to a new alias when this snapshot despawns the old one;
