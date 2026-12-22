@@ -9,6 +9,13 @@
           "ZstdSharp.Port": "[0.9.1, )"
         }
       },
+      "crybits.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.core": {
         "type": "Project"
       },
@@ -38,21 +45,6 @@
       },
       "crybits.protocol.schema": {
         "type": "Project"
-      },
-      "crybits.simulation.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.simulation.movement": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )"
-        }
       },
       "LiteNetLib": {
         "type": "CentralTransitive",

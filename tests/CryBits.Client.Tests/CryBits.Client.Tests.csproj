@@ -16,8 +16,7 @@
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Protocol/CryBits.Protocol.csproj" />
     <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" />
-    <ProjectReference Include="../../src/CryBits.Simulation.Contracts/CryBits.Simulation.Contracts.csproj" />
-    <ProjectReference Include="../../src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
+    <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Presentation/CryBits.Presentation.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
     <ProjectReference Include="../../src/CryBits.Input/CryBits.Input.csproj" />

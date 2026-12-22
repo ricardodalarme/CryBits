@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../../../src/CryBits.Modules/CryBits.Modules.csproj" />
+    <ProjectReference Include="../../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
   </ItemGroup>
   <!-- Writes the serializer of each command, event and message. -->
   <PropertyGroup>
