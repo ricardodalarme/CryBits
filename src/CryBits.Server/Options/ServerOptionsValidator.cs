@@ -103,7 +103,10 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             return;
         }
 
-        if (!options.OpenRegistration && options.RegistrationMode != RegistrationMode.Open)
+        // The legacy flag means closed unless it is true; it conflicts only when it asks for closed while
+        // the explicit mode asks for invite-only. OpenRegistration=false with the default Open mode and
+        // with an explicit Closed mode both agree that sign-up is closed.
+        if (!options.OpenRegistration && options.RegistrationMode == RegistrationMode.InviteOnly)
         {
             failures.Add(
                 $"{nameof(ServerOptions.OpenRegistration)} conflicts with {nameof(ServerOptions.RegistrationMode)}; configure one sign-up mode.");

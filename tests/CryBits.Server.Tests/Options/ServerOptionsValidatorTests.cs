@@ -272,6 +272,17 @@ public sealed class ServerOptionsValidatorTests
         Assert.True(_validator.Validate(null, Valid() with { OpenRegistration = false }).Succeeded);
     }
 
+    [Fact]
+    public void Closed_mode_and_legacy_closed_flag_together_agree()
+    {
+        var options = Valid() with { OpenRegistration = false, RegistrationMode = RegistrationMode.Closed };
+
+        var result = _validator.Validate(null, options);
+
+        Assert.True(result.Succeeded, result.FailureMessage);
+        Assert.Equal(RegistrationMode.Closed, options.ResolveRegistrationMode());
+    }
+
     private static ServerOptions Valid() => new()
     {
         ConnectionString = "Host=localhost;Database=crybits",
