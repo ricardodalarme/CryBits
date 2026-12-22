@@ -21,13 +21,13 @@
       },
       "HarfBuzzSharp.NativeAssets.macOS": {
         "type": "Transitive",
-        "resolved": "15.0.0.100",
-        "contentHash": "1Of4DEIRrccHEuvuBkxJOMMkb9hg4AmU4jdJ4d37uaHDZ7gYETGdbHKe3zVKwGMro7yp9uhth5iMPy8giEu2fQ=="
+        "resolved": "8.3.1.3",
+        "contentHash": "KPTq0xnslkI6nAo0jh3ptcQPJvZZr7MWYXa2jUe4SnHc9q+JlHElmNXp0sfFoiTgoCX7WOYpYsurypuH9Gehxw=="
       },
       "HarfBuzzSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "15.0.0.100",
-        "contentHash": "0+bRoRf/lOApdxtABhwjSX+8PP+NxVVh814Jm9WrGDVGpnz8BRHjfNr2NVWb3NiiNSwg2/zAcU97uSsWZZQU4A=="
+        "resolved": "8.3.1.3",
+        "contentHash": "bx8CE8Js+XGX8PUxAHCBDEORt5aaBYtMN4Hr9QFs57Xithh6yjUyYqksizH6eRDhJkwsGI+SXWmPmMm8lZC9Pw=="
       },
       "Konscious.Security.Cryptography.Blake2": {
         "type": "Transitive",
@@ -113,13 +113,13 @@
       },
       "SkiaSharp.NativeAssets.macOS": {
         "type": "Transitive",
-        "resolved": "4.159.0",
-        "contentHash": "s3n/xJPxbEFISW9bd+MJFtzpMxuKkF5LLEeFPQndhaC3m2FmAAJ9mvmpPBecCdzQc/r9GOv1eYgwSkd41vimVw=="
+        "resolved": "3.119.4",
+        "contentHash": "fgBOWEqbY012x7gMfJU4ezgz6dfhJb30Z6YdW35h85Zoe39+a8YNbAAwL29ihPfWoppg5AjvyKNzD1oCvlqWwA=="
       },
       "SkiaSharp.NativeAssets.Win32": {
         "type": "Transitive",
-        "resolved": "4.159.0",
-        "contentHash": "CaXGpYyLv7z3NDnZXmT2p+NeDJXFhjmcunNH9Q0rYS98iRYF2cNNK44YoF63oVYarFSNJzIPE+IyobGHG3TzsA=="
+        "resolved": "3.119.4",
+        "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       },
       "SQLite": {
         "type": "Transitive",
@@ -171,8 +171,8 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "HarfBuzzSharp": "[15.0.0.100, )",
-          "SkiaSharp": "[4.159.0, )"
+          "HarfBuzzSharp": "[8.3.1.3, )",
+          "SkiaSharp": "[3.119.4, )"
         }
       },
       "crybits.content.format": {
@@ -305,12 +305,12 @@
       },
       "HarfBuzzSharp": {
         "type": "CentralTransitive",
-        "requested": "[15.0.0.100, )",
-        "resolved": "15.0.0.100",
-        "contentHash": "blOFQLDrOcoT5hdaimm2Nxm2CD0FZg52w+nsnQnsxGuuydT8/sz0Xora9GrcBPul6jytMjybXCzKrLPgv56fSA==",
+        "requested": "[8.3.1.3, )",
+        "resolved": "8.3.1.3",
+        "contentHash": "NGZ2+ZVNPM+NdHB/asW0/ykWngyHWwcqjrbN2nDeH1B/aptPGlCUl8wkQ2cSJxw5fdWgdmIPmNuTPWpLwNVXWg==",
         "dependencies": {
-          "HarfBuzzSharp.NativeAssets.Win32": "15.0.0.100",
-          "HarfBuzzSharp.NativeAssets.macOS": "15.0.0.100"
+          "HarfBuzzSharp.NativeAssets.Win32": "8.3.1.3",
+          "HarfBuzzSharp.NativeAssets.macOS": "8.3.1.3"
         }
       },
       "Konscious.Security.Cryptography.Argon2": {
@@ -367,12 +367,12 @@
       },
       "SkiaSharp": {
         "type": "CentralTransitive",
-        "requested": "[4.159.0, )",
-        "resolved": "4.159.0",
-        "contentHash": "8vtRQYuOVdK9PzZ4R9bdyc9JCDclakO1JmMMSR90ODDaLnPRd1+7R3nAjCNWMIBJfsmPZ9hJNK356o3TETE6RQ==",
+        "requested": "[3.119.4, )",
+        "resolved": "3.119.4",
+        "contentHash": "53NOSUZ1Us+91Sm0uCkIivh/k7jOowRErZT2sIWwPFN9mLUvdxnE6rS4sWo4255+Rd2MWUSF+j0NMZHD6Cke+Q==",
         "dependencies": {
-          "SkiaSharp.NativeAssets.Win32": "4.159.0",
-          "SkiaSharp.NativeAssets.macOS": "4.159.0"
+          "SkiaSharp.NativeAssets.Win32": "3.119.4",
+          "SkiaSharp.NativeAssets.macOS": "3.119.4"
         }
       },
       "SQLitePCLRaw.bundle_e_sqlite3": {
