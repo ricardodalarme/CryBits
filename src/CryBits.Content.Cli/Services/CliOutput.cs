@@ -76,12 +76,6 @@ public static class CliOutput
         FormattableString.Invariant(
             $"{Severity(diagnostic.Severity)} {diagnostic.Code} [{diagnostic.Source ?? "-"}]: {diagnostic.Message}");
 
-    /// <summary>Formats any object as compact JSON.</summary>
-    /// <typeparam name="T">The object type.</typeparam>
-    /// <param name="value">The value.</param>
-    /// <returns>The JSON text.</returns>
-    public static string Json<T>(T value) => JsonSerializer.Serialize(value, JsonOptions);
-
     private static object ToDiagnostic(Diagnostic diagnostic) =>
         new
         {

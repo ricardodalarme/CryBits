@@ -23,8 +23,6 @@
     <ProjectReference Include="../../src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
     <ProjectReference Include="../../src/CryBits.Presentation/CryBits.Presentation.csproj" />
     <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
-    <ProjectReference Include="../../src/CryBits.Audio/CryBits.Audio.csproj" />
-    <ProjectReference Include="../../src/CryBits.Audio.MonoGame/CryBits.Audio.MonoGame.csproj" />
     <ProjectReference Include="../../src/CryBits.Input/CryBits.Input.csproj" />
   </ItemGroup>
 </Project>

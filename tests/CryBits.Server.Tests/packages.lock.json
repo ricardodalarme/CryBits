@@ -21,14 +21,6 @@
           "xunit.v3.mtp-v2": "[4.0.4]"
         }
       },
-      "Grpc.Net.Common": {
-        "type": "Transitive",
-        "resolved": "2.85.0",
-        "contentHash": "e+RczhQVHb5MacI1oMTLMK6InZLH22POZcE4gsy5SnolsElLaqhSwEhqm+cF0m4Q1JGmlhjf1nbnKh7sBbjJVg==",
-        "dependencies": {
-          "Grpc.Core.Api": "2.85.0"
-        }
-      },
       "HarfBuzzSharp.NativeAssets.macOS": {
         "type": "Transitive",
         "resolved": "8.3.1.3",
@@ -283,18 +275,6 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
-      "crybits.content.client": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
-          "CryBits.Content.Service.Contracts": "[1.0.0, )",
-          "CryBits.Content.Workspace": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "Google.Protobuf": "[3.37.1, )",
-          "Grpc.Net.Client": "[2.85.0, )"
-        }
-      },
       "crybits.content.compiler": {
         "type": "Project",
         "dependencies": {
@@ -311,30 +291,6 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "ZstdSharp.Port": "[0.9.1, )"
-        }
-      },
-      "crybits.content.service.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "Google.Protobuf": "[3.37.1, )",
-          "Grpc.Core.Api": "[2.85.0, )"
-        }
-      },
-      "crybits.content.store": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.content.workspace": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Compiler": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
         }
       },
       "crybits.core": {
@@ -389,7 +345,6 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Store": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Persistence": "[1.0.0, )",
@@ -403,10 +358,7 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Client": "[1.0.0, )",
           "CryBits.Content.Format": "[1.0.0, )",
-          "CryBits.Content.Service.Contracts": "[1.0.0, )",
-          "CryBits.Content.Store": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Persistence": "[1.0.0, )",
@@ -444,27 +396,6 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Simulation.Contracts": "[1.0.0, )"
-        }
-      },
-      "Google.Protobuf": {
-        "type": "CentralTransitive",
-        "requested": "[3.37.1, )",
-        "resolved": "3.37.1",
-        "contentHash": "VqdUbXoLypd3ujQCN4Z06LOlBDMUQT76pLHUhyZDBUdhFRbKUiNljmHyWWUx9MYCLAeenTVoe+mP2jaqnaUsbQ=="
-      },
-      "Grpc.Core.Api": {
-        "type": "CentralTransitive",
-        "requested": "[2.85.0, )",
-        "resolved": "2.85.0",
-        "contentHash": "cpYu/nw/QhwHcRZMJbYD8lEllKrdwYMiDS4U3oH61nhYPUMNkcCcef4ulv11svHvTBThYV+ju332N9bCrfe7cQ=="
-      },
-      "Grpc.Net.Client": {
-        "type": "CentralTransitive",
-        "requested": "[2.85.0, )",
-        "resolved": "2.85.0",
-        "contentHash": "BPMA5mb96ihVQfXTuIUpC1aie2I0ODBD6QCc0UXYS5zQMK6sJW5yck8NZ2ffvGHfOanWyn2Yg0tJbYY3nV+zIw==",
-        "dependencies": {
-          "Grpc.Net.Common": "2.85.0"
         }
       },
       "HarfBuzzSharp": {

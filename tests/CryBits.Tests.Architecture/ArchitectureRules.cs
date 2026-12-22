@@ -17,11 +17,7 @@ public sealed class ArchitectureRules
             ["CryBits.Content.Format"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Content.Compiler"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format"],
             ["CryBits.Content.Workspace"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler"],
-            ["CryBits.Content.Store"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format"],
-            ["CryBits.Content.Service.Contracts"] = [],
-            ["CryBits.Content.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Content.Service.Contracts"],
-            ["CryBits.Content.Service"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Workspace", "CryBits.Content.Store", "CryBits.Content.Service.Contracts"],
-            ["CryBits.Content.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Content.Store", "CryBits.Content.Client"],
+            ["CryBits.Content.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler"],
             ["CryBits.Protocol.Schema"] = [],
             ["CryBits.CodeGen"] = ["CryBits.Protocol.Schema"],
             ["CryBits.Protocol"] = ["CryBits.Core", "CryBits.Protocol.Schema", "CryBits.CodeGen"],
@@ -35,21 +31,19 @@ public sealed class ArchitectureRules
             ["CryBits.Modules.Client"] = ["CryBits.Core", "CryBits.Modules", "CryBits.Input"],
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Persistence.EntityFrameworkCore"] = ["CryBits.Core", "CryBits.Content", "CryBits.Persistence"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Store", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation", "CryBits.Persistence"],
-            ["CryBits.Server.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Store", "CryBits.Content.Client", "CryBits.Content.Service.Contracts", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence", "CryBits.Persistence.EntityFrameworkCore", "CryBits.Server"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation", "CryBits.Persistence"],
+            ["CryBits.Server.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence", "CryBits.Persistence.EntityFrameworkCore", "CryBits.Server"],
             ["CryBits.Server.Host"] = ["CryBits.Server.Composition"],
             ["CryBits.Presentation"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Client.Runtime"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Presentation", "CryBits.Audio", "CryBits.Input"],
+            ["CryBits.Client.Runtime"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement", "CryBits.Presentation", "CryBits.Input"],
             ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation"],
             ["CryBits.Rendering.MonoGame"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation", "CryBits.Rendering"],
             ["CryBits.Rendering.Skia"] = ["CryBits.Core", "CryBits.Content", "CryBits.Presentation", "CryBits.Rendering"],
-            ["CryBits.Audio"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Audio.MonoGame"] = ["CryBits.Core", "CryBits.Content", "CryBits.Audio"],
             ["CryBits.Input"] = ["CryBits.Core"],
             ["CryBits.Client.Composition"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Compiler", "CryBits.Protocol", "CryBits.Net", "CryBits.Client.Runtime", "CryBits.Presentation", "CryBits.Rendering", "CryBits.Simulation.Contracts"],
             ["CryBits.Client.Host"] = ["CryBits.Client.Composition", "CryBits.Client.Runtime", "CryBits.Rendering", "CryBits.Rendering.MonoGame", "CryBits.Core", "CryBits.Content", "CryBits.Presentation"],
             ["CryBits.Mcp"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Compiler", "CryBits.Presentation", "CryBits.Client.Runtime", "CryBits.Client.Composition", "CryBits.Simulation.Contracts", "CryBits.Simulation.Movement"],
-            ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Content.Client", "CryBits.Content.Service.Contracts", "CryBits.Rendering", "CryBits.Rendering.Skia"],
+            ["CryBits.Editors"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Format", "CryBits.Content.Workspace", "CryBits.Rendering", "CryBits.Rendering.Skia"],
         };
 
     private static readonly string[] ForbiddenPackages =
@@ -263,14 +257,10 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
-    public void AudioCoreAndInput_DoNotReferenceABackendStack()
+    public void Input_DoesNotReferenceABackendStack()
     {
         var root = FindRepositoryRoot();
-        string[] projects =
-        [
-            Path.Combine(root, "src", "CryBits.Audio", "CryBits.Audio.csproj"),
-            Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj"),
-        ];
+        string[] projects = [Path.Combine(root, "src", "CryBits.Input", "CryBits.Input.csproj")];
 
         string[] forbiddenPackages = ["MonoGame", "SFML", "Iguina", "Avalonia"];
         string[] forbiddenTokens = ["using Microsoft.Xna", "using SFML", "using Iguina", "using Avalonia"];
