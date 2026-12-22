@@ -95,9 +95,11 @@ An ADR marked **proposed** is not permission to build it.
 - One ticket per lane and worktree.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
   `.github/**`, `eng/**`, `docs/**`, `AGENTS.md`) unless your ticket lists them.
-- The integration branch is currently `new-architecture`. `main` is far behind, and the
-  `eng/lane-*.sh` scripts still assume `main`. Pass the base explicitly and do not run
-  `lane-finish.sh` until ticket E01-02 is done.
+- The integration branch is read from `eng/integration-branch` (currently
+  `new-architecture`). `eng/lane-new.sh` defaults to it, `eng/lane-finish.sh` refuses a
+  lane that was not based on it and fast-forwards it after gates, and
+  `eng/lane-status.sh` compares against it. `main` is far behind and is never touched by
+  the lane scripts.
 
 ## Workflow
 

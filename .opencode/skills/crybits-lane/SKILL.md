@@ -22,12 +22,14 @@ breakdown.
 ## Create the lane
 
 ```bash
-./eng/lane-new.sh <slug> new-architecture   # main is far behind; see AGENTS.md
+./eng/lane-new.sh <slug>
 ```
 
-This creates branch `feat/<slug>` and worktree `.slim/worktrees/<slug>`. All
-edits, builds, tests, and commits happen inside the worktree. The main checkout
-is integration-only.
+The base defaults to the integration branch in `eng/integration-branch` (currently
+`new-architecture`). Pass a base explicitly only when you deliberately branch
+elsewhere. This creates branch `feat/<slug>` and worktree `.slim/worktrees/<slug>`.
+All edits, builds, tests, and commits happen inside the worktree. The main
+checkout is integration-only.
 
 ## Scope discipline
 
@@ -61,7 +63,7 @@ Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`,
 ```bash
 ./eng/gates.sh
 git status --short      # must be empty
-git log --oneline new-architecture..HEAD
+git log --oneline "$(cat eng/integration-branch)"..HEAD
 ```
 
 The gate builds, runs tests, and rejects legacy references plus forbidden
@@ -85,12 +87,11 @@ Return:
 ./eng/lane-finish.sh <slug>
 ```
 
-> Do not run this until ticket E01-02 is done. The script integrates into `main`, but
-> the integration branch is `new-architecture`.
-
-The script rebases onto `main`, reruns gates, fast-forwards `main`, reruns gates,
-removes the worktree, and deletes the branch. If the rebase conflicts, resolve
-inside the lane and rerun gates before retrying.
+The script reads the integration branch from `eng/integration-branch` (currently
+`new-architecture`), refuses a lane that was not based on it, rebases the lane onto
+it, reruns gates, fast-forwards the integration branch, reruns gates, removes the
+worktree, and deletes the branch. If the rebase conflicts, resolve inside the lane
+and rerun gates before retrying.
 
 After the merge run `python3 .work/work.py set <id> done`, add the SHA to the ticket log,
 and update `docs/roadmap.md` if a player or game maker can now do something new.
