@@ -50,5 +50,5 @@ public static class NameRules
     /// <param name="password">The password.</param>
     /// <returns>Whether the length is allowed.</returns>
     public static bool IsValidPassword(string password) =>
-        password.Length is >= MinPasswordLength and <= MaxPasswordLength;
+        !string.IsNullOrWhiteSpace(password) && password.Length is >= MinPasswordLength and <= MaxPasswordLength;
 }

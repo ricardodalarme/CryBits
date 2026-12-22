@@ -27,7 +27,7 @@ for path in changed:
     if path.startswith("protocol/"):
         path = "src/CryBits.Protocol/schema"
     elif path.startswith("samples/"):
-        dirty.update(p for p in projects if p.stem == "CryBits.Editors.Tests")
+        dirty.update(p for p in projects if p.stem in ("CryBits.Editors.Tests", "CryBits.Client.Host.Tests"))
         path = "tests/CryBits.Content.Tests/samples"
     parent = (root / path).parent
     while parent != root:
