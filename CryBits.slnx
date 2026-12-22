@@ -45,7 +45,6 @@
   </Folder>
   <Folder Name="/prototypes/">
     <Project Path="prototypes/GumWindow/GumWindow.csproj" />
-    <Project Path="prototypes/ModuleSpike/ModuleSpike.csproj" />
   </Folder>
   <Folder Name="/samples/MiningModule/">
     <Project Path="samples/MiningModule/Mining.Client/Mining.Client.csproj" />
