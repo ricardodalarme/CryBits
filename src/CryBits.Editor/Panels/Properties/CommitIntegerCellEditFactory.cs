@@ -1,3 +1,4 @@
+using Avalonia;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Avalonia.Automation;
@@ -23,7 +24,7 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
         if (context.Property is not IImmutablePropertyDescriptor
-            || context.Property.PropertyType != typeof(int))
+            || context.Property.PropertyType != typeof(int) && context.Property.PropertyType != typeof(long))
         {
             return null;
         }
@@ -69,15 +70,24 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
                 return;
             }
 
-            var next = decimal.ToInt32(decimal.Truncate(decimalValue));
-            var current = (int)context.Property.GetValue(context.Target)!;
-            if (current == next)
+            var next = context.Property.PropertyType == typeof(long)
+                ? (object)decimal.ToInt64(decimal.Truncate(decimalValue))
+                : decimal.ToInt32(decimal.Truncate(decimalValue));
+            var currentValue = context.Property.GetValue(context.Target);
+            if (Equals(currentValue, next))
             {
                 ValidateProperty(control, context.Property, context.Target);
                 return;
             }
 
-            SetAndRaise(context, control, next);
+            try
+            {
+                SetAndRaise(context, control, next);
+            }
+            catch (ArgumentException exception)
+            {
+                DataValidationErrors.SetError(control, exception);
+            }
         }
 
         AutomationProperties.SetName(control, context.Property.DisplayName);
@@ -88,7 +98,7 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
         if (context.Property is not IImmutablePropertyDescriptor
-            || context.Property.PropertyType != typeof(int))
+            || context.Property.PropertyType != typeof(int) && context.Property.PropertyType != typeof(long))
         {
             return false;
         }

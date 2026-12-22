@@ -210,7 +210,7 @@ public sealed class ShellHeadlessTests
         var view = Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
         var tabs = view.GetVisualDescendants().OfType<TabControl>().First();
         Assert.Equal(
-            ["Classes", "Items", "NPCs", "Shops"],
+            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests"],
             tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray());
 
         var module = Assert.IsType<DefinitionEditorViewModel>(
@@ -220,6 +220,7 @@ public sealed class ShellHeadlessTests
             (0, DefinitionEditorKind.Class, EditorTestData.ClassId.Value),
             (1, DefinitionEditorKind.Item, EditorTestData.ItemId.Value),
             (2, DefinitionEditorKind.Npc, EditorTestData.NpcId.Value),
+            (3, DefinitionEditorKind.Shop, EditorTestData.ShopId.Value),
         ];
 
         foreach (var (index, kind, expectedId) in expectations)
@@ -232,12 +233,13 @@ public sealed class ShellHeadlessTests
             Assert.True(
                 kind switch
                 {
-                    DefinitionEditorKind.Class => module.IsClassKind && module.ClassForm.Id.Value == expectedId,
-                    DefinitionEditorKind.Item => module.IsItemKind && module.ItemForm.Id.Value == expectedId,
-                    _ => module.IsNpcKind && module.NpcForm.Id.Value == expectedId,
+                    DefinitionEditorKind.Class => module.IsClassKind && module.ClassForm.Id == expectedId,
+                    DefinitionEditorKind.Item => module.IsItemKind && module.ItemForm.Id == expectedId,
+                    DefinitionEditorKind.Shop => module.IsShopKind && module.ShopForm.Id == expectedId,
+                    _ => module.IsNpcKind && module.NpcForm.Id == expectedId,
                 },
                 FormattableString.Invariant(
-                    $"tab {index} selected kind {module.SelectedKind}; class {module.ClassForm.Id.Value:D}; item {module.ItemForm.Id.Value:D}; npc {module.NpcForm.Id.Value:D}; expected {expectedId:D}"));
+                    $"tab {index} selected kind {module.SelectedKind}; class {module.ClassForm.Id:D}; item {module.ItemForm.Id:D}; npc {module.NpcForm.Id:D}; shop {module.ShopForm.Id:D}; expected {expectedId:D}"));
         }
 
         Assert.True(tabs.IsVisible);

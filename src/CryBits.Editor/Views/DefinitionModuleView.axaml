@@ -3,12 +3,12 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:def="using:CryBits.Editor.Panels.Definitions"
+    xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
     x:DataType="def:DefinitionEditorViewModel">
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
-            <Button Content="New" Command="{Binding NewCommand}" />
-            <Button Content="Save" Command="{Binding SaveCommand}" />
-            <Button Content="Remove" Command="{Binding DeleteCommand}" />
+            <Button Content="New" AutomationProperties.Name="New definition" Command="{Binding NewCommand}" />
+            <Button Content="Remove" AutomationProperties.Name="Remove definition" Command="{Binding DeleteCommand}" />
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />
         </StackPanel>
 
@@ -16,15 +16,18 @@
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
-                    <!-- Tab order must match DefinitionEditorViewModel.Kinds: Class, Item, Npc, Shop. -->
-                    <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}">
+                    <!-- Tab order must match DefinitionEditorViewModel.Kinds. -->
+                    <TabControl Grid.Row="1" AutomationProperties.Name="Definition kinds" SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}">
                         <TabItem Header="Classes" />
                         <TabItem Header="Items" />
                         <TabItem Header="NPCs" />
                         <TabItem Header="Shops" />
+                        <TabItem Header="Dialogues" />
+                        <TabItem Header="Quests" />
                     </TabControl>
                     <ListBox
                         Grid.Row="2"
+                        AutomationProperties.Name="Definitions"
                         ItemsSource="{Binding Definitions}"
                         SelectedItem="{Binding SelectedDefinition, Mode=TwoWay}"
                         Background="Transparent"
@@ -38,226 +41,169 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer Grid.Column="1">
-                <StackPanel Spacing="8" Margin="0,0,16,0">
-                    <StackPanel Spacing="6" IsVisible="{Binding IsItemKind}">
-                        <TextBlock Text="Item" FontWeight="SemiBold" />
-                        <TextBlock Text="Name" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Name" Text="{Binding ItemForm.Name, Mode=TwoWay}" />
-                        <TextBlock Text="Description" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Description" Text="{Binding ItemForm.Description, Mode=TwoWay}" />
-                        <TextBlock Text="Icon asset" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ItemForm.Icon.Options}"
-                            SelectedItem="{Binding ItemForm.Icon.Selected, Mode=TwoWay}" />
-                        <TextBlock Text="Kind" FontSize="11" />
-                        <ComboBox ItemsSource="{Binding ItemForm.Kinds}" SelectedItem="{Binding ItemForm.Kind, Mode=TwoWay}" />
-                        <CheckBox Content="Stackable" IsChecked="{Binding ItemForm.Stackable, Mode=TwoWay}" />
-                        <TextBlock Text="Max stack" FontSize="11" />
-                        <TextBox Text="{Binding ItemForm.MaxStack, Mode=TwoWay}" />
-                        <TextBlock Text="Equipment slot" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ItemForm.EquipmentSlots}"
-                            SelectedItem="{Binding ItemForm.EquipSlot, Mode=TwoWay}" />
-                        <TextBlock Text="Required class" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ItemForm.RequiredClass.Options}"
-                            SelectedItem="{Binding ItemForm.RequiredClass.Selected, Mode=TwoWay}" />
-                        <TextBlock Text="Price" FontSize="11" />
-                        <TextBox Text="{Binding ItemForm.Price, Mode=TwoWay}" />
-                        <TextBlock Text="Potion experience" FontSize="11" />
-                        <TextBox Text="{Binding ItemForm.PotionExperience, Mode=TwoWay}" />
-                        <TextBlock Text="Changes while equipped" FontWeight="SemiBold" />
-                        <ItemsControl ItemsSource="{Binding ItemForm.Modifiers.Rows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="def:ModifierRow">
-                                    <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="6" Margin="0,2">
-                                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Attribute" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="1" AutomationProperties.Name="Bonus" Text="{Binding Amount, Mode=TwoWay}" />
-                                        <Button Grid.Column="2" Content="✕" AutomationProperties.Name="Remove attribute" Command="{Binding RemoveCommand}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="Add attribute bonus" Command="{Binding ItemForm.Modifiers.AddCommand}" />
-                        <TextBlock Text="When used" FontWeight="SemiBold" />
-                        <Grid ColumnDefinitions="*,120,120,40" ColumnSpacing="6">
-                            <TextBlock Text="Restores" FontSize="11" />
-                            <TextBlock Grid.Column="1" Text="Amount" FontSize="11" />
-                            <TextBlock Grid.Column="2" Text="Duration (ticks)" FontSize="11" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding ItemForm.PotionEffects.Rows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="def:EffectRow">
-                                    <Grid ColumnDefinitions="*,120,120,40" ColumnSpacing="6" Margin="0,2">
-                                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Vital" ItemsSource="{Binding Vitals}" SelectedItem="{Binding Vital, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="1" AutomationProperties.Name="Restored amount" Text="{Binding Amount, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="2" AutomationProperties.Name="Duration ticks" Text="{Binding DurationTicks, Mode=TwoWay}" />
-                                        <Button Grid.Column="3" Content="✕" AutomationProperties.Name="Remove effect" Command="{Binding RemoveCommand}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="Add effect" Command="{Binding ItemForm.PotionEffects.AddCommand}" />
+            <Grid Grid.Column="1">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsDialogueKind}">
+                    <StackPanel Spacing="8" Margin="0,0,16,0">
+                        <TextBlock Text="Definition" FontWeight="SemiBold" />
+                        <pg:PropertyGrid
+                            x:Name="DefinitionPropertyGrid"
+                            AutomationProperties.Name="Definition form"
+                            DataContext="{Binding ActiveAdapter}"
+                            IsTitleVisible="False"
+                            IsHeaderVisible="True"
+                            IsQuickFilterVisible="True"
+                            NameWidth="140" />
                     </StackPanel>
+                </ScrollViewer>
 
-                    <StackPanel Spacing="6" IsVisible="{Binding IsNpcKind}">
-                        <TextBlock Text="NPC" FontWeight="SemiBold" />
-                        <TextBlock Text="Name" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Name" Text="{Binding NpcForm.Name, Mode=TwoWay}" />
-                        <TextBlock Text="Description" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Description" Text="{Binding NpcForm.Description, Mode=TwoWay}" />
-                        <TextBlock Text="Sprite asset" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding NpcForm.Sprite.Options}"
-                            SelectedItem="{Binding NpcForm.Sprite.Selected, Mode=TwoWay}" />
-                        <TextBlock Text="Behavior" FontSize="11" />
-                        <ComboBox ItemsSource="{Binding NpcForm.Behaviors}" SelectedItem="{Binding NpcForm.Behavior, Mode=TwoWay}" />
-                        <TextBlock Text="Strength / Endurance / Intelligence / Agility / Will" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding NpcForm.Strength, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding NpcForm.Endurance, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding NpcForm.Intelligence, Mode=TwoWay}" />
-                            <TextBox Grid.Column="3" Text="{Binding NpcForm.Agility, Mode=TwoWay}" />
-                            <TextBox Grid.Column="4" Text="{Binding NpcForm.Will, Mode=TwoWay}" />
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsDialogueKind}">
+                    <StackPanel Spacing="10" Margin="0,0,16,0">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="Dialogue" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button
+                                Grid.Column="1"
+                                Content="Add node"
+                                AutomationProperties.Name="Add dialogue node"
+                                Command="{Binding DialogueForm.AddNodeCommand}" />
                         </Grid>
-                        <TextBlock Text="HP / MP / Max HP / Max MP" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding NpcForm.Hp, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding NpcForm.Mp, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding NpcForm.MaxHp, Mode=TwoWay}" />
-                            <TextBox Grid.Column="3" Text="{Binding NpcForm.MaxMp, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock Text="Aggro range (tiles)" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.AggroRangeTiles, Mode=TwoWay}" />
-                        <TextBlock Text="Movement speed" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.MovementSpeed, Mode=TwoWay}" />
-                        <TextBlock Text="Experience reward" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.ExperienceReward, Mode=TwoWay}" />
-                        <TextBlock Text="What the NPC says" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Dialogue" Text="{Binding NpcForm.Dialogue, Mode=TwoWay}" TextWrapping="Wrap" />
-                        <TextBlock Text="Shop" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding NpcForm.Shop.Options}"
-                            SelectedItem="{Binding NpcForm.Shop.Selected, Mode=TwoWay}" />
-                        <TextBlock Text="Respawn seconds" FontSize="11" />
-                        <TextBox Text="{Binding NpcForm.RespawnSeconds, Mode=TwoWay}" />
-                        <TextBlock Text="Loot" FontWeight="SemiBold" />
-                        <Grid ColumnDefinitions="*,90,90,90,Auto" ColumnSpacing="6">
-                            <TextBlock Text="Item" FontSize="11" />
-                            <TextBlock Grid.Column="1" Text="Chance ‰" FontSize="11" />
-                            <TextBlock Grid.Column="2" Text="Min" FontSize="11" />
-                            <TextBlock Grid.Column="3" Text="Max" FontSize="11" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding NpcForm.Loot.Rows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="def:ItemRow">
-                                    <Grid ColumnDefinitions="*,90,90,90,Auto" ColumnSpacing="6" Margin="0,2">
-                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Item.Options}" SelectedItem="{Binding Item.Selected, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="1" AutomationProperties.Name="Chance ‰" Text="{Binding First, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="2" AutomationProperties.Name="Min" Text="{Binding Second, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="3" AutomationProperties.Name="Max" Text="{Binding Third, Mode=TwoWay}" />
-                                        <Button Grid.Column="4" Content="✕" Command="{Binding RemoveCommand}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="Add drop" Command="{Binding NpcForm.Loot.AddCommand}" />
-                    </StackPanel>
 
-                    <StackPanel Spacing="6" IsVisible="{Binding IsShopKind}">
-                        <TextBlock Text="Shop" FontWeight="SemiBold" />
-                        <TextBlock Text="Name" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Name" Text="{Binding ShopForm.Name, Mode=TwoWay}" />
-                        <TextBlock Text="Description" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Description" Text="{Binding ShopForm.Description, Mode=TwoWay}" />
-                        <TextBlock Text="Stock" FontWeight="SemiBold" />
-                        <Grid ColumnDefinitions="*,90,90,Auto" ColumnSpacing="6">
-                            <TextBlock Text="Item" FontSize="11" />
-                            <TextBlock Grid.Column="1" Text="Buy price" FontSize="11" />
-                            <TextBlock Grid.Column="2" Text="Sell price" FontSize="11" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding ShopForm.Stock.Rows}">
+                        <ItemsControl AutomationProperties.Name="Dialogue nodes" ItemsSource="{Binding DialogueForm.Nodes}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="def:ItemRow">
-                                    <Grid ColumnDefinitions="*,90,90,Auto" ColumnSpacing="6" Margin="0,2">
-                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Item.Options}" SelectedItem="{Binding Item.Selected, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="1" AutomationProperties.Name="Buy price" Text="{Binding First, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="2" AutomationProperties.Name="Sell price" Text="{Binding Second, Mode=TwoWay}" />
-                                        <Button Grid.Column="3" Content="✕" Command="{Binding RemoveCommand}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="Add item" Command="{Binding ShopForm.Stock.AddCommand}" />
-                    </StackPanel>
+                                <DataTemplate x:DataType="def:DialogueNodeRow">
+                                    <Border
+                                        Padding="10"
+                                        Margin="0,0,0,10"
+                                        CornerRadius="6"
+                                        BorderThickness="1"
+                                        BorderBrush="{DynamicResource PanelBorderBrush}"
+                                        Background="{DynamicResource PanelBackground2}">
+                                        <StackPanel Spacing="6">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                <TextBlock Text="Node key" FontSize="11" VerticalAlignment="Center" />
+                                                <TextBox
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="Node key"
+                                                    Text="{Binding Key, Mode=TwoWay}" />
+                                                <Button
+                                                    Grid.Column="2"
+                                                    Content="Remove node"
+                                                    AutomationProperties.Name="Remove dialogue node"
+                                                    Command="{Binding RemoveCommand}" />
+                                            </Grid>
+                                            <TextBlock Text="What the NPC says" FontSize="11" />
+                                            <TextBox
+                                                AutomationProperties.Name="Node text"
+                                                Text="{Binding Text, Mode=TwoWay}"
+                                                TextWrapping="Wrap" />
+                                            <TextBlock Text="Starts only when" FontSize="11" />
+                                            <Grid ColumnDefinitions="*,120,110" ColumnSpacing="6">
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Node condition quest"
+                                                    ItemsSource="{Binding QuestChoices}"
+                                                    SelectedItem="{Binding ConditionQuest, Mode=TwoWay}" />
+                                                <ComboBox
+                                                    Grid.Column="1"
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Node condition state"
+                                                    ItemsSource="{Binding QuestStates}"
+                                                    SelectedItem="{Binding ConditionState, Mode=TwoWay}" />
+                                                <TextBox
+                                                    Grid.Column="2"
+                                                    AutomationProperties.Name="Node condition min level"
+                                                    Text="{Binding ConditionMinLevel, Mode=TwoWay}" />
+                                            </Grid>
 
-                    <StackPanel Spacing="6" IsVisible="{Binding IsClassKind}">
-                        <TextBlock Text="Class" FontWeight="SemiBold" />
-                        <TextBlock Text="Name" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Name" Text="{Binding ClassForm.Name, Mode=TwoWay}" />
-                        <TextBlock Text="Description" FontSize="11" />
-                        <TextBox AutomationProperties.Name="Description" Text="{Binding ClassForm.Description, Mode=TwoWay}" />
-                        <TextBlock Text="Sprite asset" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ClassForm.Sprite.Options}"
-                            SelectedItem="{Binding ClassForm.Sprite.Selected, Mode=TwoWay}" />
-                        <TextBlock Text="Female sprite asset" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ClassForm.FemaleSprite.Options}"
-                            SelectedItem="{Binding ClassForm.FemaleSprite.Selected, Mode=TwoWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <CheckBox Content="Male" IsChecked="{Binding ClassForm.AllowsMale, Mode=TwoWay}" />
-                            <CheckBox Content="Female" IsChecked="{Binding ClassForm.AllowsFemale, Mode=TwoWay}" />
-                        </StackPanel>
-                        <TextBlock Text="Strength / Endurance / Intelligence / Agility / Will" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding ClassForm.Strength, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding ClassForm.Endurance, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding ClassForm.Intelligence, Mode=TwoWay}" />
-                            <TextBox Grid.Column="3" Text="{Binding ClassForm.Agility, Mode=TwoWay}" />
-                            <TextBox Grid.Column="4" Text="{Binding ClassForm.Will, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock Text="HP / MP / Max HP / Max MP" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding ClassForm.Hp, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding ClassForm.Mp, Mode=TwoWay}" />
-                            <TextBox Grid.Column="2" Text="{Binding ClassForm.MaxHp, Mode=TwoWay}" />
-                            <TextBox Grid.Column="3" Text="{Binding ClassForm.MaxMp, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock Text="Start map" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ClassForm.StartMap.Options}"
-                            SelectedItem="{Binding ClassForm.StartMap.Selected, Mode=TwoWay}" />
-                        <TextBlock Text="Start X / Start Y" FontSize="11" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                            <TextBox Text="{Binding ClassForm.StartX, Mode=TwoWay}" />
-                            <TextBox Grid.Column="1" Text="{Binding ClassForm.StartY, Mode=TwoWay}" />
-                        </Grid>
-                        <TextBlock Text="Start direction" FontSize="11" />
-                        <ComboBox
-                            ItemsSource="{Binding ClassForm.Directions}"
-                            SelectedItem="{Binding ClassForm.StartDirection, Mode=TwoWay}" />
-                        <TextBlock Text="Starting items" FontWeight="SemiBold" />
-                        <Grid ColumnDefinitions="*,90,Auto" ColumnSpacing="6">
-                            <TextBlock Text="Item" FontSize="11" />
-                            <TextBlock Grid.Column="1" Text="Amount" FontSize="11" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding ClassForm.StartingItems.Rows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="def:ItemRow">
-                                    <Grid ColumnDefinitions="*,90,Auto" ColumnSpacing="6" Margin="0,2">
-                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Item.Options}" SelectedItem="{Binding Item.Selected, Mode=TwoWay}" />
-                                        <TextBox Grid.Column="1" AutomationProperties.Name="Amount" Text="{Binding First, Mode=TwoWay}" />
-                                        <Button Grid.Column="2" Content="✕" Command="{Binding RemoveCommand}" />
-                                    </Grid>
+                                            <TextBlock Text="Choices" FontWeight="SemiBold" FontSize="12" />
+                                            <ItemsControl ItemsSource="{Binding Choices}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="def:DialogueChoiceRow">
+                                                        <Border
+                                                            Padding="8"
+                                                            Margin="0,4"
+                                                            CornerRadius="4"
+                                                            BorderThickness="1"
+                                                            BorderBrush="{DynamicResource PanelBorderBrush}"
+                                                            Background="{DynamicResource PanelBackground1}">
+                                                            <StackPanel Spacing="6">
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                    <TextBox
+                                                                        AutomationProperties.Name="Choice text"
+                                                                        Text="{Binding Text, Mode=TwoWay}" />
+                                                                    <Button
+                                                                        Grid.Column="1"
+                                                                        Content="Remove choice"
+                                                                        AutomationProperties.Name="Remove dialogue choice"
+                                                                        Command="{Binding RemoveCommand}" />
+                                                                </Grid>
+                                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                                                    <ComboBox
+                                                                        HorizontalAlignment="Stretch"
+                                                                        AutomationProperties.Name="Choice next node"
+                                                                        ItemsSource="{Binding NextOptions}"
+                                                                        SelectedItem="{Binding Next, Mode=TwoWay}" />
+                                                                    <CheckBox
+                                                                        Grid.Column="1"
+                                                                        Content="Opens the shop"
+                                                                        AutomationProperties.Name="Choice opens shop"
+                                                                        IsChecked="{Binding OpensShop, Mode=TwoWay}" />
+                                                                </Grid>
+                                                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                                                                    <ComboBox
+                                                                        HorizontalAlignment="Stretch"
+                                                                        AutomationProperties.Name="Choice starts quest"
+                                                                        ItemsSource="{Binding QuestChoices}"
+                                                                        SelectedItem="{Binding StartsQuest, Mode=TwoWay}" />
+                                                                    <ComboBox
+                                                                        Grid.Column="1"
+                                                                        HorizontalAlignment="Stretch"
+                                                                        AutomationProperties.Name="Choice finishes quest"
+                                                                        ItemsSource="{Binding QuestChoices}"
+                                                                        SelectedItem="{Binding FinishesQuest, Mode=TwoWay}" />
+                                                                    <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                                                        <TextBlock Text="If" FontSize="11" VerticalAlignment="Center" />
+                                                                        <ComboBox
+                                                                            Grid.Column="1"
+                                                                            HorizontalAlignment="Stretch"
+                                                                            AutomationProperties.Name="Choice condition state"
+                                                                            ItemsSource="{Binding QuestStates}"
+                                                                            SelectedItem="{Binding ConditionState, Mode=TwoWay}" />
+                                                                    </Grid>
+                                                                </Grid>
+                                                                <Grid ColumnDefinitions="*,110" ColumnSpacing="6">
+                                                                    <ComboBox
+                                                                        HorizontalAlignment="Stretch"
+                                                                        AutomationProperties.Name="Choice condition quest"
+                                                                        ItemsSource="{Binding QuestChoices}"
+                                                                        SelectedItem="{Binding ConditionQuest, Mode=TwoWay}" />
+                                                                    <TextBox
+                                                                        Grid.Column="1"
+                                                                        AutomationProperties.Name="Choice condition min level"
+                                                                        Text="{Binding ConditionMinLevel, Mode=TwoWay}" />
+                                                                </Grid>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button
+                                                Content="Add choice"
+                                                AutomationProperties.Name="Add dialogue choice"
+                                                Command="{Binding AddChoiceCommand}" />
+                                        </StackPanel>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="Add starting item" Command="{Binding ClassForm.StartingItems.AddCommand}" />
+
+                        <TextBlock
+                            Text="A choice ends the conversation when its target is 'End conversation'. A node with no choices also ends it."
+                            FontSize="11"
+                            Opacity="0.7"
+                            TextWrapping="Wrap" />
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

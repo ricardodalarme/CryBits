@@ -24,4 +24,16 @@ public sealed record DefinitionFormIssue(string Code, string Message)
 
     /// <summary>An entered value cannot be represented by the content model.</summary>
     public const string InvalidValue = "definition.editor.invalid-value";
+
+    /// <summary>A reference points at a definition that is not in the draft.</summary>
+    public const string MissingReference = "definition.editor.missing-reference";
+
+    /// <summary>A dialogue choice jumps to a node key that does not exist.</summary>
+    public const string BrokenChoiceTarget = "definition.editor.dialogue-missing-next";
+
+    /// <summary>A dialogue choice both starts and finishes a quest.</summary>
+    public const string StartAndFinish = "definition.editor.dialogue-start-and-finish";
+
+    /// <summary>A dialogue can be entered but never reaches an ending.</summary>
+    public const string ChoiceWithoutEnd = "definition.editor.dialogue-no-end";
 }

@@ -1,0 +1,733 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using System.Collections.Immutable;
+
+namespace CryBits.Editor.Panels.Definitions.Forms;
+
+/// <summary>
+/// The form descriptions the editor generates, with hooks for modules to replace a field or a whole
+/// form.
+/// </summary>
+/// <remarks>
+/// Built-in definitions carry authored labels, help, ranges and list columns. Any other definition type
+/// gets a usable form from reflection with no editor code. A module can call
+/// <see cref="ReplaceField{T}(string, DefinitionFieldSpec)"/> to improve one field or
+/// <see cref="RegisterForm{T}(DefinitionFormSchema)"/> to replace the entire form.
+/// </remarks>
+public sealed class DefinitionFormRegistry
+{
+    private readonly Dictionary<Type, DefinitionFormSchema> _schemas = [];
+
+    /// <summary>The editor's shared registry with the built-in schemas registered.</summary>
+    public static DefinitionFormRegistry Default { get; } = CreateDefault();
+
+    /// <summary>Creates a registry preloaded with the built-in schemas.</summary>
+    public static DefinitionFormRegistry CreateDefault()
+    {
+        var registry = new DefinitionFormRegistry();
+        registry.RegisterForm<ClassDefinition>(BuiltInSchemas.Class());
+        registry.RegisterForm<ItemDefinition>(BuiltInSchemas.Item());
+        registry.RegisterForm<NpcDefinition>(BuiltInSchemas.Npc());
+        registry.RegisterForm<ShopDefinition>(BuiltInSchemas.Shop());
+        registry.RegisterForm<QuestDefinition>(BuiltInSchemas.Quest());
+        return registry;
+    }
+
+    /// <summary>Creates an empty registry. Unknown types still get an automatic reflected form.</summary>
+    public DefinitionFormRegistry()
+    {
+    }
+
+    /// <summary>Returns the schema of a definition type, generating one reflectively when absent.</summary>
+    public DefinitionFormSchema SchemaFor(Type definitionType)
+    {
+        ArgumentNullException.ThrowIfNull(definitionType);
+        return _schemas.TryGetValue(definitionType, out var schema)
+            ? schema
+            : DefinitionFormSchema.Auto(definitionType);
+    }
+
+    /// <summary>Returns the schema of a definition type.</summary>
+    public DefinitionFormSchema SchemaFor<T>()
+        where T : Definition<T> =>
+        SchemaFor(typeof(T));
+
+    /// <summary>Registers or replaces the whole form of a definition type.</summary>
+    public DefinitionFormRegistry RegisterForm<T>(DefinitionFormSchema schema)
+        where T : Definition<T>
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        if (schema.DefinitionType != typeof(T))
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"The schema describes '{schema.DefinitionType.Name}', not '{typeof(T).Name}'."),
+                nameof(schema));
+        }
+
+        _schemas[typeof(T)] = schema;
+        return this;
+    }
+
+    /// <summary>Replaces one field of a definition type, keeping the field order.</summary>
+    public DefinitionFormRegistry ReplaceField<T>(string existingName, DefinitionFieldSpec replacement)
+        where T : Definition<T>
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(existingName);
+        ArgumentNullException.ThrowIfNull(replacement);
+        var schema = SchemaFor<T>();
+        var fields = schema.Fields.ToList();
+        var index = fields.FindIndex(field => string.Equals(field.Name, existingName, StringComparison.Ordinal));
+        if (index < 0)
+        {
+            fields.Add(replacement);
+        }
+        else
+        {
+            fields[index] = replacement;
+        }
+
+        _schemas[typeof(T)] = DefinitionFormSchema.Create(typeof(T), fields);
+        return this;
+    }
+
+    /// <summary>Adds a field that the definition does not have in its reflected form.</summary>
+    public DefinitionFormRegistry AddField<T>(DefinitionFieldSpec field)
+        where T : Definition<T>
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        _schemas[typeof(T)] = SchemaFor<T>().WithField(field);
+        return this;
+    }
+}
+
+/// <summary>The declarative metadata of the engine's own definition types.</summary>
+internal static class BuiltInSchemas
+{
+    internal static DefinitionFormSchema Class()
+    {
+        var builder = new DefinitionFormSchemaBuilder<ClassDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The class name players read when choosing a class.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "class", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "A short sentence that explains the class.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "class", "description")
+            .Asset(
+                "Sprite", "Sprite", "Appearance",
+                "The sheet drawn for the default avatar.",
+                static definition => definition.Sprite,
+                static (definition, value) => definition with { Sprite = value })
+            .OptionalAsset(
+                "FemaleSprite", "Female sprite", "Appearance",
+                "The sheet drawn for a female avatar; empty reuses the sprite.",
+                static definition => definition.FemaleSprite,
+                static (definition, value) => definition with { FemaleSprite = value })
+            .Boolean(
+                "AllowsMale", "Male", "General",
+                "Whether a player may choose the class as male.",
+                static definition => definition.AllowedGenders.HasFlag(Gender.Male),
+                static (definition, value) => definition with
+                {
+                    AllowedGenders = value
+                        ? definition.AllowedGenders | Gender.Male
+                        : definition.AllowedGenders & ~Gender.Male,
+                })
+            .Boolean(
+                "AllowsFemale", "Female", "General",
+                "Whether a player may choose the class as female.",
+                static definition => definition.AllowedGenders.HasFlag(Gender.Female),
+                static (definition, value) => definition with
+                {
+                    AllowedGenders = value
+                        ? definition.AllowedGenders | Gender.Female
+                        : definition.AllowedGenders & ~Gender.Female,
+                })
+            .Integer(
+                "BaseStats.Strength", "Strength", "Base stats",
+                "The starting strength attribute.",
+                static definition => definition.BaseStats.Strength,
+                static (definition, value) => definition with
+                {
+                    BaseStats = definition.BaseStats with { Strength = value },
+                })
+            .Integer(
+                "BaseStats.Endurance", "Endurance", "Base stats",
+                "The starting endurance attribute.",
+                static definition => definition.BaseStats.Endurance,
+                static (definition, value) => definition with
+                {
+                    BaseStats = definition.BaseStats with { Endurance = value },
+                })
+            .Integer(
+                "BaseStats.Intelligence", "Intelligence", "Base stats",
+                "The starting intelligence attribute.",
+                static definition => definition.BaseStats.Intelligence,
+                static (definition, value) => definition with
+                {
+                    BaseStats = definition.BaseStats with { Intelligence = value },
+                })
+            .Integer(
+                "BaseStats.Agility", "Agility", "Base stats",
+                "The starting agility attribute.",
+                static definition => definition.BaseStats.Agility,
+                static (definition, value) => definition with
+                {
+                    BaseStats = definition.BaseStats with { Agility = value },
+                })
+            .Integer(
+                "BaseStats.Will", "Will", "Base stats",
+                "The starting will attribute.",
+                static definition => definition.BaseStats.Will,
+                static (definition, value) => definition with
+                {
+                    BaseStats = definition.BaseStats with { Will = value },
+                })
+            .Integer(
+                "BaseVitals.Hp", "HP", "Base vitals",
+                "The starting hit points.",
+                static definition => definition.BaseVitals.Hp,
+                static (definition, value) => definition with
+                {
+                    BaseVitals = definition.BaseVitals with { Hp = value },
+                })
+            .Integer(
+                "BaseVitals.Mp", "MP", "Base vitals",
+                "The starting magic points.",
+                static definition => definition.BaseVitals.Mp,
+                static (definition, value) => definition with
+                {
+                    BaseVitals = definition.BaseVitals with { Mp = value },
+                })
+            .Integer(
+                "BaseVitals.MaxHp", "Max HP", "Base vitals",
+                "The starting maximum hit points.",
+                static definition => definition.BaseVitals.MaxHp,
+                static (definition, value) => definition with
+                {
+                    BaseVitals = definition.BaseVitals with { MaxHp = value },
+                },
+                minimum: 0)
+            .Integer(
+                "BaseVitals.MaxMp", "Max MP", "Base vitals",
+                "The starting maximum magic points.",
+                static definition => definition.BaseVitals.MaxMp,
+                static (definition, value) => definition with
+                {
+                    BaseVitals = definition.BaseVitals with { MaxMp = value },
+                },
+                minimum: 0)
+            .Map(
+                "StartMap", "Start map", "Spawn",
+                "The map a new character of this class appears on.",
+                static definition => definition.StartMap,
+                static (definition, value) => definition with { StartMap = value })
+            .Integer(
+                "StartPosition.X", "Start X", "Spawn",
+                "The tile column a new character appears on.",
+                static definition => definition.StartPosition.X,
+                static (definition, value) => definition with
+                {
+                    StartPosition = definition.StartPosition with { X = value },
+                })
+            .Integer(
+                "StartPosition.Y", "Start Y", "Spawn",
+                "The tile row a new character appears on.",
+                static definition => definition.StartPosition.Y,
+                static (definition, value) => definition with
+                {
+                    StartPosition = definition.StartPosition with { Y = value },
+                })
+            .Enum(
+                "StartDirection", "Start direction", "Spawn",
+                "The direction a new character faces on spawn.",
+                static definition => definition.StartDirection,
+                static (definition, value) => definition with { StartDirection = value })
+            .List(
+                "StartingItems", "Starting items", "Spawn",
+                "The items a new character receives.",
+                static definition => definition.StartingItems,
+                static (definition, value) => definition with { StartingItems = value },
+                new DefinitionListColumn
+                {
+                    Name = "Item",
+                    DisplayName = "Item",
+                    ValueType = typeof(ContentId<ItemDefinition>),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Item,
+                    ReferenceType = typeof(ItemDefinition),
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Amount",
+                    DisplayName = "Amount",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 1,
+                    DefaultValue = 1,
+                });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Item()
+    {
+        var builder = new DefinitionFormSchemaBuilder<ItemDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The item name players read in the inventory.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "item", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "A short sentence that explains what the item does.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "item", "description")
+            .Asset(
+                "Icon", "Icon", "Appearance",
+                "The picture drawn for the item.",
+                static definition => definition.Icon,
+                static (definition, value) => definition with { Icon = value })
+            .Enum(
+                "Kind", "Kind", "General",
+                "The broad category of the item.",
+                static definition => definition.Kind,
+                static (definition, value) => definition with { Kind = value })
+            .Boolean(
+                "Stackable", "Stackable", "Inventory",
+                "Whether identical items share one inventory slot.",
+                static definition => definition.Stackable,
+                static (definition, value) => definition with { Stackable = value })
+            .Integer(
+                "MaxStack", "Max stack", "Inventory",
+                "The largest quantity that fits in one slot.",
+                static definition => definition.MaxStack,
+                static (definition, value) => definition with { MaxStack = value },
+                minimum: 1)
+            .OptionalEnum(
+                "EquipSlot", "Equipment slot", "Equipment",
+                "The slot the item occupies when worn; empty when not equipment.",
+                static definition => definition.EquipSlot,
+                static (definition, value) => definition with { EquipSlot = value })
+            .OptionalContent<ClassDefinition>(
+                "RequiredClass", "Required class", "Equipment",
+                "The class that may use the item; empty allows every class.",
+                static definition => definition.RequiredClass,
+                static (definition, value) => definition with { RequiredClass = value })
+            .Integer(
+                "Price", "Price", "Trade",
+                "The base purchase price in currency units.",
+                static definition => definition.Price,
+                static (definition, value) => definition with { Price = value },
+                minimum: 0)
+            .Long(
+                "PotionExperience", "Potion experience", "Use",
+                "The experience granted when the item is consumed.",
+                static definition => definition.PotionExperience,
+                static (definition, value) => definition with { PotionExperience = value },
+                minimum: 0)
+            .List(
+                "Modifiers", "Attribute bonuses", "Equipment",
+                "The attribute changes the item grants while equipped.",
+                static definition => definition.Modifiers,
+                static (definition, value) => definition with { Modifiers = value },
+                new DefinitionListColumn
+                {
+                    Name = "Kind",
+                    DisplayName = "Attribute",
+                    ValueType = typeof(AttributeKind),
+                    Kind = DefinitionFieldKind.Enum,
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Amount",
+                    DisplayName = "Bonus",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                })
+            .List(
+                "PotionEffects", "When used", "Use",
+                "The timed vital changes applied when the item is consumed.",
+                static definition => definition.PotionEffects,
+                static (definition, value) => definition with { PotionEffects = value },
+                new DefinitionListColumn
+                {
+                    Name = "Vital",
+                    DisplayName = "Restores",
+                    ValueType = typeof(VitalKind),
+                    Kind = DefinitionFieldKind.Enum,
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Amount",
+                    DisplayName = "Amount",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "DurationTicks",
+                    DisplayName = "Duration (ticks)",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 0,
+                });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Npc()
+    {
+        var builder = new DefinitionFormSchemaBuilder<NpcDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The NPC name players read when they talk or fight.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "npc", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "A short sentence that explains the NPC.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "npc", "description")
+            .Asset(
+                "Sprite", "Sprite", "Appearance",
+                "The sprite drawn for the NPC.",
+                static definition => definition.Sprite,
+                static (definition, value) => definition with { Sprite = value })
+            .Enum(
+                "Behavior", "Behavior", "Behavior",
+                "The decision policy the NPC follows.",
+                static definition => definition.Behavior,
+                static (definition, value) => definition with { Behavior = value })
+            .Integer(
+                "Stats.Strength", "Strength", "Stats",
+                "The attribute used for physical attacks.",
+                static definition => definition.Stats.Strength,
+                static (definition, value) => definition with
+                {
+                    Stats = definition.Stats with { Strength = value },
+                })
+            .Integer(
+                "Stats.Endurance", "Endurance", "Stats",
+                "The attribute used for physical resilience.",
+                static definition => definition.Stats.Endurance,
+                static (definition, value) => definition with
+                {
+                    Stats = definition.Stats with { Endurance = value },
+                })
+            .Integer(
+                "Stats.Intelligence", "Intelligence", "Stats",
+                "The attribute used for magic power.",
+                static definition => definition.Stats.Intelligence,
+                static (definition, value) => definition with
+                {
+                    Stats = definition.Stats with { Intelligence = value },
+                })
+            .Integer(
+                "Stats.Agility", "Agility", "Stats",
+                "The attribute used for speed and precision.",
+                static definition => definition.Stats.Agility,
+                static (definition, value) => definition with
+                {
+                    Stats = definition.Stats with { Agility = value },
+                })
+            .Integer(
+                "Stats.Will", "Will", "Stats",
+                "The attribute used for magical defense.",
+                static definition => definition.Stats.Will,
+                static (definition, value) => definition with
+                {
+                    Stats = definition.Stats with { Will = value },
+                })
+            .Integer(
+                "Vitals.Hp", "HP", "Vitals",
+                "The initial hit points.",
+                static definition => definition.Vitals.Hp,
+                static (definition, value) => definition with
+                {
+                    Vitals = definition.Vitals with { Hp = value },
+                })
+            .Integer(
+                "Vitals.Mp", "MP", "Vitals",
+                "The initial magic points.",
+                static definition => definition.Vitals.Mp,
+                static (definition, value) => definition with
+                {
+                    Vitals = definition.Vitals with { Mp = value },
+                })
+            .Integer(
+                "Vitals.MaxHp", "Max HP", "Vitals",
+                "The maximum hit points.",
+                static definition => definition.Vitals.MaxHp,
+                static (definition, value) => definition with
+                {
+                    Vitals = definition.Vitals with { MaxHp = value },
+                },
+                minimum: 0)
+            .Integer(
+                "Vitals.MaxMp", "Max MP", "Vitals",
+                "The maximum magic points.",
+                static definition => definition.Vitals.MaxMp,
+                static (definition, value) => definition with
+                {
+                    Vitals = definition.Vitals with { MaxMp = value },
+                },
+                minimum: 0)
+            .Integer(
+                "AggroRangeTiles", "Aggro range (tiles)", "Behavior",
+                "The distance at which the NPC notices a character.",
+                static definition => definition.AggroRangeTiles,
+                static (definition, value) => definition with { AggroRangeTiles = value },
+                minimum: 0)
+            .Integer(
+                "MovementSpeed", "Movement speed", "Behavior",
+                "The movement speed in world units per tick.",
+                static definition => definition.MovementSpeed,
+                static (definition, value) => definition with { MovementSpeed = value },
+                minimum: 1)
+            .Long(
+                "ExperienceReward", "Experience reward", "Rewards",
+                "The experience granted when the NPC is defeated.",
+                static definition => definition.ExperienceReward,
+                static (definition, value) => definition with { ExperienceReward = value },
+                minimum: 0)
+            .Localized(
+                "Dialogue", "What the NPC says", "Dialogue",
+                "The plain line the NPC says when it has no conversation.",
+                static definition => definition.Dialogue,
+                static (definition, value) => definition with { Dialogue = value },
+                "npc", "dialogue")
+            .OptionalContent<DialogueDefinition>(
+                "Conversation", "Conversation", "Dialogue",
+                "The dialogue tree the NPC holds when talked to; it replaces the plain line.",
+                static definition => definition.Conversation,
+                static (definition, value) => definition with { Conversation = value })
+            .OptionalContent<ShopDefinition>(
+                "Shop", "Shop", "Rewards",
+                "The shop the NPC opens when talked to.",
+                static definition => definition.Shop,
+                static (definition, value) => definition with { Shop = value })
+            .Integer(
+                "RespawnSeconds", "Respawn seconds", "Behavior",
+                "The delay before a defeated NPC appears again.",
+                static definition => definition.RespawnSeconds,
+                static (definition, value) => definition with { RespawnSeconds = value },
+                minimum: 0)
+            .List(
+                "Drops", "Loot", "Rewards",
+                "The independently rolled loot table of the NPC.",
+                static definition => definition.Drops,
+                static (definition, value) => definition with { Drops = value },
+                new DefinitionListColumn
+                {
+                    Name = "Item",
+                    DisplayName = "Item",
+                    ValueType = typeof(ContentId<ItemDefinition>),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Item,
+                    ReferenceType = typeof(ItemDefinition),
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "ChancePerMille",
+                    DisplayName = "Chance ‰",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 0,
+                    Maximum = 1000,
+                    DefaultValue = 1000,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "MinAmount",
+                    DisplayName = "Min",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 1,
+                    DefaultValue = 1,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "MaxAmount",
+                    DisplayName = "Max",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 1,
+                    DefaultValue = 1,
+                });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Shop()
+    {
+        var builder = new DefinitionFormSchemaBuilder<ShopDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The shop name players read when they open it.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "shop", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "A short sentence about what the shop sells.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "shop", "description")
+            .List(
+                "Items", "Stock", "Stock",
+                "The items the shop trades.",
+                static definition => definition.Items,
+                static (definition, value) => definition with { Items = value },
+                new DefinitionListColumn
+                {
+                    Name = "Item",
+                    DisplayName = "Item",
+                    ValueType = typeof(ContentId<ItemDefinition>),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Item,
+                    ReferenceType = typeof(ItemDefinition),
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "BuyPrice",
+                    DisplayName = "Buy price",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 0,
+                    DefaultValue = 10,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "SellPrice",
+                    DisplayName = "Sell price",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 0,
+                    DefaultValue = 5,
+                });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Quest()
+    {
+        var builder = new DefinitionFormSchemaBuilder<QuestDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The quest name players read in their quest log.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "quest", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "A short sentence that explains the goal of the quest.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "quest", "description")
+            .Integer(
+                "MinLevel", "Minimum level", "Requirements",
+                "The lowest level that may accept the quest.",
+                static definition => definition.MinLevel,
+                static (definition, value) => definition with { MinLevel = value },
+                minimum: 0)
+            .OptionalContent<QuestDefinition>(
+                "Requires", "Requires quest", "Requirements",
+                "A quest that must be handed in before this one can be accepted.",
+                static definition => definition.Requires,
+                static (definition, value) => definition with { Requires = value })
+            .List(
+                "Objectives", "Objectives", "Objectives",
+                "Everything that must be met before the quest can be handed in.",
+                static definition => definition.Objectives,
+                static (definition, value) => definition with { Objectives = value },
+                new DefinitionListColumn
+                {
+                    Name = "Kill",
+                    DisplayName = "Defeat NPC",
+                    ValueType = typeof(ContentId<NpcDefinition>?),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Npc,
+                    ReferenceType = typeof(NpcDefinition),
+                    Optional = true,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Item",
+                    DisplayName = "Bring item",
+                    ValueType = typeof(ContentId<ItemDefinition>?),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Item,
+                    ReferenceType = typeof(ItemDefinition),
+                    Optional = true,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Count",
+                    DisplayName = "Count",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 1,
+                    DefaultValue = 1,
+                })
+            .Integer(
+                "Experience", "Experience", "Rewards",
+                "The experience paid when the quest is handed in.",
+                static definition => definition.Experience,
+                static (definition, value) => definition with { Experience = value },
+                minimum: 0)
+            .List(
+                "Rewards", "Item rewards", "Rewards",
+                "The items paid when the quest is handed in.",
+                static definition => definition.Rewards,
+                static (definition, value) => definition with { Rewards = value },
+                new DefinitionListColumn
+                {
+                    Name = "Item",
+                    DisplayName = "Item",
+                    ValueType = typeof(ContentId<ItemDefinition>),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Item,
+                    ReferenceType = typeof(ItemDefinition),
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Amount",
+                    DisplayName = "Amount",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 1,
+                    DefaultValue = 1,
+                });
+        return builder.Build();
+    }
+}

@@ -81,29 +81,37 @@ public sealed class EmptyFolderTests : IDisposable
         definitions.SelectedKind = DefinitionEditorKind.Class;
         definitions.StartNew();
         var hero = definitions.ClassForm;
-        hero.Name = "Hero";
-        hero.Sprite.Select(hero.Sprite.Options.Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal)).Id);
-        hero.StartMap.Selected = hero.StartMap.Options[0];
-        (hero.StartX, hero.StartY) = (5, 5);
-        (hero.Hp, hero.MaxHp) = (100, 100);
-        definitions.Save();
+        hero.SetValue("Name", "Hero");
+        hero.SetValue(
+            "Sprite",
+            hero.ChoicesOf("Sprite").Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal)));
+        hero.SetValue("StartMap", hero.ChoicesOf("StartMap")[0]);
+        hero.SetValue("StartPosition.X", 5);
+        hero.SetValue("StartPosition.Y", 5);
+        hero.SetValue("BaseVitals.Hp", 100);
+        hero.SetValue("BaseVitals.MaxHp", 100);
         Assert.Single(definitions.Definitions);
 
         definitions.SelectedKind = DefinitionEditorKind.Item;
         var potion = definitions.ItemForm;
-        var bonus = potion.Modifiers.Add();
-        (bonus.Kind, bonus.Amount) = (AttributeKind.Strength, 2);
-        potion.Name = "Strong potion";
-        definitions.Save();
+        var modifiers = (CryBits.Editor.Panels.Properties.PropertyGridListValue)potion.GetValue("Modifiers")!;
+        var modifierRows = modifiers.Rows
+            .Select(static row => new CryBits.Editor.Panels.Properties.PropertyGridListRow([.. row.Values]))
+            .Append(new CryBits.Editor.Panels.Properties.PropertyGridListRow([AttributeKind.Strength, 2]))
+            .ToArray();
+        potion.SetValue("Modifiers", new CryBits.Editor.Panels.Properties.PropertyGridListValue(modifierRows));
+        potion.SetValue("Name", "Strong potion");
 
         definitions.SelectedKind = DefinitionEditorKind.Npc;
         definitions.StartNew();
         var guard = definitions.NpcForm;
-        guard.Name = "Guard";
-        guard.Dialogue = "Stay on the path.";
-        guard.Sprite.Select(guard.Sprite.Options.Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal)).Id);
-        (guard.Hp, guard.MaxHp) = (10, 10);
-        definitions.Save();
+        guard.SetValue("Name", "Guard");
+        guard.SetValue("Dialogue", "Stay on the path.");
+        guard.SetValue(
+            "Sprite",
+            guard.ChoicesOf("Sprite").Single(static option => option.ToString()!.Contains("knight", StringComparison.Ordinal)));
+        guard.SetValue("Vitals.Hp", 10);
+        guard.SetValue("Vitals.MaxHp", 10);
         Assert.Single(definitions.Definitions);
 
         maps.ActiveTool = MapToolKind.Npc;

@@ -11,3 +11,24 @@ public static class DefinitionLabel
         : text is not null && text.TryGet(name, out var value) && value.Length > 0 ? value
         : name.Value;
 }
+
+/// <summary>What a list or picker calls a dialogue, which has no name key.</summary>
+public static class DialogueLabel
+{
+    /// <summary>The first node's translated line, else the identity.</summary>
+    public static string For(CryBits.Content.Definitions.DialogueDefinition dialogue, LocalizationSet? text)
+    {
+        foreach (var node in dialogue.Nodes)
+        {
+            if (!node.Text.IsEmpty)
+            {
+                return ForKey(node.Text, text);
+            }
+        }
+
+        return FormattableString.Invariant($"Dialogue {dialogue.Id.Value:N}");
+    }
+
+    private static string ForKey(LocalizationKey key, LocalizationSet? text) =>
+        text is not null && text.TryGet(key, out var value) && value.Length > 0 ? value : key.Value;
+}

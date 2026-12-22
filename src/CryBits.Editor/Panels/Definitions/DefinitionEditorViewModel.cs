@@ -5,6 +5,8 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
@@ -26,6 +28,12 @@ public enum DefinitionEditorKind
 
     /// <summary>A shop.</summary>
     Shop = 3,
+
+    /// <summary>A dialogue tree.</summary>
+    Dialogue = 4,
+
+    /// <summary>A quest.</summary>
+    Quest = 5,
 }
 
 /// <summary>One entry in the definition list.</summary>
@@ -39,26 +47,34 @@ public sealed record DefinitionListEntry(DefinitionEditorKind Kind, Guid Id, str
 }
 
 /// <summary>
-/// The Definitions module: typed class, item, and NPC forms with reference pickers and typed edits.
+/// The Definitions module: generated property-grid forms for classes, items, NPCs, shops and quests,
+/// plus the dialogue node and choice editor.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every mutation is a typed <see cref="WorkspaceEdit"/> — <c>AddDefinitionEdit</c>,
-/// <c>UpdateDefinitionEdit</c>, or <c>RemoveDefinitionEdit</c> — applied through
-/// <see cref="IEditorWorkspaceSession"/>. The module never mutates a catalog, so undo/redo and the
-/// publish replay include definition edits exactly like map edits.
+/// Forms are generated from <see cref="DefinitionFormRegistry"/> descriptors. A built-in definition
+/// carries metadata; a module definition gets an automatic reflected form and may replace one field or
+/// the whole form.
 /// </para>
 /// <para>
-/// The module reports only form-completeness issues (a name key or asset still missing). Content rules
-/// — reference integrity, ranges, animation frames — stay in <c>ContentValidator</c> and reach the same
-/// diagnostics panel through the workspace validation pass, so no rule is duplicated here.
+/// Every mutation is staged through <see cref="IEditorWorkspaceSession"/> as a typed definition edit,
+/// together with any localization edit, so undo/redo and saving work the same everywhere. The module
+/// reports only form-completeness and editor warnings; content rules remain in <c>ContentValidator</c>.
 /// </para>
 /// </remarks>
 public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposable
 {
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
     private readonly ImmutableArray<DefinitionEditorKind> _kinds =
-        [DefinitionEditorKind.Class, DefinitionEditorKind.Item, DefinitionEditorKind.Npc, DefinitionEditorKind.Shop];
+    [
+        DefinitionEditorKind.Class,
+        DefinitionEditorKind.Item,
+        DefinitionEditorKind.Npc,
+        DefinitionEditorKind.Shop,
+        DefinitionEditorKind.Dialogue,
+        DefinitionEditorKind.Quest,
+    ];
+    private readonly DefinitionFormRegistry _registry;
 
     private IEditorWorkspaceSession? _session;
     private ContentSnapshot? _draft;
@@ -69,16 +85,34 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private bool _disposed;
 
     /// <summary>Creates the Definitions module.</summary>
-    public DefinitionEditorViewModel(Func<AssetId, string?>? assetName = null)
+    /// <param name="assetName">Maps an asset identity to the file name shown in pickers.</param>
+    /// <param name="registry">The form registry; the editor default when <see langword="null"/>.</param>
+    /// <param name="assetThumbnail">Maps an asset identity to an image file preview.</param>
+    public DefinitionEditorViewModel(
+        Func<AssetId, string?>? assetName = null,
+        DefinitionFormRegistry? registry = null,
+        Func<AssetId, string?>? assetThumbnail = null)
         : base(
             "definitions",
             "Definitions",
-            "Edit classes, items, NPCs and shops.")
+            "Edit classes, items, NPCs, shops, quests and dialogues.")
     {
-        ItemForm.Icon.NameOf = assetName;
-        NpcForm.Sprite.NameOf = assetName;
-        ClassForm.Sprite.NameOf = assetName;
-        ClassForm.FemaleSprite.NameOf = assetName;
+        _registry = registry ?? DefinitionFormRegistry.Default;
+        ClassForm = new DefinitionForm(typeof(ClassDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        ItemForm = new DefinitionForm(typeof(ItemDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        NpcForm = new DefinitionForm(typeof(NpcDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        ShopForm = new DefinitionForm(typeof(ShopDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        QuestForm = new DefinitionForm(typeof(QuestDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        DialogueForm = new DialogueEditorForm();
+        foreach (var form in GeneratedForms)
+        {
+            form.EditStaged += OnFormEditStaged;
+            form.PropertyChanged += OnFormPropertyChanged;
+        }
+
+        DialogueForm.EditStaged += OnFormEditStaged;
+        DialogueForm.DiagnosticsChanged += OnDialogueDiagnosticsChanged;
+        DialogueForm.PropertyChanged += OnFormPropertyChanged;
         NewCommand = new RelayCommand(StartNew, () => _session is not null);
         SaveCommand = new RelayCommand(Save, () => _session is not null);
         DeleteCommand = new RelayCommand(Delete, () => _session is not null && SelectedDefinition is not null);
@@ -121,21 +155,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 _selected = null;
                 OnPropertyChanged(nameof(SelectedDefinition));
                 OnPropertyChanged(nameof(SelectedKindIndex));
-                OnPropertyChanged(nameof(IsItemKind));
-                OnPropertyChanged(nameof(IsNpcKind));
-                OnPropertyChanged(nameof(IsClassKind));
-                OnPropertyChanged(nameof(IsShopKind));
-                OnPropertyChanged(nameof(SourcePrefix));
+                RaiseKindFlags();
                 Reload();
             }
         }
     }
 
     /// <summary>The selected kind as a tab index in <see cref="Kinds"/> order.</summary>
-    /// <remarks>
-    /// The index is resolved through <see cref="Kinds"/> rather than the enum's numeric value, so the tab
-    /// order in the view and the kind mapping cannot drift apart.
-    /// </remarks>
     public int SelectedKindIndex
     {
         get => _kinds.IndexOf(SelectedKind);
@@ -148,49 +174,70 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
     }
 
+    /// <summary>Whether the class form is active.</summary>
+    public bool IsClassKind => SelectedKind == DefinitionEditorKind.Class;
+
     /// <summary>Whether the item form is active.</summary>
     public bool IsItemKind => SelectedKind == DefinitionEditorKind.Item;
 
     /// <summary>Whether the NPC form is active.</summary>
     public bool IsNpcKind => SelectedKind == DefinitionEditorKind.Npc;
 
-    /// <summary>Whether the class form is active.</summary>
-    public bool IsClassKind => SelectedKind == DefinitionEditorKind.Class;
-
-    /// <summary>Whether shops are shown.</summary>
+    /// <summary>Whether the shop form is active.</summary>
     public bool IsShopKind => SelectedKind == DefinitionEditorKind.Shop;
 
-    /// <summary>The shop form.</summary>
-    public ShopDefinitionFormViewModel ShopForm { get; } = new();
+    /// <summary>Whether the dialogue editor is active.</summary>
+    public bool IsDialogueKind => SelectedKind == DefinitionEditorKind.Dialogue;
 
-    /// <summary>The item form.</summary>
-    public ItemDefinitionFormViewModel ItemForm { get; } = new();
-
-    /// <summary>The NPC form.</summary>
-    public NpcDefinitionFormViewModel NpcForm { get; } = new();
+    /// <summary>Whether the quest form is active.</summary>
+    public bool IsQuestKind => SelectedKind == DefinitionEditorKind.Quest;
 
     /// <summary>The class form.</summary>
-    public ClassDefinitionFormViewModel ClassForm { get; } = new();
+    public DefinitionForm ClassForm { get; }
+
+    /// <summary>The item form.</summary>
+    public DefinitionForm ItemForm { get; }
+
+    /// <summary>The NPC form.</summary>
+    public DefinitionForm NpcForm { get; }
+
+    /// <summary>The shop form.</summary>
+    public DefinitionForm ShopForm { get; }
+
+    /// <summary>The quest form.</summary>
+    public DefinitionForm QuestForm { get; }
+
+    /// <summary>The dialogue node and choice editor.</summary>
+    public DialogueEditorForm DialogueForm { get; }
+
+    /// <summary>The generated property-grid adapter of the active definition, or <see langword="null"/>.</summary>
+    public ImmutableRecordAdapter? ActiveAdapter => CurrentGeneratedForm?.Adapter;
+
+    /// <summary>The generated form of the selected kind, or <see langword="null"/> for dialogues.</summary>
+    public DefinitionForm? CurrentGeneratedForm => SelectedKind switch
+    {
+        DefinitionEditorKind.Class => ClassForm,
+        DefinitionEditorKind.Item => ItemForm,
+        DefinitionEditorKind.Npc => NpcForm,
+        DefinitionEditorKind.Shop => ShopForm,
+        DefinitionEditorKind.Quest => QuestForm,
+        _ => null,
+    };
 
     /// <summary>The form diagnostics of the selected definition.</summary>
     public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
     /// <summary>Whether the selected form edits a definition that does not exist in the draft yet.</summary>
-    public bool IsNewSelection => _kind switch
+    public bool IsNewSelection => SelectedKind switch
     {
-        DefinitionEditorKind.Class => ClassForm.IsNew,
-        DefinitionEditorKind.Npc => NpcForm.IsNew,
-        DefinitionEditorKind.Shop => ShopForm.IsNew,
-        _ => ItemForm.IsNew,
+        DefinitionEditorKind.Dialogue => DialogueForm.IsNew,
+        _ => CurrentGeneratedForm?.IsNew == true,
     };
 
+    private IEnumerable<DefinitionForm> GeneratedForms =>
+        [ClassForm, ItemForm, NpcForm, ShopForm, QuestForm];
+
     /// <summary>Selects the definition a document path addresses.</summary>
-    /// <param name="path">The document path to reveal.</param>
-    /// <returns><see langword="true"/> when the path is an editable class, item, or NPC definition.</returns>
-    /// <remarks>
-    /// The shell calls this from navigate-to-source so a diagnostic opens the exact definition rather than
-    /// only the module. A path for a shop or an outright unknown identity is not editable here.
-    /// </remarks>
     public bool Select(DocumentPath path)
     {
         if (path.Kind != DocumentKind.Definition)
@@ -212,6 +259,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 break;
             case DefinitionKind.Shop:
                 kind = DefinitionEditorKind.Shop;
+                break;
+            case DefinitionKind.Dialogue:
+                kind = DefinitionEditorKind.Dialogue;
+                break;
+            case DefinitionKind.Quest:
+                kind = DefinitionEditorKind.Quest;
                 break;
             default:
                 return false;
@@ -235,7 +288,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The create command.</summary>
     public RelayCommand NewCommand { get; }
 
-    /// <summary>The create-or-update command.</summary>
+    /// <summary>The commit/apply command.</summary>
     public RelayCommand SaveCommand { get; }
 
     /// <summary>The remove command.</summary>
@@ -247,12 +300,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Class => "class",
         DefinitionEditorKind.Npc => "npc",
         DefinitionEditorKind.Shop => "shop",
+        DefinitionEditorKind.Dialogue => "dialogue",
+        DefinitionEditorKind.Quest => "quest",
         _ => "item",
     };
 
     /// <summary>Attaches a workspace session and loads the draft.</summary>
-    /// <param name="session">The session to edit through.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
     public void AttachSession(IEditorWorkspaceSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -267,6 +320,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DetachSession();
         _session = session;
         _session.StateChanged += OnSessionStateChanged;
+        foreach (var form in GeneratedForms)
+        {
+            form.AttachSession(session);
+        }
+
+        DialogueForm.AttachSession(session);
         Reload();
     }
 
@@ -279,11 +338,20 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             _session = null;
         }
 
+        foreach (var form in GeneratedForms)
+        {
+            form.AttachSession(null);
+            form.Clear();
+        }
+
+        DialogueForm.AttachSession(null);
+        DialogueForm.Clear();
         _draft = null;
         _loadedDefinition = null;
         _definitions.Clear();
         _selected = null;
         OnPropertyChanged(nameof(SelectedDefinition));
+        OnPropertyChanged(nameof(ActiveAdapter));
         _diagnostics = [];
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
         RaiseCommandStates();
@@ -301,11 +369,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _selected = null;
         OnPropertyChanged(nameof(SelectedDefinition));
         LoadNewForm();
-        Status = FormattableString.Invariant($"New {SourcePrefix} definition. Fill the required fields and save.");
+        Status = FormattableString.Invariant($"New {SourcePrefix} definition. Fill the fields to add it.");
         RefreshDiagnostics();
+        RaiseCommandStates();
     }
 
-    /// <summary>Stages the selected form as an add or update edit.</summary>
+    /// <summary>Commits any pending dialogue rows; generated forms stage each edit immediately.</summary>
     public void Save()
     {
         if (_session is null || _draft is null)
@@ -314,80 +383,28 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        WorkspaceEdit? edit = null;
-        Guid id;
-        switch (_kind)
+        if (SelectedKind == DefinitionEditorKind.Dialogue)
         {
-            case DefinitionEditorKind.Class:
-                if (!ClassForm.TryBuild(out var classDefinition, out var classIssues))
-                {
-                    ReportBlocked(classIssues);
-                    return;
-                }
-
-                id = classDefinition!.Id.Value;
-                edit = ClassForm.IsNew
-                    ? new AddDefinitionEdit<ClassDefinition>(classDefinition)
-                    : new UpdateDefinitionEdit<ClassDefinition>(classDefinition.Id, classDefinition);
-                break;
-
-            case DefinitionEditorKind.Npc:
-                if (!NpcForm.TryBuild(out var npcDefinition, out var npcIssues))
-                {
-                    ReportBlocked(npcIssues);
-                    return;
-                }
-
-                id = npcDefinition!.Id.Value;
-                edit = NpcForm.IsNew
-                    ? new AddDefinitionEdit<NpcDefinition>(npcDefinition)
-                    : new UpdateDefinitionEdit<NpcDefinition>(npcDefinition.Id, npcDefinition);
-                break;
-
-            case DefinitionEditorKind.Shop:
-                if (!ShopForm.TryBuild(out var shopDefinition, out var shopIssues))
-                {
-                    ReportBlocked(shopIssues);
-                    return;
-                }
-
-                id = shopDefinition!.Id.Value;
-                edit = ShopForm.IsNew
-                    ? new AddDefinitionEdit<ShopDefinition>(shopDefinition)
-                    : new UpdateDefinitionEdit<ShopDefinition>(shopDefinition.Id, shopDefinition);
-                break;
-
-            default:
-                if (!ItemForm.TryBuild(out var itemDefinition, out var itemIssues))
-                {
-                    ReportBlocked(itemIssues);
-                    return;
-                }
-
-                id = itemDefinition!.Id.Value;
-                edit = ItemForm.IsNew
-                    ? new AddDefinitionEdit<ItemDefinition>(itemDefinition)
-                    : new UpdateDefinitionEdit<ItemDefinition>(itemDefinition.Id, itemDefinition);
-                break;
+            var staged = DialogueForm.Commit();
+            Status = staged ? "Dialogue changes staged." : "No dialogue changes.";
+            RefreshDiagnostics();
+            return;
         }
 
-        try
+        Status = "Changes are staged as you edit.";
+    }
+
+    /// <summary>Commits pending edits in the active form, used by keyboard and focus handlers in the view.</summary>
+    public void CommitActive()
+    {
+        if (SelectedKind == DefinitionEditorKind.Dialogue)
         {
-            var text = _kind switch
+            if (DialogueForm.Commit())
             {
-                DefinitionEditorKind.Class => ClassForm.Text,
-                DefinitionEditorKind.Npc => NpcForm.Text,
-                DefinitionEditorKind.Shop => ShopForm.Text,
-                _ => ItemForm.Text,
-            };
-            _session.ApplyAll([.. text.Edits, edit!]);
-            SelectById(id);
-            Status = FormattableString.Invariant($"Staged {SourcePrefix} edit for {id:D}.");
-            EditStaged?.Invoke(this, EventArgs.Empty);
-        }
-        catch (ArgumentException exception)
-        {
-            Status = exception.Message;
+                Status = "Dialogue changes staged.";
+            }
+
+            RefreshDiagnostics();
         }
     }
 
@@ -405,13 +422,17 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             WorkspaceEdit edit = _kind switch
             {
                 DefinitionEditorKind.Class => new RemoveDefinitionEdit<ClassDefinition>(
-                    new CryBits.Core.Ids.ContentId<ClassDefinition>(selection.Id)),
+                    new ContentId<ClassDefinition>(selection.Id)),
                 DefinitionEditorKind.Npc => new RemoveDefinitionEdit<NpcDefinition>(
-                    new CryBits.Core.Ids.ContentId<NpcDefinition>(selection.Id)),
+                    new ContentId<NpcDefinition>(selection.Id)),
                 DefinitionEditorKind.Shop => new RemoveDefinitionEdit<ShopDefinition>(
                     new ContentId<ShopDefinition>(selection.Id)),
+                DefinitionEditorKind.Dialogue => new RemoveDefinitionEdit<DialogueDefinition>(
+                    new ContentId<DialogueDefinition>(selection.Id)),
+                DefinitionEditorKind.Quest => new RemoveDefinitionEdit<QuestDefinition>(
+                    new ContentId<QuestDefinition>(selection.Id)),
                 _ => new RemoveDefinitionEdit<ItemDefinition>(
-                    new CryBits.Core.Ids.ContentId<ItemDefinition>(selection.Id)),
+                    new ContentId<ItemDefinition>(selection.Id)),
             };
             _session.Apply(edit);
             Status = FormattableString.Invariant($"Staged removal of {selection.Label}.");
@@ -432,91 +453,95 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         _disposed = true;
+        foreach (var form in GeneratedForms)
+        {
+            form.EditStaged -= OnFormEditStaged;
+            form.PropertyChanged -= OnFormPropertyChanged;
+        }
+
+        DialogueForm.EditStaged -= OnFormEditStaged;
+        DialogueForm.DiagnosticsChanged -= OnDialogueDiagnosticsChanged;
+        DialogueForm.PropertyChanged -= OnFormPropertyChanged;
         DetachSession();
+        foreach (var form in GeneratedForms)
+        {
+            form.DetachSession();
+        }
     }
 
     private void OnSessionStateChanged(object? sender, EventArgs e) => Reload(reloadForm: false);
 
+    private void OnFormEditStaged(object? sender, EventArgs e)
+    {
+        RefreshDiagnostics();
+        EditStaged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnDialogueDiagnosticsChanged(object? sender, EventArgs e) => RefreshDiagnostics();
+
+    private void OnFormPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DefinitionForm.Adapter) or nameof(DefinitionForm.HasDefinition))
+        {
+            OnPropertyChanged(nameof(ActiveAdapter));
+        }
+
+        if (e.PropertyName is nameof(DefinitionForm.IsNew) or nameof(DialogueEditorForm.IsNew))
+        {
+            OnPropertyChanged(nameof(IsNewSelection));
+        }
+    }
+
     private void Reload() => Reload(reloadForm: true);
 
-    /// <summary>
-    /// Rebuilds the list and, when the selected document changed, the form.
-    /// </summary>
-    /// <param name="reloadForm">
-    /// <see langword="false"/> for a session change: an unrelated edit must not discard unsaved form input
-    /// or regenerate a new definition's identity, so the form reloads only when its document value changed.
-    /// </param>
     private void Reload(bool reloadForm)
     {
         _draft = _session is not null && _session.TryGetDraftSnapshot(out var snapshot)
             ? snapshot
             : null;
 
-        var previousId = _selected?.Id;
-        var keepNewForm = !reloadForm && IsNewSelection;
+        var activeForm = CurrentGeneratedForm;
+        var applying = activeForm?.IsApplying == true || DialogueForm.IsApplying;
+        var previousId = _selected?.Id ?? (applying && ActiveId() is var applyingId && applyingId != Guid.Empty
+            ? applyingId
+            : (Guid?)null);
+        var keepNewForm = !reloadForm && IsNewSelection && _selected is null;
+
         _definitions.Clear();
         if (_draft is not null)
         {
-            switch (_kind)
-            {
-                case DefinitionEditorKind.Class:
-                    foreach (var definition in _draft.Definitions.Classes.Items)
-                    {
-                        _definitions.Add(new DefinitionListEntry(
-                            DefinitionEditorKind.Class,
-                            definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name)));
-                    }
-
-                    break;
-
-                case DefinitionEditorKind.Npc:
-                    foreach (var definition in _draft.Definitions.Npcs.Items)
-                    {
-                        _definitions.Add(new DefinitionListEntry(
-                            DefinitionEditorKind.Npc,
-                            definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name)));
-                    }
-
-                    break;
-
-                case DefinitionEditorKind.Shop:
-                    foreach (var definition in _draft.Definitions.Shops.Items)
-                    {
-                        _definitions.Add(new DefinitionListEntry(
-                            DefinitionEditorKind.Shop,
-                            definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name)));
-                    }
-
-                    break;
-
-                default:
-                    foreach (var definition in _draft.Definitions.Items.Items)
-                    {
-                        _definitions.Add(new DefinitionListEntry(
-                            DefinitionEditorKind.Item,
-                            definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name)));
-                    }
-
-                    break;
-            }
+            PopulateEntries(_draft);
         }
 
         var current = previousId is { } id
             ? _definitions.FirstOrDefault(entry => entry.Id == id)
             : null;
-        if (current is null && !keepNewForm)
+        if (current is null && !applying && !keepNewForm)
         {
             current = _definitions.FirstOrDefault();
         }
 
-        var selectionChanged = current?.Id != previousId;
-        _selected = current;
-        OnPropertyChanged(nameof(SelectedDefinition));
+        var selectionChanged = current?.Id != _selected?.Id;
+        if (current is not null || applying)
+        {
+            _selected = current;
+            OnPropertyChanged(nameof(SelectedDefinition));
+        }
+        else if (!keepNewForm)
+        {
+            _selected = null;
+            OnPropertyChanged(nameof(SelectedDefinition));
+        }
+
         OnPropertyChanged(nameof(IsNewSelection));
+        OnPropertyChanged(nameof(ActiveAdapter));
+
+        if (applying)
+        {
+            RefreshDiagnostics();
+            RaiseCommandStates();
+            return;
+        }
 
         if (_selected is null)
         {
@@ -526,7 +551,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             }
             else
             {
-                RefreshDiagnostics();
+                SyncForms(null, force: false);
             }
         }
         else
@@ -540,12 +565,88 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             }
             else if (reloadForm || selectionChanged || !ReferenceEquals(definition, _loadedDefinition))
             {
-                LoadFormForSelection();
+                LoadForm(definition, _selected);
+            }
+            else
+            {
+                SyncForms(definition, force: false);
             }
         }
 
+        OnPropertyChanged(nameof(ActiveAdapter));
+        RefreshDiagnostics();
         RaiseCommandStates();
     }
+
+    private Guid ActiveId()
+    {
+        if (SelectedKind == DefinitionEditorKind.Dialogue)
+        {
+            return DialogueForm.Id;
+        }
+
+        return CurrentGeneratedForm?.Id ?? Guid.Empty;
+    }
+
+    private void PopulateEntries(ContentSnapshot draft)
+    {
+        switch (_kind)
+        {
+            case DefinitionEditorKind.Class:
+                foreach (var definition in draft.Definitions.Classes.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Class, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.Npc:
+                foreach (var definition in draft.Definitions.Npcs.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Npc, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.Shop:
+                foreach (var definition in draft.Definitions.Shops.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Shop, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.Dialogue:
+                foreach (var definition in draft.Definitions.Get<DialogueDefinition>().Items)
+                {
+                    _definitions.Add(new DefinitionListEntry(
+                        DefinitionEditorKind.Dialogue,
+                        definition.Id.Value,
+                        DialogueLabel.For(definition, draft.Localization)));
+                }
+
+                break;
+
+            case DefinitionEditorKind.Quest:
+                foreach (var definition in draft.Definitions.Get<QuestDefinition>().Items)
+                {
+                    AddEntry(DefinitionEditorKind.Quest, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            default:
+                foreach (var definition in draft.Definitions.Items.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Item, definition.Id.Value, definition.Name);
+                }
+
+                break;
+        }
+    }
+
+    private void AddEntry(DefinitionEditorKind kind, Guid id, LocalizationKey name) =>
+        _definitions.Add(new DefinitionListEntry(kind, id, DefinitionLabel.For(id, name, _draft?.Localization)));
 
     private object? FindDefinition(DefinitionListEntry entry)
     {
@@ -557,36 +658,31 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         switch (_kind)
         {
             case DefinitionEditorKind.Class:
-                return _draft.Definitions.Classes.TryGet(
-                    new ContentId<ClassDefinition>(entry.Id),
-                    out var classDefinition)
+                return _draft.Definitions.Classes.TryGet(new ContentId<ClassDefinition>(entry.Id), out var classDefinition)
                     ? classDefinition
                     : null;
             case DefinitionEditorKind.Npc:
-                return _draft.Definitions.Npcs.TryGet(
-                    new ContentId<NpcDefinition>(entry.Id),
-                    out var npcDefinition)
-                    ? npcDefinition
+                return _draft.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(entry.Id), out var npc)
+                    ? npc
                     : null;
             case DefinitionEditorKind.Shop:
                 return _draft.Definitions.Shops.TryGet(new ContentId<ShopDefinition>(entry.Id), out var shop)
                     ? shop
                     : null;
-            default:
-                return _draft.Definitions.Items.TryGet(
-                    new ContentId<ItemDefinition>(entry.Id),
-                    out var itemDefinition)
-                    ? itemDefinition
+            case DefinitionEditorKind.Dialogue:
+                return _draft.Definitions.Get<DialogueDefinition>()
+                    .TryGet(new ContentId<DialogueDefinition>(entry.Id), out var dialogue)
+                    ? dialogue
                     : null;
-        }
-    }
-
-    private void SelectById(Guid id)
-    {
-        var entry = _definitions.FirstOrDefault(candidate => candidate.Id == id);
-        if (entry is not null)
-        {
-            SelectedDefinition = entry;
+            case DefinitionEditorKind.Quest:
+                return _draft.Definitions.Get<QuestDefinition>()
+                    .TryGet(new ContentId<QuestDefinition>(entry.Id), out var quest)
+                    ? quest
+                    : null;
+            default:
+                return _draft.Definitions.Items.TryGet(new ContentId<ItemDefinition>(entry.Id), out var item)
+                    ? item
+                    : null;
         }
     }
 
@@ -604,45 +700,67 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        switch (_kind)
+        var definition = FindDefinition(_selected);
+        if (definition is null)
         {
-            case DefinitionEditorKind.Class:
-            {
-                var id = new ContentId<ClassDefinition>(_selected.Id);
-                _draft.Definitions.Classes.TryGet(id, out var definition);
-                _loadedDefinition = definition;
-                ClassForm.Load(definition, _draft);
-                break;
-            }
-
-            case DefinitionEditorKind.Npc:
-            {
-                var id = new ContentId<NpcDefinition>(_selected.Id);
-                _draft.Definitions.Npcs.TryGet(id, out var definition);
-                _loadedDefinition = definition;
-                NpcForm.Load(definition, _draft);
-                break;
-            }
-
-            case DefinitionEditorKind.Shop:
-            {
-                _draft.Definitions.Shops.TryGet(new ContentId<ShopDefinition>(_selected.Id), out var definition);
-                _loadedDefinition = definition;
-                ShopForm.Load(definition, _draft);
-                break;
-            }
-
-            default:
-            {
-                var id = new ContentId<ItemDefinition>(_selected.Id);
-                _draft.Definitions.Items.TryGet(id, out var definition);
-                _loadedDefinition = definition;
-                ItemForm.Load(definition, _draft);
-                break;
-            }
+            LoadNewForm();
+            return;
         }
 
+        LoadForm(definition, _selected);
         RefreshDiagnostics();
+    }
+
+    private void LoadForm(object definition, DefinitionListEntry entry)
+    {
+        _loadedDefinition = definition;
+        if (_kind == DefinitionEditorKind.Dialogue)
+        {
+            DialogueForm.LoadExisting((DialogueDefinition)definition, _draft!);
+            OnPropertyChanged(nameof(ActiveAdapter));
+            RefreshDiagnostics();
+            return;
+        }
+
+        var form = CurrentGeneratedForm;
+        if (form is not null)
+        {
+            form.Sync(_draft, definition, sameId: true);
+            form.LoadExisting(definition);
+        }
+
+        OnPropertyChanged(nameof(ActiveAdapter));
+        RefreshDiagnostics();
+    }
+
+    private void SyncForms(object? definition, bool force)
+    {
+        if (_kind == DefinitionEditorKind.Dialogue)
+        {
+            DialogueForm.Sync(_draft, definition as DialogueDefinition, force);
+            if (_selected is null && definition is null)
+            {
+                DialogueForm.RefreshChoices();
+            }
+
+            OnPropertyChanged(nameof(ActiveAdapter));
+            return;
+        }
+
+        var form = CurrentGeneratedForm;
+        if (form is not null)
+        {
+            if (definition is not null)
+            {
+                form.Sync(_draft, definition, sameId: true);
+            }
+            else if (form.HasDefinition)
+            {
+                form.Sync(_draft, null, sameId: true);
+            }
+
+            OnPropertyChanged(nameof(ActiveAdapter));
+        }
     }
 
     private void LoadNewForm()
@@ -653,51 +771,35 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         _loadedDefinition = null;
-        switch (_kind)
+        if (_kind == DefinitionEditorKind.Dialogue)
         {
-            case DefinitionEditorKind.Class:
-                ClassForm.Load(null, _draft);
-                break;
-            case DefinitionEditorKind.Npc:
-                NpcForm.Load(null, _draft);
-                break;
-            case DefinitionEditorKind.Shop:
-                ShopForm.Load(null, _draft);
-                break;
-            default:
-                ItemForm.Load(null, _draft);
-                break;
+            DialogueForm.StartNew(_draft);
+            OnPropertyChanged(nameof(ActiveAdapter));
+            OnPropertyChanged(nameof(IsNewSelection));
+            RefreshDiagnostics();
+            return;
         }
 
+        var form = CurrentGeneratedForm;
+        if (form is not null)
+        {
+            form.Sync(_draft, null, sameId: true);
+            form.StartNew();
+        }
+
+        OnPropertyChanged(nameof(ActiveAdapter));
         OnPropertyChanged(nameof(IsNewSelection));
         RefreshDiagnostics();
     }
 
-    private void ReportBlocked(ImmutableArray<DefinitionFormIssue> issues)
-    {
-        RefreshDiagnostics();
-        Status = issues.Length == 0
-            ? "The definition form is incomplete."
-            : issues[0].Message;
-    }
-
     private void RefreshDiagnostics()
     {
-        var issues = _kind switch
-        {
-            DefinitionEditorKind.Class => ClassForm.Issues,
-            DefinitionEditorKind.Npc => NpcForm.Issues,
-            DefinitionEditorKind.Shop => ShopForm.Issues,
-            _ => ItemForm.Issues,
-        };
-
-        var id = _kind switch
-        {
-            DefinitionEditorKind.Class => ClassForm.Id.Value,
-            DefinitionEditorKind.Npc => NpcForm.Id.Value,
-            DefinitionEditorKind.Shop => ShopForm.Id.Value,
-            _ => ItemForm.Id.Value,
-        };
+        var issues = _kind == DefinitionEditorKind.Dialogue
+            ? DialogueForm.Issues
+            : CurrentGeneratedForm is { IsPristine: false } form ? form.Issues : [];
+        var id = _kind == DefinitionEditorKind.Dialogue
+            ? DialogueForm.Id
+            : CurrentGeneratedForm?.Id ?? Guid.Empty;
 
         string? source = id == Guid.Empty
             ? null
@@ -720,7 +822,17 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private string Label(Guid id, LocalizationKey name) => DefinitionLabel.For(id, name, _draft?.Localization);
+    private void RaiseKindFlags()
+    {
+        OnPropertyChanged(nameof(IsClassKind));
+        OnPropertyChanged(nameof(IsItemKind));
+        OnPropertyChanged(nameof(IsNpcKind));
+        OnPropertyChanged(nameof(IsShopKind));
+        OnPropertyChanged(nameof(IsDialogueKind));
+        OnPropertyChanged(nameof(IsQuestKind));
+        OnPropertyChanged(nameof(SourcePrefix));
+        OnPropertyChanged(nameof(CurrentGeneratedForm));
+    }
 
     private void RaiseCommandStates()
     {

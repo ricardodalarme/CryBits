@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -54,7 +55,14 @@ public sealed class CommitTextCellEditFactory : AbstractCellEditFactory
                 return;
             }
 
-            SetAndRaise(context, control, next);
+            try
+            {
+                SetAndRaise(context, control, next);
+            }
+            catch (ArgumentException exception)
+            {
+                DataValidationErrors.SetError(control, exception);
+            }
         }
 
         AutomationProperties.SetName(control, context.Property.DisplayName);
