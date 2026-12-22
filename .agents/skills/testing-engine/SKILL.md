@@ -1,0 +1,56 @@
+---
+name: testing-engine
+description: Chooses and runs CryBits tests, covering unit, determinism, network, database, headless interface, picture, benchmark and playthrough tests. Use when writing tests, running gates, investigating a flaky or failing test, measuring performance, or proving a feature works.
+---
+
+# Testing the engine
+
+## Run
+
+```bash
+dotnet build CryBits.slnx -c Debug --nologo
+dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj -c Debug --no-build --filter "FullyQualifiedName~Movement"
+./eng/gates.sh                       # everything, before review
+ENGINE_FORMAT=1 ./eng/gates.sh       # also formatting
+```
+
+`--no-build` tests the last build: build first. Tests use xUnit v3 on
+Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can hang.
+
+## Which test
+
+| Change | Proof |
+|---|---|
+| Rule or calculation | Unit test with edges: zero, negative, overflow, full, empty |
+| Tick behaviour | `CryBits.Simulation.Harness` scenario, same hash twice, events checked |
+| Message | Round trip, golden bytes, random bytes |
+| Online flow | Two clients on loopback, then with delay and loss |
+| Saving | SQLite and PostgreSQL, crash and duplicate cases |
+| Boundary | `tests/CryBits.Tests.Architecture` |
+| Editor or game screen | Headless test of the flow, plus a picture that you look at |
+| Speed | Benchmark before and after, same computer, in Release |
+| Whole feature | Played through the MCP Play tools (E17) once they exist |
+
+## Good tests here
+
+- Named as a sentence: `Dead_players_cannot_pick_up_items`.
+- Written for behaviour through public API. They survive a refactor.
+- Seen failing for the right reason before the fix.
+- No sleep. Step ticks, use a fake `TimeProvider`, or wait for a condition with a limit.
+- No shared state, fixed port, real user folder or order between tests.
+
+## Flaky test
+
+Run it 50 times alone and again beside the full suite. Find what it races with and remove the
+race. Retrying, skipping or a longer wait is not a fix.
+
+## Determinism
+
+Same content, seed and commands give the same state hash on Linux, Windows and macOS. A
+mismatch blocks a release. Compare tick hashes to find the first tick that differs, then the
+system that wrote it.
+
+## Report
+
+Give the command and the real numbers: passed, failed, skipped and why skipped. "Should pass"
+is not a result.

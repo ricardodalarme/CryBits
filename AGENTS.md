@@ -16,11 +16,32 @@ When two designs are possible, prefer the one that is simpler for a game maker.
 2. [`docs/architecture/README.md`](docs/architecture/README.md) and the page for your area
 3. [`docs/roadmap.md`](docs/roadmap.md)
 4. Your ticket
-5. The matching skill: `crybits-engine`, `crybits-lane`, `crybits-code`, or
-   `crybits-legacy`
+5. The matching skills
 
 If a ticket conflicts with this file, stop and ask. Do not invent APIs, projects,
 packages or architectural decisions.
+
+### Skills
+
+Skills are in [`.agents/skills/<name>/SKILL.md`](.agents/README.md). If your tool does not load
+them, open the file yourself before starting.
+
+| Task | Skill |
+|---|---|
+| Run the whole program | `orchestrating-engine` |
+| Do one ticket | `implementing-tickets` |
+| Commit, rebase, integrate | `committing-changes` |
+| Write C# | `writing-engine-code` |
+| Systems, movement, combat, NPCs | `building-simulation` |
+| Items, spells, quests, events, modules, scripts | `building-features` |
+| Messages, transport, snapshots | `building-networking` |
+| Server, accounts, saves | `building-server` |
+| Game window, Gum, effects, sound | `building-game-client` |
+| Editor, content, game folder | `building-editor` |
+| Tests, speed, flaky tests | `testing-engine` |
+| Review | `reviewing-changes` |
+| Libraries, ADRs, docs | `making-decisions` |
+| Sample and demo game | `making-demo-game` |
 
 ### Tickets
 
@@ -54,7 +75,8 @@ An ADR marked **proposed** is not permission to build it.
 - `SFML`, `Iguina`, `MemoryPack`, `linq2db`.
 - `LiteNetLib` anywhere except the networking project (ADR-063).
 - `System.Random`, `DateTime.UtcNow` and `Guid.NewGuid` in authoritative code. Use
-  `DeterministicRandom`, `Tick` and `EntityKey.New()`.
+  `DeterministicRandom` and `Tick`. Inside a tick, entity keys are derived, not created with
+  `EntityKey.New()`.
 
 ### Architecture
 
@@ -96,7 +118,7 @@ An ADR marked **proposed** is not permission to build it.
 - Integrate by rebase and `git merge --ff-only`. No merge commits.
 - One ticket per lane and worktree.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
-  `.github/**`, `eng/**`, `docs/**`, `AGENTS.md`) unless your ticket lists them.
+  `.github/**`, `eng/**`, `docs/**`, `.agents/**`, `AGENTS.md`) unless your ticket lists them.
 - The integration branch is read from `eng/integration-branch` (currently
   `new-architecture`). `eng/lane-new.sh` defaults to it, `eng/lane-finish.sh` refuses a
   lane that was not based on it and fast-forwards it after gates, and
@@ -134,5 +156,3 @@ API, widen scope silently or edit a shared file to make the build pass.
 
 Findings are `BLOCKER`, `WARNING` or `NOTE`. A `BLOCKER` needs one bounded fix and a
 re-review. Reviewers do not edit code.
-
-The full playbook is in [`docs/agent-playbook/`](docs/agent-playbook/).
