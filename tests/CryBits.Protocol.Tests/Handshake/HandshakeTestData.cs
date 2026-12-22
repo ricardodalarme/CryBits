@@ -150,7 +150,7 @@ internal static class HandshakeTestData
             return client;
         }
 
-        var manifest = new ContentManifest(ContentRevision, 512, ManifestHash);
+        var manifest = new ContentManifest(ContentRevision, 512, ManifestHash, Guid.Empty);
         Assert.Equal(HandshakeAction.None, client.AcceptContentManifest(manifest, 0, 100).Action);
         if (target == ClientHandshakeState.LoadingContent)
         {

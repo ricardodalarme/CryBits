@@ -84,7 +84,7 @@ public sealed class LiveSessionTests
         connection.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
-            new ContentManifest(revision.Value, 1, ContentHash.FromUtf8("manifest")));
+            new ContentManifest(revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
         LiveClientSession session = HostTestKit.Session(options, factory, loader, cache, active);
         await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);

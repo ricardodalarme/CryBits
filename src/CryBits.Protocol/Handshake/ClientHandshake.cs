@@ -275,6 +275,14 @@ public sealed class ClientHandshake
         return HandshakeStep.Continue;
     }
 
+    /// <summary>Replaces the selectable characters after a create or delete.</summary>
+    /// <param name="characterIds">The account's characters now.</param>
+    public void ReplaceCharacters(Guid[] characterIds)
+    {
+        ArgumentNullException.ThrowIfNull(characterIds);
+        _characters = characterIds;
+    }
+
     /// <summary>Submits the character the player chose off-tick.</summary>
     /// <param name="selection">Decoded <c>SelectCharacter</c> payload.</param>
     /// <param name="now">Caller clock value used to check the current deadline.</param>

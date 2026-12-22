@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
+using CryBits.Server.Auth;
 using CryBits.Server.Persistence;
 
 namespace CryBits.Server.Characters;
@@ -18,6 +18,9 @@ namespace CryBits.Server.Characters;
 /// </remarks>
 public sealed class CharacterService : ICharacterService
 {
+    /// <summary>How many characters one account may own; the protocol lists this many.</summary>
+    public const int MaxPerAccount = 8;
+
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly IPartyService _parties;
     private readonly TimeProvider _timeProvider;
@@ -84,11 +87,11 @@ public sealed class CharacterService : ICharacterService
         }
 
         var name = request.DisplayName?.Trim() ?? string.Empty;
-        if (name.Length == 0 || name.Length > CharacterState.MaxDisplayNameLength)
+        if (!NameRules.IsValidCharacterName(name))
         {
             return Result<CharacterRecord>.Fail(
                 CharacterErrors.InvalidNameError(
-                    $"A character name must be between 1 and {CharacterState.MaxDisplayNameLength} characters."));
+                    $"A character name must be {NameRules.MinNameLength} to {NameRules.MaxCharacterNameLength} letters, digits or spaces."));
         }
 
         if (request.ClassId.IsEmpty || request.Zone.IsEmpty || request.Map.IsEmpty || request.ContentRevision.IsEmpty)
@@ -118,7 +121,7 @@ public sealed class CharacterService : ICharacterService
             0,
             StatBlock.Zero,
             new Vitals(request.MaxHp, request.MaxMp, request.MaxHp, request.MaxMp),
-            ImmutableArray<InventorySlotState>.Empty,
+            request.Inventory.IsDefault ? ImmutableArray<InventorySlotState>.Empty : request.Inventory,
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,
             null,
@@ -128,7 +131,7 @@ public sealed class CharacterService : ICharacterService
         var record = new CharacterRecord(
             Guid.CreateVersion7(),
             accountId,
-            NormalizeName(name),
+            NameRules.Normalize(name),
             name,
             request.ClassId,
             state,
@@ -140,10 +143,44 @@ public sealed class CharacterService : ICharacterService
             null);
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+        var owned = await scope.Characters.ListByAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+        if (owned.IsFailure)
+        {
+            return Result<CharacterRecord>.Fail(CharacterErrors.PersistenceFailedError(owned.Error));
+        }
+
+        if (owned.Value.Length >= MaxPerAccount)
+        {
+            return Result<CharacterRecord>.Fail(CharacterErrors.TooManyError());
+        }
+
         var stored = await scope.Characters.CreateAsync(record, cancellationToken).ConfigureAwait(false);
         return stored.IsSuccess
             ? Result<CharacterRecord>.Ok(stored.Value)
             : Result<CharacterRecord>.Fail(MapCreateError(stored.Error));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> DeleteAsync(
+        Guid accountId,
+        Guid characterId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+        var loaded = await scope.Characters.GetAsync(characterId, cancellationToken).ConfigureAwait(false);
+        if (loaded.IsFailure)
+        {
+            return Result.Fail(MapPersistenceError(loaded.Error));
+        }
+
+        if (loaded.Value.AccountId != accountId)
+        {
+            return Result.Fail(
+                CharacterErrors.NotOwnedError("The character does not belong to the authenticated account."));
+        }
+
+        var deleted = await scope.Characters.DeleteAsync(characterId, cancellationToken).ConfigureAwait(false);
+        return deleted.IsSuccess ? deleted : Result.Fail(MapPersistenceError(deleted.Error));
     }
 
     /// <inheritdoc />
@@ -220,11 +257,9 @@ public sealed class CharacterService : ICharacterService
             : Result<CharacterRecord>.Fail(MapPersistenceError(stored.Error));
     }
 
-    private static string NormalizeName(string name) => name.Trim().ToUpper(CultureInfo.InvariantCulture);
-
     private static Error MapCreateError(Error error) =>
         error.Code == PersistenceErrors.Duplicate
-            ? CharacterErrors.InvalidNameError("A character with that name already exists.")
+            ? CharacterErrors.NameTakenError()
             : MapPersistenceError(error);
 
     private static Error MapPersistenceError(Error error) =>

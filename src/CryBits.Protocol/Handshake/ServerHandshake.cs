@@ -302,11 +302,30 @@ public sealed class ServerHandshake
         return new HandshakeStep(HandshakeAction.SendContentManifest, null);
     }
 
+    /// <summary>
+    /// Replaces the selectable characters after a create or delete, and restarts the selection deadline.
+    /// </summary>
+    /// <param name="characterIds">The account's characters now.</param>
+    /// <param name="nextDeadline">The new selection deadline.</param>
+    /// <returns><see langword="false"/> when the session is not at character selection.</returns>
+    public bool ReplaceCharacters(Guid[] characterIds, long nextDeadline)
+    {
+        ArgumentNullException.ThrowIfNull(characterIds);
+        if (State != ServerHandshakeState.AwaitingSelectCharacter)
+        {
+            return false;
+        }
+
+        _characters = characterIds;
+        Deadline = nextDeadline;
+        return true;
+    }
+
     /// <summary>Builds the <c>ContentManifest</c> this server describes.</summary>
     /// <returns>The manifest payload to send on the control channel.</returns>
-    public ContentManifest CreateContentManifest()
+    public ContentManifest CreateContentManifest(Guid zoneId = default)
     {
-        return new ContentManifest(_options.ContentRevision, _options.AssetCount, _options.ContentManifestHash);
+        return new ContentManifest(_options.ContentRevision, _options.AssetCount, _options.ContentManifestHash, zoneId);
     }
 
     /// <summary>Records that the manifest has been handed to the transport.</summary>

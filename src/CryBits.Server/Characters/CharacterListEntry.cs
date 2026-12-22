@@ -1,6 +1,8 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Persistence.Models;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Characters;
 
@@ -35,6 +37,7 @@ public sealed record CharacterListEntry(
 /// <param name="Level">The starting level.</param>
 /// <param name="MaxHp">The starting maximum hit points.</param>
 /// <param name="MaxMp">The starting maximum magic points.</param>
+/// <param name="Inventory">The items the character starts with.</param>
 public sealed record CreateCharacterRequest(
     string DisplayName,
     ContentId<ClassDefinition> ClassId,
@@ -46,4 +49,5 @@ public sealed record CreateCharacterRequest(
     ContentRevision ContentRevision,
     int Level = 1,
     int MaxHp = 100,
-    int MaxMp = 50);
+    int MaxMp = 50,
+    ImmutableArray<InventorySlotState> Inventory = default);

@@ -176,7 +176,7 @@ public sealed class GeneratedHandshakeMessageTests
     [Fact]
     public void ContentManifest_RoundTrips()
     {
-        var manifest = new ContentManifest(Revision, 4242u, ManifestHash);
+        var manifest = new ContentManifest(Revision, 4242u, ManifestHash, Revision);
 
         ContentManifest decoded = ContentManifest.ReadFrom(Encode(manifest.WriteTo));
 
@@ -258,7 +258,7 @@ public sealed class GeneratedHandshakeMessageTests
         // this literal in the same commit that changes tests/CryBits.CodeGen
         // golden sources, never to make an accidental drift pass.
         Assert.Equal(
-            "d2ccba6ffee4d9fa7d9ce954f2a880399bd92413734dbf5b5114f860c682e7c5",
+            "860de216856ed9dc7f91de4bc26ee980db6ce519c9173eb80f9103ddadd32f6d",
             ProtocolSchema.Hash.ToHex());
     }
 

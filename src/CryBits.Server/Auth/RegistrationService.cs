@@ -1,0 +1,96 @@
+using CryBits.Persistence;
+using CryBits.Persistence.Models;
+using CryBits.Protocol.Messages;
+using CryBits.Server.Persistence;
+
+namespace CryBits.Server.Auth;
+
+/// <summary>Creates accounts. It runs off the tick.</summary>
+public interface IRegistrationService
+{
+    /// <summary>Creates an account.</summary>
+    /// <param name="username">The account name as typed.</param>
+    /// <param name="password">The password; it is hashed and never stored or logged.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns><see cref="AccountError.None"/>, or why the account was refused.</returns>
+    Task<AccountError> RegisterAsync(string username, string password, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Open registration, limited to a number of attempts per minute for the whole server.</summary>
+public sealed class RegistrationService : IRegistrationService
+{
+    /// <summary>How many registrations the server accepts per minute.</summary>
+    public const int AttemptsPerMinute = 30;
+
+    private readonly IPersistenceStoreFactory _storeFactory;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly TimeProvider _time;
+    private readonly bool _open;
+    private readonly AttemptLimiter _limiter;
+
+    /// <summary>Creates the service.</summary>
+    /// <param name="storeFactory">The persistence scope factory.</param>
+    /// <param name="passwordHasher">The password hasher.</param>
+    /// <param name="open">Whether new accounts are accepted.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    public RegistrationService(
+        IPersistenceStoreFactory storeFactory,
+        IPasswordHasher passwordHasher,
+        bool open = true,
+        TimeProvider? timeProvider = null)
+    {
+        _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
+        _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
+        _open = open;
+        _time = timeProvider ?? TimeProvider.System;
+        _limiter = new AttemptLimiter(AttemptsPerMinute, TimeSpan.FromMinutes(1), _time);
+    }
+
+    /// <inheritdoc />
+    public async Task<AccountError> RegisterAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_open)
+        {
+            return AccountError.RegistrationClosed;
+        }
+
+        var name = username?.Trim() ?? string.Empty;
+        if (!NameRules.IsValidUsername(name))
+        {
+            return AccountError.InvalidName;
+        }
+
+        if (password is null || !NameRules.IsValidPassword(password))
+        {
+            return AccountError.InvalidPassword;
+        }
+
+        if (_limiter.IsExhausted(string.Empty))
+        {
+            return AccountError.TooManyAttempts;
+        }
+
+        _limiter.Record(string.Empty);
+        var now = _time.GetUtcNow();
+        var account = new AccountRecord(
+            Guid.CreateVersion7(),
+            NameRules.Normalize(name),
+            name,
+            _passwordHasher.Hash(password),
+            _passwordHasher.Scheme,
+            Access: 0,
+            AccountStatusPolicy.Active,
+            Version: 0,
+            now,
+            now);
+
+        await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+        var stored = await scope.Accounts.CreateAsync(account, cancellationToken).ConfigureAwait(false);
+        return stored.IsSuccess ? AccountError.None
+            : stored.Error.Code == PersistenceErrors.Duplicate ? AccountError.NameTaken
+            : AccountError.Internal;
+    }
+}
