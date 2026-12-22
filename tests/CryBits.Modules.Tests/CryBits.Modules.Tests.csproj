@@ -20,7 +20,7 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Simulation.Harness/CryBits.Simulation.Harness.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
-    <ProjectReference Include="../../src/CryBits.Modules.Server/CryBits.Modules.Server.csproj" />
+    <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <ProjectReference Include="../../src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />
     <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
     <ProjectReference Include="../../samples/MiningModule/Mining.Server/Mining.Server.csproj" />
