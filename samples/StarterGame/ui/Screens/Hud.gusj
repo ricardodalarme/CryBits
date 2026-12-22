@@ -3938,7 +3938,7 @@
           "Name": "InventoryWindowHint.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 276.0
         },
         {
           "Name": "InventoryWindowHint.WidthUnits",
@@ -3950,7 +3950,7 @@
           "Name": "EquipmentWindowHint.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 276.0
         },
         {
           "Name": "EquipmentWindowHint.WidthUnits",
@@ -3962,7 +3962,7 @@
           "Name": "ShopWindowHint.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 276.0
         },
         {
           "Name": "ShopWindowHint.WidthUnits",
