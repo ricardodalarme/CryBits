@@ -1223,8 +1223,22 @@ public sealed class ServerTickHost :
     /// </summary>
     private void RestartFaultedZone(ZoneId id, Tick tick)
     {
+        // Visit sessions in ascending identity order so two hosts disconnect the same players in the same
+        // order, and skip a session that is already aborting or gone.
+        _sessionScratch.Clear();
         foreach (var actor in _sessions.Sessions)
         {
+            if (actor.AbortReason == SessionCloseReason.None && !actor.HasDisconnected)
+            {
+                _sessionScratch.Add(actor);
+            }
+        }
+
+        _sessionScratch.Sort(SessionActorOrder.Instance);
+
+        for (var index = 0; index < _sessionScratch.Count; index++)
+        {
+            var actor = _sessionScratch[index];
             var spawnedHere = _spawned.TryGetValue(actor.Id, out var spawned) && spawned.Zone == id;
             if (!spawnedHere && actor.Observer.Zone != id)
             {
@@ -1241,6 +1255,8 @@ public sealed class ServerTickHost :
 
             ReleaseObserver(actor.Id);
         }
+
+        _sessionScratch.Clear();
 
         _ = _interest.UnregisterZone(id);
         _world.DiscardZone(id);
