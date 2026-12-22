@@ -82,6 +82,9 @@ public sealed class ReplicaEntity
     /// <summary>The stack of a ground item.</summary>
     public GroundItemView? GroundItem { get; private set; }
 
+    /// <summary>The owner's accepted quests, or <see langword="null"/> when none is replicated.</summary>
+    public QuestLogView? QuestLog { get; private set; }
+
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
 
@@ -286,5 +289,6 @@ public sealed class ReplicaEntity
         Equipment = components.Equipment ?? Equipment;
         Npc = components.Npc ?? Npc;
         GroundItem = components.GroundItem ?? GroundItem;
+        QuestLog = components.QuestLog ?? QuestLog;
     }
 }

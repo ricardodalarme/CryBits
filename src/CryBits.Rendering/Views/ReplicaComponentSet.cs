@@ -49,8 +49,12 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>The stack a ground item holds.</summary>
     public GroundItemView? GroundItem { get; init; }
 
+    /// <summary>The owner's accepted quests, or <see langword="null"/> when none is replicated.</summary>
+    public QuestLogView? QuestLog { get; init; }
+
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
         Position is null && Vitals is null && Appearance is null && Inventory is null && Movement is null
-        && Profile is null && Progression is null && Equipment is null && Npc is null && GroundItem is null;
+        && Profile is null && Progression is null && Equipment is null && Npc is null && GroundItem is null
+        && QuestLog is null;
 }
