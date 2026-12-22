@@ -135,7 +135,7 @@
                 BorderBrush="#3A3A44"
                 Background="#17171C"
                 Padding="8">
-                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
                     <TextBlock Text="Selection" FontWeight="SemiBold" />
                     <WrapPanel Grid.Row="1">
                         <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
@@ -143,6 +143,16 @@
                         <TextBox Width="110" Text="{Binding AttributeTrigger, Mode=TwoWay}" />
                         <Button Content="Apply" Command="{Binding ApplyAttributeCommand}" />
                     </WrapPanel>
+                    <StackPanel Grid.Row="3" Spacing="6">
+                        <StackPanel Spacing="4" IsVisible="{Binding HasNpcSelection}">
+                            <TextBlock Text="NPC respawn seconds" FontSize="11" />
+                            <TextBox AutomationProperties.Name="Respawn seconds" PlaceholderText="NPC default" Text="{Binding SelectedRespawn, Mode=TwoWay}" />
+                            <Button Content="Set respawn" Command="{Binding ApplyRespawnCommand}" />
+                            <Button Content="Remove NPC" Command="{Binding RemoveSelectedNpcCommand}" />
+                        </StackPanel>
+                        <Button Content="Remove warp" IsVisible="{Binding HasWarpSelection}" Command="{Binding RemoveSelectedWarpCommand}" />
+                        <Button Content="Pick warp target on map" Command="{Binding PickWarpTargetCommand}" />
+                    </StackPanel>
                     <ListBox
                         Grid.Row="2"
                         ItemsSource="{Binding InspectorLines}"

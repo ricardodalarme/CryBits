@@ -145,7 +145,7 @@ public sealed class ItemDefinitionFormViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(draft);
 
         Icon.Load(draft.Assets);
-        RequiredClass.Load(draft.Definitions.Classes);
+        RequiredClass.Load(draft.Definitions.Classes, draft.Localization);
         RequiredClass.Select(definition?.RequiredClass);
 
         if (definition is null)

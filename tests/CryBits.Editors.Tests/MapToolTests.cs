@@ -23,6 +23,24 @@ namespace CryBits.Editors.Tests;
 public sealed class MapToolTests
 {
     [Fact]
+    public void SelectedNpc_TakesARespawnDelayAndCanBeRemoved()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var tile = new TilePosition(1, 1);
+        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
+        module.SelectTile(tile);
+        Assert.True(module.HasNpcSelection);
+
+        module.SelectedRespawn = "45";
+        module.ApplyRespawnCommand.Execute(null);
+
+        Assert.Equal(45, module.Selection!.Npc!.RespawnSeconds);
+        module.RemoveSelectedNpcCommand.Execute(null);
+        Assert.False(module.HasNpcSelection);
+    }
+
+    [Fact]
     public void Paint_Erase_UndoAndRedo_TrackTheDraft()
     {
         using var session = Session(out var gateway);

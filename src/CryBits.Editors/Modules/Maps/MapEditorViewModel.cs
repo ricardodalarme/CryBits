@@ -37,7 +37,7 @@ namespace CryBits.Editors.Modules.Maps;
 /// invalidates the frame exactly once.
 /// </para>
 /// </remarks>
-public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource, IDisposable
+public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource, IDisposable
 {
     private readonly ObservableCollection<MapPaletteEntry> _palette = [];
     private readonly ObservableCollection<string> _mapChoices = [];
@@ -117,6 +117,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         _assetImages = assetImages;
         Viewport = new MapViewport(800, 600, TileRect.Zero);
         ApplyAttributeCommand = new RelayCommand(() => ApplyAttribute(), () => _map is not null);
+        InitializeSelectionCommands();
     }
 
     /// <summary>Raised when the editor-only map diagnostics changed.</summary>
@@ -573,7 +574,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     /// <summary>A readable NPC summary.</summary>
     public string NpcSummary => _selection?.Npc is { } npc
         ? FormattableString.Invariant(
-            $"npc {Short(npc.Npc.Value)} · {Respawn(npc)}")
+            $"npc {(_definitions.Npcs.TryGet(npc.Npc, out var placed) ? Text(placed.Name) : Short(npc.Npc.Value))} · {Respawn(npc)}")
         : "no NPC";
 
     /// <summary>A readable warp summary.</summary>
@@ -694,6 +695,11 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         if (_map is null)
         {
             Status = "Open a workspace before editing.";
+            return false;
+        }
+
+        if (TryPickWarpTarget(tile))
+        {
             return false;
         }
 
@@ -1461,6 +1467,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         OnPropertyChanged(nameof(AttributeEditorSummary));
         OnPropertyChanged(nameof(SelectedPaletteEntry));
         OnPropertyChanged(nameof(PaletteSummary));
+        RefreshSelectionActions();
     }
 
     private void ScanDiagnostics()

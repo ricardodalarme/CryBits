@@ -244,6 +244,31 @@ public sealed class DefinitionEditorTests
     }
 
     [Fact]
+    public void ShopStockAndNpcLoot_AreEditedAsRowsThatNameTheirItem()
+    {
+        using var session = CreateSession(out _);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.Select(DocumentPath.Definition(EditorTestData.ShopId));
+        var stock = module.ShopForm.Stock;
+        var before = stock.Rows.Count;
+
+        stock.AddCommand.Execute(null);
+        stock.Rows[before].Item.Select(EditorTestData.ItemId);
+        stock.Rows[before].First = 33;
+        module.Save();
+
+        module.Select(DocumentPath.Definition(EditorTestData.NpcId));
+        var loot = module.NpcForm.Loot;
+        loot.Rows[0].First = 250;
+        module.Save();
+
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        Assert.Equal(33, draft!.Definitions.Shops.Get(EditorTestData.ShopId).Items[before].BuyPrice);
+        Assert.Equal(250, draft.Definitions.Npcs.Get(EditorTestData.NpcId).Drops[0].ChancePerMille);
+    }
+
+    [Fact]
     public void SelectedKindIndex_MapsEveryTabToItsForm()
     {
         using var session = CreateSession(out _);
@@ -251,7 +276,7 @@ public sealed class DefinitionEditorTests
         module.AttachSession(session);
 
         Assert.Equal(
-            [DefinitionEditorKind.Class, DefinitionEditorKind.Item, DefinitionEditorKind.Npc],
+            [DefinitionEditorKind.Class, DefinitionEditorKind.Item, DefinitionEditorKind.Npc, DefinitionEditorKind.Shop],
             module.Kinds);
 
         module.SelectedKindIndex = 0;
@@ -366,7 +391,8 @@ public sealed class DefinitionEditorTests
         Assert.Equal(DefinitionEditorKind.Item, module.SelectedKind);
         Assert.Equal(EditorTestData.ItemId, module.ItemForm.Id);
 
-        Assert.False(module.Select(DocumentPath.Definition(EditorTestData.ShopId)));
+        Assert.True(module.Select(DocumentPath.Definition(EditorTestData.ShopId)));
+        Assert.Equal(EditorTestData.ShopId, module.ShopForm.Id);
         Assert.False(module.Select(DocumentPath.Rules()));
     }
 

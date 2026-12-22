@@ -36,7 +36,6 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
     private long _experienceReward;
     private int _respawnSeconds;
     private bool _isNew = true;
-    private ImmutableArray<LootEntry> _drops = [];
     private ImmutableArray<DefinitionFormIssue> _issues = [];
     private static readonly ImmutableArray<NpcBehavior> BehaviorChoices =
         [NpcBehavior.Idle, NpcBehavior.Wander, NpcBehavior.Aggressive, NpcBehavior.Flee];
@@ -186,7 +185,10 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
     }
 
     /// <summary>The number of authored loot entries, preserved while the array editor is absent.</summary>
-    public int DropCount => _drops.Length;
+    public int DropCount => Loot.Rows.Count;
+
+    /// <summary>The loot table: item, chance per thousand, smallest and largest amount.</summary>
+    public ItemRowList Loot { get; } = new(first: 1000, second: 1, third: 1);
 
     /// <summary>The form issues of the last load or build attempt.</summary>
     public ImmutableArray<DefinitionFormIssue> Issues => _issues;
@@ -200,7 +202,10 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(draft);
 
         Sprite.Load(draft.Assets);
-        Shop.Load(draft.Definitions.Shops);
+        Loot.Load(
+            draft,
+            (definition?.Drops ?? []).Select(static drop => (drop.Item, drop.ChancePerMille, drop.MinAmount, drop.MaxAmount)));
+        Shop.Load(draft.Definitions.Shops, draft.Localization);
         Shop.Select(definition?.Shop);
 
         if (definition is null)
@@ -225,7 +230,6 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
             MovementSpeed = 1;
             ExperienceReward = 0;
             RespawnSeconds = 0;
-            _drops = [];
         }
         else
         {
@@ -249,7 +253,6 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
             MovementSpeed = definition.MovementSpeed;
             ExperienceReward = definition.ExperienceReward;
             RespawnSeconds = definition.RespawnSeconds;
-            _drops = definition.Drops;
         }
 
         OnPropertyChanged(nameof(Id));
@@ -288,7 +291,7 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
                 AggroRangeTiles = AggroRangeTiles,
                 MovementSpeed = MovementSpeed,
                 ExperienceReward = ExperienceReward,
-                Drops = _drops,
+                Drops = [.. Loot.Rows.Select(static row => new LootEntry(row.Item.SelectedId!.Value, row.First, row.Second, row.Third))],
                 Dialogue = DialogueKey.Trim().Length == 0
                     ? null
                     : new LocalizationKey(DialogueKey.Trim()),
@@ -370,6 +373,18 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.InvalidValue,
                 "The respawn delay must not be negative."));
+        }
+
+        if (Loot.IsIncomplete)
+        {
+            builder.Add(new DefinitionFormIssue(DefinitionFormIssue.RequiredReference, "Choose an item on every loot row."));
+        }
+
+        if (Loot.Rows.Any(static row => row.First is < 0 or > 1000 || row.Second < 1 || row.Third < row.Second))
+        {
+            builder.Add(new DefinitionFormIssue(
+                DefinitionFormIssue.InvalidValue,
+                "A drop needs a chance of 0 to 1000 and an amount range starting at 1 or more."));
         }
 
         return builder;

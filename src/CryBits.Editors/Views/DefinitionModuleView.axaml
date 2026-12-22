@@ -16,11 +16,12 @@
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="#1E1E25">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
-                    <!-- Tab order must match DefinitionEditorViewModel.Kinds: Class, Item, Npc. -->
+                    <!-- Tab order must match DefinitionEditorViewModel.Kinds: Class, Item, Npc, Shop. -->
                     <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}">
                         <TabItem Header="Classes" />
                         <TabItem Header="Items" />
                         <TabItem Header="NPCs" />
+                        <TabItem Header="Shops" />
                     </TabControl>
                     <ListBox
                         Grid.Row="2"
@@ -30,7 +31,7 @@
                         BorderThickness="0">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="def:DefinitionListEntry">
-                                <TextBlock Text="{Binding Label}" FontFamily="monospace" FontSize="12" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
@@ -121,10 +122,55 @@
                             SelectedItem="{Binding NpcForm.Shop.Selected, Mode=TwoWay}" />
                         <TextBlock Text="Respawn seconds" FontSize="11" />
                         <TextBox Text="{Binding NpcForm.RespawnSeconds, Mode=TwoWay}" />
-                        <TextBlock
-                            Text="{Binding NpcForm.DropCount, StringFormat='Authored loot entries preserved: {0}'}"
-                            FontSize="11"
-                            Opacity="0.6" />
+                        <TextBlock Text="Loot" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,90,90,90,Auto" ColumnSpacing="6">
+                            <TextBlock Text="Item" FontSize="11" />
+                            <TextBlock Grid.Column="1" Text="Chance ‰" FontSize="11" />
+                            <TextBlock Grid.Column="2" Text="Min" FontSize="11" />
+                            <TextBlock Grid.Column="3" Text="Max" FontSize="11" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding NpcForm.Loot.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="def:ItemRow">
+                                    <Grid ColumnDefinitions="*,90,90,90,Auto" ColumnSpacing="6" Margin="0,2">
+                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Item.Options}" SelectedItem="{Binding Item.Selected, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="1" AutomationProperties.Name="Chance ‰" Text="{Binding First, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="2" AutomationProperties.Name="Min" Text="{Binding Second, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="3" AutomationProperties.Name="Max" Text="{Binding Third, Mode=TwoWay}" />
+                                        <Button Grid.Column="4" Content="✕" Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Add drop" Command="{Binding NpcForm.Loot.AddCommand}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsShopKind}">
+                        <TextBlock Text="Shop" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding ShopForm.IdText}" FontFamily="monospace" FontSize="12" Opacity="0.7" />
+                        <TextBlock Text="Name key" FontSize="11" />
+                        <TextBox Text="{Binding ShopForm.NameKey, Mode=TwoWay}" />
+                        <TextBlock Text="Description key" FontSize="11" />
+                        <TextBox Text="{Binding ShopForm.DescriptionKey, Mode=TwoWay}" />
+                        <TextBlock Text="Stock" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,90,90,Auto" ColumnSpacing="6">
+                            <TextBlock Text="Item" FontSize="11" />
+                            <TextBlock Grid.Column="1" Text="Buy price" FontSize="11" />
+                            <TextBlock Grid.Column="2" Text="Sell price" FontSize="11" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ShopForm.Stock.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="def:ItemRow">
+                                    <Grid ColumnDefinitions="*,90,90,Auto" ColumnSpacing="6" Margin="0,2">
+                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Item.Options}" SelectedItem="{Binding Item.Selected, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="1" AutomationProperties.Name="Buy price" Text="{Binding First, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="2" AutomationProperties.Name="Sell price" Text="{Binding Second, Mode=TwoWay}" />
+                                        <Button Grid.Column="3" Content="✕" Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Add item" Command="{Binding ShopForm.Stock.AddCommand}" />
                     </StackPanel>
 
                     <StackPanel Spacing="6" IsVisible="{Binding IsClassKind}">
@@ -174,10 +220,23 @@
                         <ComboBox
                             ItemsSource="{Binding ClassForm.Directions}"
                             SelectedItem="{Binding ClassForm.StartDirection, Mode=TwoWay}" />
-                        <TextBlock
-                            Text="{Binding ClassForm.StartingItemCount, StringFormat='Authored starting items preserved: {0}'}"
-                            FontSize="11"
-                            Opacity="0.6" />
+                        <TextBlock Text="Starting items" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,90,Auto" ColumnSpacing="6">
+                            <TextBlock Text="Item" FontSize="11" />
+                            <TextBlock Grid.Column="1" Text="Amount" FontSize="11" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ClassForm.StartingItems.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="def:ItemRow">
+                                    <Grid ColumnDefinitions="*,90,Auto" ColumnSpacing="6" Margin="0,2">
+                                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Item.Options}" SelectedItem="{Binding Item.Selected, Mode=TwoWay}" />
+                                        <TextBox Grid.Column="1" AutomationProperties.Name="Amount" Text="{Binding First, Mode=TwoWay}" />
+                                        <Button Grid.Column="2" Content="✕" Command="{Binding RemoveCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Add starting item" Command="{Binding ClassForm.StartingItems.AddCommand}" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

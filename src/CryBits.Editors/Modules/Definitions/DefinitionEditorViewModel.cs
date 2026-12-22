@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Diagnostics;
@@ -22,6 +23,9 @@ public enum DefinitionEditorKind
 
     /// <summary>A non-player character archetype.</summary>
     Npc = 2,
+
+    /// <summary>A shop.</summary>
+    Shop = 3,
 }
 
 /// <summary>One entry in the definition list.</summary>
@@ -54,7 +58,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 {
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
     private readonly ImmutableArray<DefinitionEditorKind> _kinds =
-        [DefinitionEditorKind.Class, DefinitionEditorKind.Item, DefinitionEditorKind.Npc];
+        [DefinitionEditorKind.Class, DefinitionEditorKind.Item, DefinitionEditorKind.Npc, DefinitionEditorKind.Shop];
 
     private IEditorWorkspaceSession? _session;
     private ContentSnapshot? _draft;
@@ -65,12 +69,16 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private bool _disposed;
 
     /// <summary>Creates the Definitions module.</summary>
-    public DefinitionEditorViewModel()
+    public DefinitionEditorViewModel(Func<AssetId, string?>? assetName = null)
         : base(
             "definitions",
             "Definitions",
-            "Edit classes, items, and NPCs with schema-typed forms and reference pickers.")
+            "Edit classes, items, NPCs and shops.")
     {
+        ItemForm.Icon.NameOf = assetName;
+        NpcForm.Sprite.NameOf = assetName;
+        ClassForm.Sprite.NameOf = assetName;
+        ClassForm.FemaleSprite.NameOf = assetName;
         NewCommand = new RelayCommand(StartNew, () => _session is not null);
         SaveCommand = new RelayCommand(Save, () => _session is not null);
         DeleteCommand = new RelayCommand(Delete, () => _session is not null && SelectedDefinition is not null);
@@ -116,6 +124,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 OnPropertyChanged(nameof(IsItemKind));
                 OnPropertyChanged(nameof(IsNpcKind));
                 OnPropertyChanged(nameof(IsClassKind));
+                OnPropertyChanged(nameof(IsShopKind));
                 OnPropertyChanged(nameof(SourcePrefix));
                 Reload();
             }
@@ -148,6 +157,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>Whether the class form is active.</summary>
     public bool IsClassKind => SelectedKind == DefinitionEditorKind.Class;
 
+    /// <summary>Whether shops are shown.</summary>
+    public bool IsShopKind => SelectedKind == DefinitionEditorKind.Shop;
+
+    /// <summary>The shop form.</summary>
+    public ShopDefinitionFormViewModel ShopForm { get; } = new();
+
     /// <summary>The item form.</summary>
     public ItemDefinitionFormViewModel ItemForm { get; } = new();
 
@@ -165,6 +180,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     {
         DefinitionEditorKind.Class => ClassForm.IsNew,
         DefinitionEditorKind.Npc => NpcForm.IsNew,
+        DefinitionEditorKind.Shop => ShopForm.IsNew,
         _ => ItemForm.IsNew,
     };
 
@@ -193,6 +209,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 break;
             case DefinitionKind.Npc:
                 kind = DefinitionEditorKind.Npc;
+                break;
+            case DefinitionKind.Shop:
+                kind = DefinitionEditorKind.Shop;
                 break;
             default:
                 return false;
@@ -227,6 +246,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     {
         DefinitionEditorKind.Class => "class",
         DefinitionEditorKind.Npc => "npc",
+        DefinitionEditorKind.Shop => "shop",
         _ => "item",
     };
 
@@ -324,6 +344,19 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                     : new UpdateDefinitionEdit<NpcDefinition>(npcDefinition.Id, npcDefinition);
                 break;
 
+            case DefinitionEditorKind.Shop:
+                if (!ShopForm.TryBuild(out var shopDefinition, out var shopIssues))
+                {
+                    ReportBlocked(shopIssues);
+                    return;
+                }
+
+                id = shopDefinition!.Id.Value;
+                edit = ShopForm.IsNew
+                    ? new AddDefinitionEdit<ShopDefinition>(shopDefinition)
+                    : new UpdateDefinitionEdit<ShopDefinition>(shopDefinition.Id, shopDefinition);
+                break;
+
             default:
                 if (!ItemForm.TryBuild(out var itemDefinition, out var itemIssues))
                 {
@@ -368,6 +401,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                     new CryBits.Core.Ids.ContentId<ClassDefinition>(selection.Id)),
                 DefinitionEditorKind.Npc => new RemoveDefinitionEdit<NpcDefinition>(
                     new CryBits.Core.Ids.ContentId<NpcDefinition>(selection.Id)),
+                DefinitionEditorKind.Shop => new RemoveDefinitionEdit<ShopDefinition>(
+                    new ContentId<ShopDefinition>(selection.Id)),
                 _ => new RemoveDefinitionEdit<ItemDefinition>(
                     new CryBits.Core.Ids.ContentId<ItemDefinition>(selection.Id)),
             };
@@ -423,7 +458,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                         _definitions.Add(new DefinitionListEntry(
                             DefinitionEditorKind.Class,
                             definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name.Value)));
+                            Label(definition.Id.Value, definition.Name)));
                     }
 
                     break;
@@ -434,7 +469,18 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                         _definitions.Add(new DefinitionListEntry(
                             DefinitionEditorKind.Npc,
                             definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name.Value)));
+                            Label(definition.Id.Value, definition.Name)));
+                    }
+
+                    break;
+
+                case DefinitionEditorKind.Shop:
+                    foreach (var definition in _draft.Definitions.Shops.Items)
+                    {
+                        _definitions.Add(new DefinitionListEntry(
+                            DefinitionEditorKind.Shop,
+                            definition.Id.Value,
+                            Label(definition.Id.Value, definition.Name)));
                     }
 
                     break;
@@ -445,7 +491,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                         _definitions.Add(new DefinitionListEntry(
                             DefinitionEditorKind.Item,
                             definition.Id.Value,
-                            Label(definition.Id.Value, definition.Name.Value)));
+                            Label(definition.Id.Value, definition.Name)));
                     }
 
                     break;
@@ -515,6 +561,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                     out var npcDefinition)
                     ? npcDefinition
                     : null;
+            case DefinitionEditorKind.Shop:
+                return _draft.Definitions.Shops.TryGet(new ContentId<ShopDefinition>(entry.Id), out var shop)
+                    ? shop
+                    : null;
             default:
                 return _draft.Definitions.Items.TryGet(
                     new ContentId<ItemDefinition>(entry.Id),
@@ -567,6 +617,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 break;
             }
 
+            case DefinitionEditorKind.Shop:
+            {
+                _draft.Definitions.Shops.TryGet(new ContentId<ShopDefinition>(_selected.Id), out var definition);
+                _loadedDefinition = definition;
+                ShopForm.Load(definition, _draft);
+                break;
+            }
+
             default:
             {
                 var id = new ContentId<ItemDefinition>(_selected.Id);
@@ -596,6 +654,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionEditorKind.Npc:
                 NpcForm.Load(null, _draft);
                 break;
+            case DefinitionEditorKind.Shop:
+                ShopForm.Load(null, _draft);
+                break;
             default:
                 ItemForm.Load(null, _draft);
                 break;
@@ -619,6 +680,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         {
             DefinitionEditorKind.Class => ClassForm.Issues,
             DefinitionEditorKind.Npc => NpcForm.Issues,
+            DefinitionEditorKind.Shop => ShopForm.Issues,
             _ => ItemForm.Issues,
         };
 
@@ -626,6 +688,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         {
             DefinitionEditorKind.Class => ClassForm.Id.Value,
             DefinitionEditorKind.Npc => NpcForm.Id.Value,
+            DefinitionEditorKind.Shop => ShopForm.Id.Value,
             _ => ItemForm.Id.Value,
         };
 
@@ -650,10 +713,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static string Label(Guid id, string nameKey) =>
-        nameKey.Length == 0
-            ? id.ToString("D")
-            : FormattableString.Invariant($"{nameKey} · {id:D}");
+    private string Label(Guid id, LocalizationKey name) => DefinitionLabel.For(id, name, _draft?.Localization);
 
     private void RaiseCommandStates()
     {
