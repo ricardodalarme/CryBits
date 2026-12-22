@@ -43,6 +43,7 @@ Last checked against the code on 2026-12-22.
 | Create animations and effects | None | |
 | Add a feature without forking | None | Module API |
 | Press Play in the editor | None | |
+| Let an AI agent build and test the game | None | Editor control works in a prototype |
 | Write a small script | None | Compile check works in a prototype |
 | Download and run without the .NET SDK | None | |
 | Export a game for players | None | |
