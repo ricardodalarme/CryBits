@@ -188,9 +188,9 @@ public sealed class EventFanOutTests
         Assert.Empty(ChatEvents(bobSession));
     }
 
-    /// <summary>Death, respawn, and command-rejection facts are not delivered by the fan-out.</summary>
+    /// <summary>A command rejection is not delivered by the fan-out; it travels to its sender only.</summary>
     [Fact]
-    public async Task Snapshot_sourced_and_rejection_facts_are_not_fanned_out()
+    public async Task Rejection_facts_are_not_fanned_out()
     {
         using var harness = new RuntimeHarness(systems: [new SuppressedFactProbeSystem()]);
         _ = harness.SpawnPlayer(10, 10);
@@ -199,11 +199,10 @@ public sealed class EventFanOutTests
 
         TickResult result = harness.Tick();
 
-        // The death and respawn facts are snapshot-sourced (ADR-044) and the rejection travels the ingress
-        // path only, so the batch is empty and no client-visible event is framed.
-        Assert.Equal(0, result.EventsConsumed);
+        // Only the death and the respawn are in the batch. Both name no entity, so neither is framed.
+        Assert.Equal(2, result.EventsConsumed);
         Assert.Equal(0, harness.Metrics.EventsEmittedCount);
-        Assert.Equal(0, harness.Metrics.EventsSkippedCount);
+        Assert.Equal(4, harness.Metrics.EventsSkippedCount);
         Assert.Empty(session.ControlFrames);
     }
 

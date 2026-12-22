@@ -169,9 +169,8 @@ internal sealed class ChatFactProbeSystem : ISystem
 /// A probe system that emits the fact types the fan-out deliberately does not deliver.
 /// </summary>
 /// <remarks>
-/// A death, a respawn, and a command rejection have no home in the tick's event batch: the first two are
-/// snapshot-sourced (ADR-044) and the third travels the ingress rejection path only. The probe pins that the
-/// fan-out drops them, so a later package cannot add them back without a test failing.
+/// A command rejection has no home in the tick's event batch: it goes to its sender only. The death and the
+/// respawn name no entity, so the batch carries them and nothing is framed.
 /// </remarks>
 [System(Phase = SystemPhase.Simulation)]
 internal sealed class SuppressedFactProbeSystem : ISystem

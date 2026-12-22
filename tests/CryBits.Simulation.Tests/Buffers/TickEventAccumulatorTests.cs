@@ -208,9 +208,9 @@ public sealed class TickEventAccumulatorTests
         Assert.Equal(-1, accumulator.LastCapturedPhase);
     }
 
-    /// <summary>Death and respawn facts are snapshot-sourced and are not accumulated.</summary>
+    /// <summary>Death and respawn facts reach the batch, so observers are told about them.</summary>
     [Fact]
-    public void Death_and_respawn_facts_are_not_retained()
+    public void Death_and_respawn_facts_are_retained()
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
@@ -223,11 +223,9 @@ public sealed class TickEventAccumulatorTests
         boundary.Events.Emit(new DamageDealtEvent(EntityHandle.None, EntityHandle.None, 4, false, Tick.Zero));
         boundary.OnPhaseCompleted(SystemPhase.PostSimulation, in context);
 
-        // Only the damage fact is delivered as an event; the client derives death and respawn from the replica
-        // stream, so accumulating them here would let it publish the same transition twice (ADR-044).
-        Assert.Equal(1, accumulator.Count);
-        Assert.True(accumulator.Read<EntityDiedEvent>().IsEmpty);
-        Assert.True(accumulator.Read<EntityRespawnedEvent>().IsEmpty);
+        Assert.Equal(3, accumulator.Count);
+        Assert.Equal(1, accumulator.Read<EntityDiedEvent>().Length);
+        Assert.Equal(1, accumulator.Read<EntityRespawnedEvent>().Length);
         Assert.Equal(1, accumulator.Read<DamageDealtEvent>().Length);
     }
 

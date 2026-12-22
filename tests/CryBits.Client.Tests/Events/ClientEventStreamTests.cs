@@ -192,12 +192,13 @@ public sealed class ClientEventStreamTests
             despawns: [SnapshotFactory.Despawn(7)])));
 
         var events = new List<ClientEvent>();
-        Assert.Equal(4, reader.Drain(events));
+        Assert.Equal(3, reader.Drain(events));
 
+        // Losing all health publishes nothing: the server's death event is the one report of it.
         Assert.Equal(
-            new[] { ClientEventKind.EntitySpawned, ClientEventKind.EntityMoved, ClientEventKind.EntityDied, ClientEventKind.EntityDespawned },
+            new[] { ClientEventKind.EntitySpawned, ClientEventKind.EntityMoved, ClientEventKind.EntityDespawned },
             events.Select(static item => item.Kind));
-        Assert.Equal(new ulong[] { 100, 110, 120, 130 }, events.Select(static item => item.ServerTick));
+        Assert.Equal(new ulong[] { 100, 110, 130 }, events.Select(static item => item.ServerTick));
         Assert.All(events, item => Assert.Equal(Local, item.Subject));
         Assert.Equal(4, diagnostics.Capture(0, 0).SnapshotsApplied);
     }
