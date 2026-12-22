@@ -393,6 +393,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         AccountError.TooManyCharacters => "This account has no free character slot.",
         AccountError.UnknownClass => "The game has no such class.",
         AccountError.CharacterNotFound => "That character no longer exists.",
+        AccountError.CharacterInUse => "That character is playing right now.",
         _ => "The server could not complete the request.",
     };
 

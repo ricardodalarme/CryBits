@@ -90,22 +90,28 @@ public interface IPasswordHasher
 
     /// <summary>Hashes a password with the current parameters.</summary>
     /// <param name="password">The password to hash.</param>
+    /// <param name="cancellationToken">Cancels the wait for a free derivation slot.</param>
     /// <returns>A self-describing hash.</returns>
-    string Hash(string password);
+    Task<string> HashAsync(string password, CancellationToken cancellationToken = default);
 
     /// <summary>Verifies a password against a stored hash.</summary>
     /// <param name="encodedHash">The stored self-describing hash.</param>
     /// <param name="password">The candidate password.</param>
+    /// <param name="cancellationToken">Cancels the wait for a free derivation slot.</param>
     /// <returns>The verdict and whether the stored hash should be replaced.</returns>
-    PasswordVerificationResult Verify(string encodedHash, string password);
+    Task<PasswordVerificationResult> VerifyAsync(
+        string encodedHash,
+        string password,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Performs a derivation with no observable outcome.</summary>
     /// <param name="password">The candidate password.</param>
+    /// <param name="cancellationToken">Cancels the wait for a free derivation slot.</param>
     /// <remarks>
     /// An unknown account performs this work so a failed lookup costs the same as a wrong password, and
     /// account existence is not distinguishable by timing.
     /// </remarks>
-    void VerifyDummy(string password);
+    Task VerifyDummyAsync(string password, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -138,18 +144,21 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     public string Scheme => SchemeName;
 
     /// <inheritdoc />
-    public string Hash(string password)
+    public async Task<string> HashAsync(string password, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
         var salt = new byte[Argon2Parameters.MinSaltLength];
         RandomNumberGenerator.Fill(salt);
-        var hash = DeriveBounded(password, salt, _parameters);
+        var hash = await DeriveBoundedAsync(password, salt, _parameters, cancellationToken).ConfigureAwait(false);
         return Encode(_parameters, salt, hash);
     }
 
     /// <inheritdoc />
-    public PasswordVerificationResult Verify(string encodedHash, string password)
+    public async Task<PasswordVerificationResult> VerifyAsync(
+        string encodedHash,
+        string password,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(encodedHash) || string.IsNullOrEmpty(password))
         {
@@ -164,7 +173,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
         byte[] candidate;
         try
         {
-            candidate = DeriveBounded(password, salt, stored);
+            candidate = await DeriveBoundedAsync(password, salt, stored, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
@@ -187,7 +196,7 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
     }
 
     /// <inheritdoc />
-    public void VerifyDummy(string password)
+    public async Task VerifyDummyAsync(string password, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(password))
         {
@@ -196,34 +205,34 @@ public sealed class Argon2IdPasswordHasher : IPasswordHasher
 
         var salt = new byte[Argon2Parameters.MinSaltLength];
         RandomNumberGenerator.Fill(salt);
-        _ = DeriveBounded(password, salt, _parameters);
+        _ = await DeriveBoundedAsync(password, salt, _parameters, cancellationToken).ConfigureAwait(false);
     }
 
-    private byte[] DeriveBounded(string password, byte[] salt, Argon2Parameters parameters)
+    private async Task<byte[]> DeriveBoundedAsync(
+        string password,
+        byte[] salt,
+        Argon2Parameters parameters,
+        CancellationToken cancellationToken)
     {
-        _concurrency.Wait();
+        await _concurrency.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return Derive(password, salt, parameters);
+            parameters.Validate();
+            using var argon2 = new Argon2id(Encoding.UTF8.GetBytes(password))
+            {
+                Salt = salt,
+                DegreeOfParallelism = parameters.Parallelism,
+                MemorySize = parameters.MemorySizeKb,
+                Iterations = parameters.Iterations,
+            };
+
+            // GetBytes would block this thread until the lanes finish.
+            return await argon2.GetBytesAsync(parameters.HashLength).ConfigureAwait(false);
         }
         finally
         {
             _concurrency.Release();
         }
-    }
-
-    private static byte[] Derive(string password, byte[] salt, Argon2Parameters parameters)
-    {
-        parameters.Validate();
-
-        using var argon2 = new Argon2id(Encoding.UTF8.GetBytes(password))
-        {
-            Salt = salt,
-            DegreeOfParallelism = parameters.Parallelism,
-            MemorySize = parameters.MemorySizeKb,
-            Iterations = parameters.Iterations,
-        };
-        return argon2.GetBytes(parameters.HashLength);
     }
 
     private static string Encode(Argon2Parameters parameters, byte[] salt, byte[] hash) =>

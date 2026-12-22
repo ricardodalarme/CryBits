@@ -54,6 +54,16 @@ public sealed class CharacterSaveQueue
         _debounceTicks = debounceTicks;
     }
 
+    /// <summary>Whether a snapshot of the character is waiting.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    public bool Contains(Guid characterId)
+    {
+        lock (_sync)
+        {
+            return _pending.ContainsKey(characterId);
+        }
+    }
+
     /// <summary>The maximum number of characters with a pending snapshot.</summary>
     public int Capacity => _capacity;
 

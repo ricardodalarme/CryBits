@@ -79,6 +79,16 @@ internal sealed class CharacterSnapshotQueue
         }
     }
 
+    /// <summary>Whether a snapshot of the character is waiting.</summary>
+    /// <param name="characterId">The character identity.</param>
+    public bool Contains(Guid characterId)
+    {
+        lock (_gate)
+        {
+            return _pending.ContainsKey(characterId);
+        }
+    }
+
     /// <summary>Drops one character's pending snapshot, if there is one.</summary>
     /// <param name="characterId">The character identity.</param>
     public void Discard(Guid characterId)

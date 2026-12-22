@@ -88,6 +88,8 @@ internal sealed class LoopbackPersistenceWorker : ICharacterPersistenceWorker
         return true;
     }
 
+    public bool HasPending(Guid characterId) => false;
+
     /// <inheritdoc />
     public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
 

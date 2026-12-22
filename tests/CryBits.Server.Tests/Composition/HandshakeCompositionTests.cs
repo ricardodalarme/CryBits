@@ -184,6 +184,7 @@ public sealed class HandshakeCompositionTests
         public Task<Result<AuthenticatedAccount>> AuthenticateAsync(
             string username,
             string password,
+            string? address = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<AuthenticatedAccount>.Ok(new AuthenticatedAccount(_account, Rehashed: false)));
     }

@@ -54,6 +54,7 @@ enum AccountError {
     UnknownClass = 7;
     CharacterNotFound = 8;
     Internal = 9;
+    CharacterInUse = 10;
 }
 
 /// Creates an account. Sent before Authenticate; the connection stays open for the login.

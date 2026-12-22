@@ -26,6 +26,11 @@ public interface ICharacterPersistenceWorker
     /// <returns><see langword="true"/> when the snapshot was accepted.</returns>
     bool TryEnqueue(CryBits.Persistence.Models.CharacterRecord record, bool disconnectPriority);
 
+    /// <summary>Whether a snapshot of the character is accepted and not yet stored.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    /// <returns><see langword="true"/> while a write is waiting or running.</returns>
+    bool HasPending(Guid characterId);
+
     /// <summary>Queues two characters that traded, to be written in one transaction with the trade record.</summary>
     /// <param name="first">The first character after the trade.</param>
     /// <param name="second">The second character after the trade.</param>

@@ -57,6 +57,8 @@ internal sealed class UdpSession : ISessionChannel
 
     public TransportCapabilities Capabilities => TransportCapabilities.UnreliableSnapshots;
 
+    public string? RemoteAddress => _peer.Address.ToString();
+
     public TransportCloseReason? CloseReason
     {
         get

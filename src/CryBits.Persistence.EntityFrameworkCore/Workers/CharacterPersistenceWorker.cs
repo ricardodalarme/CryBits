@@ -105,6 +105,21 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
+    /// <summary>Whether a snapshot of the character is accepted and not yet stored.</summary>
+    /// <param name="characterId">The character identity.</param>
+    /// <returns><see langword="true"/> while a write is waiting or running.</returns>
+    public bool HasPending(Guid characterId)
+    {
+        lock (_gate)
+        {
+            return _queue.Contains(characterId)
+                || _due.ContainsKey(characterId)
+                || _deferred.ContainsKey(characterId)
+                || _inFlight.ContainsKey(characterId)
+                || NewestGroupOf(characterId) is not null;
+        }
+    }
+
     /// <summary>Queues a snapshot for durable storage.</summary>
     /// <param name="snapshot">The immutable record the server captured.</param>
     /// <param name="priority">The urgency of the write.</param>

@@ -24,20 +24,27 @@ public sealed class CharacterService : ICharacterService
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly IPartyService _parties;
     private readonly TimeProvider _timeProvider;
+    private readonly CharacterClaims _claims;
+
+    // One server owns the database, so counting and inserting under one lock keeps the cap.
+    private readonly SemaphoreSlim _createGate = new(1, 1);
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
     /// <param name="parties">The party membership service.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
         IPartyService parties,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        CharacterClaims? claims = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _claims = claims ?? new CharacterClaims();
     }
 
     /// <inheritdoc />
@@ -142,22 +149,30 @@ public sealed class CharacterService : ICharacterService
             now,
             null);
 
-        await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var owned = await scope.Characters.ListByAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
-        if (owned.IsFailure)
+        await _createGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            return Result<CharacterRecord>.Fail(CharacterErrors.PersistenceFailedError(owned.Error));
-        }
+            await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+            var owned = await scope.Characters.ListByAccountAsync(accountId, cancellationToken).ConfigureAwait(false);
+            if (owned.IsFailure)
+            {
+                return Result<CharacterRecord>.Fail(CharacterErrors.PersistenceFailedError(owned.Error));
+            }
 
-        if (owned.Value.Length >= MaxPerAccount)
+            if (owned.Value.Length >= MaxPerAccount)
+            {
+                return Result<CharacterRecord>.Fail(CharacterErrors.TooManyError());
+            }
+
+            var stored = await scope.Characters.CreateAsync(record, cancellationToken).ConfigureAwait(false);
+            return stored.IsSuccess
+                ? Result<CharacterRecord>.Ok(stored.Value)
+                : Result<CharacterRecord>.Fail(MapCreateError(stored.Error));
+        }
+        finally
         {
-            return Result<CharacterRecord>.Fail(CharacterErrors.TooManyError());
+            _createGate.Release();
         }
-
-        var stored = await scope.Characters.CreateAsync(record, cancellationToken).ConfigureAwait(false);
-        return stored.IsSuccess
-            ? Result<CharacterRecord>.Ok(stored.Value)
-            : Result<CharacterRecord>.Fail(MapCreateError(stored.Error));
     }
 
     /// <inheritdoc />
@@ -177,6 +192,12 @@ public sealed class CharacterService : ICharacterService
         {
             return Result.Fail(
                 CharacterErrors.NotOwnedError("The character does not belong to the authenticated account."));
+        }
+
+        using var claim = await _claims.TryClaimAsync(characterId, cancellationToken).ConfigureAwait(false);
+        if (claim is null)
+        {
+            return Result.Fail(CharacterErrors.InUseError());
         }
 
         var deleted = await scope.Characters.DeleteAsync(characterId, cancellationToken).ConfigureAwait(false);

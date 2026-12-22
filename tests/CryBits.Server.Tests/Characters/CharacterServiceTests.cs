@@ -254,6 +254,25 @@ public sealed class CharacterServiceTests
         Assert.False(repository.ObservedTickThread);
     }
 
+    [Fact]
+    public async Task Parallel_creates_stop_at_the_character_cap()
+    {
+        var service = Service(new FakeCharacterRepository(), new FakePartyMembershipService());
+        var request = new CreateCharacterRequest(
+            "Hero", TestData.ClassId, TestData.Zone, new MapId(Guid.CreateVersion7()),
+            default, default, default, new ContentRevision(Guid.CreateVersion7()));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, CharacterService.MaxPerAccount * 2).Select(index =>
+            Task.Run(
+                () => service.CreateAsync(
+                    TestData.AccountId,
+                    request with { DisplayName = $"Hero{index}" },
+                    TestContext.Current.CancellationToken),
+                TestContext.Current.CancellationToken)));
+
+        Assert.Equal(CharacterService.MaxPerAccount, results.Count(result => result.IsSuccess));
+    }
+
     private static CharacterService Service(
         ICharacterRepository repository,
         IPartyService parties) =>
