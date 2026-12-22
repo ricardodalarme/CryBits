@@ -76,6 +76,9 @@ public enum InputAction : byte
 
     /// <summary>Press the ninth hotbar binding.</summary>
     Hotbar9 = 21,
+
+    /// <summary>Press the tenth hotbar binding, on the zero key.</summary>
+    Hotbar0 = 22,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -105,6 +108,7 @@ public static class InputActions
         InputAction.Hotbar7,
         InputAction.Hotbar8,
         InputAction.Hotbar9,
+        InputAction.Hotbar0,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>
@@ -119,5 +123,6 @@ public static class InputActions
         InputAction.Hotbar7,
         InputAction.Hotbar8,
         InputAction.Hotbar9,
+        InputAction.Hotbar0,
     ];
 }

@@ -46,6 +46,10 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> UseItemAsync(int slot, CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new UseItemCommand(actor, sequence, slot), "item use", cancellationToken);
 
+    /// <summary>Triggers one hotbar binding.</summary>
+    public Task<ClientCommandResult> UseHotbarAsync(int hotbarSlot, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new UseHotbarCommand(actor, sequence, hotbarSlot), "hotbar use", cancellationToken);
+
     /// <summary>Equips the item of one inventory slot.</summary>
     public Task<ClientCommandResult> EquipAsync(int slot, CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new EquipCommand(actor, sequence, slot), "equip", cancellationToken);

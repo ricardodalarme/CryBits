@@ -263,6 +263,7 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.ReplicaReset:
                 CloseDialogue();
+                ClearPendingHotbar();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 Log("You were defeated.");

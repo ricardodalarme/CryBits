@@ -315,6 +315,25 @@ internal sealed partial class CryBitsGame : Game
             Talk();
         }
 
+        if (!modal)
+        {
+            int hotbarKey = PressedHotbarSlot(keyboard);
+            if (hotbarKey >= 0)
+            {
+                _screens.UseHotbar(hotbarKey);
+            }
+
+            if (PadPressed(Buttons.LeftShoulder))
+            {
+                _screens.NextHotbar();
+            }
+
+            if (_previousPad.Triggers.Left <= 0.5f && pad.Triggers.Left > 0.5f)
+            {
+                _screens.UseHotbar(_screens.SelectedHotbar);
+            }
+        }
+
         // One movement input per server tick, including standing, so prediction and the server process
         // the same stream of sequences.
         if (!_inputTick.Advance(seconds))

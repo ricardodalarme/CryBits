@@ -4,7 +4,6 @@ using CryBits.Client.Interface;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -26,9 +25,9 @@ public sealed partial class ClientScreens
     public const string ShopGrid = "shop.stock";
 
     private static readonly string[] EmptyPlaces = ["Wpn", "Armor", "Helm", "Shld", "Boot", "Acc"];
-    private readonly ContentId<ItemDefinition>[] _hotbar = CreateEmptyHotbar();
     private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
-    private Action? _pendingRevert;
+    private int _pendingHotbarIndex = -1;
+    private HotbarSlotView _pendingHotbar;
 
     private IReadOnlyList<ListEntry> InventoryRows()
     {
@@ -108,15 +107,18 @@ public sealed partial class ClientScreens
             })]
             : [];
 
+    /// <summary>The hotbar slot the gamepad is currently pointing at.</summary>
+    public int SelectedHotbar { get; private set; }
+
     private IReadOnlyList<ListEntry> HotbarRows()
     {
-        var rows = new List<ListEntry>(_hotbar.Length);
-        for (var index = 0; index < _hotbar.Length; index++)
+        var rows = new List<ListEntry>(HotbarView.Capacity);
+        for (var index = 0; index < HotbarView.Capacity; index++)
         {
             var at = index;
-            var badge = (index + 1).ToString(CultureInfo.InvariantCulture);
-            ContentId<ItemDefinition> bound = _hotbar[index];
-            if (bound.IsEmpty || !Content.Definitions.Items.TryGet(bound, out var item))
+            var badge = HotbarKey(index);
+            HotbarSlotView bound = EffectiveHotbarSlot(index);
+            if (bound.IsEmpty || !Content.Definitions.Items.TryGet(bound.Item, out var item))
             {
                 rows.Add(new ListEntry(
                     string.Empty,
@@ -128,18 +130,53 @@ public sealed partial class ClientScreens
             rows.Add(new ListEntry(
                 Text(item.Name),
                 () => ClearHotbar(at),
-                new ItemSlot(item.Icon, badge, $"{Text(item.Name)}\nHotbar {index + 1}\nClick to clear")));
+                new ItemSlot(
+                    item.Icon,
+                    badge,
+                    $"{Text(item.Name)}\nHotbar {index + 1}\nPress {badge} to use\nClick to clear")));
         }
 
         return rows;
     }
 
-    private static ContentId<ItemDefinition>[] CreateEmptyHotbar()
+    private static string HotbarKey(int index) =>
+        (index == HotbarView.Capacity - 1 ? 0 : index + 1).ToString(CultureInfo.InvariantCulture);
+
+    private HotbarSlotView EffectiveHotbarSlot(int index)
     {
-        var slots = new ContentId<ItemDefinition>[HotbarState.Capacity];
-        Array.Fill(slots, ContentId<ItemDefinition>.Empty);
-        return slots;
+        if (index < 0 || index >= HotbarView.Capacity)
+        {
+            return HotbarSlotView.Empty;
+        }
+
+        if (index == _pendingHotbarIndex)
+        {
+            return _pendingHotbar;
+        }
+
+        HotbarView? hotbar = Player?.Hotbar;
+        return hotbar is null ? HotbarSlotView.Empty : hotbar[index];
     }
+
+    private void SetPendingHotbar(int index, HotbarSlotView slot)
+    {
+        _pendingHotbarIndex = index;
+        _pendingHotbar = slot;
+    }
+
+    private void ClearPendingHotbar()
+    {
+        _pendingHotbarIndex = -1;
+        _pendingHotbar = HotbarSlotView.Empty;
+    }
+
+    /// <summary>Selects the next hotbar slot, wrapping around.</summary>
+    public void NextHotbar() =>
+        SelectedHotbar = (SelectedHotbar + 1) % HotbarView.Capacity;
+
+    /// <summary>Selects the previous hotbar slot, wrapping around.</summary>
+    public void PreviousHotbar() =>
+        SelectedHotbar = (SelectedHotbar + HotbarView.Capacity - 1) % HotbarView.Capacity;
 
     private string Describe(ItemDefinition item, string hint)
     {
@@ -253,22 +290,33 @@ public sealed partial class ClientScreens
             || !TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
             || slot.IsEmpty
             || drop.ToIndex < 0
-            || drop.ToIndex >= _hotbar.Length)
+            || drop.ToIndex >= HotbarView.Capacity)
         {
             return false;
         }
 
-        return BindHotbar(drop.ToIndex, drop.FromIndex, slot.Item);
+        HotbarSlotView current = EffectiveHotbarSlot(drop.ToIndex);
+        if (!current.IsEmpty && current.Type == HotbarSlotType.Inventory && current.Item == slot.Item)
+        {
+            return false;
+        }
+
+        return BindHotbar(
+            drop.ToIndex,
+            drop.FromIndex,
+            new HotbarSlotView(slot.Item, HotbarSlotType.Inventory));
     }
 
     private bool UnbindFromHotbar(ItemGridDrop drop)
     {
-        if (drop.FromIndex < 0 || drop.FromIndex >= _hotbar.Length || _hotbar[drop.FromIndex].IsEmpty)
+        if (drop.FromIndex < 0
+            || drop.FromIndex >= HotbarView.Capacity
+            || EffectiveHotbarSlot(drop.FromIndex).IsEmpty)
         {
             return false;
         }
 
-        return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, ContentId<ItemDefinition>.Empty);
+        return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, HotbarSlotView.Empty);
     }
 
     private bool SellByDrop(ItemGridDrop drop)
@@ -366,30 +414,52 @@ public sealed partial class ClientScreens
             () => _session.BuyAsync(shop, stock.Item, 1));
     }
 
-    private bool BindHotbar(int hotbarSlot, int inventorySlot, ContentId<ItemDefinition> bound)
+    private bool BindHotbar(int hotbarSlot, int inventorySlot, HotbarSlotView bound)
     {
-        if (hotbarSlot < 0 || hotbarSlot >= _hotbar.Length)
+        if (hotbarSlot < 0 || hotbarSlot >= HotbarView.Capacity)
         {
             return false;
         }
 
-        ContentId<ItemDefinition> previous = _hotbar[hotbarSlot];
         return SendGrid(
             [ItemGridKind.Hotbar],
             () => _session.BindHotbarAsync(hotbarSlot, inventorySlot),
-            waitForSnapshot: false,
-            onSent: () => _hotbar[hotbarSlot] = bound,
-            onRejected: () => _hotbar[hotbarSlot] = previous);
+            onSent: () => SetPendingHotbar(hotbarSlot, bound));
     }
 
     private bool ClearHotbar(int hotbarSlot)
     {
-        if (hotbarSlot < 0 || hotbarSlot >= _hotbar.Length || _hotbar[hotbarSlot].IsEmpty)
+        if (hotbarSlot < 0
+            || hotbarSlot >= HotbarView.Capacity
+            || EffectiveHotbarSlot(hotbarSlot).IsEmpty)
         {
             return false;
         }
 
-        return BindHotbar(hotbarSlot, BindHotbarCommand.Clear, ContentId<ItemDefinition>.Empty);
+        return BindHotbar(hotbarSlot, BindHotbarCommand.Clear, HotbarSlotView.Empty);
+    }
+
+    /// <summary>Triggers one hotbar binding, as a number key or gamepad does.</summary>
+    /// <param name="slot">The zero-based hotbar slot.</param>
+    /// <returns><see langword="true"/> when the request was started.</returns>
+    public bool UseHotbar(int slot)
+    {
+        if (slot < 0 || slot >= HotbarView.Capacity)
+        {
+            return false;
+        }
+
+        if (EffectiveHotbarSlot(slot).IsEmpty)
+        {
+            if (!IsAnyWaiting())
+            {
+                State(ItemGridKind.Hotbar).Message = $"Hotbar {slot + 1} is empty.";
+            }
+
+            return false;
+        }
+
+        return SendGrid([ItemGridKind.Hotbar], () => _session.UseHotbarAsync(slot));
     }
 
     private bool Refuse(ItemGridKind grid, string message)
@@ -410,16 +480,15 @@ public sealed partial class ClientScreens
     private bool SendGrid(
         IReadOnlyList<ItemGridKind> grids,
         Func<Task<ClientCommandResult>> request,
-        bool waitForSnapshot = true,
-        Action? onSent = null,
-        Action? onRejected = null)
+        Action? onSent = null)
     {
         if (IsAnyWaiting())
         {
             return false;
         }
 
-        (object? Inventory, object? Equipment) stamp = (Player?.Inventory, Player?.Equipment);
+        (object? Inventory, object? Equipment, object? Hotbar) stamp =
+            (Player?.Inventory, Player?.Equipment, Player?.Hotbar);
         long now = Environment.TickCount64;
         foreach (ItemGridKind grid in grids)
         {
@@ -427,13 +496,10 @@ public sealed partial class ClientScreens
             state.Waiting = true;
             state.Pending = "Waiting for the server...";
             state.Message = string.Empty;
-            state.WaitForSnapshot = waitForSnapshot;
-            state.ClearAfter = 0;
             state.Since = now;
             state.Stamp = stamp;
         }
 
-        _pendingRevert = onRejected;
         _ = CompleteGridRequestAsync(grids, request, onSent);
         return true;
     }
@@ -460,14 +526,6 @@ public sealed partial class ClientScreens
         }
 
         onSent?.Invoke();
-        foreach (ItemGridKind grid in grids)
-        {
-            GridState state = State(grid);
-            if (state.Waiting && !state.WaitForSnapshot)
-            {
-                state.ClearAfter = Environment.TickCount64 + 250;
-            }
-        }
     }
 
     private void UpdateGridWaiting()
@@ -477,7 +535,8 @@ public sealed partial class ClientScreens
             return;
         }
 
-        (object? Inventory, object? Equipment) stamp = (Player?.Inventory, Player?.Equipment);
+        (object? Inventory, object? Equipment, object? Hotbar) stamp =
+            (Player?.Inventory, Player?.Equipment, Player?.Hotbar);
         long now = Environment.TickCount64;
         foreach (GridState state in _gridStates.Values)
         {
@@ -486,37 +545,18 @@ public sealed partial class ClientScreens
                 continue;
             }
 
-            if (state.ClearAfter != 0)
-            {
-                if (now < state.ClearAfter)
-                {
-                    continue;
-                }
-
-                state.Waiting = false;
-                state.Pending = string.Empty;
-                state.ClearAfter = 0;
-                _pendingRevert = null;
-                continue;
-            }
-
-            if (!state.WaitForSnapshot)
-            {
-                continue;
-            }
-
             if (!Equals(state.Stamp, stamp))
             {
                 state.Waiting = false;
                 state.Pending = string.Empty;
-                _pendingRevert = null;
+                ClearPendingHotbar();
             }
             else if (now - state.Since > 5000)
             {
                 state.Waiting = false;
                 state.Pending = string.Empty;
                 state.Message = "The server did not answer.";
-                _pendingRevert = null;
+                ClearPendingHotbar();
             }
         }
     }
@@ -534,31 +574,21 @@ public sealed partial class ClientScreens
             refused = true;
             state.Waiting = false;
             state.Pending = string.Empty;
-            state.ClearAfter = 0;
             state.Message = message;
         }
 
-        if (refused || _pendingRevert is not null)
-        {
-            Action? revert = _pendingRevert;
-            _pendingRevert = null;
-            revert?.Invoke();
-        }
-
+        ClearPendingHotbar();
         return refused;
     }
 
     private void RefuseGrids(IReadOnlyList<ItemGridKind> grids, string message, bool log)
     {
-        Action? revert = _pendingRevert;
-        _pendingRevert = null;
-        revert?.Invoke();
+        ClearPendingHotbar();
         foreach (ItemGridKind grid in grids)
         {
             GridState state = State(grid);
             state.Waiting = false;
             state.Pending = string.Empty;
-            state.ClearAfter = 0;
             state.Message = message;
         }
 
@@ -597,7 +627,7 @@ public sealed partial class ClientScreens
         ItemGridKind.Inventory => "Drag to move, Shift-drag splits. E equips.",
         ItemGridKind.Equipment => "Click to take off. Drop here to equip.",
         ItemGridKind.Shop => "Click to buy. Drop bag items here to sell.",
-        ItemGridKind.Hotbar => "Drag bag items here to bind. Click to clear.",
+        ItemGridKind.Hotbar => "Drag bag items here to bind. Press 1-0 to use, click to clear.",
         _ => string.Empty,
     };
 
@@ -642,9 +672,7 @@ public sealed partial class ClientScreens
         public bool Waiting;
         public string Pending = string.Empty;
         public string Message = string.Empty;
-        public bool WaitForSnapshot;
-        public long ClearAfter;
         public long Since;
-        public (object? Inventory, object? Equipment) Stamp;
+        public (object? Inventory, object? Equipment, object? Hotbar) Stamp;
     }
 }
