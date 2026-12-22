@@ -4,7 +4,7 @@ set -euo pipefail
 
 slug="${1:?usage: lane-new.sh <slug> [base]}"
 
-root="$(git rev-parse --show-toplevel)"
+root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 cd "$root"
 
 integration="$(tr -d '[:space:]' < "$root/eng/integration-branch" 2>/dev/null || true)"
