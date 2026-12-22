@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Modules.Server;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;

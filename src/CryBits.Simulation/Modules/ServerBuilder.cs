@@ -1,8 +1,9 @@
+using CryBits.Modules;
 using System.Collections.Immutable;
 using System.Reflection;
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Modules.Server;
+namespace CryBits.Simulation.Modules;
 
 /// <summary>The server part of a feature: its systems. Client programs cannot reference it.</summary>
 public interface IServerModule

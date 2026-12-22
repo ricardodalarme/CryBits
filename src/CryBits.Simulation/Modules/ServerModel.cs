@@ -1,8 +1,9 @@
+using CryBits.Modules;
 using System.Collections.Immutable;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Modules.Server;
+namespace CryBits.Simulation.Modules;
 
 /// <summary>The frozen server part of a game.</summary>
 public sealed class ServerModel
