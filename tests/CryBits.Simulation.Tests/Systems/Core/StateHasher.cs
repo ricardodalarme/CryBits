@@ -46,11 +46,8 @@ internal static class StateHasher
             if (world.Has<MovementComponent>(handle))
             {
                 var movement = world.Read<MovementComponent>(handle);
-                Int32(bytes, movement.Target.X);
-                Int32(bytes, movement.Target.Y);
-                Int32(bytes, movement.Destination.X);
-                Int32(bytes, movement.Destination.Y);
-                Int32(bytes, (int)movement.Direction);
+                Int32(bytes, movement.Heading);
+                Int32(bytes, unchecked((int)movement.Sequence));
                 Int32(bytes, (int)movement.Mode);
                 Int32(bytes, movement.SpeedUnitsPerTick);
                 Byte(bytes, movement.Moving ? (byte)1 : (byte)0);
@@ -99,10 +96,9 @@ internal static class StateHasher
             if (world.Has<PathFollow>(handle))
             {
                 var path = world.Read<PathFollow>(handle);
-                UInt64(bytes, path.Steps0);
-                UInt64(bytes, path.Steps1);
-                Byte(bytes, path.Length);
-                Byte(bytes, path.Index);
+                Int32(bytes, path.Waypoint.X);
+                Int32(bytes, path.Waypoint.Y);
+                Byte(bytes, path.Active ? (byte)1 : (byte)0);
             }
 
             if (world.Has<NpcState>(handle))

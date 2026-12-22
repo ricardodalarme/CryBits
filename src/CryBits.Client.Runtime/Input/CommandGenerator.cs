@@ -1,6 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Movement.Free;
 using System.Collections.Immutable;
 
 namespace CryBits.Client.Runtime.Input;
@@ -43,20 +44,22 @@ public enum ClientCommandKind : byte
 /// <param name="Direction">The cardinal direction of a move command, otherwise <see cref="Direction.None"/>.</param>
 /// <param name="Mode">The pace of a move command.</param>
 /// <param name="Slot">The hotbar or inventory slot of a use command, otherwise ignored.</param>
+/// <param name="Heading">The movement kernel heading of a move.</param>
 public readonly record struct PendingCommand(
     uint Sequence,
     ClientCommandKind Kind,
     Direction Direction,
     MovementMode Mode,
-    int Slot)
+    int Slot,
+    byte Heading = 0)
 {
     /// <summary>Creates a move command.</summary>
     /// <param name="sequence">The monotonic client sequence; never zero.</param>
-    /// <param name="direction">The cardinal direction.</param>
+    /// <param name="heading">The movement kernel heading.</param>
     /// <param name="mode">The pace.</param>
     /// <returns>The pending move command.</returns>
-    public static PendingCommand Move(uint sequence, Direction direction, MovementMode mode) =>
-        new(sequence, ClientCommandKind.Move, direction, mode, Slot: 0);
+    public static PendingCommand Move(uint sequence, Heading heading, MovementMode mode) =>
+        new(sequence, ClientCommandKind.Move, heading.Facing, mode, Slot: 0, heading.Value);
 
     /// <summary>Creates an attack command.</summary>
     /// <param name="sequence">The monotonic client sequence; never zero.</param>
@@ -198,7 +201,8 @@ public sealed class CommandGenerator
         if (frame.MoveDirection is { } direction)
         {
             _facing = direction;
-            commands.Add(PendingCommand.Move(NextSequence(), direction, frame.MoveMode));
+            var delta = direction.Delta();
+            commands.Add(PendingCommand.Move(NextSequence(), Heading.FromVector(delta.X, delta.Y), frame.MoveMode));
         }
 
         if (frame.AttackPressed)

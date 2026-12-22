@@ -55,7 +55,7 @@ public sealed class ZoneStateHashTests
     {
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
         var handle = zone.World.Create(TickTestKit.Key(keyValue));
-        zone.World.Add(handle, new Position(new MapId(TickTestKit.ZoneA), tile, new WorldPosition(tile.X, tile.Y), Direction.Down));
+        zone.World.Add(handle, new Position(new MapId(TickTestKit.ZoneA), new WorldPosition(tile.X, tile.Y), Direction.Down));
         return zone;
     }
 }

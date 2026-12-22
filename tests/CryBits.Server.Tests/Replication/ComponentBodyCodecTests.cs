@@ -43,19 +43,11 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Movement_GoldenBytes_MatchTheClientVector()
     {
-        // The client suite pins the same eleven bytes for protocol id 2: i32 targetX, i32 targetY,
-        // u8 direction, u8 pace, u8 moving.
-        var movement = new Movement(new WorldPosition(1536, 512), default, Direction.Right, MovementMode.Run, 64, true);
+        // u8 heading, u8 pace, u8 moving, as the client reader expects.
+        var movement = new Movement(17, MovementMode.Run, 64, true);
         byte[] body = Write(w => SnapshotComponentBodyCodec.WriteMovement(w, movement));
 
-        byte[] expected =
-        [
-            0x00, 0x06, 0x00, 0x00,
-            0x00, 0x02, 0x00, 0x00,
-            0x02,
-            0x01,
-            0x01,
-        ];
+        byte[] expected = [17, 0x01, 0x01];
 
         Assert.Equal(expected, body);
     }
@@ -111,10 +103,9 @@ public sealed class ComponentBodyCodecTests
         Assert.True(SnapshotComponentBodyCodec.TryReadMovement(
             Write(w => SnapshotComponentBodyCodec.WriteMovement(
                 w,
-                new Movement(new WorldPosition(100, 200), new TilePosition(1, 2), Direction.Left, MovementMode.Run, 64, true))),
+                new Movement(33, MovementMode.Run, 64, true))),
             out Movement movement));
-        Assert.Equal(new WorldPosition(100, 200), movement.Target);
-        Assert.Equal(Direction.Left, movement.Direction);
+        Assert.Equal(33, movement.Heading);
         Assert.Equal(MovementMode.Run, movement.Mode);
         Assert.True(movement.Moving);
 
@@ -193,13 +184,11 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(25, decodedAggro.Threat);
         Assert.Equal(500, decodedAggro.LastUpdatedTick);
 
-        PathFollow path = PathFollow.Empty.WithPath([Direction.Up, Direction.Right, Direction.Down]);
+        var path = new PathFollow(new WorldPosition(1500, -20), Active: true);
         Assert.True(SnapshotComponentBodyCodec.TryReadPathFollow(
-            Write(w => SnapshotComponentBodyCodec.WritePathFollow(w, path.Advance())),
+            Write(w => SnapshotComponentBodyCodec.WritePathFollow(w, path)),
             out PathFollow decodedPath));
-        Assert.Equal(path.Length, decodedPath.Length);
-        Assert.Equal(1, decodedPath.Index);
-        Assert.Equal(path.GetStep(0), decodedPath.GetStep(0));
+        Assert.Equal(path, decodedPath);
 
         var spawn = new Spawn(
             ReplicationTestKit.NpcId,
@@ -314,7 +303,7 @@ public sealed class ComponentBodyCodecTests
     {
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(6, 7));
-        writer.WriteMovement(new Movement(new WorldPosition(1536, 512), default, Direction.Right, MovementMode.Walk, 32, true));
+        writer.WriteMovement(new Movement(1, MovementMode.Walk, 32, true));
         writer.WriteVitals(new Vitals(90, 40, 100, 50));
         writer.WriteAppearance(new Appearance(Sprite, 3, 1, 2, 3));
         writer.WriteInventory(InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5)));
@@ -328,8 +317,7 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(Direction.Down, set.Position.Value.Facing);
 
         Assert.NotNull(set.Movement);
-        Assert.Equal(new WorldPosition(1536, 512), set.Movement!.Value.Target);
-        Assert.Equal(Direction.Right, set.Movement.Value.Direction);
+        Assert.Equal((byte)1, set.Movement!.Value.Heading);
         Assert.Equal(MovementPace.Walk, set.Movement.Value.Pace);
         Assert.True(set.Movement.Value.Moving);
 
@@ -360,7 +348,7 @@ public sealed class ComponentBodyCodecTests
         // that reader drops would silently erase the component on the replica.
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(0, 0));
-        writer.WriteMovement(new Movement(default, default, Direction.None, MovementMode.Walk, 0, false));
+        writer.WriteMovement(new Movement(0, MovementMode.Walk, 0, false));
         writer.WriteVitals(default);
         writer.WriteAppearance(default);
         writer.WriteInventory(InventoryState.Empty);

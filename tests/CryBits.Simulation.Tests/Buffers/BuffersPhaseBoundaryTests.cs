@@ -577,7 +577,7 @@ public sealed class BuffersPhaseBoundaryTests
             context.Structural!.AddComponent(
                 new AddComponentCommand<Position>(
                     handle,
-                    new Position(new MapId(BufferTestKit.Revision.Value), tile, WorldPosition.FromTile(tile), Direction.Down)));
+                    new Position(new MapId(BufferTestKit.Revision.Value), WorldPosition.FromTile(tile), Direction.Down)));
         }
     }
 

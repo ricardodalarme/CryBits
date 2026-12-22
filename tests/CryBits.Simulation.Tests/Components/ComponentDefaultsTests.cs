@@ -57,8 +57,7 @@ public sealed class ComponentDefaultsTests
         Assert.False(default(ShopSession).IsOpen);
         Assert.True(default(ShopSession).Shop.IsEmpty);
 
-        Assert.True(default(PathFollow).IsComplete);
-        Assert.Equal(0, default(PathFollow).Remaining);
+        Assert.False(default(PathFollow).Active);
     }
 
     /// <summary>A default slot collection can be read without a null reference or an exception.</summary>

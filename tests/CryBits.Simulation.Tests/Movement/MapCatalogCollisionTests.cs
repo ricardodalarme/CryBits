@@ -4,7 +4,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Steps;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
 
 namespace CryBits.Simulation.Tests.Motion;
@@ -84,38 +83,6 @@ public sealed class MapCatalogCollisionTests
         Assert.True(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(2, 1)));
     }
 
-    /// <summary>Dynamic occupancy blocks only entities other than the ignored one.</summary>
-    [Fact]
-    public void Dynamic_occupancy_respects_the_ignored_entity()
-    {
-        var occupant = new TilePosition(2, 2);
-        var actor = new EntityHandle(7, 1);
-        var other = new EntityHandle(8, 1);
-
-        var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(new TileRect(0, 0, 4, 4)),
-            (map, tile, ignore) => tile == occupant && ignore != actor && map == TestMapCatalog.MapId);
-
-        Assert.True(collision.IsBlocked(TestMapCatalog.MapId, occupant));
-        Assert.False(collision.IsBlocked(TestMapCatalog.MapId, occupant, actor));
-        Assert.True(collision.IsBlocked(TestMapCatalog.MapId, occupant, other));
-        Assert.False(collision.IsBlocked(TestMapCatalog.MapId, new TilePosition(2, 1), other));
-    }
-
-    /// <summary>The interface form of dynamic occupancy behaves like the delegate form.</summary>
-    [Fact]
-    public void Interface_occupancy_is_honoured()
-    {
-        var occupant = new TilePosition(0, 3);
-        var actor = new EntityHandle(2, 0);
-        var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(new TileRect(0, 0, 4, 4)),
-            new FixedOccupancy(occupant, actor));
-
-        Assert.True(collision.IsBlocked(TestMapCatalog.MapId, occupant));
-        Assert.False(collision.IsBlocked(TestMapCatalog.MapId, occupant, actor));
-    }
-
     /// <summary>Warps are read from the authored per-tile mirror only inside published bounds.</summary>
     [Fact]
     public void Warps_come_from_the_authored_tile_attribute()
@@ -131,31 +98,6 @@ public sealed class MapCatalogCollisionTests
         Assert.Null(collision.GetWarp(TestMapCatalog.MapId, new TilePosition(1, 0)));
         Assert.Null(collision.GetWarp(TestMapCatalog.MapId, new TilePosition(9, 9)));
         Assert.Null(collision.GetWarp(TestMapCatalog.OtherMapId, warpTile));
-    }
-
-    /// <summary>The kernel honours a blocked destination reported by the adapter.</summary>
-    [Fact]
-    public void The_kernel_rejects_a_destination_blocked_by_content()
-    {
-        var collision = new MapCatalogCollision(
-            TestMapCatalog.Create(new TileRect(0, 0, 4, 4), tile => tile == new TilePosition(2, 1)));
-        var rules = new MovementRules(64, 128, 3, 2);
-        var position = new Position(
-            TestMapCatalog.MapId,
-            new TilePosition(1, 1),
-            new TilePosition(1, 1).ToWorldCenter(),
-            Direction.Up);
-
-        var result = MovementKernel.Start(
-            position,
-            default(MovementComponent),
-            Direction.Right,
-            MovementMode.Walk,
-            collision,
-            rules);
-
-        Assert.False(result.Started);
-        Assert.Equal(MovementStartFailure.Blocked, result.Reason);
     }
 
     /// <summary>Queries do not allocate once the JIT has warmed up.</summary>
@@ -187,13 +129,5 @@ public sealed class MapCatalogCollisionTests
         }
 
         Assert.True(allocated < 1024, $"IsBlocked allocated {allocated} bytes.");
-    }
-
-    /// <summary>A fixed occupancy view for one tile and one ignored entity.</summary>
-    private sealed class FixedOccupancy(TilePosition occupant, EntityHandle ignored) : ITileOccupancy
-    {
-        /// <inheritdoc />
-        public bool IsOccupied(MapId map, TilePosition tile, EntityHandle ignore) =>
-            map == TestMapCatalog.MapId && tile == occupant && ignore != ignored;
     }
 }

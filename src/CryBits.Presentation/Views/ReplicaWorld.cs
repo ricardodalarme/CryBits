@@ -116,6 +116,9 @@ public sealed class ReplicaWorld
     /// <summary>The last client command sequence the applied snapshots acknowledged.</summary>
     public uint LastAckedInputSequence { get; private set; }
 
+    /// <summary>The map the local player stands on, or an empty identity before the first snapshot.</summary>
+    public MapId CurrentMap { get; set; }
+
     /// <summary>The number of renderable entities in the replica.</summary>
     public int Count => _byWireId.Count;
 
@@ -184,6 +187,7 @@ public sealed class ReplicaWorld
         _knownAliases.Clear();
         LastSnapshotSequence = 0;
         LastAckedInputSequence = 0;
+        CurrentMap = default;
     }
 
     private ReplicaApplyResult ApplyDelta(ReplicaSnapshot snapshot, IReplicaChangeSink? changes)

@@ -64,11 +64,11 @@ internal sealed class MoveCommandProbeSystem : ISystem
                 continue;
             }
 
-            var (dx, dy) = Offset(command.Direction);
+            var (dx, dy) = Offset(new CryBits.Simulation.Movement.Free.Heading(command.Heading).Facing);
             using var writer = context.World.Write<Position>(command.Actor);
             var position = writer.Value;
             var tile = new TilePosition(position.Tile.X + dx, position.Tile.Y + dy);
-            writer.Value = position with { Tile = tile, World = WorldPosition.FromTile(tile) };
+            writer.Value = position with { World = tile.ToWorld() };
             Moved.Add(command.Actor);
         }
     }

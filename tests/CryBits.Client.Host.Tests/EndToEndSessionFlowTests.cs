@@ -240,7 +240,7 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(
             MessageRegistry.TryWrite(
                 MessageIds.Move,
-                new Move(alias, sequence, (WireDirection)(byte)direction, WireMovementMode.Walk),
+                new Move(alias, sequence, CryBits.Simulation.Movement.Free.Heading.FromVector(direction.Delta().X, direction.Delta().Y).Value, WireMovementMode.Walk),
                 payload));
         return Frame(MessageIds.Move, sequence, payload.WrittenMemory);
     }
@@ -283,11 +283,9 @@ public sealed class EndToEndSessionFlowTests
         var playerTile = new TilePosition(10, 10);
 
         var player = new SnapshotComponentSetWriter();
-        player.WritePosition(new Position(map, playerTile, WorldPosition.FromTile(playerTile), Direction.Down));
+        player.WritePosition(new Position(map, WorldPosition.FromTile(playerTile), Direction.Down));
         player.WriteMovement(new Movement(
-            WorldPosition.FromTile(playerTile),
-            playerTile,
-            Direction.Down,
+            0,
             MovementMode.Walk,
             32,
             Moving: false));
@@ -303,7 +301,7 @@ public sealed class EndToEndSessionFlowTests
 
         var groundTile = new TilePosition(11, 10);
         var ground = new SnapshotComponentSetWriter();
-        ground.WritePosition(new Position(map, groundTile, WorldPosition.FromTile(groundTile), Direction.None));
+        ground.WritePosition(new Position(map, WorldPosition.FromTile(groundTile), Direction.None));
         ground.WriteAppearance(new Appearance(
             new AssetId(Guid.Parse("77777777-7777-7777-7777-777777777777")),
             0,
@@ -336,7 +334,7 @@ public sealed class EndToEndSessionFlowTests
     {
         var map = new MapId(MapIdValue);
         var components = new SnapshotComponentSetWriter();
-        components.WritePosition(new Position(map, tile, WorldPosition.FromTile(tile), Direction.Right));
+        components.WritePosition(new Position(map, WorldPosition.FromTile(tile), Direction.Right));
         components.WriteInventory(inventory);
 
         var writer = new ArrayBufferWriter<byte>();

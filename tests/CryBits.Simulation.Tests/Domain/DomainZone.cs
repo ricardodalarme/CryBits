@@ -8,7 +8,6 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Combat;
@@ -132,11 +131,11 @@ internal sealed class DomainZone
     {
         var handle = World.Create(DomainTestKit.Key(key));
         var tile = new TilePosition(1 + (key % 6), 1);
-        var position = new Position(DomainTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(DomainTestKit.Map, tile.ToWorldCenter(), Direction.Down);
         var rules = Content.Rules;
 
         World.Add(handle, position);
-        World.Add(handle, new MovementComponent(MovementKernel.TileCenter(tile), tile, Direction.Down, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
+        World.Add(handle, new MovementComponent(0, MovementMode.Walk, 140, Moving: false));
         World.Add(handle, new VitalsComponent(hp, 50, 100, 50));
         World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         World.Add(handle, new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
@@ -150,7 +149,7 @@ internal sealed class DomainZone
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(ZoneTransfer));
 
-        Spatial.Add(handle, position, collidable: true);
+        Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 

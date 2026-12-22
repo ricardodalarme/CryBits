@@ -11,6 +11,7 @@ namespace CryBits.Protocol.Snapshots;
 /// <param name="AckInputSequence">The last client command sequence the server processed.</param>
 /// <param name="Zone">The zone the snapshot describes.</param>
 /// <param name="Flags">The decoding flags for the snapshot.</param>
+/// <param name="Map">The map the observer stands on.</param>
 /// <remarks>
 /// <para>
 /// <see cref="BaselineSequence"/> is the last snapshot the client acknowledged.
@@ -29,4 +30,5 @@ public readonly record struct SnapshotHeader(
     uint BaselineSequence,
     uint AckInputSequence,
     ZoneId Zone,
-    SnapshotFlags Flags);
+    SnapshotFlags Flags,
+    MapId Map = default);

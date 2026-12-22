@@ -14,7 +14,6 @@ using CryBits.Simulation.Harness.Fakes;
 using CryBits.Simulation.Harness.Hashing;
 using CryBits.Simulation.Harness.Invariants;
 using CryBits.Simulation.Harness.Scenarios;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
@@ -413,10 +412,10 @@ public sealed class HarnessWorld
 
         var handle = World.Create(spawn.Key);
         var tile = spawn.Tile;
-        var position = new Position(spawn.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(spawn.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
-        World.Add(handle, IdleMovement(tile, Content.Rules.Movement.WalkUnitsPerTick));
+        World.Add(handle, IdleMovement(Content.Rules.Movement.WalkUnitsPerTick));
         World.Add(handle, new Vitals(spawn.Hp, spawn.Mp, spawn.MaxHp, spawn.MaxMp));
         World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From(spawn.Name), spawn.Class, 0));
@@ -430,7 +429,7 @@ public sealed class HarnessWorld
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(ZoneTransfer));
 
-        Spatial.Add(handle, position, collidable: true);
+        Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 
@@ -455,13 +454,13 @@ public sealed class HarnessWorld
 
         var handle = World.Create(spawn.Key);
         var tile = spawn.Tile;
-        var position = new Position(spawn.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(spawn.Map, tile.ToWorldCenter(), Direction.Down);
         var speed = Content.Definitions.Npcs.TryGet(spawn.Definition, out var definition)
             ? Math.Max(definition.MovementSpeed, 0)
             : 0;
 
         World.Add(handle, position);
-        World.Add(handle, new MovementComponent(MovementKernel.TileCenter(tile), tile, Direction.Down, MovementMode.Walk, speed, Moving: false));
+        World.Add(handle, new MovementComponent(0, MovementMode.Walk, speed, Moving: false));
         World.Add(handle, new Vitals(spawn.Hp, 0, spawn.MaxHp, 0));
         World.Add(handle, new NpcState(spawn.Definition, EntityHandle.None, -1, 0));
         World.Add(handle, new Combat(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
@@ -473,7 +472,7 @@ public sealed class HarnessWorld
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
 
-        Spatial.Add(handle, position, collidable: true);
+        Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 
@@ -498,7 +497,7 @@ public sealed class HarnessWorld
 
         var handle = World.Create(spawn.Key);
         var tile = spawn.Tile;
-        var position = new Position(spawn.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(spawn.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
         World.Add(handle, new GroundItem(spawn.Item, spawn.Amount, spawn.DespawnTick));
@@ -535,7 +534,6 @@ public sealed class HarnessWorld
     {
         ISystem[] systems =
         [
-            new NpcPathSystem(),
             new MovementSystem(),
             new CombatSystem(),
             new AggroSystem(),
@@ -592,8 +590,7 @@ public sealed class HarnessWorld
     }
 
     /// <summary>Creates an idle movement component centred on a tile.</summary>
-    private static MovementComponent IdleMovement(TilePosition tile, int speed) =>
-        new(MovementKernel.TileCenter(tile), tile, Direction.Down, MovementMode.Walk, speed, Moving: false);
+    private static MovementComponent IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
 
     /// <summary>Counts one item across a collection of item stacks.</summary>
     private static long QuantityOf(ReadOnlySpan<ItemStack> slots, ContentId<ItemDefinition> item)

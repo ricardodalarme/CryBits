@@ -7,7 +7,6 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
@@ -403,7 +402,7 @@ public sealed class GroundItemSystem : ISystem
         spawnIndex++;
 
         var handle = world.Create(key);
-        var position = new Position(map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(map, tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
         world.Add(handle, new GroundItem(item, amount, DespawnTick(tick)));

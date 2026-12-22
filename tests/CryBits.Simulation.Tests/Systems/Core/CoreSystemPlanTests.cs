@@ -134,7 +134,7 @@ public sealed class CoreSystemPlanTests
         {
             if (tick < 3)
             {
-                zone.AddCommand(new MoveCommand(player, (uint)tick + 1, Direction.Right, MovementMode.Walk));
+                zone.AddCommand(new MoveCommand(player, (uint)tick + 1, (byte)1, MovementMode.Walk));
             }
             else if (tick < 7)
             {

@@ -51,7 +51,7 @@ internal static class PersistenceTestKit
             Revision,
             ContentSchemaVersion.Current,
             SimulationSnapshot.CurrentSchemaVersion,
-            new Position(record.State.Map, new TilePosition(7, 9), new WorldPosition(700, 900), Direction.Left),
+            new Position(record.State.Map, new WorldPosition((7 * 1024) + 700, (9 * 1024) + 900), Direction.Left),
             new PlayerProfile(FixedString64.From(record.State.DisplayName), classId ?? record.State.ClassId, 0),
             new Appearance(AssetId.Empty, 0, 0, 0, 0),
             new Vitals(hp, 10, 100, 30),

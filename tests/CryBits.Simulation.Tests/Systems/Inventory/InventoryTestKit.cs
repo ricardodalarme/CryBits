@@ -11,7 +11,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Combat;
@@ -480,8 +479,8 @@ internal sealed class InventoryZone
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
 
-        World.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
-        World.Add(handle, CoreSystemTestKit.IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
+        World.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Down));
+        World.Add(handle, CoreSystemTestKit.IdleMovement(rules.Movement.WalkUnitsPerTick));
         World.Add(handle, new VitalsComponent(hp, mp, maxHp, maxMp));
         World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
         World.Add(handle, new ProgressionComponent(experience, level, 0, 0, endurance, intelligence, 0, 0));
@@ -493,7 +492,7 @@ internal sealed class InventoryZone
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
 
-        Spatial.Add(handle, new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        Spatial.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
     }
 
@@ -515,8 +514,8 @@ internal sealed class InventoryZone
         var rules = Content.Rules;
         var placement = map ?? Map;
 
-        World.Add(handle, new Position(placement, tile, MovementKernel.TileCenter(tile), Direction.Down));
-        World.Add(handle, CoreSystemTestKit.IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
+        World.Add(handle, new Position(placement, tile.ToWorldCenter(), Direction.Down));
+        World.Add(handle, CoreSystemTestKit.IdleMovement(rules.Movement.WalkUnitsPerTick));
         World.Add(handle, new VitalsComponent(hp, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, -1, 0));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
@@ -528,7 +527,7 @@ internal sealed class InventoryZone
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
 
-        Spatial.Add(handle, new Position(placement, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        Spatial.Add(handle, new Position(placement, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
     }
 

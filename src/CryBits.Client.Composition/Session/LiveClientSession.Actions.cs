@@ -1,10 +1,10 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Presentation.Views;
 using CryBits.Simulation.Contracts;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Movement.Free;
 
 namespace CryBits.Client.Composition.Session;
 
@@ -14,18 +14,18 @@ namespace CryBits.Client.Composition.Session;
 /// </summary>
 public sealed partial class LiveClientSession
 {
-    /// <summary>Asks for one cardinal step.</summary>
-    /// <param name="direction">The step direction.</param>
+    /// <summary>Sends the movement input of one tick.</summary>
+    /// <param name="heading">The direction to walk, or <see cref="Heading.None"/> to stand.</param>
     /// <param name="run">Whether to run.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent.</returns>
-    public Task<ClientCommandResult> SendStepAsync(
-        Direction direction,
+    public Task<ClientCommandResult> SendMoveAsync(
+        Heading heading,
         bool run,
         CancellationToken cancellationToken = default) =>
         SendAsync(
-            (actor, sequence) => new MoveCommand(actor, sequence, direction, run ? MovementMode.Run : MovementMode.Walk),
-            "step",
+            (actor, sequence) => new MoveCommand(actor, sequence, heading.Value, run ? MovementMode.Run : MovementMode.Walk),
+            "move",
             cancellationToken);
 
     /// <summary>Attacks another entity.</summary>

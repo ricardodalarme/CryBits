@@ -127,7 +127,7 @@ public sealed class ZoneStateTests
         var zone = NewZone();
         zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         var entity = zone.World.Create(Key);
-        _ = zone.World.Add(entity, new Position(Map(), new TilePosition(1, 1), WorldPosition.Zero, Direction.None));
+        _ = zone.World.Add(entity, new Position(Map(), WorldPosition.Zero, Direction.None));
         Assert.NotEqual(0, zone.World.Changes.StructuralChanges.Length);
 
         zone.EndTick();
@@ -146,11 +146,11 @@ public sealed class ZoneStateTests
         var zone = NewZone();
         zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
         var entity = zone.World.Create(Key);
-        _ = zone.World.Add(entity, new Position(Map(), new TilePosition(2, 2), WorldPosition.Zero, Direction.None));
+        _ = zone.World.Add(entity, new Position(Map(), WorldPosition.Zero, Direction.None));
 
         using (var scope = zone.World.Write<Position>(entity))
         {
-            scope.Value = new Position(Map(), new TilePosition(3, 3), WorldPosition.Zero, Direction.Down);
+            scope.Value = new Position(Map(), WorldPosition.Zero, Direction.Down);
         }
 
         zone.EndTick();
@@ -533,19 +533,19 @@ public sealed class ZoneStateTests
     {
         zone.BeginTick(new Tick(8), ContentSnapshot.Empty);
         var entity = zone.World.Create(Key);
-        _ = zone.World.Add(entity, new Position(Map(), new TilePosition(6, 7), WorldPosition.Zero, Direction.Left));
-        zone.Spatial.Add(entity, zone.World.Read<Position>(entity), collidable: true);
+        _ = zone.World.Add(entity, new Position(Map(), WorldPosition.Zero, Direction.Left));
+        zone.Spatial.Add(entity, zone.World.Read<Position>(entity), collidable: false);
 
         using (var scope = zone.World.Write<Position>(entity))
         {
-            scope.Value = new Position(Map(), new TilePosition(6, 8), WorldPosition.Zero, Direction.Down);
+            scope.Value = new Position(Map(), WorldPosition.Zero, Direction.Down);
         }
 
         zone.Spatial.Move(
             entity,
-            new Position(Map(), new TilePosition(6, 7), WorldPosition.Zero, Direction.Left),
+            new Position(Map(), WorldPosition.Zero, Direction.Left),
             zone.World.Read<Position>(entity),
-            collidable: true);
+            collidable: false);
 
         zone.EndTick();
         zone.Spatial.Validate(zone.World);

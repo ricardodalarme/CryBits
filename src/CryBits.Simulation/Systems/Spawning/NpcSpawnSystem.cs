@@ -6,7 +6,6 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
@@ -165,18 +164,12 @@ public sealed class NpcSpawnSystem : ISystem
             (mapOrdinal * SpawnIndexStride) + placementIndex);
 
         var handle = world.Create(key);
-        var position = new Position(map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(map, tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
         world.Add(
             handle,
-            new MovementComponent(
-                position.World,
-                tile,
-                Direction.Down,
-                MovementMode.Walk,
-                Math.Max(definition.MovementSpeed, 0),
-                Moving: false));
+            new MovementComponent(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
         world.Add(
             handle,
             new VitalsComponent(
@@ -197,7 +190,7 @@ public sealed class NpcSpawnSystem : ISystem
                 0,
                 map));
 
-        context.Spatial.Add(handle, position, collidable: true);
+        context.Spatial.Add(handle, position, collidable: false);
     }
 
     /// <summary>Resolves the effective respawn delay, letting a placement override the definition.</summary>
@@ -226,8 +219,7 @@ public sealed class NpcSpawnSystem : ISystem
             _collisionContent = context.Content;
             _collisionSpatial = context.Spatial;
             _collision = new MapCatalogCollision(
-                context.Content.Maps,
-                new SpatialTileOccupancy(context.Spatial));
+                context.Content.Maps);
         }
 
         return _collision;

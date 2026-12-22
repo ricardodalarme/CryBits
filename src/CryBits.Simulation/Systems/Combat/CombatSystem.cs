@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
@@ -5,6 +6,8 @@ using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Movement.Collision;
+using CryBits.Simulation.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
@@ -47,7 +50,7 @@ namespace CryBits.Simulation.Systems.Combat;
         typeof(PlayerProfile),
         typeof(EquipmentState),
     ],
-    Writes = [typeof(VitalsComponent), typeof(CombatComponent)],
+    Writes = [typeof(VitalsComponent), typeof(CombatComponent), typeof(Position)],
     After = [typeof(Movement.MovementSystem)],
     Cadence = 1)]
 public sealed class CombatSystem : ISystem
@@ -65,39 +68,58 @@ public sealed class CombatSystem : ISystem
     /// </remarks>
     public const int StrengthScalePerMille = 1000;
 
+    // NPC swings are not client commands; any non-zero sequence satisfies the command contract.
+    private const uint NpcSequence = 1;
+
+    private MapCatalogCollision? _collision;
+    private ContentSnapshot? _collisionContent;
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
-        var commands = context.Commands;
-        if (commands is null)
-        {
-            return;
-        }
-
         var world = context.World;
         var rules = context.Content.Rules.Combat;
-        var pending = commands.Get<AttackCommand>();
+        if (!ReferenceEquals(_collisionContent, context.Content))
+        {
+            _collisionContent = context.Content;
+            _collision = new MapCatalogCollision(context.Content.Maps);
+        }
 
-        // One generator per tick: every accepted attack consumes the next draw of the tick's
-        // Combat stream in command order. Deriving it inside the loop would replay the first draw.
+        // One generator per tick: every hit consumes the next draw of the tick's Combat stream in
+        // command order. Deriving it inside the loop would replay the first draw.
         var random = context.Random.For(context.Tick.Tick, RandomStream.Combat);
 
-        for (var i = 0; i < pending.Length; i++)
+        if (context.Commands is { } commands)
         {
-            var command = pending[i];
-
-            if (!TryValidate(context, world, command, rules, out var reason))
+            var pending = commands.Get<AttackCommand>();
+            for (var i = 0; i < pending.Length; i++)
             {
-                EmitRejection(context, command.Actor, command.Sequence, reason);
-                continue;
-            }
+                var command = pending[i];
+                if (!TryValidate(context, world, command, rules, out var reason))
+                {
+                    EmitRejection(context, command.Actor, command.Sequence, reason);
+                    continue;
+                }
 
-            Resolve(context, world, command, rules, ref random);
+                Swing(context, world, command.Actor, command.Target, rules, ref random);
+            }
+        }
+
+        foreach (var npc in world.Query<NpcState, Position>())
+        {
+            var target = world.Read<NpcState>(npc).Target;
+            if (!target.IsNone
+                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var definition)
+                && definition.Behavior == NpcBehavior.Aggressive
+                && TryValidate(context, world, new AttackCommand(npc, NpcSequence, target), rules, out _))
+            {
+                Swing(context, world, npc, target, rules, ref random);
+            }
         }
     }
 
     /// <summary>Validates the actor, target, range, and cooldown of an attack request.</summary>
-    private static bool TryValidate(
+    private bool TryValidate(
         in SystemContext context,
         World world,
         in AttackCommand command,
@@ -106,7 +128,8 @@ public sealed class CombatSystem : ISystem
     {
         reason = CommandRejectionReason.InvalidState;
 
-        if (!world.Entities.IsAlive(command.Actor) || !world.Entities.IsAlive(command.Target))
+        if (!world.Entities.IsAlive(command.Actor)
+            || (!command.Target.IsNone && !world.Entities.IsAlive(command.Target)))
         {
             reason = CommandRejectionReason.UnknownTarget;
             return false;
@@ -119,43 +142,45 @@ public sealed class CombatSystem : ISystem
             return false;
         }
 
-        if (!world.Has<Position>(command.Target) || !world.Has<VitalsComponent>(command.Target))
-        {
-            reason = CommandRejectionReason.UnknownTarget;
-            return false;
-        }
-
-        if (command.Actor == command.Target)
-        {
-            return false;
-        }
-
         var attackerVitals = world.Read<VitalsComponent>(command.Actor);
         if (attackerVitals.IsDead)
         {
             return false;
         }
 
-        var targetVitals = world.Read<VitalsComponent>(command.Target);
-        if (targetVitals.IsDead)
+        if (!command.Target.IsNone)
         {
-            return false;
-        }
+            if (!world.Has<Position>(command.Target) || !world.Has<VitalsComponent>(command.Target))
+            {
+                reason = CommandRejectionReason.UnknownTarget;
+                return false;
+            }
 
-        var attackerPosition = world.Read<Position>(command.Actor);
-        var targetPosition = world.Read<Position>(command.Target);
+            if (command.Actor == command.Target || world.Read<VitalsComponent>(command.Target).IsDead)
+            {
+                return false;
+            }
 
-        if (attackerPosition.Map != targetPosition.Map)
-        {
-            reason = CommandRejectionReason.NotVisible;
-            return false;
-        }
+            var attackerPosition = world.Read<Position>(command.Actor);
+            var targetPosition = world.Read<Position>(command.Target);
+            if (attackerPosition.Map != targetPosition.Map)
+            {
+                reason = CommandRejectionReason.NotVisible;
+                return false;
+            }
 
-        var distance = ChebyshevDistance(attackerPosition.Tile, targetPosition.Tile);
-        if (distance > rules.AttackRangeTiles)
-        {
-            reason = CommandRejectionReason.OutOfRangeTarget;
-            return false;
+            if (!AttackGeometry.InReach(attackerPosition.World, targetPosition.World, Reach(rules)))
+            {
+                reason = CommandRejectionReason.OutOfRangeTarget;
+                return false;
+            }
+
+            if (!AttackGeometry.HasLineOfSight(
+                _collision!, attackerPosition.Map, attackerPosition.World, targetPosition.World))
+            {
+                reason = CommandRejectionReason.NotVisible;
+                return false;
+            }
         }
 
         var combat = world.Read<CombatComponent>(command.Actor);
@@ -172,16 +197,75 @@ public sealed class CombatSystem : ISystem
         return true;
     }
 
-    /// <summary>Applies one validated attack: damage, cooldown, and the damage fact.</summary>
-    private static void Resolve(
+    private void Swing(
         in SystemContext context,
         World world,
-        in AttackCommand command,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle aimed,
         in CryBits.Content.Rules.CombatRules rules,
         ref DeterministicRandom random)
     {
-        var strength = StrengthOf(context, world, command.Actor);
-        var endurance = EnduranceOf(context, world, command.Target);
+        var position = world.Read<Position>(attacker);
+        if (!aimed.IsNone)
+        {
+            var aim = world.Read<Position>(aimed).World;
+            var facing = Heading.FromVector(aim.X - position.World.X, aim.Y - position.World.Y).Facing;
+            if (facing != Direction.None && facing != position.Facing)
+            {
+                position = position with { Facing = facing };
+                using var write = world.Write<Position>(attacker);
+                write.Value = position;
+            }
+        }
+
+        var attackerIsNpc = world.Has<NpcState>(attacker);
+        foreach (var target in world.Query<Position, VitalsComponent>())
+        {
+            if (target == attacker || world.Read<VitalsComponent>(target).IsDead)
+            {
+                continue;
+            }
+
+            // A swing hurts the other side; the aimed target is hit whatever it is.
+            if (target != aimed)
+            {
+                var opponent = attackerIsNpc ? world.Has<PlayerProfile>(target) : world.Has<NpcState>(target);
+                var other = world.Read<Position>(target);
+                if (!opponent
+                    || other.Map != position.Map
+                    || !AttackGeometry.InArc(position.World, position.Facing, other.World, Reach(rules))
+                    || !AttackGeometry.HasLineOfSight(_collision!, position.Map, position.World, other.World))
+                {
+                    continue;
+                }
+            }
+
+            Hit(context, world, attacker, target, rules, ref random);
+        }
+
+        var combat = world.Read<CombatComponent>(attacker);
+        using var cooldown = world.Write<CombatComponent>(attacker);
+        cooldown.Value = combat with
+        {
+            Target = aimed,
+            LastAttackTick = context.Tick.Tick.Value,
+            CooldownTicks = EffectiveCooldown(combat, rules),
+        };
+    }
+
+    private static int Reach(in CryBits.Content.Rules.CombatRules rules) =>
+        (int)Math.Min(rules.AttackRangeTiles * (long)WorldUnits.PerTile, 64L * WorldUnits.PerTile);
+
+    private static void Hit(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle target,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        var strength = StrengthOf(context, world, attacker);
+        var endurance = EnduranceOf(context, world, target);
 
         var raw = (long)rules.BaseDamage
             + ((long)strength * StrengthScalePerMille / PerMille);
@@ -202,7 +286,7 @@ public sealed class CombatSystem : ISystem
             damage = int.MaxValue;
         }
 
-        var vitals = world.Read<VitalsComponent>(command.Target);
+        var vitals = world.Read<VitalsComponent>(target);
         var hitPoints = (long)vitals.Hp - damage;
         if (hitPoints < 0)
         {
@@ -215,21 +299,9 @@ public sealed class CombatSystem : ISystem
         }
 
         var updated = vitals with { Hp = (int)hitPoints };
-        using (var write = world.Write<VitalsComponent>(command.Target))
+        using (var write = world.Write<VitalsComponent>(target))
         {
             write.Value = updated;
-        }
-
-        var combat = world.Read<CombatComponent>(command.Actor);
-        var cooldown = EffectiveCooldown(combat, rules);
-        using (var write = world.Write<CombatComponent>(command.Actor))
-        {
-            write.Value = combat with
-            {
-                Target = command.Target,
-                LastAttackTick = context.Tick.Tick.Value,
-                CooldownTicks = cooldown,
-            };
         }
 
         var events = context.Events;
@@ -237,8 +309,8 @@ public sealed class CombatSystem : ISystem
         {
             events.Emit(
                 new DamageDealtEvent(
-                    command.Actor,
-                    command.Target,
+                    attacker,
+                    target,
                     (int)damage,
                     critical,
                     context.Tick.Tick));
@@ -331,14 +403,6 @@ public sealed class CombatSystem : ISystem
     /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>
     private static int EffectiveCooldown(in CombatComponent combat, in CryBits.Content.Rules.CombatRules rules) =>
         combat.CooldownTicks > 0 ? combat.CooldownTicks : rules.AttackCooldownTicks;
-
-    /// <summary>Computes the Chebyshev tile distance without overflowing.</summary>
-    private static long ChebyshevDistance(TilePosition left, TilePosition right)
-    {
-        var dx = Math.Abs((long)left.X - right.X);
-        var dy = Math.Abs((long)left.Y - right.Y);
-        return Math.Max(dx, dy);
-    }
 
     /// <summary>Emits a rejection fact when the zone has an event buffer.</summary>
     private static void EmitRejection(

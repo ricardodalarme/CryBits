@@ -1,26 +1,29 @@
-using CryBits.Core.Math;
-
 namespace CryBits.Simulation.Contracts.Components;
 
 /// <summary>
-/// The in-flight movement of an entity between two tiles.
+/// The movement input an entity is following.
 /// </summary>
 /// <remarks>
-/// The component describes a step that is already committed to: <see cref="Target"/> is the world
-/// position the entity is moving toward and <see cref="Destination"/> the tile it will finish on.
-/// <see cref="Moving"/> is <see langword="false"/> while the entity is idle, and the remaining fields
-/// then describe the last completed step.
+/// A heading is the byte of the movement kernel's <c>Heading</c>: zero stands, 1 to 64 is an angle.
+/// One input is consumed per tick. A second input that arrives in the same tick waits in the
+/// <c>Next</c> fields, so network jitter does not lose steps and sending faster moves nobody faster.
 /// </remarks>
-/// <param name="Target">The world position the entity is moving toward.</param>
-/// <param name="Destination">The tile the entity will occupy when the step completes.</param>
-/// <param name="Direction">The direction of the step.</param>
-/// <param name="Mode">The pace of the step.</param>
-/// <param name="SpeedUnitsPerTick">The number of world units travelled per tick at this pace.</param>
-/// <param name="Moving">Whether a step is in progress.</param>
+/// <param name="Heading">The heading being followed.</param>
+/// <param name="Mode">The pace.</param>
+/// <param name="SpeedUnitsPerTick">World units travelled per tick.</param>
+/// <param name="Moving">Whether the entity moved on the last tick.</param>
+/// <param name="Sequence">The sequence of the last processed move command, or zero.</param>
+/// <param name="NextHeading">The waiting input's heading.</param>
+/// <param name="NextMode">The waiting input's pace.</param>
+/// <param name="NextSequence">The waiting input's sequence, or zero when none waits.</param>
+/// <param name="CoastTicks">Ticks the heading has been repeated because no input arrived.</param>
 public readonly record struct Movement(
-    WorldPosition Target,
-    TilePosition Destination,
-    Direction Direction,
+    byte Heading,
     MovementMode Mode,
     int SpeedUnitsPerTick,
-    bool Moving);
+    bool Moving,
+    uint Sequence = 0,
+    byte NextHeading = 0,
+    MovementMode NextMode = MovementMode.Walk,
+    uint NextSequence = 0,
+    byte CoastTicks = 0);

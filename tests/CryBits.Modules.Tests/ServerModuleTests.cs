@@ -38,7 +38,7 @@ public sealed class ServerModuleTests
     }
 
     private static Position At(int tile) =>
-        new(default, new TilePosition(tile, 0), new TilePosition(tile, 0).ToWorld(), Direction.Down);
+        new(default, new TilePosition(tile, 0).ToWorld(), Direction.Down);
 
     [Fact]
     public void Mining_needs_reach_and_a_rest_between_swings()

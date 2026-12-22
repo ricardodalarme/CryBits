@@ -180,6 +180,8 @@ public sealed class ReplicaSynchronizer
             return RequestRecovery(header, forceKeyframe: true, TryGetLocalPlayer());
         }
 
+        World.CurrentMap = header.Map;
+
         return new SnapshotSyncResult(
             SnapshotApplyStatus.Applied,
             header.SnapshotSequence,

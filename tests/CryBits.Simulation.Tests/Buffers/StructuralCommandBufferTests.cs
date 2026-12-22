@@ -440,7 +440,7 @@ public sealed class StructuralCommandBufferTests
     private static Position PositionAt(int x, int y)
     {
         var tile = new TilePosition(x, y);
-        return new Position(new MapId(BufferTestKit.Revision.Value), tile, WorldPosition.FromTile(tile), Direction.Down);
+        return new Position(new MapId(BufferTestKit.Revision.Value), WorldPosition.FromTile(tile), Direction.Down);
     }
 
     /// <summary>Applying a warmed batch allocates nothing beyond the mutations the world already sized for.</summary>

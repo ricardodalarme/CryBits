@@ -252,6 +252,7 @@ internal static class HarnessFixtures
             .Npc(DummyKey, new TilePosition(3, 1), Dummy, hp: 10, maxHp: 10, respawnSeconds: 1);
 
         builder.At(1).Move(Alice, Direction.Right);
+        builder.At(2).Move(Alice, Direction.None);
         builder.At(3).Attack(Alice, DummyKey);
         builder.At(20).Drop(Alice, 1, 1);
         builder.At(26).Pickup(Alice, Rock);
@@ -273,9 +274,12 @@ internal static class HarnessFixtures
         builder.At(84).TradeConfirm(Bob, Alice);
 
         builder.At(100).Move(Bob, Direction.Right);
+        builder.At(101).Move(Bob, Direction.None);
         builder.At(110).Move(Bob, Direction.Left);
+        builder.At(111).Move(Bob, Direction.None);
         builder.At(150).Kill(Bob);
         builder.At(200).Move(Bob, Direction.Down);
+        builder.At(201).Move(Bob, Direction.None);
 
         for (var tick = 35; tick < ticks; tick += 32)
         {

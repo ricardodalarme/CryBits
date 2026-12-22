@@ -12,7 +12,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
@@ -263,10 +262,10 @@ internal sealed class GroundZone
         int hp = 100)
     {
         var handle = World.Create(AiTestKit.Key(key));
-        var position = new Position(AiTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
-        World.Add(handle, AiTestKit.IdleMovement(tile, 1024));
+        World.Add(handle, AiTestKit.IdleMovement(1024));
         World.Add(handle, new VitalsComponent(hp, 0, 100, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), CoreSystemTestKit.ClassId, 0));
         World.Add(handle, inventory ?? InventoryState.Empty);
@@ -276,7 +275,7 @@ internal sealed class GroundZone
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, 1));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
-        Spatial.Add(handle, position, collidable: true);
+        Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 
@@ -284,17 +283,17 @@ internal sealed class GroundZone
     internal EntityHandle AddNpc(int key, TilePosition tile, ContentId<NpcDefinition> definition)
     {
         var handle = World.Create(AiTestKit.Key(key));
-        var position = new Position(AiTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
-        World.Add(handle, AiTestKit.IdleMovement(tile, 0));
+        World.Add(handle, AiTestKit.IdleMovement(0));
         World.Add(handle, new VitalsComponent(10, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
         World.Add(handle, new SpawnComponent(definition, tile, 2, 0));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, 1));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
-        Spatial.Add(handle, position, collidable: true);
+        Spatial.Add(handle, position, collidable: false);
         return handle;
     }
 
@@ -307,7 +306,7 @@ internal sealed class GroundZone
         long despawnTick = 0)
     {
         var handle = World.Create(AiTestKit.Key(key));
-        var position = new Position(AiTestKit.Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
         World.Add(handle, new GroundItem(item, amount, despawnTick));

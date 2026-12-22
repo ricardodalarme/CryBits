@@ -608,7 +608,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
         _session.Reset();
         _handshake = null;
-        _runtime.Reset(new Position(default, default, default, Direction.Down));
+        _runtime.Reset(new Position(default, default, Direction.Down));
         _runtime.Synchronizer.Reset();
         _characters.Clear();
         ContentRevision = ContentRevision.Empty;
@@ -725,7 +725,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     /// <summary>Forgets every derived table and returns to a disconnected state.</summary>
     public void Reset()
     {
-        _runtime.Reset(new Position(default, default, default, Direction.Down));
+        _runtime.Reset(new Position(default, default, Direction.Down));
         _session.Reset();
         _handshake = null;
         _characters.Clear();

@@ -15,7 +15,6 @@ using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Combat;
@@ -288,8 +287,8 @@ internal static class CoreSystemTestKit
         var handle = world.Create(Key(key));
         var rules = zone.Content.Rules;
 
-        world.Add(handle, new Position(zone.Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
-        world.Add(handle, IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
+        world.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down));
+        world.Add(handle, IdleMovement(rules.Movement.WalkUnitsPerTick));
         world.Add(handle, new VitalsComponent(hp, mp, 100, 50));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), ClassId, 0));
         world.Add(handle, new ProgressionComponent(experience, level, 0, strength, endurance, intelligence, 0, 0));
@@ -297,7 +296,7 @@ internal static class CoreSystemTestKit
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, PathFollow.Empty);
 
-        zone.Spatial.Add(handle, new Position(zone.Map, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        zone.Spatial.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
     }
 
@@ -319,8 +318,8 @@ internal static class CoreSystemTestKit
         var handle = world.Create(Key(key));
         var rules = zone.Content.Rules;
 
-        world.Add(handle, new Position(zone.Map, tile, MovementKernel.TileCenter(tile), Direction.Down));
-        world.Add(handle, IdleMovement(tile, rules.Movement.WalkUnitsPerTick));
+        world.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down));
+        world.Add(handle, IdleMovement(rules.Movement.WalkUnitsPerTick));
         world.Add(handle, new VitalsComponent(hp, 0, 20, 0));
         world.Add(handle, new NpcState(NpcId, EntityHandle.None, -1, 0));
         world.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
@@ -328,16 +327,14 @@ internal static class CoreSystemTestKit
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, new SpawnComponent(NpcId, tile, respawnSeconds, 0));
 
-        zone.Spatial.Add(handle, new Position(zone.Map, tile, MovementKernel.TileCenter(tile), Direction.Down), collidable: true);
+        zone.Spatial.Add(handle, new Position(zone.Map, tile.ToWorldCenter(), Direction.Down), collidable: false);
         return handle;
     }
 
-    /// <summary>Creates an idle movement component centred on a tile.</summary>
-    /// <param name="tile">The tile the entity occupies.</param>
+    /// <summary>Creates an idle movement component.</summary>
     /// <param name="speed">The walking speed to carry on the idle state.</param>
     /// <returns>The idle movement component.</returns>
-    internal static MovementComponent IdleMovement(TilePosition tile, int speed) =>
-        new(MovementKernel.TileCenter(tile), tile, Direction.Down, MovementMode.Walk, speed, Moving: false);
+    internal static MovementComponent IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
 
     /// <summary>Creates the standard five-system graph descriptors.</summary>
     /// <returns>The descriptors in declaration order.</returns>

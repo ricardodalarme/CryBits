@@ -83,7 +83,7 @@ internal static class TickTestKit
     public static EntityHandle AddPlayer(ZoneState zone, int keyValue)
     {
         var handle = zone.World.Create(Key(keyValue));
-        zone.World.Add(handle, new Position(new MapId(ZoneA), new TilePosition(1, 1), new WorldPosition(100, 100), Direction.Down));
+        zone.World.Add(handle, new Position(new MapId(ZoneA), new WorldPosition(100, 100), Direction.Down));
         return handle;
     }
 

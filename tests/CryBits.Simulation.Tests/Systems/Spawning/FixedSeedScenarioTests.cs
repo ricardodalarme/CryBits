@@ -44,7 +44,7 @@ public sealed class FixedSeedScenarioTests
     public void Sixty_tick_scenario_hash_is_pinned()
     {
         Assert.Equal(
-            ContentHash.Parse("2e2373c4b72c1de431b9680d66d67ad6746d4560f7285176bd89fd48cfa965f8"),
+            ContentHash.Parse("d9fcab98ba51ac6a502273749c645aab32122aa13d3ad9c85d3f25b6e79c76b9"),
             RunScenario());
     }
 
@@ -190,11 +190,6 @@ internal static class DomainStateHasher
             if (world.Has<MovementComponent>(handle))
             {
                 var movement = world.Read<MovementComponent>(handle);
-                Int32(bytes, movement.Target.X);
-                Int32(bytes, movement.Target.Y);
-                Int32(bytes, movement.Destination.X);
-                Int32(bytes, movement.Destination.Y);
-                Int32(bytes, (int)movement.Direction);
                 Int32(bytes, (int)movement.Mode);
                 Int32(bytes, movement.SpeedUnitsPerTick);
                 Byte(bytes, movement.Moving ? (byte)1 : (byte)0);
@@ -240,10 +235,9 @@ internal static class DomainStateHasher
             if (world.Has<PathFollow>(handle))
             {
                 var path = world.Read<PathFollow>(handle);
-                UInt64(bytes, path.Steps0);
-                UInt64(bytes, path.Steps1);
-                Byte(bytes, path.Length);
-                Byte(bytes, path.Index);
+                Int32(bytes, path.Waypoint.X);
+                Int32(bytes, path.Waypoint.Y);
+                Byte(bytes, path.Active ? (byte)1 : (byte)0);
             }
 
             if (world.Has<SpawnComponent>(handle))

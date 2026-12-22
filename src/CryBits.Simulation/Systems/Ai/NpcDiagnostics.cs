@@ -17,27 +17,6 @@ namespace CryBits.Simulation.Systems.Ai;
 /// </remarks>
 internal static class NpcDiagnostics
 {
-    /// <summary>Reports a queued path step that is blocked from the tile it would start on.</summary>
-    /// <param name="handle">The NPC whose path was cleared.</param>
-    /// <param name="map">The map of the blocked step.</param>
-    /// <param name="origin">The tile the step would start from.</param>
-    /// <param name="direction">The blocked direction.</param>
-    internal static void BlockedStep(
-        EntityHandle handle,
-        MapId map,
-        TilePosition origin,
-        Direction direction)
-    {
-        if (Trace.Listeners.Count == 0)
-        {
-            return;
-        }
-
-        Trace.TraceWarning(
-            FormattableString.Invariant(
-                $"NPC {handle} has a blocked path step {direction} from {map} {origin}; the path is cleared."));
-    }
-
     /// <summary>Reports a route the brain could not plan.</summary>
     /// <param name="handle">The NPC whose plan failed.</param>
     /// <param name="definition">The definition the NPC belongs to.</param>

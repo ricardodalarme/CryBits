@@ -19,7 +19,7 @@ internal static class GameplayTestData
     {
         return
         [
-            (GameplayCommandKind.Move, MessageIds.Move, new Move(Actor, 1, WireDirection.Right, WireMovementMode.Run)),
+            (GameplayCommandKind.Move, MessageIds.Move, new Move(Actor, 1, (byte)1, WireMovementMode.Run)),
             (GameplayCommandKind.Attack, MessageIds.Attack, new Attack(Actor, 2, Target)),
             (GameplayCommandKind.UseItem, MessageIds.UseItem, new UseItem(Actor, 3, 4)),
             (GameplayCommandKind.UseHotbar, MessageIds.UseHotbar, new UseHotbar(Actor, 4, 5)),

@@ -34,13 +34,12 @@ internal static class SnapshotTestKit
         var tile = new TilePosition(10, 10);
         var position = new Position(
             new MapId(Guid.Parse("0d0d0d0d-0d0d-0d0d-0d0d-0d0d0d0d0d0d")),
-            tile,
             WorldPosition.FromTile(tile),
             Direction.Down);
 
         components.WritePosition(position);
         components.WriteMovement(
-            new Movement(WorldPosition.FromTile(tile), tile, Direction.Down, MovementMode.Walk, 32, false));
+            new Movement(0, MovementMode.Walk, 32, false));
         components.WriteVitals(new Vitals(100, 50, 100, 50));
         components.WriteAppearance(
             new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));

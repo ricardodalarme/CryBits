@@ -9,7 +9,6 @@ using CryBits.Simulation.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Movement.Collision;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
@@ -242,7 +241,7 @@ public sealed class DeathSystem : ISystem
         ReadOnlySpan<DamageDealtEvent> damage)
     {
         var position = world.Read<Position>(handle);
-        var center = MovementKernel.TileCenter(position.Tile);
+        var center = position.Tile.ToWorldCenter();
 
         if (position.World != center)
         {
@@ -273,13 +272,7 @@ public sealed class DeathSystem : ISystem
         {
             var movement = world.Read<MovementComponent>(handle);
             using var write = world.Write<MovementComponent>(handle);
-            write.Value = movement with
-            {
-                Target = center,
-                Destination = position.Tile,
-                Direction = position.Facing,
-                Moving = false,
-            };
+            write.Value = new MovementComponent(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
         }
 
         if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
@@ -445,7 +438,7 @@ public sealed class DeathSystem : ISystem
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
 
-        var respawned = new Position(map, tile, MovementKernel.TileCenter(tile), facing);
+        var respawned = new Position(map, tile.ToWorldCenter(), facing);
         using (var write = world.Write<Position>(handle))
         {
             write.Value = respawned;
@@ -457,13 +450,7 @@ public sealed class DeathSystem : ISystem
         {
             var movement = world.Read<MovementComponent>(handle);
             using var write = world.Write<MovementComponent>(handle);
-            write.Value = movement with
-            {
-                Target = respawned.World,
-                Destination = tile,
-                Direction = facing,
-                Moving = false,
-            };
+            write.Value = new MovementComponent(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
         }
 
         if (world.Has<PathFollow>(handle))
@@ -561,8 +548,7 @@ public sealed class DeathSystem : ISystem
             _collisionContent = context.Content;
             _collisionSpatial = context.Spatial;
             _collision = new MapCatalogCollision(
-                context.Content.Maps,
-                new SpatialTileOccupancy(context.Spatial));
+                context.Content.Maps);
         }
 
         return _collision;

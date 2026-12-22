@@ -139,19 +139,10 @@ internal static class SnapshotFactory
     {
         // An idle movement body: the required-component policy is satisfied and the client seeds an idle
         // step, which is correct for a freshly spawned entity.
-        return Movement(targetX: 0, targetY: 0, Direction.None, moving: false);
+        return Movement(heading: 0, moving: false);
     }
 
-    public static byte[] Movement(int targetX, int targetY, Direction direction, bool moving)
-    {
-        var body = new byte[11];
-        BinaryPrimitives.WriteInt32LittleEndian(body, targetX);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), targetY);
-        body[8] = (byte)direction;
-        body[9] = 0;
-        body[10] = moving ? (byte)1 : (byte)0;
-        return body;
-    }
+    public static byte[] Movement(byte heading, bool moving) => [heading, 0, moving ? (byte)1 : (byte)0];
 
     public static byte[] Appearance(Guid sprite, int palette, byte gender, byte hair, byte body)
     {

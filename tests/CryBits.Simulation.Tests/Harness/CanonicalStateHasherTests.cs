@@ -146,14 +146,8 @@ public sealed class CanonicalStateHasherTests
     private static void AddAll(World world, EntityHandle handle, bool reverse)
     {
         var slot = (int)handle.Index;
-        var position = new Position(Map, new TilePosition(slot, slot + 1), new WorldPosition(slot * 32, slot * 32), Direction.Down);
-        var movement = new MovementComponent(
-            new WorldPosition(slot * 32, slot * 32),
-            new TilePosition(slot, slot),
-            Direction.Right,
-            MovementMode.Walk,
-            64,
-            Moving: false);
+        var position = new Position(Map, new WorldPosition(slot * 32, slot * 32), Direction.Down);
+        var movement = new MovementComponent(0, MovementMode.Walk, 140, Moving: false);
         var vitals = new VitalsComponent(100 + slot, 50, 100, 50);
         var inventory = InventoryState.Empty.WithSlot(0, new ItemStack(Item, slot + 1));
 

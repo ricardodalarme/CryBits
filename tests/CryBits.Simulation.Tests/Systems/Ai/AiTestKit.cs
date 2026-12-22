@@ -13,7 +13,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
@@ -249,11 +248,9 @@ internal static class AiTestKit
     internal static EntityKey Key(int value) => CoreSystemTestKit.Key(value);
 
     /// <summary>Creates an idle movement component centred on a tile.</summary>
-    /// <param name="tile">The tile the entity occupies.</param>
     /// <param name="speed">The walking speed to carry on the idle state.</param>
     /// <returns>The idle movement component.</returns>
-    internal static MovementComponent IdleMovement(TilePosition tile, int speed) =>
-        new(MovementKernel.TileCenter(tile), tile, Direction.Down, MovementMode.Walk, speed, Moving: false);
+    internal static MovementComponent IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
 
     /// <summary>Adds an idle player to the world and indexes it.</summary>
     internal static EntityHandle AddPlayer(AiZone zone, int key, TilePosition tile, int hp = 100) =>
@@ -263,14 +260,14 @@ internal static class AiTestKit
     internal static EntityHandle AddPlayer(World world, ZoneSpatialIndex spatial, int key, TilePosition tile, int hp = 100)
     {
         var handle = world.Create(Key(key));
-        var position = new Position(Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(Map, tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
-        world.Add(handle, IdleMovement(tile, 1024));
+        world.Add(handle, IdleMovement(1024));
         world.Add(handle, new VitalsComponent(hp, 0, 100, 0));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), HeroClass, 0));
         world.Add(handle, new Combat(EntityHandle.None, 0, 1));
-        spatial.Add(handle, position, collidable: true);
+        spatial.Add(handle, position, collidable: false);
         return handle;
     }
 
@@ -294,17 +291,17 @@ internal static class AiTestKit
         MapId? map = null)
     {
         var handle = world.Create(Key(key));
-        var position = new Position(map ?? Map, tile, MovementKernel.TileCenter(tile), Direction.Down);
+        var position = new Position(map ?? Map, tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
-        world.Add(handle, IdleMovement(tile, 64));
+        world.Add(handle, IdleMovement(64));
         world.Add(handle, new VitalsComponent(hp, 0, 20, 0));
         world.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new Combat(EntityHandle.None, 0, 1));
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, new SpawnComponent(definition, tile, 2, 0, map ?? Map));
-        spatial.Add(handle, position, collidable: true);
+        spatial.Add(handle, position, collidable: false);
         return handle;
     }
 }
@@ -325,7 +322,6 @@ internal sealed class AiZone
 
         ISystem[] systems =
         [
-            new NpcPathSystem(),
             new AggroSystem(),
             new NpcBrainSystem(),
             new MovementSystem(),

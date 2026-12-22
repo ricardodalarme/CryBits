@@ -23,8 +23,7 @@ public readonly record struct AttackCommand
     {
         CommandGuard.Sequence(sequence);
         CommandGuard.Required(actor, nameof(actor));
-        CommandGuard.Required(target, nameof(target));
-
+        
         Actor = actor;
         Sequence = sequence;
         Target = target;

@@ -261,14 +261,15 @@ public static class CanonicalStateHasher
     /// <summary>Appends the in-flight movement fields.</summary>
     private static void AppendMovement(ref StateHasher hasher, in MovementComponent value)
     {
-        hasher.Append(value.Target.X);
-        hasher.Append(value.Target.Y);
-        hasher.Append(value.Destination.X);
-        hasher.Append(value.Destination.Y);
-        hasher.Append((int)value.Direction);
+        hasher.Append((int)value.Heading);
         hasher.Append((int)value.Mode);
         hasher.Append(value.SpeedUnitsPerTick);
         hasher.Append(value.Moving ? (byte)1 : (byte)0);
+        hasher.Append(value.Sequence);
+        hasher.Append((int)value.NextHeading);
+        hasher.Append((int)value.NextMode);
+        hasher.Append(value.NextSequence);
+        hasher.Append((int)value.CoastTicks);
     }
 
     /// <summary>Appends the vital pool fields.</summary>
@@ -310,13 +311,12 @@ public static class CanonicalStateHasher
         hasher.Append(value.RespawnTick);
     }
 
-    /// <summary>Appends the packed path fields.</summary>
+    /// <summary>Appends the path fields.</summary>
     private static void AppendPathFollow(ref StateHasher hasher, in PathFollow value)
     {
-        hasher.Append(value.Steps0);
-        hasher.Append(value.Steps1);
-        hasher.Append(value.Length);
-        hasher.Append(value.Index);
+        hasher.Append(value.Waypoint.X);
+        hasher.Append(value.Waypoint.Y);
+        hasher.Append(value.Active ? (byte)1 : (byte)0);
     }
 
     /// <summary>Appends the threat target fields.</summary>

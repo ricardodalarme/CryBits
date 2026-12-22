@@ -281,9 +281,9 @@ public static class CharacterStateMapper
         }
 
         components = new PlayerSpawnComponents(
-            new Position(state.Map, state.Tile, state.World, state.Facing),
+            new Position(state.Map, state.World, state.Facing),
             new PlayerProfile(name, state.ClassId, accessLevel),
-            new Movement(state.World, state.Tile, state.Facing, MovementMode.Walk, 0, false),
+            new Movement(0, MovementMode.Walk, 0, false),
             new Progression(
                 state.Experience,
                 state.Level,

@@ -4,7 +4,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;
-using CryBits.Simulation.Movement.Steps;
 using CryBits.Simulation.Scheduling;
 using CombatComponent = CryBits.Simulation.Contracts.Components.Combat;
 using MovementComponent = CryBits.Simulation.Contracts.Components.Movement;
@@ -40,7 +39,7 @@ public sealed class DeathSystemTests
 
         using (var write = zone.World.Write<PathFollow>(player))
         {
-            write.Value = PathFollow.Empty.WithPath([Direction.Up]);
+            write.Value = new PathFollow(new WorldPosition(1, 1), Active: true);
         }
 
         using (var write = zone.World.Write<MovementComponent>(player))
@@ -63,7 +62,7 @@ public sealed class DeathSystemTests
         var combatAfter = zone.World.Read<CombatComponent>(player);
         Assert.False(combatAfter.HasTarget);
         Assert.False(zone.World.Read<Aggro>(player).HasTarget);
-        Assert.True(zone.World.Read<PathFollow>(player).IsComplete);
+        Assert.False(zone.World.Read<PathFollow>(player).Active);
         Assert.False(zone.World.Read<MovementComponent>(player).Moving);
         Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
         Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(player).Tile);
@@ -101,8 +100,6 @@ public sealed class DeathSystemTests
 
         Assert.False(zone.World.Has<Spawn>(player));
         Assert.False(zone.World.Read<MovementComponent>(player).Moving);
-        Assert.Equal(player, zone.Spatial.FindBlockingEntity(CoreSystemTestKit.Map, CoreSystemTestKit.ClassStart));
-        Assert.Null(zone.Spatial.FindBlockingEntity(CoreSystemTestKit.Map, new TilePosition(4, 4)));
         zone.Spatial.Validate(zone.World);
 
         var respawned = zone.Events<EntityRespawnedEvent>();
@@ -158,31 +155,6 @@ public sealed class DeathSystemTests
         var died = zone.Events<EntityDiedEvent>();
         Assert.Equal(1, died.Length);
         Assert.Null(died[0].Killer);
-    }
-
-    /// <summary>Two players respawning on one class start take distinct free tiles.</summary>
-    [Fact]
-    public void Two_players_respawning_together_take_distinct_tiles()
-    {
-        var zone = Zone();
-        var first = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
-        var second = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(3, 4), hp: 0);
-
-        zone.RunPhase(SystemPhase.PostSimulation, 10);
-        Assert.True(zone.World.Has<Spawn>(first));
-        Assert.True(zone.World.Has<Spawn>(second));
-
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
-
-        var firstTile = zone.World.Read<Position>(first).Tile;
-        var secondTile = zone.World.Read<Position>(second).Tile;
-        Assert.NotEqual(firstTile, secondTile);
-        Assert.Equal(CoreSystemTestKit.ClassStart, firstTile);
-        Assert.Equal(new TilePosition(1, 0), secondTile);
-        Assert.Equal(100, zone.World.Read<VitalsComponent>(first).Hp);
-        Assert.Equal(100, zone.World.Read<VitalsComponent>(second).Hp);
-        Assert.Equal(2, zone.Events<EntityRespawnedEvent>().Length);
-        zone.Spatial.Validate(zone.World);
     }
 
     /// <summary>A blocked class start falls back to the first free cardinal neighbour.</summary>
@@ -247,8 +219,6 @@ public sealed class DeathSystemTests
         Assert.Equal(CoreSystemTestKit.WarpMap, warped[0].ToMap);
         Assert.Equal(CoreSystemTestKit.ClassStart, warped[0].Position);
 
-        Assert.Null(zone.Spatial.FindBlockingEntity(CoreSystemTestKit.Map, new TilePosition(4, 4)));
-        Assert.Equal(player, zone.Spatial.FindBlockingEntity(CoreSystemTestKit.WarpMap, CoreSystemTestKit.ClassStart));
         zone.Spatial.Validate(zone.World);
     }
 
@@ -258,23 +228,17 @@ public sealed class DeathSystemTests
     {
         var zone = Zone();
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
-        var centre = MovementKernel.TileCenter(new TilePosition(4, 4));
+        var centre = new TilePosition(4, 4).ToWorldCenter();
 
         using (var write = zone.World.Write<Position>(player))
         {
-            write.Value = new Position(CoreSystemTestKit.Map, new TilePosition(4, 4), new WorldPosition(centre.X + 300, centre.Y), Direction.Right);
+            write.Value = new Position(CoreSystemTestKit.Map, new WorldPosition(centre.X + 300, centre.Y), Direction.Right);
         }
 
         using (var write = zone.World.Write<MovementComponent>(player))
         {
             var movement = write.Value;
-            write.Value = movement with
-            {
-                Target = MovementKernel.TileCenter(new TilePosition(5, 4)),
-                Destination = new TilePosition(5, 4),
-                Direction = Direction.Right,
-                Moving = true,
-            };
+            write.Value = movement with { Heading = 1, Moving = true };
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
@@ -283,7 +247,7 @@ public sealed class DeathSystemTests
         Assert.Equal(centre, position.World);
         var movementAfter = zone.World.Read<MovementComponent>(player);
         Assert.False(movementAfter.Moving);
-        Assert.Equal(new TilePosition(4, 4), movementAfter.Destination);
+        Assert.Equal(0, movementAfter.Heading);
         zone.Spatial.Validate(zone.World);
     }
 

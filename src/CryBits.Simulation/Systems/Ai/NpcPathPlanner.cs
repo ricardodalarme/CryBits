@@ -12,9 +12,9 @@ namespace CryBits.Simulation.Systems.Ai;
 /// <remarks>
 /// <para>
 /// The planner is a thin, package-owned policy around <see cref="Pathfinder"/>: it caps every path at
-/// <see cref="PathFollow.Capacity"/> cardinal steps, rejects an empty destination buffer, and never
+/// <see cref="Capacity"/> cardinal steps, rejects an empty destination buffer, and never
 /// returns a partial route. A planned path longer than the cap is truncated to the first
-/// <see cref="PathFollow.Capacity"/> steps; the brain replans when the truncated path completes.
+/// <see cref="Capacity"/> steps; the brain replans when the truncated path completes.
 /// </para>
 /// <para>
 /// The search itself is the W3-D deterministic A* and is bounded by
@@ -29,7 +29,7 @@ namespace CryBits.Simulation.Systems.Ai;
 public static class NpcPathPlanner
 {
     /// <summary>The maximum number of steps a planned path may contain.</summary>
-    public const int Capacity = PathFollow.Capacity;
+    public const int Capacity = 64;
 
     /// <summary>Plans a bounded cardinal path.</summary>
     /// <param name="collision">The collision view of the zone.</param>

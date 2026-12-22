@@ -416,7 +416,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     {
         ISystem[] systems =
         [
-            new NpcPathSystem(),
             new MovementSystem(),
             new CombatSystem(),
             new AggroSystem(),

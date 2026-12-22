@@ -42,7 +42,7 @@ public sealed class ServerTickHostTests
                 session,
                 RuntimeHarness.FrameCommand(
                     MessageIds.Move,
-                    new Move(alias.Value, 1, WireDirection.Right, WireMovementMode.Walk)),
+                    new Move(alias.Value, 1, (byte)1, WireMovementMode.Walk)),
                 sequence: 1));
 
         TickResult result = harness.Tick();
@@ -82,7 +82,7 @@ public sealed class ServerTickHostTests
                 session,
                 RuntimeHarness.FrameCommand(
                     MessageIds.Move,
-                    new Move(alias.Value, 2, WireDirection.Down, WireMovementMode.Walk),
+                    new Move(alias.Value, 2, (byte)17, WireMovementMode.Walk),
                     sequence: 2),
                 sequence: 2));
 

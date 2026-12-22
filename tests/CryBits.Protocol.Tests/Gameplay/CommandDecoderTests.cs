@@ -54,7 +54,7 @@ public sealed class CommandDecoderTests
     [Fact]
     public void TruncatedPayload_IsAMalformedPayload()
     {
-        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, WireDirection.Up, WireMovementMode.Walk));
+        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, (byte)49, WireMovementMode.Walk));
 
         Assert.False(
             Decoder.TryDecode(MessageIds.Move, payload.AsSpan(0, payload.Length - 1), GameplayTestData.Actor, out _, out var error));
@@ -65,7 +65,7 @@ public sealed class CommandDecoderTests
     [Fact]
     public void TrailingBytes_AreAMalformedPayload()
     {
-        byte[] payload = [.. GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, WireDirection.Up, WireMovementMode.Walk)), 0];
+        byte[] payload = [.. GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 1, (byte)49, WireMovementMode.Walk)), 0];
 
         Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.MalformedPayload, error.Code);
@@ -74,7 +74,7 @@ public sealed class CommandDecoderTests
     [Fact]
     public void ZeroSequence_IsRejected()
     {
-        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 0, WireDirection.None, WireMovementMode.Walk));
+        byte[] payload = GameplayTestData.Encode(MessageIds.Move, new Move(GameplayTestData.Actor, 0, (byte)0, WireMovementMode.Walk));
 
         Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.ZeroSequence, error.Code);
@@ -169,11 +169,11 @@ public sealed class CommandDecoderTests
     }
 
     [Fact]
-    public void NonCardinalWireDirection_IsOutOfRange()
+    public void UnknownHeading_IsOutOfRange()
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Move,
-            new Move(GameplayTestData.Actor, 1, WireDirection.None, WireMovementMode.Walk));
+            new Move(GameplayTestData.Actor, 1, (byte)65, WireMovementMode.Walk));
 
         Assert.False(Decoder.TryDecode(MessageIds.Move, payload, GameplayTestData.Actor, out _, out var error));
         Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
@@ -211,7 +211,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Move,
-            new Move(GameplayTestData.Actor, 9, WireDirection.Up, WireMovementMode.Walk));
+            new Move(GameplayTestData.Actor, 9, (byte)49, WireMovementMode.Walk));
 
         Assert.False(Decoder.TryDecode(
             MessageIds.Move,
@@ -229,7 +229,7 @@ public sealed class CommandDecoderTests
     {
         byte[] payload = GameplayTestData.Encode(
             MessageIds.Move,
-            new Move(GameplayTestData.Actor, 9, WireDirection.Up, WireMovementMode.Walk));
+            new Move(GameplayTestData.Actor, 9, (byte)49, WireMovementMode.Walk));
 
         Assert.True(Decoder.TryDecode(
             MessageIds.Move,
@@ -255,7 +255,7 @@ public sealed class CommandDecoderTests
             [
                 7, 0, 0, 0,
                 1, 0, 0, 0,
-                9, 0,
+                1, 9,
             ],
             MessageIds.Unequip =>
             [
