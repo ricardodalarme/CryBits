@@ -64,6 +64,7 @@ namespace CryBits.Simulation.Domain.Trade;
 public sealed class TradeSystem : ISystem
 {
     private readonly TradeRegistry _registry;
+    private readonly List<PendingTradeEvent> _pendingEvents = [];
 
     /// <summary>Initializes the trade system.</summary>
     /// <param name="registry">
@@ -80,6 +81,9 @@ public sealed class TradeSystem : ISystem
     /// <summary>Gets the registry this system drives.</summary>
     public TradeRegistry Registry => _registry;
 
+    /// <summary>Gets the number of commit facts waiting for the durability port to report stored.</summary>
+    public int PendingEventCount => _pendingEvents.Count;
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -92,6 +96,7 @@ public sealed class TradeSystem : ISystem
         var tick = context.Tick.Tick;
         _registry.Advance(tick);
         CancelInvalidSessions(context, tick);
+        EmitStoredEvents(context);
 
         var commands = context.Commands;
         if (commands is null)
@@ -270,7 +275,37 @@ public sealed class TradeSystem : ISystem
             write.Value = plan.InventoryB;
         }
 
-        context.Events?.Emit(plan.Event);
+        if (_registry.IsStored(plan.Trade))
+        {
+            context.Events?.Emit(plan.Event);
+        }
+        else
+        {
+            _pendingEvents.Add(new PendingTradeEvent(plan.Trade, plan.Event));
+        }
+    }
+
+    /// <summary>Emits every held commit fact whose pair the durability port reports stored.</summary>
+    private void EmitStoredEvents(in SystemContext context)
+    {
+        if (_pendingEvents.Count == 0)
+        {
+            return;
+        }
+
+        var index = 0;
+        while (index < _pendingEvents.Count)
+        {
+            PendingTradeEvent pending = _pendingEvents[index];
+            if (!_registry.IsStored(pending.Trade))
+            {
+                index++;
+                continue;
+            }
+
+            context.Events?.Emit(pending.Event);
+            _pendingEvents.RemoveAt(index);
+        }
     }
 
     /// <summary>Cancels the sessions a death, a despawn, or a zone handoff invalidated.</summary>
@@ -385,4 +420,9 @@ public sealed class TradeSystem : ISystem
         CommandRejectionReason reason,
         Tick tick) =>
         context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, tick));
+
+    /// <summary>A commit fact held until the durability port reports the pair stored.</summary>
+    /// <param name="Trade">The trade identity the fact belongs to.</param>
+    /// <param name="Event">The fact to emit once the pair is durable.</param>
+    private readonly record struct PendingTradeEvent(TradeId Trade, TradeCommittedEvent Event);
 }

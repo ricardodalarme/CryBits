@@ -103,6 +103,15 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <summary>Gets the tunables the registry applies.</summary>
     public TradeRules Rules => _rules;
 
+    /// <summary>Reports whether an accepted trade has reached durable storage.</summary>
+    /// <param name="trade">The trade identity.</param>
+    /// <returns><see langword="true"/> when the durability port reports the pair stored.</returns>
+    /// <remarks>
+    /// The trade system uses this to withhold <see cref="TradeCommittedEvent"/> until the server's
+    /// persistence worker reports the pair stored instead of merely accepted.
+    /// </remarks>
+    public bool IsStored(TradeId trade) => _journal.IsStored(trade);
+
     /// <summary>Gets the number of active sessions, including finished ones not yet recycled.</summary>
     public int ActiveSessionCount
     {

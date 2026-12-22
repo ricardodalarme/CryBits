@@ -113,6 +113,44 @@ public sealed class TradeSystemTests
         Assert.Single(zone.JournalPort.Entries);
     }
 
+    /// <summary>A commit fact is withheld until the durability port reports the pair stored.</summary>
+    [Fact]
+    public void A_commit_fact_is_held_until_the_pair_is_stored()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        zone.JournalPort.StoreImmediately = false;
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2, inventoryB);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
+        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
+        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
+        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
+        Assert.Equal(1, zone.TradeSystem.PendingEventCount);
+        var trade = Assert.Single(zone.JournalPort.Entries).Trade;
+
+        // The pending event is still withheld on the next tick while storage retries.
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+        Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
+
+        zone.JournalPort.MarkStored(trade);
+        zone.RunPhase(SystemPhase.GlobalDomain, 3);
+
+        var committed = Assert.Single(zone.Events<TradeCommittedEvent>().ToArray());
+        Assert.Equal(a, committed.A);
+        Assert.Equal(b, committed.B);
+        Assert.Equal(0, zone.TradeSystem.PendingEventCount);
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 4);
+        Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
+    }
+
     /// <summary>A journal rejection is reported to the confirming client and moves nothing.</summary>
     [Fact]
     public void Journal_failure_is_reported_and_leaves_both_inventories_untouched()
