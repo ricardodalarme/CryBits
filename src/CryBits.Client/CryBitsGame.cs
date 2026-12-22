@@ -209,6 +209,14 @@ internal sealed partial class CryBitsGame : Game
         bool PadPressed(Buttons button) => pad.IsButtonDown(button) && _previousPad.IsButtonUp(button);
 
         TextBox chat = _interface.TextBox("ChatBox");
+        if (_screens.DialogueOpen)
+        {
+            Stand();
+            ReadDialogueKeys(Pressed, PadPressed);
+            _inputTick.Reset();
+            return;
+        }
+
         if (chat.IsFocused)
         {
             Stand();
@@ -296,6 +304,50 @@ internal sealed partial class CryBitsGame : Game
         (Heading heading, bool run) = HeldHeading(keyboard, pad, itemWindows);
         _moving = heading != Heading.None;
         _ = _graph.Session.SendMoveAsync(heading, run);
+    }
+
+    private static readonly Keys[] DialogueNumberKeys =
+    [
+        Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5, Keys.D6, Keys.D7, Keys.D8,
+    ];
+
+    private static readonly Keys[] DialoguePadNumberKeys =
+    [
+        Keys.NumPad1, Keys.NumPad2, Keys.NumPad3, Keys.NumPad4,
+        Keys.NumPad5, Keys.NumPad6, Keys.NumPad7, Keys.NumPad8,
+    ];
+
+    private void ReadDialogueKeys(
+        Func<Keys, bool> pressed,
+        Func<Buttons, bool> padPressed)
+    {
+        if (pressed(Keys.Up) || pressed(Keys.W) || padPressed(Buttons.DPadUp))
+        {
+            _screens.MoveDialogueSelection(-1);
+        }
+
+        if (pressed(Keys.Down) || pressed(Keys.S) || padPressed(Buttons.DPadDown))
+        {
+            _screens.MoveDialogueSelection(1);
+        }
+
+        for (var index = 0; index < DialogueNumberKeys.Length; index++)
+        {
+            if (pressed(DialogueNumberKeys[index]) || pressed(DialoguePadNumberKeys[index]))
+            {
+                _screens.ChooseDialogueOrdinal(index);
+                return;
+            }
+        }
+
+        if (pressed(Keys.Enter) || pressed(Keys.Space) || pressed(Keys.E) || padPressed(Buttons.A))
+        {
+            _screens.ConfirmDialogue();
+        }
+        else if (pressed(Keys.Escape) || padPressed(Buttons.B) || padPressed(Buttons.Back))
+        {
+            _screens.CancelDialogue();
+        }
     }
 
     private void ReadItemKeys(

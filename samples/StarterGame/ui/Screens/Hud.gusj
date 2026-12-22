@@ -4369,6 +4369,558 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "hotbar.status"
+        },
+        {
+          "Name": "Dialogue.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Dialogue.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -170.0
+        },
+        {
+          "Name": "Dialogue.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Dialogue.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Dialogue.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "Dialogue.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "Dialogue.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 600.0
+        },
+        {
+          "Name": "Dialogue.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Dialogue.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170.0
+        },
+        {
+          "Name": "Dialogue.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Dialogue.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "Dialogue.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "dialogue.visible"
+        },
+        {
+          "Name": "DialogueBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Dialogue"
+        },
+        {
+          "Name": "DialogueBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "DialogueBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "DialogueBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "DialogueBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "DialogueBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "DialogueBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "DialogueBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "DialogueBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "DialogueBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "DialogueBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "DialogueBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "DialogueBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "DialogueBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "DialogueBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "DialogueBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "DialogueBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "DialogueSpeaker.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Dialogue"
+        },
+        {
+          "Name": "DialogueSpeaker.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "DialogueSpeaker.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "DialogueSpeaker.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueSpeaker.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueSpeaker.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "DialogueSpeaker.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueSpeaker.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "DialogueSpeaker.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "dialogue.speaker"
+        },
+        {
+          "Name": "DialogueText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Dialogue"
+        },
+        {
+          "Name": "DialogueText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "DialogueText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 32.0
+        },
+        {
+          "Name": "DialogueText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "DialogueText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 576.0
+        },
+        {
+          "Name": "DialogueText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 42.0
+        },
+        {
+          "Name": "DialogueText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "DialogueText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "dialogue.text"
+        },
+        {
+          "Name": "DialogueChoices.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Dialogue"
+        },
+        {
+          "Name": "DialogueChoices.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "DialogueChoices.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 78.0
+        },
+        {
+          "Name": "DialogueChoices.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueChoices.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueChoices.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "DialogueChoices.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueChoices.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 576.0
+        },
+        {
+          "Name": "DialogueChoices.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueChoices.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 60.0
+        },
+        {
+          "Name": "DialogueChoices.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueChoices.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "DialogueChoices.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 4.0
+        },
+        {
+          "Name": "DialogueChoices.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "dialogue.choices"
+        },
+        {
+          "Name": "DialogueStatus.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Dialogue"
+        },
+        {
+          "Name": "DialogueStatus.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "DialogueStatus.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -8.0
+        },
+        {
+          "Name": "DialogueStatus.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueStatus.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueStatus.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "DialogueStatus.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "DialogueStatus.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 480.0
+        },
+        {
+          "Name": "DialogueStatus.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueStatus.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "DialogueStatus.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "dialogue.status"
+        },
+        {
+          "Name": "DialogueLeave.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Dialogue"
+        },
+        {
+          "Name": "DialogueLeave.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -8.0
+        },
+        {
+          "Name": "DialogueLeave.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -8.0
+        },
+        {
+          "Name": "DialogueLeave.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "DialogueLeave.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "DialogueLeave.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "DialogueLeave.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "DialogueLeave.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 90.0
+        },
+        {
+          "Name": "DialogueLeave.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueLeave.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "DialogueLeave.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "DialogueLeave.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Close"
+        },
+        {
+          "Name": "DialogueLeave.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.dialogue_leave"
         }
       ]
     }
@@ -4605,6 +5157,34 @@
     {
       "Name": "HotbarWindowHint",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Dialogue",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "DialogueBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "DialogueSpeaker",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "DialogueText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "DialogueChoices",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "DialogueStatus",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "DialogueLeave",
+      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }

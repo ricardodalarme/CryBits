@@ -20,6 +20,12 @@ internal static class ClientContentFixture
     public static readonly ContentId<ItemDefinition> Potion = new(Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"));
     public static readonly ContentId<ItemDefinition> Sword = new(Guid.Parse("cccccccc-cccc-4ccc-8ccc-cccccccccccc"));
     public static readonly ContentId<ShopDefinition> Shop = new(Guid.Parse("dddddddd-dddd-4ddd-8ddd-dddddddddddd"));
+    public static readonly ContentId<NpcDefinition> Merchant = new(Guid.Parse("e1111111-1111-4111-8111-111111111111"));
+    public static readonly ContentId<NpcDefinition> Villager = new(Guid.Parse("e2222222-2222-4222-8222-222222222222"));
+    public static readonly ContentId<NpcDefinition> Elder = new(Guid.Parse("e3333333-3333-4333-8333-333333333333"));
+    public static readonly ContentId<NpcDefinition> Spider = new(Guid.Parse("e4444444-4444-4444-8444-444444444444"));
+    public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(Guid.Parse("f1111111-1111-4111-8111-111111111111"));
+    public static readonly ContentId<QuestDefinition> SpiderQuest = new(Guid.Parse("f2222222-2222-4222-8222-222222222222"));
 
     public static ContentSnapshot Snapshot() =>
         new(
@@ -117,6 +123,158 @@ internal static class ClientContentFixture
                         .Add(new LocalizationKey("item.gold.name"), "Gold")
                         .Add(new LocalizationKey("item.potion.name"), "Potion")
                         .Add(new LocalizationKey("item.sword.name"), "Sword")
-                        .Add(new LocalizationKey("shop.fixture.name"), "General Store"))),
+                        .Add(new LocalizationKey("shop.fixture.name"), "General Store")
+                        .Add(new LocalizationKey("npc.merchant.name"), "Bruno")
+                        .Add(new LocalizationKey("npc.villager.name"), "Lia")
+                        .Add(new LocalizationKey("npc.elder.name"), "Tomas")
+                        .Add(new LocalizationKey("npc.spider.name"), "Forest spider")
+                        .Add(new LocalizationKey("npc.villager.line"), "Take a friend with you. Please.")
+                        .Add(new LocalizationKey("npc.elder.line"), "Something with one eye lives under the hill.")
+                        .Add(new LocalizationKey("dialogue.merchant.start"), "Careful out east. The spiders are hungry.")
+                        .Add(new LocalizationKey("dialogue.merchant.trade"), "Trade")
+                        .Add(new LocalizationKey("dialogue.merchant.ring"), "Ask about the ring")
+                        .Add(new LocalizationKey("dialogue.merchant.bye"), "Goodbye")
+                        .Add(new LocalizationKey("dialogue.merchant.ring.text"), "It was my grandmother's.")
+                        .Add(new LocalizationKey("dialogue.merchant.back"), "Back")
+                        .Add(new LocalizationKey("quest.spiders.name"), "Spider patrol")
+                        .Add(new LocalizationKey("quest.spiders.description"), "Clear the road east."))),
             "en");
+
+    /// <summary>A snapshot with a conversation, a single-line NPC, a quest and the content they name.</summary>
+    public static ContentSnapshot StorySnapshot() =>
+        new(
+            Revision,
+            ContentSchemaVersion.Current,
+            new DefinitionSet(
+                DefinitionCatalog<ClassDefinition>.Empty,
+                new DefinitionCatalog<ItemDefinition>(
+                [
+                    new ItemDefinition
+                    {
+                        Id = Gold,
+                        Name = new LocalizationKey("item.gold.name"),
+                        Icon = AssetId.Empty,
+                        Kind = ItemKind.Currency,
+                        Stackable = true,
+                        MaxStack = 999,
+                        Price = 0,
+                    },
+                    new ItemDefinition
+                    {
+                        Id = Potion,
+                        Name = new LocalizationKey("item.potion.name"),
+                        Icon = AssetId.Empty,
+                        Kind = ItemKind.Consumable,
+                        Stackable = true,
+                        MaxStack = 20,
+                        Price = 15,
+                        PotionEffects = [new PotionEffect(VitalKind.Hp, 40, 0)],
+                    },
+                ]),
+                new DefinitionCatalog<NpcDefinition>(
+                [
+                    Npc(Merchant, "npc.merchant.name", conversation: MerchantDialogue, shop: Shop),
+                    Npc(Villager, "npc.villager.name", line: new LocalizationKey("npc.villager.line")),
+                    Npc(Elder, "npc.elder.name", line: new LocalizationKey("npc.elder.line")),
+                    Npc(Spider, "npc.spider.name", aggressive: true),
+                ]),
+                new DefinitionCatalog<ShopDefinition>(
+                [
+                    new ShopDefinition
+                    {
+                        Id = Shop,
+                        Name = new LocalizationKey("shop.fixture.name"),
+                        Items = [new ShopItem(Potion, 15, 7)],
+                    },
+                ]),
+                DefinitionCatalog<TilesetDefinition>.Empty)
+                .With(new DefinitionCatalog<DialogueDefinition>(
+                [
+                    new DialogueDefinition
+                    {
+                        Id = MerchantDialogue,
+                        Name = LocalizationKey.Empty,
+                        Nodes =
+                        [
+                            new DialogueNode
+                            {
+                                Key = "start",
+                                Text = new LocalizationKey("dialogue.merchant.start"),
+                                Choices =
+                                [
+                                    new DialogueChoice
+                                    {
+                                        Text = new LocalizationKey("dialogue.merchant.trade"),
+                                        OpensShop = true,
+                                    },
+                                    new DialogueChoice
+                                    {
+                                        Text = new LocalizationKey("dialogue.merchant.ring"),
+                                        Next = "ring",
+                                    },
+                                    new DialogueChoice
+                                    {
+                                        Text = new LocalizationKey("dialogue.merchant.bye"),
+                                    },
+                                ],
+                            },
+                            new DialogueNode
+                            {
+                                Key = "ring",
+                                Text = new LocalizationKey("dialogue.merchant.ring.text"),
+                                Choices =
+                                [
+                                    new DialogueChoice
+                                    {
+                                        Text = new LocalizationKey("dialogue.merchant.back"),
+                                        Next = "start",
+                                    },
+                                    new DialogueChoice
+                                    {
+                                        Text = new LocalizationKey("dialogue.merchant.bye"),
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ]))
+                .With(new DefinitionCatalog<QuestDefinition>(
+                [
+                    new QuestDefinition
+                    {
+                        Id = SpiderQuest,
+                        Name = new LocalizationKey("quest.spiders.name"),
+                        Description = new LocalizationKey("quest.spiders.description"),
+                        Objectives = [new QuestObjective(Spider, null, 2)],
+                        Experience = 50,
+                        Rewards = [new ItemStackDefinition(Gold, 25)],
+                    },
+                ])),
+            new MapCatalog([SceneFixture.Map(Map)]),
+            AssetCatalog.Empty,
+            GameRules.Default,
+            Localization());
+
+    private static NpcDefinition Npc(
+        ContentId<NpcDefinition> id,
+        string name,
+        LocalizationKey? line = null,
+        ContentId<DialogueDefinition>? conversation = null,
+        ContentId<ShopDefinition>? shop = null,
+        bool aggressive = false) =>
+        new()
+        {
+            Id = id,
+            Name = new LocalizationKey(name),
+            Sprite = AssetId.Empty,
+            Behavior = aggressive ? NpcBehavior.Aggressive : NpcBehavior.Idle,
+            Stats = new StatBlock(5, 5, 5, 5, 5),
+            Vitals = new Vitals(40, 0, 40, 0),
+            AggroRangeTiles = aggressive ? 5 : 0,
+            MovementSpeed = 32,
+            Dialogue = line,
+            Conversation = conversation,
+            Shop = shop,
+            RespawnSeconds = 5,
+        };
 }

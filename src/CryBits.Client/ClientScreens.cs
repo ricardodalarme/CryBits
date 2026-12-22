@@ -238,6 +238,7 @@ public sealed partial class ClientScreens
                 Announce($"Level {raised.Amount}!");
                 break;
             case ClientEventKind.CommandRejected:
+                _dialogueWaiting = false;
                 var reason = (CommandRejectionReason)raised.Detail;
                 if (Refusal(reason) is { } why)
                 {
@@ -252,6 +253,15 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.Experience when raised.Subject == self:
                 Log($"You gain {raised.Amount} experience.");
+                break;
+            case ClientEventKind.DialogueShown when raised.Subject == self:
+                ShowDialogue(raised);
+                break;
+            case ClientEventKind.DialogueClosed when raised.Subject == self:
+                CloseDialogue();
+                break;
+            case ClientEventKind.ReplicaReset:
+                CloseDialogue();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 Log("You were defeated.");
@@ -311,6 +321,7 @@ public sealed partial class ClientScreens
         var bindings = new InterfaceBindings();
         BindMenus(bindings);
         BindPlayer(bindings);
+        BindDialogue(bindings);
         BindWindows(bindings);
         return bindings;
     }
