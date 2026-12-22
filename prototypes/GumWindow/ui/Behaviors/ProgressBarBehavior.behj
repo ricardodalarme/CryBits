@@ -1,0 +1,52 @@
+{
+  "Name": "ProgressBarBehavior",
+  "RequiredVariables": {
+    "Name": "",
+    "Variables": [],
+    "VariableLists": []
+  },
+  "FormsProperties": [
+    {
+      "Name": "ToolTip",
+      "Type": "string",
+      "SetsValue": true
+    },
+    {
+      "Name": "IsEnabled",
+      "Type": "bool",
+      "SetsValue": true,
+      "ValueAsBool": true
+    },
+    {
+      "Name": "Minimum",
+      "Type": "double",
+      "SetsValue": true,
+      "ValueAsDouble": 0
+    },
+    {
+      "Name": "Maximum",
+      "Type": "double",
+      "SetsValue": true,
+      "ValueAsDouble": 100
+    },
+    {
+      "Name": "Value",
+      "Type": "double",
+      "SetsValue": true,
+      "ValueAsDouble": 0
+    }
+  ],
+  "ToolOnlyVariableReferences": [
+    "IndicatorInstance.Width = Maximum \u003E Minimum ? (Value - Minimum) / (Maximum - Minimum) * 100 : 0"
+  ],
+  "Categories": [],
+  "RequiredInstances": [
+    {
+      "Behaviors": [],
+      "Name": "TrackInstance",
+      "BaseType": "Container"
+    }
+  ],
+  "RequiredAnimations": [],
+  "DefaultImplementation": "Controls/ProgressBar"
+}

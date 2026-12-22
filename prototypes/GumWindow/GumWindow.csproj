@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../eng/Engine.Build.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Gum.MonoGame" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" />
+  </ItemGroup>
+  <!-- The interface is copied beside the program only to be read once into memory, like a bundle. -->
+  <ItemGroup>
+    <None Include="ui/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,44 @@
+{
+  "Name": "TabPageBehavior",
+  "RequiredVariables": {
+    "Name": "",
+    "Variables": [],
+    "VariableLists": []
+  },
+  "FormsProperties": [
+    {
+      "Name": "ToolTip",
+      "Type": "string",
+      "SetsValue": true
+    },
+    {
+      "Name": "IsEnabled",
+      "Type": "bool",
+      "SetsValue": true,
+      "ValueAsBool": true
+    }
+  ],
+  "ToolOnlyVariableReferences": [
+    "TabPageCategoryState = @FindAncestor\u003CTabControlBehavior\u003E().SelectedIndex == @Index ? \u0022Selected\u0022 : \u0022Unselected\u0022"
+  ],
+  "Categories": [
+    {
+      "Name": "TabPageCategory",
+      "States": [
+        {
+          "Name": "Selected",
+          "Variables": [],
+          "VariableLists": []
+        },
+        {
+          "Name": "Unselected",
+          "Variables": [],
+          "VariableLists": []
+        }
+      ]
+    }
+  ],
+  "RequiredInstances": [],
+  "RequiredAnimations": [],
+  "DefaultImplementation": "Controls/TabPage"
+}

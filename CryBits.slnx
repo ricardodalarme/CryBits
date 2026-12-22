@@ -43,6 +43,9 @@
       <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
     </Project>
   </Folder>
+  <Folder Name="/prototypes/">
+    <Project Path="prototypes/GumWindow/GumWindow.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
