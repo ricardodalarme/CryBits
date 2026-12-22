@@ -39,7 +39,7 @@
             </Border>
 
             <ScrollViewer Grid.Column="1">
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="8" Margin="0,0,16,0">
                     <TextBlock Text="Identity" FontWeight="SemiBold" FontSize="16" />
 
                     <StackPanel Spacing="6" IsVisible="{Binding IsItemKind}">

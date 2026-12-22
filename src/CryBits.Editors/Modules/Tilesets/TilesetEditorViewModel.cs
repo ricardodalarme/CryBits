@@ -8,6 +8,7 @@ using CryBits.Content.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Editors.Modules.Definitions;
 using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
@@ -384,7 +385,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
             {
                 _tilesets.Add(new TilesetListEntry(
                     tileset.Id.Value,
-                    FormattableString.Invariant($"{tileset.Name.Value} · {tileset.Id.Value:D}")));
+                    DefinitionLabel.For(tileset.Id.Value, tileset.Name, _draft.Localization)));
             }
         }
 
