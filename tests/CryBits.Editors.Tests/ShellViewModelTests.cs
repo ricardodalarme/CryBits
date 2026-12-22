@@ -20,11 +20,11 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentServiceGateway();
         using var shell = CreateShell(gateway, out _);
 
-        Assert.Equal(8, shell.Modules.Count);
+        Assert.Equal(6, shell.Modules.Count);
         Assert.Equal(
-            ["maps", "definitions", "tilesets", "hud", "theme", "localization", "validation", "publish"],
+            ["maps", "definitions", "tilesets", "localization", "validation", "publish"],
             shell.Modules.Select(static module => module.Id));
-        Assert.Equal(3, shell.Modules.Count(static module => module.IsDeferred));
+        Assert.Equal(1, shell.Modules.Count(static module => module.IsDeferred));
         Assert.All(
             shell.Modules.Where(static module => module.IsDeferred),
             module => Assert.Contains("later package", module.PlaceholderLabel, StringComparison.OrdinalIgnoreCase));
