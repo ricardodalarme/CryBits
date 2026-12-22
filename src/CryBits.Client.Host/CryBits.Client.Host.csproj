@@ -20,5 +20,6 @@
   <!-- The starter game's interface is the default; a game folder's own ui/ replaces it. -->
   <ItemGroup>
     <None Include="../../samples/StarterGame/ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/StarterGame/audio/*.wav" Link="audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

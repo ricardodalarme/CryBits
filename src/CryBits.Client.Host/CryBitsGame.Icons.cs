@@ -32,6 +32,7 @@ internal sealed partial class CryBitsGame
             texture?.Dispose();
         }
 
+        _sound.Dispose();
         base.UnloadContent();
     }
 }

@@ -31,3 +31,10 @@ Numbers are tile numbers in the pack's `Tilemap/tilemap_packed.png`, counted lef
 | `assets/icons/iron-shield.png` | Tiny Dungeon 102 |
 | `assets/icons/woodsman-axe.png` | Tiny Dungeon 118 |
 | `assets/icons/spider-fang.png` | Tiny Dungeon 105 |
+
+## Sound and music
+
+Every file in `audio/` is original, written by `audio/make_sounds.py`, and released under CC0 1.0.
+Change a sound by editing the script and running it, or replace the `.wav` file with your own.
+The client plays them by file name: `click`, `swing`, `hit`, `hurt`, `kill`, `pickup`, `coin`,
+`levelup`, `death`, and `music`, which loops. A game folder's own `audio/` replaces these.
