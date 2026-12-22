@@ -47,12 +47,12 @@ internal static class HandshakeTestData
             deadline));
     }
 
-    internal static ServerHandshake NewServer(
+    internal static ServerHandshakeOptions ServerOptions(
         ulong requiredCapabilities = 0,
         long deadline = long.MaxValue,
         ulong capabilities = 0)
     {
-        return new ServerHandshake(new ServerHandshakeOptions(
+        return new ServerHandshakeOptions(
             Version,
             ContractHash,
             SessionToken,
@@ -64,7 +64,15 @@ internal static class HandshakeTestData
             9000,
             capabilities,
             requiredCapabilities,
-            deadline));
+            deadline);
+    }
+
+    internal static ServerHandshake NewServer(
+        ulong requiredCapabilities = 0,
+        long deadline = long.MaxValue,
+        ulong capabilities = 0)
+    {
+        return new ServerHandshake(ServerOptions(requiredCapabilities, deadline, capabilities));
     }
 
     internal static ClientHello Hello(

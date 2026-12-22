@@ -184,7 +184,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
                 _options.Connection.ClientVersion,
                 Guid.Empty,
                 Capabilities: (ulong)ProtocolCapabilities.Snapshots,
-                RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots));
+                RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
+                Contract: NetworkContract.DevelopmentSummary));
 
         HandshakeStep begin = _handshake.Begin();
         EnsureAccepted(begin, "the handshake could not start");

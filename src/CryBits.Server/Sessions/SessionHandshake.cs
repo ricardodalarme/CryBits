@@ -753,7 +753,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             ServerTick: 0,
             Capabilities: (ulong)ProtocolCapabilities.Snapshots,
             RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-            Deadline: deadline));
+            Deadline: deadline,
+            Contract: NetworkContract.DevelopmentSummary));
     }
 
     private long NextDeadline(long now, ServerHandshakeState next)
