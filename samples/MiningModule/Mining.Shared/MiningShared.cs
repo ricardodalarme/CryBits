@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Modules;
 
@@ -7,9 +8,23 @@ namespace Mining.Shared;
 [Component("mygame.mining")]
 public readonly record struct MiningSkill(int Level, int Experience);
 
+/// <summary>A kind of ore, one file each under <c>definitions/mygame.ore/</c>.</summary>
+[Definition("mygame.ore")]
+public sealed record OreDefinition : Definition<OreDefinition>, IValidatedDefinition
+{
+    public required int Experience { get; init; }
+
+    public int RequiredLevel { get; init; } = 1;
+
+    public ContentId<ItemDefinition>? Drop { get; init; }
+
+    public IEnumerable<string> Validate() =>
+        Experience > 0 ? [] : ["field 'experience' must be above zero."];
+}
+
 /// <summary>Something that can be mined.</summary>
 [Component("mygame.ore_node")]
-public readonly record struct OreNode(int Experience);
+public readonly record struct OreNode(ContentId<OreDefinition> Ore);
 
 /// <summary>A player asks to mine a node.</summary>
 [Command("mygame.mine")]
@@ -18,6 +33,7 @@ public readonly record struct Mine(EntityHandle Node);
 public sealed class MiningShared : IGameModule
 {
     public void Configure(GameBuilder game) => game
+        .AddDefinition<OreDefinition>()
         .AddComponent<MiningSkill>()
         .AddComponent<OreNode>()
         .AddCommand<Mine>();

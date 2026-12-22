@@ -20,17 +20,20 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
         }
 
         var world = context.World;
+        var ores = context.Content.Definitions.Get<OreDefinition>();
         foreach (ref readonly var sent in commands.Get<PlayerCommand<Mine>>())
         {
             var node = sent.Command.Node;
             if (!world.Entities.IsAlive(sent.Actor) || !world.Entities.IsAlive(node)
-                || !world.Has<MiningSkill>(sent.Actor) || !world.Has<OreNode>(node))
+                || !world.Has<MiningSkill>(sent.Actor) || !world.Has<OreNode>(node)
+                || !ores.TryGet(world.Read<OreNode>(node).Ore, out var ore)
+                || world.Read<MiningSkill>(sent.Actor).Level < ore.RequiredLevel)
             {
                 continue;
             }
 
             using var skill = world.Write<MiningSkill>(sent.Actor);
-            var experience = skill.Value.Experience + world.Read<OreNode>(node).Experience;
+            var experience = skill.Value.Experience + ore.Experience;
             skill.Value = new MiningSkill(
                 skill.Value.Level + (experience / options.ExperiencePerLevel),
                 experience % options.ExperiencePerLevel);

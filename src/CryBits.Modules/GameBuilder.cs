@@ -1,4 +1,5 @@
 using System.Reflection;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Modules;
 
@@ -16,6 +17,7 @@ public sealed class GameBuilder
     private readonly Registry _definitions = new("definition");
     private readonly Dictionary<Type, Action<IComponentVisitor, string, ushort>> _visitors = [];
     private readonly Dictionary<Type, GamePartBuilder> _parts = [];
+    private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders = [];
     private bool _built;
 
     /// <summary>The module being configured, or <see langword="null"/> when the program registers directly.</summary>
@@ -88,7 +90,12 @@ public sealed class GameBuilder
 
     /// <summary>Adds a content definition named by its <see cref="DefinitionAttribute"/>.</summary>
     public GameBuilder AddDefinition<T>()
-        where T : class => Add(_definitions, NameOf<T, DefinitionAttribute>(a => a.Name), typeof(T));
+        where T : Definition<T>
+    {
+        Add(_definitions, NameOf<T, DefinitionAttribute>(a => a.Name), typeof(T));
+        _loaders.Add(typeof(T), static (load, name) => load.Read<T>(name));
+        return this;
+    }
 
     /// <summary>The server or client share of this builder, created on first use.</summary>
     public TPart Part<TPart>()
@@ -122,7 +129,8 @@ public sealed class GameBuilder
             _commands.Freeze(),
             _events.Freeze(),
             _definitions.Freeze(),
-            [.. components.Select(c => (c.Name, c.Number, _visitors[c.Type]))]);
+            [.. components.Select(c => (c.Name, c.Number, _visitors[c.Type]))],
+            _loaders);
 
         // Name order, so a failure is the same whatever the registration order was.
         foreach (var part in _parts.OrderBy(p => p.Key.FullName, StringComparer.Ordinal))

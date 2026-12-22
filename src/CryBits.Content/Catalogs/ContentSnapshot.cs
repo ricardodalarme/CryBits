@@ -129,6 +129,11 @@ public sealed class ContentSnapshot
     public ContentSnapshot WithRevision(ContentRevision revision) =>
         new(revision, SchemaVersion, Definitions, Maps, Assets, Rules, Localization);
 
+    /// <summary>Returns a snapshot with different definitions and every other value shared.</summary>
+    /// <param name="definitions">The definition set of the new snapshot.</param>
+    public ContentSnapshot WithDefinitions(DefinitionSet definitions) =>
+        new(Revision, SchemaVersion, definitions, Maps, Assets, Rules, Localization);
+
     private static bool HasContent(
         DefinitionSet definitions,
         MapCatalog maps,

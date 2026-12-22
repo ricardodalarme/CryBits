@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using CryBits.Content.Catalogs;
 
 namespace CryBits.Modules;
 
@@ -10,6 +11,7 @@ public sealed class GameModel
 {
     private readonly ImmutableArray<(string Name, ushort Number, Action<IComponentVisitor, string, ushort> Visit)> _visitors;
     private readonly Dictionary<Type, object> _parts = [];
+    private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders;
     private readonly List<string> _warnings = [];
 
     internal GameModel(
@@ -17,8 +19,11 @@ public sealed class GameModel
         (string Name, Type Type, ushort Number)[] commands,
         (string Name, Type Type, ushort Number)[] events,
         (string Name, Type Type, ushort Number)[] definitions,
-        ImmutableArray<(string, ushort, Action<IComponentVisitor, string, ushort>)> visitors)
+        ImmutableArray<(string, ushort, Action<IComponentVisitor, string, ushort>)> visitors,
+        Dictionary<Type, Action<DefinitionLoad, string>> loaders)
     {
+        _loaders = loaders;
+        _definitionTypes = [.. definitions.OrderBy(d => d.Number).Select(d => (d.Name, d.Type))];
         Components = new NameTable("component", components);
         Commands = new NameTable("command", commands);
         Events = new NameTable("event", events);
@@ -26,6 +31,8 @@ public sealed class GameModel
         _visitors = visitors;
         ContractHash = Hash(components, commands, events, definitions);
     }
+
+    private readonly ImmutableArray<(string Name, Type Type)> _definitionTypes;
 
     /// <summary>The components.</summary>
     public NameTable Components { get; }
@@ -56,6 +63,27 @@ public sealed class GameModel
         {
             visit(visitor, name, number);
         }
+    }
+
+    /// <summary>
+    /// Reads the definitions modules add from <c>definitions/&lt;name&gt;/*.json</c> under a game folder, one
+    /// definition per file.
+    /// </summary>
+    /// <param name="gameFolder">The folder that holds <c>definitions</c>.</param>
+    /// <param name="content">The engine's definitions, which module definitions may refer to.</param>
+    /// <returns>The engine's definitions plus the modules'.</returns>
+    /// <exception cref="ModuleException">A file is wrong. The message lists every file, field and fix.</exception>
+    public DefinitionSet LoadDefinitions(string gameFolder, DefinitionSet content)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(gameFolder);
+        ArgumentNullException.ThrowIfNull(content);
+        var load = new DefinitionLoad(gameFolder, content);
+        foreach (var (name, type) in _definitionTypes)
+        {
+            _loaders[type](load, name);
+        }
+
+        return load.Complete();
     }
 
     /// <summary>A frozen server or client part.</summary>

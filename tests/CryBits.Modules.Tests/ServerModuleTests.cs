@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Modules.Server;
 using CryBits.Simulation.Buffers;
@@ -24,11 +25,11 @@ public sealed class ServerModuleTests
         var model = Game().Build();
         var world = model.Server().CreateWorld();
         var systems = model.Server().CreateSystems(world);
-        var (player, node) = Spawn(world, experience: 250);
+        var (player, node) = Spawn(world, Iron);
         var commands = new CommandBuffer();
         commands.Add(new PlayerCommand<Mine>(player, new Mine(node)));
 
-        TestTick.Run(systems, world, commands);
+        TestTick.Run(systems, world, commands, Content(model));
 
         Assert.Equal(new MiningSkill(3, 50), world.Read<MiningSkill>(player));
         Assert.Empty(model.Warnings);
@@ -42,11 +43,11 @@ public sealed class ServerModuleTests
             .AddServer(new MiningServer(new MiningOptions(ExperiencePerLevel: 10)))
             .Build();
         var world = model.Server().CreateWorld();
-        var (player, node) = Spawn(world, experience: 25);
+        var (player, node) = Spawn(world, Copper);
         var commands = new CommandBuffer();
         commands.Add(new PlayerCommand<Mine>(player, new Mine(node)));
 
-        TestTick.Run(model.Server().CreateSystems(world), world, commands);
+        TestTick.Run(model.Server().CreateSystems(world), world, commands, Content(model));
 
         Assert.Equal(new MiningSkill(3, 5), world.Read<MiningSkill>(player));
     }
@@ -127,7 +128,7 @@ public sealed class ServerModuleTests
         var target = new EntityHandle[1];
         var model = new GameBuilder().Add<MiningShared>().AddServer(new Thief(target)).Build();
         var world = model.Server().CreateWorld();
-        (target[0], _) = Spawn(world, 1);
+        (target[0], _) = Spawn(world, Copper);
 
         var error = Assert.Throws<InvalidOperationException>(
             () => TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer()));
@@ -235,12 +236,22 @@ public sealed class ServerModuleTests
         Assert.Contains("mygame.mine", Assert.Single(unhandled.Warnings), StringComparison.Ordinal);
     }
 
-    private static (EntityHandle Player, EntityHandle Node) Spawn(World world, int experience)
+    private static readonly ContentId<OreDefinition> Copper = new(new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
+    private static readonly ContentId<OreDefinition> Iron = new(new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5c"));
+
+    private static ContentSnapshot Content(GameModel model)
+    {
+        var empty = ContentSnapshot.Empty.WithRevision(new ContentRevision(new Guid(1, 0, 0, new byte[8])));
+        var folder = Path.Combine(AppContext.BaseDirectory, "content");
+        return empty.WithDefinitions(model.LoadDefinitions(folder, empty.Definitions));
+    }
+
+    private static (EntityHandle Player, EntityHandle Node) Spawn(World world, ContentId<OreDefinition> ore)
     {
         var player = world.CreateExternal();
         world.Add(player, new MiningSkill(1, 0));
         var node = world.CreateExternal();
-        world.Add(node, new OreNode(experience));
+        world.Add(node, new OreNode(ore));
         return (player, node);
     }
 }
