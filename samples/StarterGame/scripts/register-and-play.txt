@@ -1,12 +1,20 @@
 # Registers a new account through the screens, creates a character and plays.
 screen Login
+click RegisterButton
+screen Register
+type hero{id}
+click Password
+type password123
+click Confirm
+type password123
+key Enter
+screen Login
+expect Status Account created
 click Username
 type hero{id}
 click Password
 type password123
-click RegisterButton
-expect Status Account created
-click LoginButton
+key Enter
 screen Characters
 click CharacterName
 type Hero{id}

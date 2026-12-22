@@ -1,0 +1,894 @@
+{
+  "Name": "Register",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Box.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Box.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Box.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Box.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Box.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "Box.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Box.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360.0
+        },
+        {
+          "Name": "Box.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Box.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 370.0
+        },
+        {
+          "Name": "Box.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "BoxBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BoxBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BoxBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BoxBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BoxBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BoxBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BoxBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "BoxBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "BoxBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "BoxBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "BoxBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "BoxBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "BoxBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "BoxBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "Title.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Title.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Title.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 18.0
+        },
+        {
+          "Name": "Title.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Title.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Title.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Title.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Title.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Title.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Create an account"
+        },
+        {
+          "Name": "UsernameCaption.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "UsernameCaption.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "UsernameCaption.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 56.0
+        },
+        {
+          "Name": "UsernameCaption.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "UsernameCaption.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "UsernameCaption.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "UsernameCaption.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "UsernameCaption.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "User name (3 or more letters or digits)"
+        },
+        {
+          "Name": "Username.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Username.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "Username.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 78.0
+        },
+        {
+          "Name": "Username.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Username.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Username.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Username.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Username.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "Username.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Username.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "Username.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Username.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "PasswordCaption.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "PasswordCaption.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "PasswordCaption.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 118.0
+        },
+        {
+          "Name": "PasswordCaption.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PasswordCaption.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PasswordCaption.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PasswordCaption.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PasswordCaption.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Password (8 or more characters)"
+        },
+        {
+          "Name": "Password.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Password.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "Password.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140.0
+        },
+        {
+          "Name": "Password.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Password.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Password.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Password.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Password.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "Password.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Password.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "Password.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Password.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ConfirmCaption.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "ConfirmCaption.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "ConfirmCaption.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 180.0
+        },
+        {
+          "Name": "ConfirmCaption.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ConfirmCaption.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ConfirmCaption.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ConfirmCaption.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ConfirmCaption.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Password again"
+        },
+        {
+          "Name": "Confirm.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Confirm.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "Confirm.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 202.0
+        },
+        {
+          "Name": "Confirm.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Confirm.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Confirm.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Confirm.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Confirm.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "Confirm.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Confirm.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "Confirm.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Confirm.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CreateAccountButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "CreateAccountButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CreateAccountButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 252.0
+        },
+        {
+          "Name": "CreateAccountButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateAccountButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateAccountButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CreateAccountButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateAccountButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 145.0
+        },
+        {
+          "Name": "CreateAccountButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateAccountButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CreateAccountButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CreateAccountButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Create"
+        },
+        {
+          "Name": "CreateAccountButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.register"
+        },
+        {
+          "Name": "BackButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "BackButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 185.0
+        },
+        {
+          "Name": "BackButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 252.0
+        },
+        {
+          "Name": "BackButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BackButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BackButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BackButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BackButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 145.0
+        },
+        {
+          "Name": "BackButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BackButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "BackButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BackButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Back"
+        },
+        {
+          "Name": "BackButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.show_login"
+        },
+        {
+          "Name": "Status.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "Status.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Status.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 298.0
+        },
+        {
+          "Name": "Status.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Status.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Status.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Status.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Status.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Status.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "Status.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 320.0
+        },
+        {
+          "Name": "Status.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Status.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 60.0
+        },
+        {
+          "Name": "Status.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Status.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.status"
+        }
+      ]
+    }
+  ],
+  "Instances": [
+    {
+      "Name": "Box",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "BoxBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "Title",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "UsernameCaption",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Username",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "PasswordCaption",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Password",
+      "BaseType": "Controls/PasswordBox"
+    },
+    {
+      "Name": "ConfirmCaption",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Confirm",
+      "BaseType": "Controls/PasswordBox"
+    },
+    {
+      "Name": "CreateAccountButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BackButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "Status",
+      "BaseType": "Controls/Label"
+    }
+  ]
+}

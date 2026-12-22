@@ -623,18 +623,6 @@
           "ValueAsInt": 0
         },
         {
-          "Name": "RegisterButton.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Register"
-        },
-        {
-          "Name": "RegisterButton.ActionName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "client.register"
-        },
-        {
           "Name": "Status.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -677,12 +665,6 @@
           "ValueAsInt": 0
         },
         {
-          "Name": "Status.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 320.0
-        },
-        {
           "Name": "Status.WidthUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
@@ -717,6 +699,24 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "client.status"
+        },
+        {
+          "Name": "RegisterButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Create account"
+        },
+        {
+          "Name": "RegisterButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.show_register"
+        },
+        {
+          "Name": "Status.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 320.0
         }
       ]
     }
