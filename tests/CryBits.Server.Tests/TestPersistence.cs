@@ -44,6 +44,16 @@ internal sealed class FakeAccountRepository : IAccountRepository
     public Task<Result<AccountRecord>> CreateAsync(AccountRecord account, CancellationToken cancellationToken = default)
     {
         ObserveThread();
+        if (Accounts.Values.Any(
+                existing => string.Equals(
+                    existing.UsernameNormalized,
+                    account.UsernameNormalized,
+                    StringComparison.Ordinal)))
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
+        }
+
         Accounts[account.Id] = account;
         return Task.FromResult(Result<AccountRecord>.Ok(account));
     }

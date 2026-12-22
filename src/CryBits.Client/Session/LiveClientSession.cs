@@ -285,11 +285,13 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     /// </summary>
     /// <param name="username">The account name: letters, digits and underscores.</param>
     /// <param name="password">The password, at least eight characters.</param>
+    /// <param name="inviteCode">The invite code on an invite-only server, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the server refused.</returns>
     public async Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
+        string? inviteCode = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
@@ -306,7 +308,10 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         {
             await ConnectAsync(cancellationToken).ConfigureAwait(false);
             using var deadline = CreateDeadline(cancellationToken);
-            await SendAsync(MessageIds.Register, new Register(username, password), deadline.Token)
+            await SendAsync(
+                    MessageIds.Register,
+                    new Register(username, password, inviteCode ?? string.Empty),
+                    deadline.Token)
                 .ConfigureAwait(false);
             RegisterResult result = await ReadAsync<RegisterResult>(MessageIds.RegisterResult, deadline.Token)
                 .ConfigureAwait(false);
@@ -398,9 +403,16 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     private static string Describe(AccountError error) => error switch
     {
         AccountError.InvalidName => "That name is not allowed. Use 3 or more letters and digits.",
+        AccountError.NameTooShort => "That name is too short. Use 3 or more characters.",
+        AccountError.NameTooLong => "That name is too long. Use at most 20 characters.",
+        AccountError.NameHasInvalidCharacters => "That name can use only letters, digits and underscores.",
+        AccountError.NameReserved => "That name is reserved.",
+        AccountError.NameLooksLikeAnother => "That name uses characters that look like another name or a reserved word.",
         AccountError.NameTaken => "That name is already taken.",
         AccountError.InvalidPassword => "The password must have 8 to 128 characters.",
         AccountError.RegistrationClosed => "This server does not accept new accounts.",
+        AccountError.InviteCodeRequired => "This server is invite-only. Type an invite code.",
+        AccountError.InviteCodeInvalid => "That invite code is not valid.",
         AccountError.TooManyAttempts => "Too many attempts. Wait a minute and try again.",
         AccountError.TooManyCharacters => "This account has no free character slot.",
         AccountError.UnknownClass => "The game has no such class.",

@@ -55,6 +55,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         ValidateTimeouts(failures, options.SessionTimeouts);
         ValidatePasswordHashing(failures, options.PasswordHashing);
         ValidateZones(failures, options.ZoneIds);
+        ValidateRegistration(failures, options);
 
         return failures.Count == 0
             ? ValidateOptionsResult.Success
@@ -90,6 +91,37 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             if (!seen.Add(parsed))
             {
                 failures.Add($"{nameof(ServerOptions.ZoneIds)}[{index}] repeats the zone {parsed}; a zone can be declared once.");
+            }
+        }
+    }
+
+    private static void ValidateRegistration(List<string> failures, ServerOptions options)
+    {
+        if (!Enum.IsDefined(options.RegistrationMode))
+        {
+            failures.Add($"{nameof(ServerOptions.RegistrationMode)} is not a recognized registration mode.");
+            return;
+        }
+
+        if (!options.OpenRegistration && options.RegistrationMode != RegistrationMode.Open)
+        {
+            failures.Add(
+                $"{nameof(ServerOptions.OpenRegistration)} conflicts with {nameof(ServerOptions.RegistrationMode)}; configure one sign-up mode.");
+        }
+
+        var inviteCodes = options.ResolveInviteCodes();
+        if (options.ResolveRegistrationMode() == RegistrationMode.InviteOnly && inviteCodes.Length == 0)
+        {
+            failures.Add(
+                $"{nameof(ServerOptions.InviteCode)} or {nameof(ServerOptions.InviteCodes)} must contain at least one code when {nameof(ServerOptions.RegistrationMode)} is InviteOnly.");
+        }
+
+        foreach (var code in options.InviteCodes ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                failures.Add($"{nameof(ServerOptions.InviteCodes)} must not contain blank entries.");
+                break;
             }
         }
     }

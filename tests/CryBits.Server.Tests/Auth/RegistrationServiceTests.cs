@@ -1,0 +1,230 @@
+using CryBits.Networking.Messages;
+using CryBits.Persistence.Models;
+using CryBits.Server.Auth;
+using CryBits.Server.Options;
+using Microsoft.Extensions.Logging;
+
+namespace CryBits.Server.Tests.Auth;
+
+/// <summary>Verifies registration modes, name refusals, recovery material and attempt limits.</summary>
+public sealed class RegistrationServiceTests
+{
+    private static readonly Argon2Parameters Fast = new(MemorySizeKb: 8, Iterations: 1, Parallelism: 1);
+
+    [Fact]
+    public async Task Open_mode_creates_an_account_that_can_log_in()
+    {
+        var (service, accounts, hasher) = Create(RegistrationMode.Open);
+        var ct = TestContext.Current.CancellationToken;
+
+        var error = await service.RegisterAsync("hero_1", "password-1", cancellationToken: ct);
+
+        Assert.Equal(AccountError.None, error);
+        var account = Assert.Single(accounts.Accounts.Values);
+        Assert.Equal("HERO_1", account.UsernameNormalized);
+        Assert.Equal("hero_1", account.UsernameDisplay);
+        Assert.True((await hasher.VerifyAsync(account.PasswordHash, "password-1", ct)).Succeeded);
+        var auth = new AuthenticationService(
+            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
+            hasher);
+        Assert.True((await auth.AuthenticateAsync("hero_1", "password-1", cancellationToken: ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Closed_mode_refuses_every_registration()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, accounts, _) = Create(RegistrationMode.Closed);
+
+        var error = await service.RegisterAsync("hero", "password-1", cancellationToken: ct);
+
+        Assert.Equal(AccountError.RegistrationClosed, error);
+        Assert.Empty(accounts.Accounts);
+    }
+
+    [Fact]
+    public async Task Invite_only_mode_requires_a_configured_code()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, accounts, _) = Create(RegistrationMode.InviteOnly, "secret-code");
+
+        Assert.Equal(
+            AccountError.InviteCodeRequired,
+            await service.RegisterAsync("hero", "password-1", cancellationToken: ct));
+        Assert.Equal(
+            AccountError.InviteCodeInvalid,
+            await service.RegisterAsync("hero", "password-1", inviteCode: "wrong", cancellationToken: ct));
+        Assert.Equal(
+            AccountError.None,
+            await service.RegisterAsync("hero", "password-1", inviteCode: "secret-code", cancellationToken: ct));
+        Assert.Single(accounts.Accounts);
+    }
+
+    [Fact]
+    public async Task Invite_only_refusals_do_not_depend_on_whether_the_name_exists()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, _, _) = Create(RegistrationMode.InviteOnly, "secret-code");
+        Assert.Equal(
+            AccountError.None,
+            await service.RegisterAsync("existing", "password-1", inviteCode: "secret-code", cancellationToken: ct));
+
+        var missingExisting = await service.RegisterAsync(
+            "existing", "password-2", inviteCode: "wrong", cancellationToken: ct);
+        var missingNew = await service.RegisterAsync(
+            "brandnew", "password-2", inviteCode: "wrong", cancellationToken: ct);
+
+        Assert.Equal(AccountError.InviteCodeInvalid, missingExisting);
+        Assert.Equal(AccountError.InviteCodeInvalid, missingNew);
+    }
+
+    [Theory]
+    [InlineData("ab", AccountError.NameTooShort)]
+    [InlineData("this_name_is_far_too_long", AccountError.NameTooLong)]
+    [InlineData("bad name", AccountError.NameHasInvalidCharacters)]
+    [InlineData("admin", AccountError.NameReserved)]
+    [InlineData("adm1n", AccountError.NameLooksLikeAnother)]
+    public async Task Bad_names_return_the_explicit_rule_error(string name, AccountError expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, accounts, _) = Create(RegistrationMode.Open);
+
+        var error = await service.RegisterAsync(name, "password-1", cancellationToken: ct);
+
+        Assert.Equal(expected, error);
+        Assert.Empty(accounts.Accounts);
+    }
+
+    [Fact]
+    public async Task A_taken_name_is_refused_and_no_plaintext_password_is_stored_or_logged()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var logger = new RecordingLogger();
+        var (service, accounts, _) = Create(RegistrationMode.Open, logger: logger);
+        const string password = "correct-horse-battery-staple";
+
+        Assert.Equal(AccountError.None, await service.RegisterAsync("hero", password, cancellationToken: ct));
+        Assert.Equal(
+            AccountError.NameTaken,
+            await service.RegisterAsync("HERO", "other-password", cancellationToken: ct));
+
+        Assert.Single(accounts.Accounts);
+        Assert.All(accounts.Accounts.Values, account =>
+        {
+            Assert.DoesNotContain(password, account.PasswordHash, StringComparison.Ordinal);
+            Assert.DoesNotContain(password, account.ToString(), StringComparison.Ordinal);
+        });
+        Assert.DoesNotContain(logger.Messages, message => message.Contains(password, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task One_address_is_limited_and_other_addresses_are_not()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, _, _) = Create(RegistrationMode.Open);
+
+        for (var index = 0; index < RegistrationService.AttemptsPerAddressPerMinute; index++)
+        {
+            var error = await service.RegisterAsync(
+                $"hero{index}",
+                "password-1",
+                address: "10.0.0.1",
+                cancellationToken: ct);
+            Assert.Equal(AccountError.None, error);
+        }
+
+        Assert.Equal(
+            AccountError.TooManyAttempts,
+            await service.RegisterAsync("other", "password-1", address: "10.0.0.1", cancellationToken: ct));
+        Assert.Equal(
+            AccountError.None,
+            await service.RegisterAsync("other", "password-1", address: "10.0.0.2", cancellationToken: ct));
+    }
+
+    [Fact]
+    public async Task The_whole_server_is_limited_over_all_addresses()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, _, _) = Create(RegistrationMode.Open);
+
+        for (var index = 0; index < RegistrationService.AttemptsPerMinute; index++)
+        {
+            var error = await service.RegisterAsync(
+                $"hero{index}",
+                "password-1",
+                address: $"10.0.{index / 250}.{index % 250 + 1}",
+                cancellationToken: ct);
+            Assert.Equal(AccountError.None, error);
+        }
+
+        Assert.Equal(
+            AccountError.TooManyAttempts,
+            await service.RegisterAsync("other", "password-1", address: "10.1.0.1", cancellationToken: ct));
+    }
+
+    [Fact]
+    public void Invite_only_mode_requires_at_least_one_invite_code()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new RegistrationService(
+                new FakePersistenceStoreFactory(
+                    new FakeAccountRepository(),
+                    new FakeCharacterRepository(),
+                    new FakePartyRepository()),
+                new Argon2IdPasswordHasher(Fast),
+                RegistrationMode.InviteOnly));
+    }
+
+    [Fact]
+    public void Server_options_resolve_modes_and_redact_invite_codes()
+    {
+        var invite = new ServerOptions
+        {
+            RegistrationMode = RegistrationMode.InviteOnly,
+            InviteCode = "top-secret",
+            InviteCodes = ["another-secret"],
+        };
+
+        Assert.Equal(RegistrationMode.InviteOnly, invite.ResolveRegistrationMode());
+        Assert.Equal(["top-secret", "another-secret"], invite.ResolveInviteCodes());
+        Assert.DoesNotContain("top-secret", invite.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("another-secret", invite.ToString(), StringComparison.Ordinal);
+
+        var legacyClosed = new ServerOptions { OpenRegistration = false };
+        Assert.Equal(RegistrationMode.Closed, legacyClosed.ResolveRegistrationMode());
+    }
+
+    private static (RegistrationService Service, FakeAccountRepository Accounts, Argon2IdPasswordHasher Hasher) Create(
+        RegistrationMode mode,
+        string? inviteCode = null,
+        RecordingLogger? logger = null)
+    {
+        var accounts = new FakeAccountRepository();
+        var hasher = new Argon2IdPasswordHasher(Fast);
+        var service = new RegistrationService(
+            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
+            hasher,
+            mode,
+            inviteCode is null ? null : [inviteCode],
+            logger: logger);
+        return (service, accounts, hasher);
+    }
+
+    private sealed class RecordingLogger : ILogger<RegistrationService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Messages.Add(formatter(state, exception));
+    }
+}

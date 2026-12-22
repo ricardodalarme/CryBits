@@ -35,6 +35,13 @@ public enum AccountError : byte
     CharacterNotFound = 8,
     Internal = 9,
     CharacterInUse = 10,
+    NameTooShort = 11,
+    NameTooLong = 12,
+    NameHasInvalidCharacters = 13,
+    NameReserved = 14,
+    NameLooksLikeAnother = 15,
+    InviteCodeRequired = 16,
+    InviteCodeInvalid = 17,
 }
 
 /// <summary>First client message. <c>Contract</c> is filled by development builds so a mismatch can be named.</summary>
@@ -84,9 +91,9 @@ public readonly partial record struct KeyframeRequest(Guid ZoneId, uint LastSnap
 [Message("net.keyframe_response")]
 public readonly partial record struct KeyframeResponse(Guid ZoneId, uint SnapshotSequence, ReadOnlyMemory<byte> Payload);
 
-/// <summary>Creates an account.</summary>
+/// <summary>Creates an account. The invite code is only needed on an invite-only server.</summary>
 [Message("net.register")]
-public readonly partial record struct Register(string Username, string Password)
+public readonly partial record struct Register(string Username, string Password, string InviteCode = "")
 {
     /// <summary>Names the type only, so a password never reaches a log.</summary>
     public override string ToString() => nameof(Register);

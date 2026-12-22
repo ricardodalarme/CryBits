@@ -1,7 +1,12 @@
+using System.Security.Cryptography;
+using System.Text;
+using CryBits.Networking.Messages;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
-using CryBits.Networking.Messages;
+using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CryBits.Server.Auth;
 
@@ -12,16 +17,25 @@ public interface IRegistrationService
     /// <param name="username">The account name as typed.</param>
     /// <param name="password">The password; it is hashed and never stored or logged.</param>
     /// <param name="address">Where the request comes from, or <see langword="null"/> when unknown.</param>
+    /// <param name="inviteCode">The invite code, when the server is invite-only.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns><see cref="AccountError.None"/>, or why the account was refused.</returns>
     Task<AccountError> RegisterAsync(
         string username,
         string password,
         string? address = null,
+        string? inviteCode = null,
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>Open registration, limited to a number of attempts per minute for the whole server.</summary>
+/// <summary>
+/// Account creation with open, invite-only and closed modes.
+/// </summary>
+/// <remarks>
+/// Every attempt is counted before any password hashing, name lookup or invite-code comparison, so one
+/// address cannot spend the whole server's budget and invite codes cannot be guessed without limit. The
+/// closed mode refuses before any work is done.
+/// </remarks>
 public sealed class RegistrationService : IRegistrationService
 {
     /// <summary>How many registrations the server accepts per minute.</summary>
@@ -33,25 +47,64 @@ public sealed class RegistrationService : IRegistrationService
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly IPasswordHasher _passwordHasher;
     private readonly TimeProvider _time;
-    private readonly bool _open;
+    private readonly RegistrationMode _mode;
+    private readonly string[] _inviteCodes;
     private readonly AttemptLimiter _limiter;
     private readonly AttemptLimiter _addressLimiter;
+    private readonly ILogger<RegistrationService> _logger;
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
     /// <param name="passwordHasher">The password hasher.</param>
     /// <param name="open">Whether new accounts are accepted.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     public RegistrationService(
         IPersistenceStoreFactory storeFactory,
         IPasswordHasher passwordHasher,
         bool open = true,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ILogger<RegistrationService>? logger = null)
+        : this(
+            storeFactory,
+            passwordHasher,
+            open ? RegistrationMode.Open : RegistrationMode.Closed,
+            inviteCodes: null,
+            timeProvider,
+            logger)
+    {
+    }
+
+    /// <summary>Creates the service with an explicit registration mode.</summary>
+    /// <param name="storeFactory">The persistence scope factory.</param>
+    /// <param name="passwordHasher">The password hasher.</param>
+    /// <param name="mode">Who may create a new account.</param>
+    /// <param name="inviteCodes">The accepted invite codes when <paramref name="mode"/> is invite-only.</param>
+    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <exception cref="ArgumentException">Invite-only mode has no invite codes.</exception>
+    public RegistrationService(
+        IPersistenceStoreFactory storeFactory,
+        IPasswordHasher passwordHasher,
+        RegistrationMode mode,
+        IEnumerable<string>? inviteCodes = null,
+        TimeProvider? timeProvider = null,
+        ILogger<RegistrationService>? logger = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
-        _open = open;
+        _mode = mode;
+        _inviteCodes = [.. (inviteCodes ?? [])
+            .Where(static code => !string.IsNullOrWhiteSpace(code))
+            .Select(static code => code.Trim())
+            .Distinct(StringComparer.Ordinal)];
+        if (_mode == RegistrationMode.InviteOnly && _inviteCodes.Length == 0)
+        {
+            throw new ArgumentException("Invite-only registration requires at least one invite code.", nameof(inviteCodes));
+        }
+
         _time = timeProvider ?? TimeProvider.System;
+        _logger = logger ?? NullLogger<RegistrationService>.Instance;
         _limiter = new AttemptLimiter(AttemptsPerMinute, TimeSpan.FromMinutes(1), _time);
         _addressLimiter = new AttemptLimiter(AttemptsPerAddressPerMinute, TimeSpan.FromMinutes(1), _time);
     }
@@ -61,28 +114,38 @@ public sealed class RegistrationService : IRegistrationService
         string username,
         string password,
         string? address = null,
+        string? inviteCode = null,
         CancellationToken cancellationToken = default)
     {
-        if (!_open)
+        if (_mode == RegistrationMode.Closed)
         {
             return AccountError.RegistrationClosed;
         }
 
-        var name = username?.Trim() ?? string.Empty;
-        if (!NameRules.IsValidUsername(name))
+        // Count before validation, hashing, invite comparison or a database lookup. The address is checked
+        // first, so one address cannot use up what the whole server accepts.
+        if ((address is not null && !_addressLimiter.TryTake(address)) || !_limiter.TryTake(string.Empty))
         {
-            return AccountError.InvalidName;
+            return AccountError.TooManyAttempts;
+        }
+
+        if (_mode == RegistrationMode.InviteOnly && !IsInviteValid(inviteCode))
+        {
+            return string.IsNullOrWhiteSpace(inviteCode)
+                ? AccountError.InviteCodeRequired
+                : AccountError.InviteCodeInvalid;
+        }
+
+        var name = username?.Trim() ?? string.Empty;
+        var nameError = NameRules.ValidateUsername(name);
+        if (nameError != AccountError.None)
+        {
+            return nameError;
         }
 
         if (password is null || !NameRules.IsValidPassword(password))
         {
             return AccountError.InvalidPassword;
-        }
-
-        // The address is checked first, so one address cannot use up what the whole server accepts.
-        if ((address is not null && !_addressLimiter.TryTake(address)) || !_limiter.TryTake(string.Empty))
-        {
-            return AccountError.TooManyAttempts;
         }
 
         var now = _time.GetUtcNow();
@@ -100,8 +163,37 @@ public sealed class RegistrationService : IRegistrationService
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var stored = await scope.Accounts.CreateAsync(account, cancellationToken).ConfigureAwait(false);
-        return stored.IsSuccess ? AccountError.None
-            : stored.Error.Code == PersistenceErrors.Duplicate ? AccountError.NameTaken
-            : AccountError.Internal;
+        if (stored.IsSuccess)
+        {
+            _logger.LogInformation("Created account {AccountId}.", account.Id);
+            return AccountError.None;
+        }
+
+        if (stored.Error.Code == PersistenceErrors.Duplicate)
+        {
+            return AccountError.NameTaken;
+        }
+
+        _logger.LogWarning("Account creation failed with {ErrorCode}.", stored.Error.Code);
+        return AccountError.Internal;
+    }
+
+    private bool IsInviteValid(string? inviteCode)
+    {
+        if (string.IsNullOrWhiteSpace(inviteCode))
+        {
+            return false;
+        }
+
+        var candidate = SHA256.HashData(Encoding.UTF8.GetBytes(inviteCode.Trim()));
+        var matched = false;
+        foreach (var configured in _inviteCodes)
+        {
+            var expected = SHA256.HashData(Encoding.UTF8.GetBytes(configured));
+            // No early exit: every configured code is compared so timing does not reveal a prefix match.
+            matched |= CryptographicOperations.FixedTimeEquals(candidate, expected);
+        }
+
+        return matched;
     }
 }
