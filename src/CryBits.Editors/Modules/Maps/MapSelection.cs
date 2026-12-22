@@ -15,6 +15,9 @@ namespace CryBits.Editors.Modules.Maps;
 public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? Descriptor)
 {
     /// <summary>The source X cell the paint tool writes inside the asset.</summary>
+    /// <summary>The name of the tileset that uses this image, when there is one.</summary>
+    public string? Name { get; init; }
+
     public int SourceX { get; init; }
 
     /// <summary>The source Y cell the paint tool writes inside the asset.</summary>
@@ -27,7 +30,9 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
     public bool IsEmpty => Asset.IsEmpty;
 
     /// <summary>The label shown by the palette picker.</summary>
-    public string DisplayText => IsEmpty
+    public string DisplayText => Name is { } name
+        ? FormattableString.Invariant($"{Index}: {name}")
+        : IsEmpty
         ? FormattableString.Invariant($"{Index}: empty")
         : Descriptor is { } descriptor
             ? FormattableString.Invariant($"{Index}: {descriptor.Width}x{descriptor.Height} {Short(Asset)} · @{SourceX},{SourceY} {Flags}")

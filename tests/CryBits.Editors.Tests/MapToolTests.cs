@@ -63,7 +63,7 @@ public sealed class MapToolTests
     }
 
     [Fact]
-    public void Erase_IsRefusedWhenThePaletteHasNoEmptySlot()
+    public void Erase_WithoutAnEmptySlot_WritesTheFirstCell()
     {
         using var session = Session(out _);
         using var module = Module(session);
@@ -71,11 +71,11 @@ public sealed class MapToolTests
 
         Assert.Null(MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Paint(tile, continueStroke: false));
-        MapTile painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
 
-        Assert.False(module.Erase(tile, continueStroke: false));
-        Assert.Contains("no empty slot", module.Status, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(painted, Chunk(session).Ground[TileGeometry.LocalIndex(tile)]);
+        Assert.True(module.Erase(tile, continueStroke: false));
+
+        var ground = Chunk(session).Ground;
+        Assert.True(ground.IsEmpty || ground[TileGeometry.LocalIndex(tile)] == MapEditFactory.EmptyTile);
     }
 
     [Fact]

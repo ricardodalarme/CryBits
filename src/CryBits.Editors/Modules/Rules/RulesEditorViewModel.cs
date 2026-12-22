@@ -1,0 +1,107 @@
+using CryBits.Content.Rules;
+using CryBits.Content.Workspace.Editing;
+using CryBits.Editors.Services;
+using CryBits.Editors.ViewModels;
+
+namespace CryBits.Editors.Modules.Rules;
+
+/// <summary>Edits the numbers in <c>rules.json</c>: movement, combat, levels, loot and shops.</summary>
+public sealed class RulesEditorViewModel : EditorModuleViewModel
+{
+    private IEditorWorkspaceSession? _session;
+    private GameRules _rules = GameRules.Default;
+
+    /// <summary>Creates the module.</summary>
+    public RulesEditorViewModel()
+        : base("rules", "Rules", "The numbers of your game. A thousand per mille is 100%.")
+    {
+        Fields =
+        [
+            Movement("Walk speed (world units per tick)", m => m.WalkUnitsPerTick, (m, v) => new(v, m.RunUnitsPerTick, m.DiagonalCostNumerator, m.DiagonalCostDenominator)),
+            Movement("Run speed (world units per tick)", m => m.RunUnitsPerTick, (m, v) => new(m.WalkUnitsPerTick, v, m.DiagonalCostNumerator, m.DiagonalCostDenominator)),
+            Combat("Base damage", c => c.BaseDamage, (c, v) => new(v, c.DefenseScale, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, c.AttackRangeTiles)),
+            Combat("Defense scale", c => c.DefenseScale, (c, v) => new(c.BaseDamage, v, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, c.AttackRangeTiles)),
+            Combat("Critical chance (per mille)", c => c.CriticalChancePerMille, (c, v) => new(c.BaseDamage, c.DefenseScale, v, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, c.AttackRangeTiles)),
+            Combat("Critical damage (per mille)", c => c.CriticalMultiplierPerMille, (c, v) => new(c.BaseDamage, c.DefenseScale, c.CriticalChancePerMille, v, c.AttackCooldownTicks, c.AttackRangeTiles)),
+            Combat("Ticks between attacks", c => c.AttackCooldownTicks, (c, v) => new(c.BaseDamage, c.DefenseScale, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, v, c.AttackRangeTiles)),
+            Combat("Attack range (tiles)", c => c.AttackRangeTiles, (c, v) => new(c.BaseDamage, c.DefenseScale, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, v)),
+            Vitals("Ticks between regeneration", r => r.RegenIntervalTicks, (r, v) => new(v, r.HpPerRegen, r.MpPerRegen)),
+            Vitals("HP regenerated", r => r.HpPerRegen, (r, v) => new(r.RegenIntervalTicks, v, r.MpPerRegen)),
+            Vitals("MP regenerated", r => r.MpPerRegen, (r, v) => new(r.RegenIntervalTicks, r.HpPerRegen, v)),
+            Levels("Experience for level 2", p => p.BaseExperience, (p, v) => new(v, p.ExperienceGrowthPerMille, p.MaxLevel, p.StatPointsPerLevel, p.PartySharePercent)),
+            Levels("Experience growth (per mille)", p => p.ExperienceGrowthPerMille, (p, v) => new(p.BaseExperience, v, p.MaxLevel, p.StatPointsPerLevel, p.PartySharePercent)),
+            Levels("Highest level", p => p.MaxLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, v, p.StatPointsPerLevel, p.PartySharePercent)),
+            Levels("Stat points per level", p => p.StatPointsPerLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, v, p.PartySharePercent)),
+            Levels("Party share (percent)", p => p.PartySharePercent, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, p.StatPointsPerLevel, v)),
+            Field("Loot and shops", "Drop chance (per mille)", r => r.Loot.GlobalChanceMultiplierPerMille, (r, v) => r with { Loot = new LootRules(v) }),
+            Field("Loot and shops", "Buy price (per mille)", r => r.Shops.BuyMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(v, r.Shops.SellMultiplierPerMille) }),
+            Field("Loot and shops", "Sell price (per mille)", r => r.Shops.SellMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(r.Shops.BuyMultiplierPerMille, v) }),
+        ];
+    }
+
+    /// <summary>Every editable number.</summary>
+    public IReadOnlyList<RuleField> Fields { get; }
+
+    /// <summary>Reads the rules of a workspace and edits them through it.</summary>
+    public void AttachSession(IEditorWorkspaceSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (_session is not null)
+        {
+            _session.StateChanged -= OnStateChanged;
+        }
+
+        _session = session;
+        _session.StateChanged += OnStateChanged;
+        Status = string.Empty;
+        Load();
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e) => Load();
+
+    private void Load()
+    {
+        if (_session?.TryGetDraftSnapshot(out var snapshot) == true)
+        {
+            _rules = snapshot.Rules;
+            foreach (var field in Fields)
+            {
+                field.Load(_rules);
+            }
+        }
+    }
+
+    private void Apply(RuleField field, Func<GameRules, int, GameRules> write, int value)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _session.Apply(new SetRuleEdit(write(_rules, value)));
+            Status = "Edit staged.";
+        }
+        catch (ArgumentException exception)
+        {
+            Status = $"{field.Label}: {exception.Message}";
+            field.Load(_rules);
+        }
+    }
+
+    private RuleField Field(string group, string label, Func<GameRules, int> read, Func<GameRules, int, GameRules> write) =>
+        new(group, label, read, write, Apply);
+
+    private RuleField Movement(string label, Func<MovementRules, int> read, Func<MovementRules, int, MovementRules> write) =>
+        Field("Movement", label, r => read(r.Movement), (r, v) => r with { Movement = write(r.Movement, v) });
+
+    private RuleField Combat(string label, Func<CombatRules, int> read, Func<CombatRules, int, CombatRules> write) =>
+        Field("Combat", label, r => read(r.Combat), (r, v) => r with { Combat = write(r.Combat, v) });
+
+    private RuleField Vitals(string label, Func<VitalsRules, int> read, Func<VitalsRules, int, VitalsRules> write) =>
+        Field("Health and mana", label, r => read(r.Vitals), (r, v) => r with { Vitals = write(r.Vitals, v) });
+
+    private RuleField Levels(string label, Func<ProgressionRules, int> read, Func<ProgressionRules, int, ProgressionRules> write) =>
+        Field("Levels", label, r => read(r.Progression), (r, v) => r with { Progression = write(r.Progression, v) });
+}

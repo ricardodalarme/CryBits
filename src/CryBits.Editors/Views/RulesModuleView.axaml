@@ -1,0 +1,33 @@
+<UserControl
+    x:Class="CryBits.Editors.Views.RulesModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:rules="using:CryBits.Editors.Modules.Rules"
+    x:DataType="rules:RulesEditorViewModel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <StackPanel Spacing="4">
+            <TextBlock Text="Rules" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Status}" Opacity="0.85" TextWrapping="Wrap" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding Fields}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="rules:RuleField">
+                        <Grid ColumnDefinitions="140,260,160" Margin="0,3">
+                            <TextBlock Text="{Binding Group}" Opacity="0.6" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
+                            <NumericUpDown
+                                Grid.Column="2"
+                                AutomationProperties.Name="{Binding Label}"
+                                FormatString="0"
+                                ParsingNumberStyle="Integer"
+                                Increment="1"
+                                Value="{Binding Value, Mode=TwoWay}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

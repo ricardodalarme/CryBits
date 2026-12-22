@@ -68,7 +68,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" ColumnDefinitions="240,*,380" ColumnSpacing="0">
+        <Grid Grid.Row="1" ColumnDefinitions="180,*,260" ColumnSpacing="0">
             <Border Grid.Column="0" Padding="12" BorderThickness="0,0,1,0" BorderBrush="#2A2A31" Background="#17171C">
                 <StackPanel Spacing="12">
                     <TextBlock Text="Modules" FontWeight="SemiBold" Opacity="0.7" />

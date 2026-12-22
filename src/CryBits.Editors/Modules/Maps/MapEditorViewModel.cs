@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Workspace.Documents;
 using CryBits.Content.Workspace.Editing;
@@ -11,6 +12,8 @@ using CryBits.Editors.Rendering;
 using CryBits.Editors.Services;
 using CryBits.Editors.ViewModels;
 using CryBits.Rendering.Assets;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Skia;
 using CryBits.Rendering.Text;
 using System.Collections.Immutable;
@@ -59,6 +62,8 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     private AssetCatalog _assets = AssetCatalog.Empty;
     private ImmutableArray<MapContent> _maps = [];
     private MapContent? _map;
+    private DefinitionSet _definitions = DefinitionSet.Empty;
+    private LocalizationSet _localization = LocalizationSet.Empty;
     private ContentRevision _revision = ContentRevision.Empty;
     private MapCanvasFrame? _frame;
     private SkiaImageCache? _images;
@@ -171,9 +176,16 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             if (SetProperty(ref _selectedPaletteIndex, Math.Clamp(value, 0, Math.Max(0, _palette.Count - 1))))
             {
                 RefreshInspector();
+                OnPropertyChanged(nameof(SelectedPaletteImage));
             }
         }
     }
+
+    /// <summary>The image file the tile picker shows, or <see langword="null"/>.</summary>
+    public string? SelectedPaletteImage =>
+        SelectedPaletteEntry is { } entry && _assetImages is EditorAssetImageSource images
+            ? images.FileOf(entry.Asset)
+            : null;
 
     /// <summary>The selected NPC index in <see cref="NpcChoices"/>.</summary>
     public int SelectedNpcIndex
@@ -201,7 +213,14 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     public MapToolKind ActiveTool
     {
         get => _activeTool;
-        set => SetProperty(ref _activeTool, value);
+        set
+        {
+            if (SetProperty(ref _activeTool, value))
+            {
+                // The collision tool shows the blocked tiles.
+                InvalidateFrame();
+            }
+        }
     }
 
     /// <summary>The active tool index for the tool picker.</summary>
@@ -637,7 +656,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             || _frame.Revision != _revision
             || _frame.Camera != Viewport.Camera)
         {
-            _frame = _scene.Build(_map, _revision, Viewport.Camera);
+            _frame = _scene.Build(_map, _revision, Viewport.Camera, Overlay(_map));
         }
 
         return _frame;
@@ -926,12 +945,9 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
             return false;
         }
 
-        if (MapEditFactory.Erase(_map.Definition, tile, _activeLayer) is not { } edit)
-        {
-            Status = "This map palette has no empty slot; add an empty palette entry before erasing.";
-            return false;
-        }
-
+        // Without an empty palette slot, the unauthored cell is palette 0, cell 0,0.
+        var edit = MapEditFactory.Erase(_map.Definition, tile, _activeLayer)
+            ?? MapEditFactory.Paint(_map.Definition.Id, tile, _activeLayer, MapEditFactory.EmptyTile);
         return Apply(edit, continueStroke);
     }
 
@@ -1208,6 +1224,8 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
         MapId previousMapId = _map?.Definition.Id ?? MapId.Empty;
         MapDefinition? previousDefinition = _map?.Definition;
         _revision = snapshot.Revision;
+        _definitions = snapshot.Definitions;
+        _localization = snapshot.Localization;
         _maps = [.. snapshot.Maps.Items];
         _mapIds = [.. _maps.Select(static map => map.Definition.Id)];
         _npcIds = [.. snapshot.Definitions.Npcs.Items.Select(static npc => npc.Id)];
@@ -1267,15 +1285,15 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
     private void RebuildChoices()
     {
         _mapChoices.Clear();
-        foreach (MapId id in _mapIds)
+        foreach (MapContent map in _maps)
         {
-            _mapChoices.Add(Short(id.Value));
+            _mapChoices.Add(Text(map.Definition.Name));
         }
 
         _npcChoices.Clear();
         foreach (ContentId<NpcDefinition> npc in _npcIds)
         {
-            _npcChoices.Add(Short(npc.Value));
+            _npcChoices.Add(_definitions.Npcs.TryGet(npc, out var definition) ? Text(definition.Name) : Short(npc.Value));
         }
 
         OnPropertyChanged(nameof(SelectedMapIndex));
@@ -1297,13 +1315,90 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IMapCanvasSource
                     _assets.TryGet(asset, out descriptor);
                 }
 
-                _palette.Add(new MapPaletteEntry(index, asset, descriptor));
+                var tileset = _definitions.Tilesets.Items.FirstOrDefault(candidate => candidate.Texture == asset);
+                _palette.Add(new MapPaletteEntry(index, asset, descriptor)
+                {
+                    Name = tileset is null ? null : Text(tileset.Name),
+                });
             }
         }
 
         SelectedPaletteIndex = Math.Min(_selectedPaletteIndex, Math.Max(0, _palette.Count - 1));
+        OnPropertyChanged(nameof(SelectedPaletteImage));
         OnPropertyChanged(nameof(SelectedPaletteEntry));
         OnPropertyChanged(nameof(PaletteSummary));
+    }
+
+    private string Text(LocalizationKey key) => _localization.Get(key);
+
+    /// <summary>What the tiles do not show: characters, warps, the player start and blocked tiles.</summary>
+    private IEnumerable<DrawCommand> Overlay(MapContent map)
+    {
+        if (ActiveToolIndex == (int)MapToolKind.Collision)
+        {
+            foreach (var chunk in map.Chunks.Values)
+            {
+                var origin = chunk.Coord.ToTileRect();
+                for (var index = 0; index < TileLayer.Length; index++)
+                {
+                    var x = index % ChunkCoord.SizeInTiles;
+                    var y = index / ChunkCoord.SizeInTiles;
+                    if (chunk.Collision.IsBlocked(x, y))
+                    {
+                        yield return Marker(new TilePosition(origin.X + x, origin.Y + y), new Rgba(230, 70, 60, 110));
+                    }
+                }
+            }
+        }
+
+        foreach (var warp in map.Definition.Warps)
+        {
+            yield return Marker(warp.From, new Rgba(70, 140, 255, 150));
+        }
+
+        foreach (var spawn in map.Definition.Spawns)
+        {
+            yield return Marker(spawn.Position, new Rgba(80, 230, 120, 150));
+        }
+
+        foreach (var placement in map.Definition.Npcs)
+        {
+            if (!_definitions.Npcs.TryGet(placement.Npc, out var npc) ||
+                !_assets.TryGet(npc.Sprite, out var sprite))
+            {
+                yield return Marker(placement.Position, new Rgba(255, 190, 40, 180));
+                continue;
+            }
+
+            // A sheet shows its standing frame facing down; any other image is shown whole.
+            var frame = sprite.Frames.Length == 12 ? sprite.Frames[6] : default;
+            var source = sprite.Frames.Length == 12
+                ? new RectF(frame.X, frame.Y, frame.Width, frame.Height)
+                : new RectF(0, 0, sprite.Width, sprite.Height);
+            var world = placement.Position.ToWorld();
+            yield return new DrawSprite(
+                npc.Sprite,
+                RectF.FromWorld(
+                    world.X,
+                    world.Y,
+                    (int)source.Width * MapViewport.WorldUnitsPerPixel,
+                    (int)source.Height * MapViewport.WorldUnitsPerPixel),
+                source,
+                SceneLayers.Characters,
+                world.Y,
+                Rgba.White,
+                SpriteFlip.None);
+        }
+    }
+
+    private static DrawQuad Marker(TilePosition tile, Rgba color)
+    {
+        var world = tile.ToWorld();
+        return new DrawQuad(
+            RectF.FromWorld(world.X, world.Y, WorldUnits.PerTile, WorldUnits.PerTile),
+            color,
+            SceneLayers.Overlays,
+            world.Y);
     }
 
     private void RefreshSelection(bool loadAttributeEditor = true)

@@ -41,14 +41,6 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <StackPanel Spacing="1">
-                    <TextBlock Text="Source X" FontSize="11" Opacity="0.6" />
-                    <TextBox Width="64" Text="{Binding PaintSourceX, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
-                    <TextBlock Text="Source Y" FontSize="11" Opacity="0.6" />
-                    <TextBox Width="64" Text="{Binding PaintSourceY, Mode=TwoWay}" />
-                </StackPanel>
-                <StackPanel Spacing="1">
                     <TextBlock Text="Flags" FontSize="11" Opacity="0.6" />
                     <ComboBox
                         Width="120"
@@ -98,12 +90,13 @@
             </StackPanel>
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="220,*,300" ColumnSpacing="10">
+        <Grid Grid.Row="1" ColumnDefinitions="274,*,200" ColumnSpacing="10">
             <Border BorderThickness="1" BorderBrush="#3A3A44" Background="#17171C" Padding="6">
-                <Grid RowDefinitions="Auto,*" RowSpacing="6">
-                    <TextBlock Text="Palette" FontWeight="SemiBold" />
+                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6">
+                    <TextBlock Text="Tilesets" FontWeight="SemiBold" />
                     <ListBox
                         Grid.Row="1"
+                        AutomationProperties.Name="Tilesets"
                         ItemsSource="{Binding Palette}"
                         SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}"
                         Background="Transparent"
@@ -114,6 +107,15 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock Grid.Row="2" Text="Click a tile to paint with it" FontSize="11" Opacity="0.6" />
+                    <ScrollViewer Grid.Row="3" MaxHeight="270" HorizontalScrollBarVisibility="Auto">
+                        <rendering:TilePickerControl
+                            AutomationProperties.Name="Tile"
+                            ImagePath="{Binding SelectedPaletteImage}"
+                            SourceX="{Binding PaintSourceX, Mode=TwoWay}"
+                            SourceY="{Binding PaintSourceY, Mode=TwoWay}"
+                            Picked="OnTilePicked" />
+                    </ScrollViewer>
                 </Grid>
             </Border>
 
@@ -134,12 +136,12 @@
                 Padding="8">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
                     <TextBlock Text="Selection" FontWeight="SemiBold" />
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+                    <WrapPanel Grid.Row="1">
                         <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
                         <TextBox Width="60" Text="{Binding AttributeLight, Mode=TwoWay}" />
                         <TextBox Width="110" Text="{Binding AttributeTrigger, Mode=TwoWay}" />
                         <Button Content="Apply" Command="{Binding ApplyAttributeCommand}" />
-                    </StackPanel>
+                    </WrapPanel>
                     <ListBox
                         Grid.Row="2"
                         ItemsSource="{Binding InspectorLines}"

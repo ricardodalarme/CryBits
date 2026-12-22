@@ -446,6 +446,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
     private async Task<EditorPublishResult> PublishCoreAsync(CancellationToken ct)
     {
+        // Every await resumes on the caller: StateChanged below reaches buttons and views.
         var input = CaptureInput();
         if (!input.HasChanges)
         {
@@ -456,7 +457,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
                 "The workspace has no changes to publish.");
         }
 
-        var validation = await Task.Run(() => Validate(input, ct), ct).ConfigureAwait(false);
+        var validation = await Task.Run(() => Validate(input, ct), ct).ConfigureAwait(true);
         if (validation.HasErrors)
         {
             return new EditorPublishResult(
@@ -473,7 +474,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
             draftSnapshot = await Task.Run(
                     () => BuildWorkspace(input).BuildDraftSnapshot(),
                     ct)
-                .ConfigureAwait(false);
+                .ConfigureAwait(true);
         }
         catch (InvalidOperationException exception)
         {
@@ -496,7 +497,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
             .Distinct()
             .ToArray();
 
-        var uploads = await _assetUploads.UploadMissingAsync(uploadHashes, ct).ConfigureAwait(false);
+        var uploads = await _assetUploads.UploadMissingAsync(uploadHashes, ct).ConfigureAwait(true);
         if (!uploads.Succeeded)
         {
             return new EditorPublishResult(
@@ -515,7 +516,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         {
             receipt = await _gateway
                 .PublishDraftAsync(input.BaseRevision, ContentRevision.Empty, input.Commands, referencedHashes, ct)
-                .ConfigureAwait(false);
+                .ConfigureAwait(true);
         }
         catch (EditorContentConflictException exception)
         {
