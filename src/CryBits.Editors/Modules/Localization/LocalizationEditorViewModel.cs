@@ -559,11 +559,6 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(selectedKey))
-        {
-            keys.Add(new LocalizationKey(selectedKey));
-        }
-
         string localeCode = string.IsNullOrWhiteSpace(_selectedLocale) ? _set.FallbackLocale : _selectedLocale;
         _set.Locales.TryGetValue(localeCode, out LocalizationCatalog? selectedCatalog);
         _set.Locales.TryGetValue(_set.FallbackLocale, out LocalizationCatalog? fallbackCatalog);
@@ -584,9 +579,9 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
                 fallbackValue));
         }
 
-        LocalizationEntryRow? match = string.IsNullOrEmpty(selectedKey)
-            ? _entries.FirstOrDefault()
-            : _entries.FirstOrDefault(row => string.Equals(row.Key.Value, selectedKey, StringComparison.Ordinal));
+        LocalizationEntryRow? match =
+            _entries.FirstOrDefault(row => string.Equals(row.Key.Value, selectedKey, StringComparison.Ordinal))
+            ?? _entries.FirstOrDefault();
         _selectedEntry = match;
         if (match is not null)
         {

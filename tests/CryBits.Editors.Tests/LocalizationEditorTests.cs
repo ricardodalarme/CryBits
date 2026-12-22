@@ -234,6 +234,24 @@ public sealed class LocalizationEditorTests
         Assert.Equal(["en", "pt-BR", "zh-Hant-TW"], module.Locales);
     }
 
+    [Fact]
+    public void RemovingTheLastDefinitionOfAKey_RemovesItsRow()
+    {
+        var gateway = new FakeContentServiceGateway { BaseSnapshot = MultiLocaleBase() };
+        using var session = new EditorWorkspaceSession(MultiLocaleBase(), gateway, "test-editor");
+        using var module = new LocalizationEditorViewModel();
+        module.AttachSession(session);
+        module.NewKey = "temporary";
+        module.NewValue = "Soon gone";
+        module.AddEntry();
+        module.SelectedEntry = module.Entries.Single(row => row.KeyText == "temporary");
+
+        module.RemoveEntry();
+
+        Assert.DoesNotContain(module.Entries, row => row.KeyText == "temporary");
+        Assert.NotNull(module.SelectedEntry);
+    }
+
     private static ContentSnapshot MultiLocaleBase()
     {
         var localization = new LocalizationSet(
