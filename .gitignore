@@ -353,3 +353,6 @@ Dev/
 
 # Local tickets, research and notes (never committed)
 /.work/
+
+# Local development database
+crybits.db*
