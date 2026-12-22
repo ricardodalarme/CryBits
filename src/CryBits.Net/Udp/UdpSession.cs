@@ -299,35 +299,19 @@ internal sealed class UdpSession : ISessionChannel
     /// <summary>Waits for acknowledgements until none are missing, they stop coming, or the limit passes.</summary>
     private async Task DrainAsync()
     {
-        var time = TimeProvider.System;
-        var started = time.GetTimestamp();
-        var advanced = started;
-        var fewest = int.MaxValue;
+        var drain = new CloseDrain(TimeProvider.System, _options.CloseDrainTimeout, _options.CloseDrainLimit);
 
         while (true)
         {
             var progress = _progress.WaitAsync(CancellationToken.None);
 
-            if (CloseReason is not null || !HasPending())
-            {
-                return;
-            }
-
-            var outstanding = Outstanding();
-            if (outstanding < fewest)
-            {
-                fewest = outstanding;
-                advanced = time.GetTimestamp();
-            }
-
-            if (time.GetElapsedTime(advanced) >= _options.CloseDrainTimeout
-                || time.GetElapsedTime(started) >= _options.CloseDrainLimit)
+            if (CloseReason is not null || !HasPending() || drain.GivesUp(Outstanding()))
             {
                 return;
             }
 
             // A fragmented message raises no event until all of it arrived, so look again regularly.
-            await progress.WaitAsync(DrainPoll, time)
+            await progress.WaitAsync(DrainPoll, TimeProvider.System)
                 .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }

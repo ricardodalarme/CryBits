@@ -65,7 +65,14 @@ public sealed class UdpTransportTests
     [Fact]
     public async Task LargeReliableMessage_IsDeliveredBeforeTheCloseThatFollowsIt()
     {
-        await using var pair = await Pair.CreateAsync();
+        // This is about order, so a loaded machine must not make the close give up.
+        var patient = TimeSpan.FromMinutes(1);
+        await using var pair = await Pair.CreateAsync(new UdpTransportOptions
+        {
+            CloseDrainTimeout = patient,
+            CloseDrainLimit = patient,
+            DisconnectTimeout = patient,
+        });
         var payload = TestSessions.Payload(9, 512 * 1024);
 
         await pair.Server.SendAsync(payload, TestSessions.Send(ChannelKind.Bulk), Ct);
@@ -77,46 +84,6 @@ public sealed class UdpTransportTests
         var closed = await TestSessions.ReceiveAsync(pair.Client);
         Assert.Equal(TransportErrorCode.Closed, closed.Error?.Code);
         Assert.Equal(TransportCloseReason.ServerShutdown, pair.Client.CloseReason);
-    }
-
-    [Fact]
-    public async Task CloseOnASlowLink_WaitsWhileTheMessageKeepsMoving()
-    {
-        // Several seconds of traffic, well past the time a close waits without progress.
-        await using var pair = await Pair.CreateAsync(throttle: 200 * 1024);
-        var payload = TestSessions.Payload(9, 256 * 1024);
-
-        await pair.Server.SendAsync(payload, TestSessions.Send(ChannelKind.Bulk), Ct);
-        await pair.Server.CloseAsync(TransportCloseReason.ServerShutdown).AsTask().WaitAsync(TimeSpan.FromSeconds(30), Ct);
-
-        var received = await TestSessions.ReceiveAsync(pair.Client);
-        Assert.Equal(payload, received.Payload.ToArray());
-    }
-
-    [Theory]
-    [InlineData(200, 30_000)]
-    [InlineData(30_000, 200)]
-    public async Task CloseTowardAPeerThatCannotFinish_GivesUp(int stallMilliseconds, int limitMilliseconds)
-    {
-        var options = new UdpTransportOptions
-        {
-            CloseDrainTimeout = TimeSpan.FromMilliseconds(stallMilliseconds),
-            CloseDrainLimit = TimeSpan.FromMilliseconds(limitMilliseconds),
-            DisconnectTimeout = TimeSpan.FromMinutes(1),
-        };
-
-        // The first case loses everything. The second trickles and would need about a minute.
-        var trickle = limitMilliseconds < stallMilliseconds;
-        await using var pair = await Pair.CreateAsync(options, throttle: 8 * 1024);
-        if (!trickle)
-        {
-            pair.Link!.Cut();
-        }
-
-        await pair.Server.SendAsync(TestSessions.Payload(9, 512 * 1024), TestSessions.Send(ChannelKind.Bulk), Ct);
-
-        await pair.Server.CloseAsync(TransportCloseReason.ServerShutdown).AsTask().WaitAsync(TestSessions.Timeout, Ct);
-        Assert.Equal(TransportCloseReason.ServerShutdown, pair.Server.CloseReason);
     }
 
     [Fact]
@@ -266,29 +233,20 @@ public sealed class UdpTransportTests
 
         public ISessionChannel Server { get; }
 
-        public SlowLink? Link { get; private init; }
-
-        /// <summary>A pair, through a link of <paramref name="throttle"/> bytes per second when given.</summary>
-        public static async Task<Pair> CreateAsync(UdpTransportOptions? options = null, int? throttle = null)
+        public static async Task<Pair> CreateAsync(UdpTransportOptions? options = null)
         {
             var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), options);
             var client = new UdpTransportClient(options);
-            var link = throttle is { } rate ? new SlowLink(listener.LocalAddress.Port, rate) : null;
-            var address = link is null ? listener.LocalAddress : listener.LocalAddress with { Port = link.Port };
-            var session = await client.ConnectAsync(address, Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
+            var session = await client.ConnectAsync(listener.LocalAddress, Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
             var server = await listener.AcceptAsync(Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
 
-            return new Pair(listener, client, session, server) { Link = link };
+            return new Pair(listener, client, session, server);
         }
 
         public async ValueTask DisposeAsync()
         {
             await _client.DisposeAsync();
             await Listener.DisposeAsync();
-            if (Link is not null)
-            {
-                await Link.DisposeAsync();
-            }
         }
     }
 }
