@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -8,7 +9,7 @@ namespace CryBits.Modules;
 /// <summary>The layout of a type as two programs must agree on it: every field name and type, all the way down.</summary>
 internal static class TypeShape
 {
-    /// <summary>Appends the shape and returns the path of the first field that is not an exact number, or null.</summary>
+    /// <summary>Appends the shape and returns the path of the first field that is not an exact value, or null.</summary>
     public static string? Describe(Type type, StringBuilder text)
     {
         string? inexact = null;
@@ -46,6 +47,12 @@ internal static class TypeShape
             return;
         }
 
+        // Anything else of the runtime may hide a float (vectors, Complex) or a machine's own clock.
+        if (type.IsValueType && IsRuntime(type) && !Recognised(type))
+        {
+            inexact ??= $"{path} ({type.Name})";
+        }
+
         // What a generic type holds is part of the contract: a list entry, or the target of a content id.
         if (type.IsGenericType)
         {
@@ -68,8 +75,7 @@ internal static class TypeShape
         }
 
         // Types of the runtime are named, not opened: their private fields are not part of a game's contract.
-        var space = type.Namespace ?? "";
-        if (space == "System" || space.StartsWith("System.", StringComparison.Ordinal) || !open.Add(type))
+        if (IsRuntime(type) || !open.Add(type))
         {
             return;
         }
@@ -93,6 +99,16 @@ internal static class TypeShape
         text.Append('}');
         open.Remove(type);
     }
+
+    private static bool IsRuntime(Type type) =>
+        type.Namespace is { } space && (space == "System" || space.StartsWith("System.", StringComparison.Ordinal));
+
+    /// <summary>The runtime's value types that are exact numbers, ids, or only hold other checked types.</summary>
+    private static bool Recognised(Type type) =>
+        type.IsPrimitive || type == typeof(Guid)
+        || (type.IsGenericType && (Nullable.GetUnderlyingType(type) is not null
+            || type.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
+            || type.Name.StartsWith("ValueTuple`", StringComparison.Ordinal)));
 
     /// <summary>The instance fields of a type and its base types, base first, each in declaration order.</summary>
     private static IEnumerable<FieldInfo> Fields(Type type)

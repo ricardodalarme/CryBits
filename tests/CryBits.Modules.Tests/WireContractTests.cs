@@ -120,6 +120,26 @@ public sealed partial class WireContractTests
         Assert.False(WireContract.TryRead<Toned>([0, 4, 0, 0, 0], out _));
     }
 
+    [Message("mygame.positive")]
+    private readonly partial record struct Positive
+    {
+        public Positive(int amount)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(amount);
+            Amount = amount;
+        }
+
+        public int Amount { get; }
+    }
+
+    [Fact]
+    public void Values_a_constructor_refuses_are_not_read()
+    {
+        Assert.True(WireContract.TryRead<Positive>([1, 0, 0, 0], out var good));
+        Assert.Equal(1, good.Amount);
+        Assert.False(WireContract.TryRead<Positive>([255, 255, 255, 255], out _));
+    }
+
     [Fact]
     public void A_command_is_its_fields_and_nothing_else() =>
         Assert.Equal(8, WireContract.ToBytes(new Mine(new EntityHandle(1, 2))).Length);

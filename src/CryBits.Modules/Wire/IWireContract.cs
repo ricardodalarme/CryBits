@@ -12,7 +12,10 @@ public interface IWireContract<TSelf>
     /// <summary>Appends a value.</summary>
     static abstract void Write(ref WireWriter writer, in TSelf value);
 
-    /// <summary>Reads a value. Bad bytes mark the reader as failed; they never throw.</summary>
+    /// <summary>
+    /// Reads a value. Bad bytes mark the reader as failed. Only a constructor that checks its arguments can
+    /// throw, so read bytes from outside with <see cref="WireContract.TryRead"/>.
+    /// </summary>
     static abstract TSelf Read(ref WireReader reader);
 }
 
@@ -36,7 +39,18 @@ public static class WireContract
         where T : struct, IWireContract<T>
     {
         var reader = new WireReader(bytes);
-        var read = T.Read(ref reader);
+        T read;
+        try
+        {
+            read = T.Read(ref reader);
+        }
+        catch (Exception)
+        {
+            // A constructor of the game refused the values. Whoever sent the bytes chose them.
+            value = default;
+            return false;
+        }
+
         var ok = !reader.Failed && reader.Remaining == 0;
         value = ok ? read : default;
         return ok;
