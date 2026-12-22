@@ -32,6 +32,8 @@ namespace CryBits.Simulation.Systems.Dialogues;
         typeof(InventoryState),
         typeof(ProgressionComponent),
         typeof(VitalsComponent),
+        typeof(PlayerProfile),
+        typeof(EquipmentState),
         typeof(Position),
         typeof(NpcState),
         typeof(ZoneTransfer),
@@ -41,8 +43,6 @@ namespace CryBits.Simulation.Systems.Dialogues;
         typeof(DialogueSession),
         typeof(QuestLog),
         typeof(InventoryState),
-        typeof(ProgressionComponent),
-        typeof(VitalsComponent),
         typeof(ShopSession),
     ],
     After = [typeof(ShopSystem)],
@@ -148,8 +148,7 @@ public sealed class DialogueSystem : ISystem
         var actor = command.Actor;
         if (!world.Entities.IsAlive(actor)
             || !world.Has<DialogueSession>(actor)
-            || world.Read<DialogueSession>(actor) is not { IsOpen: true } session
-            || !context.Content.Definitions.Get<DialogueDefinition>().TryGet(session.Dialogue, out var dialogue))
+            || world.Read<DialogueSession>(actor) is not { IsOpen: true } session)
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -158,6 +157,12 @@ public sealed class DialogueSystem : ISystem
         if (command.Choice == DialogueChooseCommand.Leave)
         {
             Close(context, actor);
+            return;
+        }
+
+        if (!context.Content.Definitions.Get<DialogueDefinition>().TryGet(session.Dialogue, out var dialogue))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
@@ -171,16 +176,36 @@ public sealed class DialogueSystem : ISystem
         }
 
         var choice = dialogue.Nodes[session.Node].Choices[command.Choice];
-        if (choice.FinishesQuest is { } finished && !TryFinish(context, actor, finished, out var reason))
+        if (!TryPrepareChoice(
+                context,
+                actor,
+                in choice,
+                out var nextInventory,
+                out var nextLog,
+                out var hasInventory,
+                out var hasLog,
+                out var experience,
+                out var reason))
         {
             Reject(context, actor, command.Sequence, reason);
             return;
         }
 
-        if (choice.StartsQuest is { } started && !TryStart(context, actor, started))
+        if (hasInventory && !nextInventory.Equals(world.Read<InventoryState>(actor)))
         {
-            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
+            using var write = world.Write<InventoryState>(actor);
+            write.Value = nextInventory;
+        }
+
+        if (hasLog)
+        {
+            using var write = world.Write<QuestLog>(actor);
+            write.Value = nextLog;
+        }
+
+        if (experience > 0)
+        {
+            context.Events?.Emit(new ExperienceAwardedEvent(actor, experience, context.Tick.Tick));
         }
 
         var speaker = session.Speaker;
@@ -193,7 +218,10 @@ public sealed class DialogueSystem : ISystem
         {
             if (dialogue.Nodes[node].Key == choice.Next)
             {
-                Show(context, actor, speaker, world.Read<NpcState>(speaker).Definition, dialogue, node);
+                var speakerDefinition = world.Has<NpcState>(speaker)
+                    ? world.Read<NpcState>(speaker).Definition
+                    : default;
+                Show(context, actor, speaker, speakerDefinition, dialogue, node);
                 return;
             }
         }
@@ -242,10 +270,68 @@ public sealed class DialogueSystem : ISystem
         return true;
     }
 
-    private static bool TryStart(in SystemContext context, EntityHandle actor, ContentId<QuestDefinition> quest)
+    private bool TryPrepareChoice(
+        in SystemContext context,
+        EntityHandle actor,
+        in DialogueChoice choice,
+        out InventoryState nextInventory,
+        out QuestLog nextLog,
+        out bool hasInventory,
+        out bool hasLog,
+        out long experience,
+        out CommandRejectionReason reason)
+    {
+        nextInventory = default;
+        nextLog = default;
+        hasInventory = false;
+        hasLog = false;
+        experience = 0;
+        reason = CommandRejectionReason.InvalidState;
+
+        if (choice.StartsQuest is not null && choice.FinishesQuest is not null)
+        {
+            return false;
+        }
+
+        if (choice.FinishesQuest is { } finished)
+        {
+            if (!TryPrepareFinish(context, actor, finished, out nextInventory, out nextLog, out experience, out reason))
+            {
+                return false;
+            }
+
+            hasInventory = true;
+            hasLog = true;
+            return true;
+        }
+
+        if (choice.StartsQuest is { } started)
+        {
+            if (!TryPrepareStart(context, actor, started, out nextLog, out reason))
+            {
+                return false;
+            }
+
+            hasLog = true;
+            return true;
+        }
+
+        return true;
+    }
+
+    private static bool TryPrepareStart(
+        in SystemContext context,
+        EntityHandle actor,
+        ContentId<QuestDefinition> quest,
+        out QuestLog nextLog,
+        out CommandRejectionReason reason)
     {
         var world = context.World;
-        if (QuestRules.State(world, context.Content, actor, quest) != QuestState.Available)
+        nextLog = default;
+        reason = CommandRejectionReason.InvalidState;
+
+        if (QuestRules.State(world, context.Content, actor, quest) != QuestState.Available
+            || !world.Has<QuestLog>(actor))
         {
             return false;
         }
@@ -257,22 +343,36 @@ public sealed class DialogueSystem : ISystem
             return false;
         }
 
-        using var write = world.Write<QuestLog>(actor);
-        write.Value = log.With(slot, new QuestEntry(quest, 0, 0, 0, 0, Done: false));
+        nextLog = log.With(slot, new QuestEntry(quest, 0, 0, 0, 0, Done: false));
         return true;
     }
 
-    private bool TryFinish(
+    private bool TryPrepareFinish(
         in SystemContext context,
         EntityHandle actor,
         ContentId<QuestDefinition> id,
+        out InventoryState nextInventory,
+        out QuestLog nextLog,
+        out long experience,
         out CommandRejectionReason reason)
     {
         var world = context.World;
+        nextInventory = default;
+        nextLog = default;
+        experience = 0;
         reason = CommandRejectionReason.InvalidState;
+
         if (QuestRules.State(world, context.Content, actor, id) != QuestState.Ready
             || !context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
-            || !world.Has<InventoryState>(actor))
+            || !world.Has<InventoryState>(actor)
+            || !world.Has<QuestLog>(actor))
+        {
+            return false;
+        }
+
+        var log = world.Read<QuestLog>(actor);
+        var slot = log.IndexOf(id);
+        if (slot < 0)
         {
             return false;
         }
@@ -309,20 +409,9 @@ public sealed class DialogueSystem : ISystem
             next = added;
         }
 
-        if (next != inventory)
-        {
-            using var write = world.Write<InventoryState>(actor);
-            write.Value = next;
-        }
-
-        var log = world.Read<QuestLog>(actor);
-        var slot = log.IndexOf(id);
-        using (var write = world.Write<QuestLog>(actor))
-        {
-            write.Value = log.With(slot, log[slot] with { Done = true });
-        }
-
-        LevelingSystem.Award(context, actor, quest.Experience);
+        nextInventory = next;
+        nextLog = log.With(slot, log[slot] with { Done = true });
+        experience = quest.Experience;
         return true;
     }
 
@@ -341,6 +430,8 @@ public sealed class DialogueSystem : ISystem
                 || (world.Has<ZoneTransfer>(actor) && world.Read<ZoneTransfer>(actor).HasTarget)
                 || !world.Entities.IsAlive(npc)
                 || IsDead(world, npc)
+                || !world.Has<Position>(actor)
+                || !world.Has<Position>(npc)
                 || !Within(world.Read<Position>(actor), world.Read<Position>(npc), LeaveRange))
             {
                 Close(context, actor);

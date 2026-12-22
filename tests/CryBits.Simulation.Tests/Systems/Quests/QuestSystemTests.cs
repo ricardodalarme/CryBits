@@ -12,6 +12,7 @@ using CryBits.Simulation.Tests.Systems.Dialogues;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Testing.Hashing;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Quests;
 
@@ -92,6 +93,36 @@ public sealed class QuestSystemTests
         Assert.Equal(0, Kills(zone, bystander, DialogueQuestTestKit.KillQuest, objective: 0));
     }
 
+    /// <summary>A dead party member on the same map does not share the kill.</summary>
+    [Fact]
+    public void Dead_party_member_does_not_share_the_kill()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var killer = zone.AddPlayer(1, new TilePosition(1, 1));
+        var aliveMember = zone.AddPlayer(2, new TilePosition(2, 1));
+        var deadMember = zone.AddPlayer(3, new TilePosition(3, 1));
+        var wolf = zone.AddNpc(10, new TilePosition(5, 5), DialogueQuestTestKit.Wolf);
+
+        zone.AcceptQuest(killer, DialogueQuestTestKit.KillQuest);
+        zone.AcceptQuest(aliveMember, DialogueQuestTestKit.KillQuest);
+        zone.AcceptQuest(deadMember, DialogueQuestTestKit.KillQuest);
+        using (var write = zone.World.Write<VitalsComponent>(deadMember))
+        {
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        Assert.True(zone.Parties.TryInvite(new Tick(0), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(2), out _));
+        Assert.True(zone.Parties.TryAccept(new Tick(1), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(2), out _));
+        Assert.True(zone.Parties.TryInvite(new Tick(2), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(3), out _));
+        Assert.True(zone.Parties.TryAccept(new Tick(3), CoreSystemTestKit.Key(1), CoreSystemTestKit.Key(3), out _));
+
+        Kill(zone, wolf, killer, tick: 10);
+
+        Assert.Equal(1, Kills(zone, killer, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(1, Kills(zone, aliveMember, DialogueQuestTestKit.KillQuest, objective: 0));
+        Assert.Equal(0, Kills(zone, deadMember, DialogueQuestTestKit.KillQuest, objective: 0));
+    }
+
     /// <summary>A handed-in quest no longer counts kills.</summary>
     [Fact]
     public void Done_quest_stops_counting()
@@ -136,8 +167,17 @@ public sealed class QuestSystemTests
 
         Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Pelt));
         Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
-        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
         Assert.True(zone.World.Read<QuestLog>(player)[zone.World.Read<QuestLog>(player).IndexOf(DialogueQuestTestKit.ItemQuest)].Done);
+
+        // The hand-in emits an experience fact; the leveling system applies it in the next phase, once.
+        var awarded = Assert.Single(zone.Events<ExperienceAwardedEvent>().ToArray());
+        Assert.Equal(player, awarded.Entity);
+        Assert.Equal(20, awarded.Amount);
+        Assert.Equal(0, zone.World.Read<ProgressionComponent>(player).Experience);
+        zone.RunPhase(SystemPhase.PostSimulation, 2);
+        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
+        zone.RunPhase(SystemPhase.PostSimulation, 2);
+        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
         Assert.Equal(
             QuestState.Done,
             QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
@@ -268,6 +308,7 @@ public sealed class QuestSystemTests
         zone.AcceptQuest(player, DialogueQuestTestKit.ItemQuest);
         Interact(zone, player, speaker, tick: 1);
         Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 2);
+        zone.RunPhase(SystemPhase.PostSimulation, 2);
         zone.AcceptQuest(player, DialogueQuestTestKit.KillQuest);
         Kill(zone, wolf, player, tick: 3);
         Kill(zone, wolf, player, tick: 4);
