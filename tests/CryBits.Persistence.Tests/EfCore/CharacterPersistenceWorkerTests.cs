@@ -167,7 +167,53 @@ public sealed class CharacterPersistenceWorkerTests
     }
 
     [Fact]
-    public async Task ASecondConflict_IsReportedAsFailed()
+    public async Task AFailedSave_StaysPendingUntilItIsStored()
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var character = TestData.Character();
+        gateway.Seed(character);
+        gateway.FailSaves = int.MaxValue;
+        var worker = CreateWorker(gateway, TimeSpan.Zero);
+
+        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Disconnect));
+        var outage = await worker.FlushAsync(TimeSpan.FromMilliseconds(300));
+
+        Assert.False(outage.IsComplete);
+        Assert.True(outage.Failed > 1);
+        Assert.True(worker.HasPending(character.Id));
+
+        gateway.FailSaves = 0;
+        var flush = await worker.FlushAsync(WaitLimit);
+
+        Assert.True(flush.IsComplete);
+        Assert.Equal(1, gateway.Stored(character.Id).Version);
+        Assert.False(worker.HasPending(character.Id));
+    }
+
+    [Fact]
+    public async Task ASaveThatLostItsAnswer_IsWrittenAgainInFull()
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var character = TestData.Character();
+        gateway.Seed(character);
+        gateway.LoseAnswers = 1;
+        var worker = CreateWorker(gateway, TimeSpan.Zero);
+        var played = character.WithState(
+            character.State with { Level = 9 },
+            character.ContentRevision,
+            TestData.Updated,
+            TestData.Updated);
+
+        Assert.True(worker.TryEnqueue(played, CharacterSnapshotPriority.Disconnect));
+        var flush = await worker.FlushAsync(WaitLimit);
+
+        Assert.True(flush.IsComplete);
+        Assert.Equal(9, gateway.Stored(character.Id).State.Level);
+        Assert.Equal(2, gateway.Stored(character.Id).Version);
+    }
+
+    [Fact]
+    public async Task ASecondConflict_IsReportedAndRetried()
     {
         var gateway = new FakeCharacterPersistenceGateway();
         var character = TestData.Character();
@@ -184,7 +230,7 @@ public sealed class CharacterPersistenceWorkerTests
         Assert.Contains(outcomes, outcome =>
             outcome.Disposition == CharacterPersistenceDisposition.Failed
             && outcome.Error?.Code == PersistenceErrors.Conflict);
-        Assert.Equal(0, gateway.Stored(character.Id).Version);
+        Assert.Equal(1, gateway.Stored(character.Id).Version);
     }
 
     [Fact]

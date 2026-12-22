@@ -18,7 +18,12 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// <para>
 /// A save that loses an optimistic race is reloaded and merged on the safe fields only (last seen and
 /// played time); the newer stored state is never overwritten by the stale snapshot. A second loss is
-/// reported as <see cref="CharacterPersistenceDisposition.Failed"/> so the caller can decide.
+/// reported as <see cref="CharacterPersistenceDisposition.Failed"/>.
+/// </para>
+/// <para>
+/// A failed write is never dropped: it is reported and retried with a growing delay, and the character
+/// stays pending (<see cref="HasPending"/>) until it is stored, so nobody loads the older copy. Only a
+/// character that no longer exists is given up.
 /// </para>
 /// <para>
 /// The server keeps handing the worker the version it loaded when the character joined, so the worker
@@ -45,6 +50,15 @@ public sealed class CharacterPersistenceWorker
     private readonly Dictionary<Guid, CharacterSnapshotWorkItem> _deferred = [];
     private readonly Dictionary<Guid, Task> _inFlight = [];
     private readonly Dictionary<Guid, long> _savedVersions = [];
+
+    /// <summary>Consecutive failed writes per character, for the retry delay. Guarded by the gate.</summary>
+    private readonly Dictionary<Guid, int> _retries = [];
+
+    /// <summary>
+    /// Characters whose last write failed without an answer about the version, so it may have committed.
+    /// Guarded by the gate.
+    /// </summary>
+    private readonly HashSet<Guid> _unconfirmed = [];
 
     /// <summary>Unwritten joint saves, oldest first. Guarded by the gate.</summary>
     private readonly List<Group> _groups = [];
@@ -533,6 +547,26 @@ public sealed class CharacterPersistenceWorker
                     .SaveAsync(snapshot, expectedVersion, CancellationToken.None)
                     .ConfigureAwait(false);
 
+                // A write that committed before its answer was lost moved the version; merging would keep
+                // that older state over this newer one.
+                if (result.IsFailure
+                    && result.Error.Code == PersistenceErrors.Conflict
+                    && IsUnconfirmed(item.CharacterId))
+                {
+                    var loaded = await _gateway
+                        .LoadAsync(item.CharacterId, CancellationToken.None)
+                        .ConfigureAwait(false);
+                    if (loaded.IsSuccess)
+                    {
+                        result = await _gateway
+                            .SaveAsync(
+                                snapshot with { Version = loaded.Value.Version },
+                                loaded.Value.Version,
+                                CancellationToken.None)
+                            .ConfigureAwait(false);
+                    }
+                }
+
                 if (result.IsSuccess)
                 {
                     disposition = CharacterPersistenceDisposition.Saved;
@@ -556,7 +590,7 @@ public sealed class CharacterPersistenceWorker
                     error = result.Error;
                 }
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception)
             {
                 error = PersistenceErrors.UnavailableError(
                     $"Writing character {item.CharacterId} failed: {exception.Message}");
@@ -572,18 +606,21 @@ public sealed class CharacterPersistenceWorker
                     _savedVersions[item.CharacterId] = version;
                 }
 
+                var hasNewer = _deferred.Remove(item.CharacterId, out var newer);
                 if (disposition == CharacterPersistenceDisposition.Failed)
                 {
                     _failed++;
+                    ScheduleRetry(hasNewer ? newer! : item, error);
                 }
                 else
                 {
                     _saved++;
-                }
-
-                if (_deferred.Remove(item.CharacterId, out var deferred))
-                {
-                    _due[item.CharacterId] = new DueSnapshot(deferred, _timeProvider.GetUtcNow());
+                    _retries.Remove(item.CharacterId);
+                    _unconfirmed.Remove(item.CharacterId);
+                    if (hasNewer)
+                    {
+                        _due[item.CharacterId] = new DueSnapshot(newer!, _timeProvider.GetUtcNow());
+                    }
                 }
             }
 
@@ -591,6 +628,40 @@ public sealed class CharacterPersistenceWorker
         }
 
         _observer?.Invoke(new CharacterPersistenceOutcome(item.CharacterId, disposition, error));
+    }
+
+    private bool IsUnconfirmed(Guid characterId)
+    {
+        lock (_gate)
+        {
+            return _unconfirmed.Contains(characterId);
+        }
+    }
+
+    /// <summary>Keeps a failed snapshot pending. The caller holds the gate.</summary>
+    private void ScheduleRetry(CharacterSnapshotWorkItem item, Error? error)
+    {
+        var characterId = item.CharacterId;
+
+        // A deleted character has nothing to store, and a joint save that holds it supersedes this one.
+        if (error?.Code == PersistenceErrors.NotFound || NewestGroupOf(characterId) is not null)
+        {
+            _retries.Remove(characterId);
+            _unconfirmed.Remove(characterId);
+            return;
+        }
+
+        if (error?.Code != PersistenceErrors.Conflict)
+        {
+            _unconfirmed.Add(characterId);
+        }
+
+        var attempt = _retries.GetValueOrDefault(characterId);
+        _retries[characterId] = attempt + 1;
+
+        // Doubles up to a hundred polls (ten seconds by default); a shutdown flush has no time to wait.
+        var polls = _queue.IsCompleted ? 1 : Math.Min(1 << Math.Min(attempt, 7), 100);
+        _due[characterId] = new DueSnapshot(item, _timeProvider.GetUtcNow() + (_options.IdlePollInterval * polls));
     }
 
     /// <summary>Returns the version the next write must use for a character.</summary>

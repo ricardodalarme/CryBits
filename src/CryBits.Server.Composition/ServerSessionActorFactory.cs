@@ -100,7 +100,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _loggerFactory.CreateLogger<SessionHandshakePipeline>(),
             _registration,
             _claims,
-            channel.RemoteAddress);
+            AttemptLimiter.AddressKey(channel.RemoteAddress));
 
         var actor = new SessionActor(
             channel.Id,
