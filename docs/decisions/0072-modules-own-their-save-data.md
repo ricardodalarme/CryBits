@@ -1,6 +1,6 @@
 # ADR-072: Modules own their save data
 
-**Status:** proposed · 2026-12-22
+**Status:** accepted · 2026-12-22
 
 A character row keeps account, name, map, version and timestamps as columns. All
 gameplay state lives in one JSON document with a named, versioned section per

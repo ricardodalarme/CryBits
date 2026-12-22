@@ -1,6 +1,6 @@
 # ADR-073: One map instance is one zone
 
-**Status:** proposed · 2026-12-22
+**Status:** accepted · 2026-12-22
 
 The server creates one zone per running map instance. Zones are started from
 content rather than from GUIDs in configuration.

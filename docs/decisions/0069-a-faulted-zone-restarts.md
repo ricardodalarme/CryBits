@@ -1,6 +1,6 @@
 # ADR-069: A faulted zone restarts
 
-**Status:** proposed · 2026-12-22
+**Status:** accepted · 2026-12-22
 
 **Replaces:** the "resume on the next tick" behaviour in ADR-055
 

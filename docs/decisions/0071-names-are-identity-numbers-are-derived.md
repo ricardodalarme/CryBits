@@ -1,6 +1,6 @@
 # ADR-071: Names are identity, numbers are derived
 
-**Status:** proposed · 2026-12-22
+**Status:** accepted · 2026-12-22
 
 **Replaces:** ADR-048 and the append-only ID rules
 

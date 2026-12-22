@@ -65,8 +65,8 @@ flowchart LR
 
 - The server sends differences from what the client confirmed, so a lost packet heals
   itself.
-- A snapshot fits one packet ([ADR-075](../decisions/0075-snapshots-fit-one-packet-and-are-prioritised.md),
-  proposed). Today's limit is 24 KiB.
+- A snapshot fits one packet ([ADR-075](../decisions/0075-snapshots-fit-one-packet-and-are-prioritised.md)).
+  Today's limit is 24 KiB.
 - If a client falls too far behind it gets a full view again.
 - Private data, such as inventory, goes only to its owner.
 

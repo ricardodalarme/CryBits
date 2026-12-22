@@ -1,6 +1,6 @@
 # ADR-075: Snapshots fit one packet and are prioritised
 
-**Status:** proposed · 2026-12-22
+**Status:** accepted · 2026-12-22
 
 **Replaces:** ADR-039a once QUIC is removed
 

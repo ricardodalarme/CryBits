@@ -19,14 +19,14 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 | 066 | [Contracts are declared once, in C#](0066-contracts-are-declared-once-in-c.md) | accepted |
 | 067 | [One vocabulary for conditions, effects and commands](0067-one-vocabulary-for-conditions-effects-and-commands.md) | accepted |
 | 068 | [From 37 projects to about 17](0068-from-37-projects-to-about-17.md) | accepted |
-| 069 | [A faulted zone restarts](0069-a-faulted-zone-restarts.md) | proposed |
-| 070 | [Stats, equipment slots and item categories are data](0070-stats-equipment-slots-and-item-categories-are-data.md) | proposed |
-| 071 | [Names are identity, numbers are derived](0071-names-are-identity-numbers-are-derived.md) | proposed |
-| 072 | [Modules own their save data](0072-modules-own-their-save-data.md) | proposed |
-| 073 | [One map instance is one zone](0073-one-map-instance-is-one-zone.md) | proposed |
+| 069 | [A faulted zone restarts](0069-a-faulted-zone-restarts.md) | accepted |
+| 070 | [Stats, equipment slots and item categories are data](0070-stats-equipment-slots-and-item-categories-are-data.md) | accepted |
+| 071 | [Names are identity, numbers are derived](0071-names-are-identity-numbers-are-derived.md) | accepted |
+| 072 | [Modules own their save data](0072-modules-own-their-save-data.md) | accepted |
+| 073 | [One map instance is one zone](0073-one-map-instance-is-one-zone.md) | accepted |
 | 074 | [Three levels: events, C# scripts and modules](0074-three-levels-events-c-scripts-and-modules.md) | accepted |
-| 075 | [Snapshots fit one packet and are prioritised](0075-snapshots-fit-one-packet-and-are-prioritised.md) | proposed |
-| 076 | [Zero-setup development, SQLite first](0076-zero-setup-development-sqlite-first.md) | proposed |
+| 075 | [Snapshots fit one packet and are prioritised](0075-snapshots-fit-one-packet-and-are-prioritised.md) | accepted |
+| 076 | [Zero-setup development, SQLite first](0076-zero-setup-development-sqlite-first.md) | accepted |
 | 077 | [Gum draws the game's interface](0077-gum-draws-the-game-interface.md) | accepted |
 | 078 | [Characters move freely](0078-characters-move-freely.md) | accepted |
 | 079 | [Tile size is a game setting](0079-tile-size-is-a-game-setting.md) | accepted |

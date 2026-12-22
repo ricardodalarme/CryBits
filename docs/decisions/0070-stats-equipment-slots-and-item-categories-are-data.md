@@ -1,6 +1,6 @@
 # ADR-070: Stats, equipment slots and item categories are data
 
-**Status:** proposed · 2026-12-22
+**Status:** accepted · 2026-12-22
 
 A game defines its own stats, vitals, equipment slots, item categories and
 damage types as content.
