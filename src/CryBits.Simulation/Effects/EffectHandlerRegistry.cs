@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using System.Collections.Immutable;
 
 namespace CryBits.Simulation.Effects;
 
@@ -18,8 +19,8 @@ internal abstract class EffectHandler
 /// <remarks>
 /// <para>
 /// <see cref="BuiltIn"/> holds handlers for the nine engine effects. A module obtains a registry
-/// that also knows its effect by calling <see cref="Register{TEffect}(IEffectHandler{TEffect})"/> on
-/// the registry it is given; the original instance is unchanged and nothing is stored statically.
+/// that also knows its effect by calling its <c>Register</c> method with the handler (and optional
+/// reads and writes); the original instance is unchanged and nothing is stored statically.
 /// </para>
 /// <para>
 /// The registry is keyed by the effect record type, because the content bundle already carries the
@@ -31,14 +32,30 @@ public sealed class EffectHandlerRegistry
     private static readonly EffectHandlerRegistry BuiltInRegistry = CreateBuiltIn();
 
     private readonly Dictionary<Type, EffectHandler> _handlers;
+    private readonly ImmutableArray<Type> _reads;
+    private readonly ImmutableArray<Type> _writes;
 
-    private EffectHandlerRegistry(Dictionary<Type, EffectHandler> handlers) => _handlers = handlers;
+    private EffectHandlerRegistry(
+        Dictionary<Type, EffectHandler> handlers,
+        ImmutableArray<Type> reads,
+        ImmutableArray<Type> writes)
+    {
+        _handlers = handlers;
+        _reads = reads;
+        _writes = writes;
+    }
 
     /// <summary>The registry with every built-in effect handler.</summary>
     public static EffectHandlerRegistry BuiltIn => BuiltInRegistry;
 
     /// <summary>The number of registered handlers.</summary>
     public int Count => _handlers.Count;
+
+    /// <summary>The component types the registered handlers declare they read, in stable type-name order.</summary>
+    public IReadOnlyList<Type> Reads => _reads;
+
+    /// <summary>The component types the registered handlers declare they write, in stable type-name order.</summary>
+    public IReadOnlyList<Type> Writes => _writes;
 
     /// <summary>Gets whether an effect record type has a handler.</summary>
     /// <typeparam name="TEffect">The effect record type.</typeparam>
@@ -54,10 +71,17 @@ public sealed class EffectHandlerRegistry
     /// <summary>Returns a new registry that also handles one effect record type.</summary>
     /// <typeparam name="TEffect">The effect record type.</typeparam>
     /// <param name="handler">The handler that applies the effect.</param>
+    /// <param name="reads">The component types the handler reads, or <see langword="null"/> for none.</param>
+    /// <param name="writes">The component types the handler writes, or <see langword="null"/> for none.</param>
     /// <returns>A registry including the new handler; this registry is unchanged.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="handler"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">The effect type already has a handler.</exception>
-    public EffectHandlerRegistry Register<TEffect>(IEffectHandler<TEffect> handler)
+    /// <exception cref="ArgumentException">
+    /// The effect type already has a handler, or a declared component type is null.
+    /// </exception>
+    public EffectHandlerRegistry Register<TEffect>(
+        IEffectHandler<TEffect> handler,
+        IReadOnlyList<Type>? reads = null,
+        IReadOnlyList<Type>? writes = null)
         where TEffect : Effect
     {
         ArgumentNullException.ThrowIfNull(handler);
@@ -73,7 +97,35 @@ public sealed class EffectHandlerRegistry
         {
             [typeof(TEffect)] = new TypedHandler<TEffect>(handler),
         };
-        return new EffectHandlerRegistry(handlers);
+        return new EffectHandlerRegistry(
+            handlers,
+            Merge(_reads, reads, nameof(reads)),
+            Merge(_writes, writes, nameof(writes)));
+    }
+
+    private static ImmutableArray<Type> Merge(
+        ImmutableArray<Type> existing,
+        IReadOnlyList<Type>? added,
+        string parameterName)
+    {
+        if (added is null || added.Count == 0)
+        {
+            return existing;
+        }
+
+        var types = new List<Type>(existing);
+        for (var index = 0; index < added.Count; index++)
+        {
+            var type = added[index]
+                ?? throw new ArgumentException($"The {parameterName} declaration at index {index} is null.", parameterName);
+            if (!types.Contains(type))
+            {
+                types.Add(type);
+            }
+        }
+
+        types.Sort(static (left, right) => string.CompareOrdinal(left.FullName, right.FullName));
+        return [.. types];
     }
 
     internal bool TryGet(Type effectType, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out EffectHandler handler) =>
@@ -91,7 +143,9 @@ public sealed class EffectHandlerRegistry
             [typeof(WarpEffect)] = new TypedHandler<WarpEffect>(new WarpEffectHandler()),
             [typeof(ApplyStatusEffect)] = new TypedHandler<ApplyStatusEffect>(new ApplyStatusEffectHandler()),
             [typeof(RemoveStatusEffect)] = new TypedHandler<RemoveStatusEffect>(new RemoveStatusEffectHandler()),
-        });
+        },
+        [],
+        []);
 
     private sealed class TypedHandler<TEffect>(IEffectHandler<TEffect> inner) : EffectHandler
         where TEffect : Effect

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
@@ -22,6 +23,7 @@ using CryBits.Simulation.Domain.Trade;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
@@ -541,6 +543,66 @@ public sealed class ProductionZoneLayoutTests
         zone.EndTick();
 
         return [.. boundary.Events.Read<ChatMessageEvent>()];
+    }
+
+    [Fact]
+    public void Layout_uses_supplied_effect_handlers_and_registers_module_components()
+    {
+        var handlers = EffectHandlerRegistry.BuiltIn.Register<PulseEffect>(
+            new PulseHandler(),
+            writes: [typeof(Pulse)]);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            effectHandlers: handlers,
+            registerComponents: world => world.Components.Register<Pulse>(200));
+        ServerZoneDefinition definition = Assert.Single(layout.Zones);
+        SystemDescriptor effectDescriptor = Assert.Single(
+            definition.ScheduledSystems,
+            system => system.SystemType == typeof(EffectSystem));
+
+        Assert.Contains(typeof(Pulse), effectDescriptor.Writes);
+
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = definition.Factory!(content);
+        Assert.True(zone.World.Components.TryGet<Pulse>(out _));
+        EntityHandle target = zone.World.Create(new EntityKey(Guid.Parse("a2000000-0000-4000-8000-000000000001")));
+        zone.World.Add(target, new Position(default, new TilePosition(0, 0).ToWorldCenter(), Direction.Down));
+        zone.World.Add(target, new Pulse(0));
+        var boundary = new BuffersPhaseBoundary(zone.World);
+        boundary.Commands.Add(new EffectRequest(target, target, new PulseEffect(7)));
+        var context = new SystemContext(
+            zone.World,
+            content,
+            TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
+            zone.Spatial,
+            zone.Journal,
+            new ZoneRandomStreams(7, TestData.Zone),
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural);
+        var effectSystem = Assert.IsType<EffectSystem>(effectDescriptor.Instance);
+
+        effectSystem.Execute(in context);
+
+        Assert.Equal(new Pulse(7), zone.World.Read<Pulse>(target));
+    }
+
+    private readonly record struct Pulse(int Amount);
+
+    private sealed record PulseEffect(int Amount) : Effect
+    {
+        public override string Type => "test.pulse";
+    }
+
+    private sealed class PulseHandler : IEffectHandler<PulseEffect>
+    {
+        public bool Apply(EffectContext context, PulseEffect effect)
+        {
+            using var write = context.World.Write<Pulse>(context.Target);
+            write.Value = new Pulse(effect.Amount);
+            return true;
+        }
     }
 
     /// <summary>Creates the production layout over the shared test zone.</summary>

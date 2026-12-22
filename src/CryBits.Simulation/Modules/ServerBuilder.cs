@@ -1,6 +1,8 @@
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using System.Reflection;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Simulation.Modules;
@@ -24,6 +26,7 @@ public sealed class HandlesAttribute(Type command) : Attribute
 public sealed class ServerBuilder : GamePartBuilder
 {
     private readonly List<SystemRegistration> _systems = [];
+    private readonly List<EffectHandlerRegistration> _effectHandlers = [];
     private readonly List<(string First, string Then)> _orders = [];
 
     /// <summary>
@@ -56,6 +59,31 @@ public sealed class ServerBuilder : GamePartBuilder
         string? name = null,
         string? stage = null)
         where TSystem : ISystem => Add(typeof(TSystem), services => create(services), true, name, stage);
+
+    /// <summary>Registers an effect handler and the components it reads and writes.</summary>
+    /// <typeparam name="TEffect">The effect record type the handler applies.</typeparam>
+    /// <param name="handler">The handler that applies the effect.</param>
+    /// <param name="reads">The module or engine component types the handler reads, or <see langword="null"/> for none.</param>
+    /// <param name="writes">The module or engine component types the handler writes, or <see langword="null"/> for none.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler"/> is <see langword="null"/>.</exception>
+    public ServerBuilder AddEffectHandler<TEffect>(
+        IEffectHandler<TEffect> handler,
+        Type[]? reads = null,
+        Type[]? writes = null)
+        where TEffect : Effect
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        var module = Game.CurrentModule;
+        var owner = module?.Name ?? "(program)";
+        _effectHandlers.Add(new EffectHandlerRegistration(
+            typeof(TEffect),
+            owner,
+            reads is null ? null : [.. reads],
+            writes is null ? null : [.. writes],
+            registry => registry.Register(handler, reads, writes)));
+        return this;
+    }
 
     /// <inheritdoc />
     public override object Complete(GameModel model)
@@ -98,6 +126,27 @@ public sealed class ServerBuilder : GamePartBuilder
             }
         }
 
+        var effectHandlers = EffectHandlerRegistry.BuiltIn;
+        foreach (var registration in _effectHandlers)
+        {
+            foreach (var component in (registration.Reads ?? []).Concat(registration.Writes ?? []))
+            {
+                if (!model.Components.Contains(component))
+                {
+                    throw new ModuleException(
+                        $"{registration.Module}: the effect handler for {registration.EffectType.Name} uses {component.Name}, which no module registers with AddComponent.");
+                }
+            }
+
+            if (effectHandlers.Contains(registration.EffectType))
+            {
+                throw new ModuleException(
+                    $"{registration.Module}: the effect type {registration.EffectType.Name} already has a handler.");
+            }
+
+            effectHandlers = registration.Register(effectHandlers);
+        }
+
         var server = new ServerModel(
             model,
             [
@@ -108,7 +157,8 @@ public sealed class ServerBuilder : GamePartBuilder
                             .Select(o => o.First).Order(StringComparer.Ordinal)],
                     })
                     .OrderBy(s => s.Name, StringComparer.Ordinal),
-            ]);
+            ],
+            effectHandlers);
 
         // Fails at startup, not on the first zone. Systems that need services are checked with the first zone.
         if (!_systems.Exists(s => s.NeedsServices))
@@ -152,6 +202,13 @@ public sealed class ServerBuilder : GamePartBuilder
         return this;
     }
 }
+
+internal sealed record EffectHandlerRegistration(
+    Type EffectType,
+    string Module,
+    Type[]? Reads,
+    Type[]? Writes,
+    Func<EffectHandlerRegistry, EffectHandlerRegistry> Register);
 
 internal sealed record SystemRegistration(
     Type Type,

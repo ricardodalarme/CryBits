@@ -1,3 +1,4 @@
+using System.Text;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
@@ -38,6 +39,20 @@ namespace CryBits.Simulation.Effects;
 /// and <see cref="CryBits.Contracts.Components.Vitals"/> has an explicit ordering path. It reads and
 /// writes only through scoped ECS writes and never mutates static state.
 /// </para>
+/// <para>
+/// <b>Ordering for producers.</b> Any system that adds <see cref="EffectRequest"/> values in
+/// <see cref="SystemPhase.Simulation"/> must be explicitly ordered before this system, either with
+/// <c>Before = [typeof(EffectSystem)]</c> or by the graph's declared ordering path. Effects added by a
+/// later system wait the tick and apply with the next tick's requests. Module handlers that write module
+/// components declare those writes in <see cref="EffectHandlerRegistry.Register{TEffect}"/>, and
+/// <see cref="CreateDescriptor"/> merges them into the system's declared writes before the graph
+/// validates.
+/// </para>
+/// <para>
+/// Built-in handlers only write <see cref="CryBits.Contracts.Components.Position"/>,
+/// <see cref="CryBits.Contracts.Components.Vitals"/>, and <see cref="CryBits.Contracts.Components.InventoryState"/>;
+/// module components come from the handler registry declarations.
+/// </para>
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
@@ -58,10 +73,10 @@ namespace CryBits.Simulation.Effects;
 public sealed class EffectSystem : ISystem
 {
     /// <summary>The default maximum zero-based chain depth one root request may reach.</summary>
-    public const int DefaultMaxChainDepth = 8;
+    public const int DefaultMaxChainDepth = EffectLimits.MaxChainDepth;
 
     /// <summary>The default maximum number of effect requests applied in one tick.</summary>
-    public const int DefaultMaxApplicationsPerTick = 64;
+    public const int DefaultMaxApplicationsPerTick = EffectLimits.MaxApplicationsPerTick;
 
     private readonly IInventoryReservationQuery? _reservations;
     private readonly EffectHandlerRegistry _handlers;
@@ -105,6 +120,21 @@ public sealed class EffectSystem : ISystem
     /// <summary>The maximum number of applications this system performs in one tick.</summary>
     public int MaxApplicationsPerTick => _dispatch.MaxApplications;
 
+    /// <summary>The component types the registered handlers declare they read.</summary>
+    public IReadOnlyList<Type> HandlerReads => _handlers.Reads;
+
+    /// <summary>The component types the registered handlers declare they write.</summary>
+    public IReadOnlyList<Type> HandlerWrites => _handlers.Writes;
+
+    /// <summary>Builds the scheduler descriptor with every handler's declared component access.</summary>
+    /// <param name="enforceWrites">
+    /// Whether the scheduler refuses a write to a component outside the declared access.
+    /// </param>
+    /// <returns>The descriptor carrying the fixed engine access plus the handler declarations.</returns>
+    public SystemDescriptor CreateDescriptor(bool enforceWrites = false) =>
+        SystemDescriptor.FromInstance(this, null, null, enforceWrites)
+            .WithAdditionalAccess(_handlers.Reads, _handlers.Writes);
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -145,6 +175,14 @@ public sealed class EffectSystem : ISystem
         }
 
         if (!_handlers.TryGet(request.Effect.GetType(), out var handler))
+        {
+            return;
+        }
+
+        // EffectAppliedEvent stores the discriminator inline in FixedString64. The registry refuses a
+        // longer registered name; an unregistered handler with an oversized custom discriminator is
+        // rejected instead of being silently truncated.
+        if (Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity)
         {
             return;
         }

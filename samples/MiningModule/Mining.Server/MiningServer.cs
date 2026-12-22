@@ -65,5 +65,10 @@ public sealed class MiningServer(MiningOptions options) : IServerModule
     {
     }
 
-    public void Configure(ServerBuilder server) => server.AddSystem(() => new MiningSystem(options));
+    public void Configure(ServerBuilder server) => server
+        .AddSystem(() => new MiningSystem(options))
+        .AddEffectHandler(
+            new KnockbackHandler(),
+            reads: [typeof(Position)],
+            writes: [typeof(Position)]);
 }

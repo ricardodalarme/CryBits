@@ -1,0 +1,7 @@
+{
+  "locale": "en",
+  "entries": {
+    "item.knockback_hammer.name": "Knockback Hammer",
+    "item.knockback_hammer.description": "Knocks its user back two tiles."
+  }
+}

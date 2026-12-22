@@ -1,6 +1,7 @@
 using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Simulation.Modules;
@@ -10,11 +11,17 @@ public sealed class ServerModel
 {
     private readonly ImmutableArray<SystemRegistration> _systems;
 
-    internal ServerModel(GameModel game, ImmutableArray<SystemRegistration> systems) =>
-        (Game, _systems) = (game, systems);
+    internal ServerModel(
+        GameModel game,
+        ImmutableArray<SystemRegistration> systems,
+        EffectHandlerRegistry effectHandlers) =>
+        (Game, _systems, EffectHandlers) = (game, systems, effectHandlers);
 
     /// <summary>The game this belongs to.</summary>
     public GameModel Game { get; }
+
+    /// <summary>The effect handlers registered by the engine and the game's modules.</summary>
+    public EffectHandlerRegistry EffectHandlers { get; }
 
     /// <summary>A new world with every component of the game.</summary>
     public World CreateWorld()

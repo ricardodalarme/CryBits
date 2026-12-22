@@ -89,6 +89,55 @@ public sealed class SystemDescriptor
             enforceWrites);
     }
 
+    /// <summary>
+    /// Returns a copy of this descriptor with additional read and write component types.
+    /// </summary>
+    /// <param name="alsoReads">Extra component types the system reads, or <see langword="null"/> for none.</param>
+    /// <param name="alsoWrites">Extra component types the system writes, or <see langword="null"/> for none.</param>
+    /// <returns>A descriptor with the added types, keeping every other declaration.</returns>
+    /// <remarks>
+    /// A system whose component contract depends on registered handlers uses this once at graph build time,
+    /// before the scheduler freezes the descriptor.
+    /// </remarks>
+    public SystemDescriptor WithAdditionalAccess(
+        IReadOnlyList<Type>? alsoReads = null,
+        IReadOnlyList<Type>? alsoWrites = null)
+    {
+        var reads = new Type[_reads.Count + (alsoReads?.Count ?? 0)];
+        _reads.CopyTo(reads, 0);
+        if (alsoReads is not null)
+        {
+            for (var index = 0; index < alsoReads.Count; index++)
+            {
+                reads[_reads.Count + index] = alsoReads[index];
+            }
+        }
+
+        var writes = new Type[_writes.Count + (alsoWrites?.Count ?? 0)];
+        _writes.CopyTo(writes, 0);
+        if (alsoWrites is not null)
+        {
+            for (var index = 0; index < alsoWrites.Count; index++)
+            {
+                writes[_writes.Count + index] = alsoWrites[index];
+            }
+        }
+
+        return new SystemDescriptor(
+            Instance,
+            Phase,
+            reads,
+            writes,
+            [.. _after],
+            [.. _before],
+            Cadence,
+            Name,
+            Stage,
+            [.. RunsAfter],
+            [.. RunsBefore],
+            EnforceWrites);
+    }
+
     /// <summary>Creates a descriptor from an explicit contract.</summary>
     /// <param name="instance">The system instance the scheduler runs.</param>
     /// <param name="phase">The phase the system runs in. Must be a defined <see cref="SystemPhase"/>.</param>
