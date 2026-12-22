@@ -182,7 +182,14 @@ public sealed class ContentAgentTests
     public async Task A_failure_is_counted_once_by_the_metric_and_the_health_record()
     {
         using var metrics = new ContentAgentMetrics();
-        var agent = ContentAgentTestKit.Create(out _, out var source, out _, metrics);
+        // One attempt: the retry is pushed past the end of the test, so the counts cannot move before the stop.
+        var hour = (int)TimeSpan.FromHours(1).TotalMilliseconds;
+        var agent = ContentAgentTestKit.Create(
+            out _,
+            out var source,
+            out _,
+            metrics,
+            options => (options.InitialBackoffMilliseconds, options.MaxBackoffMilliseconds) = (hour, hour));
         var (bytes, _) = ContentAgentTestKit.Bundle(1);
         source.SetLive(new LiveContentDescriptor(ContentAgentTestKit.RevisionA, ContentHash.Empty), bytes);
 
@@ -190,7 +197,7 @@ public sealed class ContentAgentTests
         await ContentAgentTestKit.WaitUntilAsync(() => agent.Health.FailureCount > 0);
         await agent.StopAsync(TestContext.Current.CancellationToken);
 
-        // The retry loop stopped with the agent, so both counters are frozen and must agree: the metric is
+        // The loop stopped with the agent, so both counters are frozen and must agree: the metric is
         // recorded before the health snapshot is published, and exactly once per failure.
         Assert.Equal(agent.Health.FailureCount, metrics.FailureCount);
         Assert.Equal(1, metrics.FailureCount);
