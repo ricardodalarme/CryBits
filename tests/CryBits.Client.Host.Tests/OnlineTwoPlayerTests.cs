@@ -8,6 +8,10 @@ using CryBits.Content.Compiler;
 using CryBits.Content.Format.Reading;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Content.Definitions;
+using CryBits.Core.Math;
+using CryBits.Presentation.Views;
+using CryBits.Simulation.Movement.Free;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
@@ -34,6 +38,137 @@ public sealed class OnlineTwoPlayerTests
             () => Sees(first, second) && Sees(second, first),
             () => first.Pump() + second.Pump(),
             ct);
+    }
+
+    [Fact]
+    public async Task Two_players_walk_into_the_wilds_kill_a_spider_and_pick_up_its_drop()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession first = server.Client();
+        await using LiveClientSession second = server.Client();
+        await JoinAsync(first, "first_player", "Alice", ct);
+        await JoinAsync(second, "second_player", "Bruno", ct);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
+
+        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
+
+        // Over the warp at the east edge of the village.
+        await Task.WhenAll(EnterWildsAsync(first, village, ct), EnterWildsAsync(second, village, ct));
+        Assert.Equal(first.Runtime.Synchronizer.World.CurrentMap, second.Runtime.Synchronizer.World.CurrentMap);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
+
+        // Fight spiders until one of them leaves something behind.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        ReplicaEntity? drop = null;
+        var ticks = 0;
+        while (drop is null)
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            foreach (LiveClientSession client in new[] { first, second })
+            {
+                if (Nearest(client, EntityKind.Npc) is not { } spider)
+                {
+                    continue;
+                }
+
+                if (Distance(Self(client), spider) > 1200)
+                {
+                    await StepAsync(client, spider.Position.World, ct);
+                }
+                else if (ticks % 6 == 0)
+                {
+                    await client.AttackAsync(spider.Key, ct);
+                }
+            }
+
+            await TickAsync(first, second, ct);
+            ticks++;
+            drop = Nearest(first, EntityKind.GroundItem);
+        }
+
+        var item = drop.GroundItem!.Value.Item;
+        var before = Count(first, item);
+        while (Count(first, item) == before)
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            if (first.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying))
+            {
+                if (Distance(Self(first), lying) > 700)
+                {
+                    await StepAsync(first, lying.Position.World, ct);
+                }
+                else if (ticks % 6 == 0)
+                {
+                    await first.PickUpAsync(drop.Key, ct);
+                }
+            }
+
+            await TickAsync(first, second, ct);
+            ticks++;
+        }
+    }
+
+    private static ReplicaEntity Self(LiveClientSession client)
+    {
+        Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self));
+        return self;
+    }
+
+    private static double Distance(ReplicaEntity from, ReplicaEntity to) =>
+        Math.Sqrt(from.Position.World.DistanceSquared(to.Position.World));
+
+    private static ReplicaEntity? Nearest(LiveClientSession client, EntityKind kind)
+    {
+        ReplicaEntity self = Self(client);
+        return client.Runtime.Synchronizer.World.Entities
+            .Where(entity => entity.Kind == kind && (kind != EntityKind.Npc || entity.Vitals.Hp > 0))
+            .OrderBy(entity => Distance(self, entity))
+            .FirstOrDefault();
+    }
+
+    private static int Count(LiveClientSession client, ContentId<ItemDefinition> item)
+    {
+        var total = 0;
+        if (Self(client).Inventory is { } bag)
+        {
+            for (var index = 0; index < bag.Slots.Length; index++)
+            {
+                total += !bag[index].IsEmpty && bag[index].Item == item ? bag[index].Amount : 0;
+            }
+        }
+
+        return total;
+    }
+
+    private static Task<ClientCommandResult> StepAsync(LiveClientSession client, WorldPosition to, CancellationToken ct)
+    {
+        WorldPosition from = Self(client).Position.World;
+        return client.SendMoveAsync(Heading.FromVector(to.X - from.X, to.Y - from.Y), run: true, ct);
+    }
+
+    private static async Task TickAsync(LiveClientSession first, LiveClientSession second, CancellationToken ct)
+    {
+        await Task.Delay(33, ct);
+        first.Pump();
+        second.Pump();
+    }
+
+    private static async Task EnterWildsAsync(LiveClientSession client, MapId village, CancellationToken ct)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        WorldPosition door = new TilePosition(39, 14).ToWorldCenter();
+        while (client.Runtime.Synchronizer.World.CurrentMap == village)
+        {
+            // Line up with the doorway first, then walk through it.
+            WorldPosition from = Self(client).Position.World;
+            var lined = Math.Abs(from.Y - door.Y) < 200;
+            await StepAsync(client, lined ? door with { X = door.X + 1024 } : door with { X = Math.Min(from.X, 37 * 1024) }, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            client.Pump();
+        }
     }
 
     [Fact]

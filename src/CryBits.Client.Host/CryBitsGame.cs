@@ -297,7 +297,8 @@ internal sealed class CryBitsGame : Game
         long bestDistance = (long)ReachUnits * ReachUnits;
         foreach (ReplicaEntity entity in _graph.World.Entities)
         {
-            if (entity.Key == self.Key || !kinds.Contains(entity.Kind))
+            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
+            if (corpse || entity.Key == self.Key || !kinds.Contains(entity.Kind))
             {
                 continue;
             }
