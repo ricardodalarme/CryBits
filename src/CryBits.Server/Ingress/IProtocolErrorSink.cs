@@ -1,5 +1,5 @@
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Errors;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Errors;
 
 namespace CryBits.Server.Ingress;
 

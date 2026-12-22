@@ -1,8 +1,8 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Buffers;

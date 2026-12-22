@@ -1,9 +1,9 @@
 using System.Buffers;
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Errors;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
@@ -1106,7 +1106,7 @@ public sealed class SessionActor : IAsyncDisposable
         }
     }
 
-    private void HandlePeerProtocolError(CryBits.Protocol.Messages.ProtocolError message)
+    private void HandlePeerProtocolError(CryBits.Networking.Messages.ProtocolError message)
     {
         var rejection = ProtocolRejection.FromMessage(message);
         _logger.LogWarning(

@@ -39,7 +39,7 @@ internal sealed class ProtocolModelBuilder
     /// <summary>
     /// Framework types the generated code names unqualified. A schema declaration
     /// with one of these names would shadow the BCL type inside
-    /// <c>CryBits.Protocol.Messages</c> and break the generated codecs, so the
+    /// <c>CryBits.Networking.Messages</c> and break the generated codecs, so the
     /// declaration is rejected before emission.
     /// </summary>
     private static readonly string[] FrameworkTypeNames =

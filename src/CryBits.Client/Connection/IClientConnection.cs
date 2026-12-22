@@ -1,7 +1,7 @@
 using System.Buffers;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Connection;
 

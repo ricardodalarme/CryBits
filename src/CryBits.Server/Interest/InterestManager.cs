@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs.Spatial;

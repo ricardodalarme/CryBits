@@ -312,8 +312,7 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Net": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
+          "CryBits.Networking": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Gum.MonoGame": "[2026.12.2.1, )",
           "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
@@ -345,10 +344,11 @@
       "crybits.core": {
         "type": "Project"
       },
-      "crybits.net": {
+      "crybits.networking": {
         "type": "Project",
         "dependencies": {
           "CryBits.Core": "[1.0.0, )",
+          "CryBits.Protocol.Schema": "[1.0.0, )",
           "LiteNetLib": "[2.1.5, )"
         }
       },
@@ -360,13 +360,6 @@
           "Microsoft.EntityFrameworkCore": "[11.0.1, )",
           "Microsoft.EntityFrameworkCore.Sqlite": "[11.0.1, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
-        }
-      },
-      "crybits.protocol": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Protocol.Schema": "[1.0.0, )"
         }
       },
       "crybits.protocol.schema": {
@@ -385,9 +378,8 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Net": "[1.0.0, )",
+          "CryBits.Networking": "[1.0.0, )",
           "CryBits.Persistence": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
           "CryBits.Simulation": "[1.0.0, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )"
         }

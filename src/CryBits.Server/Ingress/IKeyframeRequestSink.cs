@@ -1,4 +1,4 @@
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Ingress;

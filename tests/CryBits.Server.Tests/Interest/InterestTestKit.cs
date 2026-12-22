@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Interest;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Zones;

@@ -26,9 +26,9 @@ internal static class MetadataReferences
             }
 
             // TRUSTED_PLATFORM_ASSEMBLIES includes this test project's own project
-            // references, among them CryBits.Protocol. Skip it explicitly: it holds
+            // references, among them CryBits.Networking. Skip it explicitly: it holds
             // the same generated types once protocol/*.cbs exists.
-            if (string.Equals(System.IO.Path.GetFileName(path), "CryBits.Protocol.dll", System.StringComparison.Ordinal))
+            if (string.Equals(System.IO.Path.GetFileName(path), "CryBits.Networking.dll", System.StringComparison.Ordinal))
             {
                 continue;
             }
@@ -38,7 +38,7 @@ internal static class MetadataReferences
 
         paths.Add(typeof(ContentHash).Assembly.Location);
 
-        // The real CryBits.Protocol assembly is deliberately absent. It will contain
+        // The real CryBits.Networking assembly is deliberately absent. It will contain
         // the same generated types once protocol/*.cbs exists, and importing it here
         // would make every in-memory comparison report CS0436. The project reference
         // stays for the assembly-load smoke test only.

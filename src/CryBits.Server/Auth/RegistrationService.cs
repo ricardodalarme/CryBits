@@ -1,6 +1,6 @@
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Messages;
 using CryBits.Server.Persistence;
 
 namespace CryBits.Server.Auth;

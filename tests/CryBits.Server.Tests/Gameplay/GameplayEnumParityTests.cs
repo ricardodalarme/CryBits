@@ -1,5 +1,5 @@
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Messages;
 using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using ContractCommandRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;

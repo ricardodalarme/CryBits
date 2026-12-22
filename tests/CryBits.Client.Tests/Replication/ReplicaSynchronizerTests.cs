@@ -1,6 +1,6 @@
 using CryBits.Client.Replication;
 using CryBits.Rendering.Views;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 
 namespace CryBits.Client.Tests.Replication;
 

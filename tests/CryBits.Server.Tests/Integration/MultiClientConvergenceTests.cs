@@ -1,11 +1,11 @@
 using System.Buffers;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
 using Microsoft.Extensions.Logging.Abstractions;
 using CryBits.Core.Ids;
-using CryBits.Protocol.Commands;
-using CryBits.Protocol.Messages;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Commands;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Composition;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
@@ -333,7 +333,7 @@ public sealed class MultiClientConvergenceTests
 
         foreach (byte[] frame in session.ControlFrames)
         {
-            var read = CryBits.Protocol.Framing.FrameCodec.Read(new ReadOnlySequence<byte>(frame));
+            var read = CryBits.Networking.Framing.FrameCodec.Read(new ReadOnlySequence<byte>(frame));
             if (!read.Success || read.Header.MessageId != messageId)
             {
                 continue;

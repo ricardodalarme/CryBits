@@ -21,15 +21,14 @@ public sealed class ArchitectureRules
             ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Protocol.Schema"] = [],
             ["CryBits.CodeGen"] = ["CryBits.Protocol.Schema"],
-            ["CryBits.Protocol"] = ["CryBits.Core", "CryBits.Protocol.Schema", "CryBits.CodeGen"],
-            ["CryBits.Net"] = ["CryBits.Core"],
+            ["CryBits.Networking"] = ["CryBits.Core", "CryBits.Contracts", "CryBits.Protocol.Schema", "CryBits.CodeGen"],
             ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
             ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation"],
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Protocol", "CryBits.Net", "CryBits.Simulation", "CryBits.Persistence"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Simulation", "CryBits.Persistence"],
             ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
             ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Protocol", "CryBits.Net", "CryBits.Rendering"],
+            ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Rendering"],
             ["CryBits.Client.App"] = ["CryBits.Client"],
             ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Rendering"],
             ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client"],
@@ -38,7 +37,7 @@ public sealed class ArchitectureRules
     // Which projects may use each third-party stack, by the start of its assembly name.
     private static readonly (string Assembly, string[] Projects)[] Stacks =
     [
-        ("LiteNetLib", ["CryBits.Net"]),
+        ("LiteNetLib", ["CryBits.Networking"]),
         ("MonoGame", ["CryBits.Client"]),
         ("Gum", ["CryBits.Client"]),
         ("KernSmith", ["CryBits.Client"]),
@@ -50,7 +49,7 @@ public sealed class ArchitectureRules
     ];
 
     // The only project that may use LiteNetLib (ADR-063).
-    private const string NetworkingProject = "CryBits.Net";
+    private const string NetworkingProject = "CryBits.Networking";
 
     [Fact]
     public void CompiledAssemblies_RespectTheBoundaries()

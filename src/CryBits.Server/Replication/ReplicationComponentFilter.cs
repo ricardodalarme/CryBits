@@ -1,4 +1,4 @@
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
 
 namespace CryBits.Server.Replication;

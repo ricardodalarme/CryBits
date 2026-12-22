@@ -1,6 +1,6 @@
-using CryBits.Net.Abstractions;
-using CryBits.Net.Loopback;
-using CryBits.Net.Udp;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Loopback;
+using CryBits.Networking.Udp;
 
 namespace CryBits.Client.Connection;
 

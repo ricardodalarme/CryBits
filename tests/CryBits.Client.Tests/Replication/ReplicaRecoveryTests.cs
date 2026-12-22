@@ -1,7 +1,7 @@
 using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -159,7 +159,7 @@ public sealed class ReplicaRecoveryTests
         SnapshotSyncResult spawned = sync.Apply(Decode(SnapshotFactory.Encode(
             1,
             keyframe: true,
-            spawns: [SnapshotFactory.Spawn(7, key, CryBits.Protocol.Snapshots.EntityKind.Player, CorruptComponents())])));
+            spawns: [SnapshotFactory.Spawn(7, key, CryBits.Networking.Snapshots.EntityKind.Player, CorruptComponents())])));
 
         Assert.True(spawned.Applied);
         Assert.Equal(1, spawned.DroppedSpawns);

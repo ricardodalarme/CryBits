@@ -10,7 +10,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Rendering.Views;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using ClientChatChannel = CryBits.Client.Events.ChatChannel;

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.Networking.Tests</RootNamespace>
+    <AssemblyName>CryBits.Networking.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" />
+    <ProjectReference Include="../../src/CryBits.Protocol.Schema/CryBits.Protocol.Schema.csproj" />
+  </ItemGroup>
+</Project>

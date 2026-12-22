@@ -13,7 +13,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Contracts.Movement.Free;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Configuration;

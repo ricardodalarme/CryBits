@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Server.Sessions;
 

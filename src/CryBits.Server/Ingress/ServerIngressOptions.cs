@@ -1,4 +1,4 @@
-using CryBits.Protocol.Framing;
+using CryBits.Networking.Framing;
 
 namespace CryBits.Server.Ingress;
 

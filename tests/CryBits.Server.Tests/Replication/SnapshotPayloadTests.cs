@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Protocol.Snapshots;
+using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 
 namespace CryBits.Server.Tests.Replication;
@@ -156,7 +156,7 @@ public sealed class SnapshotPayloadTests
     private sealed class NoopFrames : CryBits.Server.Sessions.ISessionFrames
     {
         public ValueTask SendProtocolErrorAsync(
-            CryBits.Protocol.Errors.ProtocolErrorCode code,
+            CryBits.Networking.Errors.ProtocolErrorCode code,
             string detail,
             CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 
@@ -165,7 +165,7 @@ public sealed class SnapshotPayloadTests
 
         public ValueTask SendAsync(
             ushort messageId,
-            CryBits.Protocol.Messages.MessageChannel channel,
+            CryBits.Networking.Messages.MessageChannel channel,
             ReadOnlyMemory<byte> payload,
             CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 

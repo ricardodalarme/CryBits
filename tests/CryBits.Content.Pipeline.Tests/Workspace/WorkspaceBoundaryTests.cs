@@ -22,8 +22,7 @@ public sealed class WorkspaceBoundaryTests
         Assert.DoesNotContain(
             references,
             static name =>
-                name.StartsWith("CryBits.Net", StringComparison.Ordinal) ||
-                name.StartsWith("CryBits.Protocol", StringComparison.Ordinal) ||
+                name.StartsWith("CryBits.Networking", StringComparison.Ordinal) ||
                 name.StartsWith("CryBits.Simulation", StringComparison.Ordinal) ||
                 name.StartsWith("CryBits.Persistence", StringComparison.Ordinal) ||
                 name.StartsWith("System.Net", StringComparison.Ordinal) ||

@@ -14,8 +14,8 @@ public sealed class ProtocolHarnessTests
         {
             string? path = reference.Display;
             Assert.False(
-                path is not null && path.EndsWith("CryBits.Protocol.dll", StringComparison.Ordinal),
-                "In-memory compilations must not reference CryBits.Protocol: " + path);
+                path is not null && path.EndsWith("CryBits.Networking.dll", StringComparison.Ordinal),
+                "In-memory compilations must not reference CryBits.Networking: " + path);
         }
     }
 

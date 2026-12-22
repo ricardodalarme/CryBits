@@ -22,8 +22,7 @@ public sealed class EditorArchitectureTests
         string[] forbidden =
         [
             "CryBits.Server",
-            "CryBits.Protocol",
-            "CryBits.Net",
+            "CryBits.Networking",
             "CryBits.Simulation",
             "CryBits.Contracts",
             "CryBits.Testing",

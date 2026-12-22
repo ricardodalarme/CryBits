@@ -18,6 +18,6 @@ public sealed class PersistenceAssemblyTests
         Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Simulation", StringComparison.Ordinal));
         Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Server", StringComparison.Ordinal));
         Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Net", StringComparison.Ordinal));
-        Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Protocol", StringComparison.Ordinal));
+        Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Networking", StringComparison.Ordinal));
     }
 }

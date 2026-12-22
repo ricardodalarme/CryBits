@@ -54,7 +54,7 @@ internal sealed class CompiledProtocol
 
         int index = System.Threading.Interlocked.Increment(ref _assemblyCounter);
         var compilation = CSharpCompilation.Create(
-            "CryBits.Protocol.GeneratedTests" + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "CryBits.Networking.GeneratedTests" + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
             trees.ToImmutable(),
             MetadataReferences.All,
             options ?? DefaultOptions());
@@ -69,7 +69,7 @@ internal sealed class CompiledProtocol
     /// <returns>The generated payload type.</returns>
     internal Type Payload(string name)
     {
-        return _assembly.GetType("CryBits.Protocol.Messages." + name, throwOnError: true)!;
+        return _assembly.GetType("CryBits.Networking.Messages." + name, throwOnError: true)!;
     }
 
     /// <summary>Finds a type in this generated assembly.</summary>

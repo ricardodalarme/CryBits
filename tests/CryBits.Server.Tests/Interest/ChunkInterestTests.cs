@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Net.Abstractions;
+using CryBits.Networking.Abstractions;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Zones;
 

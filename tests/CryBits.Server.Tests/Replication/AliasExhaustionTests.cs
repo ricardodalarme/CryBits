@@ -1,5 +1,5 @@
 using CryBits.Core.Ids;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;

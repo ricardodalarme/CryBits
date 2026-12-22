@@ -26,8 +26,8 @@ public sealed class ProtocolRoundTripTests
     {
         var compiled = KitchenSink.Protocol;
 
-        Assert.Equal((ushort)1, compiled.ReadStaticField("CryBits.Protocol.Messages.MessageIds", "Everything"));
-        Assert.Equal((ushort)8, compiled.ReadStaticField("CryBits.Protocol.Messages.MessageIds", "ArrayOnly"));
+        Assert.Equal((ushort)1, compiled.ReadStaticField("CryBits.Networking.Messages.MessageIds", "Everything"));
+        Assert.Equal((ushort)8, compiled.ReadStaticField("CryBits.Networking.Messages.MessageIds", "ArrayOnly"));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class ProtocolRoundTripTests
         CompiledProtocol protocol = CompiledProtocol.Create(
             run.Source,
             """
-            using CryBits.Protocol.Messages;
+            using CryBits.Networking.Messages;
 
             namespace CryBits.CodeGen.Tests.Generated;
 
@@ -158,7 +158,7 @@ public sealed class ProtocolRoundTripTests
 
         Exception? captured = Record.Exception(() => protocol.Invoke(driver, "Decode", new byte[] { 0x00 }));
         var invocation = Assert.IsType<TargetInvocationException>(captured);
-        Assert.Equal("CryBits.Protocol.Errors.ProtocolDecodeException", invocation.InnerException!.GetType().FullName);
+        Assert.Equal("CryBits.Networking.Errors.ProtocolDecodeException", invocation.InnerException!.GetType().FullName);
     }
 
     [Fact]
@@ -195,6 +195,6 @@ public sealed class ProtocolRoundTripTests
         Exception? captured = Record.Exception(action);
         var invocation = Assert.IsType<TargetInvocationException>(captured);
         Exception inner = Assert.IsType<TargetInvocationException>(invocation).InnerException!;
-        Assert.Equal("CryBits.Protocol.Errors.ProtocolEncodeException", inner.GetType().FullName);
+        Assert.Equal("CryBits.Networking.Errors.ProtocolEncodeException", inner.GetType().FullName);
     }
 }

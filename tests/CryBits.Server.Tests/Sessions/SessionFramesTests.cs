@@ -1,8 +1,8 @@
 using System.Buffers;
 using CryBits.Core.Hashing;
-using CryBits.Net.Abstractions;
-using CryBits.Protocol.Framing;
-using CryBits.Protocol.Messages;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Sessions;
