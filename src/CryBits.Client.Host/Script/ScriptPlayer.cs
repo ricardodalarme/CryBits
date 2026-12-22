@@ -41,7 +41,7 @@ public interface IScriptTarget
 /// </remarks>
 public sealed class ScriptPlayer
 {
-    private const double PatienceSeconds = 15;
+    private const double PatienceSeconds = 40;
 
     private static readonly HashSet<string> Commands =
         ["screen", "expect", "click", "hover", "type", "key", "hold", "wait", "size", "screenshot", "quit"];

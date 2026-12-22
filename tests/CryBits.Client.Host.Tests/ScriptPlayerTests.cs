@@ -39,9 +39,9 @@ public sealed class ScriptPlayerTests
         var script = ScriptPlayer.Parse("expect Status never", "1");
         var window = new Window();
 
-        script.Step(10, window);
+        script.Step(30, window);
         Assert.False(script.Finished);
-        script.Step(10, window);
+        script.Step(30, window);
 
         Assert.Contains("line 1", script.Failure, StringComparison.Ordinal);
     }
