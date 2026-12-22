@@ -85,8 +85,8 @@ public sealed record ServerOptions
     /// <summary>The database connection string. Test hosts supply SQLite; production supplies PostgreSQL.</summary>
     public string ConnectionString { get; init; } = "";
 
-    /// <summary>The QUIC listener settings.</summary>
-    public QuicServerOptions Quic { get; init; } = new();
+    /// <summary>The listener address.</summary>
+    public ServerNetworkOptions Network { get; init; } = new();
 
     /// <summary>The durable storage settings.</summary>
     public ServerPersistenceOptions Persistence { get; init; } = new();

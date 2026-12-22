@@ -42,7 +42,7 @@ internal readonly record struct CachedKeyframe(
 /// </summary>
 /// <remarks>
 /// <para>
-/// The baseline is the <b>last acknowledged</b> snapshot, never the last sent one. The QUIC snapshot
+/// The baseline is the <b>last acknowledged</b> snapshot, never the last sent one. The snapshot
 /// lane coalesces payloads (ADR-039), so a sent snapshot can be replaced by a newer one before it is
 /// flushed; a delta encoded against an unacknowledged snapshot would therefore lose the changes of the
 /// superseded frame. Encoding against the acknowledged baseline makes every snapshot independently

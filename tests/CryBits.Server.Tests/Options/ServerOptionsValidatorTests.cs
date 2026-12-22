@@ -112,11 +112,11 @@ public sealed class ServerOptionsValidatorTests
     }
 
     [Fact]
-    public void Invalid_quic_port_is_rejected()
+    public void Invalid_listen_port_is_rejected()
     {
         var result = _validator.Validate(
             null,
-            Valid() with { Quic = new QuicServerOptions { ListenPort = 70_000 } });
+            Valid() with { Network = new ServerNetworkOptions { ListenPort = 70_000 } });
 
         Assert.False(result.Succeeded);
         Assert.Contains("ListenPort", result.FailureMessage, StringComparison.Ordinal);

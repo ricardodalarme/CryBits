@@ -108,7 +108,7 @@ public sealed class ServerCompositionTests
                     [$"{ServerOptions.SectionName}:ConnectionString"] = "Data Source=:memory:",
                     [$"{ServerOptions.SectionName}:MaxSessions"] = maxSessions.ToString(),
                     [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
-                    [$"{ServerOptions.SectionName}:Quic:ListenPort"] = "0",
+                    [$"{ServerOptions.SectionName}:Network:ListenPort"] = "0",
                 })
             .Build();
 }

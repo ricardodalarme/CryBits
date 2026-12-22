@@ -68,7 +68,7 @@ public sealed class HandshakeCompositionTests
                     [$"{ServerOptions.SectionName}:ConnectionString"] = "Data Source=:memory:",
                     [$"{ServerOptions.SectionName}:MaxSessions"] = "8",
                     [$"{ServerOptions.SectionName}:Persistence:Provider"] = "Sqlite",
-                    [$"{ServerOptions.SectionName}:Quic:ListenPort"] = "0",
+                    [$"{ServerOptions.SectionName}:Network:ListenPort"] = "0",
                     [$"{ServerOptions.SectionName}:ZoneIds:0"] = TestData.Zone.Value.ToString("D"),
                 })
             .Build();

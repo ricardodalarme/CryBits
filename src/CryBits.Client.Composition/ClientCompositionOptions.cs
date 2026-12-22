@@ -6,7 +6,7 @@ namespace CryBits.Client.Composition;
 /// <remarks>
 /// <para>
 /// Every value is supplied by configuration or the command line; nothing here has a static locator or a
-/// mutable global. The root is split into the sections a deployment configures independently: the QUIC
+/// mutable global. The root is split into the sections a deployment configures independently: the UDP
 /// connection, the content service, the user interface, audio, and the host timing budget.
 /// </para>
 /// <para>
@@ -20,10 +20,10 @@ public sealed record ClientCompositionOptions
     /// <summary>The configuration section the host binds by default.</summary>
     public const string SectionName = "Client";
 
-    /// <summary>Whether the client composes an embedded server instead of QUIC.</summary>
+    /// <summary>Whether the client composes an embedded server instead of connecting.</summary>
     public bool Offline { get; init; }
 
-    /// <summary>The outbound QUIC connection.</summary>
+    /// <summary>The outbound connection.</summary>
     public ClientConnectionOptions Connection { get; init; } = new();
 
     /// <summary>The content service and the local content cache.</summary>
@@ -42,11 +42,7 @@ public sealed record ClientCompositionOptions
 /// <summary>
 /// The outbound server connection.
 /// </summary>
-/// <remarks>
-/// The certificate trust decision is explicit: a client pins the SHA-256 fingerprint of the server
-/// certificate. A deployment that trusts a public chain can also supply a PEM path, but never both, because
-/// two trust decisions would make the effective one depend on evaluation order.
-/// </remarks>
+/// <remarks>Traffic is UDP and not encrypted: localhost and LAN only.</remarks>
 public sealed record ClientConnectionOptions
 {
     /// <summary>The server host name or literal address.</summary>
@@ -65,24 +61,11 @@ public sealed record ClientConnectionOptions
     /// </remarks>
     public Guid ZoneId { get; init; }
 
-    /// <summary>The lowercase hexadecimal SHA-256 fingerprint of the server certificate to pin.</summary>
-    public string? ServerCertificateFingerprint { get; init; }
-    /// <summary>A PEM or PKCS#12 server certificate path to trust instead of a pin.</summary>
-    public string? ServerCertificatePath { get; init; }
-
-    /// <summary>The password of <see cref="ServerCertificatePath"/>, or <see langword="null"/>.</summary>
-    public string? ServerCertificatePassword { get; init; }
-
-    /// <summary>How long the QUIC handshake may take, in seconds.</summary>
+    /// <summary>How long the transport connection may take, in seconds.</summary>
     public int HandshakeTimeoutSeconds { get; init; } = 10;
 
     /// <summary>How long the protocol handshake may take, in milliseconds.</summary>
     public long ProtocolHandshakeTimeoutMilliseconds { get; init; } = 15_000;
-
-    /// <summary>Returns whether a certificate trust decision was configured.</summary>
-    public bool HasTrustDecision =>
-        !string.IsNullOrWhiteSpace(ServerCertificateFingerprint)
-        || !string.IsNullOrWhiteSpace(ServerCertificatePath);
 }
 
 /// <summary>

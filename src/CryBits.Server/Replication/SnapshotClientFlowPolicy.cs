@@ -8,7 +8,7 @@ namespace CryBits.Server.Replication;
 /// Bandwidth is a soft budget: the tick never waits for a client and never queues a backlog. A client
 /// whose acknowledgements fall behind the snapshots the server built is treated as slow, which lowers
 /// its snapshot budget and its interest radius and lowers the rate at which a snapshot is rebuilt.
-/// Because the QUIC snapshot lane keeps at most one pending payload per session, a skipped build simply
+/// Because the snapshot lane keeps at most one pending payload per session, a skipped build simply
 /// leaves the previous payload in place instead of adding work (ADR-039).
 /// </para>
 /// <para>

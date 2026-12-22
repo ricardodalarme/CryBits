@@ -7,7 +7,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 ApplyCommandLine(builder.Configuration, args);
 
-// Fail fast: a missing content service, token, or certificate trust decision never reaches the first frame.
+// Fail fast: a missing content service or token never reaches the first frame.
 _ = builder.Configuration.ValidateClientOptions();
 
 builder.Services.AddCryBitsClient(builder.Configuration);
@@ -38,11 +38,6 @@ static void ApplyCommandLine(IConfigurationManager configuration, string[] args)
             case "--content-token-file" when index + 1 < args.Length:
                 index++;
                 overrides[$"{ClientCompositionOptions.SectionName}:Content:TokenFile"] = args[index];
-                break;
-
-            case "--certificate" when index + 1 < args.Length:
-                index++;
-                overrides[$"{ClientCompositionOptions.SectionName}:Connection:ServerCertificateFingerprint"] = args[index];
                 break;
 
             case "--cache" when index + 1 < args.Length:
