@@ -4,6 +4,8 @@ using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Spawning;
 
 namespace CryBits.Simulation.Systems.Quests;
 
@@ -12,6 +14,7 @@ namespace CryBits.Simulation.Systems.Quests;
     Phase = SystemPhase.GlobalDomain,
     Reads = [typeof(QuestLog), typeof(NpcState), typeof(Position)],
     Writes = [typeof(QuestLog)],
+    After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
     Cadence = 1)]
 public sealed class QuestSystem(PartyRegistry? parties = null) : ISystem
 {

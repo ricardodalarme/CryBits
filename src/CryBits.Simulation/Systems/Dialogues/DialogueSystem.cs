@@ -6,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
@@ -45,6 +46,7 @@ namespace CryBits.Simulation.Systems.Dialogues;
         typeof(ShopSession),
     ],
     After = [typeof(ShopSystem)],
+    Before = [typeof(ChatSystem)],
     Cadence = 1)]
 public sealed class DialogueSystem : ISystem
 {

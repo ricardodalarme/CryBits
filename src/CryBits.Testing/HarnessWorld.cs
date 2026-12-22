@@ -17,6 +17,7 @@ using CryBits.Testing.Scenarios;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Equipment;
@@ -551,6 +552,7 @@ public sealed class HarnessWorld
             new ShopSystem(trades),
             new DialogueSystem(trades),
             new QuestSystem(parties),
+            new ChatSystem(),
             new GroundItemSystem(trades, options.GroundItemDespawnTicks),
             new NpcSpawnSystem(),
             new NpcRespawnSystem(),
