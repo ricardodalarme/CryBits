@@ -35,11 +35,11 @@ public sealed class GameplaySchemaTests
     }
 
     [Fact]
-    public void EventIds_AreContiguousFrom30To45ThenTheShopWindow()
+    public void EventIds_AreContiguousFrom30To45ThenTheShopWindowAndDialogues()
     {
         Assert.Equal(30, GameplayEventIds.First);
-        Assert.Equal(49, GameplayEventIds.Last);
-        Assert.Equal(18, Enum.GetValues<GameplayEventKind>().Length);
+        Assert.Equal(53, GameplayEventIds.Last);
+        Assert.Equal(20, Enum.GetValues<GameplayEventKind>().Length);
 
         int expected = GameplayEventIds.First;
         foreach (GameplayEventKind kind in Enum.GetValues<GameplayEventKind>())
@@ -47,8 +47,13 @@ public sealed class GameplaySchemaTests
             Assert.Equal(expected, GameplayEventIds.MessageId(kind));
             Assert.True(GameplayEventIds.TryGetKind((ushort)expected, out GameplayEventKind actual));
             Assert.Equal(kind, actual);
-            // 46 and 47 are commands.
-            expected = expected == 45 ? 48 : expected + 1;
+            // 46, 47, 50 and 51 are commands.
+            expected = expected switch
+            {
+                45 => 48,
+                49 => 52,
+                _ => expected + 1,
+            };
         }
 
         Assert.Equal(GameplayEventIds.Last + 1, expected);
@@ -87,7 +92,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(43, ids.Count);
+        Assert.Equal(45, ids.Count);
     }
 
     [Fact]

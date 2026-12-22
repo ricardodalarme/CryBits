@@ -57,6 +57,8 @@ public static class MessageIds
     public const ushort ShopClosed = 49;
     public const ushort MoveItem = 50;
     public const ushort BindHotbar = 51;
+    public const ushort DialogueShown = 52;
+    public const ushort DialogueClosed = 53;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;

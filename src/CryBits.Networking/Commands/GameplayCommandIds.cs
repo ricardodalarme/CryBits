@@ -9,7 +9,8 @@ namespace CryBits.Networking.Commands;
 /// The ids are sourced from the generated <see cref="MessageIds"/> table, so a
 /// schema change that renumbers a command fails to compile here instead of
 /// silently moving a wire identity. Ranges are append-only:
-/// <c>11..29</c>, <c>46..47</c> and <c>50..51</c> commands, <c>30..45</c> and <c>48..49</c> events, <c>9..10</c> keyframes.
+/// <c>11..29</c>, <c>46..47</c> and <c>50..51</c> commands, <c>30..45</c>, <c>48..49</c>, and
+/// <c>52..53</c> events, <c>9..10</c> keyframes.
 /// </remarks>
 public static class GameplayCommandIds
 {

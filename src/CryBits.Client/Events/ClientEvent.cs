@@ -55,6 +55,12 @@ public enum ClientEventKind : byte
 
     /// <summary>The server closed the local player's shop.</summary>
     ShopClosed = 14,
+
+    /// <summary>A dialogue node is shown to the local player.</summary>
+    DialogueShown = 15,
+
+    /// <summary>The local player's dialogue closed.</summary>
+    DialogueClosed = 16,
 }
 
 /// <summary>
@@ -70,8 +76,9 @@ public enum ClientEventKind : byte
 /// <para>
 /// <see cref="Detail"/> is a kind-specific number: for <see cref="ClientEventKind.Damage"/> it is one when
 /// the hit was critical, for <see cref="ClientEventKind.Party"/> it is the
-/// <see cref="PartyChangeKind"/> value, and for <see cref="ClientEventKind.CommandRejected"/> it is the
-/// <see cref="CommandRejectionReason"/> value.
+/// <see cref="PartyChangeKind"/> value, for <see cref="ClientEventKind.CommandRejected"/> it is the
+/// <see cref="CommandRejectionReason"/> value, and for <see cref="ClientEventKind.DialogueShown"/> it is
+/// the offered-choices bitmask while <see cref="Amount"/> is the node index.
 /// </para>
 /// <para>
 /// <see cref="ClientEventKind.ReplicaReset"/> is published before the keyframe's spawn events. It means
@@ -116,6 +123,14 @@ public readonly record struct ClientEvent(
     /// <summary>Gets the shop, for <see cref="ClientEventKind.ShopOpened"/>.</summary>
     public ContentId<ShopDefinition> ShopId { get; init; }
 
+    /// <summary>Gets the speaker NPC, for <see cref="ClientEventKind.DialogueShown"/>.</summary>
+    public ContentId<NpcDefinition> SpeakerId { get; init; }
+
+    /// <summary>
+    /// Gets the conversation, for <see cref="ClientEventKind.DialogueShown"/>, or empty for a single line.
+    /// </summary>
+    public ContentId<DialogueDefinition> DialogueId { get; init; }
+
     /// <summary>Creates a shop-opened event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The player the shop opened for.</param>
@@ -130,6 +145,34 @@ public readonly record struct ClientEvent(
     /// <returns>The event.</returns>
     public static ClientEvent ShopClosed(ulong serverTick, EntityKey entity) =>
         new(ClientEventKind.ShopClosed, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates a dialogue-shown event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The player the dialogue is shown to.</param>
+    /// <param name="speaker">The NPC that speaks.</param>
+    /// <param name="dialogue">The conversation, or empty for a single line.</param>
+    /// <param name="node">The node index.</param>
+    /// <param name="choices">The offered-choices bitmask.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent DialogueShown(
+        ulong serverTick,
+        EntityKey entity,
+        ContentId<NpcDefinition> speaker,
+        ContentId<DialogueDefinition> dialogue,
+        int node,
+        int choices) =>
+        new(ClientEventKind.DialogueShown, serverTick, entity, EntityKey.Empty, node, 0, choices, default, default, null)
+        {
+            SpeakerId = speaker,
+            DialogueId = dialogue,
+        };
+
+    /// <summary>Creates a dialogue-closed event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The player whose dialogue closed.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent DialogueClosed(ulong serverTick, EntityKey entity) =>
+        new(ClientEventKind.DialogueClosed, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
 
     /// <summary>Creates a damage event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

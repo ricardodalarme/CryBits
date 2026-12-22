@@ -1090,6 +1090,31 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
                 break;
 
+            case MessageIds.DialogueShown:
+                if (TryRead<DialogueShown>(frame, out DialogueShown shown))
+                {
+                    _runtime.Publish(
+                        ClientEvent.DialogueShown(
+                            shown.Tick,
+                            KeyFor(shown.Entity),
+                            new ContentId<NpcDefinition>(shown.Speaker),
+                            new ContentId<DialogueDefinition>(shown.Dialogue),
+                            shown.Node,
+                            shown.Choices));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.DialogueClosed:
+                if (TryRead<DialogueClosed>(frame, out DialogueClosed dialogueClosed))
+                {
+                    _runtime.Publish(ClientEvent.DialogueClosed(dialogueClosed.Tick, KeyFor(dialogueClosed.Entity)));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.ShopPurchase:
                 if (TryRead<ShopPurchase>(frame, out ShopPurchase purchase))
                 {

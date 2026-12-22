@@ -1,4 +1,5 @@
 using CryBits.Contracts.Commands;
+using CryBits.Content.Definitions;
 using System.Buffers;
 using System.Buffers.Binary;
 using CryBits.Core.Ids;
@@ -187,6 +188,49 @@ public sealed class EventFanOutTests
         var delivered = Assert.Single(ChatEvents(aliceSession));
         Assert.Equal("hello server", delivered.Message);
         Assert.Empty(ChatEvents(bobSession));
+    }
+
+    /// <summary>Dialogue facts reach only the player they name, never another observer.</summary>
+    [Fact]
+    public async Task Dialogue_facts_are_delivered_only_to_their_player()
+    {
+        var speaker = new ContentId<NpcDefinition>(Guid.Parse("b1000000-0000-4000-8000-000000000001"));
+        var dialogue = new ContentId<DialogueDefinition>(Guid.Parse("b1000000-0000-4000-8000-000000000002"));
+        var probe = new DialogueFactProbeSystem(speaker, dialogue, node: 2, choices: 41);
+        using var harness = new RuntimeHarness(systems: [probe]);
+
+        EntityHandle alice = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        EntityHandle bob = harness.SpawnPlayer(11, 10, FarKey, "Bob");
+        JoinedSession aliceSession = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        JoinedSession bobSession = await harness.JoinAsync(key: FarKey);
+
+        // The first tick registers both observers; enable the probe afterwards.
+        harness.Tick();
+        probe.Enabled = true;
+        TickResult result = harness.Tick();
+
+        Assert.Equal(4, result.EventsConsumed);
+        Assert.False(result.FanOutFaulted);
+
+        var aliceShown = Assert.Single(DecodeEvents<DialogueShown>(
+            aliceSession,
+            GameplayEventIds.MessageId(GameplayEventKind.DialogueShown)));
+        var bobShown = Assert.Single(DecodeEvents<DialogueShown>(
+            bobSession,
+            GameplayEventIds.MessageId(GameplayEventKind.DialogueShown)));
+
+        Assert.Equal(AliasOf(harness, aliceSession, alice).Value, aliceShown.Entity);
+        Assert.Equal(AliasOf(harness, bobSession, bob).Value, bobShown.Entity);
+        Assert.Equal(speaker.Value, aliceShown.Speaker);
+        Assert.Equal(dialogue.Value, aliceShown.Dialogue);
+        Assert.Equal(2, aliceShown.Node);
+        Assert.Equal(41, aliceShown.Choices);
+        Assert.Equal(aliceShown.Entity, Assert.Single(DecodeEvents<DialogueClosed>(
+            aliceSession,
+            GameplayEventIds.MessageId(GameplayEventKind.DialogueClosed))).Entity);
+        Assert.Equal(bobShown.Entity, Assert.Single(DecodeEvents<DialogueClosed>(
+            bobSession,
+            GameplayEventIds.MessageId(GameplayEventKind.DialogueClosed))).Entity);
     }
 
     /// <summary>A command rejection is not delivered by the fan-out; it travels to its sender only.</summary>

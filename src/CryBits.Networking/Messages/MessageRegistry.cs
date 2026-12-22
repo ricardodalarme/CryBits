@@ -64,6 +64,8 @@ public static class MessageRegistry
         Define<ShopClosed>(MessageIds.ShopClosed, MessageChannel.Control),
         Define<MoveItem>(MessageIds.MoveItem, MessageChannel.Commands),
         Define<BindHotbar>(MessageIds.BindHotbar, MessageChannel.Commands),
+        Define<DialogueShown>(MessageIds.DialogueShown, MessageChannel.Control),
+        Define<DialogueClosed>(MessageIds.DialogueClosed, MessageChannel.Control),
         Define<Register>(MessageIds.Register, MessageChannel.Control),
         Define<RegisterResult>(MessageIds.RegisterResult, MessageChannel.Control),
         Define<CreateCharacter>(MessageIds.CreateCharacter, MessageChannel.Control),

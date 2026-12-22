@@ -79,3 +79,17 @@ public readonly partial record struct ShopOpened(uint Entity, Guid Shop, ulong T
 /// <summary>The shop closed.</summary>
 [Message("rpg.shop_closed")]
 public readonly partial record struct ShopClosed(uint Entity, ulong Tick);
+
+/// <summary>An NPC says something to a player, with the dialogue node and offered choices.</summary>
+[Message("rpg.dialogue_shown")]
+public readonly partial record struct DialogueShown(
+    uint Entity,
+    Guid Speaker,
+    Guid Dialogue,
+    int Node,
+    int Choices,
+    ulong Tick);
+
+/// <summary>The player's conversation ended.</summary>
+[Message("rpg.dialogue_closed")]
+public readonly partial record struct DialogueClosed(uint Entity, ulong Tick);

@@ -274,6 +274,70 @@ public sealed class LiveSessionTests
     }
 
     [Fact]
+    public async Task Dialogue_control_facts_reach_the_client_event_stream()
+    {
+        var factory = new ScriptedConnectionFactory();
+        FakeClientConnection connection = factory.Enqueue();
+        LiveClientSession session = await ActiveSessionAsync(factory, connection);
+
+        var key = new EntityKey(CharacterId);
+        const uint alias = 1;
+        connection.EnqueueRaw(
+            ChannelKind.Bulk,
+            MessageIds.KeyframeResponse,
+            MessageChannel.Bulk,
+            SnapshotTestKit.KeyframeResponse(
+                Zone,
+                1,
+                SnapshotTestKit.PlayerKeyframe(Zone, key, alias, 1)));
+
+        await WaitUntilAsync(
+            () =>
+            {
+                session.Pump();
+                return session.Runtime.Synchronizer.World.TryGet(key, out _);
+            },
+            "the local player never appeared in the replica");
+
+        var speaker = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        var dialogue = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        ClientEventReader reader = session.Runtime.Events.Subscribe();
+
+        connection.Enqueue(
+            MessageIds.DialogueShown,
+            MessageChannel.Control,
+            new DialogueShown(alias, speaker, dialogue, Node: 2, Choices: 41, Tick: 12));
+        connection.Enqueue(
+            MessageIds.DialogueClosed,
+            MessageChannel.Control,
+            new DialogueClosed(alias, Tick: 13));
+
+        await WaitUntilAsync(
+            () =>
+            {
+                session.Pump();
+                return reader.PendingCount >= 2;
+            },
+            "the dialogue facts were never published");
+
+        var events = new List<ClientEvent>();
+        Assert.Equal(2, reader.Drain(events));
+
+        var shown = Assert.Single(events, static item => item.Kind == ClientEventKind.DialogueShown);
+        Assert.Equal(key, shown.Subject);
+        Assert.Equal(speaker, shown.SpeakerId.Value);
+        Assert.Equal(dialogue, shown.DialogueId.Value);
+        Assert.Equal(2, shown.Amount);
+        Assert.Equal(41, shown.Detail);
+        Assert.Equal(12ul, shown.ServerTick);
+
+        var closed = Assert.Single(events, static item => item.Kind == ClientEventKind.DialogueClosed);
+        Assert.Equal(key, closed.Subject);
+        Assert.Equal(13ul, closed.ServerTick);
+        Assert.Equal(0, session.DecodeFailures);
+    }
+
+    [Fact]
     public async Task Local_player_key_is_exposed_to_the_ui()
     {
         var factory = new ScriptedConnectionFactory();
