@@ -66,4 +66,6 @@ public static class MessageIds
     public const ushort DeleteCharacter = 103;
     public const ushort CharacterList = 104;
     public const ushort SnapshotAck = 105;
+    public const ushort ModuleCommand = 106;
+    public const ushort ModuleEvent = 107;
 }

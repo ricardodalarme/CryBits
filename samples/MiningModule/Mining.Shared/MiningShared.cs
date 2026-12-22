@@ -30,11 +30,25 @@ public readonly record struct OreNode(ContentId<OreDefinition> Ore);
 [Command("mygame.mine")]
 public readonly partial record struct Mine(EntityHandle Node);
 
+/// <summary>The server reports that a player mined an ore node.</summary>
+[Event("mygame.mined")]
+public readonly partial record struct Mined(
+    int Level,
+    int Experience,
+    int ExperienceGained,
+    ContentId<OreDefinition> Ore)
+{
+    /// <inheritdoc />
+    public override string ToString() =>
+        $"Mined ore (+{ExperienceGained} experience, mining level {Level}).";
+}
+
 public sealed class MiningShared : IGameModule
 {
     public void Configure(GameBuilder game) => game
         .AddDefinition<OreDefinition>()
         .AddComponent<MiningSkill>()
         .AddComponent<OreNode>()
-        .AddCommand<Mine>();
+        .AddCommand<Mine>()
+        .AddEvent<Mined>();
 }

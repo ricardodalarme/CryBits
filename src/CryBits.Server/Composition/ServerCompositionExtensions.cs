@@ -12,9 +12,11 @@ using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Effects;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -130,20 +132,15 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();
         services.TryAddSingleton<ISessionDrainSteps, SessionDrainer>();
 
-        // The game is loaded when the graph is built, so a broken folder stops startup before anything listens.
+        // The game is loaded when the graph is built, so a broken folder or module stops startup before anything listens.
         services.TryAddSingleton(provider =>
         {
-            var readiness = new ContentReadinessState();
             var game = provider.GetRequiredService<IOptions<ServerOptions>>().Value.Game;
-            if (!string.IsNullOrWhiteSpace(game))
-            {
-                readiness.Publish(GameContent.Load(
-                    game,
-                    provider.GetService<EffectRegistry>() ?? EffectRegistry.BuiltIn));
-            }
-
-            return readiness;
+            var effects = provider.GetService<EffectRegistry>() ?? EffectRegistry.BuiltIn;
+            return ServerGameState.Load(game, effects);
         });
+        services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Readiness);
+        services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Model);
         services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentReadinessState>());
         services.TryAddSingleton<ISnapshotService, SnapshotService>();
         services.TryAddSingleton<WorldRuntime>();
@@ -182,7 +179,11 @@ public static class ServerCompositionExtensions
         // unbound placeholder is deliberately not registered, so a host cannot silently keep rejecting
         // every command while reporting that the channel is bound.
         services.TryAddSingleton<InterestManager>(static _ => new InterestManager());
-        services.TryAddSingleton<ICommandMessageDecoder, GameplayCommandMessageDecoder>();
+        services.TryAddSingleton(provider => new ModuleCommandDecoder(provider.GetRequiredService<GameModel>()));
+        services.TryAddSingleton(provider => new ModuleEventDispatcher(provider.GetRequiredService<GameModel>()));
+        services.TryAddSingleton<ICommandMessageDecoder>(provider => new GameplayCommandMessageDecoder(
+            provider.GetRequiredService<InterestManager>(),
+            modules: provider.GetRequiredService<ModuleCommandDecoder>()));
 
         // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox and party
         // repository wiring is the persistence worker's job, and the tick must never block on storage. They
@@ -210,7 +211,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
                 provider.GetRequiredService<PartyRegistry>(),
                 provider.GetRequiredService<ContentReadinessState>().Snapshot,
-                provider.GetService<EffectHandlerRegistry>()));
+                provider.GetService<EffectHandlerRegistry>(),
+                modules: provider.GetRequiredService<GameModel>().Server()));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 
@@ -261,7 +263,8 @@ public static class ServerCompositionExtensions
                 tickMetrics: provider.GetRequiredService<TickMetrics>(),
                 presence: provider.GetRequiredService<ISessionPresenceSink>(),
                 spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
-                spawner: provider.GetRequiredService<ICharacterSpawner>());
+                spawner: provider.GetRequiredService<ICharacterSpawner>(),
+                moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 

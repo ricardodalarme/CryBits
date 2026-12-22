@@ -60,4 +60,30 @@ public sealed class ClientModuleTests
         Assert.Contains("MiningClient", warning, StringComparison.Ordinal);
         Assert.Contains("Chopping", warning, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_client_loads_its_module_parts_from_a_temp_folder()
+    {
+        var folder = Directory.CreateTempSubdirectory("crybits-client-modules");
+        try
+        {
+            var modules = folder.CreateSubdirectory(ModuleFolder.Name);
+            foreach (var name in new[] { "Mining.Shared.dll", "Mining.Client.dll" })
+            {
+                File.Copy(
+                    Path.Combine(AppContext.BaseDirectory, name),
+                    Path.Combine(modules.FullName, name));
+            }
+
+            ClientModuleHost host = ClientModuleHost.Load(folder.FullName);
+
+            Assert.True(host.Model.Components.Contains(typeof(MiningSkill)));
+            Assert.True(host.Model.Commands.Contains(typeof(Mine)));
+            Assert.Single(host.Client.Bindings, binding => binding.Key == InputControl.E);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 }

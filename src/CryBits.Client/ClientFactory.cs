@@ -1,8 +1,10 @@
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Modules;
 using CryBits.Client.Session;
 using CryBits.Client.Replication;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -15,11 +17,16 @@ public sealed class ClientGraph : IAsyncDisposable
     private readonly IClientConnectionFactory _connections;
     private readonly ContentCache _cache = new();
 
-    private ClientGraph(ClientCompositionOptions options, IClientConnectionFactory connections, GameFolder game)
+    private ClientGraph(
+        ClientCompositionOptions options,
+        IClientConnectionFactory connections,
+        GameFolder game,
+        ClientModuleHost modules)
     {
         _options = options;
         _connections = connections;
         Game = game;
+        Modules = modules;
         World = new ReplicaWorld();
         Player = new ClientUiLocalPlayer();
         Content = new ActiveContent();
@@ -27,6 +34,9 @@ public sealed class ClientGraph : IAsyncDisposable
 
     /// <summary>The compiled game.</summary>
     public GameFolder Game { get; private set; }
+
+    /// <summary>The frozen module parts the game loaded.</summary>
+    public ClientModuleHost Modules { get; }
 
     /// <summary>The replicated world.</summary>
     public ReplicaWorld World { get; }
@@ -55,10 +65,12 @@ public sealed class ClientGraph : IAsyncDisposable
             Connection = new ClientConnectionOptions { Host = options.Host, Port = options.Port, ZoneId = options.Zone },
         };
         var cache = new ContentCache();
+        var gameFolder = GameFolder.Open(options.Game, cache);
         var graph = new ClientGraph(
             composition,
             new UdpClientConnectionFactory(composition.Connection),
-            GameFolder.Open(options.Game, cache));
+            gameFolder,
+            ClientModuleHost.Load(options.Game));
         graph.Start(cache);
         return graph;
     }
@@ -74,6 +86,14 @@ public sealed class ClientGraph : IAsyncDisposable
             prediction: null,
             events,
             content: () => Content.Snapshot ?? Game.Snapshot);
-        Session = new LiveClientSession(_connections, Game, Runtime, Player, _options, cache: cache, activeContent: Content);
+        Session = new LiveClientSession(
+            _connections,
+            Game,
+            Runtime,
+            Player,
+            _options,
+            cache: cache,
+            activeContent: Content,
+            modules: Modules);
     }
 }

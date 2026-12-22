@@ -50,17 +50,21 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
 {
     private readonly InterestManager _interest;
     private readonly GeneratedCommandMessageDecoder _decoder;
+    private readonly ModuleCommandDecoder? _modules;
 
     /// <summary>Creates the decoder over the tick's interest manager.</summary>
     /// <param name="interest">The manager that owns the observer alias tables.</param>
     /// <param name="decoder">The generated decoder; the shared instance when omitted.</param>
+    /// <param name="modules">The module command decoder, or <see langword="null"/> when the game adds no modules.</param>
     /// <exception cref="ArgumentNullException"><paramref name="interest"/> is <see langword="null"/>.</exception>
     public GameplayCommandMessageDecoder(
         InterestManager interest,
-        GeneratedCommandMessageDecoder? decoder = null)
+        GeneratedCommandMessageDecoder? decoder = null,
+        ModuleCommandDecoder? modules = null)
     {
         _interest = interest ?? throw new ArgumentNullException(nameof(interest));
         _decoder = decoder ?? GeneratedCommandMessageDecoder.Instance;
+        _modules = modules;
     }
 
     /// <summary>
@@ -80,6 +84,11 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
     public CommandDecodeStatus Decode(in CommandFrame frame, CommandBuffer destination)
     {
         ArgumentNullException.ThrowIfNull(destination);
+
+        if (frame.MessageId == MessageIds.ModuleCommand)
+        {
+            return DecodeModule(in frame, destination);
+        }
 
         if (!GameplayCommandIds.IsCommand(frame.MessageId))
         {
@@ -113,6 +122,64 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
         }
 
         return TryBind(decoded, frame.Actor, observer, destination)
+            ? CommandDecodeStatus.Decoded
+            : CommandDecodeStatus.MalformedPayload;
+    }
+
+    /// <summary>Decodes one module command frame into the zone's typed command buffer.</summary>
+    /// <param name="frame">The frame the ingress decoded.</param>
+    /// <param name="destination">The buffer the typed command is appended to.</param>
+    /// <returns>What the decoder did.</returns>
+    private CommandDecodeStatus DecodeModule(in CommandFrame frame, CommandBuffer destination)
+    {
+        if (_modules is null)
+        {
+            return CommandDecodeStatus.UnknownMessage;
+        }
+
+        if (!_interest.TryGetObserver(frame.SessionId, out ObserverInterest observer)
+            || observer.Zone != frame.Zone)
+        {
+            throw new CommandValidationException(
+                CommandRejectionReason.Unauthorized,
+                "The session has no observer in the zone the command names.");
+        }
+
+        if (!observer.Aliases.TryGetAlias(frame.Actor, out WireEntityId actorAlias))
+        {
+            throw new CommandValidationException(
+                CommandRejectionReason.Unauthorized,
+                "The acting entity has no session alias; the command cannot name it.");
+        }
+
+        if (!MessageRegistry.TryRead(MessageIds.ModuleCommand, frame.Payload.Span, out object? decoded)
+            || decoded is not ModuleCommand command)
+        {
+            return CommandDecodeStatus.MalformedPayload;
+        }
+
+        if (command.Actor != actorAlias.Value)
+        {
+            throw new CommandValidationException(
+                CommandRejectionReason.Unauthorized,
+                "The module command named an actor other than the session's character.");
+        }
+
+        if (command.Sequence != frame.Sequence)
+        {
+            throw new CommandValidationException(
+                CommandRejectionReason.InvalidSequence,
+                "The module command sequence does not match its frame sequence.");
+        }
+
+        return _modules.TryDecode(
+            command.Contract,
+            command.Payload.Span,
+            frame.Actor,
+            handle => observer.Aliases.TryResolve(new WireEntityId(handle.Index), out var resolved)
+                ? resolved
+                : EntityHandle.None,
+            destination)
             ? CommandDecodeStatus.Decoded
             : CommandDecodeStatus.MalformedPayload;
     }

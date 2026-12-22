@@ -63,6 +63,7 @@ public sealed class TickEventAccumulator : IPhaseEventSink
     public const int DefaultCapacity = 1024;
 
     private readonly TypedStoreSet _facts = new();
+    private readonly List<Action<EventBuffer>> _extraCaptures = [];
     private readonly int _capacity;
     private int _dropped;
     private int _lastCapturedPhase = -1;
@@ -144,7 +145,20 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         Append(events.Read<DialogueShownEvent>());
         Append(events.Read<DialogueClosedEvent>());
         Append(events.Read<TradeCommittedEvent>());
+
+        for (var index = 0; index < _extraCaptures.Count; index++)
+        {
+            _extraCaptures[index](events);
+        }
     }
+
+    /// <summary>
+    /// Adds one event type to capture in addition to the engine's own facts. The server registers the
+    /// module events of the game's <c>GameModel</c> here so they survive the phase generation swap.
+    /// </summary>
+    /// <typeparam name="T">The event struct type, including <c>ToPlayer&lt;T&gt;</c> and <c>ToZone&lt;T&gt;</c>.</typeparam>
+    public void Register<T>()
+        where T : struct => _extraCaptures.Add(events => Append(events.Read<T>()));
 
     /// <summary>Reads the retained facts of one type, in emission order.</summary>
     /// <typeparam name="T">The event struct type.</typeparam>

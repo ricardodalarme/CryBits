@@ -119,6 +119,7 @@ public sealed class ServerTickHost :
     private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly ILogger<ServerTickHost> _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ModuleEventDispatcher? _moduleEvents;
     private readonly ServerIngress _ingress;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -189,6 +190,9 @@ public sealed class ServerTickHost :
     /// <param name="spawner">
     /// The spawn producer the tick thread runs, or <see langword="null"/> for a party-less producer.
     /// </param>
+    /// <param name="moduleEvents">
+    /// The dispatcher of the game's module events, or <see langword="null"/> when the game adds none.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -214,7 +218,8 @@ public sealed class ServerTickHost :
         int? eventBatchCapacity = null,
         ISessionPresenceSink? presence = null,
         CharacterSpawnQueue? spawnRequests = null,
-        ICharacterSpawner? spawner = null)
+        ICharacterSpawner? spawner = null,
+        ModuleEventDispatcher? moduleEvents = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -234,6 +239,7 @@ public sealed class ServerTickHost :
         _presence = presence;
         _spawnRequests = spawnRequests ?? new CharacterSpawnQueue();
         _spawner = spawner ?? new CharacterSpawner();
+        _moduleEvents = moduleEvents;
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_aliasCapacity, nameof(aliasCapacity));
@@ -769,7 +775,7 @@ public sealed class ServerTickHost :
 
             try
             {
-                EmitBatch(entry, batch);
+                EmitBatch(entry, batch, tick);
             }
             catch (OperationCanceledException)
             {
@@ -793,12 +799,13 @@ public sealed class ServerTickHost :
     /// <summary>Offers every type's facts of one tick to one observer, in batch order.</summary>
     /// <param name="entry">The observer whose alias table resolves the payloads.</param>
     /// <param name="batch">The zone's whole-tick batch.</param>
+    /// <param name="tick">The authoritative tick the facts belong to.</param>
     /// <remarks>
     /// Emission order inside a type is the emission order of the phase that produced it, and the type order
     /// is fixed by this method, so the frames a session receives are a function of the tick only. Every
     /// emitter call is observed instead of awaited: the tick never blocks on a client's queue.
     /// </remarks>
-    private void EmitBatch(ServerObserverReplication entry, TickEventAccumulator batch)
+    private void EmitBatch(ServerObserverReplication entry, TickEventAccumulator batch, Tick tick)
     {
         // A rejection is not a broadcast: only the player whose command was refused hears of it.
         var rejections = batch.Read<CommandRejectedEvent>();
@@ -930,6 +937,16 @@ public sealed class ServerTickHost :
         for (var index = 0; index < trade.Length; index++)
         {
             EmitFact(entry, trade[index]);
+        }
+
+        if (_moduleEvents is not null && entry.Observer is { } observer)
+        {
+            _moduleEvents.Dispatch(
+                observer,
+                entry.LocalPlayer,
+                batch,
+                (ulong)tick.Value,
+                message => SendEvent(entry, entry.Emitter.EmitModuleAsync(message)));
         }
     }
 
@@ -1270,10 +1287,12 @@ public sealed class ServerTickHost :
 
         // One batch per zone: the plan attaches it to the zone's boundary, so the accumulator captures
         // every phase of that zone's tick and nothing of another zone's.
+        var batch = new TickEventAccumulator(_eventBatchCapacity);
+        _moduleEvents?.RegisterCaptures(batch);
         var plan = ZoneTickPlan.Create(
             zone,
             definition.ScheduledSystems,
-            new TickEventAccumulator(_eventBatchCapacity));
+            batch);
 
         _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
         _interest.RegisterZone(zone);
@@ -1676,7 +1695,8 @@ public sealed class ServerTickHost :
             character.Key,
             handle,
             new SnapshotSender(actor.Frames, transport),
-            new GameplayEventEmitter(actor.Frames, observer, characterKey: character.Key))
+            new GameplayEventEmitter(actor.Frames, observer, characterKey: character.Key),
+            observer)
         {
             BaseRadiusChunks = observer.Policy.RadiusChunks,
         };

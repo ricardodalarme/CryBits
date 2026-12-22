@@ -7,6 +7,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Effects;
@@ -91,6 +92,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private readonly ServerZoneDefinition[] _zones;
     private readonly TradeRegistry[] _trades;
     private readonly Func<ZoneId, ulong, (ServerZoneDefinition, TradeRegistry)> _build;
+    private readonly ServerModel? _modules;
     private readonly ILogger? _logger;
     private readonly Action<SimulationWorld>? _registerComponents;
 
@@ -125,6 +127,9 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// An optional hook that registers module components in every zone world, or <see langword="null"/> for
     /// engine components only.
     /// </param>
+    /// <param name="modules">
+    /// The frozen server part of the game's modules, or <see langword="null"/> for the engine alone.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="snapshotSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
@@ -142,7 +147,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ILoggerFactory? loggerFactory = null,
         PartyRegistry? partyRegistry = null,
         EffectHandlerRegistry? effectHandlers = null,
-        Action<SimulationWorld>? registerComponents = null)
+        Action<SimulationWorld>? registerComponents = null,
+        ServerModel? modules = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(snapshotSink);
@@ -181,6 +187,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         var logger = loggerFactory?.CreateLogger<ProductionServerZoneLayout>();
         _logger = logger;
         _registerComponents = registerComponents;
+        _modules = modules;
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
@@ -203,14 +210,15 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 snapshotSink,
                 groundItemDespawnTicks,
                 snapshotOptions,
-                effectHandlers);
+                effectHandlers,
+                modules);
 
             return (
                 ServerZoneDefinition.Create(
                     zone,
                     worldSeed,
                     descriptors,
-                    CreateFactory(zone, worldSeed, journalCapacity, registerComponents)),
+                    CreateFactory(zone, worldSeed, journalCapacity, registerComponents, modules)),
                 registry);
         };
 
@@ -223,7 +231,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         // composition instead of at the first client that enters it.
         for (var index = 0; index < definitions.Length; index++)
         {
-            Validate(definitions[index], logger, registerComponents);
+            Validate(definitions[index], modules, logger, registerComponents);
         }
 
         _zones = definitions;
@@ -259,7 +267,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
         // Validate the replacement before mutating the layout: a rebuild that cannot be ordered must leave
         // the previous definition and registry in place.
-        Validate(rebuilt, _logger, _registerComponents);
+        Validate(rebuilt, _modules, _logger, _registerComponents);
 
         _zones[index] = rebuilt;
         _trades[index] = registry;
@@ -331,6 +339,23 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         return hash == 0 ? 1UL : hash;
     }
 
+    private static void RegisterWorld(
+        SimulationWorld world,
+        ServerModel? modules,
+        Action<SimulationWorld>? registerComponents)
+    {
+        if (modules is null)
+        {
+            RegisterComponents(world);
+        }
+        else
+        {
+            modules.RegisterComponents(world);
+        }
+
+        registerComponents?.Invoke(world);
+    }
+
     /// <summary>Builds the layout from the server configuration.</summary>
     /// <param name="options">The server options.</param>
     /// <param name="snapshotSink">The character snapshot sink.</param>
@@ -341,6 +366,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="content">The loaded game, whose maps name the zones when none are configured.</param>
     /// <param name="effectHandlers">The effect handlers available to each zone, or <see langword="null"/> for built-ins.</param>
     /// <param name="registerComponents">An optional hook that registers module components in every zone world.</param>
+    /// <param name="modules">The frozen server part of the game's modules, or <see langword="null"/> for the engine alone.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -360,7 +386,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         PartyRegistry? partyRegistry = null,
         ContentSnapshot? content = null,
         EffectHandlerRegistry? effectHandlers = null,
-        Action<SimulationWorld>? registerComponents = null)
+        Action<SimulationWorld>? registerComponents = null,
+        ServerModel? modules = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -410,7 +437,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             loggerFactory: loggerFactory,
             partyRegistry: partyRegistry,
             effectHandlers: effectHandlers,
-            registerComponents: registerComponents);
+            registerComponents: registerComponents,
+            modules: modules);
     }
 
     /// <summary>Registers the seventeen published component ids in one world.</summary>
@@ -451,17 +479,18 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="worldSeed">The constant world seed.</param>
     /// <param name="journalCapacity">The replication journal retention window.</param>
     /// <param name="registerComponents">An optional hook that registers module components in the world.</param>
+    /// <param name="modules">The game's frozen server modules, or <see langword="null"/> for the engine alone.</param>
     /// <returns>A factory that builds a fresh zone over a fully registered world.</returns>
     private static Func<ContentSnapshot, ZoneState> CreateFactory(
         ZoneId zone,
         ulong worldSeed,
         int journalCapacity,
-        Action<SimulationWorld>? registerComponents) =>
+        Action<SimulationWorld>? registerComponents,
+        ServerModel? modules) =>
         content =>
         {
             var world = new SimulationWorld();
-            RegisterComponents(world);
-            registerComponents?.Invoke(world);
+            RegisterWorld(world, modules, registerComponents);
 
             return new ZoneState(
                 zone,
@@ -479,9 +508,10 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ICharacterSnapshotSink snapshotSink,
         int groundItemDespawnTicks,
         CharacterSnapshotOptions? snapshotOptions,
-        EffectHandlerRegistry? effectHandlers)
+        EffectHandlerRegistry? effectHandlers,
+        ServerModel? modules)
     {
-        var effectSystem = new EffectSystem(trades, effectHandlers);
+        var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
         ISystem[] systems =
         [
             new MovementSystem(),
@@ -507,22 +537,27 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new CharacterSnapshotSystem(snapshotSink, parties, snapshotOptions),
         ];
 
-        var descriptors = new SystemDescriptor[systems.Length];
-
+        var descriptors = new List<SystemDescriptor>(systems.Length);
         for (var index = 0; index < systems.Length; index++)
         {
-            descriptors[index] = systems[index] is EffectSystem effect
+            descriptors.Add(systems[index] is EffectSystem effect
                 ? effect.CreateDescriptor(enforceWrites: true)
-                : SystemDescriptor.FromInstance(systems[index]);
+                : SystemDescriptor.FromInstance(systems[index]));
         }
 
-        return descriptors;
+        if (modules is not null)
+        {
+            descriptors.AddRange(modules.CreateDescriptors());
+        }
+
+        return [.. descriptors];
     }
 
     /// <summary>Refuses a plan whose declarations the scheduler cannot order.</summary>
     /// <param name="definition">The definition to validate.</param>
     /// <param name="logger">The logger that receives the informational hazard report, or <see langword="null"/>.</param>
     /// <param name="registerComponents">An optional hook that registers module components in the world.</param>
+    /// <param name="modules">The game's frozen server modules, or <see langword="null"/> for the engine alone.</param>
     /// <exception cref="InvalidOperationException">
     /// The declarations are invalid: a duplicate system, an ordering edge that crosses phases or names a
     /// missing system, an ambiguous writer pair, or a cycle.
@@ -535,12 +570,12 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// </remarks>
     private static void Validate(
         ServerZoneDefinition definition,
+        ServerModel? modules,
         ILogger? logger,
         Action<SimulationWorld>? registerComponents)
     {
         var world = new SimulationWorld();
-        RegisterComponents(world);
-        registerComponents?.Invoke(world);
+        RegisterWorld(world, modules, registerComponents);
 
         SystemGraph graph;
         try

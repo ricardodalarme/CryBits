@@ -2,10 +2,12 @@ using System.Globalization;
 using CryBits.Client.Commands;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Modules;
 using CryBits.Client.Script;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Contracts.Movement.Free;
@@ -333,6 +335,8 @@ internal sealed partial class CryBitsGame : Game
             {
                 _screens.UseHotbar(_screens.SelectedHotbar);
             }
+
+            RunModuleBindings(keyboard);
         }
 
         // One movement input per server tick, including standing, so prediction and the server process
@@ -534,6 +538,61 @@ internal sealed partial class CryBitsGame : Game
         {
             _screens.Send(() => _graph.Session.InteractAsync(npc.Key));
         }
+    }
+
+    private void RunModuleBindings(KeyboardState keyboard)
+    {
+        var bindings = _graph.Modules.Client.Bindings;
+        if (bindings.Length == 0)
+        {
+            return;
+        }
+
+        ReplicaEntity? target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
+        var context = new InputContext(
+            target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None);
+
+        foreach (var binding in bindings)
+        {
+            if (TryKey(binding.Key, out Keys key)
+                && keyboard.IsKeyDown(key)
+                && _previous.IsKeyUp(key))
+            {
+                binding.Run(in context, _graph.Session);
+            }
+        }
+    }
+
+    private static bool TryKey(InputControl control, out Keys key)
+    {
+        if (control is >= InputControl.A and <= InputControl.Z)
+        {
+            key = (Keys)((int)'A' + ((int)control - (int)InputControl.A));
+            return true;
+        }
+
+        if (control is >= InputControl.Digit0 and <= InputControl.Digit9)
+        {
+            key = (Keys)((int)'0' + ((int)control - (int)InputControl.Digit0));
+            return true;
+        }
+
+        key = control switch
+        {
+            InputControl.Space => Keys.Space,
+            InputControl.Enter => Keys.Enter,
+            InputControl.Escape => Keys.Escape,
+            InputControl.Tab => Keys.Tab,
+            InputControl.Shift => Keys.LeftShift,
+            InputControl.Control => Keys.LeftControl,
+            InputControl.Alt => Keys.LeftAlt,
+            InputControl.ArrowUp => Keys.Up,
+            InputControl.ArrowDown => Keys.Down,
+            InputControl.ArrowLeft => Keys.Left,
+            InputControl.ArrowRight => Keys.Right,
+            _ => Keys.None,
+        };
+        return key != Keys.None;
     }
 
     private ReplicaEntity? Nearest(params EntityKind[] kinds)

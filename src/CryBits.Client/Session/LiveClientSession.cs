@@ -6,6 +6,7 @@ using CryBits.Client.Content;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Commands;
+using CryBits.Client.Modules;
 using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -58,7 +59,7 @@ public sealed class ClientProtocolException : Exception
 /// event stream stays single-threaded (ADR-044).
 /// </para>
 /// </remarks>
-public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDisposable
+public sealed partial class LiveClientSession : IClientSessionCommands, ICommandSink, IAsyncDisposable
 {
     private readonly IClientConnectionFactory _connections;
     private readonly IContentSnapshotLoader _content;
@@ -68,6 +69,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     private readonly ClientSession _session;
     private readonly ClientUiLocalPlayer _localPlayer;
     private readonly ClientCompositionOptions _options;
+    private readonly ClientModuleHost? _modules;
     private readonly Func<long> _clock;
     private readonly Queue<ClientInboundFrame> _inbound = new();
     private readonly List<CharacterSummary> _characters = [];
@@ -94,6 +96,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
     /// <param name="clock">A monotonic millisecond clock, or <see langword="null"/> for the default.</param>
     /// <param name="cache">The in-memory content cache to stage and activate, or <see langword="null"/> for one.</param>
     /// <param name="activeContent">The active content catalog the UI reads, or <see langword="null"/> for one.</param>
+    /// <param name="modules">The game's loaded modules, or <see langword="null"/> when none were loaded.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public LiveClientSession(
         IClientConnectionFactory connections,
@@ -103,7 +106,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         ClientCompositionOptions options,
         Func<long>? clock = null,
         ContentCache? cache = null,
-        ActiveContent? activeContent = null)
+        ActiveContent? activeContent = null,
+        ClientModuleHost? modules = null)
     {
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -112,6 +116,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _cache = cache ?? new ContentCache();
         _activeContent = activeContent ?? new ActiveContent();
+        _modules = modules;
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         _clock = clock ?? (() => stopwatch.ElapsedMilliseconds);
@@ -605,6 +610,71 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
             "stat allocation",
             cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Sends one module command of the local player.</summary>
+    /// <typeparam name="T">The module command type.</typeparam>
+    /// <param name="command">The command value; entity handles name session aliases.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the command was framed and sent.</returns>
+    public async Task<ClientCommandResult> SendModuleCommandAsync<T>(
+        T command,
+        CancellationToken cancellationToken = default)
+        where T : struct
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        if (_modules is null)
+        {
+            return ClientCommandResult.Fail("This game has no modules.");
+        }
+
+        if (_localPlayer.Key.IsEmpty
+            || !_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
+        {
+            return ClientCommandResult.Fail("The session has no placed local player yet.");
+        }
+
+        if (!_modules.Commands.TryEncode(typeof(T), command, out ushort contract, out byte[] payload))
+        {
+            return ClientCommandResult.Fail("The module command could not be encoded.");
+        }
+
+        uint sequence = _commandSequences.Next(MessageChannel.Commands);
+        var message = new ModuleCommand(local.WireId.Value, sequence, contract, payload);
+        var body = new ArrayBufferWriter<byte>(64);
+        if (!MessageRegistry.TryWrite(MessageIds.ModuleCommand, message, body))
+        {
+            return ClientCommandResult.Fail("The module command could not be written.");
+        }
+
+        var framed = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + body.WrittenCount);
+        FrameCodec.Write(
+            framed,
+            FrameCodec.CreateHeader(
+                MessageIds.ModuleCommand,
+                FrameFlags.None,
+                MessageChannel.Commands,
+                sequence,
+                body.WrittenSpan),
+            body.WrittenSpan);
+
+        try
+        {
+            await _connection.SendFramedAsync(ChannelKind.Commands, framed.WrittenMemory, cancellationToken)
+                .ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return ClientCommandResult.Fail("The module command could not be sent: " + exception.Message);
+        }
+    }
+
+    /// <inheritdoc />
+    void ICommandSink.Send<T>(in T command) => _ = SendModuleCommandAsync(command);
 
     /// <summary>Frames one command of the local player and sends it on the command channel.</summary>
     private async Task<ClientCommandResult> SendCommandAsync(
@@ -1187,6 +1257,28 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
                             ClientChatChannel.System,
                             "The server reported protocol error " + error.Code + "."));
                     _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.ModuleEvent:
+                if (_modules is not null && TryRead<ModuleEvent>(frame, out ModuleEvent module))
+                {
+                    if (_modules.Events.TryDecode(module.Contract, module.Payload.Span, null, out object? decoded)
+                        && decoded is not null)
+                    {
+                        _runtime.Publish(
+                            ClientEvent.Chat(
+                                module.Tick,
+                                module.Audience == 1 ? KeyFor(module.Target) : EntityKey.Empty,
+                                ClientChatChannel.System,
+                                decoded.ToString() ?? "Module event"));
+                        _eventCount++;
+                    }
+                    else
+                    {
+                        _decodeFailures++;
+                    }
                 }
 
                 break;

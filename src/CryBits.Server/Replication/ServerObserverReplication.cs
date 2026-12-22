@@ -29,13 +29,15 @@ internal sealed class ServerObserverReplication
     /// <param name="localPlayer">The zone-local handle of the character at registration.</param>
     /// <param name="sender">The snapshot and keyframe sender of the session.</param>
     /// <param name="emitter">The event emitter of the session.</param>
+    /// <param name="observer">The observer whose alias table resolves the session's facts.</param>
     public ServerObserverReplication(
         SessionId session,
         ZoneId zone,
         EntityKey characterKey,
         EntityHandle localPlayer,
         SnapshotSender sender,
-        GameplayEventEmitter emitter)
+        GameplayEventEmitter emitter,
+        ObserverInterest? observer = null)
     {
         Session = session;
         Zone = zone;
@@ -43,6 +45,7 @@ internal sealed class ServerObserverReplication
         LocalPlayer = localPlayer;
         Sender = sender;
         Emitter = emitter;
+        Observer = observer;
     }
 
     /// <summary>The session identity.</summary>
@@ -69,6 +72,9 @@ internal sealed class ServerObserverReplication
 
     /// <summary>The typed event emitter of the session.</summary>
     public GameplayEventEmitter Emitter { get; }
+
+    /// <summary>The observer whose alias table resolves the session's facts, when bound.</summary>
+    public ObserverInterest? Observer { get; }
 
     /// <summary>
     /// Whether the "this client needs a fresh session" fact was already reported for this observer.
