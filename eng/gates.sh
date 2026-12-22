@@ -5,8 +5,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-# Reset the Roslyn compiler server so generated sources reload. Skip it while another
-# lane is active: build-server shutdown stops every checkout's compiler.
+# Each gate builds with a private compiler server, so the wire generator always gets a
+# fresh analyzer load per worktree. Stop the shared server only when no other lane is
+# active: shutdown stops every checkout's compiler.
 common_root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 other_lanes=0
 if [[ -f "$common_root/.slim/worktrees.json" ]]; then
@@ -44,7 +45,7 @@ else
 fi
 
 echo "==> build: $root"
-dotnet build CryBits.slnx -c Debug --nologo
+dotnet build CryBits.slnx -c Debug --nologo -p:UseSharedCompilation=false
 
 echo "==> test: $root"
 dotnet test CryBits.slnx -c Debug --no-build --nologo
