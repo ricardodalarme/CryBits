@@ -65,7 +65,14 @@ public sealed class UdpTransportTests
     [Fact]
     public async Task LargeReliableMessage_IsDeliveredBeforeTheCloseThatFollowsIt()
     {
-        await using var pair = await Pair.CreateAsync();
+        // This is about order, so a loaded machine must not make the close give up.
+        var patient = TimeSpan.FromMinutes(1);
+        await using var pair = await Pair.CreateAsync(new UdpTransportOptions
+        {
+            CloseDrainTimeout = patient,
+            CloseDrainLimit = patient,
+            DisconnectTimeout = patient,
+        });
         var payload = TestSessions.Payload(9, 512 * 1024);
 
         await pair.Server.SendAsync(payload, TestSessions.Send(ChannelKind.Bulk), Ct);
