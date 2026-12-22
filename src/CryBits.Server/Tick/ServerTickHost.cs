@@ -601,6 +601,12 @@ public sealed class ServerTickHost :
             EmitFact(entry, damage[index]);
         }
 
+        var died = batch.Read<EntityDiedEvent>();
+        for (var index = 0; index < died.Length; index++)
+        {
+            EmitFact(entry, died[index]);
+        }
+
         var experience = batch.Read<ExperienceAwardedEvent>();
         for (var index = 0; index < experience.Length; index++)
         {
@@ -671,6 +677,9 @@ public sealed class ServerTickHost :
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Frames one experience fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in EntityDiedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
     private void EmitFact(ServerObserverReplication entry, in ExperienceAwardedEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 

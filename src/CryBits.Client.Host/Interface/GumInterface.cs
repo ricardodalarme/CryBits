@@ -28,6 +28,7 @@ public sealed class GumInterface
     public GumInterface(Game game, string projectPath, InterfaceBindings bindings, ScriptPlayer? script = null)
     {
         _bindings = bindings;
+        ProjectPath = projectPath;
         _project = GumService.Default.Initialize(game, projectPath)
             ?? throw new InvalidDataException("The interface project did not load: " + projectPath);
         if (script is not null)
@@ -38,6 +39,9 @@ public sealed class GumInterface
 
         GumService.Default.UseKeyboardDefaults();
     }
+
+    /// <summary>The <c>.gumj</c> file that was loaded.</summary>
+    public string ProjectPath { get; }
 
     /// <summary>The name of the screen on display.</summary>
     public string ScreenName { get; private set; } = string.Empty;

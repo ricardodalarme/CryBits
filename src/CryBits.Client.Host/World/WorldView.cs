@@ -1,4 +1,5 @@
 using CryBits.Rendering.Assets;
+using CryBits.Client.Runtime.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -15,7 +16,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CryBits.Client.Host.World;
 
 /// <summary>Draws the map and the replicated entities with a camera that follows the player.</summary>
-internal sealed class WorldView : IDisposable
+internal sealed partial class WorldView : IDisposable
 {
 
     private readonly ContentSnapshot _content;
@@ -26,9 +27,21 @@ internal sealed class WorldView : IDisposable
     private readonly TextureCache _textures;
     private readonly MonoGameRenderer _renderer;
     private readonly Dictionary<EntityKey, (double X, double Y)> _shown = [];
+    private readonly ClientEventReader _events;
+    private readonly WorldLabels _labels;
 
-    public WorldView(GraphicsDevice device, IAssetImageSource images, ContentSnapshot content, ReplicaWorld replica)
+    public WorldView(
+        GraphicsDevice device,
+        IAssetImageSource images,
+        ContentSnapshot content,
+        ReplicaWorld replica,
+        ClientEventStream events,
+        string fontFolder)
     {
+        var (font, page) = LoadFont(device, fontFolder);
+        _labels = new WorldLabels(FontPage, font.LineHeight);
+        _events = events.Subscribe();
+        images = new WithFontPage(images, page);
         _content = content;
         _replica = replica;
         _scenes = new SceneBuilder(new MapSceneBuilder(content.Assets, content.Rules.TileSize), content.Assets);
@@ -36,12 +49,18 @@ internal sealed class WorldView : IDisposable
         _adapter = new SpriteBatchAdapter(_batch);
         _textures = new TextureCache(images, new MonoGameTextureFactory(device));
         _textures.Activate(content.Revision);
-        _renderer = new MonoGameRenderer(_adapter, _textures, new GraphicsState(device), FontAtlasCatalog.Empty);
+        _renderer = new MonoGameRenderer(_adapter, _textures, new GraphicsState(device), new FontAtlasCatalog([font]));
     }
 
     /// <summary>Eases every entity toward its last replicated position.</summary>
-    public void Update(double seconds)
+    public void Update(double seconds, EntityKey player)
     {
+        _labels.Update(seconds);
+        while (_events.TryRead(out ClientEvent raised))
+        {
+            Feedback.Show(_labels, raised, player);
+        }
+
         var blend = Math.Min(1.0, seconds * 15.0);
         foreach (ReplicaEntity entity in _replica.Entities)
         {
@@ -92,6 +111,7 @@ internal sealed class WorldView : IDisposable
             Overlays = overlays.Build(),
         });
         _renderer.Draw(frame);
+        DrawLabels(camera, player, width, height);
     }
 
     /// <summary>The camera that follows the player.</summary>

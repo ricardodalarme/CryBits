@@ -27,6 +27,8 @@ public sealed class ClientScreens
     private Task _running = Task.CompletedTask;
     private IReadOnlyList<CharacterSummary> _characters = [];
     private int _character;
+    private string _notice = string.Empty;
+    private long _noticeUntil;
 
     /// <summary>Creates the model.</summary>
     /// <param name="session">The session the actions use.</param>
@@ -214,8 +216,26 @@ public sealed class ClientScreens
             case ClientEventKind.LevelUp when raised.Subject == self:
                 _player.Level = raised.Amount;
                 Log($"You reached level {raised.Amount}!");
+                Announce($"Level {raised.Amount}!");
+                break;
+            case ClientEventKind.Experience when raised.Subject == self:
+                Log($"You gain {raised.Amount} experience.");
+                break;
+            // The replica and the server can both report one death.
+            case ClientEventKind.EntityDied when raised.Subject == self && Environment.TickCount64 >= _noticeUntil:
+                Log("You were defeated.");
+                Announce("You were defeated!\nYou wake up back at the start.", 5);
                 break;
         }
+    }
+
+    /// <summary>Shows a large message in the middle of the screen for a while.</summary>
+    /// <param name="text">The message.</param>
+    /// <param name="seconds">How long it stays.</param>
+    public void Announce(string text, double seconds = 3)
+    {
+        _notice = text;
+        _noticeUntil = Environment.TickCount64 + (long)(seconds * 1000);
     }
 
     private string NameOf(EntityKey key)
@@ -322,6 +342,7 @@ public sealed class ClientScreens
 
         b.Values["player.gold"] = () => Gold().ToString(CultureInfo.InvariantCulture);
         b.Values["game.hint"] = () => string.Empty;
+        b.Values["game.notice"] = () => Environment.TickCount64 < _noticeUntil ? _notice : string.Empty;
     }
 
     // Money is the currency item in the bag.

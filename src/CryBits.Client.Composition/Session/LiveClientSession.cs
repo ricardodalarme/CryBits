@@ -969,6 +969,19 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
 
                 break;
 
+            case MessageIds.ExperienceAwarded:
+                if (TryRead<ExperienceAwarded>(frame, out ExperienceAwarded award))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Experience(
+                            award.Tick,
+                            KeyFor(award.Entity),
+                            (int)Math.Clamp(award.Amount, int.MinValue, int.MaxValue)));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.LevelUp:
                 if (TryRead<LevelUp>(frame, out LevelUp level))
                 {
@@ -1046,8 +1059,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, IAsyncDi
                 break;
 
             default:
-                // Facts the UI does not model yet (item used/equipped/dropped, experience award,
-                // respawn) are ignored rather than failing the frame. The four social channels the shell
+                // Facts the UI does not model yet (item used/equipped/dropped, respawn) are ignored rather than failing the frame. The four social channels the shell
                 // renders (damage, level-up, party, trade, shop) are mapped above.
                 break;
         }
