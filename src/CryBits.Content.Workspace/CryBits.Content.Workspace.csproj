@@ -7,7 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
-    <ProjectReference Include="../CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <ProjectReference Include="../CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
   </ItemGroup>
 </Project>

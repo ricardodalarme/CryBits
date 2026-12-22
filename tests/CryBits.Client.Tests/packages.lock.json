@@ -84,21 +84,6 @@
         "resolved": "5.0.0",
         "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
       },
-      "MonoGame.Library.OpenAL": {
-        "type": "Transitive",
-        "resolved": "1.24.3.4",
-        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
-      },
-      "MonoGame.Library.SDL": {
-        "type": "Transitive",
-        "resolved": "2.32.10.2",
-        "contentHash": "mtnmWr50KgH2Ui9fPscHPMI3sXgb5NBRnPS7igi4ViJ23ROdP+MLi/j9CmLWX47KuXvI3Bp5BElCDVwRUlswgg=="
-      },
-      "NVorbis": {
-        "type": "Transitive",
-        "resolved": "0.10.4",
-        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
-      },
       "System.Security.AccessControl": {
         "type": "Transitive",
         "resolved": "6.0.1",
@@ -172,26 +157,10 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
-      "crybits.audio": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.audio.monogame": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Audio": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
-        }
-      },
       "crybits.client.runtime": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Input": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
@@ -204,13 +173,6 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.content.format": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "ZstdSharp.Port": "[0.9.1, )"
         }
@@ -265,17 +227,6 @@
         "requested": "[2.1.5, )",
         "resolved": "2.1.5",
         "contentHash": "inIiisoxrbxLgTPeKDzkfdEVuQuITo/cCdZYrNs0iUNTlg1AnnTi2orYqHL5Dqz0yo5qeOX5zvywh0RIUi675g=="
-      },
-      "MonoGame.Framework.DesktopGL": {
-        "type": "CentralTransitive",
-        "requested": "[3.8.6.1, )",
-        "resolved": "3.8.6.1",
-        "contentHash": "jhwekPAUveWBg+qq1hMco0Hc/HKjm65ebEFJAa4BOWVhFEhmQABH0Pmza+/FcVa1PyKo0l0/GLJYPD5Ku+V63A==",
-        "dependencies": {
-          "MonoGame.Library.OpenAL": "1.24.3.4",
-          "MonoGame.Library.SDL": "2.32.10.2",
-          "NVorbis": "0.10.4"
-        }
       },
       "ZstdSharp.Port": {
         "type": "CentralTransitive",
