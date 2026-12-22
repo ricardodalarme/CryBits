@@ -21,13 +21,13 @@ public sealed class GameModel
         ImmutableArray<(string, ushort, Action<IComponentVisitor, string, ushort>)> visitors,
         Dictionary<Type, Action<DefinitionLoad, string>> loaders,
         Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts,
-        ImmutableHashSet<ushort> saved,
-        ImmutableHashSet<ushort> owned)
+        ImmutableArray<ushort> saved,
+        ImmutableArray<ushort> owned)
     {
         _commandVisitors = Visitors(commands, contracts);
         _eventVisitors = Visitors(events, contracts);
-        SavedComponents = saved;
-        OwnerComponents = owned;
+        SavedComponents = [.. saved.Order()];
+        OwnerComponents = [.. owned.Order()];
         _loaders = loaders;
         _definitionTypes = [.. definitions.OrderBy(d => d.Number).Select(d => (d.Name, d.Type))];
         Components = new NameTable("component", components);
@@ -36,6 +36,7 @@ public sealed class GameModel
         Definitions = new NameTable("definition", definitions);
         _visitors = visitors;
         Contract = Describe(
+            SavedComponents, OwnerComponents,
             ("component", components), ("command", commands), ("event", events), ("definition", definitions));
         ContractHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', Contract))));
     }
@@ -44,11 +45,11 @@ public sealed class GameModel
     private readonly ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> _commandVisitors;
     private readonly ImmutableArray<(string, ushort, Action<IContractVisitor, string, ushort>)> _eventVisitors;
 
-    /// <summary>The numbers of the components marked <c>Saved</c>.</summary>
-    public ImmutableHashSet<ushort> SavedComponents { get; }
+    /// <summary>The numbers of the components marked <c>Saved</c>, in ascending order.</summary>
+    public ImmutableArray<ushort> SavedComponents { get; }
 
-    /// <summary>The numbers of the components marked <c>Owner</c>.</summary>
-    public ImmutableHashSet<ushort> OwnerComponents { get; }
+    /// <summary>The numbers of the components marked <c>Owner</c>, in ascending order.</summary>
+    public ImmutableArray<ushort> OwnerComponents { get; }
 
     /// <summary>Visits every command with its type, in number order.</summary>
     public void VisitCommands(IContractVisitor visitor) => Visit(_commandVisitors, visitor);
@@ -84,7 +85,7 @@ public sealed class GameModel
     /// <summary>The content definitions.</summary>
     public NameTable Definitions { get; }
 
-    /// <summary>One line for each registration: kind, number, name and every field. Same in equal builds.</summary>
+    /// <summary>One line for each registration: kind, number, name, flags and every field. Same in equal builds.</summary>
     public ImmutableArray<string> Contract { get; }
 
     /// <summary>Changes when a name, a number or a field changes, so two programs can tell they differ.</summary>
@@ -136,6 +137,8 @@ public sealed class GameModel
     internal void Attach(object part) => _parts.Add(part.GetType(), part);
 
     private static ImmutableArray<string> Describe(
+        ImmutableArray<ushort> saved,
+        ImmutableArray<ushort> owned,
         params (string Kind, (string Name, Type Type, ushort Number)[] Entries)[] tables)
     {
         var lines = ImmutableArray.CreateBuilder<string>();
@@ -152,6 +155,19 @@ public sealed class GameModel
                     throw new ModuleException(
                         $"{kind} '{name}': field {field} is not an exact number. The server and the client must "
                         + "compute the same result on every machine, so use int or long (fixed point) instead.");
+                }
+
+                if (kind == "component")
+                {
+                    if (saved.Contains(number))
+                    {
+                        text.Append(" saved");
+                    }
+
+                    if (owned.Contains(number))
+                    {
+                        text.Append(" owner");
+                    }
                 }
 
                 lines.Add(text.ToString());
