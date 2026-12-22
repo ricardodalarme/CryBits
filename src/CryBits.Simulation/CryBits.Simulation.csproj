@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <RootNamespace>CryBits.Simulation</RootNamespace>
     <AssemblyName>CryBits.Simulation</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
   </ItemGroup>
+
 </Project>
