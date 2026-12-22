@@ -292,25 +292,17 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[1.0.0, )",
+          "ZstdSharp.Port": "[0.9.1, )"
         }
       },
       "crybits.content.compiler": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "HarfBuzzSharp": "[8.3.1.3, )",
           "SkiaSharp": "[3.119.4, )"
-        }
-      },
-      "crybits.content.format": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "ZstdSharp.Port": "[0.9.1, )"
         }
       },
       "crybits.content.workspace": {
@@ -318,7 +310,6 @@
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Compiler": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )"
         }
       },
@@ -333,7 +324,6 @@
           "Avalonia.Fonts.Inter": "[12.2.2, )",
           "Avalonia.Themes.Fluent": "[12.2.2, )",
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Content.Format": "[1.0.0, )",
           "CryBits.Content.Workspace": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",

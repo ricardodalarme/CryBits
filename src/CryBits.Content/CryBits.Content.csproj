@@ -1,10 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <RootNamespace>CryBits.Content</RootNamespace>
     <AssemblyName>CryBits.Content</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="ZstdSharp.Port" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
   </ItemGroup>
+
 </Project>

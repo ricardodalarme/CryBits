@@ -5,13 +5,6 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.content.format": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "ZstdSharp.Port": "[0.9.1, )"
         }

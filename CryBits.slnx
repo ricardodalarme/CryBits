@@ -7,7 +7,6 @@
   <Folder Name="/src/">
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
-    <Project Path="src/CryBits.Content.Format/CryBits.Content.Format.csproj" />
     <Project Path="src/CryBits.Content.Compiler/CryBits.Content.Compiler.csproj" />
     <Project Path="src/CryBits.Content.Workspace/CryBits.Content.Workspace.csproj" />
     <Project Path="src/CryBits.Content.Cli/CryBits.Content.Cli.csproj" />
