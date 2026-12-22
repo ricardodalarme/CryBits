@@ -534,7 +534,8 @@
       "crybits.net": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[1.0.0, )",
+          "LiteNetLib": "[2.1.5, )"
         }
       },
       "crybits.offline.host": {
@@ -759,6 +760,12 @@
         "dependencies": {
           "Konscious.Security.Cryptography.Blake2": "1.1.1"
         }
+      },
+      "LiteNetLib": {
+        "type": "CentralTransitive",
+        "requested": "[2.1.5, )",
+        "resolved": "2.1.5",
+        "contentHash": "inIiisoxrbxLgTPeKDzkfdEVuQuITo/cCdZYrNs0iUNTlg1AnnTi2orYqHL5Dqz0yo5qeOX5zvywh0RIUi675g=="
       },
       "Microsoft.EntityFrameworkCore": {
         "type": "CentralTransitive",

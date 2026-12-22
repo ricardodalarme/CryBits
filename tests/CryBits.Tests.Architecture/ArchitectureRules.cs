@@ -57,6 +57,12 @@ public sealed class ArchitectureRules
     private static readonly string[] ForbiddenSourceTokens =
         ["using SFML", "using Iguina", "MemoryPackable", "using LinqToDB", "using LiteNetLib"];
 
+    // The only project that may use LiteNetLib.
+    private const string NetworkingProject = "CryBits.Net";
+
+    private static bool IsNetworkingPackage(string project, string package) =>
+        project == NetworkingProject && package == "LiteNetLib";
+
     [Fact]
     public void TargetProjects_HaveRegisteredAndAllowedReferences()
     {
@@ -148,6 +154,11 @@ public sealed class ArchitectureRules
             var name = Path.GetFileNameWithoutExtension(project);
             foreach (var package in PackageReferences(project))
             {
+                if (IsNetworkingPackage(name, package))
+                {
+                    continue;
+                }
+
                 if (ForbiddenPackages.Any(forbidden => package.StartsWith(forbidden, StringComparison.OrdinalIgnoreCase)))
                 {
                     failures.Add($"{name}: forbidden package {package}.");
@@ -178,6 +189,11 @@ public sealed class ArchitectureRules
                 var text = File.ReadAllText(file);
                 foreach (var token in ForbiddenSourceTokens)
                 {
+                    if (token == "using LiteNetLib" && Path.GetFileNameWithoutExtension(project) == NetworkingProject)
+                    {
+                        continue;
+                    }
+
                     if (text.Contains(token, StringComparison.Ordinal))
                     {
                         failures.Add($"{Path.GetRelativePath(root, file)}: forbidden token '{token}'.");
