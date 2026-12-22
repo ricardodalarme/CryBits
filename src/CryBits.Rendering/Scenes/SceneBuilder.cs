@@ -174,7 +174,7 @@ public sealed class SceneBuilder
             return;
         }
 
-        int worldUnitsPerPixel = _maps.ToWorldUnits(1);
+        int worldUnitsPerPixel = Math.Max(1, _maps.ToWorldUnits(1));
         var draws = new List<EntityDraw>(request.Replica.Count);
         foreach (ReplicaEntity entity in request.Replica.Entities)
         {

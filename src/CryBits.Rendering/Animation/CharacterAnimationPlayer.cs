@@ -123,7 +123,10 @@ public static class CharacterAnimationSelector
     /// <param name="asset">The asset that owns the clip's frames.</param>
     /// <param name="clip">The clip to measure.</param>
     /// <param name="directions">The sheet's direction count.</param>
-    /// <returns>The total duration in ticks of one direction's frames.</returns>
+    /// <returns>
+    /// The longest direction duration in ticks, which bounds a one-shot cue when directions use
+    /// different frame durations.
+    /// </returns>
     public static int TotalDurationTicks(
         AssetDescriptor asset,
         SpriteSheetAnimation clip,
@@ -132,16 +135,23 @@ public static class CharacterAnimationSelector
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(clip);
 
+        int directionCount = (int)directions;
         int perDirection = clip.FramesPerDirection(directions);
-        var total = 0;
-        for (var frame = 0; frame < perDirection; frame++)
+        var longest = 0;
+        for (var direction = 0; direction < directionCount; direction++)
         {
-            int index = clip.FrameIndices[frame];
-            int duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
-            total = total > int.MaxValue - duration ? int.MaxValue : total + duration;
+            var total = 0;
+            for (var frame = 0; frame < perDirection; frame++)
+            {
+                int index = clip.FrameIndices[(direction * perDirection) + frame];
+                int duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
+                total = total > int.MaxValue - duration ? int.MaxValue : total + duration;
+            }
+
+            longest = Math.Max(longest, total);
         }
 
-        return total;
+        return longest;
     }
 }
 
@@ -200,7 +210,7 @@ public static class CharacterAnimationPlayer
         int framesPerDirection = clip!.FramesPerDirection(sheet.Directions);
         int frame = IsMovement(animation)
             ? MovementFrame(asset, clip, direction, framesPerDirection, shown, worldUnitsPerPixel)
-            : TimedFrame(asset, sheet.Directions, clip, direction, framesPerDirection, animation, cue, tick);
+            : TimedFrame(asset, clip, direction, framesPerDirection, animation, cue, tick);
 
         int frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
         AnimationFrame source = asset.Frames[frameIndex];
@@ -264,7 +274,6 @@ public static class CharacterAnimationPlayer
 
     private static int TimedFrame(
         AssetDescriptor asset,
-        SpriteSheetDirections directions,
         SpriteSheetAnimation clip,
         int direction,
         int framesPerDirection,
@@ -280,7 +289,14 @@ public static class CharacterAnimationPlayer
             elapsed = tick - active.StartTick;
         }
 
-        int total = CharacterAnimationSelector.TotalDurationTicks(asset, clip, directions);
+        int total = 0;
+        for (var frame = 0; frame < framesPerDirection; frame++)
+        {
+            int index = clip.FrameIndices[(direction * framesPerDirection) + frame];
+            int duration = clip.FrameTicks ?? asset.Frames[index].DurationTicks;
+            total = total > int.MaxValue - duration ? int.MaxValue : total + duration;
+        }
+
         if (total <= 0)
         {
             return 0;
