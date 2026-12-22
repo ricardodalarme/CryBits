@@ -37,6 +37,10 @@ namespace CryBits.Rendering.Scenes;
 /// </remarks>
 public sealed class SceneBuilder
 {
+    private const int SheetColumns = 3;
+    private const int SheetRows = 4;
+    private const int StepUnits = 512;
+
     private readonly MapSceneBuilder _maps;
     private readonly AssetCatalog _assets;
 
@@ -160,18 +164,19 @@ public sealed class SceneBuilder
                 ? SceneLayers.GroundEntities
                 : SceneLayers.Characters;
 
+            RectF? source = SheetFrame(entity, descriptor, position);
             var rect = new RectF(
                 position.X - (descriptor.PivotX * MapSceneBuilder.WorldUnitsPerPixel),
                 position.Y - (descriptor.PivotY * MapSceneBuilder.WorldUnitsPerPixel),
-                descriptor.Width * MapSceneBuilder.WorldUnitsPerPixel,
-                descriptor.Height * MapSceneBuilder.WorldUnitsPerPixel);
+                (source?.Width ?? descriptor.Width) * MapSceneBuilder.WorldUnitsPerPixel,
+                (source?.Height ?? descriptor.Height) * MapSceneBuilder.WorldUnitsPerPixel);
 
             if (!Intersects(rect, visible))
             {
                 continue;
             }
 
-            draws.Add(new EntityDraw(layer, position.Y, entity.Key, entity.Appearance.Sprite, rect));
+            draws.Add(new EntityDraw(layer, position.Y, entity.Key, entity.Appearance.Sprite, rect, source));
         }
 
         if (draws.Count == 0)
@@ -197,12 +202,30 @@ public sealed class SceneBuilder
             builder.Add(new DrawSprite(
                 draw.Asset,
                 draw.Destination,
-                null,
+                draw.Source,
                 draw.Layer,
                 draw.YSort,
                 Rgba.White,
                 SpriteFlip.None));
         }
+    }
+
+    // A character sheet is 3 columns by 4 rows: rows face up, right, down and left, column 0 stands
+    // and columns 1 and 2 are steps.
+    private static RectF? SheetFrame(ReplicaEntity entity, AssetDescriptor sheet, WorldPosition shown)
+    {
+        if (sheet.Kind != AssetKind.SpriteSheet || sheet.Width % SheetColumns != 0 || sheet.Height % SheetRows != 0)
+        {
+            return null;
+        }
+
+        var width = sheet.Width / SheetColumns;
+        var height = sheet.Height / SheetRows;
+        var facing = entity.Position.Facing == Direction.None ? Direction.Down : entity.Position.Facing;
+
+        // Steps alternate with the distance covered, so the pace of the feet follows the pace of the walk.
+        var column = entity.Movement is { Moving: true } ? 1 + (((shown.X + shown.Y) / StepUnits) & 1) : 0;
+        return new RectF(column * width, ((int)facing - 1) * height, width, height);
     }
 
     /// <summary>Returns whether a chunk rectangle overlaps the visible world.</summary>
@@ -234,10 +257,12 @@ public sealed class SceneBuilder
     /// <param name="Key">The durable identity used as the final tiebreaker.</param>
     /// <param name="Asset">The sprite asset.</param>
     /// <param name="Destination">The destination rectangle in draw-list space.</param>
+    /// <param name="Source">The frame of a character sheet, or the whole image.</param>
     private readonly record struct EntityDraw(
         int Layer,
         int YSort,
         EntityKey Key,
         AssetId Asset,
-        RectF Destination);
+        RectF Destination,
+        RectF? Source);
 }
