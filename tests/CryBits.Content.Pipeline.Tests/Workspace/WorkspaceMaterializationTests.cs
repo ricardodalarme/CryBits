@@ -7,6 +7,7 @@ using CryBits.Content.Tests.Validation;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
@@ -73,6 +74,41 @@ public sealed class WorkspaceMaterializationTests
         Assert.Same(baseSnapshot.Definitions.Shops, draft.Definitions.Shops);
         Assert.Same(baseSnapshot.Definitions.Tilesets, draft.Definitions.Tilesets);
         Assert.Equal(baseSnapshot.Definitions.Items.Count + 1, draft.Definitions.Items.Count);
+    }
+
+    /// <summary>Editing a dialogue or quest rebuilds only that definition catalog.</summary>
+    [Fact]
+    public void Dialogue_and_quest_edits_rebuild_only_their_catalogs()
+    {
+        var baseSnapshot = WorkspaceTestData.Snapshot();
+        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var newDialogueId = new ContentId<DialogueDefinition>(
+            Guid.Parse("44444444-0000-4000-8000-000000000044"));
+        var dialogue = ValidationTestData.CreateDialogue() with { Id = newDialogueId };
+        var quest = ValidationTestData.CreateQuest() with { Experience = 75 };
+
+        workspace.Apply(new AddDefinitionEdit<DialogueDefinition>(dialogue));
+        workspace.Apply(new UpdateDefinitionEdit<QuestDefinition>(ValidationTestData.QuestId, quest));
+
+        var draft = workspace.BuildDraftSnapshot();
+
+        Assert.NotSame(
+            baseSnapshot.Definitions.Get<DialogueDefinition>(),
+            draft.Definitions.Get<DialogueDefinition>());
+        Assert.NotSame(
+            baseSnapshot.Definitions.Get<QuestDefinition>(),
+            draft.Definitions.Get<QuestDefinition>());
+        Assert.Contains(
+            draft.Definitions.Get<DialogueDefinition>().Items,
+            candidate => candidate.Id == newDialogueId);
+        Assert.Equal(
+            75,
+            draft.Definitions.Get<QuestDefinition>().Items.Single(candidate => candidate.Id == ValidationTestData.QuestId).Experience);
+        Assert.Same(baseSnapshot.Definitions.Classes, draft.Definitions.Classes);
+        Assert.Same(baseSnapshot.Definitions.Items, draft.Definitions.Items);
+        Assert.Same(baseSnapshot.Definitions.Npcs, draft.Definitions.Npcs);
+        Assert.Same(baseSnapshot.Definitions.Shops, draft.Definitions.Shops);
+        Assert.Same(baseSnapshot.Definitions.Tilesets, draft.Definitions.Tilesets);
     }
 
     /// <summary>A chunk edit rebuilds one map and shares every other map instance.</summary>

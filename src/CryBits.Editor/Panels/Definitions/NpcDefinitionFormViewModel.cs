@@ -49,6 +49,7 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
     {
         Sprite = new AssetReferencePicker("Sprite");
         Shop = new DefinitionReferencePicker<ShopDefinition>("Shop", allowsNone: true);
+        Conversation = new DefinitionReferencePicker<DialogueDefinition>("Conversation", allowsNone: true);
     }
 
     /// <summary>The behaviors the behavior picker offers.</summary>
@@ -181,6 +182,9 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
         set => SetProperty(ref _dialogue, value);
     }
 
+    /// <summary>The conversation picker.</summary>
+    public DefinitionReferencePicker<DialogueDefinition> Conversation { get; }
+
     /// <summary>The shop picker.</summary>
     public DefinitionReferencePicker<ShopDefinition> Shop { get; }
 
@@ -214,6 +218,8 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
             (definition?.Drops ?? []).Select(static drop => (drop.Item, drop.ChancePerMille, drop.MinAmount, drop.MaxAmount)));
         Shop.Load(draft.Definitions.Shops, draft.Localization);
         Shop.Select(definition?.Shop);
+        Conversation.Load(draft.Definitions.Get<DialogueDefinition>(), draft.Localization);
+        Conversation.Select(definition?.Conversation);
 
         Text.Load(draft.Localization);
         _nameKey = definition?.Name;
@@ -303,6 +309,7 @@ public sealed class NpcDefinitionFormViewModel : ViewModelBase
                 ExperienceReward = ExperienceReward,
                 Drops = [.. Loot.Rows.Select(static row => new LootEntry(row.Item.SelectedId!.Value, row.First, row.Second, row.Third))],
                 Dialogue = Text.Write(_dialogueKey, Dialogue, "npc", "dialogue"),
+                Conversation = Conversation.SelectedId,
                 Shop = Shop.SelectedId,
                 RespawnSeconds = RespawnSeconds,
             };

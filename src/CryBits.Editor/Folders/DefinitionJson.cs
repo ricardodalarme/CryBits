@@ -37,6 +37,16 @@ internal static class DefinitionJson
             all.Add(("tilesets", value.Id.Value), Write(value));
         }
 
+        foreach (var value in set.Get<DialogueDefinition>().Items)
+        {
+            all.Add(("dialogues", value.Id.Value), Write(value));
+        }
+
+        foreach (var value in set.Get<QuestDefinition>().Items)
+        {
+            all.Add(("quests", value.Id.Value), Write(value));
+        }
+
         return all;
     }
 
@@ -135,9 +145,87 @@ internal static class DefinitionJson
             ["maxAmount"] = drop.MaxAmount,
         });
         Optional(json, "dialogue", value.Dialogue?.Value);
+        Optional(json, "conversation", value.Conversation?.Value.ToString("D"));
         Optional(json, "shop", value.Shop?.Value.ToString("D"));
         json["respawnSeconds"] = value.RespawnSeconds;
         return json;
+    }
+
+    private static JsonObject Write(DialogueDefinition value)
+    {
+        // DialogueDefinition inherits Name and Description from the definition base, but the authored
+        // dialogue schema has no such fields, so they are dropped consistently on both sides.
+        var nodes = value.Nodes;
+        var json = new JsonObject { ["id"] = value.Id.Value.ToString("D") };
+        json["nodes"] = Array(nodes, static node =>
+        {
+            var nodeJson = new JsonObject
+            {
+                ["key"] = node.Key,
+                ["text"] = node.Text.Value,
+            };
+            OptionalCondition(nodeJson, "when", node.When);
+            nodeJson["choices"] = Array(node.Choices, static choice =>
+            {
+                var choiceJson = new JsonObject { ["text"] = choice.Text.Value };
+                OptionalCondition(choiceJson, "when", choice.When);
+                Optional(choiceJson, "next", choice.Next);
+                if (choice.OpensShop)
+                {
+                    choiceJson["opensShop"] = true;
+                }
+
+                Optional(choiceJson, "startsQuest", choice.StartsQuest?.Value.ToString("D"));
+                Optional(choiceJson, "finishesQuest", choice.FinishesQuest?.Value.ToString("D"));
+                return choiceJson;
+            });
+            return nodeJson;
+        });
+        return json;
+    }
+
+    private static JsonObject Write(QuestDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["minLevel"] = value.MinLevel;
+        Optional(json, "requires", value.Requires?.Value.ToString("D"));
+        json["objectives"] = Array(value.Objectives, static objective =>
+        {
+            var objectiveJson = new JsonObject();
+            Optional(objectiveJson, "kill", objective.Kill?.Value.ToString("D"));
+            Optional(objectiveJson, "item", objective.Item?.Value.ToString("D"));
+            objectiveJson["count"] = objective.Count;
+            return objectiveJson;
+        });
+        json["experience"] = value.Experience;
+        json["rewards"] = Array(value.Rewards, static reward => new JsonObject
+        {
+            ["item"] = reward.Item.Value.ToString("D"),
+            ["amount"] = reward.Amount,
+        });
+        return json;
+    }
+
+    private static void OptionalCondition(JsonObject target, string property, in DialogueCondition condition)
+    {
+        if (condition.Quest is null && condition.MinLevel == 0)
+        {
+            return;
+        }
+
+        var json = new JsonObject();
+        if (condition.Quest is { } quest)
+        {
+            json["quest"] = quest.Value.ToString("D");
+            json["is"] = Name(condition.Is);
+        }
+
+        if (condition.MinLevel != 0)
+        {
+            json["minLevel"] = condition.MinLevel;
+        }
+
+        target[property] = json;
     }
 
     private static JsonObject Write(ShopDefinition value)

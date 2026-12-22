@@ -101,6 +101,8 @@ internal static class WorkspaceDiagnosticTargets
             "npc" => DefinitionKind.Npc,
             "shop" => DefinitionKind.Shop,
             "tileset" => DefinitionKind.Tileset,
+            "dialogue" => DefinitionKind.Dialogue,
+            "quest" => DefinitionKind.Quest,
             _ => DefinitionKind.None,
         };
 

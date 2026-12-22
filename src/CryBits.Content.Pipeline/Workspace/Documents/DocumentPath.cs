@@ -193,6 +193,8 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DefinitionKind.Npc => "npc",
             DefinitionKind.Shop => "shop",
             DefinitionKind.Tileset => "tileset",
+            DefinitionKind.Dialogue => "dialogue",
+            DefinitionKind.Quest => "quest",
             _ => "definition",
         };
 }
