@@ -1,0 +1,63 @@
+using CryBits.Client;
+using CryBits.Client.Replication;
+using CryBits.Client.Tests.Replication;
+using CryBits.Client.Session;
+using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Views;
+
+namespace CryBits.Client.Tests;
+
+public sealed class ScreenBindingTests
+{
+    private static readonly EntityKey PlayerKey = new(Guid.Parse("44444444-4444-4444-8444-444444444444"));
+
+    [Fact]
+    public void Hud_bindings_show_the_map_name_and_gold()
+    {
+        ContentSnapshot content = ClientContentFixture.Snapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = PlayerKey };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ClientScreens(session, runtime, world, player, () => content);
+
+        Assert.Equal("Village", screens.MapName());
+        Assert.Equal("Village", screens.Bindings.Values["map.name"]());
+        Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
+
+        byte[] components = SnapshotFactory.Set(
+            (1, SnapshotFactory.Position(2, 2, (2 * WorldUnits.PerTile) + 512, (2 * WorldUnits.PerTile) + 512, Direction.Down)),
+            (2, SnapshotFactory.Movement()),
+            (3, SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (4, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+            (5, [0x01, 0x02]),
+            (13, SnapshotFactory.Inventory([(ClientContentFixture.Gold.Value, 42)])));
+        SnapshotSyncResult result = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [SnapshotFactory.Spawn(7, PlayerKey, CryBits.Contracts.Events.EntityKind.Player, components)],
+            map: ClientContentFixture.Map)));
+
+        Assert.True(result.Applied);
+        Assert.Equal("42 gold", screens.Bindings.Values["player.gold"]());
+    }
+
+    [Fact]
+    public void Hud_bindings_are_empty_before_the_map_is_known()
+    {
+        var world = new ReplicaWorld();
+        var player = new ClientUiLocalPlayer();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ClientScreens(session, runtime, world, player, () => ContentSnapshot.Empty);
+
+        Assert.Equal(string.Empty, screens.Bindings.Values["map.name"]());
+        Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
+        Assert.True(screens.Bindings.Knows("ValueName", "map.name"));
+        Assert.True(screens.Bindings.Knows("ValueName", "player.gold"));
+    }
+}

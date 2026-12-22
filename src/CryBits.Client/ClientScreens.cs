@@ -6,6 +6,7 @@ using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -176,6 +177,12 @@ public sealed partial class ClientScreens
     public string Text(LocalizationKey key) =>
         Content.Localization.TryGet(key, out string? value) ? value : key.Value;
 
+    /// <summary>The localized name of the map the local player stands on, or empty before placement.</summary>
+    public string MapName() =>
+        !_world.CurrentMap.IsEmpty && Content.Maps.TryGet(_world.CurrentMap, out MapContent? map)
+            ? Text(map.Definition.Name)
+            : string.Empty;
+
     private async Task ReportAsync(Func<Task<ClientCommandResult>> request)
     {
         ClientCommandResult result = await request();
@@ -322,6 +329,7 @@ public sealed partial class ClientScreens
         };
 
         b.Values["player.gold"] = () => string.Create(CultureInfo.InvariantCulture, $"{Gold()} gold");
+        b.Values["map.name"] = MapName;
         b.Values["game.hint"] = () => string.Empty;
         b.Values["game.notice"] = () => Environment.TickCount64 < _noticeUntil ? _notice : string.Empty;
     }
