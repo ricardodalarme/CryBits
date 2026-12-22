@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 
 namespace CryBits.Content.Pipeline.Workspace.Documents;
@@ -46,6 +47,8 @@ internal sealed class DocumentSet
         AddDefinitions(documents, DefinitionKind.Npc, snapshot.Definitions.Npcs);
         AddDefinitions(documents, DefinitionKind.Shop, snapshot.Definitions.Shops);
         AddDefinitions(documents, DefinitionKind.Tileset, snapshot.Definitions.Tilesets);
+        AddDefinitions(documents, DefinitionKind.Dialogue, snapshot.Definitions.Get<DialogueDefinition>());
+        AddDefinitions(documents, DefinitionKind.Quest, snapshot.Definitions.Get<QuestDefinition>());
 
         foreach (var map in snapshot.Maps.Items)
         {

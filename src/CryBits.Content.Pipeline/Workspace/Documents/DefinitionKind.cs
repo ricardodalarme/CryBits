@@ -29,6 +29,12 @@ public enum DefinitionKind : byte
 
     /// <summary>A <see cref="TilesetDefinition"/>.</summary>
     Tileset = 5,
+
+    /// <summary>A <see cref="DialogueDefinition"/>.</summary>
+    Dialogue = 6,
+
+    /// <summary>A <see cref="QuestDefinition"/>.</summary>
+    Quest = 7,
 }
 
 /// <summary>
@@ -49,6 +55,8 @@ internal static class DefinitionKinds
             var type when type == typeof(NpcDefinition) => DefinitionKind.Npc,
             var type when type == typeof(ShopDefinition) => DefinitionKind.Shop,
             var type when type == typeof(TilesetDefinition) => DefinitionKind.Tileset,
+            var type when type == typeof(DialogueDefinition) => DefinitionKind.Dialogue,
+            var type when type == typeof(QuestDefinition) => DefinitionKind.Quest,
             _ => throw new InvalidOperationException(
                 FormattableString.Invariant($"Unknown definition type '{typeof(T).FullName}'.")),
         };
@@ -65,6 +73,8 @@ internal static class DefinitionKinds
             DefinitionKind.Npc => typeof(NpcDefinition),
             DefinitionKind.Shop => typeof(ShopDefinition),
             DefinitionKind.Tileset => typeof(TilesetDefinition),
+            DefinitionKind.Dialogue => typeof(DialogueDefinition),
+            DefinitionKind.Quest => typeof(QuestDefinition),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

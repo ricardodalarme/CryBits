@@ -8,6 +8,7 @@ using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Pipeline.Tests.Workspace;
@@ -25,6 +26,27 @@ public sealed class WorkspaceValidationTests
 
         Assert.True(report.IsValid);
         Assert.False(report.HasErrors);
+    }
+
+    /// <summary>Dialogue and quest diagnostic sources resolve to their definition documents.</summary>
+    [Fact]
+    public void Diagnostics_resolve_dialogue_and_quest_documents()
+    {
+        var workspace = WorkspaceTestData.Open();
+        var dialogueId = ValidationTestData.DialogueId.Value;
+        var questId = ValidationTestData.QuestId.Value;
+
+        Assert.True(workspace.TryResolveDiagnostic(
+            new Diagnostic(ValidationCodes.InvalidDialogue, DiagnosticSeverity.Error, "bad dialogue", $"dialogue/{dialogueId:D}"),
+            out var dialoguePath));
+        Assert.Equal(DocumentPath.Definition(ValidationTestData.DialogueId), dialoguePath);
+        Assert.Equal(DefinitionKind.Dialogue, dialoguePath.DefinitionKind);
+
+        Assert.True(workspace.TryResolveDiagnostic(
+            new Diagnostic(ValidationCodes.InvalidQuest, DiagnosticSeverity.Error, "bad quest", $"quest/{questId:D}"),
+            out var questPath));
+        Assert.Equal(DocumentPath.Definition(ValidationTestData.QuestId), questPath);
+        Assert.Equal(DefinitionKind.Quest, questPath.DefinitionKind);
     }
 
     /// <summary>Invalid content becomes diagnostics instead of an exception.</summary>

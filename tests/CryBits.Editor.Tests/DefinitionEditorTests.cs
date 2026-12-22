@@ -1,7 +1,10 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Services;
 using Xunit;
@@ -69,6 +72,63 @@ public sealed class DefinitionEditorTests
         Assert.Empty(issues);
         Assert.Equal(EditorTestData.ShopId, built!.Shop);
         Assert.Single(built.Drops);
+    }
+
+    [Fact]
+    public void NpcForm_PreservesTheConversationReference()
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        var dialogueId = new ContentId<DialogueDefinition>(
+            Guid.Parse("44444444-0000-4000-8000-000000000044"));
+        var dialogue = new DialogueDefinition
+        {
+            Id = dialogueId,
+            Name = LocalizationKey.Empty,
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "start",
+                    Text = new LocalizationKey("npc.test.dialogue"),
+                },
+            ],
+        };
+        var npcs = baseSnapshot.Definitions.Npcs.Items
+            .Select(candidate => candidate.Id == EditorTestData.NpcId
+                ? candidate with { Conversation = dialogueId }
+                : candidate)
+            .ToArray();
+        var definitions = new DefinitionSet(
+            baseSnapshot.Definitions.Classes,
+            baseSnapshot.Definitions.Items,
+            new DefinitionCatalog<NpcDefinition>(npcs),
+            baseSnapshot.Definitions.Shops,
+            baseSnapshot.Definitions.Tilesets)
+            .With(new DefinitionCatalog<DialogueDefinition>([dialogue]));
+        var snapshot = new ContentSnapshot(
+            baseSnapshot.Revision,
+            baseSnapshot.SchemaVersion,
+            definitions,
+            baseSnapshot.Maps,
+            baseSnapshot.Assets,
+            baseSnapshot.Rules,
+            baseSnapshot.Localization);
+        var gateway = new FakeContentStore { BaseSnapshot = snapshot };
+        using var session = new EditorWorkspaceSession(snapshot, gateway);
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Npc;
+
+        Assert.Equal(dialogueId, module.NpcForm.Conversation.SelectedId);
+        Assert.True(module.NpcForm.TryBuild(out NpcDefinition? built, out var issues));
+        Assert.Empty(issues);
+        Assert.Equal(dialogueId, built!.Conversation);
+
+        module.Save();
+
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        Assert.True(draft!.Definitions.Npcs.TryGet(EditorTestData.NpcId, out var saved));
+        Assert.Equal(dialogueId, saved.Conversation);
     }
 
     [Fact]
