@@ -45,6 +45,9 @@ public sealed class UdpTransportListener : ITransportListener
     /// <inheritdoc />
     public TransportAddress LocalAddress { get; }
 
+    /// <summary>How many connected sessions the listener holds.</summary>
+    public int SessionCount => _host.Sessions.Count();
+
     private void Queue(UdpSession session)
     {
         if (!_accepted.Writer.TryWrite(session))

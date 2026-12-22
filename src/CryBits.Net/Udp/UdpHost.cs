@@ -65,7 +65,15 @@ internal sealed class UdpHost : INetEventListener
 
     public void OnPeerDisconnected(NetPeer peer, DisconnectInfo disconnectInfo)
     {
-        if (!_sessions.TryRemove(peer, out var session))
+        UdpSession? session;
+
+        if (_accepted is null)
+        {
+            // A client keeps its one session, so a connect that is refused before ConnectAsync
+            // looks it up still finds the failure.
+            session = Session(peer);
+        }
+        else if (!_sessions.TryRemove(peer, out session))
         {
             return;
         }
@@ -77,8 +85,14 @@ internal sealed class UdpHost : INetEventListener
             $"The connection to {peer.Address}:{peer.Port} failed: {disconnectInfo.Reason}.")));
     }
 
-    public void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber, DeliveryMethod deliveryMethod) =>
-        Session(peer).Received(reader, channelNumber, deliveryMethod);
+    public void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channelNumber, DeliveryMethod deliveryMethod)
+    {
+        // LiteNetLib still delivers data for a peer that is shutting down. Never create a session here.
+        if (_sessions.TryGetValue(peer, out var session))
+        {
+            session.Received(reader, channelNumber, deliveryMethod);
+        }
+    }
 
     public void OnMessageDelivered(NetPeer peer, object userData)
     {

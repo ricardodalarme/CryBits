@@ -173,6 +173,11 @@ internal sealed class UdpSession : ISessionChannel
     /// <summary>Runs on a network thread. It only queues.</summary>
     internal void Received(NetPacketReader reader, byte channelNumber, DeliveryMethod method)
     {
+        if (CloseReason is not null)
+        {
+            return;
+        }
+
         // LiteNetLib does not carry the channel of an unreliable packet, so the first byte does.
         if (method == DeliveryMethod.Unreliable)
         {

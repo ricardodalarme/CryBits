@@ -114,6 +114,46 @@ public sealed class UdpTransportTests
     }
 
     [Fact]
+    public async Task DataThatArrivesAfterAClose_DoesNotReopenASession()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            await using var pair = await Pair.CreateAsync();
+
+            // The client keeps sending until it hears of the close, so some packets reach a peer
+            // that is shutting down.
+            var sending = Task.Run(
+                async () =>
+                {
+                    while (pair.Client.CloseReason is null)
+                    {
+                        try
+                        {
+                            await pair.Client.SendAsync(
+                                TestSessions.Payload(1),
+                                TestSessions.Send(ChannelKind.Snapshots, DeliveryMode.Unreliable),
+                                Ct);
+                        }
+                        catch (TransportException)
+                        {
+                            return;
+                        }
+
+                        await Task.Yield();
+                    }
+                },
+                Ct);
+
+            await TestSessions.ReceiveAsync(pair.Server);
+            await pair.Server.CloseAsync(TransportCloseReason.ProtocolError);
+            await sending.WaitAsync(TestSessions.Timeout, Ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+
+            Assert.Equal(0, pair.Listener.SessionCount);
+        }
+    }
+
+    [Fact]
     public async Task OneChannel_KeepsItsFirstDeliveryMode()
     {
         await using var pair = await Pair.CreateAsync();
