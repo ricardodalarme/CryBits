@@ -61,6 +61,12 @@ public sealed class ProtocolParityTests
     }
 
     [Fact]
+    public void PresentationHotbarSlotType_MirrorsTheContractEnum()
+    {
+        AssertNumericParity<CryBits.Contracts.Components.SlotType, HotbarSlotType>();
+    }
+
+    [Fact]
     public void EventChatChannel_MirrorsTheContractEnum()
     {
         AssertNumericParity<SimChatChannel, ClientChatChannel>();
@@ -88,12 +94,14 @@ public sealed class ProtocolParityTests
         Assert.Equal(3, SnapshotComponentId.Vitals);
         Assert.Equal(4, SnapshotComponentId.Appearance);
         Assert.Equal(13, SnapshotComponentId.Inventory);
+        Assert.Equal(15, SnapshotComponentId.Hotbar);
 
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Position));
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Movement));
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Vitals));
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Appearance));
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Inventory));
+        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Hotbar));
     }
 
     [Fact]
