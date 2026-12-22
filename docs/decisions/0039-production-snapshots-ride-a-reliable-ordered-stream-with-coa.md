@@ -1,6 +1,9 @@
 # ADR-039: Production snapshots ride a reliable ordered stream with coalescing
 
-**Status:** accepted · 2026-10-23
+**Status:** superseded · 2026-10-23
+
+> Superseded by ADR-063: QUIC has been removed. Snapshots still travel reliable and ordered
+> over UDP until ADR-075 lands.
 
 `System.Net.Quic` in .NET 11 RC2 exposes no datagram surface (verified against
 the reference pack: zero datagram members on `QuicConnection` and

@@ -1,6 +1,9 @@
 # ADR-039a: One coalesced payload is one complete snapshot
 
-**Status:** accepted · 2026-10-23
+**Status:** superseded · 2026-10-23
+
+> Superseded by ADR-063: QUIC has been removed. One payload is still one complete snapshot
+> until ADR-075 lands.
 
 The QUIC snapshot lane coalesces at the transport-payload boundary: a newer
 `SendAsync` replaces the pending payload wholesale. Therefore a single payload

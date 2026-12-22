@@ -2,7 +2,7 @@
 
 **Status:** accepted · 2026-12-22
 
-**Replaces:** ADR-039a once QUIC is removed
+**Replaces:** ADR-039a
 
 Each snapshot fits one UDP packet, with a target of 1,100 bytes of payload. When
 changes do not fit, the server sends the most important entities first and the

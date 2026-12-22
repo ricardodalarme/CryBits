@@ -1,5 +1,18 @@
 # Networking
 
+## Today
+
+Server and client talk UDP through LiteNetLib, on port 7777 by default. There is **no
+encryption, login endpoint or connect token yet**, so passwords cross the network in clear
+text: use localhost or a trusted LAN only.
+
+- Sign-up, login and character creation are messages on the control channel.
+- Snapshots are sent reliable and ordered, up to 24 KiB. A lost packet delays the next ones.
+- A wrong password counts against the name (10 a minute) and the address (30 a minute).
+  Sign-up is limited to 10 a minute per address and 30 for the server.
+
+The rest of this page is the design being built.
+
 ## Connecting
 
 ```mermaid

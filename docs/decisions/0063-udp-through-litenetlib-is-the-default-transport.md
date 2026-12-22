@@ -2,7 +2,10 @@
 
 **Status:** accepted · 2026-12-22
 
-**Replaces:** ADR-008; ADR-039 stops applying once QUIC is removed
+**Replaces:** ADR-008, ADR-039
+
+> QUIC is removed and UDP is in use. The login endpoint, connect tokens and encryption are not
+> built yet.
 
 LiteNetLib is the production transport, behind the existing `ISessionChannel`
 interface. Loopback stays for tests and single-process play. Login happens over

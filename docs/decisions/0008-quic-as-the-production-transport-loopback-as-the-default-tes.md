@@ -1,8 +1,8 @@
 # ADR-008: QUIC as the production transport, loopback as the default test transport
 
-**Status:** accepted · 2026-10-23
+**Status:** superseded · 2026-10-23
 
-> Superseded by ADR-063. Still describes the code until the matching ticket lands.
+> Superseded by ADR-063. QUIC has been removed.
 
 `CryBits.Net` defines transport and session-channel interfaces. Production uses
 `System.Net.Quic`; tests, offline play, and the deterministic harness use

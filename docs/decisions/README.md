@@ -51,7 +51,7 @@ All accepted unless the file says superseded.
 | 005 | [xUnit v3 on Microsoft.Testing.Platform](0005-xunit-v3-on-microsoft-testing-platform.md) |
 | 006 | [Custom sparse-set ECS first, archetypes only if measured](0006-custom-sparse-set-ecs-first-archetypes-only-if-measured.md) |
 | 007 | [Schema-first generation with a committed generator](0007-schema-first-generation-with-a-committed-generator.md) |
-| 008 | [QUIC as the production transport, loopback as the default test transport](0008-quic-as-the-production-transport-loopback-as-the-default-tes.md) |
+| 008 | [QUIC as the production transport, loopback as the default test transport](0008-quic-as-the-production-transport-loopback-as-the-default-tes.md) (superseded) |
 | 009 | [EF Core with provider parity](0009-ef-core-with-provider-parity.md) |
 | 010 | [Content bundles are the runtime source of truth](0010-content-bundles-are-the-runtime-source-of-truth.md) |
 | 011 | [No product `InternalsVisibleTo`](0011-no-product-internalsvisibleto.md) |
@@ -82,8 +82,8 @@ All accepted unless the file says superseded.
 | 036 | [Peer rejection is terminal and its detail is untrusted](0036-peer-rejection-is-terminal-and-its-detail-is-untrusted.md) |
 | 037 | [Graphics/codec versions are format-relevant](0037-graphics-codec-versions-are-format-relevant.md) |
 | 038 | [PostgreSQL-backed tests are mandatory before persistence integration](0038-postgresql-backed-tests-are-mandatory-before-persistence-int.md) |
-| 039 | [Production snapshots ride a reliable ordered stream with coalescing](0039-production-snapshots-ride-a-reliable-ordered-stream-with-coa.md) |
-| 039a | [One coalesced payload is one complete snapshot](0039a-one-coalesced-payload-is-one-complete-snapshot.md) |
+| 039 | [Production snapshots ride a reliable ordered stream with coalescing](0039-production-snapshots-ride-a-reliable-ordered-stream-with-coa.md) (superseded) |
+| 039a | [One coalesced payload is one complete snapshot](0039a-one-coalesced-payload-is-one-complete-snapshot.md) (superseded) |
 | 040 | [Movement commands are one-tile intents integrated per tick](0040-movement-commands-are-one-tile-intents-integrated-per-tick.md) |
 | 041 | [Input merging lives in `Client.Runtime`](0041-input-merging-lives-in-client-runtime.md) |
 | 042 | [Content revision switching is a host flow](0042-content-revision-switching-is-a-host-flow.md) |

@@ -22,7 +22,7 @@ D1–D20 from the target specification are accepted as written. In particular:
 - integer-only deterministic simulation;
 - named deterministic RNG streams;
 - custom sparse-set ECS;
-- QUIC transport plus loopback;
+- QUIC transport plus loopback (replaced by ADR-063: UDP through LiteNetLib);
 - schema-first generated serialization;
 - EF Core + PostgreSQL/SQLite;
 - stable `ContentId`/`AssetId`;

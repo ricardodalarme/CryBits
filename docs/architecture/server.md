@@ -38,6 +38,13 @@ flowchart TB
 A warp removes the character from one zone and adds it to another between ticks. The
 character is always in exactly one place, even if the target zone fails to start.
 
+## One session per character
+
+A session claims a character when it selects it, and holds the claim until it has queued its
+last save. A second session cannot load or delete a claimed character. A new claim waits until
+the character has left the world and its saves are stored, so it never reads an older copy. The
+claim lives in memory: one server process owns a database.
+
 ## Entities and systems
 
 - An entity is a handle. Components are immutable unmanaged structs.
