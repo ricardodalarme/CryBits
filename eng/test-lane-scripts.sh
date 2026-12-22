@@ -35,6 +35,7 @@ cat > "$repo/eng/gates.sh" <<'STUB'
 echo "stub gates ok"
 STUB
 chmod +x "$repo/eng/gates.sh"
+cp "$repo/eng/gates.sh" "$repo/eng/gates-fast.sh"
 
 git -C "$repo" init -q -b main
 git -C "$repo" config user.email test@example.com

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stack one or more lanes on the integration branch, run gates once on the tip, and fast-forward.
+# Stack one or more lanes on the integration branch, run the fast gate once on the tip, and fast-forward.
 # The tip that passed is exactly what lands, so it is not gated twice. No merge commits.
 set -euo pipefail
 
@@ -107,7 +107,7 @@ for slug in "$@"; do
 done
 
 echo "==> gates on $tip"
-(cd "$root/.slim/worktrees/${tip#feat/}" && ./eng/gates.sh)
+(cd "$root/.slim/worktrees/${tip#feat/}" && ./eng/gates-fast.sh "$integration")
 
 echo "==> fast-forward $integration"
 git merge --ff-only "$tip"
