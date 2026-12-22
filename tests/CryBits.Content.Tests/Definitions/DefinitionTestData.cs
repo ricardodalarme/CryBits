@@ -35,6 +35,14 @@ internal static class DefinitionTestData
     public static readonly ContentId<TilesetDefinition> TilesetId =
         new(Guid.Parse("55555555-5555-5555-5555-555555555555"));
 
+    /// <summary>The dialogue identity used by tests.</summary>
+    public static readonly ContentId<DialogueDefinition> DialogueId =
+        new(Guid.Parse("99999999-9999-9999-9999-999999999999"));
+
+    /// <summary>The quest identity used by tests.</summary>
+    public static readonly ContentId<QuestDefinition> QuestId =
+        new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+
     /// <summary>The asset identity used by tests.</summary>
     public static readonly AssetId AssetId = new(Guid.Parse("66666666-6666-6666-6666-666666666666"));
 
@@ -129,6 +137,66 @@ internal static class DefinitionTestData
                 new TilesetTile(0, 0, 0, 32, 32, false, TileFlags.None),
                 new TilesetTile(1, 32, 0, 32, 32, true, TileFlags.FlipX | TileFlags.Autotile),
             ],
+        };
+
+    /// <summary>Creates a dialogue definition.</summary>
+    /// <param name="id">The identity to use, or <see langword="null"/> for the default.</param>
+    /// <returns>A fully populated dialogue definition.</returns>
+    public static DialogueDefinition CreateDialogue(ContentId<DialogueDefinition>? id = null) =>
+        new()
+        {
+            Id = id ?? DialogueId,
+            Name = new LocalizationKey("dialogue.shop.name"),
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "start",
+                    Text = new LocalizationKey("dialogue.shop.greeting"),
+                    When = new DialogueCondition(QuestId, QuestState.Active, 2),
+                    Choices =
+                    [
+                        new DialogueChoice
+                        {
+                            Text = new LocalizationKey("dialogue.shop.accept"),
+                            When = new DialogueCondition(QuestId, QuestState.Available, 1),
+                            Next = "next",
+                            StartsQuest = QuestId,
+                        },
+                        new DialogueChoice
+                        {
+                            Text = new LocalizationKey("dialogue.shop.leave"),
+                            OpensShop = true,
+                            FinishesQuest = QuestId,
+                        },
+                    ],
+                },
+                new DialogueNode
+                {
+                    Key = "next",
+                    Text = new LocalizationKey("dialogue.shop.next"),
+                },
+            ],
+        };
+
+    /// <summary>Creates a quest definition.</summary>
+    /// <param name="id">The identity to use, or <see langword="null"/> for the default.</param>
+    /// <returns>A fully populated quest definition.</returns>
+    public static QuestDefinition CreateQuest(ContentId<QuestDefinition>? id = null) =>
+        new()
+        {
+            Id = id ?? QuestId,
+            Name = new LocalizationKey("quest.wolves.name"),
+            Description = new LocalizationKey("quest.wolves.description"),
+            MinLevel = 3,
+            Requires = new ContentId<QuestDefinition>(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")),
+            Objectives =
+            [
+                new QuestObjective(NpcId, null, 3),
+                new QuestObjective(null, ItemId, 2),
+            ],
+            Experience = 75,
+            Rewards = [new ItemStackDefinition(ItemId, 5)],
         };
 
     /// <summary>Creates an asset descriptor.</summary>

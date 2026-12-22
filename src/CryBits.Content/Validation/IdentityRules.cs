@@ -26,6 +26,8 @@ internal static class IdentityRules
         ValidateUniqueIds(context, context.Definitions.Npcs, "npc");
         ValidateUniqueIds(context, context.Definitions.Shops, "shop");
         ValidateUniqueIds(context, context.Definitions.Tilesets, "tileset");
+        ValidateUniqueIds(context, context.Definitions.Get<DialogueDefinition>(), "dialogue");
+        ValidateUniqueIds(context, context.Definitions.Get<QuestDefinition>(), "quest");
 
         foreach (var definition in context.Definitions.Classes.All)
         {
@@ -87,6 +89,29 @@ internal static class IdentityRules
         foreach (var definition in context.Definitions.Shops.All)
         {
             ValidateCommon(context, definition, "shop");
+        }
+
+        foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
+        {
+            ValidateCommon(context, definition, "quest");
+
+            if (definition.MinLevel < 0)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLimit,
+                    FormattableString.Invariant(
+                        $"The quest field 'minLevel' must not be negative, but it is {definition.MinLevel}."),
+                    Source("quest", definition.Id));
+            }
+
+            if (definition.Experience < 0)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLimit,
+                    FormattableString.Invariant(
+                        $"The quest field 'experience' must not be negative, but it is {definition.Experience}."),
+                    Source("quest", definition.Id));
+            }
         }
 
         foreach (var definition in context.Definitions.Tilesets.All)

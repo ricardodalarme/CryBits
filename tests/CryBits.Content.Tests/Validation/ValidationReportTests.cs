@@ -252,7 +252,7 @@ public sealed class ValidationReportTests
         var report = ContentValidator.Validate(snapshot);
 
         Assert.False(report.IsValid);
-        Assert.Equal(8, snapshot.Localization.Locales["en"].Count);
+        Assert.Equal(13, snapshot.Localization.Locales["en"].Count);
         Assert.False(snapshot.Localization.HasKey(ValidationTestData.ItemNameKey));
         Assert.Equal(1, snapshot.Definitions.Items.Count);
     }

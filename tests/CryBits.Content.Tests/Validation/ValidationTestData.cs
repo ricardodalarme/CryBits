@@ -45,6 +45,22 @@ internal static class ValidationTestData
     public static readonly ContentId<ShopDefinition> UnknownShopId =
         new(Guid.Parse("44444444-0000-0000-0000-00000000ffff"));
 
+    /// <summary>The dialogue identity used by the fixture.</summary>
+    public static readonly ContentId<DialogueDefinition> DialogueId =
+        new(Guid.Parse("99999999-0000-0000-0000-000000000009"));
+
+    /// <summary>A dialogue identity that no catalog defines.</summary>
+    public static readonly ContentId<DialogueDefinition> UnknownDialogueId =
+        new(Guid.Parse("99999999-0000-0000-0000-00000000ffff"));
+
+    /// <summary>The quest identity used by the fixture.</summary>
+    public static readonly ContentId<QuestDefinition> QuestId =
+        new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000a"));
+
+    /// <summary>A quest identity that no catalog defines.</summary>
+    public static readonly ContentId<QuestDefinition> UnknownQuestId =
+        new(Guid.Parse("aaaaaaaa-0000-0000-0000-00000000ffff"));
+
     /// <summary>The tileset identity used by the fixture.</summary>
     public static readonly ContentId<TilesetDefinition> TilesetId =
         new(Guid.Parse("55555555-0000-0000-0000-000000000005"));
@@ -98,6 +114,21 @@ internal static class ValidationTestData
     /// <summary>The shop name key.</summary>
     public static readonly LocalizationKey ShopNameKey = new("shop.general.name");
 
+    /// <summary>The dialogue greeting node text key.</summary>
+    public static readonly LocalizationKey DialogueGreetingKey = new("dialogue.greeting");
+
+    /// <summary>The dialogue accept choice text key.</summary>
+    public static readonly LocalizationKey DialogueAcceptKey = new("dialogue.accept");
+
+    /// <summary>The dialogue leave choice text key.</summary>
+    public static readonly LocalizationKey DialogueLeaveKey = new("dialogue.leave");
+
+    /// <summary>The quest name key.</summary>
+    public static readonly LocalizationKey QuestNameKey = new("quest.wolves.name");
+
+    /// <summary>The quest description key.</summary>
+    public static readonly LocalizationKey QuestDescriptionKey = new("quest.wolves.description");
+
     /// <summary>The tileset name key.</summary>
     public static readonly LocalizationKey TilesetNameKey = new("tileset.terrain.name");
 
@@ -118,6 +149,8 @@ internal static class ValidationTestData
     /// <param name="items">The item catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="npcs">The NPC catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="shops">The shop catalog, or <see langword="null"/> for the valid fixture.</param>
+    /// <param name="dialogues">The dialogue catalog, or <see langword="null"/> for the valid fixture.</param>
+    /// <param name="quests">The quest catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="tilesets">The tileset catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="maps">The map catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="assets">The asset catalog, or <see langword="null"/> for the valid fixture.</param>
@@ -129,6 +162,8 @@ internal static class ValidationTestData
         IEnumerable<ItemDefinition>? items = null,
         IEnumerable<NpcDefinition>? npcs = null,
         IEnumerable<ShopDefinition>? shops = null,
+        IEnumerable<DialogueDefinition>? dialogues = null,
+        IEnumerable<QuestDefinition>? quests = null,
         IEnumerable<TilesetDefinition>? tilesets = null,
         IEnumerable<MapContent>? maps = null,
         IEnumerable<AssetDescriptor>? assets = null,
@@ -142,7 +177,9 @@ internal static class ValidationTestData
                 new DefinitionCatalog<ItemDefinition>(items ?? [CreateItem()]),
                 new DefinitionCatalog<NpcDefinition>(npcs ?? [CreateNpc()]),
                 new DefinitionCatalog<ShopDefinition>(shops ?? [CreateShop()]),
-                new DefinitionCatalog<TilesetDefinition>(tilesets ?? [CreateTileset()])),
+                new DefinitionCatalog<TilesetDefinition>(tilesets ?? [CreateTileset()]))
+                .With(new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]))
+                .With(new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()])),
             new MapCatalog(maps ?? [CreateFirstMap(), CreateSecondMap()]),
             new AssetCatalog(assets ?? CreateAssets()),
             rules ?? GameRules.Default,
@@ -206,6 +243,7 @@ internal static class ValidationTestData
             MovementSpeed = 8,
             ExperienceReward = 40,
             Dialogue = NpcDialogueKey,
+            Conversation = DialogueId,
             Drops = [new LootEntry(ItemId, 500, 1, 2)],
             Shop = ShopId,
             RespawnSeconds = 30,
@@ -219,6 +257,64 @@ internal static class ValidationTestData
             Id = ShopId,
             Name = ShopNameKey,
             Items = [new ShopItem(ItemId, 25, 12)],
+        };
+
+    /// <summary>Creates a valid dialogue definition.</summary>
+    /// <returns>A dialogue that resolves its next node and quest references.</returns>
+    public static DialogueDefinition CreateDialogue() =>
+        new()
+        {
+            Id = DialogueId,
+            Name = LocalizationKey.Empty,
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "start",
+                    Text = DialogueGreetingKey,
+                    Choices =
+                    [
+                        new DialogueChoice
+                        {
+                            Text = DialogueAcceptKey,
+                            Next = "offer",
+                            StartsQuest = QuestId,
+                        },
+                        new DialogueChoice
+                        {
+                            Text = DialogueLeaveKey,
+                        },
+                    ],
+                },
+                new DialogueNode
+                {
+                    Key = "offer",
+                    Text = DialogueGreetingKey,
+                    When = new DialogueCondition(QuestId, QuestState.Active, 0),
+                    Choices =
+                    [
+                        new DialogueChoice
+                        {
+                            Text = DialogueLeaveKey,
+                            FinishesQuest = QuestId,
+                        },
+                    ],
+                },
+            ],
+        };
+
+    /// <summary>Creates a valid quest definition.</summary>
+    /// <returns>A quest that resolves its objective and reward references.</returns>
+    public static QuestDefinition CreateQuest() =>
+        new()
+        {
+            Id = QuestId,
+            Name = QuestNameKey,
+            Description = QuestDescriptionKey,
+            MinLevel = 1,
+            Objectives = [new QuestObjective(NpcId, null, 3)],
+            Experience = 50,
+            Rewards = [new ItemStackDefinition(ItemId, 2)],
         };
 
     /// <summary>Creates a valid tileset definition.</summary>
@@ -499,6 +595,11 @@ internal static class ValidationTestData
             .Add(NpcNameKey, "Slime")
             .Add(NpcDialogueKey, "Squish.")
             .Add(ShopNameKey, "General Store")
+            .Add(DialogueGreetingKey, "Well met.")
+            .Add(DialogueAcceptKey, "I will help.")
+            .Add(DialogueLeaveKey, "Goodbye.")
+            .Add(QuestNameKey, "Wolf Hunt")
+            .Add(QuestDescriptionKey, "Defeat three wolves.")
             .Add(TilesetNameKey, "Terrain")
             .Add(FirstMapNameKey, "First Map")
             .Add(SecondMapNameKey, "Second Map");
