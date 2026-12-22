@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 
 namespace CryBits.Editors.Services;
 
@@ -77,6 +78,21 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
         window.Closed += (_, _) => completion.TrySetResult(false);
         await ShowAsync(window).ConfigureAwait(true);
         return await completion.Task.WaitAsync(ct).ConfigureAwait(true);
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> PickFolderAsync(string title, CancellationToken ct = default)
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
+            { MainWindow: { } owner })
+        {
+            return null;
+        }
+
+        var folders = await owner.StorageProvider
+            .OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false })
+            .ConfigureAwait(true);
+        return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
     private static Window BuildWindow(string title, string message)

@@ -22,4 +22,10 @@ public interface IEditorDialogs
     /// <param name="ct">The cancellation token.</param>
     /// <returns><see langword="true"/> when the author confirmed.</returns>
     Task<bool> ConfirmAsync(string title, string message, CancellationToken ct = default);
+
+    /// <summary>Asks the author for a folder.</summary>
+    /// <param name="title">The picker title.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The folder path, or <see langword="null"/> when the author cancelled.</returns>
+    Task<string?> PickFolderAsync(string title, CancellationToken ct = default);
 }

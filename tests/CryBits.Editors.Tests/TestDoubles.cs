@@ -554,6 +554,12 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
         Confirmations.Add((title, message));
         return Task.FromResult(ConfirmResult);
     }
+
+    /// <summary>The folder returned by <see cref="PickFolderAsync"/>.</summary>
+    public string? Folder { get; set; }
+
+    /// <inheritdoc />
+    public Task<string?> PickFolderAsync(string title, CancellationToken ct = default) => Task.FromResult(Folder);
 }
 
 /// <summary>A recording low-level transport for gateway policy tests.</summary>

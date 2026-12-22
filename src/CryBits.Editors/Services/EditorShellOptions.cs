@@ -27,10 +27,15 @@ public sealed class EditorShellOptions
     /// <summary>The quiet period before an edit-triggered validation pass starts.</summary>
     public TimeSpan ValidationDebounce { get; init; } = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>Where the recent project list is kept, or <see langword="null"/> to keep none.</summary>
+    public string? RecentProjectsFile { get; init; }
+
     /// <summary>The desktop default: the local tooling endpoint and the current operating-system user.</summary>
     public static EditorShellOptions Default { get; } = new()
     {
         ServiceAddress = "http://localhost:5180",
+        RecentProjectsFile = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CryBits", "recent-projects.txt"),
         AuditIdentity = string.IsNullOrWhiteSpace(Environment.UserName)
             ? "content-editor"
             : Environment.UserName,
