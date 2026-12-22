@@ -36,6 +36,32 @@ public sealed class EditorArchitectureTests
     }
 
     [Fact]
+    public void EditorsProject_ReferencesTheExactDeclaredEdges()
+    {
+        string root = FindRepositoryRoot();
+        string project = Path.Combine(root, "src", "CryBits.Editors", "CryBits.Editors.csproj");
+        string[] references = XDocument.Load(project)
+            .Descendants("ProjectReference")
+            .Select(element => Path.GetFileNameWithoutExtension(element.Attribute("Include")!.Value))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        string[] expected =
+        [
+            "CryBits.Content",
+            "CryBits.Content.Client",
+            "CryBits.Content.Format",
+            "CryBits.Content.Service.Contracts",
+            "CryBits.Content.Workspace",
+            "CryBits.Core",
+            "CryBits.Rendering",
+            "CryBits.Rendering.Skia",
+        ];
+
+        Assert.Equal(expected, references);
+    }
+
+    [Fact]
     public void EditorsProject_DoesNotReferenceForbiddenPackages()
     {
         string root = FindRepositoryRoot();
@@ -91,6 +117,7 @@ public sealed class EditorArchitectureTests
             "CryBits.Simulation.Harness",
             "CryBits.Persistence",
             "CryBits.Client.Runtime",
+            "CryBits.Client.UI",
         ];
 
         Assert.All(forbidden, name => Assert.DoesNotContain(name, references));

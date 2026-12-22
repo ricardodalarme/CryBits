@@ -44,7 +44,7 @@ public sealed class ShellHeadlessTests
     });
 
     [Fact]
-    public Task Shell_ResolvesPlaceholderValidationAndPublishViews() => AvaloniaTestHost.Run(() =>
+    public Task Shell_ResolvesEveryModuleView() => AvaloniaTestHost.Run(() =>
     {
         using var provider = BuildProvider(out var shell);
         var window = provider.GetRequiredService<ShellWindow>();
@@ -62,6 +62,10 @@ public sealed class ShellHeadlessTests
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "tilesets");
         AvaloniaTestHost.Pump();
         Assert.IsType<TilesetModuleView>(FindModuleHost(window)!.Presenter?.Child);
+
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "localization");
+        AvaloniaTestHost.Pump();
+        Assert.IsType<LocalizationModuleView>(FindModuleHost(window)!.Presenter?.Child);
 
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "validation");
         AvaloniaTestHost.Pump();
