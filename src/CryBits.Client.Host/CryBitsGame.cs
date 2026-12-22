@@ -1,4 +1,6 @@
+using System.Globalization;
 using CryBits.Client.Host.Interface;
+using CryBits.Client.Host.Script;
 using CryBits.Client.Host.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -16,7 +18,7 @@ using Keys = Microsoft.Xna.Framework.Input.Keys;
 namespace CryBits.Client.Host;
 
 /// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
-internal sealed class CryBitsGame : Game
+internal sealed partial class CryBitsGame : Game
 {
     private const double StepSeconds = 1.0 / 30;
     private const int ReachUnits = 2 * 1024;
@@ -46,6 +48,9 @@ internal sealed class CryBitsGame : Game
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
         Window.Title = "CryBits";
+        _script = options.Script is { } file
+            ? ScriptPlayer.Parse(File.ReadAllText(file), Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
+            : null;
     }
 
     protected override void Initialize()
@@ -62,7 +67,8 @@ internal sealed class CryBitsGame : Game
         _interface = new GumInterface(
             this,
             File.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "ui", "Game.gumj"),
-            _screens.Bindings);
+            _screens.Bindings,
+            _script);
         _world = new WorldView(GraphicsDevice, _graph.Game, _graph.Game.Snapshot, _graph.World);
         Show(_screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
@@ -89,13 +95,13 @@ internal sealed class CryBitsGame : Game
             _screens.Play(character);
         }
 
-        GraphicalUiElement.CanvasWidth = GraphicsDevice.Viewport.Width;
-        GraphicalUiElement.CanvasHeight = GraphicsDevice.Viewport.Height;
+        FitInterface();
         _interface.Update();
+        PlayScript(gameTime.ElapsedGameTime.TotalSeconds);
         GumService.Default.Update(gameTime);
 
-        KeyboardState keyboard = Keyboard.GetState();
-        if (_screens.Screen == "Hud" && IsActive)
+        KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
+        if (_screens.Screen == "Hud" && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds);
             ReadKeys(keyboard, gameTime.ElapsedGameTime.TotalSeconds);
@@ -122,6 +128,7 @@ internal sealed class CryBitsGame : Game
         }
 
         GumService.Default.Draw();
+        CaptureForScript();
         if (!_captured && _options.Screenshot is { } path && _elapsed >= _options.ScreenshotAfter)
         {
             _captured = true;
