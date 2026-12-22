@@ -1,5 +1,6 @@
 using CryBits.Content.Rules;
 using CryBits.Core.Determinism;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Contracts.Commands;
@@ -293,6 +294,61 @@ public sealed class CombatSystemTests
     }
 
     /// <summary>Builds a zone with combat rules and regeneration disabled.</summary>
+    /// <summary>A swing with no aimed target hits what stands in front, not what stands behind.</summary>
+    [Fact]
+    public void Swing_hits_only_the_arc_in_front()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
+        var ahead = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 3));
+        var behind = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, EntityHandle.None));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.True(zone.World.Read<VitalsComponent>(ahead).Hp < 20);
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(behind).Hp);
+    }
+
+    /// <summary>A wall between attacker and target stops both an aimed hit and a swing.</summary>
+    [Fact]
+    public void A_wall_blocks_the_attack()
+    {
+        var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(
+            CoreSystemTestKit.Rules(combat: new CombatRules(10, 1, 0, 1500, 23, 2)),
+            blocked: tile => tile == new TilePosition(2, 3)));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 4));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new AttackCommand(attacker, 2, EntityHandle.None));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(CommandRejectionReason.NotVisible, rejection.Reason);
+    }
+
+    /// <summary>A target on another map cannot be hit, even at the same coordinates.</summary>
+    [Fact]
+    public void A_target_on_another_map_is_rejected()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+        using (var write = zone.World.Write<Position>(target))
+        {
+            write.Value = write.Value with { Map = CoreSystemTestKit.WarpMap };
+        }
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(CommandRejectionReason.NotVisible, rejection.Reason);
+    }
+
     private static CoreZone Zone(CombatRules combat)
     {
         var rules = CoreSystemTestKit.Rules(
