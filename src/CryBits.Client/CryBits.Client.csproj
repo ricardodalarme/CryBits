@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CryBits.Client</RootNamespace>
+    <AssemblyName>CryBits.Client</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Gum.MonoGame" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../samples/StarterGame/ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/StarterGame/audio/*.wav" Link="audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../CryBits.Net/CryBits.Net.csproj" />
+    <ProjectReference Include="../CryBits.Protocol/CryBits.Protocol.csproj" />
+    <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

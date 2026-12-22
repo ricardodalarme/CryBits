@@ -21,6 +21,32 @@
           "xunit.v3.mtp-v2": "[4.0.4]"
         }
       },
+      "BrotliSharpLib": {
+        "type": "Transitive",
+        "resolved": "0.3.3",
+        "contentHash": "/z74VNg6etlQK/N1mSD5Tz2qQUZqc3RMiuv2F8Q/MOfvg4l7a6lDYhQQTPd9s9saSokh1GqUD7JTuunOiQid8w=="
+      },
+      "CsvHelper": {
+        "type": "Transitive",
+        "resolved": "33.1.0",
+        "contentHash": "kqfTOZGrn7NarNeXgjh86JcpTHUoeQDMB8t9NVa/ZtlSYiV1rxfRnQ49WaJsob4AiGrbK0XDzpyKkBwai4F8eg=="
+      },
+      "FlatRedBall.GumCommon": {
+        "type": "Transitive",
+        "resolved": "2026.12.2.1",
+        "contentHash": "LeOqNjq4GNwA49FCA8v+e+ZtJzbPYHzCiJ/774vdfHa29xZk5rSBmLMVbh31hIN7Cwdg7IsLx1AOHrSh4H/6Gg==",
+        "dependencies": {
+          "BrotliSharpLib": "0.3.3",
+          "CsvHelper": "33.1.0",
+          "FlatRedBall.InterpolationCore": "2026.11.27.1138",
+          "SharpCompress": "0.48.0"
+        }
+      },
+      "FlatRedBall.InterpolationCore": {
+        "type": "Transitive",
+        "resolved": "2026.11.27.1138",
+        "contentHash": "d7CCRH5FjWiMQS/TInGdLpTuw86GRrP2+EmFIpOHRgzR08KhYQGMKa6WLoMARw8IGhG0bbyUExHSyFwsqjsz7w=="
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",
@@ -84,10 +110,35 @@
         "resolved": "5.0.0",
         "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
       },
+      "MonoGame.Library.OpenAL": {
+        "type": "Transitive",
+        "resolved": "1.24.3.4",
+        "contentHash": "/FhE0hblY9owGPvIHnMbH+6kXtjfl+/t3Cm776RQiZnGyxGy2Qd9pTAzclLuMO8pvtjiGLYkkRwjRciUA4XFyQ=="
+      },
+      "MonoGame.Library.SDL": {
+        "type": "Transitive",
+        "resolved": "2.32.10.2",
+        "contentHash": "mtnmWr50KgH2Ui9fPscHPMI3sXgb5NBRnPS7igi4ViJ23ROdP+MLi/j9CmLWX47KuXvI3Bp5BElCDVwRUlswgg=="
+      },
+      "NVorbis": {
+        "type": "Transitive",
+        "resolved": "0.10.4",
+        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
+      },
+      "SharpCompress": {
+        "type": "Transitive",
+        "resolved": "0.48.0",
+        "contentHash": "6k0Sa9gf85Sz9Npy7jnn5UPerejrAa3FxU9Gq5T6PwFWHUhUIdF903TjPiJtrYjXFJsXbnccaWSNMHzEg27DwQ=="
+      },
       "System.Security.AccessControl": {
         "type": "Transitive",
         "resolved": "6.0.1",
         "contentHash": "IQ4NXP/B3Ayzvw0rDQzVTYsCKyy0Jp9KI6aYcK7UnGVlR9+Awz++TIPCQtPYfLJfOpm8ajowMR09V7quD3sEHw=="
+      },
+      "TextCopy": {
+        "type": "Transitive",
+        "resolved": "6.2.1",
+        "contentHash": "ryejViUBmHQ2XMie2AiRBn7KVKu2Gh/hqrctGSAUf1BufwfPjr+MWuACNBaiG+40TMbWRDJZgV73Tpl9hggeRw=="
       },
       "xunit.analyzers": {
         "type": "Transitive",
@@ -157,16 +208,17 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
-      "crybits.client.runtime": {
+      "crybits.client": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Input": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )"
+          "CryBits.Rendering": "[1.0.0, )",
+          "Gum.MonoGame": "[2026.12.2.1, )",
+          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
         }
       },
       "crybits.content": {
@@ -184,9 +236,6 @@
         }
       },
       "crybits.core": {
-        "type": "Project"
-      },
-      "crybits.input": {
         "type": "Project"
       },
       "crybits.net": {
@@ -213,11 +262,32 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
+      "Gum.MonoGame": {
+        "type": "CentralTransitive",
+        "requested": "[2026.12.2.1, )",
+        "resolved": "2026.12.2.1",
+        "contentHash": "KTml94QM8EK7UbVHjjaSZYJBo3aqYVWuFMak1yuhlWDCi9D+gn1LiEp917r1JvlCYPcxMns+tTKNhVxPcgVezw==",
+        "dependencies": {
+          "FlatRedBall.GumCommon": "2026.12.2.1",
+          "TextCopy": "6.2.1"
+        }
+      },
       "LiteNetLib": {
         "type": "CentralTransitive",
         "requested": "[2.1.5, )",
         "resolved": "2.1.5",
         "contentHash": "inIiisoxrbxLgTPeKDzkfdEVuQuITo/cCdZYrNs0iUNTlg1AnnTi2orYqHL5Dqz0yo5qeOX5zvywh0RIUi675g=="
+      },
+      "MonoGame.Framework.DesktopGL": {
+        "type": "CentralTransitive",
+        "requested": "[3.8.6.1, )",
+        "resolved": "3.8.6.1",
+        "contentHash": "jhwekPAUveWBg+qq1hMco0Hc/HKjm65ebEFJAa4BOWVhFEhmQABH0Pmza+/FcVa1PyKo0l0/GLJYPD5Ku+V63A==",
+        "dependencies": {
+          "MonoGame.Library.OpenAL": "1.24.3.4",
+          "MonoGame.Library.SDL": "2.32.10.2",
+          "NVorbis": "0.10.4"
+        }
       },
       "ZstdSharp.Port": {
         "type": "CentralTransitive",

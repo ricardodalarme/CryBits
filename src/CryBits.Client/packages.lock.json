@@ -74,30 +74,6 @@
         "resolved": "6.2.1",
         "contentHash": "ryejViUBmHQ2XMie2AiRBn7KVKu2Gh/hqrctGSAUf1BufwfPjr+MWuACNBaiG+40TMbWRDJZgV73Tpl9hggeRw=="
       },
-      "crybits.client.composition": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Client.Runtime": "[1.0.0, )",
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Net": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )"
-        }
-      },
-      "crybits.client.runtime": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Input": "[1.0.0, )",
-          "CryBits.Net": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )"
-        }
-      },
       "crybits.content": {
         "type": "Project",
         "dependencies": {
@@ -113,9 +89,6 @@
         }
       },
       "crybits.core": {
-        "type": "Project"
-      },
-      "crybits.input": {
         "type": "Project"
       },
       "crybits.net": {
@@ -140,14 +113,6 @@
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.rendering.monogame": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Rendering": "[1.0.0, )",
-          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
         }
       },
       "LiteNetLib": {

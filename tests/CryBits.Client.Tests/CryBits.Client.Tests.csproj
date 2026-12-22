@@ -18,7 +18,6 @@
     <ProjectReference Include="../../src/CryBits.Net/CryBits.Net.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
-    <ProjectReference Include="../../src/CryBits.Client.Runtime/CryBits.Client.Runtime.csproj" />
-    <ProjectReference Include="../../src/CryBits.Input/CryBits.Input.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
   </ItemGroup>
 </Project>

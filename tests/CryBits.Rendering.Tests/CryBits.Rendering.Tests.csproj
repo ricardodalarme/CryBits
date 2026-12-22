@@ -15,7 +15,7 @@
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
-    <ProjectReference Include="../../src/CryBits.Rendering.MonoGame/CryBits.Rendering.MonoGame.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering.Skia/CryBits.Rendering.Skia.csproj" />
   </ItemGroup>
 </Project>
