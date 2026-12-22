@@ -1,0 +1,418 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Compiler;
+using CryBits.Content.Format.Reading;
+using CryBits.Content.Localization;
+using CryBits.Core.Diagnostics;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace CryBits.Content.Workspace.Folders;
+
+/// <summary>
+/// A game kept as a folder of JSON files and assets, opened for editing.
+/// </summary>
+/// <remarks>
+/// The folder has the layout the content compiler reads: <c>rules.json</c>, <c>assets.json</c>,
+/// <c>definitions/</c>, <c>maps/</c>, <c>localization/</c>, <c>ui/</c> and <c>assets/</c>. A save writes
+/// only what changed since the folder was opened, so a Git diff shows the edit and nothing else.
+/// </remarks>
+public sealed class ProjectFolder
+{
+    private static readonly JsonSerializerOptions Format = new()
+    {
+        WriteIndented = true,
+        NewLine = "\n",
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip };
+
+    private Dictionary<string, ContentHash> _seen;
+
+    private ProjectFolder(string path, ContentSnapshot snapshot, Dictionary<string, ContentHash> seen)
+    {
+        Path = path;
+        Snapshot = snapshot;
+        _seen = seen;
+    }
+
+    /// <summary>The absolute folder path.</summary>
+    public string Path { get; }
+
+    /// <summary>The content as last opened or saved.</summary>
+    public ContentSnapshot Snapshot { get; private set; }
+
+    /// <summary>Opens a project folder.</summary>
+    /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
+    public static ProjectFolder Open(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var root = System.IO.Path.GetFullPath(path);
+        if (!File.Exists(System.IO.Path.Combine(root, "rules.json")))
+        {
+            throw new ProjectFolderException($"'{root}' is not a CryBits project: it has no rules.json.");
+        }
+
+        // Fingerprint first: a file changed while compiling is then reported at save instead of missed.
+        var seen = Fingerprint(root);
+        var output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crybits-{Guid.NewGuid():N}.cbz");
+        try
+        {
+            var result = ContentCompiler.Compile(new ContentCompileRequest(
+                root,
+                System.IO.Path.Combine(root, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: false,
+                output));
+            if (!result.Success)
+            {
+                var problems = result.Diagnostics
+                    .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+                    .Select(static diagnostic => $"{diagnostic.Source}: {diagnostic.Message}");
+                throw new ProjectFolderException(
+                    $"The project has problems:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
+            }
+
+            var read = ContentBundleSnapshotReader.Read(File.ReadAllBytes(output), result.SchemaHash);
+            return read.Success
+                ? new ProjectFolder(root, read.Snapshot!, seen)
+                : throw new ProjectFolderException(read.Error!.Value.Message);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    /// <summary>Writes a starter game into a new or empty folder and opens it.</summary>
+    /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
+    public static ProjectFolder Create(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var root = System.IO.Path.GetFullPath(path);
+        if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            throw new ProjectFolderException($"'{root}' is not empty. Pick a new or empty folder.");
+        }
+
+        ProjectTemplate.Write(root);
+        return Open(root);
+    }
+
+    /// <summary>Saves a draft of <see cref="Snapshot"/>.</summary>
+    /// <param name="draft">The edited content.</param>
+    /// <param name="overwriteExternalChanges">
+    /// Apply the edit even to files another program changed. Their other values are kept.
+    /// </param>
+    /// <returns>The files written or deleted, relative to the folder.</returns>
+    /// <exception cref="ProjectFolderChangedException">A file changed outside the editor.</exception>
+    /// <exception cref="ProjectFolderException">The draft holds a change that cannot be saved yet.</exception>
+    public IReadOnlyList<string> Save(ContentSnapshot draft, bool overwriteExternalChanges = false)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        RejectUnsupported(draft);
+
+        var documents = new Dictionary<string, Document>(StringComparer.Ordinal);
+        SaveDefinitions(draft, documents);
+        SaveLocalization(draft.Localization, documents);
+
+        var changed = documents.Keys
+            .Where(file => !Matches(file))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (changed.Length > 0 && !overwriteExternalChanges)
+        {
+            throw new ProjectFolderChangedException(changed);
+        }
+
+        foreach (var (file, document) in documents)
+        {
+            var target = Full(file);
+            if (document.IsEmpty)
+            {
+                File.Delete(target);
+                _seen.Remove(file);
+                continue;
+            }
+
+            var bytes = document.Render();
+            Write(target, bytes);
+            _seen[file] = ContentHash.From(bytes);
+        }
+
+        Snapshot = draft;
+        return [.. documents.Keys.Order(StringComparer.Ordinal)];
+    }
+
+    private void RejectUnsupported(ContentSnapshot draft)
+    {
+        var what = draft.Maps.Count != Snapshot.Maps.Count ||
+                draft.Maps.Items.Any(map => !Snapshot.Maps.Items.Any(before => ReferenceEquals(before, map)))
+            ? "maps"
+            : draft.Rules != Snapshot.Rules
+                ? "game rules"
+                : !draft.Assets.Items.SequenceEqual(Snapshot.Assets.Items)
+                    ? "images and sounds"
+                    : null;
+        if (what is not null)
+        {
+            throw new ProjectFolderException(
+                $"Saving changes to {what} into a folder is not supported yet. Nothing was written; undo those changes to save the rest.");
+        }
+    }
+
+    private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
+    {
+        var before = DefinitionJson.All(Snapshot.Definitions);
+        var after = DefinitionJson.All(draft.Definitions);
+        var changed = before.Keys.Union(after.Keys)
+            .Where(key => !JsonNode.DeepEquals(before.GetValueOrDefault(key), after.GetValueOrDefault(key)))
+            .ToArray();
+        if (changed.Length == 0)
+        {
+            return;
+        }
+
+        var files = Files("definitions");
+        foreach (var key in changed)
+        {
+            var (list, id) = key;
+            var found = files
+                .Select(file => (File: file, Index: IndexOf(documents, file, list, id)))
+                .FirstOrDefault(candidate => candidate.Index >= 0);
+            if (found.File is null)
+            {
+                if (after.TryGetValue(key, out var created))
+                {
+                    var file = $"definitions/{list}-{id:N}.json";
+                    documents[file] = new Document(null, new JsonObject { [list] = new JsonArray(created) });
+                }
+
+                continue;
+            }
+
+            var document = Load(documents, found.File);
+            var entries = (JsonArray)document.Root[list]!;
+            if (!after.TryGetValue(key, out var value))
+            {
+                entries.RemoveAt(found.Index);
+                document.Restructured();
+            }
+            else if (before.TryGetValue(key, out var previous))
+            {
+                document.Merge(previous, value, (JsonObject)entries[found.Index]!, [list, found.Index]);
+            }
+        }
+    }
+
+    private void SaveLocalization(LocalizationSet draft, Dictionary<string, Document> documents)
+    {
+        foreach (var locale in Snapshot.Localization.SortedLocales.Union(draft.SortedLocales))
+        {
+            var before = Entries(Snapshot.Localization, locale);
+            var after = Entries(draft, locale);
+            if (JsonNode.DeepEquals(before, after))
+            {
+                continue;
+            }
+
+            var file = Files("localization").FirstOrDefault(candidate =>
+                (string?)Parse(candidate)["locale"] == locale);
+            if (file is null)
+            {
+                documents[$"localization/{locale}.json"] =
+                    new Document(null, new JsonObject { ["locale"] = locale, ["entries"] = after });
+                continue;
+            }
+
+            var document = Load(documents, file);
+            document.Merge(before, after, (JsonObject)document.Root["entries"]!, ["entries"]);
+        }
+    }
+
+    private static JsonObject Entries(LocalizationSet set, string locale)
+    {
+        var json = new JsonObject();
+        if (set.Locales.TryGetValue(locale, out var catalog))
+        {
+            foreach (var (key, text) in catalog.EntriesSortedByKey)
+            {
+                json[key.Value] = text;
+            }
+        }
+
+        return json;
+    }
+
+    private int IndexOf(Dictionary<string, Document> documents, string file, string list, Guid id)
+    {
+        var root = documents.TryGetValue(file, out var loaded) ? loaded.Root : Parse(file);
+        if (root[list] is not JsonArray entries)
+        {
+            return -1;
+        }
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (Guid.TryParse((string?)entries[i]?["id"], out var candidate) && candidate == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private Document Load(Dictionary<string, Document> documents, string file)
+    {
+        if (!documents.TryGetValue(file, out var document))
+        {
+            var bytes = File.ReadAllBytes(Full(file));
+            document = new Document(bytes, Parse(file));
+            documents.Add(file, document);
+        }
+
+        return document;
+    }
+
+    private JsonObject Parse(string file)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(Full(file)).AsSpan();
+            if (bytes.StartsWith("\uFEFF"u8))
+            {
+                bytes = bytes[3..];
+            }
+
+            return JsonNode.Parse(bytes, documentOptions: Lenient) as JsonObject
+                ?? throw new ProjectFolderException($"{file} is not a JSON object.");
+        }
+        catch (JsonException exception)
+        {
+            throw new ProjectFolderException($"{file} is not valid JSON: {exception.Message}", exception);
+        }
+    }
+
+    private string[] Files(string directory)
+    {
+        var full = Full(directory);
+        return Directory.Exists(full)
+            ? [.. Directory.EnumerateFiles(full, "*.json")
+                .Select(file => $"{directory}/{System.IO.Path.GetFileName(file)}")
+                .Order(StringComparer.Ordinal)]
+            : [];
+    }
+
+    private string Full(string relative) => System.IO.Path.Combine(Path, relative);
+
+    private bool Matches(string file) =>
+        File.Exists(Full(file))
+            ? _seen.TryGetValue(file, out var hash) && hash == ContentHash.From(File.ReadAllBytes(Full(file)))
+            : !_seen.ContainsKey(file);
+
+    private static Dictionary<string, ContentHash> Fingerprint(string root) =>
+        Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
+            .ToDictionary(
+                file => System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'),
+                file => ContentHash.From(File.ReadAllBytes(file)),
+                StringComparer.Ordinal);
+
+    /// <summary>Replaces a file through a temporary sibling, so a crash leaves the old or the new one.</summary>
+    internal static void Write(string target, byte[] bytes)
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
+        var temporary = target + ".tmp";
+        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write))
+        {
+            stream.Write(bytes);
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(temporary, target, overwrite: true);
+    }
+
+    internal static byte[] Serialize(JsonNode node) =>
+        Encoding.UTF8.GetBytes(node.ToJsonString(Format) + "\n");
+
+    /// <summary>One file being saved: its original text, its new tree, and the values that changed.</summary>
+    private sealed class Document(byte[]? original, JsonObject root)
+    {
+        private readonly List<(object[] Path, string Value)> _values = [];
+        private bool _restructured = original is null;
+
+        public JsonObject Root { get; } = root;
+
+        public bool IsEmpty => Root.All(static property => property.Value is JsonArray { Count: 0 });
+
+        public void Restructured() => _restructured = true;
+
+        /// <summary>Applies the difference between two versions of an object to the file's object.</summary>
+        public void Merge(JsonObject before, JsonObject after, JsonObject target, object[] path)
+        {
+            foreach (var name in before.Select(static p => p.Key).Union(after.Select(static p => p.Key)).ToArray())
+            {
+                var old = before[name];
+                var value = after[name];
+                if (JsonNode.DeepEquals(old, value))
+                {
+                    continue;
+                }
+
+                object[] child = [.. path, name];
+                var existing = target[name];
+                if (old is JsonObject oldObject && value is JsonObject newObject && existing is JsonObject fileObject)
+                {
+                    Merge(oldObject, newObject, fileObject, child);
+                }
+                else if (old is JsonArray oldArray && value is JsonArray newArray && existing is JsonArray fileArray &&
+                    oldArray.Count == newArray.Count && fileArray.Count == newArray.Count &&
+                    newArray.All(static entry => entry is JsonObject))
+                {
+                    for (var i = 0; i < newArray.Count; i++)
+                    {
+                        Merge((JsonObject)oldArray[i]!, (JsonObject)newArray[i]!, (JsonObject)fileArray[i]!, [.. child, i]);
+                    }
+                }
+                else if (value is null)
+                {
+                    target.Remove(name);
+                    _restructured = true;
+                }
+                else
+                {
+                    _restructured |= existing is null || existing is not JsonValue || value is not JsonValue;
+                    target[name] = value.DeepClone();
+                    _values.Add((child, value.ToJsonString(Format)));
+                }
+            }
+        }
+
+        /// <summary>Replaces single values in place when possible, and otherwise rewrites the file.</summary>
+        public byte[] Render()
+        {
+            if (_restructured)
+            {
+                return Serialize(Root);
+            }
+
+            var bytes = original!;
+            foreach (var (path, value) in _values)
+            {
+                if (!JsonSplice.TryLocate(bytes, path, out var start, out var length))
+                {
+                    return Serialize(Root);
+                }
+
+                bytes = [.. bytes.AsSpan(0, start), .. Encoding.UTF8.GetBytes(value), .. bytes.AsSpan(start + length)];
+            }
+
+            return bytes;
+        }
+    }
+}
