@@ -44,4 +44,42 @@ public sealed class HostileInputTests
 
         Assert.False(MessageRegistry.TryRead(MessageIds.Move, bytes, out _));
     }
+
+    [Fact]
+    public void TextThatIsNotUtf8_IsRefused()
+    {
+        var bytes = Valid(MessageIds.Register, new Register("ab", "cd"));
+        bytes[2] = 0xFF;
+
+        Assert.False(MessageRegistry.TryRead(MessageIds.Register, bytes, out _));
+    }
+
+    [Fact]
+    public void ABoolThatIsNeitherZeroNorOne_IsRefused()
+    {
+        var bytes = Valid(MessageIds.DamageDealt, new DamageDealt(1, 2, 3, true, 4));
+        Assert.Equal(1, bytes[12]);
+        bytes[12] = 2;
+
+        Assert.False(MessageRegistry.TryRead(MessageIds.DamageDealt, bytes, out _));
+    }
+
+    [Fact]
+    public void APresenceByteThatIsNeitherZeroNorOne_IsRefused()
+    {
+        var bytes = Valid(MessageIds.EntityDied, new EntityDied(1, 2u, 3));
+        Assert.Equal(1, bytes[4]);
+        bytes[4] = 2;
+
+        Assert.False(MessageRegistry.TryRead(MessageIds.EntityDied, bytes, out _));
+    }
+
+    private static byte[] Valid(ushort id, object message)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        Assert.True(MessageRegistry.TryWrite(id, message, writer));
+        var bytes = writer.WrittenSpan.ToArray();
+        Assert.True(MessageRegistry.TryRead(id, bytes, out _));
+        return bytes;
+    }
 }

@@ -42,4 +42,23 @@ public sealed class ContractMismatchTests
             NetworkContract.Summary,
             line => line.StartsWith($"message {message.Name} ", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public void APeersEntry_IsCutBeforeItIsEchoed()
+    {
+        var theirs = NetworkContract.Summary.SetItem(0, new string('x', 4000));
+
+        var shown = NetworkContract.DescribeDifference(NetworkContract.Summary, theirs)!;
+
+        Assert.DoesNotContain(new string('x', 81), shown, StringComparison.Ordinal);
+        Assert.True(shown.Length < 250, $"{shown.Length} characters");
+    }
+
+    [Fact]
+    public void EveryMessageLine_CarriesItsChannel() => Assert.All(
+        MessageRegistry.Messages,
+        message => Assert.Contains(
+            NetworkContract.Lines,
+            line => line.StartsWith($"message {message.Id} {message.Name} ", StringComparison.Ordinal)
+                && line.EndsWith($" on {MessageChannels.Of(message.Id)}", StringComparison.Ordinal)));
 }

@@ -6,15 +6,19 @@ using CryBits.Networking.Messages;
 namespace CryBits.Networking.Versioning;
 
 /// <summary>
-/// What two programs must agree on to talk: every message and every engine component, with their field
-/// layouts (ADR-066). Compared in the handshake.
+/// What two programs must agree on to talk: every message with its channel, and every engine component,
+/// with their field layouts (ADR-066). Compared in the handshake.
 /// </summary>
 public static class NetworkContract
 {
+    /// <summary>The longest part of a peer's entry that is echoed back.</summary>
+    private const int MaxEchoedEntry = 80;
+
     /// <summary>One line for each message and component.</summary>
     public static ImmutableArray<string> Lines { get; } =
     [
-        .. MessageRegistry.Messages.Select(m => ContractDescription.Line("message", m.Id, m.Name, m.Type)),
+        .. MessageRegistry.Messages.Select(m => ContractDescription.Line("message", m.Id, m.Name, m.Type)
+            + " on " + MessageChannels.Of(m.Id)),
         .. new GameBuilder().Add<RpgShared>().Build().Contract,
     ];
 
@@ -49,6 +53,12 @@ public static class NetworkContract
 
         var here = mine.Except(theirs, StringComparer.Ordinal).FirstOrDefault();
         var there = theirs.Except(mine, StringComparer.Ordinal).FirstOrDefault();
+        if (there is { Length: > MaxEchoedEntry })
+        {
+            // The peer chose this text.
+            there = there[..MaxEchoedEntry] + "...";
+        }
+
         return here is null && there is null
             ? null
             : $"Server has '{here ?? "nothing"}', client has '{there ?? "nothing"}'.";

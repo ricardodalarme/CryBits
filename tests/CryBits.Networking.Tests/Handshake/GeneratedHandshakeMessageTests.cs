@@ -244,11 +244,10 @@ public sealed class GeneratedHandshakeMessageTests
     [Fact]
     public void ProtocolSchema_HashIsFrozen()
     {
-        // A schema or canonicalizer change is a deliberate protocol break: update
-        // this literal in the same commit that changes tests/CryBits.CodeGen
-        // golden sources, never to make an accidental drift pass.
+        // A message, channel or component change is a deliberate protocol break: update this literal in the
+        // same commit, never to make an accidental drift pass.
         Assert.Equal(
-            "fef047d363fc6de5b64b26d251e4861d53680c42e4b6e512b2b45c7a76c4686e",
+            "d10b9c02c0da68129fd90437a69e4d95b6b2cc0b4f368a31b4f488aa356b5fe8",
             NetworkContract.Hash.ToHex());
     }
 
