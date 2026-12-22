@@ -113,8 +113,6 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             _mapModule,
             _definitionModule,
             _tilesetModule,
-            Deferred("hud", "HUD Layout", "Author the HUD document and preview it with the real UI controls.", "W9-D"),
-            Deferred("theme", "Theme", "Edit design tokens and Avalonia resource dictionaries.", "W9-D"),
             Deferred("localization", "Localization", "Edit locale tables and review missing keys.", "W9-E"),
             new ValidationModuleViewModel(this),
             new PublishModuleViewModel(this),
@@ -939,7 +937,6 @@ public sealed class ShellViewModel : ViewModelBase, IDisposable
             DocumentKind.Definition => "definitions",
             DocumentKind.Map or DocumentKind.MapChunk => "maps",
             DocumentKind.Localization => "localization",
-            DocumentKind.UiDocument => "hud",
             _ => "validation",
         };
 
