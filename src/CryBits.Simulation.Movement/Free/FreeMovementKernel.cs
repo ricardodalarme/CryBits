@@ -8,7 +8,7 @@ namespace CryBits.Simulation.Movement.Free;
 public static class FreeMovementKernel
 {
     /// <summary>The largest distance one call can move, which bounds the work done per call.</summary>
-    public const int MaxSpeed = 16 * WorldUnits.PerTile;
+    public const int MaxSpeed = WorldUnits.MaxSpeedPerTick;
 
     /// <summary>Determines whether a body at a position overlaps no wall.</summary>
     /// <typeparam name="TWalls">The wall source.</typeparam>

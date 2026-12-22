@@ -323,7 +323,7 @@ internal sealed class AiZone
         ISystem[] systems =
         [
             new AggroSystem(),
-            new NpcBrainSystem(),
+            Brain,
             new MovementSystem(),
         ];
 
@@ -335,6 +335,9 @@ internal sealed class AiZone
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
     }
+
+    /// <summary>The planning system, for its search counter.</summary>
+    internal NpcBrainSystem Brain { get; } = new();
 
     /// <summary>The pinned content snapshot.</summary>
     internal ContentSnapshot Content { get; }

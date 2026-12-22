@@ -51,12 +51,16 @@ public sealed class NpcBrainSystem : ISystem
     /// <summary>How often a walking NPC searches again, in ticks.</summary>
     public const int ReplanInterval = 6;
 
+    /// <summary>How often an NPC whose last search failed tries again, in ticks.</summary>
+    public const int FailedPlanRetryInterval = 30;
+
     /// <summary>How far from its target's centre a chaser stands, in world units.</summary>
     public const int ChaseSpacing = 800;
 
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
     private int _searches;
+    private long _tick;
 
     /// <summary>Gets the number of path searches the last tick ran.</summary>
     public int LastSearchCount => _searches;
@@ -73,6 +77,7 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         _searches = 0;
+        _tick = context.Tick.Tick.Value;
 
         foreach (var handle in world.Query<NpcState, Position>())
         {
@@ -256,7 +261,11 @@ public sealed class NpcBrainSystem : ISystem
             return;
         }
 
-        if ((!due && world.Read<PathFollow>(handle).Active) || _searches >= MaxSearchesPerTick)
+        // A failed search leaves an inactive path at its goal, and is retried only once in a while.
+        var path = world.Read<PathFollow>(handle);
+        var failed = !path.Active && path != PathFollow.Empty;
+        var wait = failed ? (_tick + handle.Index) % FailedPlanRetryInterval != 0 : !due && path.Active;
+        if (wait || _searches >= MaxSearchesPerTick)
         {
             return;
         }
@@ -274,7 +283,7 @@ public sealed class NpcBrainSystem : ISystem
             out var reason))
         {
             NpcDiagnostics.PlanFailed(handle, definition.Id, reason);
-            ClearPath(world, handle);
+            WritePath(world, handle, new PathFollow(goal, Active: false));
             return;
         }
 

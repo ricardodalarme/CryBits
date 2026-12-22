@@ -12,6 +12,9 @@ public static class WorldUnits
     /// <summary>Number of world units along one tile edge.</summary>
     public const int PerTile = 1024;
 
+    /// <summary>The farthest a character may move in one tick.</summary>
+    public const int MaxSpeedPerTick = 16 * PerTile;
+
     /// <summary>Number of tiles along one chunk edge.</summary>
     public const int TilesPerChunk = 32;
 

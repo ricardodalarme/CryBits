@@ -1,3 +1,4 @@
+using CryBits.Core.Math;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
@@ -200,6 +201,7 @@ internal static class GameplayRules
 
         Check(context, movement.WalkUnitsPerTick > 0, source, "the walk speed must be positive");
         Check(context, movement.RunUnitsPerTick >= movement.WalkUnitsPerTick, source, "the run speed must not be below the walk speed");
+        Check(context, movement.WalkUnitsPerTick <= WorldUnits.MaxSpeedPerTick && movement.RunUnitsPerTick <= WorldUnits.MaxSpeedPerTick, source, "the walk and run speeds must not exceed 16 tiles per tick");
         Check(context, movement.DiagonalCostNumerator > 0, source, "the diagonal cost numerator must be positive");
         Check(context, movement.DiagonalCostDenominator > 0, source, "the diagonal cost denominator must be positive");
     }
