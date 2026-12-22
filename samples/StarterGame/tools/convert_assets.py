@@ -330,10 +330,10 @@ def character_animations():
             {"name": "idle", "frames": frames(0), "loop": True, "frameTicks": 10},
             {"name": "walk", "frames": frames(1, 2), "loop": True, "frameTicks": 6},
             {"name": "run", "frames": frames(1, 2), "loop": True, "frameTicks": 4},
-            {"name": "attack", "frames": frames(0, 1, 2), "loop": False, "frameTicks": 3},
-            {"name": "cast", "frames": frames(0, 2), "loop": False, "frameTicks": 4},
-            {"name": "hurt", "frames": frames(1), "loop": False, "frameTicks": 5},
-            {"name": "death", "frames": frames(2), "loop": False, "frameTicks": 10},
+            {"name": "attack", "frames": frames(0, 1, 2), "loop": False, "frameTicks": 4},
+            {"name": "cast", "frames": frames(0, 2), "loop": False, "frameTicks": 6},
+            {"name": "hurt", "frames": frames(1), "loop": False, "frameTicks": 8},
+            {"name": "death", "frames": frames(2), "loop": False, "frameTicks": 30},
         ],
     }
 
