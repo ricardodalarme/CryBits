@@ -1,22 +1,16 @@
-using System.Collections.Immutable;
 using CryBits.Client.Composition;
 using CryBits.Client.Composition.Connection;
 using CryBits.Client.Composition.Content;
 using CryBits.Client.Composition.Session;
 using CryBits.Client.Runtime.Content;
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Content.Rules;
+using CryBits.Content.Compiler;
+using CryBits.Content.Format.Reading;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
-using CryBits.Server.World;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,8 +19,6 @@ namespace CryBits.Client.Host.Tests;
 /// <summary>Two real clients join a real server over UDP on this computer.</summary>
 public sealed class OnlineTwoPlayerTests
 {
-    private static readonly ContentSnapshot Game = BuildGame();
-
     [Fact]
     public async Task Two_new_players_register_create_characters_join_and_see_each_other()
     {
@@ -99,56 +91,25 @@ public sealed class OnlineTwoPlayerTests
         }
     }
 
-    private static ContentSnapshot BuildGame()
+    /// <summary>Builds the sample game the way the content build does, into a game folder.</summary>
+    private static void BuildStarterGame(string output)
     {
-        var map = new MapId(Guid.Parse("70000000-0000-4000-8000-000000000001"));
-        var zone = new ZoneId(Guid.Parse("70000000-0000-4000-8000-000000000002"));
-        var adventurer = new ClassDefinition
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CryBits.slnx")))
         {
-            Id = new ContentId<ClassDefinition>(Guid.Parse("70000000-0000-4000-8000-000000000003")),
-            Name = new LocalizationKey("class.adventurer"),
-            Sprite = new AssetId(Guid.Parse("70000000-0000-4000-8000-000000000004")),
-            AllowedGenders = Gender.Unisex,
-            BaseStats = StatBlock.Zero,
-            BaseVitals = new CryBits.Content.Definitions.Vitals(100, 30, 100, 30),
-            StartMap = map,
-            StartPosition = new TilePosition(4, 5),
-            StartDirection = Direction.Down,
-        };
+            root = root.Parent;
+        }
 
-        var content = new MapContent(
-            new MapDefinition
-            {
-                Id = map,
-                Zone = zone,
-                Name = new LocalizationKey("map.village"),
-                Bounds = new TileRect(0, 0, 32, 32),
-                Environment = MapEnvironment.Default,
-                Revision = 1,
-            },
-            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(
-                new ChunkCoord(0, 0),
-                new MapChunk(
-                    new ChunkCoord(0, 0),
-                    1,
-                    ContentHash.FromUtf8("chunk"),
-                    TileLayer.Empty,
-                    TileLayer.Empty,
-                    CollisionMask.Empty)));
-
-        return new ContentSnapshot(
-            OfflineDefaults.ContentRevision,
+        Assert.NotNull(root);
+        string source = Path.Combine(root.FullName, "samples", "StarterGame");
+        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+            source,
+            Path.Combine(source, "assets"),
+            ContentRevision.New(),
             ContentSchemaVersion.Current,
-            new DefinitionSet(
-                new DefinitionCatalog<ClassDefinition>([adventurer]),
-                DefinitionSet.Empty.Items,
-                DefinitionSet.Empty.Npcs,
-                DefinitionSet.Empty.Shops,
-                DefinitionSet.Empty.Tilesets),
-            new MapCatalog([content]),
-            AssetCatalog.Empty,
-            GameRules.Default,
-            LocalizationSet.Empty);
+            Strict: true,
+            Path.Combine(output, GameContent.BundleName)));
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
     }
 
     private sealed class Server : IAsyncDisposable
@@ -171,6 +132,7 @@ public sealed class OnlineTwoPlayerTests
                 .AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
+                    ["Server:Game"] = folder.FullName,
                     ["Server:Network:ListenPort"] = "0",
                     ["Server:PasswordHashing:MemorySizeKb"] = "8",
                     ["Server:PasswordHashing:Iterations"] = "1",
@@ -178,12 +140,10 @@ public sealed class OnlineTwoPlayerTests
                 })
                 .Build();
 
-            var readiness = new ContentReadinessState();
-            readiness.Publish(Game);
+            BuildStarterGame(folder.FullName);
             var transport = new RecordingTransportFactory();
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddSingleton(readiness);
             services.AddSingleton<IServerTransportFactory>(transport);
             services.AddCryBitsServer(configuration);
             ServiceProvider provider = services.BuildServiceProvider();
@@ -206,7 +166,7 @@ public sealed class OnlineTwoPlayerTests
             return HostTestKit.Session(
                 options,
                 new UdpClientConnectionFactory(options.Connection),
-                new GameLoader(cache),
+                new GameLoader(Path.Combine(_folder.FullName, GameContent.BundleName), cache),
                 cache);
         }
 
@@ -232,14 +192,20 @@ public sealed class OnlineTwoPlayerTests
         }
     }
 
-    private sealed class GameLoader(ContentCache cache) : IContentSnapshotLoader
+    /// <summary>The client reads the same bundle as the server, as with <c>--game</c>.</summary>
+    private sealed class GameLoader(string bundlePath, ContentCache cache) : IContentSnapshotLoader
     {
-        public Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
+        public async Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
         {
-            byte[] bundle = "game"u8.ToArray();
+            byte[] bundle = await File.ReadAllBytesAsync(bundlePath, ct);
             ContentHash hash = ContentHash.From(bundle);
             Assert.True(cache.Store(revision, hash, bundle).Success);
-            return Task.FromResult(ContentSnapshotLoadResult.Ok(Game, hash));
+            var decoded = ContentBundleSnapshotReader.Read(
+                bundle,
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
+                revision);
+            Assert.True(decoded.Success, decoded.Error?.Message);
+            return ContentSnapshotLoadResult.Ok(decoded.Snapshot!, hash);
         }
     }
 }
