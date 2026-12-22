@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Compiler;
 using CryBits.Content.Format.Reading;
 using CryBits.Content.Localization;
+using CryBits.Content.Workspace.Publishing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -10,7 +10,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace CryBits.Content.Workspace.Folders;
+namespace CryBits.Editors.Folders;
 
 /// <summary>
 /// A game kept as a folder of JSON files and assets, opened for editing.
@@ -62,13 +62,7 @@ public sealed class ProjectFolder
         var output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crybits-{Guid.NewGuid():N}.cbz");
         try
         {
-            var result = ContentCompiler.Compile(new ContentCompileRequest(
-                root,
-                System.IO.Path.Combine(root, "assets"),
-                ContentRevision.New(),
-                ContentSchemaVersion.Current,
-                Strict: false,
-                output));
+            var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output);
             if (!result.Success)
             {
                 var problems = result.Diagnostics

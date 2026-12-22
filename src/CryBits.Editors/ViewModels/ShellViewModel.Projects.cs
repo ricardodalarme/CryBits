@@ -1,4 +1,4 @@
-using CryBits.Content.Workspace.Folders;
+using CryBits.Editors.Folders;
 using CryBits.Editors.Services;
 
 namespace CryBits.Editors.ViewModels;

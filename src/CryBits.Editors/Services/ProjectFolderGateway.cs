@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Workspace;
 using CryBits.Content.Workspace.Editing;
-using CryBits.Content.Workspace.Folders;
+using CryBits.Editors.Folders;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 

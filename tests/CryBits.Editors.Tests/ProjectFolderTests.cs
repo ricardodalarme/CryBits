@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Workspace.Documents;
-using CryBits.Content.Workspace.Folders;
+using CryBits.Editors.Folders;
 using CryBits.Core.Ids;
 using CryBits.Editors.Modules.Definitions;
 using CryBits.Editors.Modules.Tilesets;
