@@ -69,7 +69,13 @@ internal sealed partial class CryBitsGame : Game
             File.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "ui", "Game.gumj"),
             _screens.Bindings,
             _script);
-        _world = new WorldView(GraphicsDevice, _graph.Game, _graph.Game.Snapshot, _graph.World);
+        _world = new WorldView(
+            GraphicsDevice,
+            _graph.Game,
+            _graph.Game.Snapshot,
+            _graph.World,
+            _graph.Runtime.Events,
+            Path.Combine(Path.GetDirectoryName(_interface.ProjectPath)!, "FontCache"));
         Show(_screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
         {
@@ -103,12 +109,12 @@ internal sealed partial class CryBitsGame : Game
         KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
         if (_screens.Screen == "Hud" && (IsActive || _script is not null))
         {
-            _world.Update(gameTime.ElapsedGameTime.TotalSeconds);
+            _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
             ReadKeys(keyboard, gameTime.ElapsedGameTime.TotalSeconds);
         }
         else if (_screens.Screen == "Hud")
         {
-            _world.Update(gameTime.ElapsedGameTime.TotalSeconds);
+            _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
         }
 
         _previous = keyboard;

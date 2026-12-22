@@ -46,6 +46,9 @@ public enum ClientEventKind : byte
 
     /// <summary>A keyframe replaced the replica's live set; rebuild per-entity UI state.</summary>
     ReplicaReset = 11,
+
+    /// <summary>An entity was awarded experience.</summary>
+    Experience = 12,
 }
 
 /// <summary>
@@ -158,6 +161,14 @@ public readonly record struct ClientEvent(
     /// <returns>The event.</returns>
     public static ClientEvent Trade(ulong serverTick, EntityKey first, EntityKey second) =>
         new(ClientEventKind.Trade, serverTick, first, second, 0, 0, 0, default, default, null);
+
+    /// <summary>Creates an experience award event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The entity that was awarded.</param>
+    /// <param name="amount">The experience, negative for a correction.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Experience(ulong serverTick, EntityKey entity, int amount) =>
+        new(ClientEventKind.Experience, serverTick, entity, EntityKey.Empty, amount, 0, 0, default, default, null);
 
     /// <summary>Creates a level-up event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
