@@ -8,18 +8,9 @@
     <PackageVersion Include="LiteNetLib" Version="2.1.5" />
   </ItemGroup>
 
-  <ItemGroup Label="Security">
-    <PackageVersion Include="BCrypt.Net-Next" Version="4.2.1" />
-  </ItemGroup>
-
   <ItemGroup Label="Database">
-    <PackageVersion Include="linq2db" Version="6.6.0" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-  </ItemGroup>
-
-  <ItemGroup Label="Serialization">
-    <PackageVersion Include="MemoryPack" Version="1.22.0" />
   </ItemGroup>
 
   <ItemGroup Label="Host infrastructure">
@@ -45,11 +36,6 @@
     <PackageVersion Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
     <PackageVersion Include="Gum.MonoGame" Version="2026.12.2.1" />
     <PackageVersion Include="KernSmith.MonoGameGum" Version="2026.12.2.1" />
-    <PackageVersion Include="Iguina" Version="1.1.11" />
-    <PackageVersion Include="Iguina.Drivers.Sfml" Version="1.0.0" />
-    <PackageVersion Include="SFML.Audio" Version="3.0.0" />
-    <PackageVersion Include="SFML.Graphics" Version="3.0.0" />
-    <PackageVersion Include="SFML.Window" Version="3.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Editor">
@@ -57,29 +43,20 @@
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Dock.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Model.Avalonia" Version="12.2.0" />
-    <PackageVersion Include="MessageBox.Avalonia" Version="12.1.0" />
     <PackageVersion Include="Nox.Avalonia" Version="1.1.1" />
     <PackageVersion Include="Nox.Avalonia.DataGrid" Version="1.1.1" />
     <PackageVersion Include="Nox.Avalonia.Dock" Version="1.1.1" />
     <PackageVersion Include="Nox.Avalonia.PropertyGrid" Version="1.1.1" />
-    <PackageVersion Include="PanAndZoom" Version="12.2.0" />
     <PackageVersion Include="bodong.Avalonia.PropertyGrid" Version="12.2.1" />
   </ItemGroup>
 
-  <ItemGroup Label="Rendering backends" Condition="'$(MSBuildProjectName)' != 'CryBits.Legacy.Editors'">
-    <!--
-      Central pin for the backend that consumes Avalonia's SkiaSharp lease. The legacy editors project
-      resolves Avalonia.Skia transitively through Avalonia.Desktop; excluding it here keeps its lock
-      file from being reclassified by central transitive pinning.
-    -->
+  <ItemGroup Label="Rendering backends">
     <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup Label="Tooling">
-    <PackageVersion Include="CommandLineParser" Version="2.9.1" />
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
   </ItemGroup>

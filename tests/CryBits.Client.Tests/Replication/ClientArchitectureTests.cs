@@ -7,12 +7,10 @@ namespace CryBits.Client.Tests.Replication;
 
 /// <summary>
 /// Architecture rules for the client packages: presentation is pure view state and the client
-/// runtime depends on neither the authoritative simulation nor a legacy stack.
+/// runtime does not depend on the authoritative simulation.
 /// </summary>
 public sealed class ClientArchitectureTests
 {
-    private static readonly string[] ForbiddenSourceTokens = ["SFML", "Iguina", "MemoryPack"];
-
     [Fact]
     public void Presentation_ReferencesAnAllowlistedSetOfCryBitsAssemblies()
     {
@@ -71,37 +69,6 @@ public sealed class ClientArchitectureTests
                 failures.Add($"{origin} exposes {type} from {assembly}.");
             }
         }
-    }
-
-    [Fact]
-    public void ClientSources_DoNotUseAForbiddenStack()
-    {
-        string root = FindRepositoryRoot();
-        var failures = new List<string>();
-
-        foreach (string project in new[] { "CryBits.Presentation", "CryBits.Client.Runtime" })
-        {
-            string directory = Path.Combine(root, "src", project);
-            foreach (string file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
-            {
-                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                    || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                string text = File.ReadAllText(file);
-                foreach (string token in ForbiddenSourceTokens)
-                {
-                    if (text.Contains(token, StringComparison.Ordinal))
-                    {
-                        failures.Add($"{Path.GetRelativePath(root, file)}: forbidden token '{token}'.");
-                    }
-                }
-            }
-        }
-
-        Assert.Empty(failures);
     }
 
     [Fact]

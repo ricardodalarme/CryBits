@@ -1,48 +1,4 @@
 <Solution>
-  <Folder Name="/src/legacy/">
-    <Project Path="src/legacy/CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
-    <Project Path="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
-    <Project Path="src/legacy/CryBits.Transport/CryBits.Legacy.Transport.csproj" />
-    <Project Path="src/legacy/CryBits.Client.Framework/CryBits.Legacy.Client.Framework.csproj" />
-    <Project Path="src/legacy/CryBits.Client.Launcher/CryBits.Legacy.Client.Launcher.csproj">
-      <BuildDependency Project="src/legacy/CryBits.Client/CryBits.Legacy.Client.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Transport/CryBits.Legacy.Transport.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Client.Framework/CryBits.Legacy.Client.Framework.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Persistence/CryBits.Legacy.Persistence.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Host/CryBits.Legacy.Host.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Simulation/CryBits.Legacy.Simulation.csproj" />
-    </Project>
-    <Project Path="src/legacy/CryBits.Client/CryBits.Legacy.Client.csproj">
-      <BuildDependency Project="src/legacy/CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Transport/CryBits.Legacy.Transport.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Client.Framework/CryBits.Legacy.Client.Framework.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Persistence/CryBits.Legacy.Persistence.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Simulation/CryBits.Legacy.Simulation.csproj" />
-    </Project>
-    <Project Path="src/legacy/CryBits.Editors/CryBits.Legacy.Editors.csproj">
-      <BuildDependency Project="src/legacy/CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Transport/CryBits.Legacy.Transport.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Client.Framework/CryBits.Legacy.Client.Framework.csproj" />
-    </Project>
-    <Project Path="src/legacy/CryBits.Persistence/CryBits.Legacy.Persistence.csproj" />
-    <Project Path="src/legacy/CryBits.Simulation/CryBits.Legacy.Simulation.csproj" />
-    <Project Path="src/legacy/CryBits.Host/CryBits.Legacy.Host.csproj">
-      <BuildDependency Project="src/legacy/CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Transport/CryBits.Legacy.Transport.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Persistence/CryBits.Legacy.Persistence.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Simulation/CryBits.Legacy.Simulation.csproj" />
-    </Project>
-    <Project Path="src/legacy/CryBits.Server/CryBits.Legacy.Server.csproj">
-      <BuildDependency Project="src/legacy/CryBits.Host/CryBits.Legacy.Host.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Definitions/CryBits.Legacy.Definitions.csproj" />
-      <BuildDependency Project="src/legacy/CryBits.Protocol/CryBits.Legacy.Protocol.csproj" />
-    </Project>
-  </Folder>
   <Folder Name="/samples/MiningModule/">
     <Project Path="samples/MiningModule/Mining.Client/Mining.Client.csproj" />
     <Project Path="samples/MiningModule/Mining.Server/Mining.Server.csproj" />

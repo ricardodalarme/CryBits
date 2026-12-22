@@ -56,7 +56,6 @@ public sealed class PersistenceAssemblyTests
         Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Server", StringComparison.Ordinal));
         Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Net", StringComparison.Ordinal));
         Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Protocol", StringComparison.Ordinal));
-        Assert.DoesNotContain(references, name => name.StartsWith("CryBits.Legacy", StringComparison.Ordinal));
     }
 
     /// <summary>The persistence project declares only the Core and Content project references.</summary>

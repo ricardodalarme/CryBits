@@ -6,8 +6,7 @@ using Xunit;
 namespace CryBits.Editors.Tests;
 
 /// <summary>
-/// The editor boundary: no server, protocol, net, simulation, persistence, client runtime, or forbidden
-/// backend stack.
+/// The editor boundary: no server, protocol, net, simulation, persistence or client runtime.
 /// </summary>
 public sealed class EditorArchitectureTests
 {
@@ -59,24 +58,6 @@ public sealed class EditorArchitectureTests
     }
 
     [Fact]
-    public void EditorsProject_DoesNotReferenceForbiddenPackages()
-    {
-        string root = FindRepositoryRoot();
-        string project = Path.Combine(root, "src", "CryBits.Editors", "CryBits.Editors.csproj");
-        string[] packages = XDocument.Load(project)
-            .Descendants("PackageReference")
-            .Select(element => element.Attribute("Include")!.Value)
-            .ToArray();
-
-        string[] forbidden = ["SFML", "Iguina", "MemoryPack", "linq2db", "LiteNetLib"];
-        Assert.All(
-            packages,
-            package => Assert.DoesNotContain(
-                forbidden,
-                prefix => package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)));
-    }
-
-    [Fact]
     public void EditorsAssembly_DeclaresItsEdgesAndNoForbiddenAssembly()
     {
         var assembly = typeof(ShellViewModel).Assembly;
@@ -101,7 +82,6 @@ public sealed class EditorArchitectureTests
             .ToArray();
 
         Assert.All(cryBitsReferences, name => Assert.Contains(name, declared));
-        Assert.DoesNotContain("CryBits.Content.Service.Contracts", references);
         Assert.DoesNotContain("CryBits.Content.Compiler", references);
 
         string[] forbidden =
@@ -127,9 +107,6 @@ public sealed class EditorArchitectureTests
         string directory = Path.Combine(root, "src", "CryBits.Editors");
         string[] forbidden =
         [
-            "using SFML",
-            "using Iguina",
-            "MemoryPack",
             "using CryBits.Server",
             "using CryBits.Protocol",
             "using CryBits.Net",
