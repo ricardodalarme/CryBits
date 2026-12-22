@@ -78,4 +78,7 @@ public enum GameplayCommandKind : byte
 
     /// <summary>Bind or clear a hotbar position (<c>BindHotbarCommand</c>).</summary>
     BindHotbar = 22,
+
+    /// <summary>Answer or leave an open conversation (<c>DialogueChooseCommand</c>).</summary>
+    DialogueChoose = 23,
 }

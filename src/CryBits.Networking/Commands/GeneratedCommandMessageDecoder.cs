@@ -143,6 +143,7 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.Interact => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.MoveItem => ValidateMoveItem(decoded, expectedActor, out command, out error),
             GameplayCommandKind.BindHotbar => ValidateBindHotbar(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.DialogueChoose => ValidateDialogueChoose(decoded, expectedActor, out command, out error),
             GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
             _ => Fail(
                 GameplayCommandDecodeErrorCode.UnknownMessageId,
@@ -514,6 +515,41 @@ public sealed class GeneratedCommandMessageDecoder
         }
 
         return Succeed(GameplayCommandKind.BindHotbar, bind.Actor, bind.Sequence, bind, out command, out error);
+    }
+
+    private static bool ValidateDialogueChoose(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not DialogueChoose choose)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(choose.Actor, choose.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (choose.Node < 0 || choose.Choice < -1)
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.OutOfRange,
+                "A dialogue node must be non-negative and a choice must be -1 or a non-negative index.",
+                out command,
+                out error);
+        }
+
+        return Succeed(
+            GameplayCommandKind.DialogueChoose,
+            choose.Actor,
+            choose.Sequence,
+            choose,
+            out command,
+            out error);
     }
 
     private static bool ValidateAllocateStat(

@@ -182,6 +182,33 @@ public sealed class CommandDecoderTests
     }
 
     [Fact]
+    public void DialogueChooseRejectsANegativeNodeOrAnImpossibleLeaveChoice()
+    {
+        byte[] negativeNode = GameplayTestData.Encode(
+            MessageIds.DialogueChoose,
+            new DialogueChoose(GameplayTestData.Actor, 1, Node: -1, Choice: 0));
+        byte[] badChoice = GameplayTestData.Encode(
+            MessageIds.DialogueChoose,
+            new DialogueChoose(GameplayTestData.Actor, 2, Node: 0, Choice: -2));
+
+        Assert.False(Decoder.TryDecode(
+            MessageIds.DialogueChoose,
+            negativeNode,
+            GameplayTestData.Actor,
+            out _,
+            out var nodeError));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, nodeError.Code);
+
+        Assert.False(Decoder.TryDecode(
+            MessageIds.DialogueChoose,
+            badChoice,
+            GameplayTestData.Actor,
+            out _,
+            out var choiceError));
+        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, choiceError.Code);
+    }
+
+    [Fact]
     public void ArbitraryBytes_NeverThrow()
     {
         for (int length = 0; length <= 24; length++)

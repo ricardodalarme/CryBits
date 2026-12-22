@@ -46,6 +46,7 @@ internal static class GameplayTestData
             (GameplayCommandKind.Interact, MessageIds.Interact, new Interact(Actor, 21, Actor + 1)),
             (GameplayCommandKind.MoveItem, MessageIds.MoveItem, new MoveItem(Actor, 22, 0, 1, 2)),
             (GameplayCommandKind.BindHotbar, MessageIds.BindHotbar, new BindHotbar(Actor, 23, 0, -1)),
+            (GameplayCommandKind.DialogueChoose, MessageIds.DialogueChoose, new DialogueChoose(Actor, 24, 1, -1)),
         ];
     }
 

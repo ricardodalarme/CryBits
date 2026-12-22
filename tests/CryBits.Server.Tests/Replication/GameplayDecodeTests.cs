@@ -152,6 +152,7 @@ public sealed class GameplayDecodeTests
             (MessageIds.Interact, new Interact(actor, 21, target), b => b.Get<InteractCommand>().Length),
             (MessageIds.MoveItem, new MoveItem(actor, 22, 0, 1, 1), b => b.Get<MoveItemCommand>().Length),
             (MessageIds.BindHotbar, new BindHotbar(actor, 23, 0, 1), b => b.Get<BindHotbarCommand>().Length),
+            (MessageIds.DialogueChoose, new DialogueChoose(actor, 24, 1, -1), b => b.Get<DialogueChooseCommand>().Length),
         };
 
         Assert.Equal(Enum.GetValues<GameplayCommandKind>().Length, cases.Length);
@@ -162,6 +163,30 @@ public sealed class GameplayDecodeTests
             Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(frame, buffer));
             Assert.Equal(1, count(buffer));
         }
+    }
+
+    [Fact]
+    public void DialogueChooseBindsNodeAndChoice()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        uint actor = harness.AliasOf(harness.LocalPlayer).Value;
+        var buffer = new CommandBuffer();
+
+        byte[] payload = Encode(
+            MessageIds.DialogueChoose,
+            new DialogueChoose(actor, 4, Node: 2, Choice: DialogueChooseCommand.Leave));
+
+        CommandDecodeStatus status = Decoder(harness).Decode(
+            Frame(harness, harness.LocalPlayer, 4, MessageIds.DialogueChoose, payload),
+            buffer);
+
+        Assert.Equal(CommandDecodeStatus.Decoded, status);
+        DialogueChooseCommand command = Assert.Single(buffer.Get<DialogueChooseCommand>().ToArray());
+        Assert.Equal(harness.LocalPlayer, command.Actor);
+        Assert.Equal(4u, command.Sequence);
+        Assert.Equal(2, command.Node);
+        Assert.Equal(DialogueChooseCommand.Leave, command.Choice);
     }
 
     [Fact]
@@ -356,6 +381,7 @@ public sealed class GameplayDecodeTests
         Interact interact => interact.Sequence,
         MoveItem move => move.Sequence,
         BindHotbar bind => bind.Sequence,
+        DialogueChoose choose => choose.Sequence,
         Equip equip => equip.Sequence,
         Unequip unequip => unequip.Sequence,
         DropItem drop => drop.Sequence,

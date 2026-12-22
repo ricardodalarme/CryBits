@@ -9,8 +9,8 @@ namespace CryBits.Networking.Commands;
 /// The ids are sourced from the generated <see cref="MessageIds"/> table, so a
 /// schema change that renumbers a command fails to compile here instead of
 /// silently moving a wire identity. Ranges are append-only:
-/// <c>11..29</c>, <c>46..47</c> and <c>50..51</c> commands, <c>30..45</c>, <c>48..49</c>, and
-/// <c>52..53</c> events, <c>9..10</c> keyframes.
+/// <c>11..29</c>, <c>46..47</c>, <c>50..51</c>, and <c>54</c> commands, <c>30..45</c>,
+/// <c>48..49</c>, and <c>52..53</c> events, <c>9..10</c> keyframes.
 /// </remarks>
 public static class GameplayCommandIds
 {
@@ -18,7 +18,7 @@ public static class GameplayCommandIds
     public const ushort First = MessageIds.Move;
 
     /// <summary>Wire id of the last gameplay command.</summary>
-    public const ushort Last = MessageIds.BindHotbar;
+    public const ushort Last = MessageIds.DialogueChoose;
 
     /// <summary>Wire id of a command.</summary>
     /// <param name="kind">Command kind.</param>
@@ -49,6 +49,7 @@ public static class GameplayCommandIds
         GameplayCommandKind.Interact => MessageIds.Interact,
         GameplayCommandKind.MoveItem => MessageIds.MoveItem,
         GameplayCommandKind.BindHotbar => MessageIds.BindHotbar,
+        GameplayCommandKind.DialogueChoose => MessageIds.DialogueChoose,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The command kind is not declared by the gameplay schema."),
     };
 
@@ -133,6 +134,9 @@ public static class GameplayCommandIds
                 return true;
             case MessageIds.BindHotbar:
                 kind = GameplayCommandKind.BindHotbar;
+                return true;
+            case MessageIds.DialogueChoose:
+                kind = GameplayCommandKind.DialogueChoose;
                 return true;
             default:
                 kind = default;
