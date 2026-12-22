@@ -1,9 +1,9 @@
 using CryBits.Client.Runtime.Replication;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
-using EntityKind = CryBits.Presentation.Views.EntityKind;
+using EntityKind = CryBits.Rendering.Views.EntityKind;
 
 namespace CryBits.Client.Tests.Replication;
 

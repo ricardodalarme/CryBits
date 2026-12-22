@@ -1,7 +1,7 @@
 using CryBits.Client.Runtime.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Simulation.Contracts;
 using CryBits.Simulation.Contracts.Commands;
 using CryBits.Simulation.Contracts.Components;

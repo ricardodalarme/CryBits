@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using CryBits.Client.Host.Interface;
 using CryBits.Content.Definitions;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Host;
 

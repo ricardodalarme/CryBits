@@ -6,7 +6,7 @@ using CryBits.Client.Runtime;
 using CryBits.Client.Runtime.Content;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Host;
 

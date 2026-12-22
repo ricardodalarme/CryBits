@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// Receives the entity-level changes one applied snapshot produced.

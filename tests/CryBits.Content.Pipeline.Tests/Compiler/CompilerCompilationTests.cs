@@ -242,7 +242,7 @@ public sealed class CompilerCompilationTests
             "CryBits.Editors",
             "CryBits.Client",
             "CryBits.Server",
-            "CryBits.Presentation",
+            "CryBits.Rendering",
         };
 
         var references = typeof(ContentCompiler).Assembly

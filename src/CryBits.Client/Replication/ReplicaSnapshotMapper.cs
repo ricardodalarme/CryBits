@@ -1,6 +1,6 @@
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
-using ViewKind = CryBits.Presentation.Views.EntityKind;
+using ViewKind = CryBits.Rendering.Views.EntityKind;
 
 namespace CryBits.Client.Runtime.Replication;
 

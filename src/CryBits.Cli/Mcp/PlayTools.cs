@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;

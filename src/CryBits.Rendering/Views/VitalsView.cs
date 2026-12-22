@@ -1,4 +1,4 @@
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// The presentation view of an entity's health and mana pools.

@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// The presentation view of an entity's renderable avatar.

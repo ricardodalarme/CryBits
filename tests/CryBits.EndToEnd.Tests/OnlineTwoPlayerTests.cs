@@ -11,7 +11,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Simulation.Movement.Free;
 using CryBits.Net.Abstractions;
 using CryBits.Server.Composition;

@@ -4,7 +4,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Map;

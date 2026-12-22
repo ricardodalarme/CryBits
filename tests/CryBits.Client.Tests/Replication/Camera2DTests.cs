@@ -1,5 +1,5 @@
 using CryBits.Core.Math;
-using CryBits.Presentation.Camera;
+using CryBits.Rendering.Camera;
 
 namespace CryBits.Client.Tests.Replication;
 

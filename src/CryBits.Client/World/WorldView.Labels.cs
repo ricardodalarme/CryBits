@@ -3,7 +3,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;

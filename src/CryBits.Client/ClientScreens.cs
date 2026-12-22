@@ -7,7 +7,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Host;
 

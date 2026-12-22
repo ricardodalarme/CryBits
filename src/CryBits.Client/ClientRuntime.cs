@@ -3,7 +3,7 @@ using CryBits.Client.Runtime.Events;
 using CryBits.Client.Runtime.Prediction;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 using CryBits.Simulation.Contracts.Components;
 using CryBits.Simulation.Contracts.Events;

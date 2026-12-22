@@ -4,7 +4,7 @@ using CryBits.Client.Runtime;
 using CryBits.Client.Runtime.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Host.Tests;
 

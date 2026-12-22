@@ -1,7 +1,7 @@
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
-namespace CryBits.Presentation.Interpolation;
+namespace CryBits.Rendering.Interpolation;
 
 /// <summary>
 /// Interpolates remote entity placement between two authoritative samples.

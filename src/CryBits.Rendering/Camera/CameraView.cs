@@ -1,5 +1,5 @@
 using CryBits.Core.Math;
-using CryBits.Presentation.Camera;
+using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Camera;

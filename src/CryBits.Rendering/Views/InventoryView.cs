@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// The presentation view of one inventory slot.

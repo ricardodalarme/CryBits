@@ -1,6 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-namespace CryBits.Presentation.Views;
+namespace CryBits.Rendering.Views;
 
 /// <summary>
 /// The changed presentation components of one entity.

@@ -3,7 +3,7 @@ using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Simulation.Movement.Collision;
 using CryBits.Simulation.Movement.Free;
 

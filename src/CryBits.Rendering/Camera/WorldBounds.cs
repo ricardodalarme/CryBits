@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Presentation.Camera;
+namespace CryBits.Rendering.Camera;
 
 /// <summary>
 /// An integer position in screen pixels.

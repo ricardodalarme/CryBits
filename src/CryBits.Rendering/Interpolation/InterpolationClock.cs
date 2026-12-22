@@ -1,6 +1,6 @@
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
-namespace CryBits.Presentation.Interpolation;
+namespace CryBits.Rendering.Interpolation;
 
 /// <summary>
 /// Tracks the render time remote entities are interpolated at.

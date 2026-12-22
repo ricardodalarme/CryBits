@@ -11,7 +11,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Host.Tests;
 

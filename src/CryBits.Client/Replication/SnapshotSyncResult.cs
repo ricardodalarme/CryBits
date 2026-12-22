@@ -1,4 +1,4 @@
-using CryBits.Presentation.Views;
+using CryBits.Rendering.Views;
 using CryBits.Protocol.Snapshots;
 
 namespace CryBits.Client.Runtime.Replication;
