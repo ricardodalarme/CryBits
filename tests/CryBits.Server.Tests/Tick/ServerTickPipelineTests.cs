@@ -1,14 +1,21 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Components;
+using CryBits.Persistence.Models;
 using CryBits.Server.Ingress;
+using CryBits.Server.Persistence;
 using CryBits.Server.Snapshots;
+using CryBits.Server.Tests;
+using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Ticking;
@@ -304,6 +311,85 @@ public sealed class ServerTickPipelineTests
     }
 
     [Fact]
+    public void Pipeline_DiscardsAPersistenceSnapshotStagedBeforeAFault()
+    {
+        var worker = new RecordingPersistenceWorker();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { DebounceSeconds = 1 });
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Hero");
+        EntityKey key = zone.World.Entities.Key(player);
+        persistence.BindCharacter(key, TestData.Character());
+
+        var plan = ZoneTickPlan.Create(
+            zone,
+            [
+                SystemDescriptor.FromInstance(new CharacterSnapshotSystem(persistence)),
+                SystemDescriptor.FromInstance(new ThrowingAfterSnapshotSystem()),
+            ]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(content),
+            persistence);
+
+        TickResult result = pipeline.Execute(Tick.Zero);
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Empty(worker.Enqueued);
+        Assert.Equal(0, persistence.Queue.Count);
+    }
+
+    [Fact]
+    public void Pipeline_DiscardsATradeStagedBeforeAFault()
+    {
+        var worker = new RecordingPersistenceWorker();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { DebounceSeconds = 1 });
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+
+        EntityKey first = new(Guid.Parse("c1000000-0000-4000-8000-000000000001"));
+        EntityKey second = new(Guid.Parse("c1000000-0000-4000-8000-000000000002"));
+        persistence.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000001")));
+        persistence.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000002")));
+
+        var entry = new TradeJournalEntry(
+            new TradeId(1),
+            Tick.Zero,
+            first,
+            second,
+            InventoryState.Empty,
+            InventoryState.Empty);
+
+        var plan = ZoneTickPlan.Create(
+            zone,
+            [SystemDescriptor.FromInstance(new RecordTradeThenThrowSystem(persistence, entry))]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(content),
+            persistence);
+
+        TickResult result = pipeline.Execute(Tick.Zero);
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Empty(worker.Trades);
+        Assert.Equal(0, persistence.Queue.Count);
+    }
+
+    [Fact]
     public void Pipeline_GlobalDomainFaultIsReportedWithoutStoppingPersistence()
     {
         var persistence = new RecordingPersistenceStep(new List<string>());
@@ -531,6 +617,62 @@ public sealed class ServerTickPipelineTests
     {
         public void Replicate(ZoneTickPlan plan, Tick tick) =>
             throw new InvalidOperationException("The replication encoder failed on purpose.");
+    }
+
+    /// <summary>Throws after the snapshot system of the persistence phase staged its snapshot.</summary>
+    [System(Phase = SystemPhase.Persistence, After = [typeof(CharacterSnapshotSystem)])]
+    private sealed class ThrowingAfterSnapshotSystem : ISystem
+    {
+        public void Execute(in SystemContext context) =>
+            throw new InvalidOperationException("The persistence phase failed after staging a snapshot.");
+    }
+
+    /// <summary>Stages a trade record and then throws, so the zone tick faults after the journal call.</summary>
+    [System(Phase = SystemPhase.Simulation)]
+    private sealed class RecordTradeThenThrowSystem(
+        TickCharacterPersistence persistence,
+        TradeJournalEntry entry) : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+            if (!persistence.TryRecord(entry))
+            {
+                throw new InvalidOperationException("The trade record was not staged.");
+            }
+
+            throw new InvalidOperationException("The zone faulted after staging a trade record.");
+        }
+    }
+
+    /// <summary>Records the durable handovers the persistence boundary makes.</summary>
+    private sealed class RecordingPersistenceWorker : ICharacterPersistenceWorker
+    {
+        public List<CharacterRecord> Enqueued { get; } = [];
+
+        public List<(CharacterRecord First, CharacterRecord Second, string Json)> Trades { get; } = [];
+
+        public int SavedCount => Enqueued.Count;
+
+        public int FailedCount { get; private set; }
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public bool TryEnqueue(CharacterRecord record, bool disconnectPriority)
+        {
+            Enqueued.Add(record);
+            return true;
+        }
+
+        public bool HasPending(Guid characterId) => false;
+
+        public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson)
+        {
+            Trades.Add((first, second, tradeJson));
+            return true;
+        }
+
+        public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
     }
 
     private sealed class RecordingPersistenceStep : IPersistenceTickStep

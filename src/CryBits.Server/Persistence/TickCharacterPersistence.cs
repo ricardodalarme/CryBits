@@ -106,7 +106,7 @@ public sealed record TickPersistenceOptions
 /// drain enqueue may interleave with a tick pump.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep, ITradeJournal
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep, ITradeJournal, IPersistenceZoneStaging
 {
     private readonly ICharacterPersistenceWorker _worker;
     private readonly CharacterSaveQueue _queue;
@@ -163,11 +163,14 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     private readonly Dictionary<EntityKey, long> _playedSince = [];
     private readonly CharacterSaveRequest[] _due;
     private readonly CharacterSaveRequest[] _flushBuffer;
+    private readonly List<StagedSnapshot> _stagedSnapshots = [];
+    private readonly List<StagedTrade> _stagedTrades = [];
 
     private Tick _tick;
     private int _tickStarted;
     private int _sealed;
     private int _degraded;
+    private bool _stagingZone;
 
     /// <summary>Creates the boundary.</summary>
     /// <param name="worker">The debounced persistence worker.</param>
@@ -493,6 +496,26 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             return false;
         }
 
+        if (!TryProjectSnapshot(in snapshot, out var record, out var tick))
+        {
+            return false;
+        }
+
+        if (_stagingZone)
+        {
+            _stagedSnapshots.Add(new StagedSnapshot(snapshot.Key, tick, record));
+            return true;
+        }
+
+        return CommitSnapshot(snapshot.Key, tick, record);
+    }
+
+    /// <summary>Validates a snapshot and projects it onto the bound durable record.</summary>
+    private bool TryProjectSnapshot(
+        in SimulationSnapshot snapshot,
+        out CharacterRecord record,
+        out Tick tick)
+    {
         CharacterRecord? baseline;
         long playedTicks = 0;
 
@@ -525,6 +548,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _logger.LogWarning(
                 "A character snapshot for entity {EntityKey} was refused because no durable record is bound to it.",
                 snapshot.Key);
+            record = null!;
+            tick = snapshot.Tick;
             return false;
         }
 
@@ -535,7 +560,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
                 baseline,
                 in snapshot,
                 updatedAt,
-                out var record,
+                out record,
                 out var error,
                 playedTicks))
         {
@@ -544,14 +569,23 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
                 "The character snapshot of {CharacterId} could not be projected ({Error}); the last durable state is kept.",
                 baseline.Id,
                 error);
+            record = null!;
+            tick = snapshot.Tick;
             return false;
         }
 
+        tick = snapshot.Tick;
+        return true;
+    }
+
+    /// <summary>Applies one projected snapshot to the projection table and the save queue.</summary>
+    private bool CommitSnapshot(EntityKey key, Tick tick, CharacterRecord record)
+    {
         lock (_stateGate)
         {
             // The projection is the freshest durable state the boundary knows, whether or not the queue below
             // accepts it. A drain that arrives later must write this record, not the session's selection state.
-            _projected[snapshot.Key] = record;
+            _projected[key] = record;
         }
 
         var queued = _queue.TryEnqueue(record, CharacterSavePriority.Dirty, _tick);
@@ -567,7 +601,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         lock (_stateGate)
         {
-            _playedSince[snapshot.Key] = snapshot.Tick.Value;
+            _playedSince[key] = tick.Value;
         }
 
         return true;
@@ -576,24 +610,53 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     /// <inheritdoc />
     /// <remarks>
     /// Refuses, which cancels the trade, when either character cannot be saved. An accepted trade is written
-    /// as one transaction with both characters.
+    /// as one transaction with both characters. Inside a zone effect scope the record is staged and applied
+    /// only when the zone tick commits (ADR-069).
     /// </remarks>
     public bool TryRecord(in TradeJournalEntry entry)
     {
+        if (Volatile.Read(ref _sealed) != 0)
+        {
+            return false;
+        }
+
+        CharacterRecord first;
+        CharacterRecord second;
+        string json;
+
         lock (_stateGate)
         {
             if (Volatile.Read(ref _sealed) != 0
-                || !TryApplyTrade(entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out var first)
-                || !TryApplyTrade(entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out var second))
+                || !TryApplyTrade(entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out first)
+                || !TryApplyTrade(entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out second))
             {
                 return false;
             }
 
-            var json = string.Create(
+            json = string.Create(
                 CultureInfo.InvariantCulture,
                 $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}""");
+        }
 
-            if (!_worker.TryEnqueueTrade(first, second, json))
+        if (_stagingZone)
+        {
+            _stagedTrades.Add(new StagedTrade(entry, first, second, json));
+            return true;
+        }
+
+        return CommitTrade(in entry, first, second, json);
+    }
+
+    /// <summary>Hands one validated trade to the worker and updates the retained projections.</summary>
+    private bool CommitTrade(
+        in TradeJournalEntry entry,
+        CharacterRecord first,
+        CharacterRecord second,
+        string json)
+    {
+        lock (_stateGate)
+        {
+            if (Volatile.Read(ref _sealed) != 0 || !_worker.TryEnqueueTrade(first, second, json))
             {
                 _metrics?.Rejected();
                 return false;
@@ -606,6 +669,66 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             _projected[entry.ParticipantB] = second;
             return true;
         }
+    }
+
+    /// <inheritdoc />
+    public void BeginZoneEffects()
+    {
+        if (_stagingZone)
+        {
+            throw new InvalidOperationException("A zone effect scope is already open.");
+        }
+
+        _stagedSnapshots.Clear();
+        _stagedTrades.Clear();
+        _stagingZone = true;
+    }
+
+    /// <inheritdoc />
+    public void CommitZoneEffects()
+    {
+        if (!_stagingZone)
+        {
+            return;
+        }
+
+        _stagingZone = false;
+
+        // Trades are recorded in the global-domain phase and snapshots in the persistence phase, so this is
+        // the same order the effects would have been applied in without staging.
+        for (var index = 0; index < _stagedTrades.Count; index++)
+        {
+            var trade = _stagedTrades[index];
+            var entry = trade.Entry;
+            if (!CommitTrade(in entry, trade.First, trade.Second, trade.Json))
+            {
+                _logger.LogError(
+                    "The staged trade of {TradeId} was refused when its zone committed; the durable record was not written.",
+                    entry.Trade);
+            }
+        }
+
+        for (var index = 0; index < _stagedSnapshots.Count; index++)
+        {
+            var snapshot = _stagedSnapshots[index];
+            if (!CommitSnapshot(snapshot.Key, snapshot.Tick, snapshot.Record))
+            {
+                _logger.LogWarning(
+                    "The staged snapshot of entity {EntityKey} was refused when its zone committed; it is retried on a later tick.",
+                    snapshot.Key);
+            }
+        }
+
+        _stagedTrades.Clear();
+        _stagedSnapshots.Clear();
+    }
+
+    /// <inheritdoc />
+    public void DiscardZoneEffects()
+    {
+        _stagedTrades.Clear();
+        _stagedSnapshots.Clear();
+        _stagingZone = false;
     }
 
     private bool TryApplyTrade(EntityKey key, InventoryState inventory, EquipmentState? equipment, out CharacterRecord record)
@@ -813,4 +936,14 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
             }
         }
     }
+
+    /// <summary>A projected character snapshot waiting for its zone tick to commit.</summary>
+    private readonly record struct StagedSnapshot(EntityKey Key, Tick Tick, CharacterRecord Record);
+
+    /// <summary>A validated trade record waiting for its zone tick to commit.</summary>
+    private readonly record struct StagedTrade(
+        TradeJournalEntry Entry,
+        CharacterRecord First,
+        CharacterRecord Second,
+        string Json);
 }

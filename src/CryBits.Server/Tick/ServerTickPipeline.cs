@@ -75,6 +75,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly ISnapshotService _snapshots;
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
+    private readonly IPersistenceZoneStaging? _staging;
     private readonly IReplicationTickStep _replication;
     private readonly IEventFanOutStep _fanOut;
     private readonly ICharacterSpawnTickStep? _spawnStep;
@@ -130,6 +131,7 @@ public sealed class ServerTickPipeline : ITickStep
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
+        _staging = persistence as IPersistenceZoneStaging;
         _replication = replication ?? NoReplicationTickStep.Instance;
         _fanOut = fanOut ?? NoEventFanOutStep.Instance;
         _spawnStep = spawnStep;
@@ -253,6 +255,10 @@ public sealed class ServerTickPipeline : ITickStep
         var zone = plan.Zone;
         var boundary = plan.Boundary;
 
+        // Persistence and trade effects are staged for this zone and committed only when its tick commits.
+        // A tick that faults must never leave a save or a trade record behind (ADR-069).
+        _staging?.BeginZoneEffects();
+
         try
         {
             zone.BeginTick(tick, content);
@@ -276,12 +282,14 @@ public sealed class ServerTickPipeline : ITickStep
 
             // The commands of the tick were consumed by the graph; the next tick must not see them again.
             boundary.Commands.Clear();
+            _staging?.CommitZoneEffects();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // Abort, never repair: a half-run tick must not be replicated, joined from, or used as a
             // baseline. Reset drops the phase buffers (including the unapplied structural commands and
             // the unconsumed commands) and AbortTick invalidates the journal through this tick.
+            _staging?.DiscardZoneEffects();
             boundary.Reset();
 
             if (zone.IsTickOpen)
