@@ -199,6 +199,12 @@ internal sealed class GiveExperienceEffectHandler : IEffectHandler<GiveExperienc
 internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
 {
     /// <inheritdoc />
+    /// <remarks>
+    /// A warp only moves an entity between maps of the same zone. A target map in another zone is
+    /// refused here rather than writing <c>Position.Map</c> directly, because the entity would otherwise
+    /// be simulated by the source zone while standing on another zone's map. Cross-zone movement belongs
+    /// to the warp-tile transfer path, which writes <c>ZoneTransfer</c> for the host to move between ticks.
+    /// </remarks>
     public bool Apply(EffectContext context, WarpEffect effect)
     {
         var world = context.World;
@@ -210,6 +216,12 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
         }
 
         var from = world.Read<Position>(context.Target);
+        if (!context.Content.Maps.TryGet(from.Map, out var sourceMap)
+            || sourceMap.Definition.Zone != map.Definition.Zone)
+        {
+            return false;
+        }
+
         var to = new Position(effect.Map, effect.Position.ToWorldCenter(), from.Facing);
         if (to == from)
         {
@@ -229,27 +241,29 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
 }
 
 /// <summary>
-/// Records the application of a named status.
+/// Refuses an apply-status effect until status state exists.
 /// </summary>
 /// <remarks>
-/// Status state, stacking, and periodic effects are E07-06; until a status component exists this
-/// handler validates the application seam and lets the effect system publish the applied fact.
+/// Status state, stacking, and periodic effects are E07-06. Returning <see langword="false"/> keeps the
+/// system from publishing a false applied fact for a mutation that did not happen; authored status
+/// effects still validate and pass through the content pipeline, and E07-06 turns this handler into the
+/// real status write.
 /// </remarks>
 internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffect>
 {
     /// <inheritdoc />
-    public bool Apply(EffectContext context, ApplyStatusEffect effect) =>
-        effect.DurationTicks > 0 && !string.IsNullOrWhiteSpace(effect.Status);
+    public bool Apply(EffectContext context, ApplyStatusEffect effect) => false;
 }
 
 /// <summary>
-/// Records the removal of a named status.
+/// Refuses a remove-status effect until status state exists.
 /// </summary>
 /// <remarks>
-/// Status state, stacking, and periodic effects are E07-06; see <see cref="ApplyStatusEffectHandler"/>.
+/// Status state is E07-06; see <see cref="ApplyStatusEffectHandler"/>. Returning <see langword="false"/>
+/// avoids reporting a removal that changed nothing.
 /// </remarks>
 internal sealed class RemoveStatusEffectHandler : IEffectHandler<RemoveStatusEffect>
 {
     /// <inheritdoc />
-    public bool Apply(EffectContext context, RemoveStatusEffect effect) => !string.IsNullOrWhiteSpace(effect.Status);
+    public bool Apply(EffectContext context, RemoveStatusEffect effect) => false;
 }

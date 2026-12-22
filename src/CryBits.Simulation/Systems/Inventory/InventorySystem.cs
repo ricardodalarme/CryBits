@@ -21,7 +21,9 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// one write scope per touched component and never settles across ticks.
 /// </para>
 /// <para>
-/// A consumable consumes exactly one unit and forwards its <see cref="ItemDefinition.Effects"/> to
+/// A consumable requires a <see cref="VitalsComponent"/> and an authored effect list no longer than the
+/// per-item effect limit; otherwise the use is rejected before anything is removed. When it proceeds it
+/// consumes exactly one unit and forwards its <see cref="ItemDefinition.Effects"/> to
 /// <see cref="Effects.EffectSystem"/> as <see cref="Effects.EffectRequest"/> values in the same tick.
 /// The item is removed even when a later effect is refused (for example a full inventory), because the
 /// item was already used; each effect is applied atomically by the effect system. A timed status is an
@@ -232,6 +234,13 @@ public sealed class InventorySystem : ISystem
         in ItemStack stack,
         ItemDefinition definition)
     {
+        if (!world.Has<VitalsComponent>(command.Actor)
+            || definition.Effects.Length > EffectLimits.MaxEffectsPerItem)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
         var owner = world.Entities.Key(command.Actor);
         var reserved = InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot);
 

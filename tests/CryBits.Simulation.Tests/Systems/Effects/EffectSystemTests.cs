@@ -1,5 +1,8 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
@@ -138,9 +141,9 @@ public sealed class EffectSystemTests
         Assert.Equal(EffectTypes.Warp, applied.Type.ToString());
     }
 
-    /// <summary>Status apply and remove are handled and reported as applied facts.</summary>
+    /// <summary>Status apply and remove have no state yet, so they report no applied fact.</summary>
     [Fact]
-    public void Apply_and_remove_status_are_reported()
+    public void Apply_and_remove_status_are_not_reported_without_status_state()
     {
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
         var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
@@ -149,12 +152,56 @@ public sealed class EffectSystemTests
         zone.AddCommand(new EffectRequest(player, player, new RemoveStatusEffect("burning")));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        var applied = zone.Events<EffectAppliedEvent>().ToArray();
-        Assert.Equal(2, applied.Length);
-        Assert.Equal(EffectTypes.ApplyStatus, applied[0].Type.ToString());
-        Assert.Equal(10, applied[0].Amount);
-        Assert.Equal(EffectTypes.RemoveStatus, applied[1].Type.ToString());
-        Assert.Equal(0, applied[1].Amount);
+        Assert.Empty(zone.Events<EffectAppliedEvent>().ToArray());
+    }
+
+    /// <summary>A warp to a map in another zone is refused instead of moving the entity across zones.</summary>
+    [Fact]
+    public void Warp_to_another_zone_is_refused()
+    {
+        var baseContent = InventoryTestKit.NewContent(includeWarpMap: true);
+        var maps = baseContent.Maps.Items;
+        var moved = new MapContent(
+            maps[1].Definition with { Zone = new ZoneId(Guid.Parse("99999999-0000-4000-8000-000000000009")) },
+            maps[1].Chunks);
+        var content = new ContentSnapshot(
+            baseContent.Revision,
+            baseContent.SchemaVersion,
+            baseContent.Definitions,
+            new MapCatalog([maps[0], moved]),
+            baseContent.Assets,
+            baseContent.Rules,
+            baseContent.Localization);
+        var zone = InventoryTestKit.NewZone(content);
+        var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
+        var before = zone.World.Read<Position>(player);
+
+        zone.AddCommand(new EffectRequest(
+            player,
+            player,
+            new WarpEffect(CoreSystemTestKit.WarpMap, new TilePosition(3, 4))));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(before, zone.World.Read<Position>(player));
+        Assert.Empty(zone.Events<EntityWarpedEvent>().ToArray());
+        Assert.Empty(zone.Events<EffectAppliedEvent>().ToArray());
+    }
+
+    /// <summary>An effect discriminator that does not fit FixedString64 is refused before its handler runs.</summary>
+    [Fact]
+    public void Oversized_effect_discriminator_is_guarded_before_the_handler()
+    {
+        var handlers = EffectHandlerRegistry.BuiltIn.Register<OversizedEffect>(new OversizedEffectHandler());
+        var zone = InventoryTestKit.NewZone(
+            InventoryTestKit.NewContent(),
+            handlers: handlers);
+        var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1), hp: 50);
+
+        zone.AddCommand(new EffectRequest(player, player, new OversizedEffect()));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(50, zone.World.Read<Vitals>(player).Hp);
+        Assert.Empty(zone.Events<EffectAppliedEvent>().ToArray());
     }
 
     /// <summary>Two effects on one target apply in the request insertion order.</summary>
@@ -285,5 +332,21 @@ public sealed class EffectSystemTests
     private sealed record UnregisteredEffect : Effect
     {
         public override string Type => "test.unregistered";
+    }
+
+    private sealed record OversizedEffect : Effect
+    {
+        public override string Type => new('a', 65);
+    }
+
+    private sealed class OversizedEffectHandler : IEffectHandler<OversizedEffect>
+    {
+        public bool Apply(EffectContext context, OversizedEffect effect)
+        {
+            var vitals = context.World.Read<Vitals>(context.Target);
+            using var write = context.World.Write<Vitals>(context.Target);
+            write.Value = vitals with { Hp = Math.Max(0, vitals.Hp - 10) };
+            return true;
+        }
     }
 }
