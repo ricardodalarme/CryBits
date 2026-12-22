@@ -613,6 +613,39 @@ public sealed class WorldTests
         Assert.Equal(0UL, target.Revision);
     }
 
+    /// <summary>RollbackSpawn removes the entity and restores the change set and revision.</summary>
+    [Fact]
+    public void RollbackSpawn_removes_the_entity_and_restores_the_change_set_and_revision()
+    {
+        var world = NewWorld();
+        var existing = world.Create(EntityKey.New());
+        _ = world.Add(existing, new TestPosition(1, 2));
+        int structuralStart = world.Changes.StructuralChanges.Length;
+        ulong revisionStart = world.Revision;
+
+        var handle = world.Create(EntityKey.New());
+        _ = world.Add(handle, new TestHealth(9));
+        using (var write = world.Write<TestHealth>(handle))
+        {
+            write.Value = new TestHealth(10);
+        }
+
+        Assert.Equal(1UL, world.Revision);
+        Assert.Equal(1, world.Changes.DirtyCount);
+
+        world.RollbackSpawn(handle, structuralStart, revisionStart);
+
+        Assert.False(world.Entities.IsAlive(handle));
+        Assert.True(world.Entities.IsAlive(existing));
+        Assert.Equal(1, world.Entities.AliveCount);
+        Assert.Equal(0, world.Components.Get<TestHealth>().Count);
+        Assert.Equal(new TestPosition(1, 2), world.Read<TestPosition>(existing));
+        Assert.Equal(structuralStart, world.Changes.StructuralChanges.Length);
+        Assert.Equal(revisionStart, world.Revision);
+        Assert.Equal(0, world.Changes.DirtyCount);
+        Assert.True(world.Changes.ComponentMask((int)handle.Index).IsEmpty);
+    }
+
     /// <summary>A representative component satisfies the unmanaged constraint of the world API.</summary>
     [Fact]
     public void Component_types_satisfy_the_unmanaged_constraint()

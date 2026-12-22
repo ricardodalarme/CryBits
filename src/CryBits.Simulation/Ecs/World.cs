@@ -78,15 +78,15 @@ public sealed class World
     /// <exception cref="InvalidOperationException">
     /// <paramref name="handle"/> is not alive, the target already holds an entity with the same key, the
     /// target's component registry does not match this world's, or a component add failed mid-copy. The
-    /// partial copy, its components, and the structural changes it recorded are rolled back before the
-    /// exception leaves this method.
+    /// partial copy, its components, the structural changes it recorded, and any revision it bumped are
+    /// rolled back before the exception leaves this method.
     /// </exception>
     /// <remarks>
     /// <para>
     /// Every validation runs before the target is mutated, so a dead source, duplicate key, or registry
-    /// mismatch leaves the target world untouched. If an add still fails mid-copy, the copy is destroyed
-    /// again and the target's structural change journal is truncated back to its prior count, so no live
-    /// entity, component, or recorded spawn survives the refusal.
+    /// mismatch leaves the target world untouched. If an add still fails mid-copy, the copy is removed with
+    /// <see cref="RollbackSpawn"/>: its components and dirty mask are dropped, its structural changes and
+    /// revision are restored, so no live entity, component, change, or revision bump survives the refusal.
     /// </para>
     /// <para>
     /// The target entity table keeps the slot it allocated for the rolled-back copy: a later create may
@@ -135,6 +135,7 @@ public sealed class World
         }
 
         var structuralStart = target.Changes.StructuralChanges.Length;
+        var revisionStart = target.Revision;
         var copy = target.Create(key);
         try
         {
@@ -150,12 +151,63 @@ public sealed class World
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // Fail cleanly: a copy that could not add every component must not leave a half-built entity or
-            // a journal of changes for an entity that no longer exists.
-            _ = target.Destroy(copy);
-            target.Changes.TruncateStructural(structuralStart);
+            // Fail cleanly: a copy that could not add every component must not leave a half-built entity,
+            // a structural journal entry, or a bumped revision for an entity that no longer exists.
+            target.RollbackSpawn(copy, structuralStart, revisionStart);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Reverts an entity spawned earlier in the current change window, restoring the structural change
+    /// count and world revision recorded before the spawn.
+    /// </summary>
+    /// <param name="handle">The handle of the entity to remove; it must still be alive.</param>
+    /// <param name="structuralCount">
+    /// The value of <see cref="ChangeSet.StructuralChanges"/>.Length captured immediately before the spawn.
+    /// </param>
+    /// <param name="revision">The value of <see cref="Revision"/> captured immediately before the spawn.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="handle"/> is not alive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="structuralCount"/> is negative or larger than the current structural change count.
+    /// </exception>
+    /// <remarks>
+    /// <para>
+    /// <b>Precondition:</b> the caller captured <paramref name="structuralCount"/> and
+    /// <paramref name="revision"/> directly before creating the entity, made no other surviving structural
+    /// or component-write changes in between, and is rolling back an entity it still owns. The entity's
+    /// components and dirty mask are removed, structural changes recorded after
+    /// <paramref name="structuralCount"/> are truncated, and the world revision is restored so a failed
+    /// copy or spawn leaves no trace in the change journal or revision.
+    /// </para>
+    /// <para>
+    /// Every component present on the entity is checked against the current write guard exactly like
+    /// <see cref="Destroy"/>; a rollback inside a system must declare the writes the removed copy owns.
+    /// </para>
+    /// </remarks>
+    public void RollbackSpawn(EntityHandle handle, int structuralCount, ulong revision)
+    {
+        if (!Entities.IsAlive(handle))
+        {
+            throw new InvalidOperationException($"The spawned entity {handle} is not alive and cannot be rolled back.");
+        }
+
+        if (Guard is { } guard)
+        {
+            foreach (var column in Components.All)
+            {
+                if (column.Has(handle))
+                {
+                    guard.Check(column);
+                }
+            }
+        }
+
+        Components.RemoveAll(handle);
+        _ = Entities.Destroy(handle);
+        Changes.Forget((int)handle.Index);
+        Changes.TruncateStructural(structuralCount);
+        _revision = revision;
     }
 
     /// <summary>Creates an entity for an ingress that has no deterministic key yet.</summary>

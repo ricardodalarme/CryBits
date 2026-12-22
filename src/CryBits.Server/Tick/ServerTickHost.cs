@@ -581,6 +581,8 @@ public sealed class ServerTickHost :
         }
 
         var position = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
+        var structuralStart = target.World.Changes.StructuralChanges.Length;
+        var revisionStart = target.World.Revision;
         EntityHandle handle;
         try
         {
@@ -630,7 +632,7 @@ public sealed class ServerTickHost :
                 target.Spatial.Remove(handle);
             }
 
-            _ = target.World.Destroy(handle);
+            target.World.RollbackSpawn(handle, structuralStart, revisionStart);
             _logger.LogWarning(
                 exception,
                 "Entity {EntityKey} could not be prepared in zone {ZoneId}; the target copy was rolled back and the character stays in its source zone.",

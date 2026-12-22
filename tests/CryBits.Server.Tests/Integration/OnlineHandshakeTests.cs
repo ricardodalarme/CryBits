@@ -156,6 +156,7 @@ public sealed class OnlineHandshakeTests
                 TransferState.Requested);
         }
 
+        ulong secondRevisionBefore = harness.SecondZone!.World.Revision;
         _ = harness.Tick();
 
         // The copy succeeded, then preparing the copied player failed because it has no Combat component:
@@ -165,6 +166,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(0, harness.SecondZone!.World.Entities.AliveCount);
         Assert.Equal(0, harness.SecondZone.Spatial.Count);
         Assert.Equal(1, harness.Zone.Spatial.Count);
+        Assert.Equal(secondRevisionBefore, harness.SecondZone.World.Revision);
         Assert.False(harness.Zone.World.Read<ZoneTransfer>(handle).HasTarget);
     }
 
