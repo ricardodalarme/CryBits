@@ -70,6 +70,7 @@ public sealed class ActionInputAdapterTests
             InputControl.Digit7,
             InputControl.Digit8,
             InputControl.Digit9,
+            InputControl.Digit0,
         ];
 
         for (var slot = 0; slot < digits.Length; slot++)

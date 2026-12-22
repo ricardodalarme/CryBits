@@ -1,7 +1,10 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
+using CryBits.Server.Replication;
 using System.Buffers;
 using System.Buffers.Binary;
 
@@ -180,6 +183,19 @@ internal static class SnapshotFactory
         return bytes;
     }
 
+    public static byte[] Hotbar(params (int Index, Guid Item, SlotType Type)[] entries)
+    {
+        HotbarState hotbar = HotbarState.Empty;
+        foreach ((int index, Guid item, SlotType type) in entries)
+        {
+            hotbar = hotbar.With(index, new HotbarSlot(new ContentId<ItemDefinition>(item), type));
+        }
+
+        var buffer = new ArrayBufferWriter<byte>();
+        SnapshotComponentBodyCodec.WriteHotbar(buffer, hotbar);
+        return buffer.WrittenSpan.ToArray();
+    }
+
     public static EntityKey NewKey(byte seed)
     {
         Span<byte> bytes = stackalloc byte[16];
@@ -219,6 +235,13 @@ internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
         return new ReplicaComponentMask(
             SnapshotComponentId.Mask(SnapshotComponentId.Equipment),
             SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Inventory(slots))));
+    }
+
+    public static ReplicaComponentMask Hotbar(params (int Index, Guid Item, SlotType Type)[] slots)
+    {
+        return new ReplicaComponentMask(
+            SnapshotComponentId.Mask(SnapshotComponentId.Hotbar),
+            SnapshotFactory.Set((SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(slots))));
     }
 
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)

@@ -85,6 +85,9 @@ public sealed class ReplicaEntity
     /// <summary>The owner's accepted quests, or <see langword="null"/> when none is replicated.</summary>
     public QuestLogView? QuestLog { get; private set; }
 
+    /// <summary>The owner's hotbar bindings, or <see langword="null"/> when none is replicated.</summary>
+    public HotbarView? Hotbar { get; private set; }
+
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
 
@@ -290,5 +293,6 @@ public sealed class ReplicaEntity
         Npc = components.Npc ?? Npc;
         GroundItem = components.GroundItem ?? GroundItem;
         QuestLog = components.QuestLog ?? QuestLog;
+        Hotbar = components.Hotbar ?? Hotbar;
     }
 }

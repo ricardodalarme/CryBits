@@ -177,7 +177,9 @@ public sealed class InputActionMapTests
         Assert.True(map.IsBound(InputAction.MoveUp));
         Assert.True(map.IsBound(InputAction.Attack));
         Assert.True(map.IsBound(InputAction.Hotbar1));
-        Assert.Equal(9, InputActions.Hotbar.Length);
+        Assert.True(map.IsBound(InputAction.Hotbar0));
+        Assert.Equal(10, InputActions.Hotbar.Length);
+        Assert.Equal(InputControl.Digit0, map[InputAction.Hotbar0][0].Control);
         Assert.Contains(
             map[InputAction.MoveUp].ToArray(),
             binding => binding.Control == InputControl.GamepadLeftStickUp);

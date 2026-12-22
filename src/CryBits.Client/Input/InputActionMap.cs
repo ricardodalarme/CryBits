@@ -103,6 +103,7 @@ public sealed class InputActionMap
         Hotbar7 = Digit7
         Hotbar8 = Digit8
         Hotbar9 = Digit9
+        Hotbar0 = Digit0
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>

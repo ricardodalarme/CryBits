@@ -43,6 +43,11 @@ namespace CryBits.Client.Replication;
 /// <c>QuestLog</c> (<c>2 + 32 * 33 = 1058</c>): <c>u16 slotCount</c>, then per slot <c>16-byte quest id,
 /// i32 kills0, i32 kills1, i32 kills2, i32 kills3, u8 done</c>. The slot count must be 32.
 /// </description></item>
+/// <item><description>
+/// <c>Hotbar</c> (<c>2 + 10 * 18 = 182</c>): <c>u16 slotCount</c>, then per slot <c>u8 present</c>
+/// followed by <c>16-byte item id, u8 slotType</c>. The slot count must be 10 and the slot type must be
+/// one of the declared values.
+/// </description></item>
 /// </list>
 /// <para>
 /// The canonical body layout is not owned here. Per ADR-034, W7-F owns the replication and
@@ -69,6 +74,9 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int QuestLogCapacity = 32;
     private const int QuestLogSlotSize = GuidSize + (4 * sizeof(int)) + 1;
     private const int QuestLogBodySize = QuestLogHeaderSize + (QuestLogCapacity * QuestLogSlotSize);
+    private const int HotbarHeaderSize = sizeof(ushort);
+    private const int HotbarSlotSize = 1 + GuidSize + 1;
+    private const int HotbarBodySize = HotbarHeaderSize + (HotbarView.Capacity * HotbarSlotSize);
 
     /// <summary>The default reader.</summary>
     public static ReplicaComponentBodyReader Default { get; } = new();
@@ -87,6 +95,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         ContentId<NpcDefinition>? npc = null;
         GroundItemView? groundItem = null;
         QuestLogView? questLog = null;
+        HotbarView? hotbar = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -217,6 +226,15 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                // u16 slot count, then per slot u8 present, u8[16] item, u8 slot type.
+                case SnapshotComponentId.Hotbar:
+                    if (TryReadHotbar(body, out HotbarView decodedHotbar))
+                    {
+                        hotbar = decodedHotbar;
+                    }
+
+                    break;
+
                 default:
                     // Unknown component: forward compatible by design.
                     break;
@@ -231,6 +249,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             Npc = npc,
             GroundItem = groundItem,
             QuestLog = questLog,
+            Hotbar = hotbar,
         };
     }
 
@@ -326,6 +345,47 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         }
 
         inventory = new InventoryView(builder.MoveToImmutable());
+        return true;
+    }
+
+    private static bool TryReadHotbar(ReadOnlySpan<byte> body, out HotbarView hotbar)
+    {
+        hotbar = HotbarView.Empty;
+        if (body.Length != HotbarBodySize)
+        {
+            return false;
+        }
+
+        if (BinaryPrimitives.ReadUInt16LittleEndian(body) != HotbarView.Capacity)
+        {
+            return false;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<HotbarSlotView>(HotbarView.Capacity);
+        var offset = HotbarHeaderSize;
+        for (var slot = 0; slot < HotbarView.Capacity; slot++)
+        {
+            bool present = body[offset] != 0;
+            byte type = body[offset + 1 + GuidSize];
+            if (!present)
+            {
+                builder.Add(HotbarSlotView.Empty);
+                offset += HotbarSlotSize;
+                continue;
+            }
+
+            if (type > (byte)HotbarSlotType.Hotbar)
+            {
+                return false;
+            }
+
+            builder.Add(new HotbarSlotView(
+                new ContentId<ItemDefinition>(new Guid(body.Slice(offset + 1, GuidSize))),
+                (HotbarSlotType)type));
+            offset += HotbarSlotSize;
+        }
+
+        hotbar = new HotbarView(builder.MoveToImmutable());
         return true;
     }
 

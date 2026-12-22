@@ -127,17 +127,125 @@ public sealed class ItemGridScreenTests
         Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
         Assert.NotEqual(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
 
-        await fixture.WaitUntilAsync(
-            () => !fixture.Screens.Bindings.Flags["hotbar.waiting"](),
-            "the hotbar binding never stopped waiting");
+        await fixture.EnqueueSnapshotAsync(
+            SnapshotFactory.Update(7, ReplicaComponentMask.Hotbar(
+                (2, ClientContentFixture.Potion.Value, SlotType.Inventory))),
+            () => fixture.Screens.Player?.Hotbar is { } view && !view[2].IsEmpty);
+        Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
+        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+
         fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Activate();
         FakeClientConnection.SentFrame clear = await fixture.SingleSentAsync(MessageIds.BindHotbar, skip: 1);
         Assert.True(MessageRegistry.TryRead(MessageIds.BindHotbar, clear.Payload, out object? decodedClear));
         Assert.Equal(BindHotbarCommand.Clear, Assert.IsType<BindHotbar>(decodedClear).InventorySlot);
+        Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
+
+        await fixture.EnqueueSnapshotAsync(
+            SnapshotFactory.Update(7, ReplicaComponentMask.Hotbar()),
+            () => fixture.Screens.Player?.Hotbar is { UsedSlotCount: 0 });
+        Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
+        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+    }
+
+    [Fact]
+    public async Task A_bound_hotbar_slot_survives_reconnecting_and_logging_in_again()
+    {
+        (Guid? Item, int Amount)[] inventory = InventorySlots((0, ClientContentFixture.Potion.Value, 3));
+        (int Index, Guid Item, SlotType Type)[] hotbar =
+            [(2, ClientContentFixture.Potion.Value, SlotType.Inventory)];
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(inventory, hotbar: hotbar);
+        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+
+        // The server persists the binding; a new login receives it in the keyframe snapshot.
+        await fixture.RejoinAsync(inventory, hotbar);
+        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[0].Text);
+    }
+
+    [Fact]
+    public async Task Dragging_worn_equipment_to_the_hotbar_is_refused_until_the_wire_carries_the_slot_kind()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots(),
+            EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
+
+        Assert.False(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
+            ClientScreens.EquipmentGrid, 0, ClientScreens.HotbarGrid, 1, Split: false)));
+        Assert.DoesNotContain(fixture.Connection.Sends, frame => frame.MessageId == MessageIds.BindHotbar);
+        Assert.Contains(
+            "Only bag items",
+            fixture.Screens.Bindings.Values["hotbar.status"](),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Using_a_hotbar_slot_sends_use_hotbar_and_waits_for_the_server()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots((0, ClientContentFixture.Potion.Value, 3)),
+            hotbar: [(2, ClientContentFixture.Potion.Value, SlotType.Inventory)]);
+
+        Assert.True(fixture.Screens.UseHotbar(2));
+        FakeClientConnection.SentFrame use = await fixture.SingleSentAsync(MessageIds.UseHotbar);
+        Assert.True(MessageRegistry.TryRead(MessageIds.UseHotbar, use.Payload, out object? decoded));
+        Assert.Equal(2, Assert.IsType<UseHotbar>(decoded).HotbarSlot);
+        Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
+        Assert.Contains("Waiting", fixture.Screens.Bindings.Values["hotbar.status"](), StringComparison.Ordinal);
+
+        await fixture.EnqueueSnapshotAsync(
+            SnapshotFactory.Update(7, ReplicaComponentMask.Inventory(
+                [(ClientContentFixture.Potion.Value, 2)])),
+            () => fixture.Screens.Player?.Inventory?[0].Amount == 2);
+        Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
+
+        Assert.False(fixture.Screens.UseHotbar(5));
+        Assert.Single(fixture.Connection.Sends, frame => frame.MessageId == MessageIds.UseHotbar);
+        Assert.Contains("empty", fixture.Screens.Bindings.Values["hotbar.status"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_hotbar_use_shows_the_reason_and_stops_waiting()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots((0, ClientContentFixture.Potion.Value, 3)),
+            hotbar: [(2, ClientContentFixture.Potion.Value, SlotType.Inventory)]);
+
+        Assert.True(fixture.Screens.UseHotbar(2));
+        Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
+        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.WaitUntilAsync(
             () => !fixture.Screens.Bindings.Flags["hotbar.waiting"](),
-            "the hotbar clear never stopped waiting");
-        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+            "the refused hotbar use never ended the waiting state");
+
+        Assert.Contains(
+            "cannot do that",
+            fixture.Screens.Bindings.Values["hotbar.status"](),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "cannot do that",
+            fixture.Screens.Bindings.Values["chat.log"](),
+            StringComparison.Ordinal);
+        Assert.Equal(3, fixture.Screens.Player!.Inventory![0].Amount);
+    }
+
+    [Fact]
+    public async Task Gamepad_hotbar_selection_cycles_and_uses_the_selected_slot()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots((0, ClientContentFixture.Potion.Value, 3)),
+            hotbar: [(9, ClientContentFixture.Potion.Value, SlotType.Inventory)]);
+
+        Assert.Equal(0, fixture.Screens.SelectedHotbar);
+        fixture.Screens.NextHotbar();
+        Assert.Equal(1, fixture.Screens.SelectedHotbar);
+        fixture.Screens.PreviousHotbar();
+        fixture.Screens.PreviousHotbar();
+        Assert.Equal(9, fixture.Screens.SelectedHotbar);
+
+        Assert.True(fixture.Screens.UseHotbar(fixture.Screens.SelectedHotbar));
+        FakeClientConnection.SentFrame use = await fixture.SingleSentAsync(MessageIds.UseHotbar);
+        Assert.True(MessageRegistry.TryRead(MessageIds.UseHotbar, use.Payload, out object? decoded));
+        Assert.Equal(9, Assert.IsType<UseHotbar>(decoded).HotbarSlot);
     }
 
     [Fact]
@@ -281,9 +389,11 @@ public sealed class ItemGridScreenTests
     private sealed class ScreenFixture : IAsyncDisposable
     {
         private readonly LiveClientSession _session;
+        private readonly ScriptedConnectionFactory _factory;
         private uint _sequence = 1;
 
         private ScreenFixture(
+            ScriptedConnectionFactory factory,
             FakeClientConnection connection,
             LiveClientSession session,
             ReplicaWorld world,
@@ -291,6 +401,7 @@ public sealed class ItemGridScreenTests
             ClientUiLocalPlayer player,
             ClientScreens screens)
         {
+            _factory = factory;
             Connection = connection;
             _session = session;
             World = world;
@@ -299,7 +410,7 @@ public sealed class ItemGridScreenTests
             Screens = screens;
         }
 
-        public FakeClientConnection Connection { get; }
+        public FakeClientConnection Connection { get; private set; }
 
         public ReplicaWorld World { get; }
 
@@ -311,9 +422,11 @@ public sealed class ItemGridScreenTests
 
         public static async Task<ScreenFixture> StartAsync(
             (Guid? Item, int Amount)[] inventory,
-            (Guid? Item, int Amount)[]? equipment = null)
+            (Guid? Item, int Amount)[]? equipment = null,
+            (int Index, Guid Item, SlotType Type)[]? hotbar = null)
         {
             equipment ??= Slots(EquipmentState.Capacity, []);
+            hotbar ??= [];
             var factory = new ScriptedConnectionFactory();
             FakeClientConnection connection = factory.Enqueue();
             connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, new ServerHello(
@@ -369,7 +482,7 @@ public sealed class ItemGridScreenTests
             Assert.True(selected.Succeeded, selected.Error);
 
             var screens = new ClientScreens(session, runtime, world, player, () => active.Snapshot ?? content);
-            var fixture = new ScreenFixture(connection, session, world, runtime, player, screens);
+            var fixture = new ScreenFixture(factory, connection, session, world, runtime, player, screens);
             var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
             byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];
             byte[] components = SnapshotFactory.Set(
@@ -385,7 +498,8 @@ public sealed class ItemGridScreenTests
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
                 (SnapshotComponentId.PlayerProfile, profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
-                (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(equipment)));
+                (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(equipment)),
+                (SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(hotbar)));
             fixture.EnqueueSnapshot(SnapshotFactory.Encode(
                 1,
                 keyframe: true,
@@ -404,6 +518,76 @@ public sealed class ItemGridScreenTests
                 () => Connection.Sends.Count(frame => frame.MessageId == messageId) > skip,
                 $"no {messageId} command was sent");
             return Connection.Sends.Where(frame => frame.MessageId == messageId).Skip(skip).First();
+        }
+
+        public async Task RejoinAsync(
+            (Guid? Item, int Amount)[] inventory,
+            (int Index, Guid Item, SlotType Type)[]? hotbar = null)
+        {
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            FakeClientConnection next = _factory.Enqueue();
+            next.Enqueue(MessageIds.ServerHello, MessageChannel.Control, new ServerHello(
+                Guid.Parse("66666666-6666-6666-6666-666666666666"),
+                30,
+                30,
+                ContentHash.FromUtf8("manifest"),
+                0,
+                (ulong)ProtocolCapabilities.Snapshots));
+            var characters = new CryBits.Networking.Messages.CharacterSummary[8];
+            characters[0] = new CryBits.Networking.Messages.CharacterSummary(
+                Local.Value,
+                "Hero",
+                Guid.Parse("77777777-7777-7777-7777-777777777777"),
+                1);
+            for (var index = 1; index < characters.Length; index++)
+            {
+                characters[index] = new CryBits.Networking.Messages.CharacterSummary(
+                    Guid.Empty, string.Empty, Guid.Empty, 0);
+            }
+
+            next.Enqueue(MessageIds.AuthResult, MessageChannel.Control, new AuthResult(
+                Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                [.. characters],
+                0));
+            next.Enqueue(
+                MessageIds.ContentManifest,
+                MessageChannel.Control,
+                new ContentManifest(ClientContentFixture.Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
+
+            Assert.True((await _session.ReconnectAsync(ct)).Succeeded);
+            Assert.True((await _session.LoginAsync("hero", "secret", ct)).Succeeded);
+            ClientCommandResult selected = await _session.SelectCharacterAsync(Local.Value.ToString("D"), ct);
+            Assert.True(selected.Succeeded, selected.Error);
+            Connection = next;
+
+            var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+            byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];
+            byte[] components = SnapshotFactory.Set(
+                (SnapshotComponentId.Position, SnapshotFactory.Position(
+                    4,
+                    6,
+                    (4 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
+                    (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
+                    CryBits.Core.Math.Direction.Down)),
+                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
+                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+                (SnapshotComponentId.PlayerProfile, profile),
+                (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
+                (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(Slots(EquipmentState.Capacity, []))),
+                (SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(hotbar ?? [])));
+            _sequence = 1;
+            EnqueueSnapshot(SnapshotFactory.Encode(
+                1,
+                keyframe: true,
+                serverTick: 100,
+                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Events.EntityKind.Player, components)],
+                map: ClientContentFixture.Map));
+            await WaitUntilAsync(
+                () => Screens.Player?.Hotbar is not null,
+                "the rejoined player never spawned");
+            Screens.Update();
         }
 
         public void EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason reason)
