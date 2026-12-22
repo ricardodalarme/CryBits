@@ -4,9 +4,12 @@ using Gum.DataTypes;
 using Gum.DataTypes.Variables;
 using Gum.Forms;
 using Gum.Forms.Controls;
+using Gum.GueDeriving;
 using Gum.Managers;
 using Gum.Wireframe;
+using CryBits.Core.Ids;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CryBits.Client.Host.Interface;
 
@@ -17,17 +20,24 @@ public sealed class GumInterface
 
     private readonly InterfaceBindings _bindings;
     private readonly GumProjectSave _project;
+    private readonly Func<AssetId, Texture2D?> _icons;
     private readonly List<Action> _refresh = [];
     private GraphicalUiElement? _root;
+    private readonly List<ItemGrid> _grids = [];
+    private Tooltip? _tooltip;
 
     /// <summary>Loads the project.</summary>
     /// <param name="game">The window.</param>
     /// <param name="projectPath">The <c>.gumj</c> file.</param>
     /// <param name="bindings">The names screens may use.</param>
+    /// <param name="icons">The picture of an item.</param>
     /// <param name="script">Input that replaces the mouse and keyboard.</param>
-    public GumInterface(Game game, string projectPath, InterfaceBindings bindings, ScriptPlayer? script = null)
+    public GumInterface(Game game, string projectPath, InterfaceBindings bindings,
+        Func<AssetId, Texture2D?> icons,
+        ScriptPlayer? script = null)
     {
         _bindings = bindings;
+        _icons = icons;
         ProjectPath = projectPath;
         _project = GumService.Default.Initialize(game, projectPath)
             ?? throw new InvalidDataException("The interface project did not load: " + projectPath);
@@ -54,8 +64,12 @@ public sealed class GumInterface
             ?? throw new InvalidDataException($"The interface has no screen named '{name}'.");
         _root?.RemoveFromRoot();
         _refresh.Clear();
+        _grids.Clear();
         _root = screen.ToGraphicalUiElement();
         _root.AddToRoot();
+        _tooltip?.Visual.RemoveFromRoot();
+        _tooltip = new Tooltip();
+        _tooltip.Visual.AddToRoot();
         ScreenName = name;
         foreach (InstanceSave instance in screen.Instances)
         {
@@ -72,6 +86,23 @@ public sealed class GumInterface
         {
             refresh();
         }
+
+        ShowTooltip();
+    }
+
+    private void ShowTooltip()
+    {
+        if (_tooltip is null)
+        {
+            return;
+        }
+
+        var cursor = GumService.Default.Cursor;
+        var over = cursor.VisualOver;
+        _tooltip.Show(
+            _grids.Select(grid => grid.TooltipAt(over)).FirstOrDefault(text => text is not null),
+            (int)cursor.XRespectingGumZoomAndBounds(),
+            (int)cursor.YRespectingGumZoomAndBounds());
     }
 
     /// <summary>The text box of one instance name.</summary>
@@ -113,10 +144,14 @@ public sealed class GumInterface
     /// not on screen.
     /// </summary>
     /// <param name="name">The instance name.</param>
-    public string? TextOf(string name) => Find(name) is { } element ? TextIn(element) : null;
+    public string? TextOf(string name) =>
+        name == "Tooltip"
+            ? _tooltip is { Visual.Visible: true } shown ? TextIn(shown.Visual) : null
+            : Find(name) is { } element ? TextIn(element) : null;
 
     private static string TextIn(GraphicalUiElement element) =>
-        element is InteractiveGue { FormsControlAsObject: var control } && control switch
+        element is TextRuntime runtime ? runtime.Text ?? string.Empty
+        : element is InteractiveGue { FormsControlAsObject: var control } && control switch
         {
             Label label => label.Text,
             TextBox box => box.Text,
@@ -190,10 +225,19 @@ public sealed class GumInterface
         ComponentSave template = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
             ?? throw new InvalidDataException($"The interface needs the component '{ButtonComponent}' for lists.");
         var buttons = new List<(Button Button, Action[] Click)>();
+        var grid = new ItemGrid(container, () => template.ToGraphicalUiElement(), _icons);
+        _grids.Add(grid);
 
         _refresh.Add(() =>
         {
             IReadOnlyList<ListEntry> entries = rows();
+            if (entries.Any(entry => entry.Slot is not null))
+            {
+                grid.Show(entries);
+                return;
+            }
+
+            grid.Show([]);
             while (buttons.Count < entries.Count)
             {
                 GraphicalUiElement visual = template.ToGraphicalUiElement();

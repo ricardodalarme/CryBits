@@ -2273,12 +2273,6 @@
           "ValueAsInt": 0
         },
         {
-          "Name": "InventoryWindow.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 440.0
-        },
-        {
           "Name": "InventoryWindow.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
@@ -2597,12 +2591,6 @@
           "ValueAsInt": 0
         },
         {
-          "Name": "InventorySlots.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 360.0
-        },
-        {
           "Name": "InventorySlots.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
@@ -2613,12 +2601,6 @@
           "Type": "ChildrenLayout",
           "SetsValue": true,
           "ValueAsInt": 1
-        },
-        {
-          "Name": "InventorySlots.StackSpacing",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 4.0
         },
         {
           "Name": "InventorySlots.ListName",
@@ -2669,12 +2651,6 @@
           "ValueAsInt": 2
         },
         {
-          "Name": "InventoryWindowHint.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Click: use, equip or sell"
-        },
-        {
           "Name": "EquipmentWindow.X",
           "Type": "float",
           "SetsValue": true,
@@ -2721,12 +2697,6 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindow.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 300.0
         },
         {
           "Name": "EquipmentWindow.HeightUnits",
@@ -3047,12 +3017,6 @@
           "ValueAsInt": 0
         },
         {
-          "Name": "EquipmentSlots.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 220.0
-        },
-        {
           "Name": "EquipmentSlots.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
@@ -3131,12 +3095,6 @@
           "ValueAsFloat": -320.0
         },
         {
-          "Name": "ShopWindow.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 320.0
-        },
-        {
           "Name": "ShopWindow.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
@@ -3171,12 +3129,6 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
-        },
-        {
-          "Name": "ShopWindow.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 300.0
         },
         {
           "Name": "ShopWindow.HeightUnits",
@@ -3497,12 +3449,6 @@
           "ValueAsInt": 0
         },
         {
-          "Name": "ShopStock.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 220.0
-        },
-        {
           "Name": "ShopStock.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
@@ -3735,6 +3681,60 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "game.notice"
+        },
+        {
+          "Name": "InventoryWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 322.0
+        },
+        {
+          "Name": "InventorySlots.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "InventorySlots.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 4.0
+        },
+        {
+          "Name": "EquipmentWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "EquipmentSlots.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 42.0
+        },
+        {
+          "Name": "ShopWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140.0
+        },
+        {
+          "Name": "ShopWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170.0
+        },
+        {
+          "Name": "ShopStock.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 90.0
+        },
+        {
+          "Name": "InventoryWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Click to use, equip or sell"
         }
       ]
     }

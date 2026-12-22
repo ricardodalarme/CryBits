@@ -68,6 +68,7 @@ internal sealed partial class CryBitsGame : Game
             this,
             File.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "ui", "Game.gumj"),
             _screens.Bindings,
+            Icon,
             _script);
         _world = new WorldView(
             GraphicsDevice,
