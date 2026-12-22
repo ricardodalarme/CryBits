@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
-    <ProjectReference Include="../CryBits.Modules/CryBits.Modules.csproj" />
+    <ProjectReference Include="../CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
   </ItemGroup>
 </Project>

@@ -164,33 +164,32 @@
           "ZstdSharp.Port": "[0.9.1, )"
         }
       },
+      "crybits.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.core": {
         "type": "Project"
       },
       "crybits.input": {
         "type": "Project"
       },
-      "crybits.modules": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )"
-        }
-      },
       "crybits.modules.client": {
         "type": "Project",
         "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Input": "[1.0.0, )",
-          "CryBits.Modules": "[1.0.0, )"
+          "CryBits.Input": "[1.0.0, )"
         }
       },
       "crybits.modules.server": {
         "type": "Project",
         "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Modules": "[1.0.0, )",
           "CryBits.Simulation": "[1.0.0, )"
         }
       },
@@ -198,15 +197,7 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )",
-          "CryBits.Simulation.Movement": "[1.0.0, )"
-        }
-      },
-      "crybits.simulation.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )"
         }
       },
@@ -214,18 +205,9 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
-          "CryBits.Simulation": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )",
-          "CryBits.Simulation.Movement": "[1.0.0, )"
-        }
-      },
-      "crybits.simulation.movement": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )"
+          "CryBits.Simulation": "[1.0.0, )"
         }
       },
       "mining.client": {
@@ -245,7 +227,7 @@
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Modules": "[1.0.0, )"
+          "CryBits.Contracts": "[1.0.0, )"
         }
       },
       "ZstdSharp.Port": {

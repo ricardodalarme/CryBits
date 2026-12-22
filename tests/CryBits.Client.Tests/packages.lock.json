@@ -161,13 +161,12 @@
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Input": "[1.0.0, )",
           "CryBits.Net": "[1.0.0, )",
           "CryBits.Presentation": "[1.0.0, )",
-          "CryBits.Protocol": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )",
-          "CryBits.Simulation.Movement": "[1.0.0, )"
+          "CryBits.Protocol": "[1.0.0, )"
         }
       },
       "crybits.content": {
@@ -175,6 +174,13 @@
         "dependencies": {
           "CryBits.Core": "[1.0.0, )",
           "ZstdSharp.Port": "[0.9.1, )"
+        }
+      },
+      "crybits.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
         }
       },
       "crybits.core": {
@@ -206,21 +212,6 @@
       },
       "crybits.protocol.schema": {
         "type": "Project"
-      },
-      "crybits.simulation.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
-        }
-      },
-      "crybits.simulation.movement": {
-        "type": "Project",
-        "dependencies": {
-          "CryBits.Content": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )",
-          "CryBits.Simulation.Contracts": "[1.0.0, )"
-        }
       },
       "LiteNetLib": {
         "type": "CentralTransitive",
