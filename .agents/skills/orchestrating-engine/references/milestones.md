@@ -21,4 +21,4 @@ Rules of preference:
 2. Risk first. If an ADR could be wrong, find out in milestone 2.
 3. Use the engine's own tools as soon as they exist. After E17-04, play through the MCP
    server at every milestone.
-4. Legacy (E10-03) is deleted only with the owner's agreement.
+4. Legacy is the reference for old behaviour until E10-03. Delete it there, after pushing the tag.
