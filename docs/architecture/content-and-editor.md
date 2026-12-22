@@ -115,5 +115,7 @@ own project.
 
 ## Working in a team
 
-Use Git branches and pull requests. The existing content service stays in the
-repository until this workflow is proven, and is then removed or made optional.
+Use Git branches and pull requests. There is no content service.
+
+The engine ships as binaries. A game folder and its assets belong to the person making
+the game; this repository only carries a small demo.
