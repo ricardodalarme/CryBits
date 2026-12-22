@@ -1,8 +1,8 @@
 using CryBits.Content.Pipeline.Workspace.Validation;
-using CryBits.Editors.Services;
+using CryBits.Editor.Services;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// Background validation cancellation and newest-result-wins behavior.

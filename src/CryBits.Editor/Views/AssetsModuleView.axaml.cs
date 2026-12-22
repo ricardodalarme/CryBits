@@ -2,9 +2,9 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
-using CryBits.Editors.Modules.Assets;
+using CryBits.Editor.Panels.Assets;
 
-namespace CryBits.Editors.Views;
+namespace CryBits.Editor.Views;
 
 /// <summary>The images and sounds of the game.</summary>
 public sealed partial class AssetsModuleView : UserControl

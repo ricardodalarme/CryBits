@@ -4,10 +4,10 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.ViewModels;
 using System.Collections.ObjectModel;
 
-namespace CryBits.Editors.Modules.Definitions;
+namespace CryBits.Editor.Panels.Definitions;
 
 /// <summary>One selectable definition in a typed reference picker.</summary>
 /// <typeparam name="T">The definition type the option references.</typeparam>

@@ -3,12 +3,12 @@ using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
-namespace CryBits.Editors.Modules.Localization;
+namespace CryBits.Editor.Panels.Localization;
 
 /// <summary>One key row in the selected locale table.</summary>
 /// <param name="Key">The localization key.</param>

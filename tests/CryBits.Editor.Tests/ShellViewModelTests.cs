@@ -1,13 +1,13 @@
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Modules.Tilesets;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The shell view model: navigation, workspace state, diagnostics, and the publish commands.

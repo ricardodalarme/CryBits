@@ -6,7 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Rendering.Map;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Modules.Maps;
+namespace CryBits.Editor.Panels.Maps;
 
 /// <summary>
 /// Editor-only map checks that complement the draft validation pass.

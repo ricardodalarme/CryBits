@@ -2,15 +2,15 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
-using CryBits.Editors.Modules.Maps;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The Skia map canvas: chunk virtualization, draw-list caching, and the integer viewport transform.

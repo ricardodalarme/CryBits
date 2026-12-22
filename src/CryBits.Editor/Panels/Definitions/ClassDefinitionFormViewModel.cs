@@ -3,10 +3,10 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Modules.Definitions;
+namespace CryBits.Editor.Panels.Definitions;
 
 /// <summary>
 /// The typed class form.

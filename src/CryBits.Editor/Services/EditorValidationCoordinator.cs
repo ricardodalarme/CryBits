@@ -1,6 +1,6 @@
 using CryBits.Content.Pipeline.Workspace.Validation;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>
 /// Runs background workspace validation and returns only the newest result.

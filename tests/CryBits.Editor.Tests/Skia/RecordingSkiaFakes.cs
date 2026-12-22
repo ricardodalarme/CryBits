@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 
 namespace CryBits.Rendering.Tests.Skia;
 

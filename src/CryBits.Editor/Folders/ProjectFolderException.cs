@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Folders;
+namespace CryBits.Editor.Folders;
 
 /// <summary>A project folder cannot be read or written. The message says what is wrong and where.</summary>
 public sealed class ProjectFolderException : Exception

@@ -2,7 +2,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using System.Windows.Input;
 
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 /// <summary>
 /// One validation diagnostic shown by the shell.

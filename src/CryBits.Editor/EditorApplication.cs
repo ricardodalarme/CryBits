@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Logging;
 
-namespace CryBits.Editors;
+namespace CryBits.Editor;
 
 /// <summary>
 /// The bootstrap the editor host uses to build Avalonia.

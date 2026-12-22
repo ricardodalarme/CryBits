@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.ViewModels;
 
-namespace CryBits.Editors.Views;
+namespace CryBits.Editor.Views;
 
 /// <summary>The editor window. Closing it asks before unsaved changes are lost.</summary>
 public sealed partial class ShellWindow : Window

@@ -12,12 +12,12 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.Services;
+using CryBits.Editor.Services;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>Deterministic editor fixtures.</summary>
 internal static class EditorTestData

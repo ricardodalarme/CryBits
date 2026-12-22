@@ -1,9 +1,9 @@
 <UserControl
-    x:Class="CryBits.Editors.Views.MapModuleView"
+    x:Class="CryBits.Editor.Views.MapModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:maps="using:CryBits.Editors.Modules.Maps"
-    xmlns:rendering="using:CryBits.Editors.Rendering"
+    xmlns:maps="using:CryBits.Editor.Panels.Maps"
+    xmlns:rendering="using:CryBits.Editor.Rendering"
     x:DataType="maps:MapEditorViewModel">
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
         <StackPanel Spacing="6">

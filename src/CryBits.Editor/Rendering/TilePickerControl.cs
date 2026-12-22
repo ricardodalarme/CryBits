@@ -5,7 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
-namespace CryBits.Editors.Rendering;
+namespace CryBits.Editor.Rendering;
 
 /// <summary>A tileset image where a click chooses the tile to paint with.</summary>
 public sealed class TilePickerControl : Control

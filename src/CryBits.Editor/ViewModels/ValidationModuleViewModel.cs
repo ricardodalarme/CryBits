@@ -1,4 +1,4 @@
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 /// <summary>
 /// The Validation module: a focused view over the shell's diagnostics and validation summary.

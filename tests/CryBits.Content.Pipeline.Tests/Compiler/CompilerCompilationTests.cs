@@ -239,7 +239,7 @@ public sealed class CompilerCompilationTests
             "CryBits.Protocol",
             "CryBits.Net",
             "CryBits.Persistence",
-            "CryBits.Editors",
+            "CryBits.Editor",
             "CryBits.Client",
             "CryBits.Server",
             "CryBits.Rendering",

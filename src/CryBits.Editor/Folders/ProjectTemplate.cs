@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Folders;
+namespace CryBits.Editor.Folders;
 
 /// <summary>The starter game written by <see cref="ProjectFolder.Create"/>.</summary>
 internal static class ProjectTemplate

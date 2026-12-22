@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// The uploaded images of the active content revision.

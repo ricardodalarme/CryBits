@@ -1,7 +1,7 @@
-using CryBits.Editors.Folders;
-using CryBits.Editors.Services;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Services;
 
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 public sealed partial class ShellViewModel
 {

@@ -1,7 +1,7 @@
 using CryBits.Rendering.Assets;
 using SkiaSharp;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// Uploads decoded asset images into <see cref="SKImage"/> instances.

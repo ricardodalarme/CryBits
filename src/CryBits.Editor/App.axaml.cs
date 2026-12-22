@@ -1,11 +1,11 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using CryBits.Editors.Composition;
-using CryBits.Editors.Views;
+using CryBits.Editor.Composition;
+using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CryBits.Editors;
+namespace CryBits.Editor;
 
 /// <summary>
 /// The Avalonia application: theme host and composition-root entry point for the editors.

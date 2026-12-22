@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
-using CryBits.Editors.Folders;
+using CryBits.Editor.Folders;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>Keeps a session's game in a project folder.</summary>
 public sealed class ProjectFolderStore : IContentStore

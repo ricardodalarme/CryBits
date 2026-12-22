@@ -10,7 +10,7 @@ using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>The draft session shared by the editor modules.</summary>
 /// <remarks>

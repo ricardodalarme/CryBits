@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
-namespace CryBits.Editors.Views;
+namespace CryBits.Editor.Views;
 
 /// <summary>
 /// The Definitions module: typed definition lists, forms, and reference pickers.

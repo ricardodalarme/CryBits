@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="CryBits.Editors.Views.LocalizationModuleView"
+    x:Class="CryBits.Editor.Views.LocalizationModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:loc="using:CryBits.Editors.Modules.Localization"
+    xmlns:loc="using:CryBits.Editor.Panels.Localization"
     x:DataType="loc:LocalizationEditorViewModel">
     <Grid RowDefinitions="Auto,*" RowSpacing="10">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">

@@ -3,20 +3,20 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Editors.Folders;
+using CryBits.Editor.Folders;
 using CryBits.Core.Ids;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Modules.Tilesets;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
-using CryBits.Editors.Views;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
 using Avalonia.Headless;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using System.Collections.Immutable;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>Editing a project folder with no service running.</summary>
 public sealed class ProjectFolderTests : IDisposable

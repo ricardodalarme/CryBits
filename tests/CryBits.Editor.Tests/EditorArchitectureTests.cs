@@ -1,8 +1,8 @@
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The editor boundary: no server, protocol, net, simulation, persistence or client runtime.

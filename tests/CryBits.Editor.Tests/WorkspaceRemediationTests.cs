@@ -2,11 +2,11 @@ using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Editors.Services;
+using CryBits.Editor.Services;
 using System.Diagnostics;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// Remediation coverage for the workspace log, stroke coalescing, publish rebase, and cancellation.

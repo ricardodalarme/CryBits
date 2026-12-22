@@ -5,18 +5,18 @@ using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editors.Modules.Assets;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Modules.Localization;
-using CryBits.Editors.Modules.Maps;
-using CryBits.Editors.Modules.Rules;
-using CryBits.Editors.Modules.Tilesets;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
+using CryBits.Editor.Panels.Assets;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Panels.Localization;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Panels.Rules;
+using CryBits.Editor.Panels.Tilesets;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
-namespace CryBits.Editors.ViewModels;
+namespace CryBits.Editor.ViewModels;
 
 /// <summary>The shell view model: the open game, its edits, diagnostics and saving.</summary>
 /// <remarks>

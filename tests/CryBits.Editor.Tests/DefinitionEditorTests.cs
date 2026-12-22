@@ -2,11 +2,11 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Services;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Services;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The definition editors: typed form mapping, reference pickers, typed edits, undo/redo, and the

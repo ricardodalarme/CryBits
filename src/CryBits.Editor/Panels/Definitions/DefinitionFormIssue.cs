@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Modules.Definitions;
+namespace CryBits.Editor.Panels.Definitions;
 
 /// <summary>
 /// One form-level authoring issue on a definition editor.

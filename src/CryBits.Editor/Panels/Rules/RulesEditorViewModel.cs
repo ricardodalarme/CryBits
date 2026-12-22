@@ -1,9 +1,9 @@
 using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 
-namespace CryBits.Editors.Modules.Rules;
+namespace CryBits.Editor.Panels.Rules;
 
 /// <summary>Edits the numbers in <c>rules.json</c>: movement, combat, levels, loot and shops.</summary>
 public sealed class RulesEditorViewModel : EditorModuleViewModel

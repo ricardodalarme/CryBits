@@ -3,7 +3,7 @@ using CryBits.Core.Math;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 
-namespace CryBits.Editors.Rendering;
+namespace CryBits.Editor.Rendering;
 
 /// <summary>The viewport pixel that contains a world position.</summary>
 /// <param name="X">The horizontal pixel.</param>

@@ -5,7 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>
 /// The Avalonia implementation of the blocking editor dialogs.

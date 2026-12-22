@@ -9,13 +9,13 @@ using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.Modules.Maps;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The map tools route typed edits through the workspace session and keep the inspector in sync.

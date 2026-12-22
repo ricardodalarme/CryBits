@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="CryBits.Editors.Views.ValidationModuleView"
+    x:Class="CryBits.Editor.Views.ValidationModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="using:CryBits.Editors.ViewModels"
+    xmlns:vm="using:CryBits.Editor.ViewModels"
     x:DataType="vm:ValidationModuleViewModel">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
         <StackPanel Spacing="4">

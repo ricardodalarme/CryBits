@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Modules.Localization;
+namespace CryBits.Editor.Panels.Localization;
 
 /// <summary>
 /// Extracts and compares the <c>{0}</c> and <c>{name}</c> placeholders in localized text.

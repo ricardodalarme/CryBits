@@ -8,15 +8,15 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editors.Modules.Definitions;
-using CryBits.Editors.Rendering;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Rendering;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Editors.Modules.Tilesets;
+namespace CryBits.Editor.Panels.Tilesets;
 
 /// <summary>One entry in the tileset list.</summary>
 /// <param name="Id">The tileset identity.</param>

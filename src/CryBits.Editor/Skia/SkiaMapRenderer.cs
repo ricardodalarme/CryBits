@@ -5,7 +5,7 @@ using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Sprites;
 using CryBits.Rendering.Text;
 
-namespace CryBits.Rendering.Skia;
+namespace CryBits.Editor.Skia;
 
 /// <summary>
 /// Draws the shared map/scene draw lists into a Skia canvas.

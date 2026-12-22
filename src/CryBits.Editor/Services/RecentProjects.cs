@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>The project folders opened last, newest first, kept one per line in a small file.</summary>
 internal static class RecentProjects

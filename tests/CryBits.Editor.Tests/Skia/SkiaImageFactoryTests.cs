@@ -1,6 +1,6 @@
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using SkiaSharp;
 
 namespace CryBits.Rendering.Tests.Skia;

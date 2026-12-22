@@ -5,18 +5,18 @@ using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
-using CryBits.Editors.Composition;
-using CryBits.Editors.Folders;
-using CryBits.Editors.Modules.Maps;
-using CryBits.Editors.Modules.Rules;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
-using CryBits.Editors.Views;
+using CryBits.Editor.Composition;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Panels.Rules;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
 using Avalonia.Headless;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>The starter game opens in the editor, and its maps and rules save back as small diffs.</summary>
 public sealed class StarterGameEditingTests : IDisposable

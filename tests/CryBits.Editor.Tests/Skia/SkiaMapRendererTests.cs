@@ -2,7 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using CryBits.Rendering.Skia;
+using CryBits.Editor.Skia;
 using CryBits.Rendering.Text;
 
 namespace CryBits.Rendering.Tests.Skia;

@@ -5,7 +5,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Modules.Maps;
+namespace CryBits.Editor.Panels.Maps;
 
 /// <summary>
 /// Builds the typed workspace edits a map tool stages.

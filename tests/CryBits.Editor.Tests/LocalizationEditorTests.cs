@@ -7,13 +7,13 @@ using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
-using CryBits.Editors.Modules.Localization;
-using CryBits.Editors.Services;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.Panels.Localization;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The Localization module: per-locale tables, typed edits, missing-key/placeholder validation,

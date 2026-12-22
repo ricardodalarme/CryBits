@@ -1,6 +1,6 @@
 using CryBits.Content.Catalogs;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>Where an editing session keeps the game it edits.</summary>
 public interface IContentStore

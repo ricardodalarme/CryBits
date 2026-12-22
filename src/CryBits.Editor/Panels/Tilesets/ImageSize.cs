@@ -1,4 +1,4 @@
-namespace CryBits.Editors.Modules.Tilesets;
+namespace CryBits.Editor.Panels.Tilesets;
 
 /// <summary>The pixel dimensions of an image.</summary>
 /// <param name="Width">The pixel width.</param>

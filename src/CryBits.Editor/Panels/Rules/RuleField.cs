@@ -1,7 +1,7 @@
 using CryBits.Content.Rules;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.ViewModels;
 
-namespace CryBits.Editors.Modules.Rules;
+namespace CryBits.Editor.Panels.Rules;
 
 /// <summary>One number of the game rules.</summary>
 public sealed class RuleField : ViewModelBase

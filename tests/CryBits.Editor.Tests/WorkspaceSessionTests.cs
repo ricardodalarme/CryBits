@@ -1,9 +1,9 @@
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
-using CryBits.Editors.Services;
+using CryBits.Editor.Services;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The workspace session: typed edits, undo/redo, dirty tracking, validation, and navigation.

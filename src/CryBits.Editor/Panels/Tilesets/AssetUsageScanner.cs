@@ -6,7 +6,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Modules.Tilesets;
+namespace CryBits.Editor.Panels.Tilesets;
 
 /// <summary>The kind of document that references an asset.</summary>
 public enum AssetUsageKind

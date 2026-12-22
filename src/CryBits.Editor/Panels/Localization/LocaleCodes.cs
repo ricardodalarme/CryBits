@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CryBits.Editors.Modules.Localization;
+namespace CryBits.Editor.Panels.Localization;
 
 /// <summary>
 /// Checks and normalizes the locale codes an author types, such as <c>en</c> or <c>pt-BR</c>.

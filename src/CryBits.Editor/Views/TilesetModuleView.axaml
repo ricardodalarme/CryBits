@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="CryBits.Editors.Views.TilesetModuleView"
+    x:Class="CryBits.Editor.Views.TilesetModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:ts="using:CryBits.Editors.Modules.Tilesets"
+    xmlns:ts="using:CryBits.Editor.Panels.Tilesets"
     x:DataType="ts:TilesetEditorViewModel">
     <Grid RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">

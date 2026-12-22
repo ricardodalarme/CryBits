@@ -9,7 +9,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>Deterministic map fixtures for the canvas and tool tests.</summary>
 internal static class MapTestData

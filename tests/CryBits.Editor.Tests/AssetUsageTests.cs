@@ -3,11 +3,11 @@ using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.Modules.Tilesets;
+using CryBits.Editor.Panels.Tilesets;
 using System.Collections.Immutable;
 using Xunit;
 
-namespace CryBits.Editors.Tests;
+namespace CryBits.Editor.Tests;
 
 /// <summary>
 /// The asset usage scan and the removal policy: which documents reference an asset and when removal is

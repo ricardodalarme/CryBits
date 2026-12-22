@@ -9,7 +9,7 @@ using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CryBits.Editors.Services;
+namespace CryBits.Editor.Services;
 
 /// <summary>The outcome of one save attempt.</summary>
 public enum EditorSaveOutcome

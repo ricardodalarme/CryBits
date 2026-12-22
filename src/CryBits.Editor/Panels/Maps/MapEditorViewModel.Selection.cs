@@ -1,11 +1,11 @@
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editors.ViewModels;
+using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using System.Globalization;
 
-namespace CryBits.Editors.Modules.Maps;
+namespace CryBits.Editor.Panels.Maps;
 
 public sealed partial class MapEditorViewModel
 {
