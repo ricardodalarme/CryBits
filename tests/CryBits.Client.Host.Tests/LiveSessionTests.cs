@@ -293,7 +293,7 @@ public sealed class LiveSessionTests
         connection.Enqueue(
             MessageIds.ContentManifest,
             MessageChannel.Control,
-            new ContentManifest(loader.Revision.Value, 1, ContentHash.FromUtf8("manifest")));
+            new ContentManifest(loader.Revision.Value, 1, ContentHash.FromUtf8("manifest"), Guid.Empty));
 
         await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
         ClientCommandResult selected = await session.SelectCharacterAsync(
