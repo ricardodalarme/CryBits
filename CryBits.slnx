@@ -47,6 +47,11 @@
     <Project Path="prototypes/GumWindow/GumWindow.csproj" />
     <Project Path="prototypes/ModuleSpike/ModuleSpike.csproj" />
   </Folder>
+  <Folder Name="/samples/MiningModule/">
+    <Project Path="samples/MiningModule/Mining.Client/Mining.Client.csproj" />
+    <Project Path="samples/MiningModule/Mining.Server/Mining.Server.csproj" />
+    <Project Path="samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />
     <Project Path="src/CryBits.Content/CryBits.Content.csproj" />
@@ -79,6 +84,9 @@
     <Project Path="src/CryBits.Simulation.Harness/CryBits.Simulation.Harness.csproj" />
     <Project Path="src/CryBits.Simulation.Movement/CryBits.Simulation.Movement.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
+    <Project Path="src/CryBits.Modules/CryBits.Modules.csproj" />
+    <Project Path="src/CryBits.Modules.Server/CryBits.Modules.Server.csproj" />
+    <Project Path="src/CryBits.Modules.Client/CryBits.Modules.Client.csproj" />
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
     <Project Path="src/CryBits.Server.Composition/CryBits.Server.Composition.csproj" />
     <Project Path="src/CryBits.Server.Host/CryBits.Server.Host.csproj" />
@@ -99,6 +107,7 @@
     <Project Path="tests/CryBits.Protocol.Tests/CryBits.Protocol.Tests.csproj" />
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
     <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />
+    <Project Path="tests/CryBits.Modules.Tests/CryBits.Modules.Tests.csproj" />
     <Project Path="tests/CryBits.Net.Tests/CryBits.Net.Tests.csproj" />
     <Project Path="tests/CryBits.Client.Tests/CryBits.Client.Tests.csproj" />
     <Project Path="tests/CryBits.Client.UI.Tests/CryBits.Client.UI.Tests.csproj" />

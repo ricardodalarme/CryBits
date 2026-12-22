@@ -1,0 +1,99 @@
+using System.Collections.Immutable;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
+
+namespace CryBits.Modules.Server;
+
+/// <summary>The frozen server part of a game.</summary>
+public sealed class ServerModel
+{
+    private readonly ImmutableArray<SystemRegistration> _systems;
+
+    internal ServerModel(GameModel game, ImmutableArray<SystemRegistration> systems) =>
+        (Game, _systems) = (game, systems);
+
+    /// <summary>The game this belongs to.</summary>
+    public GameModel Game { get; }
+
+    /// <summary>A new world with every component of the game.</summary>
+    public World CreateWorld()
+    {
+        var world = new World();
+        RegisterComponents(world);
+        return world;
+    }
+
+    /// <summary>Registers every component of the game in an empty world.</summary>
+    public void RegisterComponents(World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        Game.VisitComponents(new Registrar(world.Components));
+    }
+
+    /// <summary>
+    /// Fresh instances of the game's systems, one set per zone. They throw when they write a component they
+    /// did not declare. A host can schedule them beside systems of its own.
+    /// </summary>
+    /// <param name="services">What systems registered with a service factory are built from.</param>
+    public SystemDescriptor[] CreateDescriptors(IServiceProvider? services = null) =>
+    [
+        .. _systems.Select(s => SystemDescriptor.FromInstance(
+            s.NeedsServices
+                ? s.Create(services ?? throw new ModuleException(
+                    $"{s.Module}: {s.Type.Name} needs zone services and none were given."))
+                : s.Create(null!),
+            s.Name,
+            s.Stage,
+            enforceWrites: true)),
+    ];
+
+    /// <summary>The systems of one zone, ordered and checked.</summary>
+    /// <exception cref="ModuleException">The systems cannot be ordered.</exception>
+    public SystemGraph CreateSystems(
+        World world,
+        IServiceProvider? services = null,
+        ISystemPhaseBoundary? boundary = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        try
+        {
+            return SystemGraph.Build(world.Components, CreateDescriptors(services), boundary);
+        }
+        catch (SystemGraphException error)
+        {
+            var modules = _systems.Where(s => error.Participants.Contains(s.Type))
+                .Select(s => s.Module).Distinct().Order(StringComparer.Ordinal);
+            throw new ModuleException($"{string.Join(", ", modules)}: {error.Message}", error);
+        }
+    }
+
+    private sealed class Registrar(ComponentRegistry registry) : IComponentVisitor
+    {
+        public void Component<T>(string name, ushort number)
+            where T : unmanaged => registry.Register<T>(number);
+    }
+}
+
+/// <summary>Adds server parts to a game.</summary>
+public static class ServerExtensions
+{
+    /// <summary>Adds the server part of a feature.</summary>
+    public static GameBuilder AddServer<TModule>(this GameBuilder game)
+        where TModule : IServerModule, new() => game.AddServer(new TModule());
+
+    /// <summary>Adds the server part of a feature that was constructed with its settings.</summary>
+    public static GameBuilder AddServer(this GameBuilder game, IServerModule module)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(module);
+        var server = game.Part<ServerBuilder>();
+        return game.Run(module.GetType(), () => module.Configure(server));
+    }
+
+    /// <summary>The server part of a built game.</summary>
+    public static ServerModel Server(this GameModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return model.Part<ServerModel>();
+    }
+}

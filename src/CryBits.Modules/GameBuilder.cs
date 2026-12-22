@@ -1,0 +1,176 @@
+using System.Reflection;
+
+namespace CryBits.Modules;
+
+/// <summary>
+/// Collects what the modules of a game add, then freezes it into a <see cref="GameModel"/>. Nothing is kept
+/// in static state, so one process can build several games.
+/// </summary>
+/// <remarks>Registration order has no effect on the result.</remarks>
+public sealed class GameBuilder
+{
+    private readonly HashSet<Type> _modules = [];
+    private readonly Registry _components = new("component");
+    private readonly Registry _commands = new("command");
+    private readonly Registry _events = new("event");
+    private readonly Registry _definitions = new("definition");
+    private readonly Dictionary<Type, Action<IComponentVisitor, string, ushort>> _visitors = [];
+    private readonly Dictionary<Type, GamePartBuilder> _parts = [];
+    private bool _built;
+
+    /// <summary>The module being configured, or <see langword="null"/> when the program registers directly.</summary>
+    public Type? CurrentModule { get; private set; }
+
+    /// <summary>Adds the shared part of a feature.</summary>
+    public GameBuilder Add<TModule>()
+        where TModule : IGameModule, new() => Add(new TModule());
+
+    /// <summary>Adds the shared part of a feature that was constructed with its settings.</summary>
+    public GameBuilder Add(IGameModule module)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        return Run(module.GetType(), () => module.Configure(this));
+    }
+
+    /// <summary>Runs one module's registrations. The server and client packages build on this.</summary>
+    public GameBuilder Run(Type module, Action configure)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(configure);
+        ThrowIfBuilt();
+        if (!_modules.Add(module))
+        {
+            throw new ModuleException(
+                $"Module {module.Name} is added twice (second time by {CurrentModule?.Name ?? "(program)"}).");
+        }
+
+        var previous = CurrentModule;
+        CurrentModule = module;
+        try
+        {
+            configure();
+        }
+        finally
+        {
+            CurrentModule = previous;
+        }
+
+        return this;
+    }
+
+    /// <summary>Adds a component named by its <see cref="ComponentAttribute"/>.</summary>
+    public GameBuilder AddComponent<T>()
+        where T : unmanaged => AddComponent<T>(NameOf<T, ComponentAttribute>(a => a.Name));
+
+    /// <summary>Adds a component that cannot carry the attribute.</summary>
+    public GameBuilder AddComponent<T>(string name)
+        where T : unmanaged => AddComponentCore<T>(name, null);
+
+    /// <summary>Adds a component whose number is already published in saves and on the wire.</summary>
+    public GameBuilder AddComponent<T>(string name, ushort number)
+        where T : unmanaged => AddComponentCore<T>(name, number);
+
+    /// <summary>Adds a command named by its <see cref="CommandAttribute"/>.</summary>
+    public GameBuilder AddCommand<T>()
+        where T : struct => AddCommand<T>(NameOf<T, CommandAttribute>(a => a.Name));
+
+    /// <summary>Adds a command that cannot carry the attribute.</summary>
+    public GameBuilder AddCommand<T>(string name)
+        where T : struct => Add(_commands, name, typeof(T));
+
+    /// <summary>Adds an event named by its <see cref="EventAttribute"/>.</summary>
+    public GameBuilder AddEvent<T>()
+        where T : struct => AddEvent<T>(NameOf<T, EventAttribute>(a => a.Name));
+
+    /// <summary>Adds an event that cannot carry the attribute.</summary>
+    public GameBuilder AddEvent<T>(string name)
+        where T : struct => Add(_events, name, typeof(T));
+
+    /// <summary>Adds a content definition named by its <see cref="DefinitionAttribute"/>.</summary>
+    public GameBuilder AddDefinition<T>()
+        where T : class => Add(_definitions, NameOf<T, DefinitionAttribute>(a => a.Name), typeof(T));
+
+    /// <summary>The server or client share of this builder, created on first use.</summary>
+    public TPart Part<TPart>()
+        where TPart : GamePartBuilder, new()
+    {
+        ThrowIfBuilt();
+        if (!_parts.TryGetValue(typeof(TPart), out var part))
+        {
+            _parts.Add(typeof(TPart), part = new TPart());
+            part.Game = this;
+        }
+
+        return (TPart)part;
+    }
+
+    /// <summary>Checks every registration and freezes the game.</summary>
+    /// <exception cref="ModuleException">A registration is wrong.</exception>
+    public GameModel Build()
+    {
+        ThrowIfBuilt();
+        _built = true;
+
+        var components = _components.Freeze();
+        if (components.Length > 0 && components[^1].Number > 255)
+        {
+            throw new ModuleException($"A game holds at most 255 components; this one needs {components[^1].Number}.");
+        }
+
+        var model = new GameModel(
+            components,
+            _commands.Freeze(),
+            _events.Freeze(),
+            _definitions.Freeze(),
+            [.. components.Select(c => (c.Name, c.Number, _visitors[c.Type]))]);
+
+        // Name order, so a failure is the same whatever the registration order was.
+        foreach (var part in _parts.OrderBy(p => p.Key.FullName, StringComparer.Ordinal))
+        {
+            model.Attach(part.Value.Complete(model));
+        }
+
+        return model;
+    }
+
+    private GameBuilder AddComponentCore<T>(string name, ushort? number)
+        where T : unmanaged
+    {
+        ThrowIfBuilt();
+        _components.Add(name, typeof(T), CurrentModule, number);
+        _visitors.Add(typeof(T), static (visitor, n, id) => visitor.Component<T>(n, id));
+        return this;
+    }
+
+    private GameBuilder Add(Registry registry, string name, Type type)
+    {
+        ThrowIfBuilt();
+        registry.Add(name, type, CurrentModule);
+        return this;
+    }
+
+    private string NameOf<T, TAttribute>(Func<TAttribute, string> name)
+        where TAttribute : Attribute =>
+        typeof(T).GetCustomAttribute<TAttribute>() is { } attribute
+            ? name(attribute)
+            : throw new ModuleException(
+                $"{CurrentModule?.Name ?? "(program)"}: {typeof(T).Name} needs a [{typeof(TAttribute).Name.Replace("Attribute", "", StringComparison.Ordinal)}(\"mygame.thing\")] attribute.");
+
+    private void ThrowIfBuilt()
+    {
+        if (_built)
+        {
+            throw new InvalidOperationException("The game is already built; register everything before Build().");
+        }
+    }
+}
+
+/// <summary>A server or client package's share of a game: collects registrations, then freezes them.</summary>
+public abstract class GamePartBuilder
+{
+    /// <summary>The builder this part belongs to.</summary>
+    public GameBuilder Game { get; internal set; } = null!;
+
+    /// <summary>Checks the registrations against the frozen game and returns the frozen part.</summary>
+    public abstract object Complete(GameModel model);
+}

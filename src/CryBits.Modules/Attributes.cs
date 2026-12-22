@@ -1,0 +1,33 @@
+namespace CryBits.Modules;
+
+/// <summary>Names a component struct so it can be registered with <see cref="GameBuilder.AddComponent{T}()"/>.</summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class ComponentAttribute(string name) : Attribute
+{
+    /// <summary>The <c>module.thing</c> name.</summary>
+    public string Name => name;
+}
+
+/// <summary>Names a command struct: a request a player sends.</summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class CommandAttribute(string name) : Attribute
+{
+    /// <summary>The <c>module.thing</c> name.</summary>
+    public string Name => name;
+}
+
+/// <summary>Names an event struct: a fact the server reports.</summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class EventAttribute(string name) : Attribute
+{
+    /// <summary>The <c>module.thing</c> name.</summary>
+    public string Name => name;
+}
+
+/// <summary>Names a content definition. The name is also its folder under <c>definitions/</c>.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class DefinitionAttribute(string name) : Attribute
+{
+    /// <summary>The <c>module.thing</c> name.</summary>
+    public string Name => name;
+}

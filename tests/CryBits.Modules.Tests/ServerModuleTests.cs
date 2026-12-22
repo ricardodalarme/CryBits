@@ -1,0 +1,246 @@
+using CryBits.Core.Ids;
+using CryBits.Modules.Server;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Contracts.Components;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Progression;
+using Mining.Server;
+using Mining.Shared;
+using Xunit;
+
+namespace CryBits.Modules.Tests;
+
+public sealed class ServerModuleTests
+{
+    private static GameBuilder Game() => new GameBuilder()
+        .Add<RpgShared>()
+        .Add<MiningShared>()
+        .AddServer<MiningServer>();
+
+    [Fact]
+    public void A_sample_module_runs_in_a_world_built_from_the_game()
+    {
+        var model = Game().Build();
+        var world = model.Server().CreateWorld();
+        var systems = model.Server().CreateSystems(world);
+        var (player, node) = Spawn(world, experience: 250);
+        var commands = new CommandBuffer();
+        commands.Add(new PlayerCommand<Mine>(player, new Mine(node)));
+
+        TestTick.Run(systems, world, commands);
+
+        Assert.Equal(new MiningSkill(3, 50), world.Read<MiningSkill>(player));
+        Assert.Empty(model.Warnings);
+    }
+
+    [Fact]
+    public void Module_settings_reach_the_system()
+    {
+        var model = new GameBuilder()
+            .Add<MiningShared>()
+            .AddServer(new MiningServer(new MiningOptions(ExperiencePerLevel: 10)))
+            .Build();
+        var world = model.Server().CreateWorld();
+        var (player, node) = Spawn(world, experience: 25);
+        var commands = new CommandBuffer();
+        commands.Add(new PlayerCommand<Mine>(player, new Mine(node)));
+
+        TestTick.Run(model.Server().CreateSystems(world), world, commands);
+
+        Assert.Equal(new MiningSkill(3, 5), world.Read<MiningSkill>(player));
+    }
+
+    [Fact]
+    public void Engine_components_keep_their_published_numbers()
+    {
+        var world = Game().Build().Server().CreateWorld();
+        var columns = world.Components.All.ToDictionary(c => c.ComponentType, c => c.Id);
+
+        // Fails when a component is added to the catalog and not to RpgShared.
+        foreach (var schema in ComponentSchemaCatalog.All)
+        {
+            Assert.Contains(columns, c => c.Key.Name == schema.Name && c.Value == schema.Id);
+        }
+
+        Assert.Equal(ComponentSchemaCatalog.All.Length + 2, columns.Count);
+        Assert.Equal(ComponentSchemaCatalog.All.Length + 1, columns[typeof(MiningSkill)]);
+    }
+
+    [Fact]
+    public void Registration_order_changes_neither_numbers_nor_the_contract()
+    {
+        var one = Game().Build();
+        var two = new GameBuilder().AddServer<MiningServer>().Add<MiningShared>().Add<RpgShared>().Build();
+
+        Assert.Equal(one.ContractHash, two.ContractHash);
+        Assert.Equal(one.Components.Names, two.Components.Names);
+        Assert.NotEqual(one.ContractHash, new GameBuilder().Add<RpgShared>().Build().ContractHash);
+    }
+
+    [System(Name = "mygame.bonus", Phase = SystemPhase.PostSimulation, RunsBefore = ["rpg.progression"], Writes = [typeof(Progression)])]
+    private sealed class BonusSystem : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+        }
+    }
+
+    private sealed class Engine : IServerModule
+    {
+        public void Configure(ServerBuilder server) =>
+            server.AddSystem<LevelingSystem>("rpg.leveling", "rpg.progression");
+    }
+
+    private sealed class Bonus : IServerModule
+    {
+        public void Configure(ServerBuilder server) => server.AddSystem<BonusSystem>();
+    }
+
+    [Fact]
+    public void A_module_orders_itself_against_an_engine_system_by_name()
+    {
+        var model = new GameBuilder().Add<RpgShared>().AddServer<Engine>().AddServer<Bonus>().Build();
+
+        var systems = model.Server().CreateSystems(model.Server().CreateWorld());
+
+        Assert.Equal([typeof(BonusSystem), typeof(LevelingSystem)], systems.Systems.Select(s => s.SystemType));
+    }
+
+    [System(Name = "mygame.thief", Writes = [])]
+    private sealed class UndeclaredWriter(EntityHandle[] target) : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+            using var skill = context.World.Write<MiningSkill>(target[0]);
+        }
+    }
+
+    private sealed class Thief(EntityHandle[] target) : IServerModule
+    {
+        public void Configure(ServerBuilder server) => server.AddSystem(() => new UndeclaredWriter(target));
+    }
+
+    [Fact]
+    public void A_module_system_cannot_write_what_it_did_not_declare()
+    {
+        var target = new EntityHandle[1];
+        var model = new GameBuilder().Add<MiningShared>().AddServer(new Thief(target)).Build();
+        var world = model.Server().CreateWorld();
+        (target[0], _) = Spawn(world, 1);
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => TestTick.Run(model.Server().CreateSystems(world), world, new CommandBuffer()));
+
+        Assert.Contains("typeof(MiningSkill)", error.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class Zone(int value)
+    {
+        public int Value => value;
+    }
+
+    [System(Name = "mygame.zoned")]
+    private sealed class ZonedSystem(Zone zone) : ISystem
+    {
+        public int Value => zone.Value;
+
+        public void Execute(in SystemContext context)
+        {
+        }
+    }
+
+    private sealed class Zoned : IServerModule
+    {
+        public void Configure(ServerBuilder server) =>
+            server.AddSystem((IServiceProvider services) => new ZonedSystem((Zone)services.GetService(typeof(Zone))!));
+    }
+
+    private sealed class Services(Zone zone) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType == typeof(Zone) ? zone : null;
+    }
+
+    [Fact]
+    public void A_system_can_be_built_from_zone_services()
+    {
+        var server = new GameBuilder().AddServer<Zoned>().Build().Server();
+
+        var systems = server.CreateSystems(server.CreateWorld(), new Services(new Zone(4)));
+
+        Assert.Equal(4, Assert.IsType<ZonedSystem>(Assert.Single(systems.Systems).Instance).Value);
+        var error = Assert.Throws<ModuleException>(() => server.CreateSystems(server.CreateWorld()));
+        Assert.Contains("Zoned", error.Message, StringComparison.Ordinal);
+    }
+
+    [Component("mygame.mining")]
+    private readonly record struct OtherSkill(int Value);
+
+    private sealed class Clash : IGameModule
+    {
+        public void Configure(GameBuilder game) => game.AddComponent<OtherSkill>();
+    }
+
+    [System(Name = "mygame.second", Writes = [typeof(MiningSkill)])]
+    private sealed class SecondWriter : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+        }
+    }
+
+    private sealed class SecondServer : IServerModule
+    {
+        public void Configure(ServerBuilder server) => server.AddSystem<SecondWriter>();
+    }
+
+    [Fact]
+    public void Mistakes_stop_startup_and_name_the_module()
+    {
+        Fails(() => new GameBuilder().Add<MiningShared>().Add<Clash>().Build(), "Clash", "mygame.mining", "MiningShared");
+        Fails(() => new GameBuilder().Add<MiningShared>().Add<MiningShared>().Build(), "added twice");
+        Fails(() => new GameBuilder().AddServer<MiningServer>().Build(), "MiningServer", "MiningSkill", "AddComponent");
+        Fails(() => new GameBuilder().AddComponent<OtherSkill>("rpg.mine").Build(), "reserved");
+        Fails(
+            () => Game().AddServer<SecondServer>().Build(),
+            "MiningServer",
+            "SecondServer",
+            "without an ordering");
+
+        static void Fails(Func<object> build, params string[] words)
+        {
+            var error = Assert.Throws<ModuleException>(build);
+            Assert.All(words, word => Assert.Contains(word, error.Message, StringComparison.Ordinal));
+        }
+    }
+
+    private sealed class MiningWithoutCommand : IGameModule
+    {
+        public void Configure(GameBuilder game) => game.AddComponent<MiningSkill>().AddComponent<OreNode>();
+    }
+
+    private sealed class Silent : IGameModule
+    {
+        public void Configure(GameBuilder game) => game.AddCommand<Mine>();
+    }
+
+    [Fact]
+    public void Commands_nothing_can_receive_are_reported()
+    {
+        var unregistered = Assert.Throws<ModuleException>(
+            () => new GameBuilder().Add<MiningWithoutCommand>().AddServer<MiningServer>().Build());
+        Assert.Contains("AddCommand", unregistered.Message, StringComparison.Ordinal);
+
+        var unhandled = new GameBuilder().Add<Silent>().AddServer<Zoned>().Build();
+        Assert.Contains("mygame.mine", Assert.Single(unhandled.Warnings), StringComparison.Ordinal);
+    }
+
+    private static (EntityHandle Player, EntityHandle Node) Spawn(World world, int experience)
+    {
+        var player = world.CreateExternal();
+        world.Add(player, new MiningSkill(1, 0));
+        var node = world.CreateExternal();
+        world.Add(node, new OreNode(experience));
+        return (player, node);
+    }
+}
