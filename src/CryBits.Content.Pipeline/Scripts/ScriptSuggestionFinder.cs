@@ -38,6 +38,8 @@ internal static class ScriptSuggestionFinder
         {
             "CS1061" or "CS0117" => SuggestMember(token.ValueText, node, model),
             "CS0103" => SuggestVisibleName(token.ValueText, position, model),
+            "CS0246" => SuggestVisibleTypeName(token.ValueText, position, model),
+            "CS1002" => "Add ';' at the end of the statement.",
             _ => null,
         };
     }
@@ -86,6 +88,28 @@ internal static class ScriptSuggestionFinder
         foreach (var symbol in model.LookupSymbols(position))
         {
             if (symbol is not INamespaceSymbol
+                && !symbol.IsImplicitlyDeclared
+                && !string.IsNullOrEmpty(symbol.Name))
+            {
+                candidates.Add(symbol.Name);
+            }
+        }
+
+        var best = Closest(name, candidates);
+        return best is null ? null : $"Use '{best}'.";
+    }
+
+    private static string? SuggestVisibleTypeName(string name, int position, SemanticModel model)
+    {
+        if (string.IsNullOrEmpty(name))
+        {
+            return null;
+        }
+
+        var candidates = new List<string>();
+        foreach (var symbol in model.LookupSymbols(position))
+        {
+            if ((symbol is INamedTypeSymbol or INamespaceSymbol)
                 && !symbol.IsImplicitlyDeclared
                 && !string.IsNullOrEmpty(symbol.Name))
             {

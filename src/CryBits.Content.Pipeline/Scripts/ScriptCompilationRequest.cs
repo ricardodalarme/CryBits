@@ -16,7 +16,8 @@ public sealed record ScriptCompilationRequest(ImmutableArray<ScriptSource> Sourc
 {
     /// <summary>
     /// Additional assemblies the scripts may use, such as the script event API assembly. They are
-    /// ordered by name and deduplicated by content when compiling.
+    /// ordered by name and deduplicated by image content when compiling; two references with the
+    /// same name and different images fail with an invalid-reference diagnostic.
     /// </summary>
     public ImmutableArray<ScriptReferenceAssembly> References { get; init; } = [];
 

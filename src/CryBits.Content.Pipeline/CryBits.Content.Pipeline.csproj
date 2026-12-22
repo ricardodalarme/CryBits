@@ -19,16 +19,18 @@
   <!--
     Ship the .NET reference assemblies used to compile scripts inside this assembly. Scripts are
     compiled on machines without the .NET SDK (ADR-074), so Roslyn cannot read the targeting pack
-    or the shared runtime directory at run time. The files come from the same targeting pack the
-    build resolved for this project, which keeps one fixed set per built engine instead of a set
-    that depends on the machine running the editor.
+    or the shared runtime directory at run time. The files come from the build machine's targeting
+    pack, which keeps one fixed set per built engine: determinism is per build, not across
+    targeting pack versions. Microsoft.CSharp is deliberately excluded because dynamic binding is
+    not allowed in scripts. Roslyn is not trim- or Native-AOT-safe; hosts that load scripts cannot
+    use Native AOT (ADR-074).
   -->
   <Target Name="EmbedScriptReferenceAssemblies"
           BeforeTargets="AssignTargetPaths"
           DependsOnTargets="ResolveReferences">
     <ItemGroup>
       <_ScriptReferenceAssembly Include="@(ReferencePath)"
-                                 Condition="$(NetCoreTargetingPackRoot) != '' and $([System.String]::Copy('%(ReferencePath.Identity)').StartsWith('$(NetCoreTargetingPackRoot)')) and ($([System.String]::Copy('%(ReferencePath.Filename)').StartsWith('System')) or '%(ReferencePath.Filename)' == 'mscorlib' or '%(ReferencePath.Filename)' == 'netstandard')" />
+                                 Condition="$(NetCoreTargetingPackRoot) != '' and $([System.String]::Copy('%(ReferencePath.Identity)').StartsWith('$(NetCoreTargetingPackRoot)')) and '%(ReferencePath.Filename)' != 'Microsoft.CSharp' and ($([System.String]::Copy('%(ReferencePath.Filename)').StartsWith('System')) or '%(ReferencePath.Filename)' == 'mscorlib' or '%(ReferencePath.Filename)' == 'netstandard')" />
       <EmbeddedResource Include="@(_ScriptReferenceAssembly)">
         <LogicalName>CryBits.ScriptReferences.%(Filename)%(Extension)</LogicalName>
       </EmbeddedResource>

@@ -141,6 +141,168 @@ public sealed class ScriptPolicyTests
     public void Floating_point_and_decimal_are_blocked(string body, string usings) =>
         AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedFloatingPoint);
 
+    /// <summary>XML APIs are blocked; they can read files and open connections.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("var document = System.Xml.Linq.XDocument.Load(\"file:///tmp/x.xml\"); e.Say(document.ToString());", "")]
+    [InlineData("var document = System.Xml.Linq.XDocument.Load(\"http://example.test/x.xml\"); e.Say(document.ToString());", "")]
+    [InlineData("var document = new System.Xml.XmlDocument(); document.Load(\"x.xml\");", "")]
+    [InlineData("var reader = System.Xml.XmlReader.Create(\"x.xml\"); e.Say(reader.ToString());", "")]
+    [InlineData("var document = XDocument.Load(\"x.xml\"); e.Say(document.ToString());", "using System.Xml.Linq;")]
+    public void Xml_is_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedUnapprovedApi);
+
+    /// <summary>Certificate and version-info file readers are blocked as file access.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("var certificate = new System.Security.Cryptography.X509Certificates.X509Certificate2(\"x.pfx\"); e.Say(certificate.ToString());", "")]
+    [InlineData("var certificates = new System.Security.Cryptography.X509Certificates.X509Certificate2Collection(); certificates.Import(\"x.pfx\");", "")]
+    [InlineData("var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(\"x.dll\"); e.Say(info.ToString());", "")]
+    public void File_reading_helpers_are_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedFiles);
+
+    /// <summary>AppDomain assembly loading, Debugger, and expression trees are blocked as reflection.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("System.AppDomain.CurrentDomain.ExecuteAssembly(\"x.dll\");", "")]
+    [InlineData("System.Diagnostics.Debugger.Launch();", "")]
+    [InlineData("var expression = System.Linq.Expressions.Expression.Call(typeof(int).GetMethod(\"ToString\")); e.Say(expression.ToString());", "")]
+    [InlineData("System.Delegate d = new System.Action(() => { }); d.DynamicInvoke();", "")]
+    public void Indirect_reflection_is_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedReflection);
+
+    /// <summary>Every System.Environment member is blocked; time and process members keep their codes.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    /// <param name="expectedCode">The diagnostic code expected.</param>
+    [Theory]
+    [InlineData("System.Environment.Exit(0);", "", ScriptDiagnosticCodes.BlockedProcesses)]
+    [InlineData("System.Environment.FailFast(\"stop\");", "", ScriptDiagnosticCodes.BlockedProcesses)]
+    [InlineData("Exit(0);", "using static System.Environment;", ScriptDiagnosticCodes.BlockedProcesses)]
+    [InlineData("var value = System.Environment.NewLine; e.Say(value);", "", ScriptDiagnosticCodes.BlockedUnapprovedApi)]
+    [InlineData("var value = System.Environment.UserName; e.Say(value);", "", ScriptDiagnosticCodes.BlockedUnapprovedApi)]
+    public void Environment_is_blocked(string body, string usings, string expectedCode) =>
+        AssertBlocked(body, usings, expectedCode);
+
+    /// <summary>Dynamic binding is rejected even when the Microsoft.CSharp reference is supplied.</summary>
+    [Fact]
+    public void Dynamic_is_blocked_with_the_csharp_binder_available()
+    {
+        var runtimeDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+        var csharpPath = Path.Combine(runtimeDirectory, "Microsoft.CSharp.dll");
+        Assert.True(File.Exists(csharpPath), "Microsoft.CSharp.dll is part of the runtime.");
+        var binderReference = ScriptReferenceAssembly.FromFile(csharpPath);
+        var source = """
+            using Api;
+
+            public static class Script
+            {
+                public static void Execute(EventContext e)
+                {
+                    dynamic value = 1;
+                    e.Say(value.ToString());
+                }
+            }
+            """;
+        var result = ScriptTestApi.SharedCompiler.Compile(new ScriptCompilationRequest(
+            [new ScriptSource("Dynamic.cs", source)])
+        {
+            References = [ScriptTestApi.Reference, binderReference],
+        });
+
+        Assert.False(result.Success, ScriptTestApi.Describe(result));
+        Assert.Contains(
+            result.Diagnostics,
+            static diagnostic => diagnostic.Code == ScriptDiagnosticCodes.BlockedDynamic
+                && diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>Floating-point wrapper types and numeric helpers are blocked.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("var value = System.Numerics.Complex.Sin(new System.Numerics.Complex(1, 2)); e.Say(value.ToString());", "")]
+    [InlineData("var value = System.MathF.ILogB(1); e.Say(value.ToString());", "")]
+    [InlineData("var value = System.BitConverter.DoubleToInt64Bits(1); e.Say(value.ToString());", "")]
+    [InlineData("var value = System.BitConverter.GetBytes(1.5); e.Say(value.ToString());", "")]
+    [InlineData("var value = System.Numerics.Vector3.One; e.Say(value.ToString());", "")]
+    public void Numeric_wrapper_types_and_helpers_are_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedFloatingPoint);
+
+    /// <summary>Implicit conversions to floating point are blocked.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("int source = 1; double value = source; e.Say(value.ToString());", "")]
+    [InlineData("bool flag = true; var value = flag ? 1 : 2.0; e.Say(value.ToString());", "")]
+    [InlineData("var values = new System.Collections.Generic.List<double>(); e.Say(values.ToString());", "")]
+    [InlineData("long value = (long)1.5; e.Say(value.ToString());", "")]
+    [InlineData("var value = (double)1; e.Say(value.ToString());", "")]
+    public void Implicit_floating_point_conversions_are_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedFloatingPoint);
+
+    /// <summary>Nondeterministic Guid, cryptographic RNG, and HashCode APIs are blocked.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("var id = System.Guid.NewGuid(); e.Say(id.ToString());", "")]
+    [InlineData("var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(4); e.Say(bytes.ToString());", "")]
+    [InlineData("var hash = System.HashCode.Combine(1, 2); e.Say(hash.ToString());", "")]
+    public void Nondeterministic_apis_are_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedRandom);
+
+    /// <summary>APIs outside the approved subset are blocked by default.</summary>
+    /// <param name="body">The statement placed inside the script method.</param>
+    /// <param name="usings">Extra using directives.</param>
+    [Theory]
+    [InlineData("System.Console.WriteLine(\"x\");", "")]
+    [InlineData("System.GC.Collect();", "")]
+    [InlineData("System.Diagnostics.Debug.WriteLine(\"x\");", "")]
+    [InlineData("var culture = System.Globalization.CultureInfo.CurrentCulture; e.Say(culture.ToString());", "")]
+    public void Unapproved_apis_are_blocked(string body, string usings) =>
+        AssertBlocked(body, usings, ScriptDiagnosticCodes.BlockedUnapprovedApi);
+
+    /// <summary>Integer math, collections, LINQ, text, and BigInteger still compile.</summary>
+    [Fact]
+    public void Deterministic_approved_apis_compile()
+    {
+        var source = """
+            using Api;
+            using System;
+            using System.Collections.Generic;
+            using System.Linq;
+            using System.Numerics;
+            using System.Text;
+
+            public static class Approved
+            {
+                public static void Execute(EventContext e)
+                {
+                    var numbers = new List<int> { 3, 1, 2 };
+                    var total = numbers.Where(value => value > 0).OrderBy(value => value).Sum();
+                    var text = new StringBuilder();
+                    text.Append(Math.Abs(-7)).Append(Math.Clamp(total, 0, 10));
+                    var bytes = BitConverter.GetBytes(total);
+                    var id = Guid.Parse("00000000-0000-0000-0000-000000000001");
+                    var big = BigInteger.Parse("42");
+                    e.Say(text.ToString());
+                    e.Say(bytes.Length.ToString());
+                    e.Say(id.ToString());
+                    e.Say(big.ToString());
+                }
+            }
+            """;
+
+        var result = ScriptTestApi.SharedCompiler.Compile(
+            ScriptRequests.One(source, ScriptTestApi.Reference));
+
+        Assert.True(result.Success, ScriptTestApi.Describe(result));
+        Assert.DoesNotContain(result.Diagnostics, static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
     /// <summary>Using an approved API, integer math, and an unused banned import still compiles.</summary>
     [Fact]
     public void Allowed_script_still_compiles()

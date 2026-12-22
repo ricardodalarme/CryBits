@@ -32,6 +32,12 @@ namespace CryBits.Content.Pipeline.Scripts;
 /// explicit decision when the server starts.
 /// </para>
 /// <para>
+/// The reference assemblies embedded in the engine come from the targeting pack on the build
+/// machine, so determinism is per built engine: the same build inputs produce the same images,
+/// while a different targeting pack version is a different build. Roslyn is not trim- or
+/// Native-AOT-safe; hosts that load scripts cannot use Native AOT (ADR-074).
+/// </para>
+/// <para>
 /// The approved-API check and the reference-assembly setup make mistakes clear, but they are not a
 /// security boundary. Only run projects you trust (ADR-074).
 /// </para>
@@ -215,7 +221,7 @@ public sealed class ScriptCompiler
         if (_cachedResult is not null
             && string.Equals(_cachedFingerprint, fingerprint, StringComparison.Ordinal))
         {
-            return _cachedResult with { FromCache = true };
+            return _cachedResult.WithFromCache();
         }
 
         var metadataReferences = GetMetadataReferences(additionalReferences, additionalKey);
@@ -223,7 +229,7 @@ public sealed class ScriptCompiler
         var referenceKey = string.Concat(_baseKey, "|", additionalKey);
         var compilation = CreateCompilation(request.AssemblyName, referenceKey, trees, metadataReferences);
 
-        var result = Emit(compilation);
+        var result = Emit(compilation, additionalReferences);
         _previous = new PreviousCompilation(referenceKey, request.AssemblyName, trees, compilation);
         _cachedFingerprint = fingerprint;
         _cachedResult = result;
@@ -296,7 +302,9 @@ public sealed class ScriptCompiler
         return builder.ToImmutable();
     }
 
-    private ScriptCompilationResult Emit(CSharpCompilation compilation)
+    private ScriptCompilationResult Emit(
+        CSharpCompilation compilation,
+        ImmutableArray<ScriptReferenceAssembly> additionalReferences)
     {
         using var stream = new MemoryStream();
         var emitResult = compilation.Emit(stream);
@@ -325,7 +333,7 @@ public sealed class ScriptCompiler
                 "Report this as a compiler defect."));
         }
 
-        diagnostics.AddRange(ScriptApiPolicy.Analyze(compilation, models));
+        diagnostics.AddRange(ScriptApiPolicy.Analyze(compilation, models, additionalReferences));
 
         var ordered = OrderDiagnostics(diagnostics);
         var success = emitResult.Success
@@ -575,6 +583,19 @@ public sealed class ScriptCompiler
                     0,
                     "An additional script reference has no assembly image.",
                     "Pass a reference loaded from an existing assembly file."));
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(reference.Name))
+            {
+                diagnostics.Add(new ScriptDiagnostic(
+                    ScriptDiagnosticCodes.InvalidReference,
+                    CoreSeverity.Error,
+                    string.Empty,
+                    0,
+                    0,
+                    "An additional script reference has no name.",
+                    "Name the reference after its assembly file."));
             }
         }
 
@@ -586,8 +607,72 @@ public sealed class ScriptCompiler
         var ordered = new ScriptReferenceAssembly[input.Length];
         input.CopyTo(ordered);
         Array.Sort(ordered, CompareReferences);
-        references = ImmutableArray.Create(ordered);
+
+        var kept = new List<ScriptReferenceAssembly>(ordered.Length);
+        var index = 0;
+        while (index < ordered.Length)
+        {
+            var groupEnd = index + 1;
+            while (groupEnd < ordered.Length
+                && string.Equals(ordered[groupEnd].Name, ordered[index].Name, StringComparison.Ordinal))
+            {
+                groupEnd++;
+            }
+
+            var conflict = false;
+            for (var candidate = index + 1; candidate < groupEnd; candidate++)
+            {
+                if (!SameImage(ordered[index].Image, ordered[candidate].Image))
+                {
+                    conflict = true;
+                    break;
+                }
+            }
+
+            if (conflict)
+            {
+                diagnostics.Add(new ScriptDiagnostic(
+                    ScriptDiagnosticCodes.InvalidReference,
+                    CoreSeverity.Error,
+                    string.Empty,
+                    0,
+                    0,
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Two script references named '{ordered[index].Name}' have different assembly images."),
+                    "Pass one image for each reference name."));
+            }
+            else if (!ContainsImage(kept, ordered[index].Image))
+            {
+                kept.Add(ordered[index]);
+            }
+
+            index = groupEnd;
+        }
+
+        if (diagnostics.Count > 0)
+        {
+            return new ScriptCompilationResult(false, [], OrderDiagnostics(diagnostics), false);
+        }
+
+        references = ImmutableArray.CreateRange(kept);
         return null;
+    }
+
+    private static bool SameImage(ImmutableArray<byte> left, ImmutableArray<byte> right) =>
+        left.Length == right.Length && left.AsSpan().SequenceEqual(right.AsSpan());
+
+    private static bool ContainsImage(List<ScriptReferenceAssembly> references, ImmutableArray<byte> image)
+    {
+        foreach (var reference in references)
+        {
+            if (SameImage(reference.Image, image))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int CompareReferences(ScriptReferenceAssembly left, ScriptReferenceAssembly right)

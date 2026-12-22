@@ -63,11 +63,17 @@ public static class ScriptDiagnosticCodes
     /// <summary>The script reads the wall clock or a timer.</summary>
     public const string BlockedTime = "content.script.blocked.time";
 
-    /// <summary>The script uses <see cref="System.Random"/> instead of the deterministic random API.</summary>
+    /// <summary>The script uses a nondeterministic random or hash API.</summary>
     public const string BlockedRandom = "content.script.blocked.random";
 
     /// <summary>The script uses a floating-point or decimal numeric type.</summary>
     public const string BlockedFloatingPoint = "content.script.blocked.floating-point";
+
+    /// <summary>The script uses an API outside the approved script API and .NET subset.</summary>
+    public const string BlockedUnapprovedApi = "content.script.blocked.unapproved";
+
+    /// <summary>The script uses dynamic binding.</summary>
+    public const string BlockedDynamic = "content.script.blocked.dynamic";
 }
 
 /// <summary>

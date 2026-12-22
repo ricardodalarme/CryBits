@@ -25,18 +25,20 @@ public sealed class ScriptCompilerTests
         Assert.False(result.FromCache);
     }
 
-    /// <summary>Two compiles of the same request produce the same bytes.</summary>
+    /// <summary>Two uncached compiles of the same request produce the same bytes.</summary>
     [Fact]
     public void Compile_is_byte_deterministic()
     {
         var reference = ScriptTestApi.Reference;
-        var compiler = new ScriptCompiler();
         var request = ScriptRequests.One(ScriptRequests.MagicChest, reference);
 
-        var first = compiler.Compile(request);
-        var second = compiler.Compile(request);
+        var first = new ScriptCompiler().Compile(request);
+        var second = new ScriptCompiler().Compile(request);
 
         Assert.True(first.Success, ScriptTestApi.Describe(first));
+        Assert.True(second.Success, ScriptTestApi.Describe(second));
+        Assert.False(first.FromCache);
+        Assert.False(second.FromCache);
         Assert.Equal(first.AssemblyBytes, second.AssemblyBytes);
     }
 
@@ -363,5 +365,142 @@ public sealed class ScriptCompilerTests
         Assert.True(result.Success, ScriptTestApi.Describe(result));
         Assert.NotEmpty(result.AssemblyBytes);
         Assert.Equal(before, ScriptLoadProbe.Count);
+    }
+
+    /// <summary>Two identical references with the same image are deduplicated by content.</summary>
+    [Fact]
+    public void Compile_deduplicates_identical_references()
+    {
+        var reference = ScriptTestApi.Reference;
+        var source = new ScriptSource("MagicChest.cs", ScriptRequests.MagicChest);
+        var single = new ScriptCompiler().Compile(new ScriptCompilationRequest([source]) { References = [reference] });
+        Assert.True(single.Success, ScriptTestApi.Describe(single));
+
+        var sameName = new ScriptReferenceAssembly(reference.Name, reference.Image);
+        var repeated = new ScriptCompiler().Compile(new ScriptCompilationRequest([source])
+        {
+            References = [reference, sameName],
+        });
+        Assert.True(repeated.Success, ScriptTestApi.Describe(repeated));
+        Assert.Equal(single.AssemblyBytes, repeated.AssemblyBytes);
+
+        var sameImage = new ScriptReferenceAssembly("Alias.dll", reference.Image);
+        var aliased = new ScriptCompiler().Compile(new ScriptCompilationRequest([source])
+        {
+            References = [reference, sameImage],
+        });
+        Assert.True(aliased.Success, ScriptTestApi.Describe(aliased));
+        Assert.Equal(single.AssemblyBytes, aliased.AssemblyBytes);
+    }
+
+    /// <summary>Two references with the same name and different images are rejected.</summary>
+    [Fact]
+    public void Compile_rejects_conflicting_reference_images()
+    {
+        var reference = ScriptTestApi.Reference;
+        var changedImage = reference.Image.SetItem(
+            reference.Image.Length - 1,
+            (byte)(reference.Image[reference.Image.Length - 1] ^ 0xFF));
+        var conflicting = new ScriptReferenceAssembly(reference.Name, changedImage);
+        var request = new ScriptCompilationRequest([new ScriptSource("MagicChest.cs", ScriptRequests.MagicChest)])
+        {
+            References = [reference, conflicting],
+        };
+
+        var result = new ScriptCompiler().Compile(request);
+
+        Assert.False(result.Success);
+        Assert.Empty(result.AssemblyBytes);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(ScriptDiagnosticCodes.InvalidReference, diagnostic.Code);
+        Assert.NotNull(diagnostic.Suggestion);
+    }
+
+    /// <summary>The embedded reference set is loaded once and shared.</summary>
+    [Fact]
+    public void Embedded_reference_set_is_cached()
+    {
+        var first = ScriptReferenceSet.LoadEmbedded();
+        var second = ScriptReferenceSet.LoadEmbedded();
+
+        Assert.Same(first, second);
+    }
+
+    /// <summary>The embedded reference set excludes Microsoft.CSharp.</summary>
+    [Fact]
+    public void Embedded_reference_set_excludes_microsoft_csharp()
+    {
+        var set = ScriptReferenceSet.LoadEmbedded();
+
+        Assert.DoesNotContain(
+            set.Assemblies,
+            static reference => string.Equals(reference.Name, "Microsoft.CSharp.dll", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A reference set refuses Microsoft.CSharp and a directory scan skips it.</summary>
+    [Fact]
+    public void Reference_set_rejects_microsoft_csharp()
+    {
+        var image = ScriptTestApi.Reference.Image;
+
+        Assert.Throws<ArgumentException>(() => new ScriptReferenceSet(
+            [new ScriptReferenceAssembly("Microsoft.CSharp.dll", image)]));
+
+        using var directory = ScriptTestDirectory.Create();
+        Directory.CreateDirectory(directory.Root);
+        File.WriteAllBytes(Path.Combine(directory.Root, "Microsoft.CSharp.dll"), image.ToArray());
+        var set = ScriptReferenceSet.FromDirectory(directory.Root);
+        Assert.True(set.IsEmpty);
+    }
+
+    /// <summary>A missing type suggests a visible type with a similar name.</summary>
+    [Fact]
+    public void Compile_suggests_a_missing_type()
+    {
+        var source = """
+            using Api;
+
+            public static class Helper
+            {
+                public static void Open(EvntContext e)
+                {
+                }
+            }
+            """;
+
+        var result = new ScriptCompiler().Compile(
+            ScriptRequests.One(source, ScriptTestApi.Reference, "Helper.cs"));
+
+        Assert.False(result.Success);
+        var diagnostic = result.Diagnostics.Single(static item => item.Code == "CS0246");
+        Assert.Equal("Helper.cs", diagnostic.FilePath);
+        Assert.NotNull(diagnostic.Suggestion);
+        Assert.Contains("EventContext", diagnostic.Suggestion, StringComparison.Ordinal);
+    }
+
+    /// <summary>A missing semicolon carries a fix suggestion.</summary>
+    [Fact]
+    public void Compile_suggests_a_semicolon()
+    {
+        var source = """
+            using Api;
+
+            public static class Helper
+            {
+                public static void Open(EventContext e)
+                {
+                    e.Say("hi")
+                }
+            }
+            """;
+
+        var result = new ScriptCompiler().Compile(
+            ScriptRequests.One(source, ScriptTestApi.Reference, "Helper.cs"));
+
+        Assert.False(result.Success);
+        var diagnostic = result.Diagnostics.Single(static item => item.Code == "CS1002");
+        Assert.Equal("Helper.cs", diagnostic.FilePath);
+        Assert.NotNull(diagnostic.Suggestion);
+        Assert.Contains(";", diagnostic.Suggestion, StringComparison.Ordinal);
     }
 }

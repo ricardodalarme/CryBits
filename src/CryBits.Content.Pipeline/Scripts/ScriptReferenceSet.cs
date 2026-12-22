@@ -11,26 +11,41 @@ namespace CryBits.Content.Pipeline.Scripts;
 /// <c>Basic.Reference.Assemblies</c> was checked again for this ticket: the latest package
 /// (1.8.15) ships reference sets up to <c>net10.0</c> and has no .NET 11 set. Rather than depend on
 /// the machine's SDK or shared runtime, the engine embeds the framework reference assemblies from
-/// the targeting pack it was built against (see the <c>EmbedScriptReferenceAssemblies</c> target
-/// in <c>CryBits.Content.Pipeline.csproj</c>) and reads them from its own manifest resources.
+/// the build machine's targeting pack (see the <c>EmbedScriptReferenceAssemblies</c> target in
+/// <c>CryBits.Content.Pipeline.csproj</c>) and reads them from its own manifest resources. The set
+/// is therefore fixed per built engine: the same build inputs produce the same images, while a
+/// different targeting pack version produces a different build.
 /// </para>
 /// <para>
-/// A set is immutable and ordered by name. The compiler creates one Roslyn
-/// <see cref="MetadataReference"/> per image and keeps it for its lifetime, so reference metadata
-/// setup happens once per compiler rather than once per compile.
+/// A set is immutable and ordered by name. <see cref="LoadEmbedded"/> caches the embedded set so
+/// creating another <see cref="ScriptCompiler"/> does not copy every resource again. The compiler
+/// creates one Roslyn <see cref="MetadataReference"/> per image and keeps it for its lifetime, so
+/// reference metadata setup happens once per compiler rather than once per compile.
+/// </para>
+/// <para>
+/// Roslyn is not trim- or Native-AOT-safe; hosts that load scripts cannot use Native AOT
+/// (ADR-074).
 /// </para>
 /// </remarks>
 public sealed class ScriptReferenceSet
 {
     private const string ResourcePrefix = "CryBits.ScriptReferences.";
     private const string CoreReferenceName = "System.Runtime.dll";
+    private const string DisallowedDynamicReference = "Microsoft.CSharp";
+
+    private static readonly Lazy<ScriptReferenceSet> Embedded = new(
+        LoadEmbeddedCore,
+        LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>An empty set. A compiler with no reference assemblies fails with a clear diagnostic.</summary>
     public static ScriptReferenceSet Empty { get; } = new([]);
 
     /// <summary>Creates a set from the supplied assemblies, ordered by name.</summary>
     /// <param name="assemblies">The reference assemblies.</param>
-    /// <exception cref="ArgumentException"><paramref name="assemblies"/> is the default array value.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="assemblies"/> is the default array value, or it contains
+    /// <c>Microsoft.CSharp.dll</c>.
+    /// </exception>
     public ScriptReferenceSet(ImmutableArray<ScriptReferenceAssembly> assemblies)
     {
         if (assemblies.IsDefault)
@@ -40,6 +55,16 @@ public sealed class ScriptReferenceSet
 
         var ordered = new ScriptReferenceAssembly[assemblies.Length];
         assemblies.CopyTo(ordered);
+        foreach (var assembly in ordered)
+        {
+            if (assembly is not null && IsDisallowedDynamicReference(assembly.Name))
+            {
+                throw new ArgumentException(
+                    "Microsoft.CSharp is not part of the script reference set; dynamic binding is not allowed in scripts.",
+                    nameof(assemblies));
+            }
+        }
+
         Array.Sort(ordered, static (left, right) => string.CompareOrdinal(left.Name, right.Name));
         Assemblies = ImmutableArray.Create(ordered);
     }
@@ -51,47 +76,15 @@ public sealed class ScriptReferenceSet
     public bool IsEmpty => Assemblies.IsEmpty;
 
     /// <summary>
-    /// Loads the reference assemblies embedded in the engine assembly.
+    /// Loads the reference assemblies embedded in the engine assembly. The embedded set is loaded
+    /// once and shared by every compiler.
     /// </summary>
     /// <returns>The embedded reference set.</returns>
     /// <exception cref="InvalidOperationException">
     /// The embedded resources are missing or do not include <c>System.Runtime.dll</c>. This means the
     /// engine was built without its targeting-pack resources.
     /// </exception>
-    public static ScriptReferenceSet LoadEmbedded()
-    {
-        var assembly = typeof(ScriptReferenceSet).Assembly;
-        var builder = ImmutableArray.CreateBuilder<ScriptReferenceAssembly>();
-
-        foreach (var resource in assembly.GetManifestResourceNames())
-        {
-            if (!resource.StartsWith(ResourcePrefix, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            using var stream = assembly.GetManifestResourceStream(resource);
-            if (stream is null)
-            {
-                throw new InvalidOperationException(
-                    $"The script reference resource '{resource}' could not be opened. Rebuild CryBits.Content.Pipeline.");
-            }
-
-            using var buffer = new MemoryStream();
-            stream.CopyTo(buffer);
-            builder.Add(new ScriptReferenceAssembly(resource[ResourcePrefix.Length..], ImmutableArray.Create(buffer.ToArray())));
-        }
-
-        var set = new ScriptReferenceSet(builder.ToImmutable());
-        var missing = set.MissingCoreReference();
-        if (missing is not null)
-        {
-            throw new InvalidOperationException(
-                $"The embedded script reference assemblies are incomplete: {missing} is missing. Rebuild CryBits.Content.Pipeline with the .NET targeting pack available.");
-        }
-
-        return set;
-    }
+    public static ScriptReferenceSet LoadEmbedded() => Embedded.Value;
 
     /// <summary>
     /// Loads the framework reference assemblies from a directory, such as the <c>ref/net11.0</c>
@@ -113,6 +106,11 @@ public sealed class ScriptReferenceSet
         foreach (var file in Directory.EnumerateFiles(directory, "*.dll"))
         {
             var name = Path.GetFileName(file);
+            if (IsDisallowedDynamicReference(name))
+            {
+                continue;
+            }
+
             if (name.StartsWith("System", StringComparison.Ordinal)
                 || string.Equals(name, "mscorlib.dll", StringComparison.Ordinal)
                 || string.Equals(name, "netstandard.dll", StringComparison.Ordinal))
@@ -129,6 +127,55 @@ public sealed class ScriptReferenceSet
         }
 
         return new ScriptReferenceSet(builder.ToImmutable());
+    }
+
+    private static ScriptReferenceSet LoadEmbeddedCore()
+    {
+        var assembly = typeof(ScriptReferenceSet).Assembly;
+        var builder = ImmutableArray.CreateBuilder<ScriptReferenceAssembly>();
+
+        foreach (var resource in assembly.GetManifestResourceNames())
+        {
+            if (!resource.StartsWith(ResourcePrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var name = resource[ResourcePrefix.Length..];
+            if (IsDisallowedDynamicReference(name))
+            {
+                continue;
+            }
+
+            using var stream = assembly.GetManifestResourceStream(resource);
+            if (stream is null)
+            {
+                throw new InvalidOperationException(
+                    $"The script reference resource '{resource}' could not be opened. Rebuild CryBits.Content.Pipeline.");
+            }
+
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            builder.Add(new ScriptReferenceAssembly(name, ImmutableArray.Create(buffer.ToArray())));
+        }
+
+        var set = new ScriptReferenceSet(builder.ToImmutable());
+        var missing = set.MissingCoreReference();
+        if (missing is not null)
+        {
+            throw new InvalidOperationException(
+                $"The embedded script reference assemblies are incomplete: {missing} is missing. Rebuild CryBits.Content.Pipeline with the .NET targeting pack available.");
+        }
+
+        return set;
+    }
+
+    private static bool IsDisallowedDynamicReference(string name)
+    {
+        var withoutExtension = name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+            ? name[..^4]
+            : name;
+        return string.Equals(withoutExtension, DisallowedDynamicReference, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Returns the missing core reference name, or <see langword="null"/> when present.</summary>
