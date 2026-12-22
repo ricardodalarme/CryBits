@@ -38,6 +38,9 @@ public sealed class World
         Changes = new ChangeSet();
     }
 
+    /// <summary>Set by the scheduler while a system with enforced writes runs.</summary>
+    internal WriteGuard? Guard { get; set; }
+
     /// <summary>The entity table that owns slots, generations, and signatures.</summary>
     public EntityTable Entities { get; }
 
@@ -103,6 +106,7 @@ public sealed class World
         where T : unmanaged
     {
         var column = Components.Get<T>();
+        Guard?.Check(column);
         if (!Entities.IsAlive(handle) || column.Has(handle))
         {
             return false;
@@ -124,6 +128,7 @@ public sealed class World
         where T : unmanaged
     {
         var column = Components.Get<T>();
+        Guard?.Check(column);
         if (!Entities.IsAlive(handle) || !column.Remove(handle))
         {
             return false;
@@ -132,6 +137,21 @@ public sealed class World
         Entities.RemoveFromSignature(handle, column.Id);
         Changes.MarkStructural(
             new StructuralChange(StructuralChangeKind.ComponentRemoved, handle, Entities.Key(handle), column.Id));
+        return true;
+    }
+
+    /// <summary>Removes a component known only by its identity, for buffered structural commands.</summary>
+    internal bool Remove(EntityHandle handle, ushort componentId, out bool registered)
+    {
+        registered = Components.TryGet(componentId, out var column);
+        if (!registered || !Entities.IsAlive(handle) || !((IComponentColumnMutator)column!).RemoveOwner(handle))
+        {
+            return false;
+        }
+
+        Entities.RemoveFromSignature(handle, componentId);
+        Changes.MarkStructural(
+            new StructuralChange(StructuralChangeKind.ComponentRemoved, handle, Entities.Key(handle), componentId));
         return true;
     }
 
@@ -175,6 +195,7 @@ public sealed class World
     {
         ThrowIfNotAlive(handle);
         var column = Components.Get<T>();
+        Guard?.Check(column);
         var denseIndex = column.RequireDenseIndex(handle);
         var structuralVersion = column.StructuralVersion;
         return new WriteScope<T>(

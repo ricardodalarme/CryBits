@@ -29,12 +29,9 @@ namespace CryBits.Simulation.Buffers;
 /// and the batch continues; it never throws and never aborts the tick.
 /// </para>
 /// <para>
-/// Removing a component by identity resolves the component type through the published component catalog
-/// (<see cref="ComponentSchemaCatalog"/>). A world that registers a component outside that catalog can be
-/// added through <see cref="AddComponent{T}"/> but not removed through
-/// <see cref="RemoveComponent(in RemoveComponentCommand)"/>; such a command is recorded as
-/// <see cref="StructuralCommandRejectionReason.UnsupportedComponent"/>. The catalog-driven test suite
-/// guards the removal table, so a new published component fails fast instead of surfacing as a rejection.
+/// Removing a component by identity works for every component the world registers. An identity the world
+/// does not register is recorded as <see cref="StructuralCommandRejectionReason.UnknownComponent"/> when
+/// the engine publishes it and <see cref="StructuralCommandRejectionReason.UnsupportedComponent"/> otherwise.
 /// </para>
 /// <para>
 /// Applying structural changes does not update <see cref="Ecs.Spatial.ZoneSpatialIndex"/>. A spawn or an
@@ -56,33 +53,12 @@ public sealed class StructuralCommandBuffer
     private readonly List<RemoveComponentCommand> _removals = [];
     private readonly Dictionary<Type, IAddStore> _addStores = [];
     private readonly List<IAddStore> _addOrder = [];
-    private readonly Dictionary<ushort, IComponentRemover> _removers;
     private readonly List<StructuralCommandRejected> _rejections = [];
     private readonly HashSet<EntityKey> _batchSpawnKeys = [];
 
     /// <summary>Initializes an empty structural command buffer.</summary>
     public StructuralCommandBuffer()
     {
-        _removers = new Dictionary<ushort, IComponentRemover>(16)
-        {
-            [ComponentId.Position] = new ComponentRemover<Position>(),
-            [ComponentId.Movement] = new ComponentRemover<MovementComponent>(),
-            [ComponentId.Vitals] = new ComponentRemover<Vitals>(),
-            [ComponentId.Appearance] = new ComponentRemover<Appearance>(),
-            [ComponentId.PlayerProfile] = new ComponentRemover<PlayerProfile>(),
-            [ComponentId.NpcState] = new ComponentRemover<NpcState>(),
-            [ComponentId.PathFollow] = new ComponentRemover<PathFollow>(),
-            [ComponentId.Aggro] = new ComponentRemover<Aggro>(),
-            [ComponentId.Combat] = new ComponentRemover<Combat>(),
-            [ComponentId.Progression] = new ComponentRemover<Progression>(),
-            [ComponentId.Spawn] = new ComponentRemover<SpawnComponent>(),
-            [ComponentId.ZoneTransfer] = new ComponentRemover<ZoneTransfer>(),
-            [ComponentId.Inventory] = new ComponentRemover<InventoryState>(),
-            [ComponentId.Equipment] = new ComponentRemover<EquipmentState>(),
-            [ComponentId.Hotbar] = new ComponentRemover<HotbarState>(),
-            [ComponentId.ShopSession] = new ComponentRemover<ShopSession>(),
-            [ComponentId.GroundItem] = new ComponentRemover<GroundItem>(),
-        };
     }
 
     /// <summary>The number of pending structural commands across every kind.</summary>
@@ -334,19 +310,7 @@ public sealed class StructuralCommandBuffer
             return;
         }
 
-        if (!_removers.TryGetValue(command.ComponentId, out var remover))
-        {
-            Reject(
-                StructuralCommandKind.RemoveComponent,
-                command.Handle,
-                EntityKey.Empty,
-                command.ComponentId,
-                StructuralCommandRejectionReason.UnsupportedComponent,
-                sequence);
-            return;
-        }
-
-        var reason = remover.Apply(world, command.Handle);
+        var reason = Remove(world, command.Handle, command.ComponentId);
         if (reason != StructuralCommandRejectionReason.None)
         {
             Reject(
@@ -357,6 +321,23 @@ public sealed class StructuralCommandBuffer
                 reason,
                 sequence);
         }
+    }
+
+    private static StructuralCommandRejectionReason Remove(World world, EntityHandle handle, ushort componentId)
+    {
+        if (world.Remove(handle, componentId, out var registered))
+        {
+            return StructuralCommandRejectionReason.None;
+        }
+
+        if (registered)
+        {
+            return StructuralCommandRejectionReason.MissingComponent;
+        }
+
+        return ComponentSchemaCatalog.TryGet(componentId, out _)
+            ? StructuralCommandRejectionReason.UnknownComponent
+            : StructuralCommandRejectionReason.UnsupportedComponent;
     }
 
     /// <summary>Records one rejection fact.</summary>
@@ -455,39 +436,5 @@ public sealed class StructuralCommandBuffer
 
         /// <inheritdoc />
         public void ClearValues() => Values.Clear();
-    }
-
-    /// <summary>The non-generic removal route of one component type.</summary>
-    private interface IComponentRemover
-    {
-        /// <summary>Removes the component from a live entity through the world write API.</summary>
-        /// <param name="world">The world the removal mutates.</param>
-        /// <param name="handle">The live handle of the entity.</param>
-        /// <returns><see cref="StructuralCommandRejectionReason.None"/> when the component was removed.</returns>
-        StructuralCommandRejectionReason Apply(World world, EntityHandle handle);
-    }
-
-    /// <summary>The removal route of one component type.</summary>
-    /// <typeparam name="T">The unmanaged component type.</typeparam>
-    private sealed class ComponentRemover<T> : IComponentRemover
-        where T : unmanaged
-    {
-        /// <inheritdoc />
-        public StructuralCommandRejectionReason Apply(World world, EntityHandle handle)
-        {
-            if (!world.Components.TryGet<T>(out _))
-            {
-                return StructuralCommandRejectionReason.UnknownComponent;
-            }
-
-            if (!world.Has<T>(handle))
-            {
-                return StructuralCommandRejectionReason.MissingComponent;
-            }
-
-            return world.Remove<T>(handle)
-                ? StructuralCommandRejectionReason.None
-                : StructuralCommandRejectionReason.MissingComponent;
-        }
     }
 }

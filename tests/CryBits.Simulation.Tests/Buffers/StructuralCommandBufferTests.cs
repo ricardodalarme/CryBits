@@ -172,7 +172,7 @@ public sealed class StructuralCommandBufferTests
         Assert.Equal(StructuralCommandRejectionReason.MissingComponent, rejection.Reason);
     }
 
-    /// <summary>A component identity outside the published catalog has no removal route and is recorded.</summary>
+    /// <summary>An identity neither the engine nor the world knows is recorded.</summary>
     [Fact]
     public void An_unsupported_component_identity_is_recorded()
     {
@@ -181,12 +181,28 @@ public sealed class StructuralCommandBufferTests
         world.Add(handle, new BufferPing(3));
 
         var buffer = new StructuralCommandBuffer();
-        buffer.RemoveComponent(new RemoveComponentCommand(handle, 200));
+        buffer.RemoveComponent(new RemoveComponentCommand(handle, 250));
         buffer.Apply(world);
 
         var rejection = Assert.Single(buffer.Rejections.ToArray());
         Assert.Equal(StructuralCommandRejectionReason.UnsupportedComponent, rejection.Reason);
         Assert.True(world.Has<BufferPing>(handle));
+    }
+
+    /// <summary>A component the engine does not publish is removed like any other.</summary>
+    [Fact]
+    public void A_registered_component_outside_the_catalog_is_removed_by_identity()
+    {
+        var world = BufferTestKit.NewWorld();
+        var handle = world.Create(BufferTestKit.Key(1));
+        world.Add(handle, new BufferPing(3));
+
+        var buffer = new StructuralCommandBuffer();
+        buffer.RemoveComponent(new RemoveComponentCommand(handle, world.Components.Get<BufferPing>().Id));
+        buffer.Apply(world);
+
+        Assert.Empty(buffer.Rejections.ToArray());
+        Assert.False(world.Has<BufferPing>(handle));
     }
 
     /// <summary>An empty spawn key is recorded instead of throwing out of the boundary.</summary>

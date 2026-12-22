@@ -1,3 +1,6 @@
+using CryBits.Core.Collections;
+using CryBits.Simulation.Ecs;
+
 namespace CryBits.Simulation.Scheduling;
 
 /// <summary>
@@ -12,15 +15,21 @@ internal sealed class SystemPhasePlan
 {
     private readonly SystemDescriptor[] _systems;
     private readonly TickCadence[] _cadences;
+    private readonly WriteGuard?[] _guards;
 
-    internal SystemPhasePlan(SystemDescriptor[] systems)
+    internal SystemPhasePlan(SystemDescriptor[] systems, ComponentRegistry components)
     {
         _systems = systems;
         _cadences = new TickCadence[systems.Length];
+        _guards = new WriteGuard?[systems.Length];
 
         for (var i = 0; i < systems.Length; i++)
         {
             _cadences[i] = TickCadence.EveryN(systems[i].Cadence);
+            if (systems[i].EnforceWrites)
+            {
+                _guards[i] = Guard(systems[i], components);
+            }
         }
     }
 
@@ -37,7 +46,29 @@ internal sealed class SystemPhasePlan
                 continue;
             }
 
-            _systems[i].Instance.Execute(in context);
+            context.World.Guard = _guards[i];
+            try
+            {
+                _systems[i].Instance.Execute(in context);
+            }
+            finally
+            {
+                context.World.Guard = null;
+            }
         }
+    }
+
+    private static WriteGuard Guard(SystemDescriptor system, ComponentRegistry components)
+    {
+        var allowed = default(BitSet256);
+        foreach (var column in components.All)
+        {
+            if (system.Writes.Contains(column.ComponentType))
+            {
+                allowed.Set(column.Id);
+            }
+        }
+
+        return new WriteGuard(system.SystemType, allowed);
     }
 }

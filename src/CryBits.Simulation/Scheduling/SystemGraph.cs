@@ -35,11 +35,8 @@ namespace CryBits.Simulation.Scheduling;
 /// at build time and stored in arrays.
 /// </para>
 /// <para>
-/// TODO(scheduler): debug builds do not assert yet that a system only writes its declared components.
-/// Undeclared-write detection is owned by the scheduler surface as a follow-up, because the world change
-/// set records masks per entity rather than per system and attribution needs per-system flush points.
-/// The begin/end seam for those flush points is <see cref="ISystemPhaseBoundary"/>; the mask comparison is
-/// deferred to that same follow-up rather than to another work package.
+/// A system whose descriptor sets <see cref="SystemDescriptor.EnforceWrites"/> throws when it writes, adds or
+/// removes a component it did not declare. Buffered structural commands and reads are not checked.
 /// </para>
 /// </remarks>
 public sealed class SystemGraph
@@ -127,12 +124,13 @@ public sealed class SystemGraph
             var nodes = SelectPhase(declared, phase);
             var indices = Index(nodes);
             var adjacency = BuildAdjacency(nodes, indices, byType, phase);
+            AddNamedEdges(nodes, adjacency, declared, phase);
 
             RejectCycles(nodes, adjacency, phase);
             ValidatePairs(nodes, adjacency, phase, hazards);
 
             var ordered = TopologicalOrder(nodes, adjacency);
-            plans[phaseIndex] = new SystemPhasePlan(ordered);
+            plans[phaseIndex] = new SystemPhasePlan(ordered, components);
 
             for (var i = 0; i < ordered.Length; i++)
             {
@@ -383,6 +381,64 @@ public sealed class SystemGraph
         }
 
         return adjacency;
+    }
+
+    /// <summary>Adds the edges of the ordering constraints that name a system or a stage.</summary>
+    private static void AddNamedEdges(
+        SystemDescriptor[] nodes,
+        bool[] adjacency,
+        List<SystemDescriptor> declared,
+        SystemPhase phase)
+    {
+        var n = nodes.Length;
+        for (var i = 0; i < n; i++)
+        {
+            Add(nodes[i].RunsAfter, mustRunBeforeNode: true);
+            Add(nodes[i].RunsBefore, mustRunBeforeNode: false);
+
+            void Add(IReadOnlyList<string> names, bool mustRunBeforeNode)
+            {
+                foreach (var name in names)
+                {
+                    var found = false;
+                    for (var j = 0; j < n; j++)
+                    {
+                        if (j != i && Matches(nodes[j], name))
+                        {
+                            adjacency[mustRunBeforeNode ? (j * n) + i : (i * n) + j] = true;
+                            found = true;
+                        }
+                    }
+
+                    if (found || Matches(nodes[i], name))
+                    {
+                        continue;
+                    }
+
+                    var type = nodes[i].SystemType;
+                    if (declared.Exists(other => Matches(other, name)))
+                    {
+                        throw new SystemGraphException(
+                            SystemGraphErrorCode.CrossPhaseOrdering,
+                            $"The system {Describe(type)} of phase {phase} orders itself against '{name}', which runs in another phase; an ordering constraint cannot cross a phase.",
+                            [type]);
+                    }
+
+                    var known = declared.SelectMany(other => new[] { other.Name, other.Stage })
+                        .OfType<string>()
+                        .Distinct()
+                        .Order(StringComparer.Ordinal);
+                    throw new SystemGraphException(
+                        SystemGraphErrorCode.UnknownOrderingTarget,
+                        $"The system {Describe(type)} orders itself against '{name}', which no system or stage is called. Known names: {string.Join(", ", known)}.",
+                        [type]);
+                }
+            }
+        }
+
+        static bool Matches(SystemDescriptor system, string name) =>
+            string.Equals(system.Name, name, StringComparison.Ordinal)
+            || string.Equals(system.Stage, name, StringComparison.Ordinal);
     }
 
     /// <summary>Rejects a cycle in the ordering constraints of one phase.</summary>

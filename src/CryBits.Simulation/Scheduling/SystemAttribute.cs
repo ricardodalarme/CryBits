@@ -59,6 +59,21 @@ public sealed class SystemAttribute : Attribute
     /// <summary>The system types that must run after this system in the same phase.</summary>
     public Type[] Before { get; init; } = [];
 
+    /// <summary>The name other systems order themselves against, such as <c>mygame.mining</c>.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>
+    /// A group this system belongs to, such as <c>rpg.combat</c>. Ordering against a stage orders against
+    /// every system in it, so a module does not have to know which systems are there.
+    /// </summary>
+    public string? Stage { get; init; }
+
+    /// <summary>System or stage names that must run before this system in the same phase.</summary>
+    public string[] RunsAfter { get; init; } = [];
+
+    /// <summary>System or stage names that must run after this system in the same phase.</summary>
+    public string[] RunsBefore { get; init; } = [];
+
     /// <summary>The every-N tick interval, where one means every tick.</summary>
     /// <remarks>Must be positive. Defaults to every tick.</remarks>
     public int Cadence { get; init; } = 1;
