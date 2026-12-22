@@ -275,6 +275,209 @@ public sealed class CharacterAnimationTests
         Assert.Equal(new RectF(0, 0, 16, 16), AnimationFrameResolver.Resolve(asset, tick: 10));
     }
 
+
+    /// <summary>Diagonal walks advance with distance instead of a frozen coordinate sum.</summary>
+    [Theory]
+    [InlineData(45, -45, 57, 1)]
+    [InlineData(-45, 45, 25, 3)]
+    public void Diagonal_walk_phase_advances_with_travelled_distance(int deltaX, int deltaY, byte heading, int row)
+    {
+        ReplicaWorld replica = MovingReplica(
+            Direction.Down,
+            new MovementView(heading, MovementPace.Walk, true),
+            WorldPosition.Zero);
+
+        for (var tick = 0; tick <= 9; tick++)
+        {
+            var shown = new WorldPosition(deltaX * tick, deltaY * tick);
+            if (tick > 0)
+            {
+                Advance(replica, shown, (ulong)(tick + 1));
+            }
+
+            ReplicaEntity entity = replica.Entities.Single();
+            RectF? frame = CharacterAnimationPlayer.ResolveFrame(
+                entity,
+                Sheet,
+                null,
+                tick: 0,
+                shown,
+                WorldUnitsPerPixel);
+
+            // Each diagonal step covers floor(sqrt(45^2 + 45^2)) = 63 world units.
+            int expected = (int)(((long)tick * 63 / 512) % 2);
+            Assert.Equal(FrameRect(row, 2 + expected), frame);
+        }
+    }
+
+    /// <summary>Moving left or up from positive coordinates advances the walk forward.</summary>
+    [Theory]
+    [InlineData(-64, 0, 33, 3)]
+    [InlineData(0, -64, 49, 0)]
+    public void Reverse_axis_walk_phase_advances_with_travelled_distance(
+        int deltaX,
+        int deltaY,
+        byte heading,
+        int row)
+    {
+        var start = new WorldPosition(deltaX == 0 ? 0 : 512, deltaY == 0 ? 0 : 512);
+        ReplicaWorld replica = MovingReplica(
+            Direction.Down,
+            new MovementView(heading, MovementPace.Walk, true),
+            start);
+
+        for (var tick = 0; tick <= 8; tick++)
+        {
+            var shown = new WorldPosition(start.X + (deltaX * tick), start.Y + (deltaY * tick));
+            if (tick > 0)
+            {
+                Advance(replica, shown, (ulong)(tick + 1));
+            }
+
+            ReplicaEntity entity = replica.Entities.Single();
+            RectF? frame = CharacterAnimationPlayer.ResolveFrame(
+                entity,
+                Sheet,
+                null,
+                tick: 0,
+                shown,
+                WorldUnitsPerPixel);
+
+            int expected = tick == 8 ? 1 : 0;
+            Assert.Equal(FrameRect(row, 2 + expected), frame);
+        }
+    }
+
+    /// <summary>Turning around keeps adding distance instead of rewinding the frame phase.</summary>
+    [Fact]
+    public void Walk_phase_tracks_the_path_through_a_turnaround()
+    {
+        ReplicaWorld replica = MovingReplica(
+            Direction.Right,
+            new MovementView(1, MovementPace.Walk, true),
+            WorldPosition.Zero);
+
+        for (var tick = 1; tick <= 16; tick++)
+        {
+            int x = tick <= 8 ? tick * 64 : (16 - tick) * 64;
+            var shown = new WorldPosition(x, 0);
+            Advance(replica, shown, (ulong)(tick + 1));
+
+            ReplicaEntity entity = replica.Entities.Single();
+            RectF? frame = CharacterAnimationPlayer.ResolveFrame(
+                entity,
+                Sheet,
+                null,
+                tick: 0,
+                shown,
+                WorldUnitsPerPixel);
+
+            int expected = tick switch
+            {
+                8 => 1,
+                12 => 1,
+                16 => 0,
+                _ => (tick / 8) % 2,
+            };
+            Assert.Equal(FrameRect(1, 2 + expected), frame);
+        }
+    }
+
+    /// <summary>The legacy two-step cycle also advances by travelled distance in every direction.</summary>
+    [Theory]
+    [InlineData(45, -45, 57, 1)]
+    [InlineData(-64, 0, 33, 3)]
+    public void Legacy_sheet_phase_follows_travelled_distance(int deltaX, int deltaY, byte heading, int row)
+    {
+        var legacy = new AssetDescriptor(
+            SpriteId,
+            AssetKind.SpriteSheet,
+            ContentHash.FromUtf8("legacy-sheet"),
+            48,
+            64,
+            0,
+            0,
+            0,
+            [.. Enumerable.Repeat(new AnimationFrame(0, 0, 16, 16, 6), 12)]);
+        var movement = new MovementView(heading, MovementPace.Walk, true);
+        var start = deltaX < 0 ? new WorldPosition(512, 0) : WorldPosition.Zero;
+        ReplicaWorld replica = MovingReplica(Direction.Left, movement, start);
+        var shown = new WorldPosition(start.X, start.Y);
+        for (var tick = 1; tick <= 9; tick++)
+        {
+            shown = new WorldPosition(start.X + (deltaX * tick), start.Y + (deltaY * tick));
+            Advance(replica, shown, (ulong)(tick + 1));
+        }
+
+        RectF? frame = CharacterAnimationPlayer.ResolveFrame(
+            replica.Entities.Single(),
+            legacy,
+            null,
+            tick: 0,
+            shown,
+            WorldUnitsPerPixel);
+
+        // Nine diagonal ticks cover 567 units; eight left ticks cover 512 units: both reach step two.
+        Assert.Equal(new RectF(32, row * FrameHeight, FrameWidth, FrameHeight), frame);
+    }
+
+    private static ReplicaWorld MovingReplica(
+        Direction facing,
+        MovementView movement,
+        WorldPosition start)
+    {
+        var replica = new ReplicaWorld();
+        ReplicaApplyResult result = replica.Apply(new ReplicaSnapshot(
+            serverTick: 1,
+            snapshotSequence: 1,
+            baselineSequence: 0,
+            ackInputSequence: 0,
+            keyframe: true,
+            [
+                new ReplicaSpawn(
+                    new WireEntityId(1),
+                    Key,
+                    EntityKind.Player,
+                    new ReplicaComponentSet(
+                        new PositionView(default, start, facing),
+                        null,
+                        new AppearanceView(SpriteId, 0, 0, 0, 0),
+                        null,
+                        movement)),
+            ],
+            updates: [],
+            despawns: []));
+        if (!result.Applied)
+        {
+            throw new InvalidOperationException("Fixture keyframe was rejected.");
+        }
+
+        return replica;
+    }
+
+    private static void Advance(ReplicaWorld replica, WorldPosition position, ulong serverTick)
+    {
+        ReplicaApplyResult result = replica.Apply(new ReplicaSnapshot(
+            serverTick,
+            snapshotSequence: (uint)serverTick,
+            baselineSequence: 1,
+            ackInputSequence: 0,
+            keyframe: false,
+            spawns: [],
+            updates: [new ReplicaUpdate(
+                new WireEntityId(1),
+                new ReplicaComponentSet(
+                    new PositionView(default, position, Direction.None),
+                    null,
+                    null,
+                    null))],
+            despawns: []));
+        if (!result.Applied)
+        {
+            throw new InvalidOperationException("Fixture update was rejected.");
+        }
+    }
+
     private static RectF? Frame(
         ReplicaEntity entity,
         ulong tick = 0,

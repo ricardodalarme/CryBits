@@ -209,7 +209,7 @@ public static class CharacterAnimationPlayer
         int direction = DirectionIndex(sheet.Directions, entity);
         int framesPerDirection = clip!.FramesPerDirection(sheet.Directions);
         int frame = IsMovement(animation)
-            ? MovementFrame(asset, clip, direction, framesPerDirection, shown, worldUnitsPerPixel)
+            ? MovementFrame(asset, clip, direction, framesPerDirection, entity, shown, worldUnitsPerPixel)
             : TimedFrame(asset, clip, direction, framesPerDirection, animation, cue, tick);
 
         int frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
@@ -262,13 +262,14 @@ public static class CharacterAnimationPlayer
         SpriteSheetAnimation clip,
         int direction,
         int framesPerDirection,
+        ReplicaEntity entity,
         WorldPosition shown,
         int worldUnitsPerPixel)
     {
         int firstFrame = clip.FrameIndices[direction * framesPerDirection];
         AnimationFrame source = asset.Frames[firstFrame];
         int stepUnits = Math.Max(1, source.Width * worldUnitsPerPixel / 2);
-        long distance = Math.Abs((long)shown.X + shown.Y);
+        long distance = entity.TravelDistanceAt(shown);
         return (int)((distance / stepUnits) % framesPerDirection);
     }
 
@@ -349,7 +350,7 @@ public static class CharacterAnimationPlayer
         {
             // Keep the original two-step legacy cycle while new sheets use named clips.
             var stepUnits = Math.Max(1, width * worldUnitsPerPixel / 2);
-            long distance = Math.Abs((long)shown.X + shown.Y);
+            long distance = entity.TravelDistanceAt(shown);
             column = 1 + (int)((distance / stepUnits) & 1);
         }
 

@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Rendering.Views;
 
@@ -84,6 +85,51 @@ public sealed class ReplicaEntity
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
 
+    /// <summary>The distance this entity has travelled across its retained position history.</summary>
+    /// <remarks>
+    /// Animation phase advances by the path actually walked, including diagonals and reversals, rather
+    /// than by a signed coordinate sum that freezes or runs backwards. A keyframe resets the total
+    /// because it replaces the authoritative timeline.
+    /// </remarks>
+    internal long TravelledUnits { get; private set; }
+
+    /// <summary>Gets the travel distance represented by the authoritative samples and a shown position.</summary>
+    /// <param name="shown">The world position the entity is being drawn at this frame.</param>
+    /// <returns>The distance in world units travelled through the newest shown position.</returns>
+    internal long TravelDistanceAt(WorldPosition shown)
+    {
+        if (!PositionHistory.HasSamples)
+        {
+            return Distance(Position.World, shown);
+        }
+
+        WorldPosition newest = Position.World;
+        if (PositionHistory.Count < 2)
+        {
+            return Distance(newest, shown);
+        }
+
+        WorldPosition previous = PositionHistory.Samples[^2].Value.World;
+        long segment = Distance(previous, newest);
+        long cumulative = TravelledUnits;
+
+        long deltaX = (long)newest.X - previous.X;
+        long deltaY = (long)newest.Y - previous.Y;
+        long offsetX = (long)shown.X - previous.X;
+        long offsetY = (long)shown.Y - previous.Y;
+        Int128 lengthSquared = ((Int128)deltaX * deltaX) + ((Int128)deltaY * deltaY);
+        Int128 along = ((Int128)offsetX * deltaX) + ((Int128)offsetY * deltaY);
+
+        if (along > 0 && along < lengthSquared)
+        {
+            return cumulative - segment + Distance(previous, shown);
+        }
+
+        return along <= 0
+            ? cumulative - segment + Distance(previous, shown)
+            : cumulative + Distance(newest, shown);
+    }
+
     /// <summary>Re-identifies the entity under a new wire alias.</summary>
     /// <param name="wireId">The new session-scoped alias.</param>
     /// <exception cref="ArgumentException"><paramref name="wireId"/> is <see cref="WireEntityId.None"/>.</exception>
@@ -114,6 +160,7 @@ public sealed class ReplicaEntity
         if (resetHistory)
         {
             PositionHistory.Clear();
+            TravelledUnits = 0;
         }
 
         Apply(components, serverTick, sequence);
@@ -131,10 +178,28 @@ public sealed class ReplicaEntity
     /// <inheritdoc />
     public override string ToString() => $"{Kind}:{WireId}";
 
+    private static long Distance(WorldPosition from, WorldPosition to)
+    {
+        long deltaX = Math.Abs((long)to.X - from.X);
+        long deltaY = Math.Abs((long)to.Y - from.Y);
+        if (deltaX > int.MaxValue / 2L || deltaY > int.MaxValue / 2L)
+        {
+            // Extreme hostile coordinates cannot be squared into a long; keep a monotonic bound.
+            return Math.Max(deltaX, deltaY);
+        }
+
+        return IntegerMath.Sqrt((deltaX * deltaX) + (deltaY * deltaY));
+    }
+
     private void Apply(in ReplicaComponentSet components, ulong serverTick, uint sequence)
     {
         if (components.Position is { } position)
         {
+            if (PositionHistory.HasSamples && serverTick > PositionHistory.NewestTick)
+            {
+                TravelledUnits += Distance(Position.World, position.World);
+            }
+
             Position = position;
             PositionHistory.Add(serverTick, sequence, position);
         }
