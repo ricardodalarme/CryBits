@@ -5,6 +5,7 @@ using Gum.Forms.Controls;
 using Gum.Managers;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
+using Gum.GueDeriving;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary;
 
@@ -49,10 +50,17 @@ internal sealed class PrototypeGame : Game
 
     protected override void Initialize()
     {
-        var (project, reads) = BundledInterface.Mount(Path.Combine(AppContext.BaseDirectory, "ui"), "Hud.gumj");
+        var (project, reads) = BundledInterface.Mount(Path.Combine(AppContext.BaseDirectory, "ui"), "Hud.gumj", _options.Font);
         _bundleReads = reads;
         var loaded = GumService.Default.Initialize(this, project)
             ?? throw new InvalidDataException("The Gum project did not load.");
+        if (_options.Font is not null)
+        {
+            // Adds a glyph to the live atlas the first time a text needs it.
+            TextRuntime.UseAutomaticFontGrowth = true;
+            GumService.Default.UseKernSmith();
+        }
+
         GumService.Default.UseKeyboardDefaults();
         GumService.Default.UseGamepadDefaults();
 

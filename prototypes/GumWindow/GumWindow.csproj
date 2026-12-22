@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Gum.MonoGame" />
+    <PackageReference Include="KernSmith.MonoGameGum" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
   </ItemGroup>
   <!-- The interface is copied beside the program only to be read once into memory, like a bundle. -->
