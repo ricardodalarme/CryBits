@@ -25,6 +25,7 @@ Numbers are tile numbers in the pack's `Tilemap/tilemap_packed.png`, counted lef
 | `assets/sprites/hero-female.png` | Tiny Dungeon 99 |
 | `assets/sprites/shopkeeper.png` | Tiny Dungeon 86 |
 | `assets/sprites/spider.png` | Tiny Dungeon 122 |
+| `assets/icons/gold.png` | Drawn for this repository (CC0) |
 | `assets/icons/health-potion.png` | Tiny Dungeon 115 |
 | `assets/icons/mana-potion.png` | Tiny Dungeon 116 |
 | `assets/icons/short-sword.png` | Tiny Dungeon 104 |

@@ -9,6 +9,8 @@
     "item.mana_potion.description": "Restores 30 mana.",
     "item.short_sword.name": "Short sword",
     "item.short_sword.description": "Light and reliable.",
+    "item.gold.name": "Gold",
+    "item.gold.description": "What shops take and pay.",
     "item.iron_shield.name": "Iron shield",
     "item.iron_shield.description": "Turns aside fangs and claws.",
     "item.woodsman_axe.name": "Woodsman's axe",

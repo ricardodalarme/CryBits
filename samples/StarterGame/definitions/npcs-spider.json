@@ -24,6 +24,12 @@
       "experienceReward": 40,
       "drops": [
         {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 1000,
+          "minAmount": 3,
+          "maxAmount": 8
+        },
+        {
           "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
           "chancePerMille": 700,
           "minAmount": 1,
