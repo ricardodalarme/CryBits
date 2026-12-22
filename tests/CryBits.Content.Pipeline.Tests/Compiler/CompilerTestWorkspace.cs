@@ -1,5 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Bundles;
@@ -131,8 +132,12 @@ internal sealed class CompilerTestWorkspace : IDisposable
     /// <summary>Compiles the workspace.</summary>
     /// <param name="strict">Whether warnings block.</param>
     /// <param name="outputPath">An optional bundle output path.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <returns>The compile result.</returns>
-    public ContentCompileResult Compile(bool strict = true, string? outputPath = null) =>
+    public ContentCompileResult Compile(
+        bool strict = true,
+        string? outputPath = null,
+        EffectRegistry? effects = null) =>
         ContentCompiler.Compile(
             new ContentCompileRequest(
                 AuthoringRoot,
@@ -140,15 +145,19 @@ internal sealed class CompilerTestWorkspace : IDisposable
                 Revision,
                 SchemaVersion,
                 strict,
-                outputPath));
+                outputPath,
+                effects));
 
     /// <summary>Compiles the workspace and returns the bundle bytes.</summary>
     /// <param name="strict">Whether warnings block.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <returns>The bundle bytes and the compile result.</returns>
-    public (byte[] Bytes, ContentCompileResult Result) CompileToBytes(bool strict = true)
+    public (byte[] Bytes, ContentCompileResult Result) CompileToBytes(
+        bool strict = true,
+        EffectRegistry? effects = null)
     {
         var output = Path.Combine(_root, "out", "content.cbz");
-        var result = Compile(strict, output);
+        var result = Compile(strict, output, effects);
         Assert.True(result.Success, Describe(result));
         return (File.ReadAllBytes(output), result);
     }

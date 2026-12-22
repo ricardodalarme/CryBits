@@ -20,6 +20,15 @@ internal static class EffectRules
         foreach (var definition in context.Definitions.Items.All)
         {
             var source = ValidationSources.Definition("item", definition.Id.Value);
+            if (definition.Effects.Length > EffectLimits.MaxEffectsPerItem)
+            {
+                context.Error(
+                    ValidationCodes.InvalidEffect,
+                    FormattableString.Invariant(
+                        $"The item has {definition.Effects.Length} effects, above the {EffectLimits.MaxEffectsPerItem}-effect per-item limit; the whole list would not apply atomically."),
+                    source);
+            }
+
             for (var index = 0; index < definition.Effects.Length; index++)
             {
                 ValidateEffect(context, definition.Effects[index], source, index);
@@ -33,7 +42,7 @@ internal static class EffectRules
         string source,
         int index)
     {
-        if (!EffectRegistry.BuiltIn.TryGetName(effect.GetType(), out var typeName))
+        if (!context.Effects.TryGetName(effect.GetType(), out var typeName))
         {
             context.Error(
                 ValidationCodes.UnknownEffect,

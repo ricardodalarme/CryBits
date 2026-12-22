@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Serialization;
@@ -35,13 +36,18 @@ namespace CryBits.Content.Pipeline;
 /// The optional bundle output path. When absent, the compiler still builds and hashes the bundle but
 /// does not write it; <see cref="ContentCompileResult.BundlePath"/> is then <see langword="null"/>.
 /// </param>
+/// <param name="Effects">
+/// The effect registry that recognizes authored discriminators and serializes custom effects, or
+/// <see langword="null"/> for <see cref="EffectRegistry.BuiltIn"/>.
+/// </param>
 public sealed record ContentCompileRequest(
     string AuthoringRoot,
     string AssetRoot,
     ContentRevision Revision,
     ContentSchemaVersion SchemaVersion,
     bool Strict = true,
-    string? OutputPath = null);
+    string? OutputPath = null,
+    EffectRegistry? Effects = null);
 
 /// <summary>The outcome of one deterministic content compile.</summary>
 /// <param name="Success">Whether the bundle was emitted.</param>
@@ -100,7 +106,11 @@ public static class ContentCompiler
         SnapshotCompilation? compilation;
         try
         {
-            authoring = AuthoringLoader.Load(request.AuthoringRoot, request.AssetRoot, diagnostics);
+            authoring = AuthoringLoader.Load(
+                request.AuthoringRoot,
+                request.AssetRoot,
+                diagnostics,
+                request.Effects ?? EffectRegistry.BuiltIn);
             if (authoring is null)
             {
                 return Failure(request, schemaHash, diagnostics);
@@ -130,7 +140,7 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
-        var report = ContentValidator.Validate(compilation.Snapshot);
+        var report = ContentValidator.Validate(compilation.Snapshot, request.Effects ?? EffectRegistry.BuiltIn);
         diagnostics.AddRange(report.Diagnostics);
 
         if (IsBlocked(request.Strict, diagnostics))
@@ -153,7 +163,8 @@ public static class ContentCompiler
                 authoring,
                 schemaHash,
                 errorCount,
-                warningCount);
+                warningCount,
+                request.Effects ?? EffectRegistry.BuiltIn);
         }
         catch (BundleSectionTooLargeException exception)
         {

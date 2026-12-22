@@ -35,10 +35,12 @@ internal static class ContentSectionWriters
 
     /// <summary>Encodes the definitions section.</summary>
     /// <param name="definitions">The definition set.</param>
+    /// <param name="effects">The effect registry that serializes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <returns>The canonical payload.</returns>
-    internal static byte[] WriteDefinitions(DefinitionSet definitions)
+    internal static byte[] WriteDefinitions(DefinitionSet definitions, EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(definitions);
+        var registry = effects ?? EffectRegistry.BuiltIn;
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
@@ -89,7 +91,7 @@ internal static class ContentSectionWriters
             writer.WriteUInt32(checked((uint)definition.Effects.Length));
             foreach (var effect in definition.Effects)
             {
-                WriteEffect(writer, effect);
+                WriteEffect(writer, effect, registry);
             }
         }
 
@@ -426,9 +428,9 @@ internal static class ContentSectionWriters
         }
     }
 
-    private static void WriteEffect(SectionWriter writer, Effect effect)
+    private static void WriteEffect(SectionWriter writer, Effect effect, EffectRegistry registry)
     {
-        if (!EffectRegistry.BuiltIn.TryGetName(effect.GetType(), out var typeName))
+        if (!registry.TryGetName(effect.GetType(), out var typeName))
         {
             throw new InvalidOperationException(
                 FormattableString.Invariant(
@@ -482,9 +484,47 @@ internal static class ContentSectionWriters
                 break;
 
             default:
-                throw new InvalidOperationException(
-                    FormattableString.Invariant(
-                        $"The effect type {effect.GetType().Name} has no bundle writer."));
+                if (!registry.TryGetCodec(effect.GetType(), out var codec))
+                {
+                    throw new InvalidOperationException(
+                        FormattableString.Invariant(
+                            $"The effect type {effect.GetType().Name} has no bundle writer."));
+                }
+
+                WriteEffectFields(writer, codec.WriteFields(effect));
+                break;
+        }
+    }
+
+    private static void WriteEffectFields(SectionWriter writer, EffectFields fields)
+    {
+        writer.WriteUInt32(checked((uint)fields.Count));
+        foreach (var field in fields.Items)
+        {
+            writer.WriteString(field.Name);
+            writer.WriteByte((byte)field.Value.Kind);
+            switch (field.Value.Kind)
+            {
+                case EffectFieldKind.Integer:
+                    writer.WriteUInt64(unchecked((ulong)field.Value.Number));
+                    break;
+
+                case EffectFieldKind.Boolean:
+                    writer.WriteBool(field.Value.Boolean);
+                    break;
+
+                case EffectFieldKind.Text:
+                    writer.WriteString(field.Value.Text!);
+                    break;
+
+                case EffectFieldKind.Guid:
+                    writer.WriteGuid(field.Value.Identity);
+                    break;
+
+                default:
+                    throw new InvalidOperationException(
+                        FormattableString.Invariant($"The effect field kind '{field.Value.Kind}' has no writer."));
+            }
         }
     }
 

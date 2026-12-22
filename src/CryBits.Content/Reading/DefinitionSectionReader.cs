@@ -29,15 +29,17 @@ internal static class DefinitionSectionReader
 
     /// <summary>Decodes the definitions section.</summary>
     /// <param name="payload">The uncompressed section payload.</param>
+    /// <param name="effects">The effect registry that knows the effect kinds, or <see langword="null"/> for built-ins.</param>
     /// <returns>The decoded definition set.</returns>
     /// <exception cref="SectionDecodeException">The payload is not a supported canonical definitions section.</exception>
-    internal static DefinitionSet Read(ReadOnlySpan<byte> payload)
+    internal static DefinitionSet Read(ReadOnlySpan<byte> payload, EffectRegistry? effects = null)
     {
+        var registry = effects ?? EffectRegistry.BuiltIn;
         var reader = new SectionPayloadReader(payload);
         reader.ReadHeader(DefinitionsMagic, "definitions", 3);
 
         var classes = ReadClasses(ref reader);
-        var items = ReadItems(ref reader);
+        var items = ReadItems(ref reader, registry);
         var npcs = ReadNpcs(ref reader);
         var shops = ReadShops(ref reader);
         var tilesets = ReadTilesets(ref reader);
@@ -128,7 +130,7 @@ internal static class DefinitionSectionReader
         return builder.MoveToImmutable();
     }
 
-    private static ImmutableArray<ItemDefinition> ReadItems(ref SectionPayloadReader reader)
+    private static ImmutableArray<ItemDefinition> ReadItems(ref SectionPayloadReader reader, EffectRegistry registry)
     {
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 24);
@@ -179,7 +181,7 @@ internal static class DefinitionSectionReader
             var effects = ImmutableArray.CreateBuilder<Effect>(checked((int)effectCount));
             for (var effect = 0; effect < effectCount; effect++)
             {
-                effects.Add(ReadEffect(ref reader));
+                effects.Add(ReadEffect(ref reader, registry));
             }
 
             builder.Add(
@@ -204,11 +206,11 @@ internal static class DefinitionSectionReader
         return builder.MoveToImmutable();
     }
 
-    private static Effect ReadEffect(ref SectionPayloadReader reader)
+    private static Effect ReadEffect(ref SectionPayloadReader reader, EffectRegistry registry)
     {
         var offset = reader.Offset;
         var typeName = reader.ReadString();
-        if (!EffectRegistry.BuiltIn.TryGetType(typeName, out var effectType))
+        if (!registry.TryGetType(typeName, out var effectType))
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant($"The effect type '{typeName}' is not registered."),
@@ -314,9 +316,69 @@ internal static class DefinitionSectionReader
             return new RemoveStatusEffect(status);
         }
 
+        if (registry.TryGetCodec(effectType, out var codec))
+        {
+            var fields = ReadEffectFields(ref reader);
+            try
+            {
+                return codec.ReadFields(fields);
+            }
+            catch (FormatException exception)
+            {
+                throw new SectionDecodeException(exception.Message, offset);
+            }
+        }
+
         throw new SectionDecodeException(
             FormattableString.Invariant($"The effect type '{typeName}' has no bundle reader."),
             offset);
+    }
+
+    private static EffectFields ReadEffectFields(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 4);
+        var fields = new List<EffectField>(checked((int)count));
+        for (var index = 0; index < count; index++)
+        {
+            var name = reader.ReadString();
+            var kind = (EffectFieldKind)reader.ReadByte();
+            EffectValue value;
+            switch (kind)
+            {
+                case EffectFieldKind.Integer:
+                    value = EffectValue.FromInteger(unchecked((long)reader.ReadUInt64()));
+                    break;
+
+                case EffectFieldKind.Boolean:
+                    value = EffectValue.FromBoolean(reader.ReadBool());
+                    break;
+
+                case EffectFieldKind.Text:
+                    value = EffectValue.FromText(reader.ReadString());
+                    break;
+
+                case EffectFieldKind.Guid:
+                    value = EffectValue.FromGuid(reader.ReadGuid());
+                    break;
+
+                default:
+                    throw new SectionDecodeException(
+                        FormattableString.Invariant($"The effect field kind {(byte)kind} is not defined."),
+                        reader.Offset);
+            }
+
+            fields.Add(new EffectField(name, value));
+        }
+
+        try
+        {
+            return EffectFieldsBuilder.From(fields);
+        }
+        catch (FormatException exception)
+        {
+            throw new SectionDecodeException(exception.Message, reader.Offset);
+        }
     }
 
     private static void RequirePositive(int value, string field, int offset)

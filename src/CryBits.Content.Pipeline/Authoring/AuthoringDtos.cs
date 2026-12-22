@@ -89,7 +89,10 @@ internal sealed class ItemDto
 
     public List<ModifierDto>? Modifiers { get; set; }
 
-    public List<EffectDto>? Effects { get; set; }
+    /// <summary>The legacy potion-effect list, accepted only so the compiler can reject it clearly.</summary>
+    public JsonElement? PotionEffects { get; set; }
+
+    public List<JsonElement>? Effects { get; set; }
 }
 
 internal sealed class NpcDto
@@ -294,25 +297,6 @@ internal sealed class ModifierDto
     public string? Kind { get; set; }
 
     public int? Amount { get; set; }
-}
-
-internal sealed class EffectDto
-{
-    public string? Type { get; set; }
-
-    public string? Vital { get; set; }
-
-    public long? Amount { get; set; }
-
-    public string? Item { get; set; }
-
-    public string? Map { get; set; }
-
-    public PositionDto? Position { get; set; }
-
-    public string? Status { get; set; }
-
-    public int? DurationTicks { get; set; }
 }
 
 internal sealed class LootEntryDto

@@ -2,6 +2,7 @@ using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using System.Text.Json;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -45,14 +46,17 @@ internal static class DefinitionMapper
     /// <param name="relativePath">The root-relative document path.</param>
     /// <param name="document">The parsed document.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <returns>The definitions the document produced.</returns>
     internal static Definitions Map(
         string relativePath,
         DefinitionDocumentDto document,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(diagnostics);
+        var registry = effects ?? EffectRegistry.BuiltIn;
 
         var classes = new List<ClassDefinition>(document.Classes?.Count ?? 0);
         var items = new List<ItemDefinition>(document.Items?.Count ?? 0);
@@ -77,7 +81,7 @@ internal static class DefinitionMapper
             for (var i = 0; i < itemDtos.Count; i++)
             {
                 var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"items[{i}]"));
-                if (TryMap(source, diagnostics, () => MapItem(itemDtos[i], source, diagnostics), out var mapped))
+                if (TryMap(source, diagnostics, () => MapItem(itemDtos[i], source, diagnostics, registry), out var mapped))
                 {
                     items.Add(mapped);
                 }
@@ -192,11 +196,21 @@ internal static class DefinitionMapper
     private static ItemDefinition? MapItem(
         ItemDto? dto,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry effects)
     {
         if (dto is null)
         {
             throw new InvalidOperationException("An item entry is null.");
+        }
+
+        if (dto.PotionEffects is { } legacy && legacy.ValueKind != JsonValueKind.Undefined)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.LegacyPotionEffects,
+                "The field 'potionEffects' was removed and is ignored; item effects use the shared 'effects' list.",
+                source,
+                "Move each potion effect into 'effects' as a shared effect object with a 'type' field.");
         }
 
         var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
@@ -227,7 +241,7 @@ internal static class DefinitionMapper
             Price = AuthoringValues.Int(diagnostics, dto.Price, source, "price"),
             PotionExperience = dto.PotionExperience ?? 0,
             Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
-            Effects = MapEffects(diagnostics, dto.Effects, source),
+            Effects = MapEffects(diagnostics, dto.Effects, source, effects),
         };
     }
 
@@ -565,8 +579,9 @@ internal static class DefinitionMapper
 
     private static System.Collections.Immutable.ImmutableArray<Effect> MapEffects(
         CompileDiagnosticBag diagnostics,
-        List<EffectDto>? dtos,
-        string source)
+        List<JsonElement>? dtos,
+        string source,
+        EffectRegistry registry)
     {
         if (dtos is null || dtos.Count == 0)
         {
@@ -577,7 +592,7 @@ internal static class DefinitionMapper
         for (var i = 0; i < dtos.Count; i++)
         {
             var effectSource = FormattableString.Invariant($"{source}#effects[{i}]");
-            var effect = MapEffect(diagnostics, dtos[i], effectSource);
+            var effect = MapEffect(diagnostics, dtos[i], effectSource, registry);
             if (effect is not null)
             {
                 effects.Add(effect);
@@ -589,128 +604,368 @@ internal static class DefinitionMapper
 
     private static Effect? MapEffect(
         CompileDiagnosticBag diagnostics,
-        EffectDto? dto,
-        string source)
+        JsonElement dto,
+        string source,
+        EffectRegistry registry)
     {
-        if (dto is null)
+        if (dto.ValueKind != JsonValueKind.Object)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
-                "The effect entry is null.",
+                "The effect entry is not an object.",
                 source,
                 "Write an effect object with a 'type' field.");
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(dto.Type))
+        if (!dto.TryGetProperty("type", out var typeElement)
+            || typeElement.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(typeElement.GetString()))
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
                 "The field 'type' is required for every effect.",
                 source,
                 FormattableString.Invariant(
-                    $"Set 'type' to one of: {string.Join(", ", EffectRegistry.BuiltIn.Names)}."));
+                    $"Set 'type' to one of: {string.Join(", ", registry.Names)}."));
             return null;
         }
 
-        if (!EffectRegistry.BuiltIn.TryGetType(dto.Type, out var effectType))
+        var typeName = typeElement.GetString()!;
+        if (!registry.TryGetType(typeName, out var effectType))
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.UnknownEffectType,
                 FormattableString.Invariant(
-                    $"The effect type '{dto.Type}' is not registered by the content model."),
+                    $"The effect type '{typeName}' is not registered by the content model."),
                 source,
                 FormattableString.Invariant(
-                    $"Use one of: {string.Join(", ", EffectRegistry.BuiltIn.Names)}."));
+                    $"Use one of: {string.Join(", ", registry.Names)}, or pass a registry that registers this module effect."));
             return null;
         }
 
         if (effectType == typeof(DamageEffect))
         {
-            return new DamageEffect(Int32(diagnostics, dto.Amount, source, "amount"));
+            return new DamageEffect(EffectInt(diagnostics, dto, "amount", source));
         }
 
         if (effectType == typeof(HealEffect))
         {
-            return new HealEffect(Int32(diagnostics, dto.Amount, source, "amount"));
+            return new HealEffect(EffectInt(diagnostics, dto, "amount", source));
         }
 
         if (effectType == typeof(ChangeVitalEffect))
         {
             return new ChangeVitalEffect(
-                AuthoringValues.Enum<VitalKind>(diagnostics, dto.Vital, source, "vital"),
-                Int32(diagnostics, dto.Amount, source, "amount"));
+                EffectEnum<VitalKind>(diagnostics, dto, "vital", source),
+                EffectInt(diagnostics, dto, "amount", source));
         }
 
         if (effectType == typeof(GiveItemEffect))
         {
             return new GiveItemEffect(
                 new CryBits.Core.Ids.ContentId<ItemDefinition>(
-                    AuthoringValues.RequiredGuid(diagnostics, dto.Item, source, "item")),
-                Int32(diagnostics, dto.Amount, source, "amount"));
+                    EffectGuid(diagnostics, dto, "item", source)),
+                EffectInt(diagnostics, dto, "amount", source));
         }
 
         if (effectType == typeof(TakeItemEffect))
         {
             return new TakeItemEffect(
                 new CryBits.Core.Ids.ContentId<ItemDefinition>(
-                    AuthoringValues.RequiredGuid(diagnostics, dto.Item, source, "item")),
-                Int32(diagnostics, dto.Amount, source, "amount"));
+                    EffectGuid(diagnostics, dto, "item", source)),
+                EffectInt(diagnostics, dto, "amount", source));
         }
 
         if (effectType == typeof(GiveExperienceEffect))
         {
-            return new GiveExperienceEffect(
-                AuthoringValues.Long(diagnostics, dto.Amount, source, "amount"));
+            return new GiveExperienceEffect(EffectLong(diagnostics, dto, "amount", source));
         }
 
         if (effectType == typeof(WarpEffect))
         {
             return new WarpEffect(
-                new CryBits.Core.Ids.MapId(AuthoringValues.RequiredGuid(diagnostics, dto.Map, source, "map")),
-                MapPosition(diagnostics, dto.Position, source, "position"));
+                new CryBits.Core.Ids.MapId(EffectGuid(diagnostics, dto, "map", source)),
+                EffectPosition(diagnostics, dto, "position", source));
         }
 
         if (effectType == typeof(ApplyStatusEffect))
         {
             return new ApplyStatusEffect(
-                AuthoringValues.Text(diagnostics, dto.Status, source, "status"),
-                AuthoringValues.Int(diagnostics, dto.DurationTicks, source, "durationTicks"));
+                EffectText(diagnostics, dto, "status", source),
+                EffectInt(diagnostics, dto, "durationTicks", source));
         }
 
         if (effectType == typeof(RemoveStatusEffect))
         {
-            return new RemoveStatusEffect(AuthoringValues.Text(diagnostics, dto.Status, source, "status"));
+            return new RemoveStatusEffect(EffectText(diagnostics, dto, "status", source));
         }
 
-        diagnostics.Error(
-            CompileDiagnosticCodes.UnknownEffectType,
-            FormattableString.Invariant(
-                $"The effect type '{dto.Type}' has no authoring mapper."),
-            source,
-            "Register the effect with its JSON shape or use a built-in effect.");
-        return null;
-    }
-
-    private static int Int32(
-        CompileDiagnosticBag diagnostics,
-        long? value,
-        string source,
-        string field)
-    {
-        var amount = AuthoringValues.Long(diagnostics, value, source, field);
-        if (amount is < int.MinValue or > int.MaxValue)
+        if (!registry.TryGetCodec(effectType, out var codec))
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.InvalidValue,
                 FormattableString.Invariant(
-                    $"The field '{field}' integer is outside the 32-bit range."),
+                    $"The effect type '{typeName}' is registered without an authoring codec."),
+                source,
+                "Register the effect with an effect codec that reads and writes its fields.");
+            return null;
+        }
+
+        var fields = ReadEffectFields(diagnostics, dto, source);
+        if (fields is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return codec.ReadFields(fields);
+        }
+        catch (FormatException exception)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                exception.Message,
+                source,
+                "Correct the effect fields named by the message and recompile.");
+            return null;
+        }
+    }
+
+    private static EffectFields? ReadEffectFields(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string source)
+    {
+        var builder = new EffectFieldsBuilder();
+        var valid = true;
+        foreach (var property in dto.EnumerateObject())
+        {
+            if (string.Equals(property.Name, "type", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            switch (property.Value.ValueKind)
+            {
+                case JsonValueKind.Number when property.Value.TryGetInt64(out var integer):
+                    builder.AddLong(property.Name, integer);
+                    break;
+
+                case JsonValueKind.True:
+                    builder.AddBool(property.Name, true);
+                    break;
+
+                case JsonValueKind.False:
+                    builder.AddBool(property.Name, false);
+                    break;
+
+                case JsonValueKind.String:
+                    builder.AddText(property.Name, property.Value.GetString()!);
+                    break;
+
+                default:
+                    diagnostics.Error(
+                        CompileDiagnosticCodes.InvalidValue,
+                        FormattableString.Invariant(
+                            $"The effect field '{property.Name}' is not an integer, boolean, or string."),
+                        source,
+                        "Use a primitive effect field value.");
+                    valid = false;
+                    break;
+            }
+        }
+
+        if (!valid)
+        {
+            return null;
+        }
+
+        try
+        {
+            return builder.Build();
+        }
+        catch (FormatException exception)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                exception.Message,
+                source,
+                "Name every effect field once.");
+            return null;
+        }
+    }
+
+    private static bool TryEffectProperty(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source,
+        out JsonElement value)
+    {
+        if (dto.TryGetProperty(name, out value))
+        {
+            return true;
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidValue,
+            FormattableString.Invariant($"The field '{name}' is required."),
+            source,
+            FormattableString.Invariant($"Set '{name}' to a value."));
+        return false;
+    }
+
+    private static int EffectInt(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source)
+    {
+        var value = EffectLong(diagnostics, dto, name, source);
+        if (value is < int.MinValue or > int.MaxValue)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant(
+                    $"The field '{name}' integer is outside the 32-bit range."),
                 source,
                 "Use a value between -2147483648 and 2147483647.");
             return 0;
         }
 
-        return (int)amount;
+        return (int)value;
+    }
+
+    private static long EffectLong(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source)
+    {
+        if (!TryEffectProperty(diagnostics, dto, name, source, out var value))
+        {
+            return 0;
+        }
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var integer))
+        {
+            return integer;
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidValue,
+            FormattableString.Invariant($"The field '{name}' requires an integer."),
+            source,
+            FormattableString.Invariant($"Set '{name}' to an integer."));
+        return 0;
+    }
+
+    private static string EffectText(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source)
+    {
+        if (!TryEffectProperty(diagnostics, dto, name, source, out var value))
+        {
+            return string.Empty;
+        }
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var text = value.GetString();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                return text;
+            }
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidValue,
+            FormattableString.Invariant($"The field '{name}' is required."),
+            source,
+            FormattableString.Invariant($"Set '{name}' to a non-empty value."));
+        return string.Empty;
+    }
+
+    private static Guid EffectGuid(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source)
+    {
+        if (!TryEffectProperty(diagnostics, dto, name, source, out var value))
+        {
+            return Guid.Empty;
+        }
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            return AuthoringValues.RequiredGuid(diagnostics, value.GetString(), source, name);
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidId,
+            FormattableString.Invariant($"The field '{name}' requires a UUID."),
+            source,
+            FormattableString.Invariant($"Add a canonical UUID to '{name}'."));
+        return Guid.Empty;
+    }
+
+    private static TEnum EffectEnum<TEnum>(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source)
+        where TEnum : struct, Enum
+    {
+        if (!TryEffectProperty(diagnostics, dto, name, source, out var value))
+        {
+            return default;
+        }
+
+        if (value.ValueKind == JsonValueKind.String
+            && AuthoringValues.TryParseEnum<TEnum>(value.GetString(), out var parsed))
+        {
+            return parsed;
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.UnknownEnum,
+            FormattableString.Invariant(
+                $"The field '{name}' holds '{value.ToString()}', which the content model does not define."),
+            source,
+            FormattableString.Invariant(
+                $"Use one of: {string.Join(", ", Enum.GetNames<TEnum>())}."));
+        return default;
+    }
+
+    private static TilePosition EffectPosition(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string name,
+        string source)
+    {
+        if (!TryEffectProperty(diagnostics, dto, name, source, out var value))
+        {
+            return default;
+        }
+
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The field '{name}' requires an object with 'x' and 'y'."),
+                source,
+                FormattableString.Invariant($"Set '{name}' to an object with 'x' and 'y'."));
+            return default;
+        }
+
+        return new TilePosition(
+            EffectInt(diagnostics, value, "x", source),
+            EffectInt(diagnostics, value, "y", source));
     }
 
     private static System.Collections.Immutable.ImmutableArray<LootEntry> MapDrops(

@@ -72,6 +72,30 @@ public sealed class EffectCompilationTests
         Assert.Contains("mygame.unknown", diagnostic.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>The removed potion-effects field is rejected with a clear migration diagnostic.</summary>
+    [Fact]
+    public void Legacy_potion_effects_field_is_rejected()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files =>
+        {
+            var definitions = JsonNode.Parse(files.Authoring[CompilerTestWorkspace.DefinitionsPath])!.AsObject();
+            var item = definitions["items"]![0]!.AsObject();
+            item.Remove("effects");
+            item["potionEffects"] = JsonNode.Parse("""[ { "vital": "hp", "amount": 20 } ]""");
+            files.Authoring[CompilerTestWorkspace.DefinitionsPath] = definitions.ToJsonString();
+        });
+
+        var result = workspace.Compile();
+
+        Assert.False(result.Success);
+        var diagnostic = Assert.Single(
+            result.Diagnostics,
+            static candidate => candidate.Code == CompileDiagnosticCodes.LegacyPotionEffects);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Contains("potionEffects", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("effects", diagnostic.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>A missing effect amount names the item, effect index, and field.</summary>
     [Fact]
     public void Missing_effect_field_names_file_and_field()

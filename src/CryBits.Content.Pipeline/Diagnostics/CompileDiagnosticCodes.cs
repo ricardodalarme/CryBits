@@ -50,6 +50,9 @@ public static class CompileDiagnosticCodes
     /// <summary>An effect names a JSON <c>type</c> the content model has not registered.</summary>
     public const string UnknownEffectType = "content.compile.unknown-effect-type";
 
+    /// <summary>An item uses the removed <c>potionEffects</c> field instead of the shared <c>effects</c> list.</summary>
+    public const string LegacyPotionEffects = "content.compile.legacy-potion-effects";
+
     /// <summary>A referenced asset has no entry in the asset manifest.</summary>
     public const string MissingAsset = "content.compile.missing-asset";
 

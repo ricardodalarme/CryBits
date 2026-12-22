@@ -1,6 +1,6 @@
 namespace CryBits.Editor.Folders;
 
-/// <summary>The starter game written by <see cref="ProjectFolder.Create"/>.</summary>
+/// <summary>The starter game written by <see cref="ProjectFolder.Create(string)"/>.</summary>
 internal static class ProjectTemplate
 {
     // A 32x32 red potion bottle.

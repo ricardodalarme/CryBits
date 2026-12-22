@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using Xunit;
 
@@ -85,6 +86,20 @@ public sealed class EffectRegistryTests
         Assert.False(EffectRegistry.BuiltIn.Contains("mygame.unknown"));
         Assert.False(EffectRegistry.BuiltIn.TryGetType("mygame.unknown", out _));
         Assert.False(EffectRegistry.BuiltIn.TryGetName(typeof(TestEffect), out _));
+    }
+
+    /// <summary>A discriminator that does not fit FixedString64 is refused instead of truncated in events.</summary>
+    [Fact]
+    public void Overlong_effect_name_is_refused()
+    {
+        var tooLong = new string('a', FixedString64.Capacity + 1);
+
+        var error = Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register<TestEffect>(tooLong));
+        Assert.Contains("64", error.Message, StringComparison.Ordinal);
+
+        var fits = new string('a', FixedString64.Capacity);
+        var extended = EffectRegistry.BuiltIn.Register<TestEffect>(fits);
+        Assert.True(extended.Contains(fits));
     }
 
     /// <summary>Duplicate names, duplicate types, invalid names, and non-effect types are refused.</summary>

@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Validation;
 
@@ -22,6 +23,10 @@ public static class ContentValidator
 {
     /// <summary>Validates one content snapshot.</summary>
     /// <param name="snapshot">The snapshot to validate.</param>
+    /// <param name="effects">
+    /// The effect registry that recognizes custom effect discriminators, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
     /// <returns>A report holding every diagnostic found, in deterministic order.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="snapshot"/> is <see langword="null"/>. Null is a caller error, not invalid
@@ -31,11 +36,11 @@ public static class ContentValidator
     /// The snapshot is not modified. Validation reads the same catalog instances the caller passed in
     /// and allocates only the report and its working set.
     /// </remarks>
-    public static ValidationReport Validate(ContentSnapshot snapshot)
+    public static ValidationReport Validate(ContentSnapshot snapshot, EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        var context = new ValidationContext(snapshot);
+        var context = new ValidationContext(snapshot, effects);
 
         IdentityRules.Validate(context);
         ReferenceRules.Validate(context);

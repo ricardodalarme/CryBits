@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Bundles;
+using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 
@@ -49,11 +50,16 @@ public static class ContentBundleSnapshotReader
     /// The revision the caller intends to activate, or <see cref="ContentRevision.Empty"/> to accept the
     /// revision the bundle declares.
     /// </param>
+    /// <param name="effects">
+    /// The effect registry the bundle was compiled against, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
     /// <returns>The decoded snapshot, or the first structured failure.</returns>
     public static ContentSnapshotReadResult Read(
         ReadOnlySpan<byte> bundle,
         ContentHash expectedSchemaHash,
-        ContentRevision expectedRevision = default)
+        ContentRevision expectedRevision = default,
+        EffectRegistry? effects = null)
     {
         var bundleHash = ContentHash.From(bundle);
 
@@ -126,7 +132,9 @@ public static class ContentBundleSnapshotReader
             var assets = AssetIndexSectionReader.Read(Payload(sections, current));
 
             current = ContentSectionId.Definitions;
-            var definitions = DefinitionSectionReader.Read(Payload(sections, current));
+            var definitions = DefinitionSectionReader.Read(
+                Payload(sections, current),
+                effects ?? EffectRegistry.BuiltIn);
 
             current = ContentSectionId.Maps;
             var maps = MapSectionReader.Read(Payload(sections, current));

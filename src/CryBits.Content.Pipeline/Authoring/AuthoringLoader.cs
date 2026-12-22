@@ -77,15 +77,18 @@ internal static class AuthoringLoader
     /// <param name="authoringRoot">The authoring root directory.</param>
     /// <param name="assetRoot">The asset root directory.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <returns>The loaded workspace, or <see langword="null"/> when the root is unusable.</returns>
     internal static LoadedAuthoring? Load(
         string authoringRoot,
         string assetRoot,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(assetRoot);
         ArgumentNullException.ThrowIfNull(diagnostics);
+        var registry = effects ?? EffectRegistry.BuiltIn;
 
         if (!Directory.Exists(authoringRoot))
         {
@@ -115,7 +118,7 @@ internal static class AuthoringLoader
                 continue;
             }
 
-            var mapped = DefinitionMapper.Map(relative, document, diagnostics);
+            var mapped = DefinitionMapper.Map(relative, document, diagnostics, registry);
             classes.AddRange(mapped.Classes);
             items.AddRange(mapped.Items);
             npcs.AddRange(mapped.Npcs);

@@ -1,5 +1,6 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -24,6 +25,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     private readonly List<LogEntry> _commands = [];
     private readonly List<LogEntry> _undone = [];
     private readonly IContentStore _store;
+    private readonly EffectRegistry _effects;
     private ContentSnapshot _baseSnapshot;
     private ContentRevision _draftRevision;
     private ContentWorkspace _workspace;
@@ -41,13 +43,23 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     private bool _disposed;
 
     /// <summary>Creates a session over opened content.</summary>
-    public EditorWorkspaceSession(ContentSnapshot baseSnapshot, IContentStore store)
+    /// <param name="baseSnapshot">The base snapshot to edit against.</param>
+    /// <param name="store">The store the session saves drafts to.</param>
+    /// <param name="effects">
+    /// The effect registry that recognizes custom effects during validation, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
+    public EditorWorkspaceSession(
+        ContentSnapshot baseSnapshot,
+        IContentStore store,
+        EffectRegistry? effects = null)
     {
         ArgumentNullException.ThrowIfNull(baseSnapshot);
         ArgumentNullException.ThrowIfNull(store);
 
         _baseSnapshot = baseSnapshot;
         _store = store;
+        _effects = effects ?? EffectRegistry.BuiltIn;
         _draftRevision = baseSnapshot.Revision.IsEmpty ? ContentRevision.New() : baseSnapshot.Revision;
         _workspace = OpenWorkspace(_baseSnapshot, _draftRevision);
         UpdateCachedState();
@@ -441,14 +453,14 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         return new EditorSaveResult(EditorSaveOutcome.Saved, validation.Diagnostics, "Saved.");
     }
 
-    private static ContentWorkspace OpenWorkspace(ContentSnapshot baseSnapshot, ContentRevision draftRevision)
+    private ContentWorkspace OpenWorkspace(ContentSnapshot baseSnapshot, ContentRevision draftRevision)
     {
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = ContentWorkspace.Open(baseSnapshot, _effects);
         workspace.AssignDraftRevision(draftRevision);
         return workspace;
     }
 
-    private static ContentWorkspace BuildWorkspace(SaveInput input)
+    private ContentWorkspace BuildWorkspace(SaveInput input)
     {
         var workspace = OpenWorkspace(input.BaseSnapshot, input.DraftRevision);
         foreach (var command in input.Commands)
@@ -459,7 +471,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         return workspace;
     }
 
-    private static WorkspaceValidationResult Validate(SaveInput input, CancellationToken ct)
+    private WorkspaceValidationResult Validate(SaveInput input, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         return BuildWorkspace(input).Validate(input.DraftRevision, ct);

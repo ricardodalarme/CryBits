@@ -9,8 +9,16 @@ namespace CryBits.Editor.Folders;
 internal static class DefinitionJson
 {
     /// <summary>Every definition of a set, keyed by document list name and identity.</summary>
-    internal static Dictionary<(string List, Guid Id), JsonObject> All(DefinitionSet set)
+    /// <param name="set">The definition set to write.</param>
+    /// <param name="effects">
+    /// The effect registry that knows custom effect names and codecs, or <see langword="null"/> for
+    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// </param>
+    internal static Dictionary<(string List, Guid Id), JsonObject> All(
+        DefinitionSet set,
+        EffectRegistry? effects = null)
     {
+        var registry = effects ?? EffectRegistry.BuiltIn;
         var all = new Dictionary<(string, Guid), JsonObject>();
         foreach (var value in set.Classes.Items)
         {
@@ -19,7 +27,7 @@ internal static class DefinitionJson
 
         foreach (var value in set.Items.Items)
         {
-            all.Add(("items", value.Id.Value), Write(value));
+            all.Add(("items", value.Id.Value), Write(value, registry));
         }
 
         foreach (var value in set.Npcs.Items)
@@ -89,7 +97,7 @@ internal static class DefinitionJson
         return json;
     }
 
-    private static JsonObject Write(ItemDefinition value)
+    private static JsonObject Write(ItemDefinition value, EffectRegistry registry)
     {
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
         json["icon"] = value.Icon.Value.ToString("D");
@@ -105,11 +113,11 @@ internal static class DefinitionJson
             ["kind"] = Name(modifier.Kind),
             ["amount"] = modifier.Amount,
         });
-        json["effects"] = Array(value.Effects, WriteEffect);
+        json["effects"] = Array(value.Effects, effect => WriteEffect(effect, registry));
         return json;
     }
 
-    private static JsonObject WriteEffect(Effect effect) => effect switch
+    private static JsonObject WriteEffect(Effect effect, EffectRegistry registry) => effect switch
     {
         DamageEffect damage => new JsonObject { ["type"] = EffectTypes.Damage, ["amount"] = damage.Amount },
         HealEffect heal => new JsonObject { ["type"] = EffectTypes.Heal, ["amount"] = heal.Amount },
@@ -153,9 +161,39 @@ internal static class DefinitionJson
             ["type"] = EffectTypes.RemoveStatus,
             ["status"] = remove.Status,
         },
-        _ => throw new InvalidOperationException(
-            FormattableString.Invariant($"The effect type {effect.GetType().Name} has no editor JSON writer.")),
+        _ => WriteCustomEffect(effect, registry),
     };
+
+    private static JsonObject WriteCustomEffect(Effect effect, EffectRegistry registry)
+    {
+        if (!registry.TryGetName(effect.GetType(), out var typeName))
+        {
+            throw new InvalidOperationException(
+                FormattableString.Invariant($"The effect type {effect.GetType().Name} is not registered."));
+        }
+
+        if (!registry.TryGetCodec(effect.GetType(), out var codec))
+        {
+            throw new InvalidOperationException(
+                FormattableString.Invariant($"The effect type '{typeName}' has no editor JSON writer."));
+        }
+
+        var json = new JsonObject { ["type"] = typeName };
+        foreach (var field in codec.WriteFields(effect).Items)
+        {
+            json[field.Name] = field.Value.Kind switch
+            {
+                EffectFieldKind.Integer => JsonValue.Create(field.Value.Number),
+                EffectFieldKind.Boolean => JsonValue.Create(field.Value.Boolean),
+                EffectFieldKind.Text => JsonValue.Create(field.Value.Text),
+                EffectFieldKind.Guid => JsonValue.Create(field.Value.Identity.ToString("D")),
+                _ => throw new InvalidOperationException(
+                    FormattableString.Invariant($"The effect field kind '{field.Value.Kind}' has no editor JSON writer.")),
+            };
+        }
+
+        return json;
+    }
 
     private static JsonObject Write(NpcDefinition value)
     {

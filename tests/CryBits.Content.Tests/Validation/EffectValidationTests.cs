@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
@@ -102,6 +103,38 @@ public sealed class EffectValidationTests
         Assert.Contains("effects[0].position", diagnostic.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A registered custom effect kind validates when the caller supplies its registry.</summary>
+    [Fact]
+    public void Registered_custom_effect_passes_validation()
+    {
+        var registry = EffectRegistry.BuiltIn.Register<CustomEffect>("mygame.custom");
+        var item = ValidationTestData.CreateItem() with { Effects = [new CustomEffect(2)] };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]), registry);
+
+        Assert.True(report.IsValid, string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message)));
+    }
+
+    /// <summary>More authored effects than one item may hold are rejected instead of partially applied.</summary>
+    [Fact]
+    public void Item_with_too_many_effects_is_rejected()
+    {
+        var effects = Enumerable.Range(0, EffectLimits.MaxEffectsPerItem + 1)
+            .Select(_ => (Effect)new HealEffect(1))
+            .ToImmutableArray();
+        var item = ValidationTestData.CreateItem() with { Effects = effects };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+        var diagnostic = ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidEffect,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+
+        Assert.Contains("65", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("64", diagnostic.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>An effect type the built-in registry does not know is rejected, not ignored.</summary>
     [Fact]
     public void Unknown_effect_type_is_reported()
@@ -117,6 +150,11 @@ public sealed class EffectValidationTests
 
         Assert.Contains("effects[0]", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains("mygame.unknown", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    private sealed record CustomEffect(int Power) : Effect
+    {
+        public override string Type => "mygame.custom";
     }
 
     private sealed record UnknownEffect : Effect

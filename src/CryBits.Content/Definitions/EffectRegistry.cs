@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.RegularExpressions;
+using CryBits.Core.Collections;
 
 namespace CryBits.Content.Definitions;
 
@@ -10,8 +12,9 @@ namespace CryBits.Content.Definitions;
 /// <remarks>
 /// <para>
 /// <see cref="BuiltIn"/> holds the engine's nine effect kinds. A module derives its own record from
-/// <see cref="Effect"/> and calls <see cref="Register{TEffect}(string)"/> to obtain a registry that also
-/// knows its discriminator; the original registry is unchanged, and nothing is stored statically.
+/// <see cref="Effect"/>, registers its discriminator and codec with <c>Register</c>, and obtains a
+/// registry that also knows its kind at every content boundary; the original registry is unchanged,
+/// and nothing is stored statically.
 /// </para>
 /// <para>
 /// Names are lowercase identifiers with optional dot-separated module segments, such as
@@ -25,12 +28,17 @@ public sealed partial class EffectRegistry
 
     private readonly Dictionary<string, Type> _byName;
     private readonly Dictionary<Type, string> _byType;
+    private readonly Dictionary<Type, IEffectCodec> _codecs;
     private readonly ImmutableArray<string> _names;
 
-    private EffectRegistry(Dictionary<string, Type> byName, Dictionary<Type, string> byType)
+    private EffectRegistry(
+        Dictionary<string, Type> byName,
+        Dictionary<Type, string> byType,
+        Dictionary<Type, IEffectCodec> codecs)
     {
         _byName = byName;
         _byType = byType;
+        _codecs = codecs;
         var names = new string[byName.Count];
         byName.Keys.CopyTo(names, 0);
         Array.Sort(names, StringComparer.Ordinal);
@@ -48,7 +56,11 @@ public sealed partial class EffectRegistry
 
     /// <summary>Creates an empty registry.</summary>
     /// <returns>A registry with no effect kinds.</returns>
-    public static EffectRegistry CreateEmpty() => new(new Dictionary<string, Type>(StringComparer.Ordinal), []);
+    public static EffectRegistry CreateEmpty() =>
+        new(
+            new Dictionary<string, Type>(StringComparer.Ordinal),
+            [],
+            []);
 
     /// <summary>Gets whether a JSON discriminator name is registered.</summary>
     /// <param name="name">The discriminator name.</param>
@@ -69,6 +81,33 @@ public sealed partial class EffectRegistry
     public bool TryGetName(Type effectType, [MaybeNullWhen(false)] out string name) =>
         _byType.TryGetValue(effectType, out name!);
 
+    /// <summary>Resolves a registered effect type to its serialization codec.</summary>
+    /// <param name="effectType">The effect record type.</param>
+    /// <param name="codec">The matching codec when one is registered.</param>
+    /// <returns><see langword="true"/> when the type has a codec.</returns>
+    public bool TryGetCodec(Type effectType, [MaybeNullWhen(false)] out IEffectCodec codec) =>
+        _codecs.TryGetValue(effectType, out codec!);
+
+    /// <summary>Resolves a JSON discriminator name to its serialization codec.</summary>
+    /// <param name="name">The JSON discriminator name.</param>
+    /// <param name="codec">The matching codec when one is registered.</param>
+    /// <returns><see langword="true"/> when the name has a codec.</returns>
+    public bool TryGetCodec(string name, [MaybeNullWhen(false)] out IEffectCodec codec)
+    {
+        if (_byName.TryGetValue(name, out var type))
+        {
+            return _codecs.TryGetValue(type, out codec!);
+        }
+
+        codec = null;
+        return false;
+    }
+
+    /// <summary>Gets whether a registered effect type carries a serialization codec.</summary>
+    /// <param name="effectType">The effect record type.</param>
+    /// <returns><see langword="true"/> when a codec is registered for the type.</returns>
+    public bool HasCodec(Type effectType) => _codecs.ContainsKey(effectType);
+
     /// <summary>Returns a new registry that also maps a name to an effect record type.</summary>
     /// <typeparam name="TEffect">The effect record type.</typeparam>
     /// <param name="name">The JSON discriminator name.</param>
@@ -80,7 +119,28 @@ public sealed partial class EffectRegistry
     /// </exception>
     public EffectRegistry Register<TEffect>(string name)
         where TEffect : Effect =>
-        Register(name, typeof(TEffect));
+        RegisterCore(name, typeof(TEffect), codec: null);
+
+    /// <summary>
+    /// Returns a new registry that also maps a name to an effect record type and its serialization codec.
+    /// </summary>
+    /// <typeparam name="TEffect">The effect record type.</typeparam>
+    /// <param name="name">The JSON discriminator name.</param>
+    /// <param name="codec">The codec that converts the effect to and from primitive fields.</param>
+    /// <returns>A registry including the new kind; this registry is unchanged.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="name"/> or <paramref name="codec"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The name is not a lowercase discriminator, the type is not a concrete effect, or either is
+    /// already registered.
+    /// </exception>
+    public EffectRegistry Register<TEffect>(string name, IEffectCodec<TEffect> codec)
+        where TEffect : Effect
+    {
+        ArgumentNullException.ThrowIfNull(codec);
+        return RegisterCore(name, typeof(TEffect), new TypedEffectCodec<TEffect>(codec));
+    }
 
     /// <summary>Returns a new registry that also maps a name to an effect record type.</summary>
     /// <param name="name">The JSON discriminator name.</param>
@@ -93,7 +153,10 @@ public sealed partial class EffectRegistry
     /// The name is not a lowercase discriminator, the type is not a concrete effect, or either is
     /// already registered.
     /// </exception>
-    public EffectRegistry Register(string name, Type effectType)
+    public EffectRegistry Register(string name, Type effectType) =>
+        RegisterCore(name, effectType, codec: null);
+
+    private EffectRegistry RegisterCore(string name, Type effectType, IEffectCodec? codec)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(effectType);
@@ -102,6 +165,13 @@ public sealed partial class EffectRegistry
         {
             throw new ArgumentException(
                 $"The effect type name '{name}' must be lowercase identifiers separated by dots, such as 'damage' or 'mygame.knockback'.",
+                nameof(name));
+        }
+
+        if (Encoding.UTF8.GetByteCount(name) > FixedString64.Capacity)
+        {
+            throw new ArgumentException(
+                $"The effect type name '{name}' is {Encoding.UTF8.GetByteCount(name)} UTF-8 bytes, above the {FixedString64.Capacity}-byte EffectAppliedEvent limit.",
                 nameof(name));
         }
 
@@ -126,7 +196,23 @@ public sealed partial class EffectRegistry
 
         var byName = new Dictionary<string, Type>(_byName, StringComparer.Ordinal) { [name] = effectType };
         var byType = new Dictionary<Type, string>(_byType) { [effectType] = name };
-        return new EffectRegistry(byName, byType);
+        var codecs = new Dictionary<Type, IEffectCodec>(_codecs);
+        if (codec is not null)
+        {
+            codecs.Add(effectType, codec);
+        }
+
+        return new EffectRegistry(byName, byType, codecs);
+    }
+
+    private sealed class TypedEffectCodec<TEffect>(IEffectCodec<TEffect> inner) : IEffectCodec
+        where TEffect : Effect
+    {
+        public Type EffectType => typeof(TEffect);
+
+        public EffectFields WriteFields(Effect effect) => inner.WriteFields((TEffect)effect);
+
+        public Effect ReadFields(EffectFields fields) => inner.ReadFields(fields);
     }
 
     private static EffectRegistry CreateBuiltIn() =>

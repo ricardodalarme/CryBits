@@ -24,7 +24,12 @@ internal sealed class ValidationContext
 
     /// <summary>Creates a context over one snapshot.</summary>
     /// <param name="snapshot">The snapshot to validate.</param>
-    internal ValidationContext(ContentSnapshot snapshot) => Snapshot = snapshot;
+    /// <param name="effects">The effect registry recognized by this validation pass.</param>
+    internal ValidationContext(ContentSnapshot snapshot, EffectRegistry? effects = null)
+    {
+        Snapshot = snapshot;
+        Effects = effects ?? EffectRegistry.BuiltIn;
+    }
 
     /// <summary>The snapshot under validation.</summary>
     internal ContentSnapshot Snapshot { get; }
@@ -43,6 +48,9 @@ internal sealed class ValidationContext
 
     /// <summary>The game rule tunables of the snapshot.</summary>
     internal GameRules Rules => Snapshot.Rules;
+
+    /// <summary>The effect registry that decides which effect discriminators are known.</summary>
+    internal EffectRegistry Effects { get; }
 
     /// <summary>Adds a blocking diagnostic.</summary>
     /// <param name="code">The stable code.</param>
