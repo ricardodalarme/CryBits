@@ -33,7 +33,7 @@ public sealed class StarterGameTests
             Assert.Equal(2, game.Maps.Count);
             Assert.All(game.Maps.Items, map => Assert.NotEmpty(map.Definition.Warps));
             Assert.Single(game.Definitions.Classes.Items);
-            Assert.Equal(6, game.Definitions.Items.Items.Count);
+            Assert.Equal(7, game.Definitions.Items.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Behavior == NpcBehavior.Aggressive);
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);
