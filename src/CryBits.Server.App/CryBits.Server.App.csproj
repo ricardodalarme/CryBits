@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+
   <PropertyGroup>
-    <RootNamespace>CryBits.Server.Host</RootNamespace>
-    <AssemblyName>CryBits.Server.Host</AssemblyName>
     <OutputType>Exe</OutputType>
+    <RootNamespace>CryBits.Server.App</RootNamespace>
+    <AssemblyName>CryBits.Server.App</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
+
 </Project>
