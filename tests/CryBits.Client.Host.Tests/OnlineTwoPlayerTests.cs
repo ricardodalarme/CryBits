@@ -247,7 +247,7 @@ public sealed class OnlineTwoPlayerTests
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
     }
 
-    private sealed class Server : IAsyncDisposable
+    internal sealed class Server : IAsyncDisposable
     {
         private readonly ServiceProvider _services;
         private readonly DirectoryInfo _folder;
@@ -289,6 +289,12 @@ public sealed class OnlineTwoPlayerTests
             await provider.GetRequiredService<ServerRuntime>().StartAsync(ct);
             return new Server(provider, folder, transport.Address);
         }
+
+        /// <summary>The game folder the server runs.</summary>
+        public string Game => _folder.FullName;
+
+        /// <summary>Where the server listens, as <c>--server</c> takes it.</summary>
+        public string Address => _address.Host + ":" + _address.Port;
 
         public LiveClientSession Client()
         {
