@@ -99,6 +99,9 @@ public static class ValidationCodes
     /// <summary>A game rule tunable is outside its required range.</summary>
     public const string InvalidRules = "content.gameplay.invalid-rules";
 
+    /// <summary>A tileset is cut into a different tile size than the game uses.</summary>
+    public const string TilesetTileSize = "content.gameplay.tileset-tile-size";
+
     /// <summary>An asset descriptor has invalid metadata.</summary>
     public const string InvalidDescriptor = "content.asset.invalid-descriptor";
 

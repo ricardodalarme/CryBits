@@ -28,12 +28,16 @@ public sealed class GameRulesPayload
     /// <summary>The shop tunables.</summary>
     public ShopRulesPayload? Shops { get; set; }
 
+    /// <summary>The tile size in pixels, or zero for the default.</summary>
+    public int TileSize { get; set; }
+
     /// <summary>Creates the payload from a rule set.</summary>
     /// <param name="rules">The rules to persist.</param>
     /// <returns>The mutable payload.</returns>
     public static GameRulesPayload From(GameRules rules) =>
         new()
         {
+            TileSize = rules.TileSize,
             Movement = new MovementRulesPayload
             {
                 WalkUnitsPerTick = rules.Movement.WalkUnitsPerTick,
@@ -107,7 +111,10 @@ public sealed class GameRulesPayload
                 Progression.StatPointsPerLevel,
                 Progression.PartySharePercent),
             new LootRules(Loot.GlobalChanceMultiplierPerMille),
-            new ShopRules(Shops.BuyMultiplierPerMille, Shops.SellMultiplierPerMille));
+            new ShopRules(Shops.BuyMultiplierPerMille, Shops.SellMultiplierPerMille))
+        {
+            TileSize = TileSize == 0 ? GameRules.DefaultTileSize : TileSize,
+        };
     }
 }
 

@@ -33,6 +33,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Levels("Highest level", p => p.MaxLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, v, p.StatPointsPerLevel, p.PartySharePercent)),
             Levels("Stat points per level", p => p.StatPointsPerLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, v, p.PartySharePercent)),
             Levels("Party share (percent)", p => p.PartySharePercent, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, p.StatPointsPerLevel, v)),
+            Field("Screen", "Tile size (pixels)", r => r.TileSize, (r, v) => r with { TileSize = v }),
             Field("Loot and shops", "Drop chance (per mille)", r => r.Loot.GlobalChanceMultiplierPerMille, (r, v) => r with { Loot = new LootRules(v) }),
             Field("Loot and shops", "Buy price (per mille)", r => r.Shops.BuyMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(v, r.Shops.SellMultiplierPerMille) }),
             Field("Loot and shops", "Sell price (per mille)", r => r.Shops.SellMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(r.Shops.BuyMultiplierPerMille, v) }),

@@ -17,9 +17,10 @@ namespace CryBits.Client.Host.World;
 /// <summary>Draws the map and the replicated entities with a camera that follows the player.</summary>
 internal sealed class WorldView : IDisposable
 {
-    // A tile is 32 art pixels and 1024 world units; the world is drawn at twice the art size.
-    private const int ZoomNumerator = 2;
-    private const int ZoomDenominator = 32;
+    // The world is drawn at twice the art size.
+    private const int Zoom = 2;
+    private readonly int _zoomNumerator;
+    private const int ZoomDenominator = WorldUnits.PerTile;
 
     private readonly ContentSnapshot _content;
     private readonly ReplicaWorld _replica;
@@ -34,7 +35,8 @@ internal sealed class WorldView : IDisposable
     {
         _content = content;
         _replica = replica;
-        _scenes = new SceneBuilder(new MapSceneBuilder(content.Assets), content.Assets);
+        _zoomNumerator = Zoom * content.Rules.TileSize;
+        _scenes = new SceneBuilder(new MapSceneBuilder(content.Assets, content.Rules.TileSize), content.Assets);
         _batch = new SpriteBatch(device);
         _adapter = new SpriteBatchAdapter(_batch);
         _textures = new TextureCache(images, new MonoGameTextureFactory(device));
@@ -64,8 +66,8 @@ internal sealed class WorldView : IDisposable
     {
         WorldPosition focus = _replica.TryGet(player, out ReplicaEntity? self) ? Placement(self) : default;
         var origin = new WorldPosition(
-            focus.X - (width * ZoomDenominator / ZoomNumerator / 2),
-            focus.Y - (height * ZoomDenominator / ZoomNumerator / 2));
+            focus.X - (width * ZoomDenominator / _zoomNumerator / 2),
+            focus.Y - (height * ZoomDenominator / _zoomNumerator / 2));
 
         var overlays = new DrawListBuilder();
         foreach (ReplicaEntity entity in _replica.Entities)
@@ -91,7 +93,7 @@ internal sealed class WorldView : IDisposable
         {
             Map = map,
             Revision = _content.Revision,
-            Camera = new CameraView(origin.X, origin.Y, ZoomNumerator, ZoomDenominator, width, height),
+            Camera = new CameraView(origin.X, origin.Y, _zoomNumerator, ZoomDenominator, width, height),
             Replica = _replica,
             Placement = Placement,
             Overlays = overlays.Build(),

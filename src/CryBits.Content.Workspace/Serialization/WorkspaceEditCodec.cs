@@ -414,7 +414,7 @@ public static class WorkspaceEditCodec
         }
     }
 
-    private sealed record LayerDto(ushort[] AssetIndex, byte[] SourceX, byte[] SourceY, byte[] Flags)
+    private sealed record LayerDto(ushort[] AssetIndex, ushort[] SourceX, ushort[] SourceY, byte[] Flags)
     {
         internal static LayerDto From(TileLayer layer)
         {

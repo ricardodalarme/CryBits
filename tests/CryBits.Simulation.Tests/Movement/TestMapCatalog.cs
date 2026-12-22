@@ -95,8 +95,8 @@ internal static class TestMapCatalog
         var collision = CollisionMask.Empty;
         var authored = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
         var ground = groundAsset is null ? null : new ushort[TileLayer.Length];
-        var sourceX = groundAsset is null ? null : new byte[TileLayer.Length];
-        var sourceY = groundAsset is null ? null : new byte[TileLayer.Length];
+        var sourceX = groundAsset is null ? null : new ushort[TileLayer.Length];
+        var sourceY = groundAsset is null ? null : new ushort[TileLayer.Length];
         var flags = groundAsset is null ? null : new TileFlags[TileLayer.Length];
 
         for (var localY = 0; localY < TileGeometry.ChunkSizeInTiles; localY++)

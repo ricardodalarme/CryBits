@@ -45,7 +45,9 @@ internal static class RulesSectionReader
         var loot = new LootRules(reader.ReadInt32());
         var shops = new ShopRules(reader.ReadInt32(), reader.ReadInt32());
 
+        var tileSize = reader.ReadInt32();
+
         reader.EnsureEnd();
-        return new GameRules(movement, combat, vitals, progression, loot, shops);
+        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize };
     }
 }

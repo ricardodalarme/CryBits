@@ -58,12 +58,13 @@ public sealed class MapCanvasSceneBuilder
 
     /// <summary>Creates a builder over the assets of the active content revision.</summary>
     /// <param name="assets">The asset catalog used to reject tiles whose asset is not renderable.</param>
+    /// <param name="tileSize">The tile size of the game.</param>
     /// <exception cref="ArgumentNullException"><paramref name="assets"/> is <see langword="null"/>.</exception>
-    public MapCanvasSceneBuilder(AssetCatalog assets)
+    public MapCanvasSceneBuilder(AssetCatalog assets, int tileSize = MapViewport.TilePixels)
     {
         ArgumentNullException.ThrowIfNull(assets);
 
-        _chunks = new MapSceneBuilder(assets);
+        _chunks = new MapSceneBuilder(assets, tileSize);
     }
 
     /// <summary>The shared per-chunk cache.</summary>

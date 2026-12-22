@@ -199,7 +199,7 @@ public sealed class MapChunkTests
     private static TileLayer CreateUniformLayer(ushort assetIndex) =>
         new(
             ImmutableArray.CreateRange(Enumerable.Repeat(assetIndex, TileLayer.Length)),
-            ImmutableArray.CreateRange(Enumerable.Repeat((byte)0, TileLayer.Length)),
-            ImmutableArray.CreateRange(Enumerable.Repeat((byte)0, TileLayer.Length)),
+            ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, TileLayer.Length)),
+            ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, TileLayer.Length)),
             ImmutableArray.CreateRange(Enumerable.Repeat(TileFlags.None, TileLayer.Length)));
 }

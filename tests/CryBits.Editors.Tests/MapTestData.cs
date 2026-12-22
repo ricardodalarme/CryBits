@@ -197,8 +197,8 @@ internal static class MapTestData
     public static MapChunk Chunk(ChunkCoord coord, ContentHash hash)
     {
         var assetIndex = new ushort[TileLayer.Length];
-        var sourceX = new byte[TileLayer.Length];
-        var sourceY = new byte[TileLayer.Length];
+        var sourceX = new ushort[TileLayer.Length];
+        var sourceY = new ushort[TileLayer.Length];
         var flags = new TileFlags[TileLayer.Length];
 
         return new MapChunk(
@@ -222,8 +222,8 @@ internal static class MapTestData
     public static MapChunk FilledChunk(ChunkCoord coord, ushort assetIndex, byte source)
     {
         var assets = new ushort[TileLayer.Length];
-        var sourceX = new byte[TileLayer.Length];
-        var sourceY = new byte[TileLayer.Length];
+        var sourceX = new ushort[TileLayer.Length];
+        var sourceY = new ushort[TileLayer.Length];
         var flags = new TileFlags[TileLayer.Length];
         Array.Fill(assets, assetIndex);
         Array.Fill(sourceX, source);
@@ -288,8 +288,8 @@ internal static class MapTestData
     public static MapChunk ChunkWithTiles(params TileValue[] values)
     {
         var assets = new ushort[TileLayer.Length];
-        var sourceX = new byte[TileLayer.Length];
-        var sourceY = new byte[TileLayer.Length];
+        var sourceX = new ushort[TileLayer.Length];
+        var sourceY = new ushort[TileLayer.Length];
         var flags = new TileFlags[TileLayer.Length];
 
         for (var index = 0; index < values.Length; index++)

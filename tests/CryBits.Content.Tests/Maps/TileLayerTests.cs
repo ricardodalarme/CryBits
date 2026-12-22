@@ -55,14 +55,14 @@ public sealed class TileLayerTests
 
         var first = layer[0];
         Assert.Equal((ushort)0, first.AssetIndex);
-        Assert.Equal((byte)0, first.SourceX);
-        Assert.Equal((byte)0, first.SourceY);
+        Assert.Equal((ushort)0, first.SourceX);
+        Assert.Equal((ushort)0, first.SourceY);
         Assert.Equal(TileFlags.None, first.Flags);
 
         var last = layer[TileLayer.Length - 1];
         Assert.Equal((ushort)1023, last.AssetIndex);
-        Assert.Equal((byte)(1023 % 256), last.SourceX);
-        Assert.Equal((byte)(1023 / 256), last.SourceY);
+        Assert.Equal((ushort)1023, last.SourceX);
+        Assert.Equal((ushort)(1023 / 256), last.SourceY);
         Assert.Equal(TileFlags.Animated, last.Flags);
     }
 
@@ -105,7 +105,7 @@ public sealed class TileLayerTests
     public void Validate_rejects_mismatched_array_lengths()
     {
         var assetIndex = ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i));
-        var bytes = ImmutableArray.CreateRange(Enumerable.Repeat((byte)0, TileLayer.Length));
+        var bytes = ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, TileLayer.Length));
         var shortFlags = ImmutableArray.CreateRange(Enumerable.Repeat(TileFlags.None, TileLayer.Length - 1));
 
         Assert.Throws<ArgumentException>(() => new TileLayer(assetIndex, bytes, bytes, shortFlags));
@@ -117,7 +117,7 @@ public sealed class TileLayerTests
     public void Validate_rejects_partial_layers()
     {
         var ten = ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, 10));
-        var tenBytes = ImmutableArray.CreateRange(Enumerable.Repeat((byte)0, 10));
+        var tenBytes = ImmutableArray.CreateRange(Enumerable.Repeat((ushort)0, 10));
         var tenFlags = ImmutableArray.CreateRange(Enumerable.Repeat(TileFlags.None, 10));
 
         Assert.Throws<ArgumentException>(() => new TileLayer(ten, tenBytes, tenBytes, tenFlags));
@@ -139,8 +139,8 @@ public sealed class TileLayerTests
     private static TileLayer CreateFullLayer() =>
         new(
             ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i)),
-            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (byte)i)),
-            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (byte)(i / 256))),
+            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)i)),
+            ImmutableArray.CreateRange(Enumerable.Range(0, TileLayer.Length).Select(i => (ushort)(i / 256))),
             ImmutableArray.CreateRange(
                 Enumerable.Range(0, TileLayer.Length).Select(i => i == TileLayer.Length - 1 ? TileFlags.Animated : TileFlags.None)));
 }

@@ -166,10 +166,10 @@ public sealed class SceneBuilder
 
             RectF? source = SheetFrame(entity, descriptor, position);
             var rect = new RectF(
-                position.X - (descriptor.PivotX * MapSceneBuilder.WorldUnitsPerPixel),
-                position.Y - (descriptor.PivotY * MapSceneBuilder.WorldUnitsPerPixel),
-                (source?.Width ?? descriptor.Width) * MapSceneBuilder.WorldUnitsPerPixel,
-                (source?.Height ?? descriptor.Height) * MapSceneBuilder.WorldUnitsPerPixel);
+                position.X - _maps.ToWorldUnits(descriptor.PivotX),
+                position.Y - _maps.ToWorldUnits(descriptor.PivotY),
+                _maps.ToWorldUnits((int)(source?.Width ?? descriptor.Width)),
+                _maps.ToWorldUnits((int)(source?.Height ?? descriptor.Height)));
 
             if (!Intersects(rect, visible))
             {

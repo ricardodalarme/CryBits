@@ -31,15 +31,15 @@ namespace CryBits.Content.Compiler.Maps;
 public static class MapChunkCodec
 {
     /// <summary>The chunk payload format version this implementation writes.</summary>
-    public const ushort CurrentVersion = 1;
+    public const ushort CurrentVersion = 2;
 
     private const uint Magic = 0x4B48434D; // "MCHK" on disk, little-endian.
     private const int HeaderSize = 20;
     private const int LayerPrefixSize = 2;
     private const int FourLayerArraysSize =
         (TileGeometry.TilesPerChunk * sizeof(ushort)) +
-        (TileGeometry.TilesPerChunk * sizeof(byte)) +
-        (TileGeometry.TilesPerChunk * sizeof(byte)) +
+        (TileGeometry.TilesPerChunk * sizeof(ushort)) +
+        (TileGeometry.TilesPerChunk * sizeof(ushort)) +
         (TileGeometry.TilesPerChunk * sizeof(byte));
 
     /// <summary>Encodes a chunk, ignoring its stored hash.</summary>
@@ -308,10 +308,8 @@ public static class MapChunkCodec
         }
 
         offset += TileLayer.Length * sizeof(ushort);
-        layer.SourceX.AsSpan().CopyTo(destination[offset..]);
-        offset += TileLayer.Length;
-        layer.SourceY.AsSpan().CopyTo(destination[offset..]);
-        offset += TileLayer.Length;
+        offset = WriteOffsets(destination, offset, layer.SourceX);
+        offset = WriteOffsets(destination, offset, layer.SourceY);
 
         for (var i = 0; i < TileLayer.Length; i++)
         {
@@ -319,6 +317,29 @@ public static class MapChunkCodec
         }
 
         return offset + TileLayer.Length;
+    }
+
+    private static int WriteOffsets(Span<byte> destination, int offset, ImmutableArray<ushort> values)
+    {
+        foreach (var value in values)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(destination[offset..], value);
+            offset += sizeof(ushort);
+        }
+
+        return offset;
+    }
+
+    private static ushort[] ReadOffsets(ReadOnlySpan<byte> payload, ref int offset)
+    {
+        var values = new ushort[TileLayer.Length];
+        for (var i = 0; i < TileLayer.Length; i++)
+        {
+            values[i] = BinaryPrimitives.ReadUInt16LittleEndian(payload[offset..]);
+            offset += sizeof(ushort);
+        }
+
+        return values;
     }
 
     private static TileLayer ReadLayer(ReadOnlySpan<byte> payload, ref int offset)
@@ -342,10 +363,8 @@ public static class MapChunkCodec
 
         offset += TileLayer.Length * sizeof(ushort);
 
-        var sourceX = payload.Slice(offset, TileLayer.Length).ToArray();
-        offset += TileLayer.Length;
-        var sourceY = payload.Slice(offset, TileLayer.Length).ToArray();
-        offset += TileLayer.Length;
+        var sourceX = ReadOffsets(payload, ref offset);
+        var sourceY = ReadOffsets(payload, ref offset);
 
         var flags = new TileFlags[TileLayer.Length];
         const byte DefinedFlags = (byte)(TileFlags.FlipX | TileFlags.FlipY | TileFlags.Rotate90 | TileFlags.Autotile | TileFlags.Animated);

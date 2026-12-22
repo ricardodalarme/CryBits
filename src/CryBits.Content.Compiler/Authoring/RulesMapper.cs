@@ -42,6 +42,22 @@ internal static class RulesMapper
             MapGroup(diagnostics, "loot", source, document.Loot, MapLoot, GameRules.Default.Loot),
             MapGroup(diagnostics, "shops", source, document.Shops, MapShops, GameRules.Default.Shops));
 
+        if (document.TileSize is { } tileSize)
+        {
+            if (tileSize is >= GameRules.MinTileSize and <= GameRules.MaxTileSize)
+            {
+                rules = rules with { TileSize = tileSize };
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"The tile size {tileSize} is out of range."),
+                    CompileSources.Entry(source, "tileSize"),
+                    FormattableString.Invariant($"Use a size from {GameRules.MinTileSize} to {GameRules.MaxTileSize} pixels."));
+            }
+        }
+
         return new MappedRules(rules, fallback);
     }
 

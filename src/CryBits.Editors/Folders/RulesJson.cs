@@ -8,6 +8,7 @@ internal static class RulesJson
 {
     internal static JsonObject Write(GameRules rules) => new()
     {
+        ["tileSize"] = rules.TileSize,
         ["movement"] = new JsonObject
         {
             ["walkUnitsPerTick"] = rules.Movement.WalkUnitsPerTick,

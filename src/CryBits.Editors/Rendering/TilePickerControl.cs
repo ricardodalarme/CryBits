@@ -22,13 +22,15 @@ public sealed class TilePickerControl : Control
     public static readonly StyledProperty<int> SourceYProperty =
         AvaloniaProperty.Register<TilePickerControl, int>(nameof(SourceY), defaultBindingMode: BindingMode.TwoWay);
 
-    private const int Tile = MapViewport.TilePixels;
+    public static readonly StyledProperty<int> TileSizeProperty =
+        AvaloniaProperty.Register<TilePickerControl, int>(nameof(TileSize), MapViewport.TilePixels);
+
 
     private Bitmap? _image;
 
     static TilePickerControl()
     {
-        AffectsRender<TilePickerControl>(ImagePathProperty, SourceXProperty, SourceYProperty);
+        AffectsRender<TilePickerControl>(TileSizeProperty, ImagePathProperty, SourceXProperty, SourceYProperty);
         AffectsMeasure<TilePickerControl>(ImagePathProperty);
     }
 
@@ -43,6 +45,13 @@ public sealed class TilePickerControl : Control
     }
 
     /// <inheritdoc cref="SourceXProperty" />
+    /// <summary>The edge of one tile of the sheet, in pixels.</summary>
+    public int TileSize
+    {
+        get => GetValue(TileSizeProperty);
+        set => SetValue(TileSizeProperty, value);
+    }
+
     public int SourceX
     {
         get => GetValue(SourceXProperty);
@@ -71,7 +80,7 @@ public sealed class TilePickerControl : Control
             context.DrawImage(_image, area);
         }
 
-        context.DrawRectangle(new Pen(Brushes.Yellow, 2), new Rect(SourceX, SourceY, Tile, Tile));
+        context.DrawRectangle(new Pen(Brushes.Yellow, 2), new Rect(SourceX, SourceY, TileSize, TileSize));
     }
 
     /// <inheritdoc />
@@ -105,8 +114,8 @@ public sealed class TilePickerControl : Control
             return;
         }
 
-        SourceX = (int)point.X / Tile * Tile;
-        SourceY = (int)point.Y / Tile * Tile;
+        SourceX = (int)point.X / TileSize * TileSize;
+        SourceY = (int)point.Y / TileSize * TileSize;
         Picked?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
     }

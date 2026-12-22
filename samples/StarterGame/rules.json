@@ -1,5 +1,6 @@
 {
   "fallbackLocale": "en",
+  "tileSize": 32,
   "movement": {
     "walkUnitsPerTick": 140,
     "runUnitsPerTick": 220,

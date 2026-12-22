@@ -177,8 +177,8 @@ internal static class MapCompiler
             return TileLayer.Empty;
         }
 
-        var sourceX = ToBytes(dto.SourceX, source, "sourceX", diagnostics);
-        var sourceY = ToBytes(dto.SourceY, source, "sourceY", diagnostics);
+        var sourceX = ToOffsets(dto.SourceX, source, "sourceX", diagnostics);
+        var sourceY = ToOffsets(dto.SourceY, source, "sourceY", diagnostics);
         var flags = ToFlags(dto.Flags, source, diagnostics);
 
         return new TileLayer(
@@ -188,15 +188,15 @@ internal static class MapCompiler
             flags);
     }
 
-    private static ImmutableArray<byte> ToBytes(
-        List<byte>? values,
+    private static ImmutableArray<ushort> ToOffsets(
+        List<ushort>? values,
         string source,
         string field,
         CompileDiagnosticBag diagnostics)
     {
         if (values is null)
         {
-            return ImmutableArray.Create(new byte[TileLayer.Length]);
+            return ImmutableArray.Create(new ushort[TileLayer.Length]);
         }
 
         if (values.Count != TileLayer.Length)
@@ -207,7 +207,7 @@ internal static class MapCompiler
                     $"The layer field '{field}' must carry {TileLayer.Length} entries, but it carries {values.Count}."),
                 source,
                 "Pad the layer arrays to 1024 entries or omit the layer.");
-            return ImmutableArray.Create(new byte[TileLayer.Length]);
+            return ImmutableArray.Create(new ushort[TileLayer.Length]);
         }
 
         return ImmutableArray.CreateRange(values);
