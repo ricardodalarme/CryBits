@@ -343,6 +343,16 @@
       "Name": "Styles",
       "ElementType": 1,
       "LinkType": 0
+    },
+    {
+      "Name": "Items/ItemCell",
+      "ElementType": 1,
+      "LinkType": 0
+    },
+    {
+      "Name": "Items/ShopItemCell",
+      "ElementType": 1,
+      "LinkType": 0
     }
   ],
   "StandardElementReferences": [

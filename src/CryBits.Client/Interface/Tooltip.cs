@@ -44,7 +44,7 @@ internal sealed class Tooltip
 
     public ContainerRuntime Visual { get; }
 
-    public void Show(string? text, int x, int y)
+    public void Show(string? text, Color? color, int x, int y)
     {
         Visual.Visible = text is not null;
         if (text is null)
@@ -53,6 +53,7 @@ internal sealed class Tooltip
         }
 
         _text.Text = text;
+        _text.Color = color ?? new Color(255, 255, 255, 255);
 
         // Stay on screen: flip to the other side of the pointer near the right and bottom edges.
         var width = Visual.AbsoluteWidth;
