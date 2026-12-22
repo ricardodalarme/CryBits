@@ -106,7 +106,7 @@ public sealed record TickPersistenceOptions
 /// drain enqueue may interleave with a tick pump.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersistenceTickStep, ITradeJournal, IPersistenceZoneStaging
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IPersistenceZoneStaging
 {
     private readonly ICharacterPersistenceWorker _worker;
     private readonly CharacterSaveQueue _queue;
@@ -165,6 +165,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     private readonly CharacterSaveRequest[] _flushBuffer;
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
     private readonly List<StagedTrade> _stagedTrades = [];
+    private readonly Queue<StagedSnapshotRefusal> _refusedSnapshots = new();
 
     private Tick _tick;
     private int _tickStarted;
@@ -503,7 +504,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         if (_stagingZone)
         {
-            _stagedSnapshots.Add(new StagedSnapshot(snapshot.Key, tick, record));
+            _stagedSnapshots.Add(new StagedSnapshot(snapshot.Key, snapshot.Handle, snapshot.Zone, tick, record));
             return true;
         }
 
@@ -694,33 +695,62 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
 
         _stagingZone = false;
 
-        // Trades are recorded in the global-domain phase and snapshots in the persistence phase, so this is
-        // the same order the effects would have been applied in without staging.
-        for (var index = 0; index < _stagedTrades.Count; index++)
+        try
         {
-            var trade = _stagedTrades[index];
-            var entry = trade.Entry;
-            if (!CommitTrade(in entry, trade.First, trade.Second, trade.Json))
+            // Trades are recorded in the global-domain phase and snapshots in the persistence phase, so this
+            // is the same order the effects would have been applied in without staging.
+            for (var index = 0; index < _stagedTrades.Count; index++)
             {
-                _logger.LogError(
-                    "The staged trade of {TradeId} was refused when its zone committed; the durable record was not written.",
-                    entry.Trade);
+                var trade = _stagedTrades[index];
+                var entry = trade.Entry;
+                if (!CommitTrade(in entry, trade.First, trade.Second, trade.Json))
+                {
+                    _logger.LogError(
+                        "The staged trade of {TradeId} was refused when its zone committed; the tick is aborted so the applied trade is discarded.",
+                        entry.Trade);
+                    throw new InvalidOperationException(
+                        $"The staged trade {entry.Trade} was refused when its zone committed; the zone tick must not commit.");
+                }
+            }
+
+            for (var index = 0; index < _stagedSnapshots.Count; index++)
+            {
+                var snapshot = _stagedSnapshots[index];
+                if (!CommitSnapshot(snapshot.Key, snapshot.Tick, snapshot.Record))
+                {
+                    // The snapshot system already marked this row clean when the staged enqueue returned
+                    // true, so the refusal is reported back to it for a degraded retry on a later tick.
+                    _refusedSnapshots.Enqueue(
+                        new StagedSnapshotRefusal(snapshot.Key, snapshot.Handle, snapshot.Zone));
+                    _logger.LogWarning(
+                        "The staged snapshot of entity {EntityKey} was refused when its zone committed; the snapshot system is told so it retries and reports the character degraded.",
+                        snapshot.Key);
+                }
             }
         }
-
-        for (var index = 0; index < _stagedSnapshots.Count; index++)
+        finally
         {
-            var snapshot = _stagedSnapshots[index];
-            if (!CommitSnapshot(snapshot.Key, snapshot.Tick, snapshot.Record))
-            {
-                _logger.LogWarning(
-                    "The staged snapshot of entity {EntityKey} was refused when its zone committed; it is retried on a later tick.",
-                    snapshot.Key);
-            }
+            _stagedTrades.Clear();
+            _stagedSnapshots.Clear();
+        }
+    }
+
+    /// <inheritdoc />
+    public bool TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone)
+    {
+        if (_refusedSnapshots.Count == 0)
+        {
+            key = EntityKey.Empty;
+            handle = EntityHandle.None;
+            zone = ZoneId.Empty;
+            return false;
         }
 
-        _stagedTrades.Clear();
-        _stagedSnapshots.Clear();
+        StagedSnapshotRefusal refusal = _refusedSnapshots.Dequeue();
+        key = refusal.Key;
+        handle = refusal.Handle;
+        zone = refusal.Zone;
+        return true;
     }
 
     /// <inheritdoc />
@@ -938,7 +968,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, IPersiste
     }
 
     /// <summary>A projected character snapshot waiting for its zone tick to commit.</summary>
-    private readonly record struct StagedSnapshot(EntityKey Key, Tick Tick, CharacterRecord Record);
+    private readonly record struct StagedSnapshot(
+        EntityKey Key,
+        EntityHandle Handle,
+        ZoneId Zone,
+        Tick Tick,
+        CharacterRecord Record);
+
+    /// <summary>A staged snapshot whose commit was refused and must be retried by the snapshot system.</summary>
+    private readonly record struct StagedSnapshotRefusal(EntityKey Key, EntityHandle Handle, ZoneId Zone);
 
     /// <summary>A validated trade record waiting for its zone tick to commit.</summary>
     private readonly record struct StagedTrade(

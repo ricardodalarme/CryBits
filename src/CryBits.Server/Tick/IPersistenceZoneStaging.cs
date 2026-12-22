@@ -21,6 +21,13 @@ public interface IPersistenceZoneStaging
     void BeginZoneEffects();
 
     /// <summary>Applies every effect staged for the zone tick that just committed.</summary>
+    /// <remarks>
+    /// When a staged trade cannot be committed the zone tick must not be accepted: the implementation
+    /// throws, and the pipeline aborts the still-open zone tick and discards the zone before its baseline is
+    /// marked or anything is replicated or fanned out. A refused snapshot is not thrown: the implementation
+    /// records it so the snapshot system marks the character degraded and retries on a later tick.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">A staged trade was refused at commit time.</exception>
     void CommitZoneEffects();
 
     /// <summary>Drops every effect staged for the zone tick that faulted.</summary>

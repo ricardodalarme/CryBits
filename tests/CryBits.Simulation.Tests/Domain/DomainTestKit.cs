@@ -216,8 +216,10 @@ internal sealed class RecordingTradeJournal : ITradeJournal
 }
 
 /// <summary>A snapshot sink that records every accepted snapshot and can refuse enqueues.</summary>
-internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink
+internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource
 {
+    private readonly Queue<(EntityKey Key, EntityHandle Handle, ZoneId Zone)> _refusals = new();
+
     /// <summary>Gets or sets a value indicating whether the sink accepts snapshots.</summary>
     internal bool Accept { get; set; } = true;
 
@@ -227,9 +229,21 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink
     /// <summary>Gets the number of refused snapshots.</summary>
     internal int Rejected { get; private set; }
 
+    /// <summary>Gets the number of enqueue attempts, accepted or refused.</summary>
+    internal int Attempts { get; private set; }
+
+    /// <summary>Records a deferred refusal of a snapshot the sink already reported as accepted.</summary>
+    /// <param name="key">The durable character identity.</param>
+    /// <param name="handle">The zone-local handle.</param>
+    /// <param name="zone">The zone.</param>
+    internal void Refuse(EntityKey key, EntityHandle handle, ZoneId zone) =>
+        _refusals.Enqueue((key, handle, zone));
+
     /// <inheritdoc />
     public bool TryEnqueue(in CharacterSnapshot snapshot)
     {
+        Attempts++;
+
         if (!Accept)
         {
             Rejected++;
@@ -237,6 +251,21 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink
         }
 
         Snapshots.Add(snapshot);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone)
+    {
+        if (_refusals.Count == 0)
+        {
+            key = EntityKey.Empty;
+            handle = EntityHandle.None;
+            zone = ZoneId.Empty;
+            return false;
+        }
+
+        (key, handle, zone) = _refusals.Dequeue();
         return true;
     }
 }

@@ -183,6 +183,33 @@ public interface ICharacterSnapshotSink
 }
 
 /// <summary>
+/// A character snapshot sink that may refuse a snapshot after <see cref="ICharacterSnapshotSink.TryEnqueue"/>
+/// already returned <see langword="true"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The server stages a zone's snapshots until its tick commits (ADR-069). The staged enqueue therefore
+/// returns <see langword="true"/> before the sink knows whether the commit will be accepted, and the commit
+/// can still be refused by queue capacity or a sealed boundary. A sink that implements this interface
+/// reports each refused character here so <see cref="CharacterSnapshotSystem"/> can mark the row degraded,
+/// count the rejection, report it through the diagnostics port, and retry on the next tick exactly as it
+/// does for an immediate refusal.
+/// </para>
+/// <para>
+/// Implementations run on the authoritative tick thread and must not block.
+/// </para>
+/// </remarks>
+public interface ICharacterSnapshotRefusalSource
+{
+    /// <summary>Removes one deferred snapshot refusal, if any is recorded.</summary>
+    /// <param name="key">The durable identity of the refused character.</param>
+    /// <param name="handle">The zone-local handle the snapshot was taken from, for diagnostics only.</param>
+    /// <param name="zone">The zone the snapshot was taken in.</param>
+    /// <returns><see langword="true"/> when a refusal was removed; otherwise <see langword="false"/>.</returns>
+    bool TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone);
+}
+
+/// <summary>
 /// The diagnostics port of the character snapshot system.
 /// </summary>
 /// <remarks>
@@ -328,6 +355,12 @@ public readonly record struct CharacterSnapshotOptions
 /// slots of the query, copies component values into one value type, and enqueues through a port. It reads
 /// no wall clock, uses no random stream, and keeps no authoritative state in a field. Only the diagnostic
 /// message of an invariant violation formats a string, and only when a trace listener is attached.
+/// <para>
+/// A sink that implements <see cref="ICharacterSnapshotRefusalSource"/> can report a snapshot refused after a
+/// staged enqueue already returned <see langword="true"/>. The system drains those reports at the start of
+/// its next run: the refused character's row is marked degraded, the rejection is counted and reported
+/// through <see cref="ICharacterSnapshotDiagnostics.SnapshotRejected"/>, and the same run retries the save.
+/// </para>
 /// </para>
 /// </remarks>
 [System(
@@ -495,6 +528,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         var zone = context.Random.Zone;
         var tick = context.Tick.Tick.Value;
 
+        ReportDeferredRefusals();
         foreach (var handle in world.Query<PlayerProfile>())
         {
             var key = world.Entities.Key(handle);
@@ -513,6 +547,43 @@ public sealed class CharacterSnapshotSystem : ISystem
         }
 
         EvictOrphans(world);
+    }
+
+    /// <summary>Reports every deferred refusal recorded by the sink since the last run.</summary>
+    /// <remarks>
+    /// The refusal means the snapshot the system marked clean was actually not accepted at commit time. The
+    /// row is degraded, the rejection is counted and reported, and the normal save path in this same run
+    /// retries it because a degraded row is always due.
+    /// </remarks>
+    private void ReportDeferredRefusals()
+    {
+        if (_sink is not ICharacterSnapshotRefusalSource refusals)
+        {
+            return;
+        }
+
+        while (refusals.TryTakeRefusal(out EntityKey key, out EntityHandle handle, out ZoneId zone))
+        {
+            _rejectedSnapshotCount++;
+            _diagnostics?.SnapshotRejected(key, handle, zone);
+
+            if (handle.Index >= (uint)_tracked.Length)
+            {
+                continue;
+            }
+
+            ref var row = ref _tracked[(int)handle.Index];
+
+            if (!row.Tracked || !row.Key.Equals(key))
+            {
+                row = default;
+                row.Key = key;
+                row.Handle = handle;
+                row.Tracked = true;
+            }
+
+            row.Degraded = true;
+        }
     }
 
     /// <summary>Retains and enqueues one healthy snapshot when it is dirty, degraded, or due.</summary>

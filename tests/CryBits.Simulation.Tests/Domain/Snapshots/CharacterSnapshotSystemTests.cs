@@ -345,6 +345,46 @@ public sealed class CharacterSnapshotSystemTests
         Assert.Equal(1, system.RejectedSnapshotCount);
     }
 
+    /// <summary>A refusal reported after a staged accept marks the row degraded and retries on the next run.</summary>
+    [Fact]
+    public void A_deferred_refusal_marks_the_character_degraded_and_retries()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var sink = new RecordingSnapshotSink();
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var system = new CharacterSnapshotSystem(sink, diagnostics: diagnostics);
+        var handle = DomainTestKit.AddPlayer(world, 1);
+        var key = world.Entities.Key(handle);
+        var zone = DomainTestKit.Context(world, content, 1).Random.Zone;
+
+        var first = DomainTestKit.Context(world, content, 1);
+        system.Execute(in first);
+        Assert.Single(sink.Snapshots);
+
+        // The staged enqueue returned true, so the row was marked clean; the commit was then refused.
+        sink.Accept = false;
+        sink.Refuse(key, handle, zone);
+
+        var second = DomainTestKit.Context(world, content, 2);
+        system.Execute(in second);
+
+        Assert.Equal(2, system.RejectedSnapshotCount);
+        Assert.Equal(2, diagnostics.Rejected);
+        Assert.True(system.IsDegraded(key));
+        Assert.Equal(2, sink.Attempts);
+        Assert.Single(sink.Snapshots);
+
+        sink.Accept = true;
+        var third = DomainTestKit.Context(world, content, 3);
+        system.Execute(in third);
+
+        Assert.Equal(2, sink.Snapshots.Count);
+        Assert.Equal(3, sink.Attempts);
+        Assert.False(system.IsDegraded(key));
+        Assert.Equal(0, system.DegradedCount);
+    }
+
     /// <summary>The save cadence suppresses an unchanged save but a dirty snapshot is saved immediately.</summary>
     [Fact]
     public void The_save_cadence_suppresses_unchanged_saves()

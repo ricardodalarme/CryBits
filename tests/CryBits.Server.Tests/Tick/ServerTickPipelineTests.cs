@@ -399,7 +399,13 @@ public sealed class ServerTickPipelineTests
             new TickPersistenceOptions { DebounceSeconds = 1 });
         ContentSnapshot content = ReplicationTestKit.NewContent();
         ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Hero");
+        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice");
+
+        using (var write = zone.World.Write<PlayerProfile>(player))
+        {
+            write.Value = write.Value with { Class = TestData.ClassId };
+        }
+
         EntityKey key = zone.World.Entities.Key(player);
         persistence.BindCharacter(key, TestData.Character());
 
@@ -466,6 +472,117 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Empty(worker.Trades);
         Assert.Equal(0, persistence.Queue.Count);
+    }
+
+    [Fact]
+    public void Pipeline_FailsTheTickBeforeReplicationWhenAStagedTradeCommitIsRefused()
+    {
+        var worker = new RecordingPersistenceWorker { AcceptTrades = false };
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { DebounceSeconds = 1 });
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+
+        EntityKey first = new(Guid.Parse("e1000000-0000-4000-8000-000000000001"));
+        EntityKey second = new(Guid.Parse("e1000000-0000-4000-8000-000000000002"));
+        persistence.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000001")));
+        persistence.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000002")));
+
+        var entry = new TradeJournalEntry(
+            new TradeId(1),
+            Tick.Zero,
+            first,
+            second,
+            InventoryState.Empty,
+            InventoryState.Empty);
+
+        var order = new List<string>();
+        var snapshots = new RecordingBaselineService();
+        var plan = ZoneTickPlan.Create(
+            zone,
+            [SystemDescriptor.FromInstance(new RecordTradeSystem(persistence, entry))]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(order),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            snapshots,
+            new FakeContentReadiness(content),
+            persistence,
+            new RecordingReplicationStep(order),
+            new RecordingFanOutStep(order));
+
+        TickResult result = pipeline.Execute(Tick.Zero);
+
+        Assert.Equal(1, result.ZonesFaulted);
+        Assert.Equal(0, result.ZonesTicked);
+        Assert.Equal(1, worker.TradeAttempts);
+        Assert.Empty(worker.Trades);
+        Assert.False(snapshots.HasBaseline(zone.Id));
+        Assert.DoesNotContain("replication", order);
+        Assert.DoesNotContain("fanout", order);
+        Assert.False(zone.IsTickOpen);
+        Assert.Equal(Tick.Zero, zone.Tick);
+        Assert.Equal(0, zone.Journal.Count);
+    }
+
+    [Fact]
+    public void Pipeline_SurfacesADeferredSnapshotRefusalToTheSnapshotSystemOnTheNextTick()
+    {
+        var worker = new RecordingPersistenceWorker();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { Capacity = 1, DebounceSeconds = 1 });
+        ContentSnapshot content = ReplicationTestKit.NewContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice");
+
+        using (var write = zone.World.Write<PlayerProfile>(player))
+        {
+            write.Value = write.Value with { Class = TestData.ClassId };
+        }
+
+        EntityKey key = zone.World.Entities.Key(player);
+        persistence.BindCharacter(key, TestData.Character());
+
+        var otherRecord = TestData.Character("Other", characterId: Guid.Parse("f2000000-0000-4000-8000-000000000002"));
+        persistence.BindCharacter(new EntityKey(Guid.Parse("e2000000-0000-4000-8000-000000000002")), otherRecord);
+
+        // Fill the single queue slot with a disconnect save that drains after the zone's staged commit.
+        Assert.True(persistence.RequestSave(otherRecord, CharacterSavePriority.Disconnect));
+
+        var diagnostics = new RecordingSnapshotDiagnostics();
+        var snapshotSystem = new CharacterSnapshotSystem(persistence, diagnostics: diagnostics);
+        var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(snapshotSystem)]);
+
+        var pipeline = NewPipeline(
+            new RecordingIngressStep(new List<string>()),
+            new ZoneTickRegistry([plan]),
+            NoGlobalDomainStep.Instance,
+            new RecordingBaselineService(),
+            new FakeContentReadiness(content),
+            persistence);
+
+        TickResult first = pipeline.Execute(Tick.Zero);
+
+        // The queue was full at commit time: the staged snapshot was refused, not swallowed. The tick
+        // itself still committed, and the boundary handed the queued disconnect save to the worker.
+        Assert.Equal(1, first.ZonesTicked);
+        Assert.Equal(0, first.ZonesFaulted);
+        Assert.Equal(0, snapshotSystem.RejectedSnapshotCount);
+        Assert.Equal(0, persistence.Queue.Count);
+
+        TickResult second = pipeline.Execute(Tick.Zero.Next);
+
+        // The refusal is surfaced to the snapshot system, reported, and retried in the same run.
+        Assert.Equal(1, second.ZonesTicked);
+        Assert.Equal(0, second.ZonesFaulted);
+        Assert.Equal(1, snapshotSystem.RejectedSnapshotCount);
+        Assert.Equal(1, diagnostics.Rejected);
+        Assert.True(persistence.Queue.Contains(TestData.CharacterId));
     }
 
     [Fact]
@@ -763,6 +880,10 @@ public sealed class ServerTickPipelineTests
 
         public List<(CharacterRecord First, CharacterRecord Second, string Json)> Trades { get; } = [];
 
+        public bool AcceptTrades { get; set; } = true;
+
+        public int TradeAttempts { get; private set; }
+
         public int SavedCount => Enqueued.Count;
 
         public int FailedCount { get; private set; }
@@ -779,6 +900,13 @@ public sealed class ServerTickPipelineTests
 
         public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson)
         {
+            TradeAttempts++;
+
+            if (!AcceptTrades)
+            {
+                return false;
+            }
+
             Trades.Add((first, second, tradeJson));
             return true;
         }
@@ -860,6 +988,21 @@ public sealed class ServerTickPipelineTests
         public ValueTask DrainAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
 
         public void Release(ZoneId zone) => Marked.Remove(zone);
+    }
+
+    private sealed class RecordingSnapshotDiagnostics : ICharacterSnapshotDiagnostics
+    {
+        public int Rejected { get; private set; }
+
+        public void MissingRequiredComponent(EntityKey key, EntityHandle handle, ZoneId zone, ushort componentId)
+        {
+        }
+
+        public void SnapshotRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
+
+        public void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone)
+        {
+        }
     }
 
     private sealed class FakeContentReadiness : IContentReadiness

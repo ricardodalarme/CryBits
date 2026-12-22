@@ -285,11 +285,13 @@ public sealed class ServerTickPipeline : ITickStep
                 boundary.Structural);
 
             plan.Graph.Execute(in context);
-            zone.EndTick();
-
-            // The commands of the tick were consumed by the graph; the next tick must not see them again.
             boundary.Commands.Clear();
+
+            // Staged durable effects commit before the tick closes its journal frame: a refused trade
+            // aborts the still-open tick, invalidates its journal, and returns false so nothing is marked
+            // as baseline or replicated.
             _staging?.CommitZoneEffects();
+            zone.EndTick();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
