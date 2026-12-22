@@ -30,7 +30,7 @@ Five lanes, each owning one area:
 
 | Lane | Owns |
 |---|---|
-| client | `Client.*`, `Rendering.MonoGame`, `Input`, `Audio*`, the game's interface |
+| client | `Client`, `Client.App`, `Rendering`, the game's interface |
 | server | `Server*`, `Net`, `Persistence*`, `Protocol*`, `protocol/` |
 | simulation | `Simulation*`, `Core` |
 | content | `Content*`, `Editors`, `samples/` |

@@ -55,10 +55,11 @@ cat "$work/README.md"
 
 ### The code is behind the documents
 
-`docs/architecture` describes the target. Until the matching ticket lands, the code
-keeps `.cbs` schemas and more projects than the target. Do not extend
-those, and do not remove them outside their ticket. The old engine is deleted; the
-`legacy-final` tag is only history, not something to copy from.
+`docs/architecture` describes the target. The project layout is in place except
+networking: until the messages leave `.cbs` schemas, `CryBits.Net`, `CryBits.Protocol`,
+`CryBits.Protocol.Schema` and `protocol/` stay where one `CryBits.Networking` project will
+be. Do not extend the schemas, and do not remove them outside their ticket. The old engine
+is deleted; the `legacy-final` tag is only history, not something to copy from.
 
 An ADR marked **proposed** is not permission to build it.
 
@@ -73,17 +74,21 @@ An ADR marked **proposed** is not permission to build it.
 
 ### Architecture
 
+Projects are flat in `src/`, one test project each in `tests/`, plus `CryBits.EndToEnd.Tests`
+and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (ADR-068).
+
 - Simulation does not reference protocol, networking, persistence, rendering, UI or
   content file formats.
-- The client does not reference the simulation. It shares contracts and the movement
-  kernel.
+- The client does not reference the simulation, persistence, the server or
+  `Content.Pipeline`. It shares `Contracts`, which holds the movement kernel.
 - The editor does not reference the server, protocol, transport, simulation or
   persistence.
 - MonoGame draws the game and Skia draws the editor, both from the same draw list
   (ADR-062). Gum draws the game's interface inside MonoGame; Avalonia is only for the
   editor (ADR-077). MonoGame and Gum types stay in client backend, client interface and
   client module code.
-- No product `InternalsVisibleTo`. Only composition roots connect layers.
+- No product `InternalsVisibleTo`. `Server.App` and `Client.App` only start `Server` and
+  `Client`.
 - No project writes into another project's output directory.
 - Built-in gameplay uses the same public API as games. No private route.
 

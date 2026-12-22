@@ -88,6 +88,7 @@ flowchart BT
     server --> pers
     server --> pipeline
     render --> content
+    client --> contracts
     client --> net
     client --> render
     pipeline --> content
@@ -96,6 +97,7 @@ flowchart BT
     serverapp --> server
     clientapp --> client
     cli --> pipeline
+    cli --> client
 ```
 
 Arrows mean "depends on". Editor and client share scene building, camera and draw lists.
@@ -105,13 +107,17 @@ The editor never loads MonoGame and never reaches networking, the server or the 
 src/       Core  Content  Content.Pipeline  Contracts  Simulation  Networking
            Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
            Server.App  Client.App  Cli
-tests/     one folder per test project
+tests/     one test project per source project, plus EndToEnd and Architecture
 samples/   a small demo game and a sample module
 ```
 
-`Server.App` and `Client.App` only start `Server` and `Client`. The code still has more
-projects than this; [ADR-068](../decisions/0068-from-37-projects-to-about-17.md) says how it
-gets here.
+`Server.App` and `Client.App` only start `Server` and `Client`. `Cli` is the `crybits` command:
+it builds and validates content, and `crybits mcp` plays the game for an AI agent, which is why
+it also uses `Client`.
+
+The code follows this layout ([ADR-068](../decisions/0068-from-37-projects-to-about-17.md)) except
+for `Networking`: `Net`, `Protocol` and `Protocol.Schema` stay until the messages leave the
+`.cbs` schemas.
 
 A project exists when it ships separately or when the compiler must enforce a
 boundary. Everything else is a folder.

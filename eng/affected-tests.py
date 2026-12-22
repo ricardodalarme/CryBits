@@ -27,9 +27,9 @@ for entry in xml.parse(root / "CryBits.slnx").iter("Project"):
     document = xml.parse(project)
     references[project] = {resolve(project.parent, r.get("Include")) for r in document.iter("ProjectReference")}
     outside[project] = [
-        resolve(project.parent, item.get("Include")).as_posix().replace("**/", "*")
-        for item in document.iter()
-        if item.tag != "ProjectReference" and item.get("Include", "").startswith("..")
+        resolve(project.parent, include).as_posix().replace("**/", "*")
+        for item in document.iter() if item.tag != "ProjectReference"
+        for include in item.get("Include", "").split(";") if include.startswith("..")
     ]
     if any(p.get("Include", "").startswith("xunit") for p in document.iter("PackageReference")):
         tests.append(project)
