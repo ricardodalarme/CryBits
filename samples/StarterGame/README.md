@@ -6,7 +6,20 @@ A village with a trader and, past the east road, wilds full of spiders.
 dotnet run --project src/CryBits.Content.Cli -- build samples/StarterGame --output artifacts/game
 ```
 
-This writes `artifacts/game/content.cbz`.
+This writes `artifacts/game/content.cbz`. Then, in two terminals:
+
+```bash
+dotnet run --project src/CryBits.Server.Host -- --game artifacts/game
+dotnet run --project src/CryBits.Client.Host -- --game artifacts/game --server 127.0.0.1:7777
+```
+
+To check the client from the command line, give it a script of mouse and keyboard input. This one
+creates an account and a character and enters the world; it exits with 1 if a step does not happen:
+
+```bash
+dotnet run --project src/CryBits.Client.Host -- --game artifacts/game \
+  --script samples/StarterGame/scripts/register-and-play.txt
+```
 
 ## Character sheets
 
