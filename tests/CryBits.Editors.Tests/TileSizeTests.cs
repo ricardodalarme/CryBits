@@ -26,4 +26,17 @@ public sealed class TileSizeTests
             Assert.Equal(tileSize * viewport.Zoom, next.Y - here.Y);
         }
     }
+
+    [Fact]
+    public void ZoomingOutPastTheSmallestStep_ShowsTheWholeMap()
+    {
+        var viewport = new MapViewport(640, 480, new TileRect(0, 0, 100, 50));
+
+        Assert.True(viewport.ZoomBy(-1, 0, 0));
+
+        Assert.True(viewport.IsFitted);
+        Assert.Equal(new TilePosition(99, 49), viewport.ScreenToTile(639, 319));
+        Assert.True(viewport.ZoomBy(1, 0, 0));
+        Assert.False(viewport.IsFitted);
+    }
 }

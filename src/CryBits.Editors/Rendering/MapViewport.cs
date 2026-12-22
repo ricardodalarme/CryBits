@@ -46,6 +46,7 @@ public sealed class MapViewport
     private CameraView _camera;
     private TileRect _bounds;
     private int _zoomIndex;
+    private bool _fitted;
     private long _panCarryX;
     private long _panCarryY;
 
@@ -163,7 +164,14 @@ public sealed class MapViewport
         }
 
         _camera = _camera.WithViewport(width, height);
-        SnapAndClamp();
+        if (_fitted)
+        {
+            Fit();
+        }
+        else
+        {
+            SnapAndClamp();
+        }
     }
 
     /// <summary>Centres the viewport on a tile.</summary>
@@ -190,7 +198,7 @@ public sealed class MapViewport
     public bool SetZoom(int zoomIndex, int anchorX, int anchorY)
     {
         zoomIndex = Math.Clamp(zoomIndex, 0, ZoomSteps.Length - 1);
-        if (zoomIndex == _zoomIndex)
+        if (zoomIndex == _zoomIndex && !_fitted)
         {
             return false;
         }
@@ -204,6 +212,7 @@ public sealed class MapViewport
         long originY = (long)anchorWorldY - FloorDiv((long)anchorY * WorldUnits.PerTile, numerator * _tileSize);
 
         _zoomIndex = zoomIndex;
+        _fitted = false;
         _camera = CreateCamera(
             checked((int)originX),
             checked((int)originY),
@@ -215,13 +224,64 @@ public sealed class MapViewport
         return true;
     }
 
-    /// <summary>Zooms in or out one step around a viewport pixel.</summary>
-    /// <param name="direction">A positive value zooms in; a negative value zooms out.</param>
-    /// <param name="anchorX">The anchor viewport pixel.</param>
-    /// <param name="anchorY">The anchor viewport pixel.</param>
-    /// <returns><see langword="true"/> when the zoom changed.</returns>
-    public bool ZoomBy(int direction, int anchorX, int anchorY) =>
-        direction == 0 ? false : SetZoom(_zoomIndex + Math.Sign(direction), anchorX, anchorY);
+    /// <summary>Whether the whole map is shown, below the smallest zoom step.</summary>
+    public bool IsFitted => _fitted;
+
+    /// <summary>
+    /// Zooms one step about a screen point. Zooming out past the smallest step shows the whole map.
+    /// </summary>
+    public bool ZoomBy(int direction, int anchorX, int anchorY)
+    {
+        if (direction == 0)
+        {
+            return false;
+        }
+
+        if (_fitted)
+        {
+            return direction > 0 && SetZoom(0, anchorX, anchorY);
+        }
+
+        if (direction < 0 && _zoomIndex == 0)
+        {
+            return !_bounds.IsEmpty &&
+                   ((long)_bounds.Width * _tileSize > ViewportWidth || (long)_bounds.Height * _tileSize > ViewportHeight) &&
+                   Fit();
+        }
+
+        return SetZoom(_zoomIndex + Math.Sign(direction), anchorX, anchorY);
+    }
+
+    /// <summary>Scales the view so that the whole map is visible.</summary>
+    public bool Fit()
+    {
+        if (_bounds.IsEmpty)
+        {
+            return false;
+        }
+
+        long width = (long)_bounds.Width * WorldUnits.PerTile;
+        long height = (long)_bounds.Height * WorldUnits.PerTile;
+        long numerator = ViewportWidth;
+        long denominator = width;
+        if ((long)ViewportHeight * width < (long)ViewportWidth * height)
+        {
+            (numerator, denominator) = (ViewportHeight, height);
+        }
+
+        var divisor = Gcd(numerator, denominator);
+        _fitted = true;
+        _zoomIndex = 0;
+        _camera = new CameraView(
+            _bounds.X * WorldUnits.PerTile,
+            _bounds.Y * WorldUnits.PerTile,
+            checked((int)(numerator / divisor)),
+            checked((int)(denominator / divisor)),
+            ViewportWidth,
+            ViewportHeight);
+        ResetPanCarry();
+        return true;
+    }
 
     /// <summary>Pans the viewport by a whole number of screen pixels.</summary>
     /// <param name="deltaX">The horizontal drag distance in screen pixels.</param>
@@ -270,7 +330,7 @@ public sealed class MapViewport
     /// <summary>Constrains the viewport to the map bounds without changing the zoom.</summary>
     public void Clamp()
     {
-        if (_bounds.IsEmpty)
+        if (_fitted || _bounds.IsEmpty)
         {
             return;
         }

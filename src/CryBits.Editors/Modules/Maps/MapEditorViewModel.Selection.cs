@@ -37,8 +37,18 @@ public sealed partial class MapEditorViewModel
     /// <summary>Shows the warp's target map so that the next click chooses where it leads.</summary>
     public RelayCommand PickWarpTargetCommand { get; private set; } = null!;
 
+    /// <summary>Shows the whole map.</summary>
+    public RelayCommand FitMapCommand { get; private set; } = null!;
+
     private void InitializeSelectionCommands()
     {
+        FitMapCommand = new RelayCommand(() =>
+        {
+            if (Viewport.Fit())
+            {
+                InvalidateFrame();
+            }
+        });
         RemoveSelectedNpcCommand = new RelayCommand(() => RemoveNpc(_selectedTile), () => HasNpcSelection);
         ApplyRespawnCommand = new RelayCommand(ApplyRespawn, () => HasNpcSelection);
         RemoveSelectedWarpCommand = new RelayCommand(() => RemoveWarp(_selectedTile), () => HasWarpSelection);
