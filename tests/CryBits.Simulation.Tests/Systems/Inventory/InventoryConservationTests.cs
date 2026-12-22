@@ -14,6 +14,45 @@ namespace CryBits.Simulation.Tests.Systems.Inventory;
 /// </summary>
 public sealed class InventoryConservationTests
 {
+    /// <summary>No sequence of moves, splits, swaps, and merges creates or destroys an item.</summary>
+    [Fact]
+    public void Random_item_moves_conserve_every_item()
+    {
+        var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory(
+                (InventoryTestKit.Rock, 5),
+                (InventoryTestKit.Rock, 3),
+                (InventoryTestKit.Sword, 1),
+                (InventoryTestKit.Elixir, 4)));
+        var expected = Totals(zone.World.Read<InventoryState>(player));
+        var random = new Random(1234);
+
+        for (var step = 1; step <= 2000; step++)
+        {
+            zone.AddCommand(new MoveItemCommand(player, (uint)step, random.Next(8), random.Next(8), random.Next(1, 8)));
+            zone.RunPhase(SystemPhase.Simulation, step);
+
+            var inventory = zone.World.Read<InventoryState>(player);
+            Assert.Equal(expected, Totals(inventory));
+            foreach (var stack in inventory.Slots)
+            {
+                Assert.True(stack.IsEmpty || stack.Amount <= InventoryTestKit.RockMaxStack * 2);
+            }
+        }
+    }
+
+    private static string Totals(InventoryState inventory) =>
+        string.Join(
+            ",",
+            inventory.Slots.ToArray()
+                .Where(stack => !stack.IsEmpty)
+                .GroupBy(stack => stack.Item)
+                .Select(group => $"{group.Key}={group.Sum(stack => stack.Amount)}")
+                .Order(StringComparer.Ordinal));
+
     /// <summary>Currency is removed from several stacks in ascending slot order.</summary>
     [Fact]
     public void Buy_removes_currency_across_stacks()

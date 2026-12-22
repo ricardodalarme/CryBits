@@ -140,6 +140,8 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.TradeConfirm => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.TradeCancel => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.Interact => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
+            GameplayCommandKind.MoveItem => ValidateMoveItem(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.BindHotbar => ValidateBindHotbar(decoded, expectedActor, out command, out error),
             GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
             _ => Fail(
                 GameplayCommandDecodeErrorCode.UnknownMessageId,
@@ -466,6 +468,51 @@ public sealed class GeneratedCommandMessageDecoder
         }
 
         return Succeed(GameplayCommandKind.PartyLeave, leave.Actor, leave.Sequence, leave, out command, out error);
+    }
+
+    private static bool ValidateMoveItem(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not MoveItem move)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(move.Actor, move.Sequence, expectedActor, out error)
+            || !ValidateSlot(move.FromSlot, "from_slot", out error)
+            || !ValidateSlot(move.ToSlot, "to_slot", out error)
+            || !ValidateAmount(move.Amount, "amount", out error))
+        {
+            command = default;
+            return false;
+        }
+
+        return Succeed(GameplayCommandKind.MoveItem, move.Actor, move.Sequence, move, out command, out error);
+    }
+
+    private static bool ValidateBindHotbar(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not BindHotbar bind)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(bind.Actor, bind.Sequence, expectedActor, out error)
+            || !ValidateSlot(bind.HotbarSlot, "hotbar_slot", out error)
+            || (bind.InventorySlot != -1 && !ValidateSlot(bind.InventorySlot, "inventory_slot", out error)))
+        {
+            command = default;
+            return false;
+        }
+
+        return Succeed(GameplayCommandKind.BindHotbar, bind.Actor, bind.Sequence, bind, out command, out error);
     }
 
     private static bool ValidateAllocateStat(

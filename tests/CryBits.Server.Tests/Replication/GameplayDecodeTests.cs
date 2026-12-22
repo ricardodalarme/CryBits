@@ -150,6 +150,8 @@ public sealed class GameplayDecodeTests
             (MessageIds.TradeCancel, new TradeCancel(actor, 19, target), b => b.Get<TradeCancelCommand>().Length),
             (MessageIds.AllocateStat, new AllocateStat(actor, 20, WireAttribute.Will), b => b.Get<AllocateStatCommand>().Length),
             (MessageIds.Interact, new Interact(actor, 21, target), b => b.Get<InteractCommand>().Length),
+            (MessageIds.MoveItem, new MoveItem(actor, 22, 0, 1, 1), b => b.Get<MoveItemCommand>().Length),
+            (MessageIds.BindHotbar, new BindHotbar(actor, 23, 0, 1), b => b.Get<BindHotbarCommand>().Length),
         };
 
         Assert.Equal(Enum.GetValues<GameplayCommandKind>().Length, cases.Length);
@@ -352,6 +354,8 @@ public sealed class GameplayDecodeTests
         UseHotbar useHotbar => useHotbar.Sequence,
         AllocateStat allocate => allocate.Sequence,
         Interact interact => interact.Sequence,
+        MoveItem move => move.Sequence,
+        BindHotbar bind => bind.Sequence,
         Equip equip => equip.Sequence,
         Unequip unequip => unequip.Sequence,
         DropItem drop => drop.Sequence,

@@ -14,6 +14,29 @@ namespace CryBits.Simulation.Tests.Systems.Inventory;
 /// </summary>
 public sealed class HotbarSystemTests
 {
+    /// <summary>A player binds the item of a slot and clears it again; an empty slot cannot be bound.</summary>
+    [Fact]
+    public void Bind_commands_set_and_clear_a_position()
+    {
+        var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+
+        zone.AddCommand(new BindHotbarCommand(player, 1, 3, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        Assert.Equal(InventoryTestKit.Elixir, zone.World.Read<HotbarState>(player).Get(3).Item);
+
+        zone.AddCommand(new BindHotbarCommand(player, 2, 3, BindHotbarCommand.Clear));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+        Assert.True(zone.World.Read<HotbarState>(player).Get(3).IsEmpty);
+
+        zone.AddCommand(new BindHotbarCommand(player, 3, 3, 9));
+        zone.RunPhase(SystemPhase.Simulation, 3);
+        Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+    }
+
     /// <summary>An inventory binding resolves by identity and routes a use in the same tick.</summary>
     [Fact]
     public void Inventory_binding_routes_a_use_in_the_same_tick()

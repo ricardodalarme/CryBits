@@ -9,7 +9,7 @@ namespace CryBits.Protocol.Commands;
 /// The ids are sourced from the generated <see cref="MessageIds"/> table, so a
 /// schema change that renumbers a command fails to compile here instead of
 /// silently moving a wire identity. Ranges are append-only:
-/// <c>11..29</c>, <c>46</c> and <c>47</c> commands, <c>30..45</c> and <c>48..49</c> events, <c>9..10</c> keyframes.
+/// <c>11..29</c>, <c>46..47</c> and <c>50..51</c> commands, <c>30..45</c> and <c>48..49</c> events, <c>9..10</c> keyframes.
 /// </remarks>
 public static class GameplayCommandIds
 {
@@ -17,7 +17,7 @@ public static class GameplayCommandIds
     public const ushort First = MessageIds.Move;
 
     /// <summary>Wire id of the last gameplay command.</summary>
-    public const ushort Last = MessageIds.Interact;
+    public const ushort Last = MessageIds.BindHotbar;
 
     /// <summary>Wire id of a command.</summary>
     /// <param name="kind">Command kind.</param>
@@ -46,6 +46,8 @@ public static class GameplayCommandIds
         GameplayCommandKind.TradeCancel => MessageIds.TradeCancel,
         GameplayCommandKind.AllocateStat => MessageIds.AllocateStat,
         GameplayCommandKind.Interact => MessageIds.Interact,
+        GameplayCommandKind.MoveItem => MessageIds.MoveItem,
+        GameplayCommandKind.BindHotbar => MessageIds.BindHotbar,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The command kind is not declared by the gameplay schema."),
     };
 
@@ -124,6 +126,12 @@ public static class GameplayCommandIds
                 return true;
             case MessageIds.Interact:
                 kind = GameplayCommandKind.Interact;
+                return true;
+            case MessageIds.MoveItem:
+                kind = GameplayCommandKind.MoveItem;
+                return true;
+            case MessageIds.BindHotbar:
+                kind = GameplayCommandKind.BindHotbar;
                 return true;
             default:
                 kind = default;

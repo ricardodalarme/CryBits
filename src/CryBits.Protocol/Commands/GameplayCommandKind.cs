@@ -72,4 +72,10 @@ public enum GameplayCommandKind : byte
 
     /// <summary>Talk to or use an entity (<c>InteractCommand</c>).</summary>
     Interact = 20,
+
+    /// <summary>Move units between inventory slots (<c>MoveItemCommand</c>).</summary>
+    MoveItem = 21,
+
+    /// <summary>Bind or clear a hotbar position (<c>BindHotbarCommand</c>).</summary>
+    BindHotbar = 22,
 }
