@@ -1,0 +1,32 @@
+namespace CryBits.Persistence.EntityFrameworkCore.Entities;
+
+/// <summary>The stored shape of an <see cref="Models.AdminAuditRecord"/>.</summary>
+public sealed class AdminAuditEntity
+{
+    /// <summary>The audit record identity.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>When the attempt happened.</summary>
+    public DateTimeOffset OccurredAt { get; set; }
+
+    /// <summary>Who requested the command.</summary>
+    public string Requester { get; set; } = string.Empty;
+
+    /// <summary>The authenticated account, or an empty identity for a host console command.</summary>
+    public Guid RequesterAccountId { get; set; }
+
+    /// <summary>The administrative role held by the requester.</summary>
+    public byte Role { get; set; }
+
+    /// <summary>The command name.</summary>
+    public string Command { get; set; } = string.Empty;
+
+    /// <summary>The command's primary target, or an empty string.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>The stable outcome label.</summary>
+    public string Outcome { get; set; } = string.Empty;
+
+    /// <summary>The stable failure code, or an empty string on success.</summary>
+    public string ErrorCode { get; set; } = string.Empty;
+}

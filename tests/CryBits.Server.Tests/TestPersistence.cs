@@ -259,11 +259,15 @@ internal sealed class FakePersistenceScope : IPersistenceScope
     public FakePersistenceScope(
         IAccountRepository accounts,
         ICharacterRepository characters,
-        IPartyRepository parties)
+        IPartyRepository parties,
+        IBanRepository bans,
+        IAdminAuditRepository adminAudit)
     {
         Accounts = accounts;
         Characters = characters;
         Parties = parties;
+        Bans = bans;
+        AdminAudit = adminAudit;
     }
 
     public IAccountRepository Accounts { get; }
@@ -271,6 +275,10 @@ internal sealed class FakePersistenceScope : IPersistenceScope
     public ICharacterRepository Characters { get; }
 
     public IPartyRepository Parties { get; }
+
+    public IBanRepository Bans { get; }
+
+    public IAdminAuditRepository AdminAudit { get; }
 
     public IUnitOfWork UnitOfWork { get; } = new NoopUnitOfWork();
 
@@ -282,11 +290,15 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
     public FakePersistenceStoreFactory(
         IAccountRepository accounts,
         ICharacterRepository characters,
-        IPartyRepository parties)
+        IPartyRepository parties,
+        IBanRepository? bans = null,
+        IAdminAuditRepository? adminAudit = null)
     {
         Accounts = accounts;
         Characters = characters;
         Parties = parties;
+        Bans = bans ?? new FakeBanRepository();
+        AdminAudit = adminAudit ?? new FakeAdminAuditRepository();
         if (accounts is FakeAccountRepository fakeAccounts)
         {
             fakeAccounts.Characters = characters as FakeCharacterRepository;
@@ -299,8 +311,89 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
 
     public IPartyRepository Parties { get; }
 
+    public IBanRepository Bans { get; }
+
+    public IAdminAuditRepository AdminAudit { get; }
+
     public Task<IPersistenceScope> OpenScopeAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IPersistenceScope>(new FakePersistenceScope(Accounts, Characters, Parties));
+        Task.FromResult<IPersistenceScope>(new FakePersistenceScope(Accounts, Characters, Parties, Bans, AdminAudit));
+}
+
+internal sealed class FakeBanRepository : IBanRepository
+{
+    public List<BanRecord> Bans { get; } = [];
+
+    public Task<CryBits.Core.Results.Result<BanRecord>> GetAsync(
+        BanKind kind,
+        string target,
+        CancellationToken cancellationToken = default)
+    {
+        var found = Bans.FirstOrDefault(
+            ban => ban.Kind == kind && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal));
+        return Task.FromResult(
+            found is null
+                ? CryBits.Core.Results.Result<BanRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
+                : CryBits.Core.Results.Result<BanRecord>.Ok(found));
+    }
+
+    public Task<CryBits.Core.Results.Result<BanRecord>> CreateAsync(
+        BanRecord ban,
+        CancellationToken cancellationToken = default)
+    {
+        if (Bans.Any(
+                existing => existing.Kind == ban.Kind
+                    && string.Equals(existing.Target, Normalize(ban.Kind, ban.Target), StringComparison.Ordinal)))
+        {
+            return Task.FromResult(
+                CryBits.Core.Results.Result<BanRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
+        }
+
+        Bans.Add(ban);
+        return Task.FromResult(CryBits.Core.Results.Result<BanRecord>.Ok(ban));
+    }
+
+    public Task<CryBits.Core.Results.Result> DeleteAsync(
+        BanKind kind,
+        string target,
+        CancellationToken cancellationToken = default)
+    {
+        var removed = Bans.RemoveAll(
+            ban => ban.Kind == kind
+                && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal));
+        return Task.FromResult(
+            removed > 0
+                ? CryBits.Core.Results.Result.Ok()
+                : CryBits.Core.Results.Result.Fail(PersistenceErrors.NotFoundError("missing")));
+    }
+
+    public Task<CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<BanRecord>>> ListAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<BanRecord>>.Ok(
+                [.. Bans.OrderBy(ban => ban.Kind).ThenBy(ban => ban.Target, StringComparer.Ordinal)]));
+
+    private static string Normalize(BanKind kind, string target) =>
+        kind == BanKind.Address ? target.Trim().ToLowerInvariant() : target.Trim();
+}
+
+internal sealed class FakeAdminAuditRepository : IAdminAuditRepository
+{
+    public List<AdminAuditRecord> Records { get; } = [];
+
+    public Task<CryBits.Core.Results.Result> RecordAsync(
+        AdminAuditRecord record,
+        CancellationToken cancellationToken = default)
+    {
+        Records.Add(record);
+        return Task.FromResult(CryBits.Core.Results.Result.Ok());
+    }
+
+    public Task<CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
+        int limit,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            CryBits.Core.Results.Result<System.Collections.Immutable.ImmutableArray<AdminAuditRecord>>.Ok(
+                [.. Records.OrderByDescending(record => record.OccurredAt).ThenByDescending(record => record.Id).Take(Math.Max(limit, 0))]));
 }
 
 internal static class TestData

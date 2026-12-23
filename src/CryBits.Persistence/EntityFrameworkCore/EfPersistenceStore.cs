@@ -43,6 +43,8 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         Accounts = new EfAccountRepository(context);
         Characters = new EfCharacterRepository(context);
         Parties = new EfPartyRepository(context);
+        Bans = new EfBanRepository(context);
+        AdminAudit = new EfAdminAuditRepository(context);
         ContentRevisions = new EfContentRevisionRepository(context);
         Outbox = new EfOutboxRepository(context, clock);
         UnitOfWork = new EfUnitOfWork(context);
@@ -56,6 +58,12 @@ public sealed class EfPersistenceStore : IAsyncDisposable
 
     /// <summary>The party repository of this scope.</summary>
     public IPartyRepository Parties { get; }
+
+    /// <summary>The ban repository of this scope.</summary>
+    public IBanRepository Bans { get; }
+
+    /// <summary>The administrative audit repository of this scope.</summary>
+    public IAdminAuditRepository AdminAudit { get; }
 
     /// <summary>The content revision repository of this scope.</summary>
     public IContentRevisionRepository ContentRevisions { get; }

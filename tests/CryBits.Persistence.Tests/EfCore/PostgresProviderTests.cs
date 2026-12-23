@@ -99,6 +99,53 @@ public sealed class PostgresProviderTests
             columns);
     }
 
+
+    [Fact]
+    public async Task Bans_and_admin_audit_round_trip_across_store_scopes()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var ban = new BanRecord(
+            Guid.Parse("dddddddd-0000-4000-8000-000000000001"),
+            BanKind.Account,
+            TestData.AccountId.ToString("D"),
+            "postgres reason",
+            "host",
+            TestData.Created);
+        var audit = new AdminAuditRecord(
+            Guid.Parse("eeeeeeee-0000-4000-8000-000000000001"),
+            TestData.Updated,
+            "account:moderator",
+            TestData.AccountId,
+            1,
+            "kick",
+            "alice",
+            "denied",
+            "admin.unauthorized");
+
+        await using (var store = database.CreateStore())
+        {
+            Assert.True((await store.Bans.CreateAsync(ban)).IsSuccess);
+            Assert.Equal(PersistenceErrors.Duplicate, (await store.Bans.CreateAsync(ban)).Error.Code);
+            Assert.True((await store.AdminAudit.RecordAsync(audit)).IsSuccess);
+        }
+
+        await using (var restarted = database.CreateStore())
+        {
+            var loaded = await restarted.Bans.GetAsync(BanKind.Account, TestData.AccountId.ToString("D"));
+            Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
+            Assert.Equal(ban.Reason, loaded.Value.Reason);
+
+            var listed = await restarted.AdminAudit.ListRecentAsync(5);
+            Assert.True(listed.IsSuccess, listed.IsFailure ? listed.Error.Message : null);
+            var entry = Assert.Single(listed.Value);
+            Assert.Equal(audit.Id, entry.Id);
+            Assert.Equal("admin.unauthorized", entry.ErrorCode);
+
+            Assert.True((await restarted.Bans.DeleteAsync(BanKind.Account, TestData.AccountId.ToString("D"))).IsSuccess);
+            Assert.Equal(PersistenceErrors.NotFound, (await restarted.Bans.GetAsync(BanKind.Account, TestData.AccountId.ToString("D"))).Error.Code);
+        }
+    }
+
     [Fact]
     public async Task Account_DuplicateMapsToDuplicateAndConflictIsDetected()
     {

@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223000108_AddAccountEmailAndResetToken";
+    public override string LastMigrationId => "20261223013236_AddBansAndAdminAudit";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -98,6 +98,103 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_accounts_username_normalized", "length(\"UsernameNormalized\") > 0");
 
                         t.HasCheckConstraint("ck_accounts_version", "\"Version\" >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.AdminAuditEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Command")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ErrorCode")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("OccurredAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Requester")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("RequesterAccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte>("Role")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Target")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id")
+                    .HasName("pk_admin_audit");
+
+                b.HasIndex("OccurredAt", "Id")
+                    .HasDatabaseName("ix_admin_audit_occurred_at");
+
+                b.ToTable("admin_audit", t =>
+                    {
+                        t.HasCheckConstraint("ck_admin_audit_command", "length(\"Command\") > 0");
+
+                        t.HasCheckConstraint("ck_admin_audit_outcome", "length(\"Outcome\") > 0");
+
+                        t.HasCheckConstraint("ck_admin_audit_requester", "length(\"Requester\") > 0");
+                    });
+            });
+
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.BanEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("BannedBy")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Target")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id")
+                    .HasName("pk_bans");
+
+                b.HasIndex("Kind", "Target")
+                    .IsUnique()
+                    .HasDatabaseName("ux_bans_kind_target");
+
+                b.ToTable("bans", t =>
+                    {
+                        t.HasCheckConstraint("ck_bans_banned_by", "length(\"BannedBy\") > 0");
+
+                        t.HasCheckConstraint("ck_bans_kind", "\"Kind\" IN (0, 1, 2)");
+
+                        t.HasCheckConstraint("ck_bans_target", "length(\"Target\") > 0");
                     });
             });
 

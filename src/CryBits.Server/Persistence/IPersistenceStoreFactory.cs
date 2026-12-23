@@ -21,6 +21,12 @@ public interface IPersistenceScope : IAsyncDisposable
     /// <summary>The party repository.</summary>
     IPartyRepository Parties { get; }
 
+    /// <summary>The ban repository.</summary>
+    IBanRepository Bans { get; }
+
+    /// <summary>The administrative audit repository.</summary>
+    IAdminAuditRepository AdminAudit { get; }
+
     /// <summary>The unit of work for atomic multi-record changes.</summary>
     IUnitOfWork UnitOfWork { get; }
 }

@@ -36,6 +36,12 @@ public abstract class CryBitsDbContext : DbContext
     /// <summary>The durable parties.</summary>
     public DbSet<PartyEntity> Parties => Set<PartyEntity>();
 
+    /// <summary>The durable bans.</summary>
+    public DbSet<BanEntity> Bans => Set<BanEntity>();
+
+    /// <summary>The durable administrative audit trail.</summary>
+    public DbSet<AdminAuditEntity> AdminAudit => Set<AdminAuditEntity>();
+
     /// <summary>The durable party membership.</summary>
     public DbSet<PartyMemberEntity> PartyMembers => Set<PartyMemberEntity>();
 

@@ -31,6 +31,8 @@ public sealed class SqliteMigrationTests
         Assert.Contains("party_members", tables);
         Assert.Contains("content_revisions", tables);
         Assert.Contains("outbox_messages", tables);
+        Assert.Contains("bans", tables);
+        Assert.Contains("admin_audit", tables);
     }
 
     [Fact]
@@ -43,6 +45,68 @@ public sealed class SqliteMigrationTests
         var second = await AppliedAsync(database);
 
         Assert.Equal(first, second);
+    }
+
+
+    [Fact]
+    public async Task Migrations_AddBansAndAdminAuditToAFilledDatabaseWithoutLosingRows()
+    {
+        await using var database = SqliteTestDatabase.CreateEmpty();
+        await using (var context = database.CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261223000108_AddAccountEmailAndResetToken");
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "accounts"
+                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
+                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt")
+                VALUES
+                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
+                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
+                """,
+                TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var verify = database.CreateContext();
+        var tables = await verify.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
+            .ToListAsync();
+        Assert.Contains("bans", tables);
+        Assert.Contains("admin_audit", tables);
+
+        await using var store = database.CreateStore();
+        var account = await store.Accounts.GetAsync(TestData.AccountId);
+        Assert.True(account.IsSuccess, account.IsFailure ? account.Error.Message : null);
+        Assert.Equal("Alice", account.Value.UsernameDisplay);
+
+        var ban = new CryBits.Persistence.Models.BanRecord(
+            Guid.NewGuid(),
+            CryBits.Persistence.Models.BanKind.Account,
+            TestData.AccountId.ToString("D"),
+            "migrated",
+            "host",
+            TestData.Created);
+        Assert.True((await store.Bans.CreateAsync(ban)).IsSuccess);
+        Assert.True((await store.AdminAudit.RecordAsync(
+            new CryBits.Persistence.Models.AdminAuditRecord(
+                Guid.NewGuid(),
+                TestData.Created,
+                "host",
+                Guid.Empty,
+                3,
+                "ban",
+                "alice",
+                "succeeded",
+                string.Empty))).IsSuccess);
     }
 
     [Fact]
@@ -132,6 +196,8 @@ public sealed class SqliteMigrationTests
         Assert.Contains("ux_party_members_character_id", indexes);
         Assert.Contains("ux_content_revisions_live", indexes);
         Assert.Contains("ix_outbox_messages_pending", indexes);
+        Assert.Contains("ux_bans_kind_target", indexes);
+        Assert.Contains("ix_admin_audit_occurred_at", indexes);
     }
 
     [Fact]
