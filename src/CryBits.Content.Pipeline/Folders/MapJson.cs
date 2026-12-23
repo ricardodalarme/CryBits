@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace CryBits.Editor.Folders;
+namespace CryBits.Content.Pipeline.Folders;
 
 /// <summary>
 /// Writes a map in its source layout: one line per row of tiles, so painting a tile changes one line.

@@ -1,19 +1,8 @@
+using CryBits.Content;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Reading;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Content.Rules;
-using CryBits.Content.Pipeline.Workspace.Publishing;
-using CryBits.Core.Diagnostics;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using SkiaSharp;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace CryBits.Editor.Folders;
 
@@ -21,44 +10,25 @@ namespace CryBits.Editor.Folders;
 /// A game kept as a folder of JSON files and assets, opened for editing.
 /// </summary>
 /// <remarks>
-/// The folder has the layout the content compiler reads: <c>rules.json</c>, <c>assets.json</c>,
-/// <c>definitions/</c>, <c>maps/</c>, <c>localization/</c>, <c>ui/</c> and <c>assets/</c>. A save writes
-/// only what changed since the folder was opened, so a Git diff shows the edit and nothing else.
+/// This is the editor's narrow façade over
+/// <see cref="CryBits.Content.Pipeline.Folders.ProjectFolder"/>: the folder format lives in the
+/// content pipeline so the command line and MCP content tools read, write, and check the same files
+/// as the editor. The editor keeps its own exception type and <see cref="AssetUse"/> values.
 /// </remarks>
 public sealed class ProjectFolder
 {
-    private static readonly JsonSerializerOptions Format = new()
-    {
-        WriteIndented = true,
-        NewLine = "\n",
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
+    private readonly CryBits.Content.Pipeline.Folders.ProjectFolder _inner;
 
-    private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip };
-
-    private Dictionary<string, ContentHash> _seen;
-    private readonly EffectRegistry _effects;
-
-    private ProjectFolder(
-        string path,
-        ContentSnapshot snapshot,
-        Dictionary<string, ContentHash> seen,
-        EffectRegistry effects)
-    {
-        Path = path;
-        Snapshot = snapshot;
-        _seen = seen;
-        _effects = effects;
-    }
+    private ProjectFolder(CryBits.Content.Pipeline.Folders.ProjectFolder inner) => _inner = inner;
 
     /// <summary>The absolute folder path.</summary>
-    public string Path { get; }
+    public string Path => _inner.Path;
 
     /// <summary>The content as last opened or saved.</summary>
-    public ContentSnapshot Snapshot { get; private set; }
+    public ContentSnapshot Snapshot => _inner.Snapshot;
 
     /// <summary>The effect registry used to compile, read, validate, and write this project.</summary>
-    public EffectRegistry Effects => _effects;
+    public EffectRegistry Effects => _inner.Effects;
 
     /// <summary>Opens a project folder.</summary>
     /// <param name="path">The project folder path.</param>
@@ -71,40 +41,13 @@ public sealed class ProjectFolder
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
     public static ProjectFolder Open(string path, EffectRegistry? effects)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var registry = effects ?? EffectRegistry.BuiltIn;
-        var root = System.IO.Path.GetFullPath(path);
-        if (!File.Exists(System.IO.Path.Combine(root, "rules.json")))
-        {
-            throw new ProjectFolderException($"'{root}' is not a CryBits project: it has no rules.json.");
-        }
-
-        // Fingerprint first: a file changed while compiling is then reported at save instead of missed.
-        var seen = Fingerprint(root);
-        var output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crybits-{Guid.NewGuid():N}.cbz");
         try
         {
-            var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output, registry);
-            if (!result.Success)
-            {
-                var problems = result.Diagnostics
-                    .Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-                    .Select(static diagnostic => $"{diagnostic.Source}: {diagnostic.Message}");
-                throw new ProjectFolderException(
-                    $"The project has problems:{Environment.NewLine}{string.Join(Environment.NewLine, problems)}");
-            }
-
-            var read = ContentBundleSnapshotReader.Read(
-                File.ReadAllBytes(output),
-                result.SchemaHash,
-                effects: registry);
-            return read.Success
-                ? new ProjectFolder(root, read.Snapshot!, seen, registry)
-                : throw new ProjectFolderException(read.Error!.Value.Message);
+            return new ProjectFolder(CryBits.Content.Pipeline.Folders.ProjectFolder.Open(path, effects));
         }
-        finally
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {
-            File.Delete(output);
+            throw new ProjectFolderException(exception.Message, exception);
         }
     }
 
@@ -119,15 +62,14 @@ public sealed class ProjectFolder
     /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
     public static ProjectFolder Create(string path, EffectRegistry? effects)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var root = System.IO.Path.GetFullPath(path);
-        if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
+        try
         {
-            throw new ProjectFolderException($"'{root}' is not empty. Pick a new or empty folder.");
+            return new ProjectFolder(CryBits.Content.Pipeline.Folders.ProjectFolder.Create(path, effects));
         }
-
-        ProjectTemplate.Write(root);
-        return Open(root, effects);
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
+        }
     }
 
     /// <summary>Saves a draft of <see cref="Snapshot"/>.</summary>
@@ -140,60 +82,26 @@ public sealed class ProjectFolder
     /// <exception cref="ProjectFolderException">The draft holds a change that cannot be saved yet.</exception>
     public IReadOnlyList<string> Save(ContentSnapshot draft, bool overwriteExternalChanges = false)
     {
-        ArgumentNullException.ThrowIfNull(draft);
-        RejectUnsupported(draft);
-
-        var documents = new Dictionary<string, Document>(StringComparer.Ordinal);
-        SaveDefinitions(draft, documents);
-        SaveLocalization(draft.Localization, documents);
-        SaveRules(draft.Rules, documents);
-        var maps = ChangedMaps(draft.Maps);
-
-        var changed = documents.Keys.Concat(maps.Keys)
-            .Where(file => !Matches(file))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-        if (changed.Length > 0 && !overwriteExternalChanges)
+        try
         {
-            throw new ProjectFolderChangedException(changed);
+            return _inner.Save(draft, overwriteExternalChanges);
         }
-
-        foreach (var (file, document) in documents)
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderChangedException exception)
         {
-            var target = Full(file);
-            if (document.IsEmpty)
-            {
-                File.Delete(target);
-                _seen.Remove(file);
-                continue;
-            }
-
-            var bytes = document.Render();
-            Write(target, bytes);
-            _seen[file] = ContentHash.From(bytes);
+            throw new ProjectFolderChangedException(exception.Files);
         }
-
-        foreach (var (file, bytes) in maps)
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {
-            if (bytes is null)
-            {
-                File.Delete(Full(file));
-                _seen.Remove(file);
-                continue;
-            }
-
-            Write(Full(file), bytes);
-            _seen[file] = ContentHash.From(bytes);
+            throw new ProjectFolderException(exception.Message, exception);
         }
-
-        Snapshot = draft;
-        return [.. documents.Keys.Concat(maps.Keys).Order(StringComparer.Ordinal)];
     }
 
     /// <summary>
     /// Copies an image or sound into <c>assets/</c> and lists it in <c>assets.json</c>. The file is written
     /// at once, without waiting for a save.
     /// </summary>
+    /// <param name="source">The file to import.</param>
+    /// <param name="use">What the file is for.</param>
     /// <returns>The assets of the game, the new one included.</returns>
     /// <exception cref="ProjectFolderException">
     /// The file is not a kind the game can use, or <c>assets.json</c> changed outside the editor. The folder
@@ -201,39 +109,14 @@ public sealed class ProjectFolder
     /// </exception>
     public AssetCatalog Import(string source, AssetUse use)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
-        var extension = System.IO.Path.GetExtension(source).ToLowerInvariant();
-        var audio = use is AssetUse.Sound or AssetUse.Music;
-        if (audio ? extension is not (".wav" or ".ogg") : extension is not (".png" or ".jpg" or ".jpeg"))
+        try
         {
-            throw new ProjectFolderException(
-                audio ? "A sound must be a .wav or .ogg file." : "An image must be a .png or .jpg file.");
+            return _inner.Import(source, (CryBits.Content.Pipeline.Folders.AssetUse)use);
         }
-
-        var (directory, kind) = use switch
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {
-            AssetUse.Character => ("sprites", "spriteSheet"),
-            AssetUse.Icon => ("icons", "texture"),
-            AssetUse.Sound => ("sounds", "sound"),
-            AssetUse.Music => ("music", "music"),
-            _ => ("textures", "texture"),
-        };
-        var entry = new JsonObject { ["kind"] = kind };
-        var frames = use == AssetUse.Character ? CharacterFrames(source) : null;
-
-        var name = System.IO.Path.GetFileNameWithoutExtension(source);
-        var path = $"{directory}/{name}{extension}";
-        for (var number = 2; File.Exists(Full($"assets/{path}")); number++)
-        {
-            path = $"{directory}/{name}-{number}{extension}";
+            throw new ProjectFolderException(exception.Message, exception);
         }
-
-        if (frames is not null)
-        {
-            entry["frames"] = frames;
-        }
-
-        return AddAsset(Guid.NewGuid(), path, entry, File.ReadAllBytes(source));
     }
 
     /// <summary>
@@ -243,463 +126,31 @@ public sealed class ProjectFolder
     /// <returns>The assets of the game.</returns>
     public AssetCatalog EnsureBlankTile()
     {
-        if (Snapshot.Assets.TryGet(BlankTileAsset.Id, out _))
+        try
         {
-            return Snapshot.Assets;
+            return _inner.EnsureBlankTile();
         }
-
-        return AddAsset(
-            BlankTileAsset.Id.Value,
-            BlankTileAsset.Path,
-            new JsonObject { ["kind"] = "texture" },
-            BlankTileAsset.Png());
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
+        }
     }
 
     /// <summary>
     /// Takes a file out of <c>assets.json</c> and deletes it. Like an import, this happens at once.
     /// </summary>
+    /// <param name="id">The asset identity to remove.</param>
     /// <returns>The remaining assets of the game.</returns>
     /// <exception cref="ProjectFolderException">The game still uses the file.</exception>
     public AssetCatalog Remove(AssetId id)
     {
-        const string Manifest = "assets.json";
-        if (!Matches(Manifest))
-        {
-            throw new ProjectFolderException("assets.json changed outside the editor. Open the project again.");
-        }
-
-        var root = Parse(Manifest);
-        var list = root["assets"] as JsonArray ?? [];
-        var entry = list.FirstOrDefault(node =>
-            Guid.TryParse((string?)node?["id"], out var candidate) && candidate == id.Value);
-        if (entry is null)
-        {
-            return Snapshot.Assets;
-        }
-
-        list.Remove(entry);
-        var original = File.ReadAllBytes(Full(Manifest));
-        var bytes = Serialize(root);
-        Write(Full(Manifest), bytes);
         try
         {
-            // Compiling again is what proves nothing on disk still points at the file.
-            var assets = Open(Path).Snapshot.Assets;
-            _seen[Manifest] = ContentHash.From(bytes);
-            Snapshot = Snapshot.WithAssets(assets);
-            File.Delete(Full($"assets/{(string)entry["path"]!}"));
-            return assets;
+            return _inner.Remove(id);
         }
-        catch
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {
-            Write(Full(Manifest), original);
-            throw;
-        }
-    }
-
-    private AssetCatalog AddAsset(Guid id, string path, JsonObject entry, byte[] content)
-    {
-        const string Manifest = "assets.json";
-        entry["id"] = id.ToString("D");
-        entry["path"] = path;
-        if (!Matches(Manifest))
-        {
-            throw new ProjectFolderException("assets.json changed outside the editor. Open the project again.");
-        }
-
-        var exists = File.Exists(Full(Manifest));
-        var original = exists ? File.ReadAllBytes(Full(Manifest)) : null;
-        var root = exists ? Parse(Manifest) : [];
-        if (root["assets"] is not JsonArray list)
-        {
-            root["assets"] = list = [];
-        }
-
-        list.Add(entry);
-        var bytes = Serialize(root);
-        try
-        {
-            Write(Full($"assets/{path}"), content);
-            Write(Full(Manifest), bytes);
-            var assets = Open(Path).Snapshot.Assets;
-            _seen[Manifest] = ContentHash.From(bytes);
-            Snapshot = Snapshot.WithAssets(assets);
-            return assets;
-        }
-        catch
-        {
-            File.Delete(Full($"assets/{path}"));
-            if (original is null)
-            {
-                File.Delete(Full(Manifest));
-            }
-            else if (!File.ReadAllBytes(Full(Manifest)).AsSpan().SequenceEqual(original))
-            {
-                Write(Full(Manifest), original);
-            }
-
-            throw;
-        }
-    }
-
-    private static JsonArray CharacterFrames(string source)
-    {
-        using var codec = SKCodec.Create(source)
-            ?? throw new ProjectFolderException("The file is not an image that can be read.");
-        var (width, height) = (codec.Info.Width, codec.Info.Height);
-        if (width % 3 != 0 || height % 4 != 0)
-        {
-            throw new ProjectFolderException(
-                $"A character sheet has 3 columns and 4 rows of equal frames. {width}x{height} cannot be cut that way.");
-        }
-
-        return new JsonArray(
-        [
-            .. Enumerable.Range(0, 12).Select(index => (JsonNode)new JsonObject
-            {
-                ["x"] = index % 3 * (width / 3),
-                ["y"] = index / 3 * (height / 4),
-                ["width"] = width / 3,
-                ["height"] = height / 4,
-                ["durationTicks"] = 6,
-            }),
-        ]);
-    }
-
-    private void RejectUnsupported(ContentSnapshot draft)
-    {
-        if (!draft.Assets.Items.SequenceEqual(Snapshot.Assets.Items))
-        {
-            throw new ProjectFolderException(
-                "Saving changes to images and sounds into a folder is not supported yet. Nothing was written; undo those changes to save the rest.");
-        }
-    }
-
-    /// <summary>The new bytes of every map file that differs, or <see langword="null"/> to delete one.</summary>
-    private Dictionary<string, byte[]?> ChangedMaps(MapCatalog draft)
-    {
-        var files = Files("maps").ToDictionary(file => Parse(file)["id"]?.GetValue<string>() is { } id && Guid.TryParse(id, out var value) ? value : Guid.Empty);
-        var before = Snapshot.Maps.Items.ToDictionary(static map => map.Definition.Id.Value);
-        var changed = new Dictionary<string, byte[]?>(StringComparer.Ordinal);
-        foreach (var map in draft.Items)
-        {
-            var id = map.Definition.Id.Value;
-            var bytes = MapJson.Write(map);
-            if (before.Remove(id, out var old) && bytes.AsSpan().SequenceEqual(MapJson.Write(old)))
-            {
-                continue;
-            }
-
-            changed[files.TryGetValue(id, out var file) ? file : $"maps/{id:N}.json"] = bytes;
-        }
-
-        foreach (var removed in before.Keys)
-        {
-            if (files.TryGetValue(removed, out var file))
-            {
-                changed[file] = null;
-            }
-        }
-
-        return changed;
-    }
-
-    private void SaveRules(GameRules draft, Dictionary<string, Document> documents)
-    {
-        if (draft == Snapshot.Rules)
-        {
-            return;
-        }
-
-        var document = Load(documents, "rules.json");
-        document.Merge(RulesJson.Write(Snapshot.Rules), RulesJson.Write(draft), document.Root, []);
-    }
-
-    private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
-    {
-        var before = DefinitionJson.All(Snapshot.Definitions, _effects);
-        var after = DefinitionJson.All(draft.Definitions, _effects);
-        var changed = before.Keys.Union(after.Keys)
-            .Where(key => !JsonNode.DeepEquals(before.GetValueOrDefault(key), after.GetValueOrDefault(key)))
-            .ToArray();
-        if (changed.Length == 0)
-        {
-            return;
-        }
-
-        var files = Files("definitions");
-        foreach (var key in changed)
-        {
-            var (list, id) = key;
-            var found = files
-                .Select(file => (File: file, Index: IndexOf(documents, file, list, id)))
-                .FirstOrDefault(candidate => candidate.Index >= 0);
-            if (found.File is null)
-            {
-                if (after.TryGetValue(key, out var created))
-                {
-                    var file = $"definitions/{list}-{id:N}.json";
-                    documents[file] = new Document(null, new JsonObject { [list] = new JsonArray(created) });
-                }
-
-                continue;
-            }
-
-            var document = Load(documents, found.File);
-            var entries = (JsonArray)document.Root[list]!;
-            if (!after.TryGetValue(key, out var value))
-            {
-                entries.RemoveAt(found.Index);
-                document.Restructured();
-            }
-            else if (before.TryGetValue(key, out var previous))
-            {
-                document.Merge(previous, value, (JsonObject)entries[found.Index]!, [list, found.Index]);
-            }
-        }
-    }
-
-    private void SaveLocalization(LocalizationSet draft, Dictionary<string, Document> documents)
-    {
-        foreach (var locale in Snapshot.Localization.SortedLocales.Union(draft.SortedLocales))
-        {
-            var before = Entries(Snapshot.Localization, locale);
-            var after = Entries(draft, locale);
-            if (JsonNode.DeepEquals(before, after))
-            {
-                continue;
-            }
-
-            SaveLocale(locale, before, after, documents);
-        }
-    }
-
-    /// <summary>A locale may be split over several files: each key is written where it lives.</summary>
-    private void SaveLocale(string locale, JsonObject before, JsonObject after, Dictionary<string, Document> documents)
-    {
-        var files = Files("localization")
-            .Where(candidate => ((string?)Parse(candidate)["locale"])?.Trim() == locale)
-            .ToArray();
-        if (files.Length == 0)
-        {
-            var created = $"localization/{locale}.json";
-            for (var number = 2; File.Exists(Full(created)); number++)
-            {
-                created = $"localization/{locale}-{number}.json";
-            }
-
-            documents[created] = new Document(null, new JsonObject { ["locale"] = locale, ["entries"] = after });
-            return;
-        }
-
-        var held = files.Select(file => Parse(file)["entries"] as JsonObject ?? []).ToArray();
-        var keys = before.Select(static entry => entry.Key)
-            .Union(after.Select(static entry => entry.Key))
-            .Where(key => !JsonNode.DeepEquals(before[key], after[key]));
-        foreach (var group in keys.GroupBy(key => Math.Max(0, Array.FindIndex(held, entries => entries.ContainsKey(key)))))
-        {
-            var document = Load(documents, files[group.Key]);
-            document.Merge(
-                Pick(before, group),
-                Pick(after, group),
-                document.Object("entries"),
-                ["entries"]);
-        }
-    }
-
-    private static JsonObject Pick(JsonObject source, IEnumerable<string> keys) =>
-        new(keys.Where(source.ContainsKey).Select(key => KeyValuePair.Create(key, source[key]?.DeepClone())));
-
-    private static JsonObject Entries(LocalizationSet set, string locale)
-    {
-        var json = new JsonObject();
-        if (set.Locales.TryGetValue(locale, out var catalog))
-        {
-            foreach (var (key, text) in catalog.EntriesSortedByKey)
-            {
-                json[key.Value] = text;
-            }
-        }
-
-        return json;
-    }
-
-    private int IndexOf(Dictionary<string, Document> documents, string file, string list, Guid id)
-    {
-        var root = documents.TryGetValue(file, out var loaded) ? loaded.Root : Parse(file);
-        if (root[list] is not JsonArray entries)
-        {
-            return -1;
-        }
-
-        for (var i = 0; i < entries.Count; i++)
-        {
-            if (Guid.TryParse((string?)entries[i]?["id"], out var candidate) && candidate == id)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private Document Load(Dictionary<string, Document> documents, string file)
-    {
-        if (!documents.TryGetValue(file, out var document))
-        {
-            var bytes = File.ReadAllBytes(Full(file));
-            document = new Document(bytes, Parse(file));
-            documents.Add(file, document);
-        }
-
-        return document;
-    }
-
-    private JsonObject Parse(string file)
-    {
-        try
-        {
-            var bytes = File.ReadAllBytes(Full(file)).AsSpan();
-            if (bytes.StartsWith("\uFEFF"u8))
-            {
-                bytes = bytes[3..];
-            }
-
-            return JsonNode.Parse(bytes, documentOptions: Lenient) as JsonObject
-                ?? throw new ProjectFolderException($"{file} is not a JSON object.");
-        }
-        catch (JsonException exception)
-        {
-            throw new ProjectFolderException($"{file} is not valid JSON: {exception.Message}", exception);
-        }
-    }
-
-    private string[] Files(string directory)
-    {
-        var full = Full(directory);
-        return Directory.Exists(full)
-            ? [.. Directory.EnumerateFiles(full, "*.json")
-                .Select(file => $"{directory}/{System.IO.Path.GetFileName(file)}")
-                .Order(StringComparer.Ordinal)]
-            : [];
-    }
-
-    private string Full(string relative) => System.IO.Path.Combine(Path, relative);
-
-    private bool Matches(string file) =>
-        File.Exists(Full(file))
-            ? _seen.TryGetValue(file, out var hash) && hash == ContentHash.From(File.ReadAllBytes(Full(file)))
-            : !_seen.ContainsKey(file);
-
-    private static Dictionary<string, ContentHash> Fingerprint(string root) =>
-        Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
-            .ToDictionary(
-                file => System.IO.Path.GetRelativePath(root, file).Replace('\\', '/'),
-                file => ContentHash.From(File.ReadAllBytes(file)),
-                StringComparer.Ordinal);
-
-    /// <summary>Replaces a file through a temporary sibling, so a crash leaves the old or the new one.</summary>
-    internal static void Write(string target, byte[] bytes)
-    {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
-        var temporary = target + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write))
-        {
-            stream.Write(bytes);
-            stream.Flush(flushToDisk: true);
-        }
-
-        File.Move(temporary, target, overwrite: true);
-    }
-
-    internal static byte[] Serialize(JsonNode node) =>
-        Encoding.UTF8.GetBytes(node.ToJsonString(Format) + "\n");
-
-    /// <summary>One file being saved: its original text, its new tree, and the values that changed.</summary>
-    private sealed class Document(byte[]? original, JsonObject root)
-    {
-        private readonly List<(object[] Path, string Value)> _values = [];
-        private bool _restructured = original is null;
-
-        public JsonObject Root { get; } = root;
-
-        public bool IsEmpty => Root.All(static property => property.Value is JsonArray { Count: 0 });
-
-        public void Restructured() => _restructured = true;
-
-        /// <summary>The named object of the root, added when the file has none.</summary>
-        public JsonObject Object(string name)
-        {
-            if (Root[name] is not JsonObject value)
-            {
-                Root[name] = value = [];
-                _restructured = true;
-            }
-
-            return value;
-        }
-
-        /// <summary>Applies the difference between two versions of an object to the file's object.</summary>
-        public void Merge(JsonObject before, JsonObject after, JsonObject target, object[] path)
-        {
-            foreach (var name in before.Select(static p => p.Key).Union(after.Select(static p => p.Key)).ToArray())
-            {
-                var old = before[name];
-                var value = after[name];
-                if (JsonNode.DeepEquals(old, value))
-                {
-                    continue;
-                }
-
-                object[] child = [.. path, name];
-                var existing = target[name];
-                if (old is JsonObject oldObject && value is JsonObject newObject && existing is JsonObject fileObject)
-                {
-                    Merge(oldObject, newObject, fileObject, child);
-                }
-                else if (old is JsonArray oldArray && value is JsonArray newArray && existing is JsonArray fileArray &&
-                    oldArray.Count == newArray.Count && fileArray.Count == newArray.Count &&
-                    newArray.All(static entry => entry is JsonObject))
-                {
-                    for (var i = 0; i < newArray.Count; i++)
-                    {
-                        Merge((JsonObject)oldArray[i]!, (JsonObject)newArray[i]!, (JsonObject)fileArray[i]!, [.. child, i]);
-                    }
-                }
-                else if (value is null)
-                {
-                    target.Remove(name);
-                    _restructured = true;
-                }
-                else
-                {
-                    _restructured |= existing is null || existing is not JsonValue || value is not JsonValue;
-                    target[name] = value.DeepClone();
-                    _values.Add((child, value.ToJsonString(Format)));
-                }
-            }
-        }
-
-        /// <summary>Replaces single values in place when possible, and otherwise rewrites the file.</summary>
-        public byte[] Render()
-        {
-            if (_restructured)
-            {
-                return Serialize(Root);
-            }
-
-            var bytes = original!;
-            foreach (var (path, value) in _values)
-            {
-                if (!JsonSplice.TryLocate(bytes, path, out var start, out var length))
-                {
-                    return Serialize(Root);
-                }
-
-                bytes = [.. bytes.AsSpan(0, start), .. Encoding.UTF8.GetBytes(value), .. bytes.AsSpan(start + length)];
-            }
-
-            return bytes;
+            throw new ProjectFolderException(exception.Message, exception);
         }
     }
 }
