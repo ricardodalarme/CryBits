@@ -204,7 +204,8 @@ internal static class ClientContentFixture
                     },
                 ]),
                 DefinitionCatalog<TilesetDefinition>.Empty)
-                .With(new DefinitionCatalog<DialogueDefinition>(
+        {
+            Dialogues = new DefinitionCatalog<DialogueDefinition>(
                 [
                     new DialogueDefinition
                     {
@@ -253,8 +254,8 @@ internal static class ClientContentFixture
                             },
                         ],
                     },
-                ]))
-                .With(new DefinitionCatalog<QuestDefinition>(
+                ]),
+            Quests = new DefinitionCatalog<QuestDefinition>(
                 [
                     new QuestDefinition
                     {
@@ -265,7 +266,8 @@ internal static class ClientContentFixture
                         Experience = 50,
                         Rewards = [new ItemStackDefinition(Gold, 25)],
                     },
-                ])),
+                ]),
+        },
             new MapCatalog([SceneFixture.Map(Map)]),
             AssetCatalog.Empty,
             GameRules.Default,

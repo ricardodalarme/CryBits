@@ -151,17 +151,20 @@ public sealed class QuestSystemTests
         var content = DialogueQuestTestKit.NewContent();
         var quests = content.Definitions.Get<QuestDefinition>();
         Assert.True(quests.TryGet(DialogueQuestTestKit.ItemQuest, out var quest));
-        content = content.WithDefinitions(content.Definitions.With(new DefinitionCatalog<QuestDefinition>(
-        [
-            quest with
-            {
-                Objectives =
-                [
-                    new QuestObjective(null, DialogueQuestTestKit.Pelt, 2),
-                    new QuestObjective(null, DialogueQuestTestKit.Pelt, 1),
-                ],
-            },
-        ])));
+        content = content.WithDefinitions(content.Definitions with
+        {
+            Quests = new DefinitionCatalog<QuestDefinition>(
+            [
+                quest with
+                {
+                    Objectives =
+                    [
+                        new QuestObjective(null, DialogueQuestTestKit.Pelt, 2),
+                        new QuestObjective(null, DialogueQuestTestKit.Pelt, 1),
+                    ],
+                },
+            ]),
+        });
         var zone = new DialogueQuestZone(content);
         var short1 = zone.AddPlayer(
             1,

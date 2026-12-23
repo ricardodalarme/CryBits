@@ -397,8 +397,10 @@ internal static class DialogueQuestTestKit
                 npcs,
                 shops,
                 DefinitionCatalog<TilesetDefinition>.Empty)
-                .With(dialogues)
-                .With(quests),
+            {
+                Dialogues = dialogues,
+                Quests = quests,
+            },
             CoreSystemTestKit.NewMapCatalog(includeWarpMap: true),
             AssetCatalog.Empty,
             rules,

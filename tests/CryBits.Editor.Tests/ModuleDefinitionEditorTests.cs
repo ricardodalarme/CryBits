@@ -183,6 +183,37 @@ public sealed class ModuleDefinitionEditorTests
     });
 
     [Fact]
+    public void Editing_a_module_definition_back_to_its_baseline_clears_dirty()
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        var ores = baseSnapshot.Definitions.With(
+            new DefinitionCatalog<OreDefinition>(
+            [
+                new OreDefinition
+                {
+                    Id = CopperId,
+                    Name = new LocalizationKey("ore.copper.name"),
+                    Experience = 25,
+                },
+            ]));
+        var snapshot = baseSnapshot.WithDefinitions(ores);
+        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = module.Kinds.Single(candidate => candidate.DefinitionType == typeof(OreDefinition));
+        module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == CopperId.Value);
+        var form = Assert.IsType<DefinitionForm>(module.CurrentGeneratedForm);
+
+        form.SetValue("Experience", 40);
+        Assert.True(session.HasChanges);
+        Assert.Single(session.DirtyDocuments);
+
+        form.SetValue("Experience", 25);
+        Assert.False(session.HasChanges);
+        Assert.Empty(session.DirtyDocuments);
+    }
+
+    [Fact]
     public async Task Mining_definition_opensEditsSavesAndReopensThroughTheProjectFolder()
     {
         var game = StarterGameCopy.CreateWithMiningModule();
@@ -209,6 +240,8 @@ public sealed class ModuleDefinitionEditorTests
             session.Undo();
             Assert.True(session.TryGetDraftSnapshot(out draft));
             Assert.Equal(25, draft!.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
+            Assert.False(session.HasChanges);
+            Assert.Empty(session.DirtyDocuments);
             session.Redo();
 
             var result = await session.SaveAsync(TestContext.Current.CancellationToken);

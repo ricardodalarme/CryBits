@@ -439,8 +439,10 @@ public sealed class DialogueSystemTests
     {
         var existing = content.Definitions.Get<DialogueDefinition>();
         var others = existing.Items.Where(candidate => candidate.Id != dialogue.Id).ToArray();
-        var definitions = content.Definitions.With(
-            new DefinitionCatalog<DialogueDefinition>([.. others, dialogue]));
+        var definitions = content.Definitions with
+        {
+            Dialogues = new DefinitionCatalog<DialogueDefinition>([.. others, dialogue]),
+        };
         return new ContentSnapshot(
             content.Revision,
             content.SchemaVersion,

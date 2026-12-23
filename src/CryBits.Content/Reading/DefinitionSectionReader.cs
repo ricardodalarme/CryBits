@@ -70,8 +70,10 @@ internal static class DefinitionSectionReader
                 new DefinitionCatalog<NpcDefinition>(npcs),
                 new DefinitionCatalog<ShopDefinition>(shops),
                 new DefinitionCatalog<TilesetDefinition>(tilesets))
-                .With(new DefinitionCatalog<DialogueDefinition>(dialogues))
-                .With(new DefinitionCatalog<QuestDefinition>(quests));
+            {
+                Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues),
+                Quests = new DefinitionCatalog<QuestDefinition>(quests),
+            };
             return definitions with
             {
                 Stats = new DefinitionCatalog<StatDefinition>(stats),

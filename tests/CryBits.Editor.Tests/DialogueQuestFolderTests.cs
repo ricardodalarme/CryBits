@@ -79,10 +79,12 @@ public sealed class DialogueQuestFolderTests : IDisposable
                     [.. snapshot.Definitions.Npcs.Items.Select(candidate => candidate.Id == npc.Id ? npc : candidate)]),
                 snapshot.Definitions.Shops,
                 snapshot.Definitions.Tilesets)
-                .With(new DefinitionCatalog<DialogueDefinition>(
-                    [.. snapshot.Definitions.Get<DialogueDefinition>().Items, dialogue]))
-                .With(new DefinitionCatalog<QuestDefinition>(
-                    [.. snapshot.Definitions.Get<QuestDefinition>().Items, quest])));
+            {
+                Dialogues = new DefinitionCatalog<DialogueDefinition>(
+                    [.. snapshot.Definitions.Dialogues.Items, dialogue]),
+                Quests = new DefinitionCatalog<QuestDefinition>(
+                    [.. snapshot.Definitions.Quests.Items, quest]),
+            });
 
         var written = folder.Save(draft);
 
@@ -140,18 +142,20 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 savedFolder.Snapshot.Definitions.Npcs,
                 savedFolder.Snapshot.Definitions.Shops,
                 savedFolder.Snapshot.Definitions.Tilesets)
-                .With(new DefinitionCatalog<DialogueDefinition>(
+            {
+                Dialogues = new DefinitionCatalog<DialogueDefinition>(
                 [
-                    .. savedFolder.Snapshot.Definitions.Get<DialogueDefinition>().Items
+                    .. savedFolder.Snapshot.Definitions.Dialogues.Items
                         .Where(candidate => candidate.Id != DialogueId),
                     updatedDialogue,
-                ]))
-                .With(new DefinitionCatalog<QuestDefinition>(
+                ]),
+                Quests = new DefinitionCatalog<QuestDefinition>(
                 [
-                    .. savedFolder.Snapshot.Definitions.Get<QuestDefinition>().Items
+                    .. savedFolder.Snapshot.Definitions.Quests.Items
                         .Where(candidate => candidate.Id != QuestId),
                     updatedQuest,
-                ])));
+                ]),
+            });
 
         var rewritten = savedFolder.Save(updated);
 
