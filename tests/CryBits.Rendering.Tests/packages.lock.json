@@ -400,6 +400,7 @@
           "Avalonia": "[12.2.2, )",
           "Avalonia.Desktop": "[12.2.2, )",
           "Avalonia.Fonts.Inter": "[12.2.2, )",
+          "Avalonia.Headless": "[12.2.2, )",
           "Avalonia.Skia": "[12.2.2, )",
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Pipeline": "[1.0.0, )",
@@ -460,6 +461,17 @@
         "contentHash": "6soWy1h8qtxmfeB1PsSB1UPcQdCbTXCWOZlHGb3brSk+ePC6SzG9ROX7BLc4v2AqYAUw+IMnc8E2OXp1/AnW+Q==",
         "dependencies": {
           "Avalonia": "12.2.2"
+        }
+      },
+      "Avalonia.Headless": {
+        "type": "CentralTransitive",
+        "requested": "[12.2.2, )",
+        "resolved": "12.2.2",
+        "contentHash": "JKdnNJGdzOYXmrEIXOhzcvR2BVgY7MXpfsIIC0pW44ZjbKw9h8tBNVFAGLg0i7WX/1VOGrrAFjzP1GRXwXNf4g==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Avalonia.Fonts.Inter": "12.2.2",
+          "Avalonia.HarfBuzz": "12.2.2"
         }
       },
       "Avalonia.Skia": {
