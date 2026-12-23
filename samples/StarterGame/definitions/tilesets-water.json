@@ -1,0 +1,181 @@
+{
+  "tilesets": [
+    {
+      "id": "11a2c02b-b666-5225-bbfe-54e96aaf386b",
+      "name": "tileset.water.name",
+      "texture": "9dcff04b-1409-5a24-8237-c09f378a477e",
+      "tileWidth": 16,
+      "tileHeight": 16,
+      "tiles": [
+        {
+          "index": 0,
+          "sourceX": 0,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 1,
+          "sourceX": 16,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 2,
+          "sourceX": 32,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 3,
+          "sourceX": 48,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 4,
+          "sourceX": 0,
+          "sourceY": 16,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 5,
+          "sourceX": 16,
+          "sourceY": 16,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 6,
+          "sourceX": 32,
+          "sourceY": 16,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 7,
+          "sourceX": 48,
+          "sourceY": 16,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 8,
+          "sourceX": 0,
+          "sourceY": 32,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 9,
+          "sourceX": 16,
+          "sourceY": 32,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 10,
+          "sourceX": 32,
+          "sourceY": 32,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 11,
+          "sourceX": 48,
+          "sourceY": 32,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 12,
+          "sourceX": 0,
+          "sourceY": 48,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 13,
+          "sourceX": 16,
+          "sourceY": 48,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 14,
+          "sourceX": 32,
+          "sourceY": 48,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        },
+        {
+          "index": 15,
+          "sourceX": 48,
+          "sourceY": 48,
+          "width": 16,
+          "height": 16,
+          "blocked": false,
+          "flags": []
+        }
+      ],
+      "autotiles": [
+        {
+          "name": "water",
+          "layout": "sixteen",
+          "tiles": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        }
+      ]
+    }
+  ]
+}

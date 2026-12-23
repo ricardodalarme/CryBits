@@ -42,6 +42,15 @@
                         <TextBox AutomationProperties.Name="New tileset name" PlaceholderText="Name" Text="{Binding NewName, Mode=TwoWay}" />
                         <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Tileset image" PlaceholderText="Image" ItemsSource="{Binding Images}" SelectedItem="{Binding NewImage, Mode=TwoWay}" />
                         <Button Content="Create tileset" Command="{Binding NewTilesetCommand}" />
+                        <Separator />
+                        <TextBlock Text="Autotiles" FontWeight="SemiBold" />
+                        <ListBox ItemsSource="{Binding Autotiles}" Height="80" Background="Transparent" BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" FontFamily="monospace" FontSize="11" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
                     </StackPanel>
                 </Grid>
             </Border>
