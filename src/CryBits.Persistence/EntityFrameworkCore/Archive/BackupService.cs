@@ -931,7 +931,7 @@ public sealed class BackupService
             RedirectStandardOutput = true,
             UseShellExecute = false,
         };
-        foreach (var argument in new[] { "--set", "ON_ERROR_STOP=1", "--file", dumpPath })
+        foreach (var argument in new[] { "--set", "ON_ERROR_STOP=1", "--single-transaction", "--file", dumpPath })
         {
             start.ArgumentList.Add(argument);
         }
