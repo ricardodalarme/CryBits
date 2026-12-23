@@ -51,6 +51,13 @@ public static class ServerEndpoints
             running,
             ready,
             degraded = report.Status == HealthStatus.Degraded,
+            backup = new
+            {
+                lastAt = status.LastBackupAt,
+                bytes = status.LastBackupBytes,
+                path = status.LastBackupPath,
+                problem = status.LastBackupProblem,
+            },
             checks = report.Entries.ToDictionary(
                 entry => entry.Key,
                 entry => new
@@ -177,6 +184,9 @@ public sealed class ServerHealthCheck : IHealthCheck
             ["persistenceFailures"] = status.PersistenceFailures,
             ["faultedSessions"] = status.FaultedSessions,
             ["accepting"] = status.Accepting,
+            ["lastBackupAt"] = status.LastBackupAt?.ToString("O") ?? string.Empty,
+            ["lastBackupBytes"] = status.LastBackupBytes,
+            ["lastBackupProblem"] = status.LastBackupProblem,
         };
 
         var result = verdict.Status switch

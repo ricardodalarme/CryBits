@@ -1,3 +1,4 @@
+using CryBits.Server.Backup;
 using CryBits.Server.Composition;
 using CryBits.Server.App;
 using CryBits.Server.Options;
@@ -37,6 +38,22 @@ var app = builder.Build();
 var startupOptions = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value;
 if (migrate)
 {
+    // A migration changes the database schema: always take a verifiable backup first when there is data.
+    var backups = app.Services.GetRequiredService<ServerBackupService>();
+    var backup = await backups.BeforeMigrationPathAsync();
+    if (backup.IsFailure)
+    {
+        Console.Error.WriteLine(
+            "The database could not be backed up before migrating: " + backup.Error.Message);
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    if (backup.Value is { } taken)
+    {
+        Console.WriteLine("Backup before migrating: " + taken);
+    }
+
     await PersistenceBootstrapper.ApplyMigrationsAsync(startupOptions);
     return;
 }

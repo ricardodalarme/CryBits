@@ -1,6 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Admin;
+using CryBits.Server.Backup;
 using CryBits.Server.Ingress;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
@@ -121,6 +122,18 @@ public sealed record ServerRuntimeStatus(
     /// its cadence. The count is here so an operator can see one session's outbound lane is broken.
     /// </remarks>
     public long EventFanOutFaults { get; init; }
+
+    /// <summary>When the last known backup was taken, or <see langword="null"/> when none is known.</summary>
+    public DateTimeOffset? LastBackupAt { get; init; }
+
+    /// <summary>The size in bytes of the last known backup, or zero.</summary>
+    public long LastBackupBytes { get; init; }
+
+    /// <summary>The path of the last known backup, or an empty string.</summary>
+    public string LastBackupPath { get; init; } = string.Empty;
+
+    /// <summary>The last backup problem, or an empty string when the last backup succeeded.</summary>
+    public string LastBackupProblem { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -155,6 +168,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ISessionCommandIngress? _commandIngress;
     private readonly TickMetrics? _tickMetrics;
     private readonly ServerTelemetry? _telemetry;
+    private readonly IBackupStatusSource? _backups;
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
@@ -203,6 +217,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="telemetry">
     /// The optional OpenTelemetry-compatible telemetry, or <see langword="null"/> when export is off.
     /// </param>
+    /// <param name="backups">
+    /// The backup status source health reports through, or <see langword="null"/> when backups are not composed.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -220,7 +237,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         IServerTickHost? tick = null,
         ISessionCommandIngress? commandIngress = null,
         TickMetrics? tickMetrics = null,
-        ServerTelemetry? telemetry = null)
+        ServerTelemetry? telemetry = null,
+        IBackupStatusSource? backups = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -238,6 +256,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _commandIngress = commandIngress;
         _tickMetrics = tickMetrics;
         _telemetry = telemetry;
+        _backups = backups;
 
         // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
@@ -300,6 +319,10 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 EventsSkipped = _metrics.EventsSkippedCount,
                 EventsDropped = _metrics.EventsDroppedCount,
                 EventFanOutFaults = _metrics.EventFanOutFaultCount,
+                LastBackupAt = _backups?.Snapshot.LastBackupAt,
+                LastBackupBytes = _backups?.Snapshot.LastBackupBytes ?? 0,
+                LastBackupPath = _backups?.Snapshot.LastBackupPath ?? string.Empty,
+                LastBackupProblem = _backups?.Snapshot.LastBackupProblem ?? string.Empty,
             };
         }
     }

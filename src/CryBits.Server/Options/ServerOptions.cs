@@ -98,6 +98,9 @@ public sealed record ServerOptions
     /// <summary>The session lifecycle timeouts.</summary>
     public SessionTimeoutOptions SessionTimeouts { get; init; } = new();
 
+    /// <summary>The automatic backup settings.</summary>
+    public ServerBackupOptions Backup { get; init; } = new();
+
     /// <summary>The password-hashing cost and concurrency settings.</summary>
     public PasswordHashingOptions PasswordHashing { get; init; } = new();
 
