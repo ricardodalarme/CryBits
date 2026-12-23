@@ -80,6 +80,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private MapSelection? _selection;
     private MapId _selectedMapId = MapId.Empty;
     private TilePosition _selectedTile;
+    private bool _snapToGrid = true;
     private MapToolKind _activeTool = MapToolKind.Paint;
     private MapTileLayer _activeLayer = MapTileLayer.Ground;
     private int _selectedPaletteIndex;
@@ -738,6 +739,13 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     /// <inheritdoc />
     public void SelectTile(int screenX, int screenY) => SelectTile(Viewport.ScreenToTile(screenX, screenY));
 
+    /// <summary>Whether a placed object snaps to the tile grid; on by default.</summary>
+    public bool SnapToGrid
+    {
+        get => _snapToGrid;
+        set => SetProperty(ref _snapToGrid, value);
+    }
+
     /// <summary>Selects a tile and refreshes the inspector.</summary>
     /// <param name="tile">The tile to select.</param>
     public void SelectTile(TilePosition tile) => SelectTile(tile, loadAttributeEditor: true);
@@ -759,6 +767,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     public bool ApplyToolAt(int screenX, int screenY, bool beginStroke)
     {
         TilePosition tile = Viewport.ScreenToTile(screenX, screenY);
+        WorldPosition world = Viewport.ScreenToWorld(screenX, screenY);
         SelectTile(tile, loadAttributeEditor: _activeTool != MapToolKind.Attribute);
 
         if (_map is null)
@@ -792,7 +801,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             MapToolKind.Collision => ToggleCollisionInternal(tile),
             MapToolKind.Attribute => ApplyAttributeInternal(tile),
             MapToolKind.Spawn => PlaceSpawnInternal(tile, SpawnKindValue, SpawnFacing),
-            MapToolKind.Npc => TrySelectedNpc(tile),
+            MapToolKind.Npc => TrySelectedNpc(tile, SnapToGrid ? null : world),
             MapToolKind.Warp => PlaceDefaultWarpInternal(tile),
             _ => false,
         };
@@ -886,8 +895,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     /// <summary>Adds an NPC placement and its tile mirror.</summary>
     /// <param name="tile">The global tile to place the NPC on.</param>
     /// <param name="npc">The NPC definition to reference.</param>
+    /// <param name="world">The exact world position inside the tile, or <see langword="null"/> for the tile center.</param>
     /// <returns><see langword="true"/> when the placement was staged.</returns>
-    public bool PlaceNpc(TilePosition tile, ContentId<NpcDefinition> npc) => PlaceNpcInternal(tile, npc);
+    public bool PlaceNpc(TilePosition tile, ContentId<NpcDefinition> npc, WorldPosition? world = null) =>
+        PlaceNpcInternal(tile, npc, world);
 
     /// <summary>Removes the NPC placement authored on a tile and its mirror.</summary>
     /// <param name="tile">The tile that hosts the placement.</param>
@@ -1483,7 +1494,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         return ApplySequence(MapEditFactory.AddSpawn(_map, spawn));
     }
 
-    private bool PlaceNpcInternal(TilePosition tile, ContentId<NpcDefinition> npc)
+    private bool PlaceNpcInternal(TilePosition tile, ContentId<NpcDefinition> npc, WorldPosition? world = null)
     {
         if (_map is null)
         {
@@ -1508,7 +1519,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             return false;
         }
 
-        return ApplySequence(MapEditFactory.AddNpc(_map, new NpcPlacement(npc, tile)));
+        return ApplySequence(MapEditFactory.AddNpc(_map, new NpcPlacement(npc, tile, world: world)));
     }
 
     private bool PlaceDefaultWarpInternal(TilePosition tile)
@@ -1585,8 +1596,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         return new TilePosition(bounds.X, bounds.Y);
     }
 
-    private bool TrySelectedNpc(TilePosition tile) =>
-        SelectedNpc is { } npc && PlaceNpcInternal(tile, npc);
+    private bool TrySelectedNpc(TilePosition tile, WorldPosition? world = null) =>
+        SelectedNpc is { } npc && PlaceNpcInternal(tile, npc, world);
 
     private bool Apply(WorkspaceEdit edit, bool coalesce)
     {

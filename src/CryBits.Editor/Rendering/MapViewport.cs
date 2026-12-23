@@ -119,6 +119,13 @@ public sealed class MapViewport
             checked((int)FloorDiv(worldY, WorldUnits.PerTile)));
     }
 
+    /// <summary>The exact world position under a viewport pixel.</summary>
+    /// <param name="screenX">The horizontal viewport pixel.</param>
+    /// <param name="screenY">The vertical viewport pixel.</param>
+    /// <returns>The world position at the top-left corner of the pixel.</returns>
+    public WorldPosition ScreenToWorld(int screenX, int screenY) =>
+        new(ScreenToWorldX(screenX), ScreenToWorldY(screenY));
+
     /// <summary>The screen pixel that contains a tile's top-left corner.</summary>
     /// <param name="tile">The tile to project.</param>
     /// <returns>The viewport pixel; it may lie outside the viewport.</returns>
