@@ -1,0 +1,301 @@
+using System.Text.Json.Nodes;
+
+namespace CryBits.Cli.Mcp;
+
+/// <summary>One open project in the headless editor, and the process that serves it.</summary>
+internal sealed class EditorSession(Repository repository, string project) : IAsyncDisposable
+{
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private EditorProcess? _process;
+
+    public string Project { get; } = project;
+
+    public bool IsRunning => _process is { IsRunning: true };
+
+    public async Task<JsonNode> OpenAsync(CancellationToken ct)
+    {
+        EditorProcess process = await EditorProcess.StartAsync(repository, ct).ConfigureAwait(false);
+        _process = process;
+        try
+        {
+            return await process.RequestAsync(
+                new JsonObject { ["command"] = "open", ["path"] = Project },
+                ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            await process.DisposeAsync().ConfigureAwait(false);
+            _process = null;
+            throw;
+        }
+    }
+
+    public async Task<JsonNode> RequestAsync(JsonObject request, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            EditorProcess process = _process
+                ?? throw new InvalidOperationException($"No editor is open for project '{Project}'. Call editor_open_project first.");
+            return await process.RequestAsync(request, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task CloseAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            EditorProcess? process = _process;
+            _process = null;
+            if (process is not null)
+            {
+                await process.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public ValueTask DisposeAsync() => new(CloseAsync());
+}
+
+/// <summary>
+/// Owns every open headless editor for one MCP server, keyed by project folder.
+/// </summary>
+/// <remarks>
+/// The MCP SDK creates a fresh tool object for each request, so all sessions live in this singleton. A
+/// call that names no project uses the most recently opened one; calls can name a project path to work on
+/// two projects at the same time. Disposing the registry (or closing the MCP server) closes every editor
+/// process.
+/// </remarks>
+public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposable
+{
+    private readonly Lock _sync = new();
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly Dictionary<string, EditorSession> _sessions = new(StringComparer.Ordinal);
+    private string? _current;
+    private int _pictures;
+    private bool _disposed;
+
+    /// <summary>The checkout that holds the editor program.</summary>
+    public string Root => repository.Root;
+
+    /// <summary>Opens a project folder in its own headless editor process.</summary>
+    /// <param name="path">The project folder, relative to the checkout or absolute.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The snapshot after the editor opens.</returns>
+    public async Task<JsonNode> OpenAsync(string path, CancellationToken cancellationToken)
+    {
+        string full = ResolvePath(path);
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EditorSession? previous;
+            lock (_sync)
+            {
+                previous = _sessions.Remove(full, out EditorSession? old) ? old : null;
+            }
+
+            if (previous is not null)
+            {
+                await previous.CloseAsync().ConfigureAwait(false);
+            }
+
+            var session = new EditorSession(repository, full);
+            try
+            {
+                JsonNode snapshot = await session.OpenAsync(cancellationToken).ConfigureAwait(false);
+                lock (_sync)
+                {
+                    _sessions[full] = session;
+                    _current = full;
+                }
+
+                return snapshot;
+            }
+            catch
+            {
+                await session.CloseAsync().ConfigureAwait(false);
+                throw;
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    /// <summary>Sends a command to the editor of one project.</summary>
+    /// <param name="project">The project folder, or empty for the current project.</param>
+    /// <param name="request">The editor command.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The editor result node.</returns>
+    public Task<JsonNode> RequestAsync(string? project, JsonObject request, CancellationToken cancellationToken)
+    {
+        EditorSession session = ResolveSession(project);
+        return session.RequestAsync(request, cancellationToken);
+    }
+
+    /// <summary>Builds a unique path for a picture taken by an agent.</summary>
+    /// <returns>The absolute PNG path.</returns>
+    public string NextPicturePath()
+    {
+        int number;
+        lock (_sync)
+        {
+            number = ++_pictures;
+        }
+
+        string folder = Path.Combine(repository.Root, "artifacts", "play");
+        Directory.CreateDirectory(folder);
+        return Path.Combine(
+            folder,
+            FormattableString.Invariant($"editor-{Environment.ProcessId}-{number}.png"));
+    }
+
+    /// <summary>Closes one open editor, or every editor when no project is given.</summary>
+    /// <param name="project">The project folder, or empty for all.</param>
+    /// <param name="cancellationToken">Cancels the close.</param>
+    /// <returns>A task that completes when the processes have stopped.</returns>
+    public async Task CloseAsync(string? project, CancellationToken cancellationToken)
+    {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var closing = new List<EditorSession>();
+            lock (_sync)
+            {
+                if (string.IsNullOrWhiteSpace(project))
+                {
+                    closing.AddRange(_sessions.Values);
+                    _sessions.Clear();
+                    _current = null;
+                }
+                else
+                {
+                    string full = ResolvePath(project);
+                    if (_sessions.Remove(full, out EditorSession? session))
+                    {
+                        closing.Add(session);
+                    }
+
+                    if (string.Equals(_current, full, StringComparison.Ordinal))
+                    {
+                        _current = _sessions.Keys.LastOrDefault();
+                    }
+                }
+            }
+
+            foreach (EditorSession session in closing)
+            {
+                await session.CloseAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    /// <summary>Whether a project still has a running editor process.</summary>
+    /// <param name="project">The project folder, or empty for the current project.</param>
+    /// <returns><see langword="true"/> when that editor is running.</returns>
+    public bool IsRunning(string? project = null)
+    {
+        lock (_sync)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+            {
+                return _current is not null && _sessions.TryGetValue(_current, out EditorSession? current) && current.IsRunning;
+            }
+
+            string full = ResolvePath(project);
+            return _sessions.TryGetValue(full, out EditorSession? session) && session.IsRunning;
+        }
+    }
+
+    /// <summary>Closes every editor process.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            List<EditorSession> sessions;
+            lock (_sync)
+            {
+                sessions = [.. _sessions.Values];
+                _sessions.Clear();
+                _current = null;
+            }
+
+            foreach (EditorSession session in sessions)
+            {
+                await session.CloseAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+
+        _lifecycle.Dispose();
+    }
+
+    private EditorSession ResolveSession(string? project)
+    {
+        lock (_sync)
+        {
+            if (string.IsNullOrWhiteSpace(project))
+            {
+                if (_current is null || !_sessions.TryGetValue(_current, out EditorSession? current))
+                {
+                    throw new InvalidOperationException("No project is open in the editor. Call editor_open_project first.");
+                }
+
+                return current;
+            }
+
+            string full = ResolvePath(project);
+            if (_sessions.TryGetValue(full, out EditorSession? session))
+            {
+                _current = full;
+                return session;
+            }
+
+            string open = _sessions.Count == 0
+                ? "No projects are open."
+                : "Open projects: " + string.Join(", ", _sessions.Keys.Order(StringComparer.Ordinal)) + ".";
+            throw new InvalidOperationException(
+                $"No editor is open for project '{full}'. Call editor_open_project first. {open}");
+        }
+    }
+
+    private string ResolvePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidOperationException("A project folder path is required.");
+        }
+
+        string full = Path.IsPathRooted(path)
+            ? Path.GetFullPath(path)
+            : Path.GetFullPath(Path.Combine(repository.Root, path));
+        full = Path.TrimEndingDirectorySeparator(full);
+        return Directory.Exists(full)
+            ? full
+            : throw new InvalidOperationException($"Project folder '{full}' does not exist.");
+    }
+}

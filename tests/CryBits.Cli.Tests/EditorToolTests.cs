@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Nodes;
 using CryBits.Cli.Mcp;
 
 namespace CryBits.Cli.Tests;
@@ -82,6 +83,323 @@ public sealed class EditorToolTests
             Delete(first);
             Delete(second);
         }
+    }
+
+    [Fact]
+    public async Task State_survives_separate_tool_instances_as_the_mcp_server_creates_them()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string folder = CopySample();
+        var repository = new Repository(Root());
+        var registry = new EditorSessionRegistry(repository);
+        try
+        {
+            string opened = await new EditorTools(repository, registry).OpenProject(folder, ct);
+            Assert.Contains("state: project=", opened, StringComparison.Ordinal);
+            Assert.True(registry.IsRunning());
+
+            string snapshot = await new EditorTools(repository, registry).Snapshot(cancellationToken: ct);
+            Assert.Contains("state: project=", snapshot, StringComparison.Ordinal);
+            string clicked = await new EditorTools(repository, registry).Click("Definitions", ct);
+            Assert.Contains("module=definitions", clicked, StringComparison.Ordinal);
+            await new EditorTools(repository, registry).Click("Items", ct);
+            await new EditorTools(repository, registry).Click("Health potion", ct);
+            await new EditorTools(repository, registry).Type("42", "Price", commit: true, cancellationToken: ct);
+            string saved = await new EditorTools(repository, registry).Click("Save", ct);
+            Assert.Contains("Saved.", saved, StringComparison.Ordinal);
+
+            string file = Path.Combine(folder, "definitions", "items-consumables.json");
+            Assert.Contains("\"price\": 42", File.ReadAllText(file), StringComparison.Ordinal);
+
+            var tools = new EditorTools(repository, registry);
+            await AssertToolError(() => tools.Click("No such control", ct), "not found:");
+            await AssertToolError(() => tools.Click("Undo", ct), "disabled:");
+            await AssertToolError(() => tools.Click("Play output", ct), "hidden:");
+
+            await new EditorTools(repository, registry).Close(ct);
+            Assert.False(registry.IsRunning());
+            await AssertToolError(
+                () => new EditorTools(repository, registry).Snapshot(cancellationToken: ct),
+                "No project is open");
+        }
+        finally
+        {
+            await registry.DisposeAsync();
+            Delete(folder);
+        }
+    }
+
+    [Fact]
+    public async Task Disposing_an_editor_process_stops_it()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        EditorProcess process = await EditorProcess.StartAsync(new Repository(Root()), ct);
+        Assert.True(process.IsRunning);
+        await process.DisposeAsync();
+        Assert.False(process.IsRunning);
+    }
+
+    [Fact]
+    public async Task One_server_keeps_two_sessions_and_routes_calls_by_project()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string first = CopySample();
+        string second = CopySample();
+        var repository = new Repository(Root());
+        var registry = new EditorSessionRegistry(repository);
+        var tools = new EditorTools(repository, registry);
+        try
+        {
+            await Task.WhenAll(
+                tools.OpenProject(first, ct),
+                tools.OpenProject(second, ct));
+            Assert.True(registry.IsRunning(first));
+            Assert.True(registry.IsRunning(second));
+
+            await Task.WhenAll(
+                tools.Click("Definitions", ct, first),
+                tools.Click("Definitions", ct, second));
+            await Task.WhenAll(
+                tools.Click("Health potion", ct, first),
+                tools.Click("Health potion", ct, second));
+            await Task.WhenAll(
+                tools.Type("42", "Price", commit: true, cancellationToken: ct, project: first),
+                tools.Type("43", "Price", commit: true, cancellationToken: ct, project: second));
+            await Task.WhenAll(
+                tools.Click("Save", ct, first),
+                tools.Click("Save", ct, second));
+
+            Assert.Contains(
+                "\"price\": 42",
+                File.ReadAllText(Path.Combine(first, "definitions", "items-consumables.json")),
+                StringComparison.Ordinal);
+            Assert.Contains(
+                "\"price\": 43",
+                File.ReadAllText(Path.Combine(second, "definitions", "items-consumables.json")),
+                StringComparison.Ordinal);
+
+            await tools.Close(ct, first);
+            Assert.False(registry.IsRunning(first));
+            Assert.True(registry.IsRunning(second));
+            await tools.Close(ct);
+            Assert.False(registry.IsRunning(second));
+        }
+        finally
+        {
+            await registry.DisposeAsync();
+            Delete(first);
+            Delete(second);
+        }
+    }
+
+    [Fact]
+    public async Task A_real_crybits_mcp_pipe_keeps_the_editor_between_calls()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string folder = CopySample();
+        Run("git", folder, "init");
+        Run("git", folder, "add", "-A");
+        await using var server = McpPipe.Start(Root());
+        try
+        {
+            await server.InitializeAsync(ct);
+            string opened = await server.CallAsync("editor_open_project", new JsonObject { ["path"] = folder }, ct);
+            Assert.Contains("state: project=", opened, StringComparison.Ordinal);
+            string snapshot = await server.CallAsync("editor_snapshot", new JsonObject(), ct);
+            Assert.Contains("project=" + folder, snapshot, StringComparison.Ordinal);
+            string missing = await server.CallAsync(
+                "editor_click",
+                new JsonObject { ["name"] = "Does not exist" },
+                ct,
+                expectError: true);
+            Assert.Contains("not found:", missing, StringComparison.Ordinal);
+            string disabled = await server.CallAsync(
+                "editor_click",
+                new JsonObject { ["name"] = "Undo" },
+                ct,
+                expectError: true);
+            Assert.Contains("disabled:", disabled, StringComparison.Ordinal);
+            string hidden = await server.CallAsync(
+                "editor_click",
+                new JsonObject { ["name"] = "Play output" },
+                ct,
+                expectError: true);
+            Assert.Contains("hidden:", hidden, StringComparison.Ordinal);
+
+            await server.CallAsync("editor_click", new JsonObject { ["name"] = "Definitions" }, ct);
+            await server.CallAsync("editor_click", new JsonObject { ["name"] = "Items" }, ct);
+            await server.CallAsync("editor_click", new JsonObject { ["name"] = "Health potion" }, ct);
+            await server.CallAsync(
+                "editor_type",
+                new JsonObject { ["text"] = "42", ["name"] = "Price", ["commit"] = true },
+                ct);
+            string saved = await server.CallAsync("editor_click", new JsonObject { ["name"] = "Save" }, ct);
+            Assert.Contains("Saved.", saved, StringComparison.Ordinal);
+
+            string file = Path.Combine(folder, "definitions", "items-consumables.json");
+            Assert.Contains("\"price\": 42", File.ReadAllText(file), StringComparison.Ordinal);
+            Assert.Contains("items-consumables.json", Run("git", folder, "diff", "--name-only"), StringComparison.Ordinal);
+
+            await server.CallAsync("editor_close", new JsonObject(), ct);
+            string closed = await server.CallAsync("editor_snapshot", new JsonObject(), ct, expectError: true);
+            Assert.Contains("No project is open", closed, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await server.DisposeAsync();
+            Delete(folder);
+        }
+    }
+
+    private sealed class McpPipe : IAsyncDisposable
+    {
+        private readonly Process _process;
+        private readonly StreamWriter _input;
+        private readonly StreamReader _output;
+        private readonly Task<string> _errors;
+        private int _id;
+
+        private McpPipe(Process process)
+        {
+            _process = process;
+            _input = process.StandardInput;
+            _output = process.StandardOutput;
+            _errors = process.StandardError.ReadToEndAsync();
+        }
+
+        public static McpPipe Start(string root)
+        {
+            string editorProgram = typeof(EditorTools).Assembly.Location;
+            var start = new ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = root,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add(editorProgram);
+            start.ArgumentList.Add("mcp");
+            start.Environment["CRYBITS_ROOT"] = root;
+            Process process = Process.Start(start) ?? throw new InvalidOperationException("crybits mcp did not start.");
+            return new McpPipe(process);
+        }
+
+        public async Task InitializeAsync(CancellationToken ct)
+        {
+            JsonNode response = await SendAsync(
+                new JsonObject
+                {
+                    ["jsonrpc"] = "2.0",
+                    ["id"] = 1,
+                    ["method"] = "initialize",
+                    ["params"] = new JsonObject
+                    {
+                        ["protocolVersion"] = "2025-06-18",
+                        ["capabilities"] = new JsonObject(),
+                        ["clientInfo"] = new JsonObject { ["name"] = "test", ["version"] = "1" },
+                    },
+                },
+                1,
+                ct).ConfigureAwait(false);
+            Assert.NotNull(response["result"]);
+            await _input.WriteLineAsync("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").ConfigureAwait(false);
+            await _input.FlushAsync(ct).ConfigureAwait(false);
+        }
+
+        public async Task<string> CallAsync(
+            string tool,
+            JsonObject arguments,
+            CancellationToken ct,
+            bool expectError = false)
+        {
+            int id = Interlocked.Increment(ref _id) + 1;
+            JsonNode response = await SendAsync(
+                new JsonObject
+                {
+                    ["jsonrpc"] = "2.0",
+                    ["id"] = id,
+                    ["method"] = "tools/call",
+                    ["params"] = new JsonObject { ["name"] = tool, ["arguments"] = arguments },
+                },
+                id,
+                ct).ConfigureAwait(false);
+            var result = response["result"]?.AsObject() ?? throw new InvalidOperationException("No tool result: " + response.ToJsonString());
+            bool isError = result["isError"]?.GetValue<bool>() == true;
+            string text = result["content"]?.AsArray()?.FirstOrDefault()?["text"]?.GetValue<string>() ?? string.Empty;
+            if (isError != expectError)
+            {
+                throw new InvalidOperationException($"{tool} returned isError={isError}: {text}\n{response.ToJsonString()}");
+            }
+
+            return text;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                if (!_process.HasExited)
+                {
+                    _input.Close();
+                    await _process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                }
+            }
+            catch (Exception exception) when (exception is TimeoutException or InvalidOperationException or IOException)
+            {
+                try
+                {
+                    if (!_process.HasExited)
+                    {
+                        _process.Kill(entireProcessTree: true);
+                        _process.WaitForExit(2000);
+                    }
+                }
+                catch (Exception inner) when (inner is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                }
+            }
+
+            _ = _errors;
+            _process.Dispose();
+        }
+
+        private async Task<JsonNode> SendAsync(JsonObject message, int id, CancellationToken ct)
+        {
+            await _input.WriteLineAsync(message.ToJsonString().AsMemory(), ct).ConfigureAwait(false);
+            await _input.FlushAsync(ct).ConfigureAwait(false);
+            while (true)
+            {
+                string line = await _output.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60), ct).ConfigureAwait(false)
+                    ?? throw new InvalidOperationException("crybits mcp closed.\n" + await _errors.ConfigureAwait(false));
+                JsonNode? node = JsonNode.Parse(line);
+                if (node is JsonObject answer && answer["id"]?.GetValue<int>() == id)
+                {
+                    if (answer["error"] is { } error)
+                    {
+                        throw new InvalidOperationException(error.ToJsonString());
+                    }
+
+                    return answer;
+                }
+            }
+        }
+    }
+
+    private static async Task AssertToolError(Func<Task> action, string expected)
+    {
+        Exception? caught = null;
+        try
+        {
+            await action();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ModelContextProtocol.McpException)
+        {
+            caught = exception;
+        }
+
+        Assert.NotNull(caught);
+        Assert.Contains(expected, caught!.Message, StringComparison.Ordinal);
     }
 
     private static string Root()
