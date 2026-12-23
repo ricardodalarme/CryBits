@@ -4,6 +4,7 @@ using CryBits.Server.Admin;
 using CryBits.Server.Options;
 using CryBits.Server.Ticking;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
@@ -141,6 +142,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// The service provider module systems are built from when they ask for zone services, or
     /// <see langword="null"/> when the game's module systems need none.
     /// </param>
+    /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="snapshotSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
@@ -164,7 +166,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         EffectHandlerRegistry? effectHandlers = null,
         Action<SimulationWorld>? registerComponents = null,
         ServerModel? modules = null,
-        IServiceProvider? services = null)
+        IServiceProvider? services = null,
+        IItemHistoryJournal? itemHistory = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(snapshotSink);
@@ -243,7 +246,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 effectHandlers,
                 modules,
                 _services,
-                itemCustody);
+                itemCustody,
+                itemHistory);
 
             return (
                 ServerZoneDefinition.Create(
@@ -404,6 +408,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// The explicit item custody port, or <see langword="null"/>; when a trade journal is supplied without
     /// it the layout refuses construction instead of silently disabling custody.
     /// </param>
+    /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -426,7 +431,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         Action<SimulationWorld>? registerComponents = null,
         ServerModel? modules = null,
         IServiceProvider? services = null,
-        IItemCustodyJournal? itemCustody = null)
+        IItemCustodyJournal? itemCustody = null,
+        IItemHistoryJournal? itemHistory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -479,7 +485,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             effectHandlers: effectHandlers,
             registerComponents: registerComponents,
             modules: modules,
-            services: services);
+            services: services,
+            itemHistory: itemHistory);
     }
 
     /// <summary>Registers the seventeen published component ids in one world.</summary>
@@ -552,7 +559,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         EffectHandlerRegistry? effectHandlers,
         ServerModel? modules,
         IServiceProvider? services,
-        IItemCustodyJournal? custody)
+        IItemCustodyJournal? custody,
+        IItemHistoryJournal? history)
     {
         var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
         IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
@@ -564,20 +572,20 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new NpcBrainSystem(),
             new VitalsRegenSystem(),
             new HotbarSystem(),
-            new InventorySystem(trades),
+            new InventorySystem(trades, history),
             effectSystem,
             new EquipmentSystem(trades),
-            new ShopSystem(trades),
-            new DialogueSystem(trades),
+            new ShopSystem(trades, history),
+            new DialogueSystem(trades, history),
             new QuestSystem(parties),
             new ChatSystem(moderation, new ServerChatRoutingQuery(parties, trades)),
-            new GroundItemSystem(trades, groundItemDespawnTicks, custody),
+            new GroundItemSystem(trades, groundItemDespawnTicks, custody, history),
             new NpcSpawnSystem(),
             new LevelingSystem(),
             new NpcRespawnSystem(),
             new DeathSystem(parties),
             new PartySystem(parties),
-            new TradeSystem(trades),
+            new TradeSystem(trades, history),
             new CharacterSnapshotSystem(snapshotSink, parties, snapshotOptions),
         ];
 

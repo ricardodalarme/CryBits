@@ -1,3 +1,4 @@
+using CryBits.Core.History;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -5,6 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Inventory;
@@ -73,6 +75,7 @@ public sealed class ShopSystem : ISystem
     public const int LeaveRange = 3 * WorldUnits.PerTile;
 
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly IItemHistoryJournal? _history;
 
     /// <summary>Initializes the shop system.</summary>
     /// <param name="reservations">
@@ -81,7 +84,12 @@ public sealed class ShopSystem : ISystem
     /// would let one system sell or equip a slot another system already reserved. W4-JKL makes this
     /// dependency required.
     /// </param>
-    public ShopSystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    public ShopSystem(IInventoryReservationQuery? reservations = null, IItemHistoryJournal? history = null)
+    {
+        _reservations = reservations;
+        _history = history;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -351,6 +359,9 @@ public sealed class ShopSystem : ISystem
             write.Value = next;
         }
 
+        ItemHistoryFacts.RecordInventoryDelta(
+            in context, _history, command.Actor, inventory, next, ItemHistoryReason.Shop);
+
         context.Events?.Emit(
             new ShopPurchaseEvent(command.Actor, command.Item, command.Amount, total, context.Tick.Tick));
     }
@@ -438,6 +449,9 @@ public sealed class ShopSystem : ISystem
             using var write = world.Write<InventoryState>(command.Actor);
             write.Value = next;
         }
+
+        ItemHistoryFacts.RecordInventoryDelta(
+            in context, _history, command.Actor, inventory, next, ItemHistoryReason.Shop);
 
         context.Events?.Emit(
             new ShopSaleEvent(command.Actor, command.Item, command.Amount, total, context.Tick.Tick));

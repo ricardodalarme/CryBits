@@ -27,6 +27,9 @@ public interface IPersistenceScope : IAsyncDisposable
     /// <summary>The administrative audit repository.</summary>
     IAdminAuditRepository AdminAudit { get; }
 
+    /// <summary>The append-only item and money history ledger.</summary>
+    IItemHistoryRepository History { get; }
+
     /// <summary>The unit of work for atomic multi-record changes.</summary>
     IUnitOfWork UnitOfWork { get; }
 }

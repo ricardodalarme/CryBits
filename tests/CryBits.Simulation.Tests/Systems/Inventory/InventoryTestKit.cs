@@ -380,14 +380,16 @@ internal static class InventoryTestKit
     /// <param name="handlers">The effect handlers to install, or <see langword="null"/> for the built-ins.</param>
     /// <param name="maxChainDepth">The maximum effect chain depth.</param>
     /// <param name="maxApplicationsPerTick">The maximum effect applications per tick.</param>
+    /// <param name="history">The item history journal, or <see langword="null"/> when history is off.</param>
     /// <returns>The zone fixture.</returns>
     internal static InventoryZone NewZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
-        int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick) =>
-        new(content, reservations, handlers, maxChainDepth, maxApplicationsPerTick);
+        int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
+        CryBits.Simulation.Domain.History.IItemHistoryJournal? history = null) =>
+        new(content, reservations, handlers, maxChainDepth, maxApplicationsPerTick, history);
 }
 
 /// <summary>One W4-H zone fixture: the complete core graph plus the inventory domain systems.</summary>
@@ -399,12 +401,14 @@ internal sealed class InventoryZone
     /// <param name="handlers">The effect handlers to install, or <see langword="null"/> for the built-ins.</param>
     /// <param name="maxChainDepth">The maximum effect chain depth.</param>
     /// <param name="maxApplicationsPerTick">The maximum effect applications per tick.</param>
+    /// <param name="history">The item history journal, or <see langword="null"/> when history is off.</param>
     internal InventoryZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations,
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
-        int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick)
+        int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
+        CryBits.Simulation.Domain.History.IItemHistoryJournal? history = null)
     {
         Content = content;
         World = NewWorld();
@@ -421,11 +425,11 @@ internal sealed class InventoryZone
             new LevelingSystem(),
             new DeathSystem(),
             new HotbarSystem(),
-            new InventorySystem(reservations),
+            new InventorySystem(reservations, history),
             new EffectSystem(reservations, handlers, maxChainDepth, maxApplicationsPerTick),
             new EquipmentSystem(reservations),
-            new ShopSystem(reservations),
-            new DialogueSystem(reservations),
+            new ShopSystem(reservations, history),
+            new DialogueSystem(reservations, history),
             new ChatSystem(),
         ];
 

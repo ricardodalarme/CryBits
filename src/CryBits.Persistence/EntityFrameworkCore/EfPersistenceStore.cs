@@ -47,6 +47,7 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         AdminAudit = new EfAdminAuditRepository(context);
         ContentRevisions = new EfContentRevisionRepository(context);
         Outbox = new EfOutboxRepository(context, clock);
+        History = new EfItemHistoryRepository(context);
         UnitOfWork = new EfUnitOfWork(context);
     }
 
@@ -70,6 +71,9 @@ public sealed class EfPersistenceStore : IAsyncDisposable
 
     /// <summary>The transactional outbox of this scope.</summary>
     public IOutboxRepository Outbox { get; }
+
+    /// <summary>The append-only item and money history of this scope.</summary>
+    public IItemHistoryRepository History { get; }
 
     /// <summary>The unit of work of this scope.</summary>
     public IUnitOfWork UnitOfWork { get; }

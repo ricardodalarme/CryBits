@@ -60,6 +60,8 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
 
         public CryBits.Persistence.Repositories.IAdminAuditRepository AdminAudit => _store.AdminAudit;
 
+        public CryBits.Persistence.Repositories.IItemHistoryRepository History => _store.History;
+
         public CryBits.Persistence.Transactions.IUnitOfWork UnitOfWork => _store.UnitOfWork;
 
         public ValueTask DisposeAsync() => _store.DisposeAsync();

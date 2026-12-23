@@ -1,3 +1,4 @@
+using CryBits.Core.History;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
@@ -5,6 +6,7 @@ using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Inventory;
@@ -57,10 +59,16 @@ public sealed class DialogueSystem : ISystem
     public const int LeaveRange = ShopSystem.LeaveRange;
 
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly IItemHistoryJournal? _history;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="reservations">The trade reservations, so a hand-in cannot take an offered item.</param>
-    public DialogueSystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    public DialogueSystem(IInventoryReservationQuery? reservations = null, IItemHistoryJournal? history = null)
+    {
+        _reservations = reservations;
+        _history = history;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -191,10 +199,16 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (hasInventory && !nextInventory.Equals(world.Read<InventoryState>(actor)))
+        if (hasInventory)
         {
-            using var write = world.Write<InventoryState>(actor);
-            write.Value = nextInventory;
+            var previousInventory = world.Read<InventoryState>(actor);
+            if (!nextInventory.Equals(previousInventory))
+            {
+                using var write = world.Write<InventoryState>(actor);
+                write.Value = nextInventory;
+                ItemHistoryFacts.RecordInventoryDelta(
+                    in context, _history, actor, previousInventory, nextInventory, ItemHistoryReason.Quest);
+            }
         }
 
         if (hasLog)

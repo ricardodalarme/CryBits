@@ -1,3 +1,4 @@
+using CryBits.Core.History;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
@@ -6,6 +7,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
@@ -79,9 +81,11 @@ public sealed class GroundItemSystem : ISystem
 
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemCustodyJournal? _custody;
+    private readonly IItemHistoryJournal? _history;
     private readonly int _despawnTicks;
     private readonly List<EntityHandle> _removing = [];
     private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
+    private readonly HashSet<EntityKey> _loot = [];
 
     /// <summary>Initializes the ground-item system.</summary>
     /// <param name="reservations">
@@ -96,14 +100,17 @@ public sealed class GroundItemSystem : ISystem
     /// The durability seam that records a drop and pairs a pickup between
     /// two characters, or <see langword="null"/> for an ephemeral host with no durable item custody.
     /// </param>
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     public GroundItemSystem(
         IInventoryReservationQuery? reservations = null,
         int despawnTicks = DefaultDespawnTicks,
-        IItemCustodyJournal? custody = null)
+        IItemCustodyJournal? custody = null,
+        IItemHistoryJournal? history = null)
     {
         _reservations = reservations;
         _despawnTicks = despawnTicks;
         _custody = custody;
+        _history = history;
     }
 
     /// <inheritdoc />
@@ -221,10 +228,18 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var ground = Spawn(context, world, groundKey, stack.Item, command.Amount, position.Map, position.Tile, tick, ref spawnIndex);
-        if (_custody is not null)
-        {
-            _owners[groundKey] = new OwnedDrop(owner, command.Actor);
-        }
+        _owners[groundKey] = new OwnedDrop(owner, command.Actor);
+        ItemHistoryFacts.Record(
+            in context,
+            _history,
+            owner,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Drop,
+            stack.Item,
+            command.Amount,
+            ItemHistoryFacts.Total(inventory, stack.Item),
+            ItemHistoryFacts.Total(updated, stack.Item),
+            groundKey: groundKey);
 
         context.Events?.Emit(new ItemDroppedEvent(command.Actor, ground, context.Tick.Tick));
     }
@@ -280,9 +295,13 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
+        var groundKey = world.Entities.Key(command.GroundItem);
+        var beforeInventory = world.Read<InventoryState>(command.Actor);
+        var hadOwner = _owners.TryGetValue(groundKey, out var dropOwner);
+        var fromLoot = _loot.Contains(groundKey);
         var failure = InventoryOperations.TryAdd(
             context.Content,
-            world.Read<InventoryState>(command.Actor),
+            beforeInventory,
             ground.Item,
             ground.Amount,
             _reservations,
@@ -297,7 +316,6 @@ public sealed class GroundItemSystem : ISystem
 
         if (_custody is not null)
         {
-            var groundKey = world.Entities.Key(command.GroundItem);
             var pickup = new ItemPickupCustody(
                 context.Random.Zone,
                 groundKey,
@@ -338,6 +356,36 @@ public sealed class GroundItemSystem : ISystem
         using (var write = world.Write<InventoryState>(command.Actor))
         {
             write.Value = updated;
+        }
+
+        if (hadOwner)
+        {
+            ItemHistoryFacts.Record(
+                in context,
+                _history,
+                owner,
+                ItemHistoryKind.Moved,
+                ItemHistoryReason.Pickup,
+                ground.Item,
+                ground.Amount,
+                ItemHistoryFacts.Total(beforeInventory, ground.Item),
+                ItemHistoryFacts.Total(updated, ground.Item),
+                other: dropOwner.Key,
+                groundKey: groundKey);
+        }
+        else
+        {
+            ItemHistoryFacts.Record(
+                in context,
+                _history,
+                owner,
+                ItemHistoryKind.Created,
+                fromLoot ? ItemHistoryReason.Kill : ItemHistoryReason.Pickup,
+                ground.Item,
+                ground.Amount,
+                ItemHistoryFacts.Total(beforeInventory, ground.Item),
+                ItemHistoryFacts.Total(updated, ground.Item),
+                groundKey: groundKey);
         }
 
         DestroyStage(context, world, command.GroundItem);
@@ -404,7 +452,9 @@ public sealed class GroundItemSystem : ISystem
                     ? minimum
                     : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
 
-                Spawn(context, world, GroundKey(context, spawnIndex), entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
+                var lootKey = GroundKey(context, spawnIndex);
+                Spawn(context, world, lootKey, entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
+                _loot.Add(lootKey);
             }
         }
     }
@@ -504,11 +554,12 @@ public sealed class GroundItemSystem : ISystem
 
         _removing.Add(handle);
 
-        if (_custody is not null && world.Entities.IsAlive(handle) && world.Has<GroundItem>(handle))
+        if (world.Entities.IsAlive(handle) && world.Has<GroundItem>(handle))
         {
             var groundKey = world.Entities.Key(handle);
             _owners.Remove(groundKey);
-            _custody.DiscardGround(context.Random.Zone, groundKey);
+            _loot.Remove(groundKey);
+            _custody?.DiscardGround(context.Random.Zone, groundKey);
         }
 
         if (world.Has<Position>(handle))

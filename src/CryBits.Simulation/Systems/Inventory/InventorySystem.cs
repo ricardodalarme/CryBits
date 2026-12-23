@@ -1,8 +1,10 @@
+using CryBits.Core.History;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using System.Collections.Immutable;
@@ -70,6 +72,7 @@ namespace CryBits.Simulation.Systems.Inventory;
 public sealed class InventorySystem : ISystem
 {
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly IItemHistoryJournal? _history;
 
     /// <summary>Initializes the inventory system.</summary>
     /// <param name="reservations">
@@ -78,7 +81,12 @@ public sealed class InventorySystem : ISystem
     /// would let one system use a slot another system already reserved. W4-JKL makes this dependency
     /// required.
     /// </param>
-    public InventorySystem(IInventoryReservationQuery? reservations = null) => _reservations = reservations;
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    public InventorySystem(IInventoryReservationQuery? reservations = null, IItemHistoryJournal? history = null)
+    {
+        _reservations = reservations;
+        _history = history;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -259,6 +267,9 @@ public sealed class InventorySystem : ISystem
         {
             write.Value = updatedInventory;
         }
+
+        ItemHistoryFacts.RecordInventoryDelta(
+            in context, _history, command.Actor, inventory, updatedInventory, ItemHistoryReason.Use);
 
         var commands = context.Commands;
         var effects = definition.Effects;
