@@ -939,29 +939,36 @@ public sealed class OnlineTwoPlayerTests
                 lootDeadline.CancelAfter(TimeSpan.FromSeconds(90));
                 LiveClientSession[] players = [alice, bruno];
                 ReplicaEntity? drop = null;
-                int[] before = [0, 0];
-                var ticks = 0;
-                while (drop is null
-                    || (Count(alice, drop.GroundItem!.Value.Item) <= before[0] && Count(bruno, drop.GroundItem!.Value.Item) <= before[1]))
+                while (drop is null)
                 {
                     lootDeadline.Token.ThrowIfCancellationRequested();
-
-                    // A drop that left both views without reaching a bag is replaced by another.
-                    if (drop is null || !players.Any(player => player.Runtime.Synchronizer.World.TryGet(drop.Key, out _)))
+                    drop = Nearest(alice, EntityKind.GroundItem) ?? Nearest(bruno, EntityKind.GroundItem);
+                    if (drop is null)
                     {
-                        ReplicaEntity? next = Nearest(alice, EntityKind.GroundItem) ?? Nearest(bruno, EntityKind.GroundItem);
-                        if (next is not null && next.Key != drop?.Key)
-                        {
-                            drop = next;
-                            before = [Count(alice, next.GroundItem!.Value.Item), Count(bruno, next.GroundItem!.Value.Item)];
-                        }
+                        await Task.Delay(33, lootDeadline.Token);
+                        alice.Pump();
+                        bruno.Pump();
                     }
+                }
 
+                ContentId<ItemDefinition> lootItem = drop.GroundItem!.Value.Item;
+                int amount = drop.GroundItem!.Value.Amount;
+                int aliceBefore = Count(alice, lootItem);
+                int brunoBefore = Count(bruno, lootItem);
+                var ticks = 0;
+                while (Count(alice, lootItem) == aliceBefore && Count(bruno, lootItem) == brunoBefore)
+                {
+                    lootDeadline.Token.ThrowIfCancellationRequested();
                     foreach (LiveClientSession client in players)
                     {
-                        if (drop is null
-                            || !client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying)
-                            || lying is null)
+                        // Someone who died while waiting walks back to the stack.
+                        if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
+                        {
+                            await WalkThroughDoorAsync(client, content, village, new TilePosition(39, 14), 60, lootDeadline.Token);
+                            continue;
+                        }
+
+                        if (!client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying) || lying is null)
                         {
                             continue;
                         }
@@ -981,6 +988,14 @@ public sealed class OnlineTwoPlayerTests
                     bruno.Pump();
                     ticks++;
                 }
+
+                // The stack leaving the ground and the bag filling can arrive in different messages.
+                await WaitUntilAsync(
+                    () => players.All(player => !player.Runtime.Synchronizer.World.TryGet(drop.Key, out _)),
+                    () => alice.Pump() + bruno.Pump(),
+                    lootDeadline.Token);
+                int[] gained = [Count(alice, lootItem) - aliceBefore, Count(bruno, lootItem) - brunoBefore];
+                Assert.Equal([0, amount], gained.Order());
             }
 
             // Walk back to the village so both characters log out together in a quiet zone.
