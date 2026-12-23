@@ -128,11 +128,63 @@ public sealed class OreNodeSpawnSystem : ISystem
     }
 }
 
+/// <summary>
+/// Puts the sample's knockback hammer in a new player's bag, so there is something to try the module's
+/// effect with.
+/// </summary>
+/// <remarks>
+/// It runs before the simulation phase, where the built-in inventory system writes the bag. A player with
+/// no <see cref="MiningSkill"/> is new: <see cref="MiningSystem"/> adds the skill later in the same tick.
+/// </remarks>
+[System(
+    Name = "mygame.starter_hammer",
+    Phase = SystemPhase.PreSimulation,
+    Reads = [typeof(PlayerProfile), typeof(MiningSkill), typeof(InventoryState)],
+    Writes = [typeof(InventoryState)])]
+public sealed class StarterHammerSystem : ISystem
+{
+    public void Execute(in SystemContext context)
+    {
+        if (!context.Content.Definitions.Items.TryGet(MiningContent.KnockbackHammer, out _))
+        {
+            return;
+        }
+
+        var world = context.World;
+        foreach (var player in world.Query<PlayerProfile>())
+        {
+            if (world.Has<MiningSkill>(player) || !world.Has<InventoryState>(player))
+            {
+                continue;
+            }
+
+            var inventory = world.Read<InventoryState>(player);
+            var free = -1;
+            var held = false;
+            for (var slot = 0; slot < InventoryState.Capacity; slot++)
+            {
+                var stack = inventory.GetSlot(slot);
+                held |= stack.Item == MiningContent.KnockbackHammer;
+                if (free < 0 && stack.IsEmpty)
+                {
+                    free = slot;
+                }
+            }
+
+            if (!held && free >= 0)
+            {
+                using var write = world.Write<InventoryState>(player);
+                write.Value = inventory.WithSlot(free, new ItemStack(MiningContent.KnockbackHammer, 1));
+            }
+        }
+    }
+}
+
 /// <summary>The mining rules of the sample module: starts players at level 1 and answers mine commands.</summary>
 [System(
     Name = "mygame.mining",
-    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(Vitals), typeof(InventoryState)],
-    Writes = [typeof(MiningSkill), typeof(InventoryState)])]
+    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(Vitals)],
+    Writes = [typeof(MiningSkill)])]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
 {
@@ -153,7 +205,6 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             if (!world.Has<MiningSkill>(player))
             {
                 world.Add(player, new MiningSkill(1, 0));
-                GiveHammer(context, player);
             }
         }
 
@@ -216,40 +267,6 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
         }
     }
 
-    // Puts the sample's knockback hammer in the first free slot of a player who has none, so there is
-    // something to try the effect with.
-    private static void GiveHammer(in SystemContext context, EntityHandle player)
-    {
-        var world = context.World;
-        if (!world.Has<InventoryState>(player)
-            || !context.Content.Definitions.Items.TryGet(MiningContent.KnockbackHammer, out _))
-        {
-            return;
-        }
-
-        var inventory = world.Read<InventoryState>(player);
-        var free = -1;
-        for (var slot = 0; slot < InventoryState.Capacity; slot++)
-        {
-            var stack = inventory.GetSlot(slot);
-            if (stack.Item == MiningContent.KnockbackHammer)
-            {
-                return;
-            }
-
-            if (free < 0 && stack.IsEmpty)
-            {
-                free = slot;
-            }
-        }
-
-        if (free >= 0)
-        {
-            using var write = world.Write<InventoryState>(player);
-            write.Value = inventory.WithSlot(free, new ItemStack(MiningContent.KnockbackHammer, 1));
-        }
-    }
-
     // World units are integers, so server and replay agree. Long keeps the subtraction from overflowing.
     private bool InReach(in Position from, in Position to)
     {
@@ -270,6 +287,7 @@ public sealed class MiningServer(MiningOptions options) : IServerModule
     public void Configure(ServerBuilder server) => server
         .AddSystem(() => new MiningSystem(options))
         .AddSystem<OreNodeSpawnSystem>()
+        .AddSystem<StarterHammerSystem>()
         .AddEffectHandler(
             new KnockbackHandler(),
             reads: [typeof(Position)],
