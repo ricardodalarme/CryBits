@@ -106,6 +106,7 @@ public sealed partial class ConditionRegistry
             .Register<PartySizeCondition>(ConditionTypes.PartySize)
             .Register<ChanceCondition>(ConditionTypes.Chance)
             .Register<FormulaCondition>(ConditionTypes.Formula)
+            .Register<HasStatusCondition>(ConditionTypes.HasStatus)
             .Register<AllCondition>(ConditionTypes.All)
             .Register<AnyCondition>(ConditionTypes.Any)
             .Register<NoneCondition>(ConditionTypes.None);

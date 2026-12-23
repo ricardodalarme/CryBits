@@ -96,6 +96,11 @@ internal static class DefinitionJson
             all.Add(("variables", value.Id.Value), Write(value));
         }
 
+        foreach (var value in set.Statuses.Items)
+        {
+            all.Add(("statuses", value.Id.Value), Write(value, registry));
+        }
+
         return all;
     }
 
@@ -124,6 +129,7 @@ internal static class DefinitionJson
             RarityDefinition value => Write(value),
             WeatherDefinition value => Write(value),
             VariableDefinition value => Write(value),
+            StatusDefinition value => Write(value, registry),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -307,11 +313,7 @@ internal static class DefinitionJson
                 ["status"] = apply.Status,
                 ["durationTicks"] = apply.DurationTicks,
             },
-            RemoveStatusEffect remove => new JsonObject
-            {
-                ["type"] = EffectTypes.RemoveStatus,
-                ["status"] = remove.Status,
-            },
+            RemoveStatusEffect remove => WriteRemoveStatusEffect(remove),
             SetVariableEffect setVar => new JsonObject
             {
                 ["type"] = EffectTypes.SetVariable,
@@ -834,6 +836,100 @@ internal static class DefinitionJson
                 ["layout"] = Name(autotile.Layout),
                 ["tiles"] = Array(autotile.Tiles, static index => JsonValue.Create(index)),
             });
+        }
+
+        return json;
+    }
+
+    private static JsonObject WriteRemoveStatusEffect(RemoveStatusEffect remove)
+    {
+        var obj = new JsonObject
+        {
+            ["type"] = EffectTypes.RemoveStatus,
+            ["status"] = remove.Status,
+        };
+        if (remove.Category != StatusCategory.None)
+        {
+            obj["category"] = Name(remove.Category);
+        }
+
+        return obj;
+    }
+
+    private static JsonObject Write(StatusDefinition value, EffectRegistry registry)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        if (!value.Icon.IsEmpty)
+        {
+            json["icon"] = value.Icon.Value.ToString("D");
+        }
+
+        json["polarity"] = Name(value.Polarity);
+        json["category"] = Name(value.Category);
+        json["preset"] = Name(value.Preset);
+        if (value.Tint is { } tint)
+        {
+            json["tint"] = WriteColor(tint);
+        }
+
+        json["durationTicks"] = value.DurationTicks;
+        json["countsOffline"] = value.CountsOffline;
+        json["endTriggers"] = Array(
+            Enum.GetValues<StatusEndTrigger>().Where(f => f != StatusEndTrigger.None && value.EndTriggers.HasFlag(f)),
+            static f => JsonValue.Create(Name(f)));
+        json["stacking"] = Name(value.Stacking);
+        json["maxStacks"] = value.MaxStacks;
+        json["maxDurationTicks"] = value.MaxDurationTicks;
+        json["restrictions"] = Array(
+            Enum.GetValues<StatusRestriction>().Where(f => f != StatusRestriction.None && value.Restrictions.HasFlag(f)),
+            static f => JsonValue.Create(Name(f)));
+        json["moveSpeedPercent"] = value.MoveSpeedPercent;
+        json["shieldAmount"] = value.ShieldAmount;
+        json["periodicIntervalTicks"] = value.PeriodicIntervalTicks;
+        json["periodicDamage"] = value.PeriodicDamage;
+        json["periodicHeal"] = value.PeriodicHeal;
+        json["lightRadiusTiles"] = value.LightRadiusTiles;
+        if (!string.IsNullOrEmpty(value.ResistStatKey))
+        {
+            json["resistStatKey"] = value.ResistStatKey;
+        }
+
+        json["resistPerPointPerMille"] = value.ResistPerPointPerMille;
+        json["diminishingReturns"] = value.DiminishingReturns;
+        if (!value.Modifiers.IsDefaultOrEmpty)
+        {
+            json["modifiers"] = WriteModifiers(value.Modifiers);
+        }
+
+        if (!value.StatModifiers.IsDefaultOrEmpty)
+        {
+            json["statModifiers"] = WriteStatModifiers(value.StatModifiers);
+        }
+
+        if (!value.OnStartEffects.IsDefaultOrEmpty)
+        {
+            json["onStartEffects"] = Array(value.OnStartEffects, e => WriteEffect(e, registry));
+        }
+
+        if (!value.OnEndEffects.IsDefaultOrEmpty)
+        {
+            json["onEndEffects"] = Array(value.OnEndEffects, e => WriteEffect(e, registry));
+        }
+
+        if (!value.OnMaxStackEffects.IsDefaultOrEmpty)
+        {
+            json["onMaxStackEffects"] = Array(value.OnMaxStackEffects, e => WriteEffect(e, registry));
+        }
+
+        if (!value.OnHitEffects.IsDefaultOrEmpty)
+        {
+            json["onHitEffects"] = Array(value.OnHitEffects, e => WriteEffect(e, registry));
+        }
+
+        if (!value.WhenHitEffects.IsDefaultOrEmpty)
+        {
+            json["whenHitEffects"] = Array(value.WhenHitEffects, e => WriteEffect(e, registry));
         }
 
         return json;

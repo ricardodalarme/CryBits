@@ -98,6 +98,7 @@ internal static class ContentSnapshotFactory
                     Rarities = BuildCatalog(authoring.Rarities, "rarity", diagnostics),
                     Weathers = BuildCatalog(authoring.Weathers, "weather", diagnostics),
                     Variables = BuildCatalog(authoring.Variables, "variable", diagnostics),
+                    Statuses = BuildCatalog(authoring.Statuses, "status", diagnostics),
                 },
                 new MapCatalog(maps.Select(static map => map.Content)),
                 new AssetCatalog(assets),

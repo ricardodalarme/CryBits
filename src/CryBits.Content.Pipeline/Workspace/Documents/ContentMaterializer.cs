@@ -68,6 +68,7 @@ internal static class ContentMaterializer
             Rarities = MaterializeCatalog(definitions.Rarities, DefinitionKind.Rarity, overlay),
             Weathers = MaterializeCatalog(definitions.Weathers, DefinitionKind.Weather, overlay),
             Variables = MaterializeCatalog(definitions.Variables, DefinitionKind.Variable, overlay),
+            Statuses = MaterializeCatalog(definitions.Statuses, DefinitionKind.Status, overlay),
         };
 
         materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
@@ -112,6 +113,7 @@ internal static class ContentMaterializer
             Rarities = BuildCatalog<RarityDefinition>(documents, DefinitionKind.Rarity),
             Weathers = BuildCatalog<WeatherDefinition>(documents, DefinitionKind.Weather),
             Variables = BuildCatalog<VariableDefinition>(documents, DefinitionKind.Variable),
+            Statuses = BuildCatalog<StatusDefinition>(documents, DefinitionKind.Status),
         };
 
         foreach (var catalog in source.Definitions.ModuleCatalogs)

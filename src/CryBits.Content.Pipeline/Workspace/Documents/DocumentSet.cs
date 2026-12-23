@@ -57,6 +57,7 @@ internal sealed class DocumentSet
         AddDefinitions(documents, DefinitionKind.Rarity, snapshot.Definitions.Rarities);
         AddDefinitions(documents, DefinitionKind.Weather, snapshot.Definitions.Weathers);
         AddDefinitions(documents, DefinitionKind.Variable, snapshot.Definitions.Variables);
+        AddDefinitions(documents, DefinitionKind.Status, snapshot.Definitions.Statuses);
 
         foreach (var map in snapshot.Maps.Items)
         {

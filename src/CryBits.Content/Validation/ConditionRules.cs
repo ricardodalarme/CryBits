@@ -59,6 +59,18 @@ internal static class ConditionRules
             case FormulaCondition value:
                 Formula(value.Expression);
                 break;
+            case HasStatusCondition value:
+                if (string.IsNullOrWhiteSpace(value.Status) && value.Category == StatusCategory.None)
+                {
+                    Error("needs a status key or category.");
+                }
+
+                if (value.MinStacks < 1)
+                {
+                    Error("needs minStacks of at least 1.");
+                }
+
+                break;
             case AllCondition value:
                 Validate(context, value.Conditions, source, field + ".conditions");
                 break;

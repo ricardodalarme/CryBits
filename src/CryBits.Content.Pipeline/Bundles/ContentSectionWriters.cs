@@ -196,6 +196,7 @@ internal static class ContentSectionWriters
         WriteRarities(writer, definitions.Rarities);
         WriteWeathers(writer, definitions.Weathers);
         WriteVariables(writer, definitions.Variables);
+        WriteStatuses(writer, definitions.Statuses, registry);
 
         return writer.ToArray();
     }
@@ -387,6 +388,61 @@ internal static class ContentSectionWriters
 
             writer.WriteBool(definition.ClientVisible);
             writer.WriteBool(definition.TrackLeaderboard);
+        }
+    }
+
+    private static void WriteStatuses(
+        SectionWriter writer,
+        DefinitionCatalog<StatusDefinition> statuses,
+        EffectRegistry registry)
+    {
+        writer.WriteUInt32(checked((uint)statuses.Count));
+        foreach (var definition in statuses.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            writer.WriteGuid(definition.Icon.Value);
+            writer.WriteByte((byte)definition.Polarity);
+            writer.WriteByte((byte)definition.Category);
+            writer.WriteByte((byte)definition.Preset);
+            writer.WriteBool(definition.Tint.HasValue);
+            if (definition.Tint is { } tint)
+            {
+                WriteTint(writer, tint);
+            }
+
+            writer.WriteInt32(definition.DurationTicks);
+            writer.WriteBool(definition.CountsOffline);
+            writer.WriteUInt16((ushort)definition.EndTriggers);
+            writer.WriteByte((byte)definition.Stacking);
+            writer.WriteInt32(definition.MaxStacks);
+            writer.WriteInt32(definition.MaxDurationTicks);
+            writer.WriteUInt16((ushort)definition.Restrictions);
+            writer.WriteInt32(definition.MoveSpeedPercent);
+            writer.WriteInt32(definition.ShieldAmount);
+            writer.WriteInt32(definition.PeriodicIntervalTicks);
+            writer.WriteInt32(definition.PeriodicDamage);
+            writer.WriteInt32(definition.PeriodicHeal);
+            writer.WriteInt32(definition.LightRadiusTiles);
+            writer.WriteString(definition.ResistStatKey);
+            writer.WriteInt32(definition.ResistPerPointPerMille);
+            writer.WriteBool(definition.DiminishingReturns);
+            WriteModifiers(writer, definition.Modifiers);
+            WriteStatModifiers(writer, definition.StatModifiers);
+            WriteEffectList(writer, definition.OnStartEffects, registry);
+            WriteEffectList(writer, definition.OnEndEffects, registry);
+            WriteEffectList(writer, definition.OnMaxStackEffects, registry);
+            WriteEffectList(writer, definition.OnHitEffects, registry);
+            WriteEffectList(writer, definition.WhenHitEffects, registry);
+        }
+    }
+
+    private static void WriteEffectList(SectionWriter writer, ImmutableArray<Effect> effects, EffectRegistry registry)
+    {
+        writer.WriteUInt32(checked((uint)effects.Length));
+        foreach (var effect in effects)
+        {
+            WriteEffect(writer, effect, registry);
         }
     }
 
@@ -878,6 +934,7 @@ internal static class ContentSectionWriters
 
             case RemoveStatusEffect remove:
                 writer.WriteString(remove.Status);
+                writer.WriteByte((byte)remove.Category);
                 break;
 
             case SetVariableEffect setVar:

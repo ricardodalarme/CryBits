@@ -64,6 +64,9 @@ public static class ConditionTypes
     /// <summary>Evaluates an integer formula and passes when the result is non-zero.</summary>
     public const string Formula = "formula";
 
+    /// <summary>Checks whether the character currently has a status effect (with at least N stacks).</summary>
+    public const string HasStatus = "has_status";
+
     /// <summary>Passes only when every child condition passes.</summary>
     public const string All = "all";
 
