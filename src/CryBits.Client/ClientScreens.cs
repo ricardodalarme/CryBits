@@ -96,9 +96,11 @@ public sealed partial class ClientScreens
 
     private ContentSnapshot Content => _content();
 
-    /// <summary>Finishes the running request and collects what happened since the last frame.</summary>
+    /// <summary>Applies completed requests on this thread and collects what happened since the last frame.</summary>
     public void Update()
     {
+        ApplyCompletions();
+
         if (_running.IsCompleted)
         {
             if (_running.Exception is { } failure)
@@ -110,7 +112,7 @@ public sealed partial class ClientScreens
             if (_pending is { } next)
             {
                 _pending = null;
-                _running = next();
+                _running = OnGameThread(next);
             }
         }
 
@@ -172,7 +174,7 @@ public sealed partial class ClientScreens
     public void Say(string text) => Send(() => _session.SendChatAsync(text));
 
     /// <summary>Sends a request and shows its failure in the chat log.</summary>
-    public void Send(Func<Task<ClientCommandResult>> request) => _ = ReportAsync(request);
+    public void Send(Func<Task<ClientCommandResult>> request) => _ = OnGameThread(() => ReportAsync(request));
 
     /// <summary>Adds a line to the chat log.</summary>
     public void Log(string line)

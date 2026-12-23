@@ -342,6 +342,37 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task A_completed_request_changes_the_screen_only_in_Update()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Connection.CommandGate = gate;
+
+        Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
+        Assert.True(screens.InviteToParty(SocialScreenFixture.Other));
+        gate.SetResult();
+
+        // Let both sends finish without a frame. The delay only gives a wrong, off-thread completion time to run.
+        while (fixture.Connection.Sends.Count(frame =>
+            frame.MessageId is MessageIds.TradeInvite or MessageIds.PartyInvite) < 2)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+
+        Assert.True(screens.TradeWaiting);
+        Assert.True(screens.PartyWaiting);
+        Assert.Contains("Inviting Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+
+        await fixture.PumpUntilAsync(
+            () => !screens.TradeWaiting && !screens.PartyWaiting,
+            "the queued completions were never applied");
+        Assert.Contains("Invite sent to Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Party_invite_and_roster_events_select_the_inviter_and_show_live_names_and_health()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();

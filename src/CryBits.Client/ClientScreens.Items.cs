@@ -544,7 +544,7 @@ public sealed partial class ClientScreens
             state.Stamp = stamp;
         }
 
-        _ = CompleteGridRequestAsync(grids, request, onSent);
+        _ = OnGameThread(() => CompleteGridRequestAsync(grids, request, onSent));
         return true;
     }
 
