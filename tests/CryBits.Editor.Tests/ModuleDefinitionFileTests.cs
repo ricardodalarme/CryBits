@@ -1,0 +1,92 @@
+using CryBits.Content;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Editor.Folders;
+using Mining.Shared;
+using Xunit;
+
+namespace CryBits.Editor.Tests;
+
+/// <summary>Module definition files a person wrote survive a save.</summary>
+public sealed class ModuleDefinitionFileTests : IDisposable
+{
+    private static readonly ContentId<OreDefinition> CopperId =
+        new(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
+
+    private readonly string _game = StarterGameCopy.CreateWithMiningModule();
+
+    private string Ores => Path.Combine(_game, "definitions", "mygame.ore");
+
+    public void Dispose() => Directory.Delete(_game, recursive: true);
+
+    [Fact]
+    public void Editing_a_hand_written_module_file_updates_that_file()
+    {
+        var file = HandWriteCopper();
+        var folder = ProjectFolder.Open(_game);
+        var files = Directory.GetFiles(Ores).Length;
+
+        folder.Save(WithOres(folder.Snapshot, ores => ores.Select(ore =>
+            ore.Id == CopperId ? ore with { Experience = 40 } : ore)));
+        folder.Save(WithOres(folder.Snapshot, ores => ores.Select(ore =>
+            ore.Id == CopperId ? ore with { Experience = 41 } : ore)));
+
+        Assert.Equal(files, Directory.GetFiles(Ores).Length);
+        var text = File.ReadAllText(file);
+        Assert.Contains("\"Experience\": 41,", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"experience\"", text, StringComparison.Ordinal);
+        Assert.Equal(41, ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
+    }
+
+    [Fact]
+    public void Removing_a_hand_written_module_definition_deletes_its_file()
+    {
+        var file = HandWriteCopper();
+        var folder = ProjectFolder.Open(_game);
+
+        folder.Save(WithOres(folder.Snapshot, ores => ores.Where(ore => ore.Id != CopperId)));
+
+        Assert.False(File.Exists(file));
+        Assert.False(ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().TryGet(CopperId, out _));
+    }
+
+    [Fact]
+    public void A_module_file_renamed_outside_is_not_duplicated()
+    {
+        var file = HandWriteCopper();
+        var folder = ProjectFolder.Open(_game);
+        File.Move(file, Path.Combine(Ores, "renamed.json"));
+        var files = Directory.GetFiles(Ores).Length;
+
+        var error = Assert.Throws<ProjectFolderException>(() => folder.Save(
+            WithOres(folder.Snapshot, ores => ores.Select(ore => ore with { Experience = 40 })),
+            overwriteExternalChanges: true));
+
+        Assert.Contains("renamed", error.Message, StringComparison.Ordinal);
+        Assert.Equal(files, Directory.GetFiles(Ores).Length);
+    }
+
+    private static ContentSnapshot WithOres(
+        ContentSnapshot snapshot,
+        Func<IEnumerable<OreDefinition>, IEnumerable<OreDefinition>> change) =>
+        snapshot.WithDefinitions(snapshot.Definitions.With(
+            new DefinitionCatalog<OreDefinition>(change(snapshot.Definitions.Get<OreDefinition>().Items))));
+
+    // Another casing and a trailing comma, both of which the loader accepts.
+    private string HandWriteCopper()
+    {
+        var file = Directory.GetFiles(Ores, "*.json")
+            .Single(path => File.ReadAllText(path).Contains(CopperId.Value.ToString(), StringComparison.Ordinal));
+        File.WriteAllText(
+            file,
+            $$"""
+            {
+              "Id": "{{CopperId.Value}}",
+              "name": "ore.copper.name",
+              "Experience": 25,
+            }
+            """);
+        return file;
+    }
+}

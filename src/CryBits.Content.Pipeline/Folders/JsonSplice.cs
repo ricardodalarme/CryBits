@@ -16,7 +16,7 @@ internal static class JsonSplice
         var offset = json.AsSpan().StartsWith("\uFEFF"u8) ? 3 : 0;
         var reader = new Utf8JsonReader(
             json.AsSpan(offset),
-            new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip });
+            new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         if (!reader.Read())
         {
             return false;
