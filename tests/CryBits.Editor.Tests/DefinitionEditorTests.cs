@@ -404,6 +404,56 @@ public sealed class DefinitionEditorTests
     }
 
     [Fact]
+    public void StatsPage_ShowsALiveExampleCharacterAndWhoUsesTheStat()
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        var luck = new StatDefinition
+        {
+            Id = new ContentId<StatDefinition>(Guid.Parse("92000000-0000-4000-8000-000000000001")),
+            Key = "luck",
+            Name = new LocalizationKey("stat.luck.name"),
+            StartingValue = 1,
+            Maximum = 99,
+        };
+        var maxLuck = new StatDefinition
+        {
+            Id = new ContentId<StatDefinition>(Guid.Parse("92000000-0000-4000-8000-000000000002")),
+            Key = "max_luck",
+            Name = new LocalizationKey("stat.max_luck.name"),
+            Formula = "luck * 2 + level",
+            Minimum = 0,
+            Maximum = 999,
+        };
+        var item = baseSnapshot.Definitions.Items.Get(EditorTestData.ItemId) with
+        {
+            StatModifiers = [new StatModifier("luck", 2)],
+        };
+        var definitions = new DefinitionSet(
+            baseSnapshot.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>([item]),
+            baseSnapshot.Definitions.Npcs,
+            baseSnapshot.Definitions.Shops,
+            baseSnapshot.Definitions.Tilesets)
+            with
+            {
+                Stats = new DefinitionCatalog<StatDefinition>([luck, maxLuck]),
+            };
+        var snapshot = baseSnapshot.WithDefinitions(definitions);
+        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Stat;
+        module.SelectedDefinition = module.Definitions.First(entry => entry.Id == luck.Id.Value);
+
+        Assert.True(module.IsStatKind);
+        Assert.Contains(module.StatExamples, static row => row.Name == "stat.strength.name" && row.Value == "1");
+        Assert.Contains(module.StatExamples, static row => row.Name == "stat.luck.name" && row.Value == "1");
+        Assert.Contains(module.StatExamples, static row => row.Name == "stat.max_luck.name" && row.Value == "3");
+        Assert.Contains(module.StatUsages, static usage => usage == "Item: Potion");
+        Assert.Contains(module.StatUsages, static usage => usage == "Stat: stat.max_luck.name (formula)");
+    }
+
+    [Fact]
     public void SelectedKindIndex_MapsEveryTabToItsForm()
     {
         using var session = CreateSession(out _);
