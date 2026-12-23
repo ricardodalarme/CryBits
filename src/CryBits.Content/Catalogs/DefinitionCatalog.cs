@@ -20,7 +20,7 @@ namespace CryBits.Content.Catalogs;
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The definition type held by the catalog.</typeparam>
-public sealed class DefinitionCatalog<T>
+public sealed class DefinitionCatalog<T> : IDefinitionCatalog
     where T : Definition<T>
 {
     private readonly T[] _sorted;
@@ -83,6 +83,15 @@ public sealed class DefinitionCatalog<T>
 
     /// <summary>A catalog with no definitions.</summary>
     public static DefinitionCatalog<T> Empty { get; } = new([]);
+
+    /// <inheritdoc />
+    Type IDefinitionCatalog.DefinitionType => typeof(T);
+
+    /// <inheritdoc />
+    int IDefinitionCatalog.Count => _sorted.Length;
+
+    /// <inheritdoc />
+    IReadOnlyList<object> IDefinitionCatalog.Definitions => _items;
 
     /// <summary>The number of definitions in the catalog.</summary>
     public int Count => _sorted.Length;

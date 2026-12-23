@@ -6,6 +6,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Tools;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -71,7 +72,20 @@ public sealed class ProjectFolder
     /// <param name="path">The project folder path.</param>
     /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(string path, EffectRegistry? effects)
+    public static ProjectFolder Open(string path, EffectRegistry? effects) =>
+        Open(path, effects, null);
+
+    /// <summary>Opens a project folder with an effect registry and the definition types its modules add.</summary>
+    /// <param name="path">The project folder path.</param>
+    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
+    /// <param name="moduleDefinitionTypes">
+    /// The definition types the game's modules register, or <see langword="null"/> for none.
+    /// </param>
+    /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
+    public static ProjectFolder Open(
+        string path,
+        EffectRegistry? effects,
+        IReadOnlyList<Type>? moduleDefinitionTypes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var registry = effects ?? EffectRegistry.BuiltIn;
@@ -109,9 +123,18 @@ public sealed class ProjectFolder
                 File.ReadAllBytes(output),
                 result.SchemaHash,
                 effects: registry);
-            return read.Success
-                ? new ProjectFolder(root, read.Snapshot!, seen, registry)
-                : throw new ProjectFolderException(read.Error!.Value.Message);
+            if (!read.Success)
+            {
+                throw new ProjectFolderException(read.Error!.Value.Message);
+            }
+
+            var snapshot = read.Snapshot!;
+            if (moduleDefinitionTypes is { Count: > 0 })
+            {
+                snapshot = LoadModuleDefinitions(root, snapshot, moduleDefinitionTypes);
+            }
+
+            return new ProjectFolder(root, snapshot, seen, registry);
         }
         finally
         {
@@ -177,13 +200,16 @@ public sealed class ProjectFolder
         RejectUnsupported(draft);
 
         var documents = new Dictionary<string, Document>(StringComparer.Ordinal);
+        var removedModuleFiles = new HashSet<string>(StringComparer.Ordinal);
         SaveDefinitions(draft, documents);
+        SaveModuleDefinitions(draft, documents, removedModuleFiles);
         SaveLocalization(draft.Localization, documents);
         SaveRules(draft.Rules, documents);
         var maps = ChangedMaps(draft.Maps);
 
-        var changed = documents.Keys.Concat(maps.Keys)
+        var changed = documents.Keys.Concat(maps.Keys).Concat(removedModuleFiles)
             .Where(file => !Matches(file))
+            .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToArray();
         if (changed.Length > 0 && !overwriteExternalChanges)
@@ -221,8 +247,217 @@ public sealed class ProjectFolder
             _seen[file] = ContentHash.From(bytes);
         }
 
+        foreach (var file in removedModuleFiles.Order(StringComparer.Ordinal))
+        {
+            var target = Full(file);
+            if (File.Exists(target))
+            {
+                File.Delete(target);
+            }
+
+            _seen.Remove(file);
+        }
+
         Snapshot = draft;
-        return [.. documents.Keys.Concat(maps.Keys).Order(StringComparer.Ordinal)];
+        return [.. documents.Keys.Concat(maps.Keys).Concat(removedModuleFiles).Order(StringComparer.Ordinal)];
+    }
+
+    private static ContentSnapshot LoadModuleDefinitions(
+        string root,
+        ContentSnapshot snapshot,
+        IReadOnlyList<Type> moduleDefinitionTypes)
+    {
+        var errors = new List<string>();
+        var definitions = snapshot.Definitions;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in moduleDefinitionTypes
+                     .Distinct()
+                     .OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal))
+        {
+            var name = DefinitionTypeNames.Of(type);
+            if (!names.Add(name))
+            {
+                errors.Add(
+                    FormattableString.Invariant(
+                        $"definitions/{name}: more than one module definition type uses this name."));
+                continue;
+            }
+
+            var items = new List<object>();
+            var ids = new HashSet<Guid>();
+            var directory = System.IO.Path.Combine(root, "definitions", name);
+            string[] files;
+            try
+            {
+                files = Directory.Exists(directory)
+                    ? [.. Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal)]
+                    : [];
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"definitions/{name}: {exception.Message}");
+                continue;
+            }
+
+            foreach (var file in files)
+            {
+                var relative = $"definitions/{name}/{System.IO.Path.GetFileName(file)}";
+                var definition = ModuleDefinitionJson.Read(file, relative, type, errors);
+                if (definition is null)
+                {
+                    continue;
+                }
+
+                var id = ModuleDefinitionCatalogs.IdOf(definition);
+                if (id == Guid.Empty)
+                {
+                    errors.Add($"{relative}: field 'id' is empty. Give it a new UUID.");
+                    continue;
+                }
+
+                if (!ids.Add(id))
+                {
+                    errors.Add($"{relative}: field 'id' repeats the id of another file. Give it a new UUID.");
+                    continue;
+                }
+
+                foreach (var problem in ModuleDefinitionJson.Validate(definition))
+                {
+                    errors.Add($"{relative}: {problem}");
+                }
+
+                items.Add(definition);
+            }
+
+            definitions = definitions.WithModuleCatalog(ModuleDefinitionCatalogs.Create(type, items));
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ProjectFolderException(
+                $"The module definitions have problems:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+        }
+
+        return snapshot.WithDefinitions(definitions);
+    }
+
+    private void SaveModuleDefinitions(
+        ContentSnapshot draft,
+        Dictionary<string, Document> documents,
+        HashSet<string> removed)
+    {
+        var types = new HashSet<Type>(
+            Snapshot.Definitions.ModuleCatalogs.Select(static catalog => catalog.DefinitionType));
+        foreach (var catalog in draft.Definitions.ModuleCatalogs)
+        {
+            types.Add(catalog.DefinitionType);
+        }
+
+        foreach (var type in types.OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal))
+        {
+            var name = DefinitionTypeNames.Of(type);
+            var before = DefinitionsById(Snapshot.Definitions.GetModuleCatalog(type));
+            var after = DefinitionsById(draft.Definitions.GetModuleCatalog(type));
+            if (before.Count == 0 && after.Count == 0)
+            {
+                continue;
+            }
+
+            var files = ModuleDefinitionFiles(name);
+            foreach (var id in before.Keys.Where(id => !after.ContainsKey(id)))
+            {
+                if (files.TryGetValue(id, out var file) && File.Exists(Full(file)))
+                {
+                    removed.Add(file);
+                }
+            }
+
+            foreach (var (id, definition) in after.OrderBy(static pair => pair.Key))
+            {
+                before.TryGetValue(id, out var previous);
+                var afterJson = ModuleDefinitionJson.ToJsonObject(definition);
+                var beforeJson = previous is null
+                    ? new JsonObject()
+                    : ModuleDefinitionJson.ToJsonObject(previous);
+                if (previous is not null && JsonNode.DeepEquals(beforeJson, afterJson))
+                {
+                    continue;
+                }
+
+                if (files.TryGetValue(id, out var file))
+                {
+                    var document = Load(documents, file);
+                    document.Merge(beforeJson, afterJson, document.Root, []);
+                    continue;
+                }
+
+                var created = NewModuleFile(name, id, documents, removed);
+                var newDocument = new Document(null, new JsonObject());
+                newDocument.Merge(new JsonObject(), afterJson, newDocument.Root, []);
+                documents[created] = newDocument;
+            }
+        }
+    }
+
+    private static Dictionary<Guid, object> DefinitionsById(CryBits.Content.Catalogs.IDefinitionCatalog? catalog)
+    {
+        var definitions = new Dictionary<Guid, object>();
+        if (catalog is null)
+        {
+            return definitions;
+        }
+
+        foreach (var definition in catalog.Definitions)
+        {
+            definitions[ModuleDefinitionCatalogs.IdOf(definition)] = definition;
+        }
+
+        return definitions;
+    }
+
+    private Dictionary<Guid, string> ModuleDefinitionFiles(string name)
+    {
+        var files = new Dictionary<Guid, string>();
+        var directory = Full($"definitions/{name}");
+        if (!Directory.Exists(directory))
+        {
+            return files;
+        }
+
+        foreach (var path in Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal))
+        {
+            try
+            {
+                var node = JsonNode.Parse(File.ReadAllBytes(path), documentOptions: Lenient) as JsonObject;
+                if (Guid.TryParse((string?)node?["id"], out var id))
+                {
+                    files.TryAdd(id, $"definitions/{name}/{System.IO.Path.GetFileName(path)}");
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+
+        return files;
+    }
+
+    private string NewModuleFile(
+        string name,
+        Guid id,
+        Dictionary<string, Document> documents,
+        HashSet<string> removed)
+    {
+        var stem = FormattableString.Invariant($"definitions/{name}/{id:N}");
+        var file = stem + ".json";
+        for (var suffix = 2;
+             File.Exists(Full(file)) || documents.ContainsKey(file) || removed.Contains(file);
+             suffix++)
+        {
+            file = FormattableString.Invariant($"{stem}-{suffix}.json");
+        }
+
+        return file;
     }
 
     /// <summary>

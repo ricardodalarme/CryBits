@@ -18,6 +18,7 @@
     <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../../src/CryBits.Editor/CryBits.Editor.csproj" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
