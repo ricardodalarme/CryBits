@@ -41,7 +41,7 @@ public sealed record ServerOptions
     public int InterestRadiusChunks { get; init; } = 2;
 
     /// <summary>The bounded capacity of one session's network inbox.</summary>
-    public int SessionInboxCapacity { get; init; } = 256;
+    public int SessionInboxCapacity { get; init; } = 1024;
 
     /// <summary>How long a graceful shutdown may wait, in seconds.</summary>
     public int ShutdownTimeoutSeconds { get; init; } = 30;
