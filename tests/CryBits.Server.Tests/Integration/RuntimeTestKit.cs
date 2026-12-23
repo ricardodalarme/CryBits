@@ -302,7 +302,8 @@ internal sealed class RuntimeHarness : IDisposable
         IServerZoneLayout? layout = null,
         int? eventBatchCapacity = null,
         ISessionPresenceSink? presence = null,
-        PartyRegistry? parties = null)
+        PartyRegistry? parties = null,
+        int snapshotRate = 30)
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
@@ -378,7 +379,8 @@ internal sealed class RuntimeHarness : IDisposable
             Snapshots,
             new ManualMonotonicClock(),
             Metrics,
-            Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
+            Microsoft.Extensions.Options.Options.Create(
+                new ServerOptions { TickRate = 30, SnapshotRate = snapshotRate }),
             loggerFactory ?? NullLoggerFactory.Instance,
             flowPolicy: flowPolicy,
             tickMetrics: tickMetrics,
@@ -489,14 +491,18 @@ internal sealed class RuntimeHarness : IDisposable
     /// <summary>Creates an active session and registers it with the manager fake.</summary>
     /// <param name="record">The character record; the shared test character when omitted.</param>
     /// <param name="key">The entity key the spawn binds; the session player key when omitted.</param>
+    /// <param name="supportsUnreliableSnapshots">
+    /// Whether the fake transport advertises the unreliable snapshot lane.
+    /// </param>
     /// <returns>The joined session.</returns>
     public async Task<JoinedSession> JoinAsync(
         CryBits.Persistence.Models.CharacterRecord? record = null,
-        EntityKey? key = null)
+        EntityKey? key = null,
+        bool supportsUnreliableSnapshots = false)
     {
         record ??= TestData.Character();
         var sessionId = new SessionId(Guid.CreateVersion7());
-        var transport = new RecordingTransport();
+        var transport = new RecordingTransport { SupportsUnreliableSnapshots = supportsUnreliableSnapshots };
 
         var actor = new SessionActor(
             sessionId,

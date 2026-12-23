@@ -70,8 +70,11 @@ public sealed record PartyVisibilityPolicy
 /// expected to hold; a policy change must not do that.
 /// </para>
 /// <para>
-/// The bandwidth budget is the snapshot budget a healthy or slow observer may spend. It is a soft
-/// target owned by the replication layer; interest management only carries it.
+/// The bandwidth budget is the snapshot budget a healthy or slow observer may spend. ADR-075 targets
+/// about 1,100 bytes of payload per unreliable snapshot so one snapshot fits one UDP packet; keyframes
+/// travel reliably on the bulk lane, and the local player's own spawn is never deferred even when its
+/// private sheet alone exceeds the target. The budget is a soft target owned by the replication layer;
+/// interest management only carries it.
 /// </para>
 /// </remarks>
 public sealed record InterestPolicy
@@ -82,11 +85,14 @@ public sealed record InterestPolicy
     /// <summary>The largest chunk radius a policy may declare.</summary>
     public const int MaxRadiusChunks = 64;
 
-    /// <summary>The default snapshot budget of a healthy observer, in bytes.</summary>
-    public const int DefaultMaxSnapshotBytes = 24 * 1024;
+    /// <summary>
+    /// The default snapshot budget of a healthy observer, in bytes. ADR-075 targets about 1,100 bytes
+    /// so one snapshot fits one UDP packet.
+    /// </summary>
+    public const int DefaultMaxSnapshotBytes = 1100;
 
     /// <summary>The default snapshot budget of a slow observer, in bytes.</summary>
-    public const int DefaultSlowClientBytes = 8 * 1024;
+    public const int DefaultSlowClientBytes = 800;
 
     /// <summary>The default policy: radius two, default party rule, default budget.</summary>
     public static InterestPolicy Default { get; } = new();

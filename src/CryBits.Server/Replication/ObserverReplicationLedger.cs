@@ -95,6 +95,7 @@ public sealed class ObserverReplicationLedger
     private readonly List<(WireEntityId Alias, long Tick)> _pendingScratch = [];
     private readonly Dictionary<WireEntityId, int> _invariantFailures = [];
     private readonly HashSet<WireEntityId> _quarantined = [];
+    private readonly Dictionary<WireEntityId, int> _deferred = [];
 
     private int _start;
     private int _count;
@@ -153,6 +154,33 @@ public sealed class ObserverReplicationLedger
     /// <param name="alias">The session-scoped alias.</param>
     /// <returns><see langword="true"/> when the alias is skipped instead of encoded.</returns>
     public bool IsQuarantined(WireEntityId alias) => _quarantined.Contains(alias);
+
+    /// <summary>The largest waiting count tracked for one alias.</summary>
+    private const int MaxDeferredCount = 8;
+
+    /// <summary>Returns how many consecutive snapshots deferred an alias.</summary>
+    /// <param name="alias">The session-scoped alias.</param>
+    /// <returns>The waiting count; zero when the alias was never deferred or was recently sent.</returns>
+    internal int DeferredCount(WireEntityId alias) =>
+        _deferred.TryGetValue(alias, out int count) ? count : 0;
+
+    /// <summary>Updates the waiting counts after one built snapshot.</summary>
+    /// <param name="encoded">The aliases the snapshot carried or retired.</param>
+    /// <param name="deferred">The aliases the snapshot's bandwidth budget postponed.</param>
+    internal void UpdateWaiting(ReadOnlySpan<WireEntityId> encoded, ReadOnlySpan<WireEntityId> deferred)
+    {
+        for (var index = 0; index < encoded.Length; index++)
+        {
+            _deferred.Remove(encoded[index]);
+        }
+
+        for (var index = 0; index < deferred.Length; index++)
+        {
+            WireEntityId alias = deferred[index];
+            int count = DeferredCount(alias);
+            _deferred[alias] = count >= MaxDeferredCount ? MaxDeferredCount : count + 1;
+        }
+    }
 
     /// <summary>Returns the tick at which the client's state of an alias is complete.</summary>
     /// <param name="alias">The session-scoped alias.</param>
@@ -477,6 +505,7 @@ public sealed class ObserverReplicationLedger
         _pendingScratch.Clear();
         _invariantFailures.Clear();
         _quarantined.Clear();
+        _deferred.Clear();
         _lastKeyframeResponseTick = -1;
         _lastKeyframeHandledTick = -1;
         _keyframeCache = null;
@@ -546,6 +575,7 @@ public sealed class ObserverReplicationLedger
             _freshness.Remove(alias);
             _invariantFailures.Remove(alias);
             _quarantined.Remove(alias);
+            _deferred.Remove(alias);
         }
     }
 

@@ -238,6 +238,139 @@ public sealed class DeltaConvergenceTests
         Assert.Equal(0, client.KeyframeRequests);
     }
 
+    [Fact]
+    public void ManyLostSnapshotsWithThePacketBudget_Converge()
+    {
+        var harness = new ReplicationHarness(
+            radiusChunks: 2,
+            journalCapacity: 1024,
+            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(
+                InterestPolicy.DefaultMaxSnapshotBytes,
+                InterestPolicy.DefaultSlowClientBytes));
+        const int NpcCount = 40;
+        var npcs = new EntityHandle[NpcCount];
+        for (var index = 0; index < NpcCount; index++)
+        {
+            npcs[index] = ReplicationTestKit.NewNpc(harness.Zone, 2 + (index % 10), 2 + (index / 10));
+        }
+
+        var client = new ReplicaClient(harness.Zone.Id);
+        SnapshotBuildResult first = harness.Tick();
+        Assert.True(client.Apply(first).Applied);
+        harness.Ack(first.SnapshotSequence);
+
+        const int lossPercent = 50;
+        var random = DeterministicRandom.Create(0xE05_0800UL);
+        var deliveries = new List<(long Due, byte[] Payload)>();
+        var acks = new List<(long Due, uint Sequence)>();
+        var lost = 0;
+        var deferred = 0;
+
+        for (var tick = 1; tick <= 400; tick++)
+        {
+            for (var index = deliveries.Count - 1; index >= 0; index--)
+            {
+                if (deliveries[index].Due > tick)
+                {
+                    continue;
+                }
+
+                byte[] deliveredPayload = deliveries[index].Payload;
+                deliveries.RemoveAt(index);
+                SnapshotSyncResult applied = client.ApplyPayload(deliveredPayload);
+                if (applied.Applied)
+                {
+                    acks.Add((tick + 1, applied.SnapshotSequence));
+                }
+            }
+
+            ProcessAckList(acks, tick, harness);
+
+            int mutationTick = tick;
+            SnapshotBuildResult built = harness.Tick(zone =>
+            {
+                for (var index = 0; index < npcs.Length; index++)
+                {
+                    ReplicationTestKit.SetVitals(zone, npcs[index], 1 + ((mutationTick + index) % 9));
+                }
+            });
+
+            if (built.DeferredCount > 0)
+            {
+                deferred++;
+            }
+
+            if (!built.HasPayload)
+            {
+                continue;
+            }
+
+            if (random.NextInt32(100) < lossPercent)
+            {
+                lost++;
+                continue;
+            }
+
+            byte[] payload = built.Payload.ToArray();
+            long due = tick + 1 + random.NextInt32(3);
+            deliveries.Add((due, payload));
+            if (random.NextInt32(100) < 25)
+            {
+                deliveries.Add((due + 1 + random.NextInt32(3), payload));
+            }
+        }
+
+        // Deliver whatever is still in flight, then drain cleanly with the same packet budget.
+        deliveries.Sort((left, right) => left.Due.CompareTo(right.Due));
+        foreach ((long _ , byte[] payload) in deliveries)
+        {
+            SnapshotSyncResult applied = client.ApplyPayload(payload);
+            if (applied.Applied)
+            {
+                acks.Add((long.MaxValue / 4, applied.SnapshotSequence));
+            }
+        }
+
+        ProcessAckList(acks, long.MaxValue / 4, harness);
+
+        for (var tick = 401; tick <= 600; tick++)
+        {
+            SnapshotBuildResult built = harness.Tick();
+            if (!built.HasPayload)
+            {
+                continue;
+            }
+
+            SnapshotSyncResult applied = client.ApplyPayload(built.Payload);
+            if (applied.Applied)
+            {
+                harness.Ack(applied.SnapshotSequence);
+            }
+        }
+
+        Assert.True(lost > 0, "The scenario must lose snapshots.");
+        Assert.True(deferred > 0, "The scenario must defer records under the packet budget.");
+        Assert.Equal(0, client.KeyframeRequests);
+        AssertReplicaMatchesServer(harness, client);
+    }
+
+    private static void ProcessAckList(
+        List<(long Due, uint Sequence)> acks,
+        long tick,
+        ReplicationHarness harness)
+    {
+        for (var index = acks.Count - 1; index >= 0; index--)
+        {
+            if (acks[index].Due <= tick)
+            {
+                harness.State.AcknowledgeSnapshot(acks[index].Sequence);
+                acks.RemoveAt(index);
+            }
+        }
+
+        harness.Sync();
+    }
+
     private static EntityHandle FindHandle(ZoneState zone, EntityKey key)
     {
         foreach (EntityHandle handle in zone.World.Entities.Alive())

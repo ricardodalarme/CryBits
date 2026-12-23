@@ -54,6 +54,9 @@ public readonly record struct SnapshotBuildResult(
     SnapshotError Error,
     SnapshotFlowHint Flow)
 {
+    /// <summary>The zone the snapshot describes, or <see cref="ZoneId.Empty"/> when no zone applies.</summary>
+    public ZoneId Zone { get; init; }
+
     /// <summary>Returns whether the result carries a payload that must be sent.</summary>
     public bool HasPayload =>
         Status is SnapshotBuildStatus.Delta or SnapshotBuildStatus.Keyframe && !Payload.IsEmpty;

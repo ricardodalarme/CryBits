@@ -58,7 +58,8 @@ internal static class ReplicationTestKit
     internal static readonly ContentId<ItemDefinition> ItemId = new(Guid.Parse("77777777-7777-7777-7777-777777777777"));
 
     /// <summary>Builds the content catalog the projection resolves sprites and icons from.</summary>
-    internal static ContentSnapshot NewContent()
+    /// <param name="mapChunks">The side length of the open test map, in chunks.</param>
+    internal static ContentSnapshot NewContent(int mapChunks = 2)
     {
         var npcs = new DefinitionCatalog<NpcDefinition>(
         [
@@ -99,24 +100,28 @@ internal static class ReplicationTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            OpenMaps(),
+            OpenMaps(mapChunks),
             AssetCatalog.Empty,
             GameRules.Default,
             LocalizationSet.Empty);
     }
 
-    private static MapCatalog OpenMaps()
+    private static MapCatalog OpenMaps(int mapChunks)
     {
         var chunks = ImmutableDictionary<ChunkCoord, MapChunk>.Empty;
-        foreach (var coord in new[] { new ChunkCoord(0, 0), new ChunkCoord(1, 0), new ChunkCoord(0, 1), new ChunkCoord(1, 1) })
+        for (var y = 0; y < mapChunks; y++)
         {
-            chunks = chunks.Add(coord, new MapChunk(
-                coord,
-                1,
-                CryBits.Core.Hashing.ContentHash.FromUtf8($"open.{coord.X}.{coord.Y}"),
-                TileLayer.Empty,
-                TileLayer.Empty,
-                CollisionMask.Empty));
+            for (var x = 0; x < mapChunks; x++)
+            {
+                var coord = new ChunkCoord(x, y);
+                chunks = chunks.Add(coord, new MapChunk(
+                    coord,
+                    1,
+                    CryBits.Core.Hashing.ContentHash.FromUtf8($"open.{coord.X}.{coord.Y}"),
+                    TileLayer.Empty,
+                    TileLayer.Empty,
+                    CollisionMask.Empty));
+            }
         }
 
         var definition = new MapDefinition
@@ -124,7 +129,7 @@ internal static class ReplicationTestKit
             Id = Map,
             Zone = TestData.Zone,
             Name = new LocalizationKey("map.open.name"),
-            Bounds = new TileRect(0, 0, 64, 64),
+            Bounds = new TileRect(0, 0, mapChunks * ChunkCoord.SizeInTiles, mapChunks * ChunkCoord.SizeInTiles),
             Environment = MapEnvironment.Default,
             Revision = 1,
         };
@@ -272,7 +277,11 @@ internal sealed class ReplicationHarness
     /// <param name="journalCapacity">The journal retention window.</param>
     /// <param name="sessionSeed">The session identity seed.</param>
     /// <param name="content">The pinned content; the shared test catalog when omitted.</param>
-    /// <param name="budget">The snapshot bandwidth budget; the policy default when omitted.</param>
+    /// <param name="budget">
+    /// The snapshot bandwidth budget; a roomy test budget when omitted, so tests of spawn and delta
+    /// semantics are not starved by the ADR-075 default packet budget. Packaging tests pass the default
+    /// policy budget explicitly.
+    /// </param>
     /// <param name="localPlayerKey">The durable key of the observer's player; random when omitted.</param>
     /// <param name="aliasCapacity">The observer's lifetime alias budget.</param>
     /// <param name="flowPolicy">The client-flow policy; the default when omitted.</param>
@@ -288,6 +297,7 @@ internal sealed class ReplicationHarness
     {
         Zone = ReplicationTestKit.NewZone(content, journalCapacity);
         Content = content ?? ReplicationTestKit.NewContent();
+        budget ??= new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024);
         Interest = new InterestManager(new InterestPolicy(radiusChunks, budget: budget));
         Interest.RegisterZone(Zone);
 

@@ -450,7 +450,9 @@ public sealed class EventFanOutTests
     [Fact]
     public async Task A_damage_fact_and_the_snapshot_vitals_agree()
     {
-        using var harness = new RuntimeHarness(systems: [new MovementSystem(), new CombatSystem()]);
+        using var harness = new RuntimeHarness(
+            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(24 * 1024, 8 * 1024),
+            systems: [new MovementSystem(), new CombatSystem()]);
         EntityHandle attacker = harness.SpawnPlayer(10, 10);
         EntityHandle victim = harness.SpawnPlayer(11, 10, FarKey);
 
