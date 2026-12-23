@@ -58,6 +58,37 @@ public sealed class PendingReturnTests
         Assert.Equal(Total(_owner), Total(EnterAgain(saved, _key)));
     }
 
+    /// <summary>A joint save must not keep an item in a content-defined slot the same tick emptied.</summary>
+    [Fact]
+    public void A_pickup_in_the_tick_of_an_unequip_saves_the_slot_empty()
+    {
+        var dropper = TestData.Character(name: "Dropper", characterId: Guid.CreateVersion7());
+        var dropperKey = new EntityKey(dropper.Id);
+        var ring = _owner.State.Inventory[0].Item;
+        _ = _persistence.UnbindCharacter(_key);
+        _persistence.BindCharacter(
+            _key,
+            _owner with { State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] } });
+        _persistence.BindCharacter(dropperKey, dropper);
+        var afterDrop = InventoryState.Empty;
+        var drop = new ItemDropCustody(_owner.State.Zone, _ground, dropperKey, 0, ring, 1, new Tick(_tick), afterDrop);
+        Assert.True(_persistence.TryRecordDrop(in drop));
+
+        _persistence.BeginZoneEffects(_owner.State.Zone);
+        var bag = InventoryState.Empty.WithSlot(0, new ItemStack(ring, 2));
+        var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, _key, new Tick(++_tick), bag);
+        Assert.True(_persistence.TryRecordPickup(in pickup));
+        var snapshot = PersistenceTestKit.Snapshot(
+            tick: _tick,
+            inventoryOverride: bag,
+            customEquipment: [new CryBits.Contracts.Modules.EquipmentSaveSlot("ring", 0, default)]);
+        Assert.True(_persistence.TryEnqueue(in snapshot));
+        _persistence.PrepareZoneEffects();
+        _persistence.CommitZoneEffects();
+
+        Assert.Empty(Assert.Single(_worker.Joint, record => record.Id == _owner.Id).State.CustomEquipment);
+    }
+
     [Fact]
     public void A_stack_still_on_the_ground_is_not_given_back()
     {
