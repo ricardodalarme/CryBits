@@ -169,19 +169,23 @@ public sealed class OnlineTwoPlayerTests
         }
 
         var item = drop.GroundItem!.Value.Item;
-        var before = Count(first, item);
-        while (Count(first, item) == before)
+        var beforeFirst = Count(first, item);
+        var beforeSecond = Count(second, item);
+        while (Count(first, item) == beforeFirst && Count(second, item) == beforeSecond)
         {
             deadline.Token.ThrowIfCancellationRequested();
-            if (first.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying))
+            foreach (LiveClientSession client in new[] { first, second })
             {
-                if (Distance(Self(first), lying) > 700)
+                if (client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying))
                 {
-                    await StepAsync(first, lying.Position.World, ct);
-                }
-                else if (ticks % 6 == 0)
-                {
-                    await first.PickUpAsync(drop.Key, ct);
+                    if (Distance(Self(client), lying) > 700)
+                    {
+                        await StepAsync(client, lying.Position.World, ct);
+                    }
+                    else if (ticks % 6 == 0)
+                    {
+                        await client.PickUpAsync(drop.Key, ct);
+                    }
                 }
             }
 
