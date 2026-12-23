@@ -10,7 +10,9 @@ client part.
 | `Mining.Client` | Client only | the `mining.level` value and the `E` key binding for `Mine` |
 
 The module definition files live in `content/definitions/mygame.ore/`. The starter game has the
-`npc.ore_node` content definition the server part uses for the visible node.
+`npc.ore_node` content definition the server part uses for the visible node, and the ores' names in
+English and Portuguese (`ore.copper.name`, `ore.iron.name`). The module's own texts are in
+`content/localization/`.
 
 `MiningSkill` is a saved module component: its level, experience and remaining cooldown live in
 the character's `mygame.mining` save section and survive a restart. The cooldown is stored as
@@ -59,6 +61,6 @@ handler.
 
 Enter the world with any character. Two ore nodes sit one and two tiles east of the village
 starting spot. Stand on or next to one (any neighbouring tile, including diagonally) and press
-**E**. The chat log shows `Mined ore (+25 experience, mining level 1).`; mine again after the
+**E**. The chat log shows `Mined Copper ore (+25 experience, mining level 1).`; mine again after the
 short cooldown to see the experience grow. If you are too far away the server answers
 `Too far away.`, and a swing during the cooldown answers `Wait a moment before doing that again.`

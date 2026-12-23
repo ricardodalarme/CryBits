@@ -81,16 +81,17 @@ public sealed class Player : IAsyncDisposable
             Connection = new ClientConnectionOptions { Port = server.Port },
         };
         var cache = new ContentCache();
+        var modules = ClientModuleHost.Load(server.Folder);
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty), prediction: null, new ClientEventStream());
         player.Session = new LiveClientSession(
             new UdpClientConnectionFactory(options.Connection),
-            GameFolder.Open(server.Folder, cache),
+            GameFolder.Open(server.Folder, cache, modules.Model),
             runtime,
             new ClientUiLocalPlayer(),
             options,
             cache: cache,
             activeContent: player.Content,
-            modules: ClientModuleHost.Load(server.Folder));
+            modules: modules);
         player.Screens = new ClientScreens(
             player.Session,
             runtime,
