@@ -1,6 +1,7 @@
 using System.Buffers;
 using CryBits.Client;
 using CryBits.Client.Commands;
+using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
@@ -133,6 +134,46 @@ public sealed class MovementFastChannelTests
         Assert.All(
             connection.RawSends.Where(send => send.Channel == ChannelKind.Movement),
             send => Assert.InRange(send.Payload.Length, 26, 4 * 26));
+    }
+
+    [Theory]
+    [InlineData(ChannelKind.Movement, DeliveryMode.UnreliableSequenced)]
+    [InlineData(ChannelKind.Commands, DeliveryMode.ReliableOrdered)]
+    public async Task Only_movement_leaves_the_client_unreliably(ChannelKind channel, DeliveryMode delivery)
+    {
+        var transport = new RecordingSessionChannel();
+        await using var connection = new TransportClientConnection(transport);
+
+        await connection.SendFramedAsync(channel, new byte[26], TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SendOptions(channel, delivery), Assert.Single(transport.Sent));
+    }
+
+    private sealed class RecordingSessionChannel : ISessionChannel
+    {
+        public List<SendOptions> Sent { get; } = [];
+
+        public SessionId Id => default;
+
+        public TransportCapabilities Capabilities => default;
+
+        public string? RemoteAddress => null;
+
+        public ConnectionMetrics Metrics => default;
+
+        public TransportCloseReason? CloseReason => null;
+
+        public ValueTask SendAsync(ReadOnlyMemory<byte> payload, SendOptions options, CancellationToken ct)
+        {
+            Sent.Add(options);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<TransportReceiveResult> ReceiveAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public ValueTask CloseAsync(TransportCloseReason reason) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static List<Move> DecodeMoves(byte[] bundle)

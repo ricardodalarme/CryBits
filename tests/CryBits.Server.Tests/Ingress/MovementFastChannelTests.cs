@@ -88,7 +88,7 @@ public sealed class MovementFastChannelTests
         for (var round = 0; round < 12; round++)
         {
             var frames = new List<(uint Sequence, Heading Heading, MovementMode Mode)>();
-            for (var index = 0; index < 8; index++)
+            for (var index = 0; index < 4; index++)
             {
                 sequence++;
                 frames.Add((sequence, Heading.Right, MovementMode.Walk));
@@ -103,6 +103,25 @@ public sealed class MovementFastChannelTests
             Assert.Equal(before.Y, after.Y);
             Assert.Equal(SessionState.Active, session.Actor.State);
         }
+    }
+
+    [Fact]
+    public async Task A_message_with_more_than_four_movement_inputs_is_refused()
+    {
+        using var harness = new RuntimeHarness(systems: [new MovementSystem()]);
+        harness.SpawnPlayer(10, 10);
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+        Assert.True(harness.Interest.TryGetObserver(session.Id, out var observer));
+        uint alias = observer.LocalPlayer.Value;
+        byte[] bundle = Bundle(
+            alias,
+            [.. Enumerable.Range(1, 5).Select(static n => ((uint)n, Heading.Right, MovementMode.Walk))]);
+
+        Assert.True(harness.QueueCommand(session, bundle, 1, ChannelKind.Movement));
+        TickResult result = harness.Tick();
+
+        Assert.Equal(1, result.CommandsRejected);
     }
 
     private static byte[] Bundle(
