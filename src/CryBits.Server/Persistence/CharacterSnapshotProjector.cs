@@ -178,7 +178,8 @@ public static class CharacterSnapshotProjector
     /// <param name="durable">The custom slots the loaded record carried.</param>
     /// <param name="captured">The custom slots the simulation captured this tick.</param>
     /// <returns>
-    /// The captured slots plus any durable slot whose key and copy the loaded content no longer defines.
+    /// The worn captured slots plus any durable slot whose key and copy the capture does not list, because the
+    /// loaded content no longer defines it.
     /// </returns>
     internal static ImmutableArray<CustomEquipmentSlotState> ProjectCustomEquipment(
         ImmutableArray<CustomEquipmentSlotState> durable,
@@ -207,6 +208,11 @@ public static class CharacterSnapshotProjector
 
         for (var index = 0; index < captured.Length; index++)
         {
+            if (captured[index].Item.IsEmpty)
+            {
+                continue;
+            }
+
             var key = captured[index].SlotKey + "#" + captured[index].Copy.ToString(System.Globalization.CultureInfo.InvariantCulture);
             merged[key] = new CustomEquipmentSlotState(captured[index].SlotKey, captured[index].Copy, captured[index].Item);
         }
