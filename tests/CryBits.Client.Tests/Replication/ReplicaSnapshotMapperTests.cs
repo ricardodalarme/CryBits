@@ -4,7 +4,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
-using EntityKind = CryBits.Rendering.Views.EntityKind;
 
 namespace CryBits.Client.Tests.Replication;
 

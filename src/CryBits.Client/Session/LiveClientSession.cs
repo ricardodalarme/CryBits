@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Text;
@@ -25,7 +26,6 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using WireCharacterSummary = CryBits.Networking.Messages.CharacterSummary;
-using ClientChatChannel = CryBits.Client.Events.ChatChannel;
 
 namespace CryBits.Client.Session;
 
@@ -1382,7 +1382,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         new CryBits.Contracts.Events.CommandRejectedEvent(
                             EntityHandle.None,
                             rejection.Sequence,
-                            (CryBits.Contracts.Commands.CommandRejectionReason)(byte)rejection.Reason,
+                            rejection.Reason,
                             new CryBits.Core.Time.Tick((long)rejection.Tick)));
                     _eventCount++;
                 }
@@ -1413,7 +1413,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         ClientEvent.Chat(
                             chat.Tick,
                             KeyFor(chat.Sender),
-                            (ClientChatChannel)(byte)chat.Channel,
+                            chat.Channel,
                             chat.Message));
                     _eventCount++;
                 }
@@ -1477,7 +1477,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         ClientEvent.Party(
                             party.Tick,
                             new EntityKey(party.Entity),
-                            (PartyChangeKind)(byte)party.Kind,
+                            party.Kind,
                             new EntityKey(party.Leader)));
                     _eventCount++;
                 }
@@ -1548,7 +1548,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             tradeUpdate.Tick,
                             _localPlayer.Key,
                             new EntityKey(tradeUpdate.Partner),
-                            (CryBits.Client.Events.TradeChangeKind)(byte)tradeUpdate.Change,
+                            tradeUpdate.Change,
                             tradeUpdate.Version,
                             tradeUpdate.OwnConfirmed,
                             tradeUpdate.PartnerConfirmed,
@@ -1656,7 +1656,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         ClientEvent.Chat(
                             0,
                             EntityKey.Empty,
-                            ClientChatChannel.System,
+                            ChatChannel.System,
                             adminText));
                     _eventCount++;
                 }
@@ -1670,7 +1670,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         ClientEvent.Chat(
                             0,
                             EntityKey.Empty,
-                            ClientChatChannel.System,
+                            ChatChannel.System,
                             "The server reported protocol error " + error.Code + "."));
                     _eventCount++;
                 }
@@ -1719,7 +1719,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     {
         public void Log(string message) =>
             session._runtime.Publish(
-                ClientEvent.Chat(tick, subject, ClientChatChannel.System, message));
+                ClientEvent.Chat(tick, subject, ChatChannel.System, message));
     }
 
     private EntityKey KeyFor(uint wireAlias) =>

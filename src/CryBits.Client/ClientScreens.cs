@@ -1,3 +1,4 @@
+using CryBits.Contracts.Commands;
 using System.Text;
 using CryBits.Client.Session;
 using CryBits.Client.Interface;

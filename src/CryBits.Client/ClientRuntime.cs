@@ -1,3 +1,4 @@
+using CryBits.Contracts.Commands;
 using CryBits.Client.Diagnostics;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
@@ -186,12 +187,11 @@ public sealed class ClientRuntime : IReplicaChangeSink
 
         _diagnostics?.RecordCommandRejected();
 
-        // Map the contract enum onto the event contract's numeric mirror. The cast is the entire
-        // mapping: the two enums are wire-identical and pinned by a parity test.
+        // The event carries the shared contract enum directly; there is no mirror to map.
         Publish(ClientEvent.CommandRejected(
             TickOf(rejected.Tick),
             LocalPlayerKey,
-            (CommandRejectionReason)(int)rejected.Reason));
+            rejected.Reason));
 
         return removed;
     }

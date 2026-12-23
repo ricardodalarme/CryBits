@@ -4,6 +4,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 
 namespace CryBits.Editor.Folders;
 
@@ -14,7 +15,7 @@ namespace CryBits.Editor.Folders;
 /// This is the editor's narrow façade over
 /// <see cref="CryBits.Content.Pipeline.Folders.ProjectFolder"/>: the folder format lives in the
 /// content pipeline so the command line and MCP content tools read, write, and check the same files
-/// as the editor. The editor keeps its own exception type and <see cref="AssetUse"/> values.
+/// as the editor. The editor keeps its own exception type and uses the pipeline's <see cref="AssetUse"/>.
 /// </remarks>
 public sealed class ProjectFolder
 {
@@ -128,18 +129,9 @@ public sealed class ProjectFolder
     /// </exception>
     public AssetCatalog Import(string source, AssetUse use)
     {
-        var mapped = use switch
-        {
-            AssetUse.Tiles => CryBits.Content.Pipeline.Folders.AssetUse.Tiles,
-            AssetUse.Character => CryBits.Content.Pipeline.Folders.AssetUse.Character,
-            AssetUse.Icon => CryBits.Content.Pipeline.Folders.AssetUse.Icon,
-            AssetUse.Sound => CryBits.Content.Pipeline.Folders.AssetUse.Sound,
-            AssetUse.Music => CryBits.Content.Pipeline.Folders.AssetUse.Music,
-            _ => throw new ArgumentOutOfRangeException(nameof(use), use, "Unknown asset use."),
-        };
         try
         {
-            return _inner.Import(source, mapped);
+            return _inner.Import(source, use);
         }
         catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {

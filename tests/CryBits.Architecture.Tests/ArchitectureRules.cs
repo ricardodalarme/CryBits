@@ -26,7 +26,7 @@ public sealed class ArchitectureRules
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
             ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Simulation", "CryBits.Persistence"],
             ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
-            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
             ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Rendering"],
             ["CryBits.Client.App"] = ["CryBits.Client"],
             ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering"],
@@ -182,6 +182,47 @@ public sealed class ArchitectureRules
                 .Where(file => File.ReadAllText(file).Contains("using LiteNetLib", StringComparison.Ordinal))
                 .Select(file => $"{Path.GetRelativePath(root, file)}: must not use LiteNetLib."));
         }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void Enums_HaveOneDeclarationEach()
+    {
+        var root = FindRepositoryRoot();
+        var declarations = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (string line in File.ReadLines(file))
+            {
+                var match = System.Text.RegularExpressions.Regex.Match(line, @"^\s*public\s+enum\s+([A-Za-z0-9_]+)");
+                if (!match.Success)
+                {
+                    continue;
+                }
+
+                string name = match.Groups[1].Value;
+                if (!declarations.TryGetValue(name, out var files))
+                {
+                    files = [];
+                    declarations.Add(name, files);
+                }
+
+                files.Add(Path.GetRelativePath(root, file));
+            }
+        }
+
+        var failures = declarations
+            .Where(entry => entry.Value.Count > 1)
+            .Select(entry => $"{entry.Key} is declared {entry.Value.Count} times: {string.Join(", ", entry.Value)}")
+            .ToList();
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }

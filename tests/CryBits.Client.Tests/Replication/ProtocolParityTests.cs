@@ -3,15 +3,6 @@ using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
-using ClientChatChannel = CryBits.Client.Events.ChatChannel;
-using ClientPartyChange = CryBits.Client.Events.PartyChangeKind;
-using ClientRejectionReason = CryBits.Client.Events.CommandRejectionReason;
-using PresentationKind = CryBits.Rendering.Views.EntityKind;
-using ProtocolKind = CryBits.Contracts.Events.EntityKind;
-using SimChatChannel = CryBits.Contracts.Commands.ChatChannel;
-using SimPartyChange = CryBits.Contracts.Events.PartyChangeKind;
-using SimRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
-using SimTradeChange = CryBits.Contracts.Events.TradeChangeKind;
 using SimulationMode = CryBits.Contracts.Components.MovementMode;
 
 namespace CryBits.Client.Tests.Replication;
@@ -20,29 +11,12 @@ namespace CryBits.Client.Tests.Replication;
 /// The presentation mirrors of wire data must stay numerically identical to their sources.
 /// </summary>
 /// <remarks>
-/// The presentation package cannot reference the protocol or the simulation contracts, so it redeclares
-/// the wire-adjacent enums and ids. These tests are the contract that keeps the copies honest.
+/// Enums shared between the client and the contracts are declared once and used directly. The remaining
+/// presentation-local mirrors are the ones deliberately named differently from their source enum; these
+/// tests keep them honest.
 /// </remarks>
 public sealed class ProtocolParityTests
 {
-    [Fact]
-    public void PresentationEntityKind_MirrorsTheWireKind()
-    {
-        ProtocolKind[] wire = Enum.GetValues<ProtocolKind>();
-        PresentationKind[] mirrored = Enum.GetValues<PresentationKind>();
-
-        Assert.Equal(wire.Length, mirrored.Length);
-
-        foreach (ProtocolKind kind in wire)
-        {
-            var copy = (PresentationKind)(byte)kind;
-
-            Assert.True(Enum.IsDefined(copy), $"Presentation kind {kind} ({kind}) is missing.");
-            Assert.Equal(kind.ToString(), copy.ToString());
-            Assert.Equal((byte)kind, (byte)copy);
-        }
-    }
-
     [Fact]
     public void PresentationMovementPace_MirrorsTheSimulationMode()
     {
@@ -65,30 +39,6 @@ public sealed class ProtocolParityTests
     public void PresentationHotbarSlotType_MirrorsTheContractEnum()
     {
         AssertNumericParity<CryBits.Contracts.Components.SlotType, HotbarSlotType>();
-    }
-
-    [Fact]
-    public void EventChatChannel_MirrorsTheContractEnum()
-    {
-        AssertNumericParity<SimChatChannel, ClientChatChannel>();
-    }
-
-    [Fact]
-    public void EventPartyChangeKind_MirrorsTheContractEnum()
-    {
-        AssertNumericParity<SimPartyChange, ClientPartyChange>();
-    }
-
-    [Fact]
-    public void EventCommandRejectionReason_MirrorsTheContractEnum()
-    {
-        AssertNumericParity<SimRejectionReason, ClientRejectionReason>();
-    }
-
-    [Fact]
-    public void EventTradeChangeKind_MirrorsTheContractEnum()
-    {
-        AssertNumericParity<SimTradeChange, CryBits.Client.Events.TradeChangeKind>();
     }
 
     [Fact]

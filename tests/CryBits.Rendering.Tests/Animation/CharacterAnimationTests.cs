@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using CryBits.Content.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;

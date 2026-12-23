@@ -1,3 +1,5 @@
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using CryBits.Client.Tests;
 using CryBits.Client;
 using CryBits.Client.Connection;
@@ -448,7 +450,7 @@ public sealed class OnlineTwoPlayerTests
     private static double Distance(ReplicaEntity from, ReplicaEntity to) =>
         Math.Sqrt(from.Position.World.DistanceSquared(to.Position.World));
 
-    private static ReplicaEntity? Nearest(LiveClientSession client, CryBits.Rendering.Views.EntityKind kind)
+    private static ReplicaEntity? Nearest(LiveClientSession client, CryBits.Contracts.Events.EntityKind kind)
     {
         ReplicaEntity self = Self(client);
         return client.Runtime.Synchronizer.World.Entities

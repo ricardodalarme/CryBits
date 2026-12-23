@@ -6,7 +6,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Commands;
 using CryBits.Networking.Messages;
-using PartyChange = CryBits.Client.Events.PartyChangeKind;
+using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
 
 namespace CryBits.Client.Tests;
 
@@ -190,7 +190,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Events.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -312,7 +312,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Events.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -322,7 +322,7 @@ public sealed class PartyTradeScreenTests
             2,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -348,7 +348,7 @@ public sealed class PartyTradeScreenTests
             4,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -394,7 +394,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Events.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -502,7 +502,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Events.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -517,7 +517,7 @@ public sealed class PartyTradeScreenTests
             2,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.OfferChanged,
+            CryBits.Contracts.Events.TradeChangeKind.OfferChanged,
             1,
             false,
             false,
@@ -534,7 +534,7 @@ public sealed class PartyTradeScreenTests
             3,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
             1,
             false,
             true,
@@ -547,7 +547,7 @@ public sealed class PartyTradeScreenTests
             4,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -560,7 +560,7 @@ public sealed class PartyTradeScreenTests
             5,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Client.Events.TradeChangeKind.Cancelled,
+            CryBits.Contracts.Events.TradeChangeKind.Cancelled,
             1,
             false,
             false,

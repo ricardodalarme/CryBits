@@ -1,3 +1,4 @@
+using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using Avalonia.Media.Imaging;
 using CryBits.Core.Ids;
 using CryBits.Editor.Folders;

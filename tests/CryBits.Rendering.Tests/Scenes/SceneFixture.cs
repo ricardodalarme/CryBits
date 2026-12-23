@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using CryBits.Content.Assets;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;

@@ -7,7 +7,6 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Contracts.Commands;
-using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
 
 namespace CryBits.Client.Commands;
 
@@ -76,7 +75,7 @@ public readonly record struct CommandEncodeError(
 /// <para>
 /// The encoder refuses a non-monotonic or zero sequence, an actor other than
 /// the configured actor, a target the replica cannot resolve to a session alias,
-/// and a client-sent <see cref="ContractChatChannel.System"/>. Failures are returned as
+/// and a client-sent <see cref="ChatChannel.System"/>. Failures are returned as
 /// <see cref="CommandEncodeError"/>; encoding a valid command never throws for
 /// gameplay values.
 /// </para>
@@ -360,7 +359,7 @@ public sealed class ClientCommandEncoder
             return false;
         }
 
-        if (command.Channel == ContractChatChannel.System)
+        if (command.Channel == ChatChannel.System)
         {
             return Fail(
                 CommandEncodeErrorCode.Unauthorized,
@@ -374,7 +373,7 @@ public sealed class ClientCommandEncoder
             new Chat(
                 _wireActor.Value,
                 command.Sequence,
-                (ChatChannel)(byte)command.Channel,
+                command.Channel,
                 command.Message.ToString(),
                 command.TargetName.ToString()),
             command.Sequence,
