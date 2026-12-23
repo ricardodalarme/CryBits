@@ -1,9 +1,11 @@
 using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
 using CryBits.Editor.Folders;
+using CryBits.Editor.Services;
 using Mining.Shared;
 using Xunit;
 
@@ -84,6 +86,24 @@ public sealed class ModuleDefinitionFileTests : IDisposable
             ContentValidator.Validate(broken, folder.Effects).Diagnostics,
             static d => d.Code == ValidationCodes.MissingModuleReference);
         Assert.Contains("'drop'", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Saving_an_edit_to_something_else_keeps_the_module_definitions()
+    {
+        var folder = ProjectFolder.Open(_game);
+        var files = Directory.GetFiles(Ores).Length;
+        using var session = new EditorWorkspaceSession(
+            folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var item = folder.Snapshot.Definitions.Items.Items[0];
+
+        session.Apply(new UpdateDefinitionEdit<ItemDefinition>(item.Id, item with { Price = item.Price + 1 }));
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        Assert.NotNull(draft.Definitions.GetModuleCatalog(typeof(OreDefinition)));
+        var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(files, Directory.GetFiles(Ores).Length);
     }
 
     private static ContentSnapshot WithOres(

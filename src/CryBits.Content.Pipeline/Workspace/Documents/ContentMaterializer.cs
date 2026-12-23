@@ -209,11 +209,9 @@ internal static class ContentMaterializer
                 definitions.Add(pair.Value);
             }
 
-            if (changed)
-            {
-                result = result.WithModuleCatalog(
-                    ModuleDefinitionCatalogs.Create(catalog.DefinitionType, definitions));
-            }
+            // A catalog left out of the draft would be read as removed, and saving would delete its files.
+            result = result.WithModuleCatalog(
+                changed ? ModuleDefinitionCatalogs.Create(catalog.DefinitionType, definitions) : catalog);
         }
 
         return result;
