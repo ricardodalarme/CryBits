@@ -81,24 +81,66 @@ public sealed class PredictionQueueTests
     }
 
     [Fact]
-    public void Reconcile_SmoothsALargeCorrectionWithoutChangingTheRealPosition()
+    public void Reconcile_HidesASmallCorrectionAndKeepsTheRealPositionExact()
     {
         var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules);
         queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
         Assert.Equal(new WorldPosition(576, 512), queue.RenderWorldPosition);
 
-        Position authoritative = Start with { World = new WorldPosition(512 + WorldUnits.PerTile, 512) };
+        // A 200-unit disagreement is under the 512-unit smoothing threshold, so only the picture eases.
+        Position authoritative = Start with { World = new WorldPosition(512 + 200, 512) };
         PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
 
         Assert.True(result.CorrectionStarted);
         Assert.NotNull(queue.Correction);
-        Assert.Equal(new WorldPosition(512 + WorldUnits.PerTile + 64, 512), queue.Position.World);
+        Assert.Equal(new WorldPosition(512 + 200 + 64, 512), queue.Position.World);
         Assert.Equal(new WorldPosition(576, 512), queue.RenderWorldPosition);
 
         Assert.False(queue.AdvanceVisual(75));
         WorldPosition midway = queue.RenderWorldPosition;
         Assert.NotEqual(new WorldPosition(576, 512), midway);
         Assert.NotEqual(queue.Position.World, midway);
+
+        Assert.True(queue.AdvanceVisual(75));
+        Assert.Null(queue.Correction);
+        Assert.Equal(queue.Position.World, queue.RenderWorldPosition);
+    }
+
+    [Fact]
+    public void Reconcile_LeavesALargeCorrectionToSnapThePictureAtOnce()
+    {
+        var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules);
+        queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
+
+        Position authoritative = Start with { World = new WorldPosition(512 + WorldUnits.PerTile, 512) };
+        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
+
+        Assert.False(result.CorrectionStarted);
+        Assert.Null(queue.Correction);
+        Assert.Equal(new WorldPosition(512 + WorldUnits.PerTile + 64, 512), queue.Position.World);
+        Assert.Equal(queue.Position.World, queue.RenderWorldPosition);
+    }
+
+    [Fact]
+    public void ACorrection_KeepsFollowingNewInputWhileItEasesThePicture()
+    {
+        var queue = new PredictionQueue(Actor, Start, new OpenFloor(), Rules);
+        queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
+
+        // The server is 36 units behind the prediction after the input is replayed on top of it.
+        Position authoritative = Start with { World = new WorldPosition(512 + 36, 512) };
+        PredictionReconcileResult result = queue.Reconcile(authoritative, ackInputSequence: 0);
+        Assert.True(result.CorrectionStarted);
+        Assert.Equal(new WorldPosition(512 + 36 + 64, 512), queue.Position.World);
+        Assert.Equal(new WorldPosition(576, 512), queue.RenderWorldPosition);
+
+        // The next input still moves the real position, and the picture moves with it plus the easing offset.
+        queue.Predict(PendingCommand.Move(2, Heading.Right, MovementMode.Walk));
+        Assert.Equal(new WorldPosition(512 + 36 + 128, 512), queue.Position.World);
+        Assert.Equal(new WorldPosition(512 + 36 + 128 - 36, 512), queue.RenderWorldPosition);
+
+        Assert.False(queue.AdvanceVisual(75));
+        Assert.Equal(new WorldPosition(512 + 36 + 128 - 18, 512), queue.RenderWorldPosition);
 
         Assert.True(queue.AdvanceVisual(75));
         Assert.Null(queue.Correction);

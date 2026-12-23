@@ -86,10 +86,10 @@ public sealed class PredictionCorrection
 /// </summary>
 /// <param name="DroppedCommands">Commands retired by the acknowledgement.</param>
 /// <param name="ReplayedCommands">Unacknowledged commands replayed through the kernel.</param>
-/// <param name="CorrectionStarted">Whether a visual correction was started.</param>
+/// <param name="CorrectionStarted">Whether a small disagreement was handed to the visual smoothing.</param>
 /// <param name="DeltaUnits">
-/// The squared world-unit distance between the drawn position and the new prediction, so no square root
-/// is needed on the frame path.
+/// The squared world-unit gap between the picture and the new prediction when this reconciliation
+/// changed the predicted position; zero when the prediction already matched.
 /// </param>
 public readonly record struct PredictionReconcileResult(
     int DroppedCommands,

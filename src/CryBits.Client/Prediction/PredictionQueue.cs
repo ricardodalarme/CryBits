@@ -14,7 +14,8 @@ namespace CryBits.Client.Prediction;
 /// </summary>
 public sealed class PredictionQueue
 {
-    /// <summary>A correction smaller than this is applied without smoothing, in world units.</summary>
+    /// <summary>The largest correction that is hidden by smoothing, in world units.</summary>
+    /// <remarks>A larger disagreement is a teleport or a wall mistake and snaps the picture at once.</remarks>
     public const int DefaultCorrectionThresholdUnits = WorldUnits.PerTile / 2;
 
     /// <summary>How long a larger correction is smoothed over.</summary>
@@ -87,7 +88,26 @@ public sealed class PredictionQueue
     public PredictionCorrection? Correction => _correction;
 
     /// <summary>Gets where to draw the character.</summary>
-    public WorldPosition RenderWorldPosition => _correction?.Resolve() ?? _position.World;
+    /// <remarks>
+    /// A correction stores the offset between the picture and the predicted position when it started.
+    /// The predicted position keeps moving as new inputs are applied, so the remaining offset is added to
+    /// the current prediction instead of freezing the character at the position the correction began from.
+    /// </remarks>
+    public WorldPosition RenderWorldPosition
+    {
+        get
+        {
+            if (_correction is null)
+            {
+                return _position.World;
+            }
+
+            WorldPosition resolved = _correction.Resolve();
+            return _position.World.Translate(
+                resolved.X - _correction.To.X,
+                resolved.Y - _correction.To.Y);
+        }
+    }
 
     /// <summary>Applies one tick's input at once and remembers it until the server confirms it.</summary>
     /// <param name="command">The input; only moves change the position.</param>
@@ -133,7 +153,7 @@ public sealed class PredictionQueue
             command => _lastAckedSequence != 0 && !IsNewer(command.Sequence, _lastAckedSequence));
 
         _authoritative = authoritative;
-        var (delta, started) = Replay(force: false);
+        var (delta, started) = Replay();
         return new PredictionReconcileResult(dropped, _unacked.Count, started, delta);
     }
 
@@ -146,7 +166,7 @@ public sealed class PredictionQueue
             return false;
         }
 
-        Replay(force: true);
+        Replay();
         return true;
     }
 
@@ -181,9 +201,10 @@ public sealed class PredictionQueue
         _lastAckedSequence = 0;
     }
 
-    private (long DeltaSquared, bool Started) Replay(bool force)
+    private (long DeltaSquared, bool Started) Replay()
     {
-        var before = RenderWorldPosition;
+        WorldPosition before = RenderWorldPosition;
+        WorldPosition previous = _position.World;
         var position = _authoritative;
         foreach (var command in _unacked)
         {
@@ -191,12 +212,32 @@ public sealed class PredictionQueue
         }
 
         _position = position;
-        var delta = before.DistanceSquared(position.World);
+
+        // A reconciliation that reproduces the prediction introduces no new disagreement. An active
+        // correction keeps decaying on top of the moving prediction instead of restarting every snapshot.
+        if (position.World == previous)
+        {
+            return (0, false);
+        }
+
+        long delta = before.DistanceSquared(position.World);
+        if (delta == 0)
+        {
+            _correction = null;
+            return (0, false);
+        }
+
         var threshold = (long)_correctionThresholdUnits * _correctionThresholdUnits;
-        _correction = delta != 0 && (force || delta > threshold)
-            ? new PredictionCorrection(before, position.World, _correctionDurationMilliseconds)
-            : null;
-        return (delta, _correction is not null);
+        if (delta <= threshold)
+        {
+            _correction = new PredictionCorrection(before, position.World, _correctionDurationMilliseconds);
+            return (delta, true);
+        }
+
+        // A disagreement larger than the smoothing range is a real teleport or wall correction: the
+        // picture snaps to the new position at once rather than sliding there.
+        _correction = null;
+        return (delta, false);
     }
 
     private Position Apply(in Position origin, in PendingCommand command)
