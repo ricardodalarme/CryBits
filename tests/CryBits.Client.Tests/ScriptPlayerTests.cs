@@ -47,6 +47,46 @@ public sealed class ScriptPlayerTests
     }
 
     [Fact]
+    public void An_interactive_player_waits_for_commands_and_drags_between_points()
+    {
+        var script = ScriptPlayer.Interactive();
+        var window = new Window();
+        script.Step(1, window);
+        Assert.True(script.Idle);
+        Assert.False(script.Finished);
+
+        script.Add("drag 0,0 100,0");
+        var states = new List<(int X, ButtonState Button)>();
+        while (!script.Idle)
+        {
+            script.Step(0.02, window);
+            states.Add((script.Mouse.X, script.Mouse.LeftButton));
+        }
+
+        Assert.Equal(
+            [(0, ButtonState.Released), (0, ButtonState.Pressed), (50, ButtonState.Pressed),
+             (100, ButtonState.Pressed), (100, ButtonState.Released), (100, ButtonState.Released)],
+            states);
+    }
+
+    [Fact]
+    public void An_interactive_player_reports_a_failure_and_takes_the_next_command()
+    {
+        var script = ScriptPlayer.Interactive();
+        var window = new Window();
+        script.Add("expect Status never");
+        script.Step(60, window);
+
+        Assert.NotNull(script.Failure);
+        Assert.True(script.Idle);
+        Assert.False(script.Finished);
+
+        script.Add("wait 0");
+        script.Step(0.02, window);
+        Assert.Null(script.Failure);
+    }
+
+    [Fact]
     public void An_unknown_command_is_refused() =>
         Assert.Throws<FormatException>(() => ScriptPlayer.Parse("dance", "1"));
 
