@@ -50,8 +50,8 @@ public sealed class StarterGameContentTests
             Assert.True(game.Definitions.Npcs.TryGet(Merchant, out NpcDefinition? merchant));
             Assert.NotNull(merchant!.Conversation);
             Assert.True(game.Definitions.Get<DialogueDefinition>().TryGet(merchant.Conversation!.Value, out DialogueDefinition? shop));
-            Assert.Equal(["start", "ring"], shop!.Nodes.Select(static node => node.Key));
-            Assert.Equal(4, shop.Nodes[0].Choices.Length);
+            Assert.Equal(["start", "bridge_thanks", "bridge_done", "ring"], shop!.Nodes.Select(static node => node.Key));
+            Assert.Equal(6, shop.Nodes[0].Choices.Length);
             Assert.True(shop.Nodes[0].Choices[0].OpensShop);
             Assert.Equal("ring", shop.Nodes[0].Choices[1].Next);
 

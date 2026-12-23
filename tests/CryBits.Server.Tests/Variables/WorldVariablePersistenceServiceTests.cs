@@ -65,4 +65,45 @@ public sealed class WorldVariablePersistenceServiceTests : IDisposable
             await service2.StopAsync(ct);
         }
     }
+
+    /// <summary>A corrupt persisted world_variables JSON row is preserved untouched instead of overwritten.</summary>
+    [Fact]
+    public async Task Corrupt_world_variables_row_is_preserved_on_shutdown()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var connectionString = $"Data Source={_dbPath}";
+
+        await using (var setup = new SqliteCryBitsDbContext(connectionString))
+        {
+            await setup.Database.MigrateAsync(ct);
+        }
+
+        var factory = new EfPersistenceStoreFactory(() => EfPersistenceStore.CreateSqlite(connectionString));
+        const string corruptPayload = "{not valid json";
+        await using (var seed = await factory.OpenScopeAsync(ct))
+        {
+            await seed.WorldVariables.SaveAsync(
+                WorldVariablePersistenceService.DefaultScopeKey,
+                corruptPayload,
+                DateTimeOffset.UtcNow,
+                ct);
+        }
+
+        var store = new VariableStore();
+        await using (var service = new WorldVariablePersistenceService(
+            store,
+            factory,
+            NullLogger<WorldVariablePersistenceService>.Instance,
+            flushInterval: TimeSpan.FromMinutes(5)))
+        {
+            await service.StartAsync(ct);
+            store.SetNumber(VariableScope.World, Guid.Empty, "town_logs", 42);
+            await service.StopAsync(ct);
+        }
+
+        await using var verify = await factory.OpenScopeAsync(ct);
+        var preserved = await verify.WorldVariables.GetAsync(WorldVariablePersistenceService.DefaultScopeKey, ct);
+        Assert.NotNull(preserved);
+        Assert.Equal(corruptPayload, preserved.StateJson);
+    }
 }

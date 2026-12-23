@@ -976,6 +976,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 foreach (var definition in draft.Definitions.Weathers.Items)
                 {
                     AddEntry(DefinitionEditorKind.Weather, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
             case DefinitionKind.Variable:
                 foreach (var definition in draft.Definitions.Variables.Items)
                 {
@@ -1072,6 +1076,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionKind.Weather:
                 return _draft.Definitions.Weathers.TryGet(new ContentId<WeatherDefinition>(entry.Id), out var weather)
                     ? weather
+                    : null;
             case DefinitionKind.Variable:
                 return _draft.Definitions.Variables.TryGet(new ContentId<VariableDefinition>(entry.Id), out var variable)
                     ? variable

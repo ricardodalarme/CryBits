@@ -89,6 +89,8 @@ internal static class DefinitionJson
         foreach (var value in set.Weathers.Items)
         {
             all.Add(("weathers", value.Id.Value), Write(value));
+        }
+
         foreach (var value in set.Variables.Items)
         {
             all.Add(("variables", value.Id.Value), Write(value));
@@ -672,6 +674,9 @@ internal static class DefinitionJson
         json["lightningPerMinute"] = value.LightningPerMinute;
         Optional(json, "sound", value.Sound?.Value.ToString("D"));
         Optional(json, "thunder", value.Thunder?.Value.ToString("D"));
+        return json;
+    }
+
     private static JsonObject Write(VariableDefinition value)
     {
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);

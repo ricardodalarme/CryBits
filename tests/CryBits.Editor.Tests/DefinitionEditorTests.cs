@@ -480,6 +480,7 @@ public sealed class DefinitionEditorTests
                 DefinitionEditorKind.DamageType,
                 DefinitionEditorKind.Rarity,
                 DefinitionEditorKind.Weather,
+                DefinitionEditorKind.Variable,
             ],
             module.Kinds);
 
