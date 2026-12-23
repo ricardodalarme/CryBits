@@ -30,6 +30,18 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     /// <summary>The default number of authoritative ticks across which tiny changes are joined.</summary>
     public const int DefaultCoalesceTicks = 30;
 
+    /// <summary>
+    /// The mask that maps a 64-bit trade identity onto the positive 63-bit ledger reference.
+    /// </summary>
+    /// <remarks>
+    /// The ledger stores its trade reference in a signed 64-bit column with a non-negative check, while
+    /// <see cref="CryBits.Simulation.Domain.Trade.TradeId"/> is an unsigned 64-bit counter seeded from a
+    /// hash. Clamping the high values to <c>long.MaxValue</c> made every such trade share one reference, so
+    /// undo-trade could hit several trades at once. Clearing the top bit is stable and keeps distinct trade
+    /// identities distinct, with zero reserved for entries that are not trades.
+    /// </remarks>
+    public const ulong ReferenceMask = long.MaxValue;
+
     private const int BatchSize = 1000;
 
     private readonly ServerItemHistoryJournal _journal;
@@ -221,7 +233,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         var item = fact.Item.Value;
         var other = fact.Other.IsEmpty ? (Guid?)null : fact.Other.Value;
         var ground = fact.GroundKey.IsEmpty ? Guid.Empty : fact.GroundKey.Value;
-        var reference = fact.Reference > long.MaxValue ? long.MaxValue : (long)fact.Reference;
+        var reference = TradeReferenceOf(fact.Reference);
 
         Guid trace;
         switch (fact.Kind)
@@ -265,6 +277,20 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         }
 
         rows.Add(row);
+    }
+
+    /// <summary>Maps a trade identity onto its stable non-negative ledger reference.</summary>
+    /// <param name="identity">The trade identity.</param>
+    /// <returns>A positive reference, or zero when the fact is not a trade.</returns>
+    public static long TradeReferenceOf(ulong identity)
+    {
+        if (identity == 0)
+        {
+            return 0;
+        }
+
+        var mapped = (long)(identity & ReferenceMask);
+        return mapped == 0 ? long.MaxValue : mapped;
     }
 
     private Guid ResolveMovedTraceLocked(
