@@ -1,3 +1,4 @@
+using System.Text;
 using CryBits.Client.Session;
 using CryBits.Client.Interface;
 using CryBits.Client.Settings;
@@ -24,6 +25,11 @@ public sealed partial class ClientScreens
     private readonly Func<ContentSnapshot> _content;
     private readonly ClientEventReader _events;
     private readonly List<string> _chat = [];
+
+    // The HUD chat label holds six lines of about 24 characters in the starter screen. Older messages
+    // are dropped from what is shown so the newest lines stay visible inside the fixed chat box.
+    private const int ChatLogLineBudget = 6;
+    private const int ChatLogCharactersPerLine = 24;
     private Func<Task>? _pending;
     private Task _running = Task.CompletedTask;
     private IReadOnlyList<CharacterSummary> _characters = [];
@@ -288,6 +294,46 @@ public sealed partial class ClientScreens
         Bindings.Changed();
     }
 
+    /// <summary>The newest chat lines that fit inside the chat window.</summary>
+    /// <returns>The visible chat lines, oldest first, joined by newlines.</returns>
+    private string ChatLogText()
+    {
+        lock (_chat)
+        {
+            if (_chat.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            int start = _chat.Count;
+            int lines = 0;
+            for (int index = _chat.Count - 1; index >= 0; index--)
+            {
+                int needed = Math.Max(1, (_chat[index].Length + ChatLogCharactersPerLine - 1) / ChatLogCharactersPerLine);
+                if (start < _chat.Count && lines + needed > ChatLogLineBudget)
+                {
+                    break;
+                }
+
+                lines += needed;
+                start = index;
+            }
+
+            var text = new StringBuilder();
+            for (int index = start; index < _chat.Count; index++)
+            {
+                if (text.Length > 0)
+                {
+                    text.Append('\n');
+                }
+
+                text.Append(_chat[index]);
+            }
+
+            return text.ToString();
+        }
+    }
+
     /// <summary>The localized name of a definition, or its key.</summary>
     public string Text(LocalizationKey key) =>
         Content.Localization.TryGet(key, out string? value) ? value : key.Value;
@@ -534,13 +580,7 @@ public sealed partial class ClientScreens
         Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
         Stat(b, "agility", AttributeKind.Agility, p => p.Agility);
         Stat(b, "will", AttributeKind.Will, p => p.Will);
-        b.Values["chat.log"] = () =>
-        {
-            lock (_chat)
-            {
-                return string.Join('\n', _chat);
-            }
-        };
+        b.Values["chat.log"] = ChatLogText;
 
         b.Values["player.gold"] = () => Format("ui.hud.gold", "{0} gold", Gold());
         b.Values["map.name"] = MapName;

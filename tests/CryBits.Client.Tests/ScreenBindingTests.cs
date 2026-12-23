@@ -46,6 +46,27 @@ public sealed class ScreenBindingTests
     }
 
     [Fact]
+    public void Long_chat_log_shows_only_the_newest_lines_that_fit()
+    {
+        ContentSnapshot content = ClientContentFixture.Snapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = PlayerKey };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ClientScreens(session, runtime, world, player, () => content);
+
+        for (var index = 1; index <= 10; index++)
+        {
+            screens.Log("line " + index);
+        }
+
+        string shown = screens.Bindings.Values["chat.log"]();
+
+        Assert.Equal("line 5\nline 6\nline 7\nline 8\nline 9\nline 10", shown);
+    }
+
+    [Fact]
     public void Hud_bindings_are_empty_before_the_map_is_known()
     {
         var world = new ReplicaWorld();

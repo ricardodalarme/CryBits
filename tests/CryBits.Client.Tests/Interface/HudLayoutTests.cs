@@ -15,8 +15,8 @@ public sealed class HudLayoutTests
 {
     private static readonly string[] FixedHud =
     [
-        "Vitals", "Chat", "HotbarWindow", "CharacterButton", "EquipmentButton", "InventoryButton",
-        "PartyButton", "TradeButton", "SettingsButton", "KeyBindingsButton",
+        "Vitals", "Chat", "QuestTracker", "HotbarWindow", "CharacterButton", "EquipmentButton",
+        "InventoryButton", "PartyButton", "TradeButton", "SettingsButton", "KeyBindingsButton",
     ];
 
     [Fact]
@@ -117,6 +117,38 @@ public sealed class HudLayoutTests
             name => Assert.True(screen.Contains(hud.Rect(name)), $"{name} {hud.Rect(name)}"));
     }
 
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void A_long_chat_stays_inside_the_chat_window(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        Rect chat = hud.Rect("Chat");
+        Rect log = hud.Rect("ChatLog");
+
+        Assert.True(log.Width > 0 && log.Height > 0);
+        Assert.True(chat.Contains(log), $"ChatLog {log} leaves Chat {chat}");
+        Assert.True(hud.Int("ChatLog", "MaxNumberOfLines") > 0, "ChatLog must limit its visible lines");
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1512, 816)]
+    [InlineData(1920, 1080)]
+    public void Quest_tracker_and_inventory_never_overlap_with_a_quest_active(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        var screen = new Rect(0, 0, width, height);
+        Rect tracker = hud.Rect("QuestTracker");
+        Rect inventory = hud.Rect("InventoryWindow");
+
+        Assert.True(tracker.Width > 0 && tracker.Height > 0);
+        Assert.True(inventory.Width > 0 && inventory.Height > 0);
+        Assert.False(tracker.Overlaps(inventory), $"QuestTracker {tracker} overlaps InventoryWindow {inventory}");
+        Assert.True(screen.Contains(tracker), $"QuestTracker {tracker} leaves the window");
+        Assert.True(screen.Contains(inventory), $"InventoryWindow {inventory} leaves the window");
+    }
+
     [Fact]
     public void Every_list_is_a_grid_or_stacks_its_rows()
     {
@@ -127,6 +159,56 @@ public sealed class HudLayoutTests
             name => Assert.True(
                 hud.Has(name, "CellComponent") || (hud.Has(name, "ChildrenLayout") && hud.Int(name, "ChildrenLayout") != 0),
                 name));
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1512, 816)]
+    [InlineData(1920, 1080)]
+    public void Party_window_never_covers_chat_or_the_fixed_hud(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        var screen = new Rect(0, 0, width, height);
+        Rect party = hud.Rect("PartyWindow");
+
+        Assert.True(screen.Contains(party), $"PartyWindow {party} leaves the window");
+        foreach (string name in FixedHud)
+        {
+            Assert.False(party.Overlaps(hud.Rect(name)), $"PartyWindow {party} overlaps {name} {hud.Rect(name)}");
+        }
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1512, 816)]
+    [InlineData(1920, 1080)]
+    public void Settings_window_contents_fit_and_the_mute_button_never_covers_its_label(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        var screen = new Rect(0, 0, width, height);
+        Rect window = hud.Rect("SettingsWindow");
+
+        Assert.True(screen.Contains(window), $"SettingsWindow {window} leaves the window");
+        Assert.False(
+            hud.Rect("SettingsMuteLabel").Overlaps(hud.Rect("SettingsMuteButton")),
+            $"SettingsMuteLabel {hud.Rect("SettingsMuteLabel")} overlaps SettingsMuteButton {hud.Rect("SettingsMuteButton")}");
+        foreach (string child in new[]
+                 {
+                     "SettingsWindowTitle", "SettingsWindowClose", "SettingsWindowStatus",
+                     "SettingsVolumeLabel", "SettingsVolumeDown", "SettingsVolumeUp",
+                     "SettingsMusicLabel", "SettingsMusicDown", "SettingsMusicUp",
+                     "SettingsSoundLabel", "SettingsSoundDown", "SettingsSoundUp",
+                     "SettingsScaleLabel", "SettingsScaleButton", "SettingsMuteLabel",
+                     "SettingsMuteButton", "SettingsOpenKeysButton",
+                 })
+        {
+            Assert.True(window.Contains(hud.Rect(child)), $"{child} {hud.Rect(child)} leaves SettingsWindow {window}");
+        }
+
+        foreach (string name in FixedHud)
+        {
+            Assert.False(window.Overlaps(hud.Rect(name)), $"SettingsWindow {window} overlaps {name} {hud.Rect(name)}");
+        }
     }
 
     private readonly record struct Rect(float X, float Y, float Width, float Height)
