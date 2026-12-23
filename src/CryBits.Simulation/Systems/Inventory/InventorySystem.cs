@@ -5,10 +5,14 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Domain.History;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Variables;
 using System.Collections.Immutable;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Inventory;
@@ -67,6 +71,9 @@ namespace CryBits.Simulation.Systems.Inventory;
         typeof(Position),
         typeof(VitalsComponent),
         typeof(CryBits.Contracts.Components.Combat),
+        typeof(PlayerProfile),
+        typeof(ProgressionComponent),
+        typeof(QuestLog),
     ],
     Writes = [typeof(InventoryState)],
     After = [typeof(Vitals.VitalsRegenSystem)],
@@ -75,6 +82,8 @@ public sealed class InventorySystem : ISystem
 {
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
+    private readonly VariableStore? _variables;
+    private readonly IPartyQuery? _parties;
 
     /// <summary>Initializes the inventory system.</summary>
     /// <param name="reservations">
@@ -84,10 +93,18 @@ public sealed class InventorySystem : ISystem
     /// required.
     /// </param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
-    public InventorySystem(IInventoryReservationQuery? reservations = null, IItemHistoryJournal? history = null)
+    /// <param name="variables">Optional variable store for item use conditions.</param>
+    /// <param name="parties">Optional party query for item use conditions.</param>
+    public InventorySystem(
+        IInventoryReservationQuery? reservations = null,
+        IItemHistoryJournal? history = null,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null)
     {
         _reservations = reservations;
         _history = history;
+        _variables = variables;
+        _parties = parties;
     }
 
     /// <inheritdoc />
@@ -262,6 +279,21 @@ public sealed class InventorySystem : ISystem
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
+        }
+
+        if (!definition.UseConditions.IsDefaultOrEmpty)
+        {
+            var condCtx = new ConditionContext(
+                world,
+                context.Content,
+                command.Actor,
+                variables: _variables,
+                parties: _parties);
+            if (!ConditionEvaluator.EvaluateAll(in condCtx, definition.UseConditions).Passed)
+            {
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                return;
+            }
         }
 
         var owner = world.Entities.Key(command.Actor);

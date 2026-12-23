@@ -14,8 +14,8 @@ using InventoryState = CryBits.Contracts.Components.InventoryState;
 using Position = CryBits.Contracts.Components.Position;
 using Progression = CryBits.Contracts.Components.Progression;
 using Vitals = CryBits.Contracts.Components.Vitals;
-using EquipmentSystemType = CryBits.Simulation.Systems.Equipment.EquipmentSystem;
-using InventorySystemType = CryBits.Simulation.Systems.Inventory.InventorySystem;
+using ChatSystemType = CryBits.Simulation.Systems.Chat.ChatSystem;
+using DialogueSystemType = CryBits.Simulation.Systems.Dialogues.DialogueSystem;
 
 namespace CryBits.Simulation.Effects;
 
@@ -77,8 +77,8 @@ namespace CryBits.Simulation.Effects;
         typeof(InventoryState),
         typeof(Combat),
     ],
-    After = [typeof(InventorySystemType)],
-    Before = [typeof(EquipmentSystemType)],
+    After = [typeof(DialogueSystemType)],
+    Before = [typeof(ChatSystemType)],
     Cadence = 1)]
 public sealed class EffectSystem : ISystem
 {

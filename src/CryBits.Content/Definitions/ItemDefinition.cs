@@ -14,6 +14,7 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     private readonly ImmutableArray<StatModifier> _statModifiers = [];
     private readonly ImmutableArray<DamageResistance> _resistances = [];
     private readonly ImmutableArray<Effect> _effects = [];
+    private readonly ImmutableArray<Condition> _useConditions = [];
 
     /// <summary>The asset used to draw the item icon.</summary>
     public required AssetId Icon { get; init; }
@@ -108,6 +109,13 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     {
         get => _effects;
         init => _effects = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Shared conditions that must hold for a character to use this item.</summary>
+    public ImmutableArray<Condition> UseConditions
+    {
+        get => _useConditions;
+        init => _useConditions = ContentArrays.Normalize(value);
     }
 
     /// <summary>

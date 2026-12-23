@@ -358,6 +358,8 @@ internal sealed class ItemDto
 
     public List<JsonElement>? Effects { get; set; }
 
+    public List<JsonElement>? UseConditions { get; set; }
+
     public ItemAppearanceDto? Appearance { get; set; }
 }
 
@@ -411,6 +413,8 @@ internal sealed class DialogueNodeDto
 
     public DialogueConditionDto? When { get; set; }
 
+    public List<JsonElement>? Conditions { get; set; }
+
     public List<DialogueChoiceDto>? Choices { get; set; }
 }
 
@@ -419,6 +423,10 @@ internal sealed class DialogueChoiceDto
     public string? Text { get; set; }
 
     public DialogueConditionDto? When { get; set; }
+
+    public List<JsonElement>? Conditions { get; set; }
+
+    public List<JsonElement>? Effects { get; set; }
 
     public string? Next { get; set; }
 

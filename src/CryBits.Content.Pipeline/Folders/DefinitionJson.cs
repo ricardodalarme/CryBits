@@ -48,7 +48,7 @@ internal static class DefinitionJson
 
         foreach (var value in set.Get<DialogueDefinition>().Items)
         {
-            all.Add(("dialogues", value.Id.Value), Write(value));
+            all.Add(("dialogues", value.Id.Value), Write(value, registry));
         }
 
         foreach (var value in set.Get<QuestDefinition>().Items)
@@ -104,7 +104,7 @@ internal static class DefinitionJson
             NpcDefinition value => Write(value),
             ShopDefinition value => Write(value),
             TilesetDefinition value => Write(value),
-            DialogueDefinition value => Write(value),
+            DialogueDefinition value => Write(value, registry),
             QuestDefinition value => Write(value),
             StatDefinition value => Write(value),
             VitalDefinition value => Write(value),
@@ -238,6 +238,10 @@ internal static class DefinitionJson
         }
 
         json["effects"] = Array(value.Effects, effect => WriteEffect(effect, registry));
+        if (!value.UseConditions.IsDefaultOrEmpty)
+        {
+            json["useConditions"] = ConditionJson.WriteArray(value.UseConditions);
+        }
         if (value.Appearance is { } appearance)
         {
             json["appearance"] = new JsonObject
@@ -370,13 +374,13 @@ internal static class DefinitionJson
         return json;
     }
 
-    private static JsonObject Write(DialogueDefinition value)
+    private static JsonObject Write(DialogueDefinition value, EffectRegistry registry)
     {
         // DialogueDefinition inherits Name and Description from the definition base, but the authored
         // dialogue schema has no such fields, so they are dropped consistently on both sides.
         var nodes = value.Nodes;
         var json = new JsonObject { ["id"] = value.Id.Value.ToString("D") };
-        json["nodes"] = Array(nodes, static node =>
+        json["nodes"] = Array(nodes, node =>
         {
             var nodeJson = new JsonObject
             {
@@ -384,10 +388,25 @@ internal static class DefinitionJson
                 ["text"] = node.Text.Value,
             };
             OptionalCondition(nodeJson, "when", node.When);
-            nodeJson["choices"] = Array(node.Choices, static choice =>
+            if (!node.Conditions.IsDefaultOrEmpty)
+            {
+                nodeJson["conditions"] = ConditionJson.WriteArray(node.Conditions);
+            }
+
+            nodeJson["choices"] = Array(node.Choices, choice =>
             {
                 var choiceJson = new JsonObject { ["text"] = choice.Text.Value };
                 OptionalCondition(choiceJson, "when", choice.When);
+                if (!choice.Conditions.IsDefaultOrEmpty)
+                {
+                    choiceJson["conditions"] = ConditionJson.WriteArray(choice.Conditions);
+                }
+
+                if (!choice.Effects.IsDefaultOrEmpty)
+                {
+                    choiceJson["effects"] = Array(choice.Effects, effect => WriteEffect(effect, registry));
+                }
+
                 Optional(choiceJson, "next", choice.Next);
                 if (choice.OpensShop)
                 {

@@ -43,7 +43,7 @@ internal static class DefinitionSectionReader
         var npcs = ReadNpcs(ref reader);
         var shops = ReadShops(ref reader);
         var tilesets = ReadTilesets(ref reader);
-        var dialogues = ReadDialogues(ref reader);
+        var dialogues = ReadDialogues(ref reader, registry);
         var quests = ReadQuests(ref reader);
         for (var i = 0; i < npcs.Length; i++)
         {
@@ -316,6 +316,7 @@ internal static class DefinitionSectionReader
             var damageType = ReadOptionalId<DamageTypeDefinition>(ref reader);
             var statModifiers = ReadStatModifiers(ref reader);
             var itemResistances = ReadResistances(ref reader);
+            var useConditions = ReadConditionList(ref reader);
 
             builder.Add(
                 new ItemDefinition
@@ -333,6 +334,7 @@ internal static class DefinitionSectionReader
                     PotionExperience = potionExperience,
                     Modifiers = modifiers,
                     Effects = effects.MoveToImmutable(),
+                    UseConditions = useConditions,
                     Appearance = appearance,
                     EquipSlotId = equipSlotId,
                     Category = category,
@@ -733,7 +735,7 @@ internal static class DefinitionSectionReader
         return builder.MoveToImmutable();
     }
 
-    private static ImmutableArray<DialogueDefinition> ReadDialogues(ref SectionPayloadReader reader)
+    private static ImmutableArray<DialogueDefinition> ReadDialogues(ref SectionPayloadReader reader, EffectRegistry registry)
     {
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 16);
@@ -750,6 +752,7 @@ internal static class DefinitionSectionReader
                 var key = reader.ReadString();
                 var text = new LocalizationKey(reader.ReadString());
                 var when = ReadCondition(ref reader);
+                var nodeConditions = ReadConditionList(ref reader);
                 var choiceCount = reader.ReadUInt32();
                 reader.EnsureCount(choiceCount, 8);
                 var choices = ImmutableArray.CreateBuilder<DialogueChoice>(checked((int)choiceCount));
@@ -757,12 +760,23 @@ internal static class DefinitionSectionReader
                 {
                     var choiceText = new LocalizationKey(reader.ReadString());
                     var choiceWhen = ReadCondition(ref reader);
+                    var choiceConditions = ReadConditionList(ref reader);
+                    var choiceEffectCount = reader.ReadUInt32();
+                    reader.EnsureCount(choiceEffectCount, 1);
+                    var choiceEffects = ImmutableArray.CreateBuilder<Effect>(checked((int)choiceEffectCount));
+                    for (var e = 0; e < choiceEffectCount; e++)
+                    {
+                        choiceEffects.Add(ReadEffect(ref reader, registry));
+                    }
+
                     var hasNext = reader.ReadBool();
                     var next = reader.ReadString();
                     choices.Add(new DialogueChoice
                     {
                         Text = choiceText,
                         When = choiceWhen,
+                        Conditions = choiceConditions,
+                        Effects = choiceEffects.MoveToImmutable(),
                         Next = hasNext ? next : null,
                         OpensShop = reader.ReadBool(),
                         StartsQuest = ReadOptionalId<QuestDefinition>(ref reader),
@@ -770,7 +784,14 @@ internal static class DefinitionSectionReader
                     });
                 }
 
-                nodes.Add(new DialogueNode { Key = key, Text = text, When = when, Choices = choices.MoveToImmutable() });
+                nodes.Add(new DialogueNode
+                {
+                    Key = key,
+                    Text = text,
+                    When = when,
+                    Conditions = nodeConditions,
+                    Choices = choices.MoveToImmutable(),
+                });
             }
 
             builder.Add(new DialogueDefinition
@@ -782,6 +803,22 @@ internal static class DefinitionSectionReader
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<Condition> ReadConditionList(ref SectionPayloadReader reader)
+    {
+        var json = reader.ReadString();
+        if (string.IsNullOrEmpty(json))
+        {
+            return ImmutableArray<Condition>.Empty;
+        }
+
+        if (!ConditionJson.TryDeserializeList(json, out var conditions, out var error))
+        {
+            throw new SectionDecodeException(error ?? "Invalid condition list.", reader.Offset);
+        }
+
+        return conditions;
     }
 
     private static DialogueCondition ReadCondition(ref SectionPayloadReader reader)
