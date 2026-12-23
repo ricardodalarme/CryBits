@@ -3,8 +3,8 @@ using CryBits.Contracts.Components;
 namespace CryBits.Contracts.Modules;
 
 /// <summary>
-/// The engine's own components, registered through the same API games use. Add it when a module reads or
-/// writes one of them.
+/// The single authoritative list of the engine's own components, registered through the same API games use.
+/// Add it when a module reads or writes one of them.
 /// </summary>
 public sealed class RpgShared : IGameModule
 {
@@ -12,26 +12,60 @@ public sealed class RpgShared : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        game.AddComponent<Position>("rpg.position", ComponentId.Position)
-            .AddComponent<Components.Movement>("rpg.movement", ComponentId.Movement)
-            .AddComponent<Vitals>("rpg.vitals", ComponentId.Vitals)
-            .AddComponent<Appearance>("rpg.appearance", ComponentId.Appearance)
-            .AddComponent<PlayerProfile>("rpg.player_profile", ComponentId.PlayerProfile)
-            .AddComponent<NpcState>("rpg.npc", ComponentId.NpcState)
-            .AddComponent<PathFollow>("rpg.path_follow", ComponentId.PathFollow)
-            .AddComponent<Aggro>("rpg.aggro", ComponentId.Aggro)
-            .AddComponent<Combat>("rpg.combat", ComponentId.Combat)
-            .AddComponent<Progression>("rpg.progression", ComponentId.Progression)
-            .AddComponent<Spawn>("rpg.spawn", ComponentId.Spawn)
-            .AddComponent<ZoneTransfer>("rpg.zone_transfer", ComponentId.ZoneTransfer)
-            .AddComponent<InventoryState>("rpg.inventory", ComponentId.Inventory)
-            .AddComponent<EquipmentState>("rpg.equipment", ComponentId.Equipment)
-            .AddComponent<HotbarState>("rpg.hotbar", ComponentId.Hotbar)
-            .AddComponent<ShopSession>("rpg.shop_session", ComponentId.ShopSession)
-            .AddComponent<GroundItem>("rpg.ground_item", ComponentId.GroundItem)
-            .AddComponent<DialogueSession>("rpg.dialogue_session", ComponentId.DialogueSession)
-            .AddComponent<QuestLog>("rpg.quest_log", ComponentId.QuestLog)
-            .AddComponent<CustomVitals>("rpg.custom_vitals", ComponentId.CustomVitals)
-            .AddComponent<MapAreaContact>("rpg.map_area_contact", ComponentId.MapAreaContact);
+        VisitSchemas(new BuilderSink(game));
     }
+
+    /// <summary>Visits every engine component with its module name and stable number.</summary>
+    /// <param name="visitor">The visitor that receives each engine component.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="visitor"/> is <see langword="null"/>.</exception>
+    public static void VisitComponents(IComponentVisitor visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        VisitSchemas(new ComponentSink(visitor));
+    }
+
+    /// <summary>Visits every engine component with its full schema metadata.</summary>
+    internal static void VisitSchemas(IComponentSchemaVisitor visitor)
+    {
+        visitor.Component<Position>("rpg.position", ComponentId.Position, 28, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<Components.Movement>("rpg.movement", ComponentId.Movement, 36, ComponentFlags.Replicated);
+        visitor.Component<Vitals>("rpg.vitals", ComponentId.Vitals, 16, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<Appearance>("rpg.appearance", ComponentId.Appearance, 40, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<PlayerProfile>("rpg.player_profile", ComponentId.PlayerProfile, 88, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<NpcState>("rpg.npc", ComponentId.NpcState, 40, ComponentFlags.ServerOnly);
+        visitor.Component<PathFollow>("rpg.path_follow", ComponentId.PathFollow, 12, ComponentFlags.ServerOnly);
+        visitor.Component<Aggro>("rpg.aggro", ComponentId.Aggro, 24, ComponentFlags.ServerOnly);
+        visitor.Component<Combat>("rpg.combat", ComponentId.Combat, 32, ComponentFlags.ServerOnly);
+        visitor.Component<Progression>("rpg.progression", ComponentId.Progression, 168, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<Spawn>("rpg.spawn", ComponentId.Spawn, 56, ComponentFlags.ServerOnly);
+        visitor.Component<ZoneTransfer>("rpg.zone_transfer", ComponentId.ZoneTransfer, 44, ComponentFlags.ServerOnly);
+        visitor.Component<InventoryState>("rpg.inventory", ComponentId.Inventory, 600, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<EquipmentState>("rpg.equipment", ComponentId.Equipment, 320, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<HotbarState>("rpg.hotbar", ComponentId.Hotbar, 200, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<ShopSession>("rpg.shop_session", ComponentId.ShopSession, 20, ComponentFlags.Replicated);
+        visitor.Component<GroundItem>("rpg.ground_item", ComponentId.GroundItem, 32, ComponentFlags.Replicated);
+        visitor.Component<DialogueSession>("rpg.dialogue_session", ComponentId.DialogueSession, 28, ComponentFlags.ServerOnly);
+        visitor.Component<QuestLog>("rpg.quest_log", ComponentId.QuestLog, 4608, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<CustomVitals>("rpg.custom_vitals", ComponentId.CustomVitals, 112, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<MapAreaContact>("rpg.map_area_contact", ComponentId.MapAreaContact, 4, ComponentFlags.ServerOnly);
+    }
+
+    private sealed class BuilderSink(GameBuilder game) : IComponentSchemaVisitor
+    {
+        public void Component<T>(string moduleName, ushort id, int declaredSize, ComponentFlags flags)
+            where T : unmanaged => game.AddComponent<T>(moduleName, id);
+    }
+
+    private sealed class ComponentSink(IComponentVisitor visitor) : IComponentSchemaVisitor
+    {
+        public void Component<T>(string moduleName, ushort id, int declaredSize, ComponentFlags flags)
+            where T : unmanaged => visitor.Component<T>(moduleName, id);
+    }
+}
+
+/// <summary>Receives each engine component with its module name, stable identity, size and policy.</summary>
+internal interface IComponentSchemaVisitor
+{
+    void Component<T>(string moduleName, ushort id, int declaredSize, ComponentFlags flags)
+        where T : unmanaged;
 }

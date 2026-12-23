@@ -187,25 +187,7 @@ internal static class GroundItemTestKit
     /// <summary>Creates a world with every component the ground-item graph declares.</summary>
     internal static World NewWorld()
     {
-        var world = new World();
-        world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<MovementComponent>(ComponentId.Movement);
-        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
-        world.Components.Register<Appearance>(ComponentId.Appearance);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
-        world.Components.Register<NpcState>(ComponentId.NpcState);
-        world.Components.Register<PathFollow>(ComponentId.PathFollow);
-        world.Components.Register<Aggro>(ComponentId.Aggro);
-        world.Components.Register<CombatComponent>(ComponentId.Combat);
-        world.Components.Register<Progression>(ComponentId.Progression);
-        world.Components.Register<SpawnComponent>(ComponentId.Spawn);
-        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
-        world.Components.Register<InventoryState>(ComponentId.Inventory);
-        world.Components.Register<EquipmentState>(ComponentId.Equipment);
-        world.Components.Register<HotbarState>(ComponentId.Hotbar);
-        world.Components.Register<ShopSession>(ComponentId.ShopSession);
-        world.Components.Register<GroundItem>(ComponentId.GroundItem);
-        return world;
+        return World.CreateEngine();
     }
 }
 

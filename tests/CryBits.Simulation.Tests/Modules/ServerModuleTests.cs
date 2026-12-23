@@ -567,4 +567,68 @@ public sealed class ServerModuleTests
 
         return (player, node);
     }
+
+    [Component("test.probe")]
+    private readonly record struct ProbeComponent(int Charge);
+
+    private sealed class ProbeModule : IGameModule
+    {
+        public void Configure(GameBuilder game) => game.AddComponent<ProbeComponent>();
+    }
+
+    private sealed class EmptyServerModule : IServerModule
+    {
+        public void Configure(ServerBuilder server)
+        {
+        }
+    }
+
+    [Fact]
+    public void Engine_world_registers_every_published_component_from_the_single_list()
+    {
+        World world = World.CreateEngine();
+
+        Assert.Equal(ComponentSchemaCatalog.All.Length, world.Components.All.Count);
+        foreach (ComponentSchema schema in ComponentSchemaCatalog.All)
+        {
+            Assert.True(world.Components.TryGet(schema.Id, out IComponentColumn? column));
+            Assert.Equal(schema.Name, column.ComponentType.Name);
+        }
+    }
+
+    [Fact]
+    public void Adding_a_test_component_needs_one_type_and_one_registration_without_changing_engine_hashes()
+    {
+        World baseline = World.CreateEngine();
+        EntityHandle baseEntity = baseline.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
+        baseline.Add(baseEntity, At(0));
+        ulong baselineHash = CanonicalStateHasher.Hash(baseline);
+
+        GameModel model = new GameBuilder()
+            .Add<RpgShared>()
+            .Add<ProbeModule>()
+            .AddServer<EmptyServerModule>()
+            .Build();
+        World extended = model.Server().CreateWorld();
+        EntityHandle entity = extended.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
+        extended.Add(entity, At(0));
+
+        // Same engine state hashes identically even when a new component is registered.
+        Assert.Equal(baselineHash, CanonicalStateHasher.Hash(extended));
+
+        // Structural add, hash, and structural remove all work from that single registration.
+        var buffer = new StructuralCommandBuffer();
+        buffer.AddComponent(new AddComponentCommand<ProbeComponent>(entity, new ProbeComponent(42)));
+        buffer.Apply(extended);
+        Assert.True(buffer.Rejections.IsEmpty);
+        Assert.Equal(new ProbeComponent(42), extended.Read<ProbeComponent>(entity));
+        Assert.NotEqual(baselineHash, CanonicalStateHasher.Hash(extended));
+
+        ushort probeId = model.Components.NumberOf<ProbeComponent>();
+        buffer.RemoveComponent(new RemoveComponentCommand(entity, probeId));
+        buffer.Apply(extended);
+        Assert.True(buffer.Rejections.IsEmpty);
+        Assert.False(extended.Has<ProbeComponent>(entity));
+        Assert.Equal(baselineHash, CanonicalStateHasher.Hash(extended));
+    }
 }

@@ -255,22 +255,7 @@ internal static class CoreSystemTestKit
     /// <returns>The world.</returns>
     internal static World NewWorld()
     {
-        var world = new World();
-        world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<MovementComponent>(ComponentId.Movement);
-        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
-        world.Components.Register<NpcState>(ComponentId.NpcState);
-        world.Components.Register<PathFollow>(ComponentId.PathFollow);
-        world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
-        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
-        world.Components.Register<Aggro>(ComponentId.Aggro);
-        world.Components.Register<CombatComponent>(ComponentId.Combat);
-        world.Components.Register<ProgressionComponent>(ComponentId.Progression);
-        world.Components.Register<SpawnComponent>(ComponentId.Spawn);
-        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
-        world.Components.Register<EquipmentState>(ComponentId.Equipment);
-        return world;
+        return World.CreateEngine();
     }
 
     /// <summary>Creates a deterministic, non-empty entity key.</summary>
