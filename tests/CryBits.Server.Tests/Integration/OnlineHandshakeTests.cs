@@ -247,6 +247,41 @@ public sealed class OnlineHandshakeTests
     }
 
     [Fact]
+    public async Task A_disconnect_during_a_pending_zone_transfer_leaves_the_character_in_no_zone()
+    {
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: BuildWarpContent(),
+            withSecondZone: true);
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        EntityHandle handle = actor.SpawnHandle;
+
+        using (var write = harness.Zone.World.Write<Position>(handle))
+        {
+            write.Value = new Position(TestData.Map, WarpTile.ToWorldCenter(), Direction.Right);
+        }
+
+        using (var write = harness.Zone.World.Write<ZoneTransfer>(handle))
+        {
+            write.Value = new ZoneTransfer(
+                SecondZone,
+                SecondMapId,
+                SecondSpawnTile,
+                TransferState.Requested);
+        }
+
+        // The client drops before the tick boundary that would move the character to the second zone.
+        await actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
+        _ = harness.Tick();
+
+        EntityKey key = EntityKeyFor(harness.Character.Id);
+        Assert.Equal(0, CountEntitiesWithKey(harness.Zone, key));
+        Assert.Equal(0, CountEntitiesWithKey(harness.SecondZone!, key));
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.Equal(0, harness.SecondZone!.World.Entities.AliveCount);
+        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+    }
+
+    [Fact]
     public async Task Bad_credentials_are_refused_with_a_framed_auth_result_and_single_close()
     {
         await using var harness = new OnlineServerHarness();
