@@ -5436,7 +5436,7 @@
           "Name": "PartyWindow.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -240.0
+          "ValueAsFloat": 14.0
         },
         {
           "Name": "PartyWindow.Y",
@@ -7548,7 +7548,7 @@
           "Name": "SettingsWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 380.0
+          "ValueAsFloat": 420.0
         },
         {
           "Name": "SettingsWindow.WidthUnits",
@@ -8718,7 +8718,7 @@
           "Name": "SettingsMuteButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 200.0
+          "ValueAsFloat": 250.0
         },
         {
           "Name": "SettingsMuteButton.Y",
