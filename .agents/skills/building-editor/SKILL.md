@@ -49,3 +49,13 @@ Show immutable records through one `ICustomTypeDescriptor` adapter:
 Use headless tests through the existing `AvaloniaTestHost`: change, undo, save, reopen and
 compare. Take a picture at 1440x900 and look for cut-off controls. Dropdowns need Nox with the
 named overlay layer; see E08-11.
+
+## Use the editor from an agent
+
+`crybits mcp` drives the real editor without a window in its own process over a private pipe.
+The tools are `editor_open_project`, `editor_snapshot`, `editor_click`, `editor_type`,
+`editor_choose`, `editor_press_key`, `editor_scroll`, `editor_wait_for`, `editor_picture` and
+`editor_close`. Every action waits until the editor is idle and returns only what changed; an
+error names the control as not found, disabled or hidden. A control's snapshot name is stable
+between calls. Open a throwaway copy of the game folder when testing edits, and look at the
+picture before reporting (E17-01, ADR-084).
