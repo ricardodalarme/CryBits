@@ -1333,7 +1333,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 continue;
             }
 
-            var room = cap == int.MaxValue ? remaining : Math.Max(0, cap - slot.Amount);
+            var room = Math.Max(0, cap - slot.Amount);
             var take = Math.Min(room, remaining);
             if (take > 0)
             {
@@ -1361,21 +1361,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             var take = Math.Min(remaining, cap);
             next.Add(new InventorySlotState(index, item, take));
             remaining -= take;
-        }
-
-        if (remaining > 0)
-        {
-            for (var index = 0; index < next.Count && remaining > 0; index++)
-            {
-                var slot = next[index];
-                if (slot.IsEmpty || !slot.Item.Equals(item))
-                {
-                    continue;
-                }
-
-                next[index] = slot with { Amount = slot.Amount + remaining };
-                remaining = 0;
-            }
         }
 
         if (remaining > 0)
@@ -1568,6 +1553,14 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             _metrics?.Rejected();
             return false;
         }
+
+        // Custody effects and same-tick custom-equipment updates advance entry.Raw between staging and commit.
+        first = PendingReturns.With(
+            first with { State = first.State with { CustomEquipment = firstEntry.Raw.State.CustomEquipment } },
+            PendingReturns.Read(firstEntry.Raw));
+        second = PendingReturns.With(
+            second with { State = second.State with { CustomEquipment = secondEntry.Raw.State.CustomEquipment } },
+            PendingReturns.Read(secondEntry.Raw));
 
         if (Volatile.Read(ref _sealed) != 0
             || !_worker.TryEnqueueJointSave(first, second, "trade.committed", json, changeId))

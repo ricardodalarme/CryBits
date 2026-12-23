@@ -4,6 +4,7 @@ using CryBits.Core.Time;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Systems.GroundItems;
 using static CryBits.Server.Tests.Durability.PendingReturnKit;
 
@@ -89,6 +90,79 @@ public sealed class PendingReturnTests
         Assert.Empty(Assert.Single(_worker.Joint, record => record.Id == _owner.Id).State.CustomEquipment);
     }
 
+    /// <summary>A trade in the same tick as another player's pickup must not restore the picked-up return.</summary>
+    [Fact]
+    public void A_pickup_and_trade_in_the_same_tick_do_not_duplicate_the_stack()
+    {
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        var partner = TestData.Character(name: "Partner", characterId: Guid.CreateVersion7());
+        var pickerKey = new EntityKey(picker.Id);
+        var partnerKey = new EntityKey(partner.Id);
+        _persistence.BindCharacter(pickerKey, picker);
+        _persistence.BindCharacter(partnerKey, partner);
+        var afterDrop = Drop();
+
+        _persistence.BeginZoneEffects(_owner.State.Zone);
+        var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, pickerKey, new Tick(++_tick), afterDrop);
+        Assert.True(_persistence.TryRecordPickup(in pickup));
+        var trade = new TradeJournalEntry(new TradeId(1), new Tick(_tick), _key, partnerKey, afterDrop, InventoryState.Empty);
+        Assert.True(_persistence.TryRecord(in trade));
+        _persistence.PrepareZoneEffects();
+        _persistence.CommitZoneEffects();
+
+        var stored = _worker.Joint.Last(record => record.Id == _owner.Id);
+        Assert.Equal(Total(_owner) - 1, Total(stored));
+        Assert.Equal(Total(stored), Total(EnterAgain(stored, _key)));
+    }
+
+    /// <summary>A trade in the same tick as a drop must keep the new pending return in the joint save.</summary>
+    [Fact]
+    public void A_drop_and_trade_in_the_same_tick_keep_the_dropped_stack_pending()
+    {
+        var partner = TestData.Character(name: "Partner", characterId: Guid.CreateVersion7());
+        var partnerKey = new EntityKey(partner.Id);
+        _persistence.BindCharacter(partnerKey, partner);
+
+        _persistence.BeginZoneEffects(_owner.State.Zone);
+        var afterDrop = Drop();
+        var trade = new TradeJournalEntry(new TradeId(1), new Tick(_tick), _key, partnerKey, afterDrop, InventoryState.Empty);
+        Assert.True(_persistence.TryRecord(in trade));
+        _persistence.PrepareZoneEffects();
+        _persistence.CommitZoneEffects();
+
+        var stored = Assert.Single(_worker.Joint, record => record.Id == _owner.Id);
+        Assert.Equal(Total(_owner) - 1, Total(stored));
+        Assert.Equal(Total(_owner), Total(EnterAgain(stored, _key)));
+    }
+
+    /// <summary>A trade joint save must not keep an item in a content-defined slot the same tick emptied.</summary>
+    [Fact]
+    public void A_trade_in_the_tick_of_an_unequip_saves_the_slot_empty()
+    {
+        var partner = TestData.Character(name: "Partner", characterId: Guid.CreateVersion7());
+        var partnerKey = new EntityKey(partner.Id);
+        var ring = _owner.State.Inventory[0].Item;
+        _ = _persistence.UnbindCharacter(_key);
+        _persistence.BindCharacter(
+            _key,
+            _owner with { State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] } });
+        _persistence.BindCharacter(partnerKey, partner);
+
+        _persistence.BeginZoneEffects(_owner.State.Zone);
+        var bag = InventoryState.Empty.WithSlot(0, new ItemStack(ring, 2));
+        var trade = new TradeJournalEntry(new TradeId(1), new Tick(++_tick), _key, partnerKey, bag, InventoryState.Empty);
+        Assert.True(_persistence.TryRecord(in trade));
+        var snapshot = PersistenceTestKit.Snapshot(
+            tick: _tick,
+            inventoryOverride: bag,
+            customEquipment: [new CryBits.Contracts.Modules.EquipmentSaveSlot("ring", 0, default)]);
+        Assert.True(_persistence.TryEnqueue(in snapshot));
+        _persistence.PrepareZoneEffects();
+        _persistence.CommitZoneEffects();
+
+        Assert.Empty(Assert.Single(_worker.Joint, record => record.Id == _owner.Id).State.CustomEquipment);
+    }
+
     [Fact]
     public void A_stack_still_on_the_ground_is_not_given_back()
     {
@@ -142,6 +216,41 @@ public sealed class PendingReturnTests
             State = stillFull.State with { Inventory = [.. stillFull.State.Inventory.Skip(1)] },
         };
         Assert.Equal(Total(roomy) + 1, Total(EnterAgain(roomy, _key)));
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(int.MaxValue)]
+    public void A_full_bag_of_maxed_stacks_keeps_the_return_pending_without_overfill_or_overflow(int maxStack)
+    {
+        var item = _owner.State.Inventory[0].Item;
+        var afterDrop = InventoryState.Empty.WithSlot(0, new ItemStack(item, _owner.State.Inventory[0].Amount - 1));
+        var drop = new ItemDropCustody(_owner.State.Zone, _ground, _key, 0, item, 1, new Tick(_tick), afterDrop)
+        {
+            MaxStack = maxStack,
+        };
+        Assert.True(_persistence.TryRecordDrop(in drop));
+        var saved = Save(_owner);
+
+        var full = saved with
+        {
+            State = saved.State with
+            {
+                Inventory = [.. Enumerable.Range(0, InventorySlotState.Capacity).Select(slot => new InventorySlotState(slot, item, maxStack))],
+            },
+        };
+
+        var stillFull = EnterAgain(full, _key);
+        Assert.Equal(InventorySlotState.Capacity, stillFull.State.Inventory.Length);
+        Assert.All(stillFull.State.Inventory, slot => Assert.Equal(maxStack, slot.Amount));
+
+        var roomy = stillFull with
+        {
+            State = stillFull.State with { Inventory = [.. stillFull.State.Inventory.Skip(1)] },
+        };
+        var returned = EnterAgain(roomy, _key);
+        Assert.Equal(InventorySlotState.Capacity, returned.State.Inventory.Length);
+        Assert.Contains(returned.State.Inventory, slot => slot.Amount == 1);
     }
 
     [Fact]
