@@ -180,6 +180,58 @@ public sealed record AccountRecord
         }
     }
 
+    /// <summary>
+    /// Returns a copy with a new recovery-code hash/scheme pair, or with the pair cleared.
+    /// </summary>
+    /// <param name="recoveryCodeHash">The new hash, or <see langword="null"/> to clear the code.</param>
+    /// <param name="recoveryCodeScheme">The new scheme, or <see langword="null"/> to clear the code.</param>
+    /// <returns>A new account record with the pair applied together.</returns>
+    /// <remarks>
+    /// A <c>with</c> expression assigns the hash and scheme one at a time, so each initializer sees the
+    /// other half of the old pair and rejects the transient mismatch. This operation validates and applies
+    /// both halves in one step so a caller can rotate or clear a recovery code safely.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The pair is incomplete, blank or over the column length.</exception>
+    public AccountRecord WithRecoveryCode(string? recoveryCodeHash, string? recoveryCodeScheme) =>
+        new(
+            Id,
+            UsernameNormalized,
+            UsernameDisplay,
+            PasswordHash,
+            PasswordScheme,
+            Access,
+            Status,
+            Version,
+            CreatedAt,
+            UpdatedAt,
+            recoveryCodeHash,
+            recoveryCodeScheme);
+
+    /// <summary>Returns a copy with the recovery code cleared.</summary>
+    /// <returns>A new account record without recovery-code material.</returns>
+    public AccountRecord WithoutRecoveryCode() => WithRecoveryCode(null, null);
+
+    /// <summary>Returns a copy with a new password hash and scheme.</summary>
+    /// <param name="passwordHash">The new password hash.</param>
+    /// <param name="passwordScheme">The new password scheme.</param>
+    /// <param name="updatedAt">When the change happened.</param>
+    /// <returns>A new account record with the new password material.</returns>
+    /// <exception cref="ArgumentException">The hash or scheme is blank.</exception>
+    public AccountRecord WithPassword(string passwordHash, string passwordScheme, DateTimeOffset updatedAt) =>
+        new(
+            Id,
+            UsernameNormalized,
+            UsernameDisplay,
+            passwordHash,
+            passwordScheme,
+            Access,
+            Status,
+            Version,
+            CreatedAt,
+            updatedAt,
+            _recoveryCodeHash,
+            _recoveryCodeScheme);
+
     /// <summary>Writes the non-sensitive account shape, redacting credential material.</summary>
     /// <param name="builder">The record text builder.</param>
     /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>

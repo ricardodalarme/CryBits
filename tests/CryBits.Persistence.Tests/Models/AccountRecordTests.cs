@@ -99,6 +99,54 @@ public sealed class AccountRecordTests
         Assert.Throws<ArgumentException>(() => paired with { RecoveryCodeScheme = null });
     }
 
+    /// <summary>Combined recovery-code transitions rotate or clear the pair in one step.</summary>
+    [Fact]
+    public void Recovery_code_pair_transitions_apply_both_halves_together()
+    {
+        var paired = TestData.Account(recoveryCodeHash: "hash", recoveryCodeScheme: "argon2id");
+
+        var rotated = paired.WithRecoveryCode("new-hash", "new-scheme");
+        Assert.Equal("new-hash", rotated.RecoveryCodeHash);
+        Assert.Equal("new-scheme", rotated.RecoveryCodeScheme);
+        Assert.Equal("hash", paired.RecoveryCodeHash);
+        Assert.Equal("argon2id", paired.RecoveryCodeScheme);
+
+        var cleared = paired.WithoutRecoveryCode();
+        Assert.Null(cleared.RecoveryCodeHash);
+        Assert.Null(cleared.RecoveryCodeScheme);
+        Assert.Equal("hash", paired.RecoveryCodeHash);
+        Assert.Equal("argon2id", paired.RecoveryCodeScheme);
+
+        var added = TestData.Account().WithRecoveryCode("hash", "argon2id");
+        Assert.Equal("hash", added.RecoveryCodeHash);
+        Assert.Equal("argon2id", added.RecoveryCodeScheme);
+
+        Assert.Throws<ArgumentException>(() => paired.WithRecoveryCode("hash-only", null));
+        Assert.Throws<ArgumentException>(() => paired.WithRecoveryCode(null, "scheme-only"));
+        Assert.Throws<ArgumentException>(() => paired.WithRecoveryCode(" ", "scheme"));
+    }
+
+    /// <summary>A password transition replaces the password material and timestamp only.</summary>
+    [Fact]
+    public void With_password_replaces_password_material_and_updated_at()
+    {
+        var account = TestData.Account(
+            recoveryCodeHash: "hash",
+            recoveryCodeScheme: "argon2id");
+
+        var changed = account.WithPassword("new-password-hash", "new-scheme", TestData.Updated);
+
+        Assert.Equal("new-password-hash", changed.PasswordHash);
+        Assert.Equal("new-scheme", changed.PasswordScheme);
+        Assert.Equal(TestData.Updated, changed.UpdatedAt);
+        Assert.Equal("hash", changed.RecoveryCodeHash);
+        Assert.Equal("argon2id", changed.RecoveryCodeScheme);
+        Assert.Equal("hash:alice", account.PasswordHash);
+        Assert.Equal(TestData.Created, account.UpdatedAt);
+        Assert.Throws<ArgumentException>(() => account.WithPassword(" ", "scheme", TestData.Updated));
+        Assert.Throws<ArgumentException>(() => account.WithPassword("hash", "", TestData.Updated));
+    }
+
     /// <summary>The recovery hash and scheme enforce the durable column lengths.</summary>
     [Fact]
     public void Recovery_code_fields_reject_values_over_the_column_length()
