@@ -38,13 +38,100 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private ContentSnapshot Content { get; set; } = ContentSnapshot.Empty;
 
-    /// <summary>Starts a fresh server, replacing any running game.</summary>
-    public async Task StartAsync(CancellationToken cancellationToken)
+    /// <summary>The deterministic world seed of the running development server.</summary>
+    public ulong Seed { get; private set; } = 1;
+
+    /// <summary>Starts a fresh server with the default seed, replacing any running game.</summary>
+    public Task StartAsync(CancellationToken cancellationToken) => StartAsync(1, cancellationToken);
+
+    /// <summary>Starts a fresh development server with a world seed, replacing any running game.</summary>
+    /// <param name="seed">The deterministic world seed.</param>
+    /// <param name="cancellationToken">Cancels the start.</param>
+    public async Task StartAsync(ulong seed, CancellationToken cancellationToken)
     {
         await StopAsync().ConfigureAwait(false);
-        _server = await DevServer.StartAsync(repository, cancellationToken).ConfigureAwait(false);
+        _server = await DevServer.StartAsync(repository, seed, cancellationToken).ConfigureAwait(false);
+        Seed = seed;
         _pumping = new CancellationTokenSource();
         _pump = PumpAsync(_pumping.Token);
+    }
+
+    /// <summary>Pauses the development tick loop.</summary>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The server's pause confirmation.</returns>
+    public Task<string> PauseAsync(CancellationToken cancellationToken = default) =>
+        Server.PauseAsync(cancellationToken);
+
+    /// <summary>Resumes the development tick loop.</summary>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The server's resume confirmation.</returns>
+    public Task<string> ResumeAsync(CancellationToken cancellationToken = default) =>
+        Server.ResumeAsync(cancellationToken);
+
+    /// <summary>Runs a number of ticks on the development server, pausing first when needed.</summary>
+    /// <param name="ticks">The positive number of ticks.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The last tick that completed.</returns>
+    public Task<long> StepTicksAsync(int ticks, CancellationToken cancellationToken = default) =>
+        Server.StepAsync(ticks, cancellationToken);
+
+    /// <summary>Sets the world seed by restarting the development server and rejoining its players.</summary>
+    /// <param name="seed">The deterministic world seed.</param>
+    /// <param name="cancellationToken">Cancels the restart.</param>
+    /// <returns>A summary of the restart and rejoined players.</returns>
+    public async Task<string> SetSeedAsync(ulong seed, CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_server is null)
+            {
+                Seed = seed;
+                return $"No game is running. The next start_game uses seed {seed}.";
+            }
+
+            string[] names = _players.Keys.Order(StringComparer.Ordinal).ToArray();
+            if (_pumping is not null)
+            {
+                await _pumping.CancelAsync().ConfigureAwait(false);
+                await _pump.ConfigureAwait(false);
+                _pumping.Dispose();
+                _pumping = null;
+            }
+
+            foreach (string window in _windows.Keys.ToArray())
+            {
+                CloseWindow(window);
+            }
+
+            Player[] old = [.. _players.Values];
+            _players.Clear();
+            foreach (Player player in old)
+            {
+                await player.DisposeAsync().ConfigureAwait(false);
+            }
+
+            _names.Clear();
+            await _server.RestartAsync(seed, cancellationToken).ConfigureAwait(false);
+            Seed = seed;
+            _pumping = new CancellationTokenSource();
+            _pump = PumpAsync(_pumping.Token);
+
+            var rejoined = new List<string>();
+            foreach (string name in names)
+            {
+                Player player = await JoinAsync(name, register: false, cancellationToken).ConfigureAwait(false);
+                rejoined.Add(With(() => Status(player)));
+            }
+
+            return rejoined.Count == 0
+                ? $"Seed set to {seed}. The development server restarted."
+                : $"Seed set to {seed}. The development server restarted and rejoined {names.Length} player(s).\n{string.Join('\n', rejoined)}";
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     /// <summary>Stops the players and the server.</summary>
@@ -265,6 +352,37 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         return text.ToString().TrimEnd();
     }
 
+    /// <summary>The open trade window as text, or <c>trade: (none)</c>. Call inside <see cref="With{T}"/>.</summary>
+    public string Trade(Player player)
+    {
+        ClientScreens screens = player.Screens;
+        if (!screens.TradeOpen &&
+            screens.TradePartner.IsEmpty &&
+            screens.TradeOffers.Count == 0 &&
+            screens.TradePartnerOffers.Count == 0)
+        {
+            return "trade: (none)";
+        }
+
+        string partner = screens.TradePartner.IsEmpty
+            ? "(none)"
+            : player.World.TryGet(screens.TradePartner, out ReplicaEntity? other)
+                ? Label(other)
+                : screens.TradePartner.ToString();
+        var text = new StringBuilder();
+        text.AppendLine($"trade: {(screens.TradeOpen ? "open" : "closed")} with {partner}");
+        text.AppendLine($"  your offers: {TradeOffers(screens.TradeOffers)}");
+        text.AppendLine($"  their offers: {TradeOffers(screens.TradePartnerOffers)}");
+        text.Append($"  confirmed: you {screens.TradeOwnConfirmed}, them {screens.TradePartnerConfirmed}");
+        return text.ToString();
+    }
+
+    private string TradeOffers(IReadOnlyList<TradeOfferLine> offers) =>
+        offers.Count == 0
+            ? "(none)"
+            : string.Join(", ", offers.Select(offer =>
+                FormattableString.Invariant($"[{offer.InventorySlot}] {ItemName(offer.Item)} x{offer.Amount}")));
+
     /// <summary>The player's accepted quests with progress, readiness and rewards. Call inside <see cref="With{T}"/>.</summary>
     public string Quests(Player player)
     {
@@ -372,6 +490,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         text.Append("inventory: ").AppendLine(Slots(self.Inventory));
         text.Append("equipped: ").AppendLine(Slots(self.Equipment));
         text.AppendLine(Dialogue(player));
+        text.AppendLine(Trade(player));
         text.AppendLine("quests:");
         foreach (string line in Quests(player).Split('\n'))
         {

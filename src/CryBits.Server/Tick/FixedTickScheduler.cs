@@ -133,6 +133,18 @@ public sealed class FixedTickScheduler
         return tick;
     }
 
+    /// <summary>Moves the deadline to one full period after the supplied time.</summary>
+    /// <param name="nowMicroseconds">The monotonic time to rebase to.</param>
+    /// <remarks>
+    /// Used after a development pause or step so resuming starts a fresh cadence instead of treating
+    /// the paused time as simulation lag and catching up.
+    /// </remarks>
+    public void Rebase(long nowMicroseconds)
+    {
+        _deadlineMicroseconds = nowMicroseconds + _periodWholeMicroseconds;
+        _remainder = _periodRemainderMicroseconds;
+    }
+
     /// <summary>Moves the deadline one exact period forward.</summary>
     private void AdvanceDeadline()
     {
@@ -148,10 +160,4 @@ public sealed class FixedTickScheduler
         _deadlineMicroseconds += _periodWholeMicroseconds;
     }
 
-    /// <summary>Rebases the deadline to one period after the supplied time.</summary>
-    private void Rebase(long nowMicroseconds)
-    {
-        _deadlineMicroseconds = nowMicroseconds + _periodWholeMicroseconds;
-        _remainder = _periodRemainderMicroseconds;
-    }
 }

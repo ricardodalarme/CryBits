@@ -17,6 +17,8 @@ builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
     ["--listen"] = $"{ServerOptions.SectionName}:Network:ListenHost",
     ["--port"] = $"{ServerOptions.SectionName}:Network:ListenPort",
     ["--database"] = $"{ServerOptions.SectionName}:ConnectionString",
+    ["--development"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}",
+    ["--seed"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ZoneWorldSeed)}",
 });
 
 // Health and metrics stay on this computer. The default port 5000 is taken by AirPlay on macOS.

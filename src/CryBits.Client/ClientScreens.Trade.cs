@@ -85,8 +85,14 @@ public sealed partial class ClientScreens
     /// <summary>The offer version the last visible trade update named.</summary>
     public int TradeVersion => _tradeVersion;
 
+    /// <summary>Whether the local player confirmed the current offer version.</summary>
+    public bool TradeOwnConfirmed => _tradeConfirmed;
+
     /// <summary>Whether the other participant confirmed the current offer version.</summary>
     public bool TradePartnerConfirmed => _tradePartnerConfirmed;
+
+    /// <summary>The readable status line of the trade window.</summary>
+    public string TradeSummary => TradeStatus();
 
     /// <summary>Selects one nearby player as the trade invite target.</summary>
     /// <param name="player">The nearby player's durable identity.</param>

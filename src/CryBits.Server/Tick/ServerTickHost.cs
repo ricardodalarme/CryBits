@@ -98,6 +98,7 @@ public sealed class ServerTickHost :
     IProtocolErrorSink,
     ICommandRejectionSink,
     ICharacterSpawnTickStep,
+    ITickControl,
     IAsyncDisposable
 {
     /// <summary>A zone that fails this often within <see cref="ZoneFaultWindowSeconds"/> is closed.</summary>
@@ -312,6 +313,20 @@ public sealed class ServerTickHost :
 
     /// <inheritdoc />
     public long FaultedTickCount => _driver.FaultedTickCount;
+
+    /// <inheritdoc />
+    public bool IsPaused => _driver.IsPaused;
+
+    /// <inheritdoc />
+    public Task PauseAsync(CancellationToken cancellationToken = default) =>
+        _driver.PauseAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public void Resume() => _driver.Resume();
+
+    /// <inheritdoc />
+    public Task<Tick> StepAsync(int ticks, CancellationToken cancellationToken = default) =>
+        _driver.StepAsync(ticks, cancellationToken);
 
     /// <summary>The number of observers the tick currently replicates.</summary>
     public int ObserverCount => _observers.Count;

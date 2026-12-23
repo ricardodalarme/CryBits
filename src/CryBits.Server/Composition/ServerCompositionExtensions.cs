@@ -261,7 +261,9 @@ public static class ServerCompositionExtensions
                 content,
                 provider.GetRequiredService<IContentReloadSource>(),
                 provider.GetRequiredService<ServerTelemetry>(),
-                provider.GetRequiredService<TimeProvider>());
+                provider.GetRequiredService<TimeProvider>(),
+                tickControl: provider.GetRequiredService<ServerTickHost>(),
+                development: provider.GetRequiredService<IOptions<ServerOptions>>().Value.Development);
         });
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
@@ -371,6 +373,7 @@ public static class ServerCompositionExtensions
                 adminTeleports: provider.GetRequiredService<AdminTeleportQueue>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
+        services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<ServerTickHost>());
 
         // The health reader resolves the loop through the same instance the runtime owns. The registration is
         // a Try* one so composing the server twice does not append a second entry: the runtime sums the

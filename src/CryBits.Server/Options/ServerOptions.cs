@@ -89,6 +89,15 @@ public sealed record ServerOptions
     /// <summary>Whether players may create accounts from the game.</summary>
     public bool OpenRegistration { get; init; } = true;
 
+    /// <summary>
+    /// Whether development-only administration such as pausing and stepping the tick is allowed.
+    /// </summary>
+    /// <remarks>
+    /// A normal server leaves this false. Only a development server started by the agent play tools turns
+    /// it on, so production exposes no pause or step control.
+    /// </remarks>
+    public bool Development { get; init; }
+
     /// <summary>The listener address.</summary>
     public ServerNetworkOptions Network { get; init; } = new();
 

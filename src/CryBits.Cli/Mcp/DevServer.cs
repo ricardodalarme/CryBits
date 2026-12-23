@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -9,15 +8,19 @@ using CryBits.Core.Ids;
 
 namespace CryBits.Cli.Mcp;
 
-/// <summary>A compiled game, a temporary database and a real server program on a free local port.</summary>
+/// <summary>A compiled game, a temporary database and a real development server program on a free local port.</summary>
 public sealed class DevServer : IDisposable
 {
-    private readonly Process _process;
-    private readonly ConcurrentQueue<string> _log = new();
+    private readonly Lock _logGate = new();
+    private readonly List<string> _log = [];
+    private readonly SemaphoreSlim _console = new(1, 1);
+    private readonly string _program;
+    private Process _process;
 
-    private DevServer(string folder, Process process, int port)
+    private DevServer(string folder, string program, Process process, int port)
     {
         Folder = folder;
+        _program = program;
         _process = process;
         Port = port;
     }
@@ -26,7 +29,10 @@ public sealed class DevServer : IDisposable
     public string Folder { get; }
 
     /// <summary>The UDP port on this computer.</summary>
-    public int Port { get; }
+    public int Port { get; private set; }
+
+    /// <summary>The development world seed the server was started with.</summary>
+    public ulong Seed { get; private set; } = 1;
 
     /// <summary>Whether the server program is still running.</summary>
     public bool IsRunning => !_process.HasExited;
@@ -41,21 +47,159 @@ public sealed class DevServer : IDisposable
         return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), cancellationToken);
     }
 
+    /// <summary>Compiles the sample game, builds the server and starts it with a world seed.</summary>
+    /// <param name="repository">The engine checkout.</param>
+    /// <param name="seed">The deterministic world seed.</param>
+    /// <param name="cancellationToken">Cancels the start.</param>
+    /// <returns>The running server.</returns>
+    public static Task<DevServer> StartAsync(Repository repository, ulong seed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), seed, cancellationToken);
+    }
+
     /// <summary>Compiles a game project, with its modules, builds the server and starts it.</summary>
     /// <param name="repository">The engine checkout.</param>
     /// <param name="game">The game project folder. Its <c>modules/*.dll</c> run with full trust.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <returns>The running server.</returns>
+    public static Task<DevServer> StartAsync(
+        Repository repository,
+        string game,
+        CancellationToken cancellationToken) =>
+        StartAsync(repository, game, 1, cancellationToken);
+
+    /// <summary>Compiles a game project with its modules and starts a development server with a world seed.</summary>
+    /// <param name="repository">The engine checkout.</param>
+    /// <param name="game">The game project folder. Its <c>modules/*.dll</c> run with full trust.</param>
+    /// <param name="seed">The deterministic world seed.</param>
+    /// <param name="cancellationToken">Cancels the start.</param>
+    /// <returns>The running server.</returns>
     public static async Task<DevServer> StartAsync(
         Repository repository,
         string game,
+        ulong seed,
         CancellationToken cancellationToken)
     {
         string folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
         BuildGame(game, folder);
         string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
         int port = FreeUdpPort();
+        Process process = Launch(folder, program, port, seed);
+        var server = new DevServer(folder, program, process, port) { Seed = seed };
+        server.Hook(process);
+        await server.WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
+        return server;
+    }
 
+    /// <summary>Reads the newest lines the server wrote.</summary>
+    /// <param name="lines">How many.</param>
+    /// <returns>The text.</returns>
+    public string Log(int lines)
+    {
+        lock (_logGate)
+        {
+            return string.Join('\n', _log.TakeLast(lines));
+        }
+    }
+
+    /// <summary>Pauses the development tick loop.</summary>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The server's confirmation line.</returns>
+    public async Task<string> PauseAsync(CancellationToken cancellationToken = default) =>
+        Check(await SendConsoleAsync("pause", "Development server paused.", cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Resumes the development tick loop.</summary>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The server's confirmation line.</returns>
+    public async Task<string> ResumeAsync(CancellationToken cancellationToken = default) =>
+        Check(await SendConsoleAsync("resume", "Development server resumed.", cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Pauses if needed and runs exactly the requested number of ticks.</summary>
+    /// <param name="ticks">The positive number of ticks.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The tick that ran last.</returns>
+    public async Task<long> StepAsync(int ticks, CancellationToken cancellationToken = default)
+    {
+        if (ticks <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ticks), "The number of ticks must be positive.");
+        }
+
+        string line = Check(
+            await SendConsoleAsync(
+                FormattableString.Invariant($"step {ticks}"),
+                "Development server stepped.",
+                cancellationToken).ConfigureAwait(false));
+        int tick = line.LastIndexOf("tick=", StringComparison.Ordinal);
+        if (tick < 0 ||
+            !long.TryParse(
+                line.AsSpan(tick + "tick=".Length).Trim(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out long value))
+        {
+            throw new InvalidOperationException($"The server did not report its tick: {line}");
+        }
+
+        return value;
+    }
+
+    /// <summary>Restarts the server process on the same compiled game and database with a new world seed.</summary>
+    /// <param name="seed">The deterministic world seed.</param>
+    /// <param name="cancellationToken">Cancels the restart.</param>
+    /// <returns>The running server.</returns>
+    public async Task RestartAsync(ulong seed, CancellationToken cancellationToken = default)
+    {
+        await StopGracefullyAsync(cancellationToken).ConfigureAwait(false);
+        lock (_logGate)
+        {
+            _log.Clear();
+        }
+
+        int port = FreeUdpPort();
+        Process process = Launch(Folder, _program, port, seed);
+        _process = process;
+        Port = port;
+        Seed = seed;
+        Hook(process);
+        await WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        try
+        {
+            if (!_process.HasExited)
+            {
+                _process.Kill(entireProcessTree: true);
+                _process.WaitForExit(5000);
+            }
+        }
+        finally
+        {
+            _process.Dispose();
+            _console.Dispose();
+        }
+
+        try
+        {
+            Directory.Delete(Folder, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A temporary folder that is still locked is left to the system.
+        }
+    }
+
+    private static string Check(string line) =>
+        line.StartsWith("error[", StringComparison.Ordinal)
+            ? throw new InvalidOperationException(line)
+            : line;
+
+    private static Process Launch(string folder, string program, int port, ulong seed)
+    {
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = folder,
@@ -71,57 +215,124 @@ public sealed class DevServer : IDisposable
             "--port", port.ToString(CultureInfo.InvariantCulture),
             "--database", $"Data Source={Path.Combine(folder, "server.db")}",
             "--urls", "http://127.0.0.1:0",
+            "--development", "true",
+            "--seed", seed.ToString(CultureInfo.InvariantCulture),
+            "--exit-on-eof",
         ];
         foreach (string argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
 
-        Process process = Process.Start(start) ?? throw new InvalidOperationException("The server did not start.");
-        var server = new DevServer(folder, process, port);
-        process.OutputDataReceived += server.Keep;
-        process.ErrorDataReceived += server.Keep;
+        return Process.Start(start) ?? throw new InvalidOperationException("The server did not start.");
+    }
+
+    private void Hook(Process process)
+    {
+        process.OutputDataReceived += Keep;
+        process.ErrorDataReceived += Keep;
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+    }
 
+    private async Task WaitForStartAsync(Process process, CancellationToken cancellationToken)
+    {
         var waited = Stopwatch.StartNew();
-        while (!server._log.Any(static line => line.Contains("Application started", StringComparison.Ordinal)))
+        bool started;
+        while (true)
         {
+            lock (_logGate)
+            {
+                started = _log.Any(static line => line.Contains("Application started", StringComparison.Ordinal));
+            }
+
+            if (started)
+            {
+                return;
+            }
+
             if (process.HasExited || waited.Elapsed > TimeSpan.FromSeconds(60))
             {
-                string log = server.Log(20);
-                server.Dispose();
+                string log = Log(20);
+                Dispose();
                 throw new InvalidOperationException("The server did not start:\n" + log);
             }
 
             await Task.Delay(100, cancellationToken).ConfigureAwait(false);
         }
-
-        return server;
     }
 
-    /// <summary>The newest lines the server wrote.</summary>
-    /// <param name="lines">How many.</param>
-    /// <returns>The text.</returns>
-    public string Log(int lines) => string.Join('\n', _log.TakeLast(lines));
-
-    /// <inheritdoc />
-    public void Dispose()
+    private async Task StopGracefullyAsync(CancellationToken cancellationToken)
     {
-        if (!_process.HasExited)
+        if (_process.HasExited)
         {
-            _process.Kill(entireProcessTree: true);
-            _process.WaitForExit(5000);
+            return;
         }
 
-        _process.Dispose();
         try
         {
-            Directory.Delete(Folder, recursive: true);
+            _process.StandardInput.Close();
+            await _process.WaitForExitAsync(cancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken)
+                .ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is TimeoutException or OperationCanceledException or IOException)
         {
-            // A temporary folder that is still locked is left to the system.
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_process.HasExited)
+            {
+                _process.Kill(entireProcessTree: true);
+                _process.WaitForExit(5000);
+            }
+        }
+    }
+
+    private async Task<string> SendConsoleAsync(
+        string command,
+        string expected,
+        CancellationToken cancellationToken)
+    {
+        await _console.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            int start;
+            lock (_logGate)
+            {
+                start = _log.Count;
+            }
+
+            await _process.StandardInput.WriteLineAsync(command).ConfigureAwait(false);
+            await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+            var waited = Stopwatch.StartNew();
+            while (waited.Elapsed < TimeSpan.FromSeconds(15))
+            {
+                lock (_logGate)
+                {
+                    for (var index = start; index < _log.Count; index++)
+                    {
+                        string line = _log[index];
+                        if (line.Contains(expected, StringComparison.Ordinal) ||
+                            line.StartsWith("error[", StringComparison.Ordinal))
+                        {
+                            return line;
+                        }
+                    }
+                }
+
+                if (_process.HasExited)
+                {
+                    throw new InvalidOperationException("The development server stopped before answering:\n" + Log(20));
+                }
+
+                await Task.Delay(20, cancellationToken).ConfigureAwait(false);
+            }
+
+            throw new InvalidOperationException($"The development server did not answer '{command}'.\n{Log(20)}");
+        }
+        finally
+        {
+            _console.Release();
         }
     }
 
@@ -153,10 +364,13 @@ public sealed class DevServer : IDisposable
             return;
         }
 
-        _log.Enqueue(line.Data);
-        while (_log.Count > 500)
+        lock (_logGate)
         {
-            _log.TryDequeue(out _);
+            _log.Add(line.Data);
+            if (_log.Count > 10_000)
+            {
+                _log.RemoveRange(0, _log.Count - 10_000);
+            }
         }
     }
 }

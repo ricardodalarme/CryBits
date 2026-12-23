@@ -1105,6 +1105,7 @@ public sealed class SessionActor : IAsyncDisposable
             AdminErrors.PersistenceFailed => 5,
             AdminErrors.SaveFailed => 6,
             AdminErrors.ReloadFailed => 7,
+            AdminErrors.DevelopmentOnly => 8,
             _ => 1,
         };
     }
