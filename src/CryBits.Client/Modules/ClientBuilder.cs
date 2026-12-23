@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Client.Input;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Events;
+using Gum.Wireframe;
 
 namespace CryBits.Client.Modules;
 
@@ -214,6 +215,11 @@ public sealed class ClientBuilder : GamePartBuilder
 {
     private readonly Dictionary<string, NamedValue> _values = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CommandBinding> _bindings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ModuleWidget> _widgets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EntityVisual> _visuals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ModuleSound> _sounds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ModuleEventSound> _eventSounds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ModuleScreen> _screens = new(StringComparer.Ordinal);
     private readonly List<ModuleEventHandler> _eventHandlers = [];
 
     private string Module => Game.CurrentModule?.Name ?? "(program)";
@@ -266,6 +272,93 @@ public sealed class ClientBuilder : GamePartBuilder
         return this;
     }
 
+    /// <summary>Adds a custom Gum widget factory that screens can instantiate by name.</summary>
+    /// <param name="name">The widget's namespaced name (e.g. <c>mining.progress_bar</c>).</param>
+    /// <param name="create">Builds the widget instance from the current context.</param>
+    public ClientBuilder AddWidget(string name, Func<ModuleWidgetContext, GraphicalUiElement> create)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        ModuleNames.Check("widget", name, Game.CurrentModule);
+        if (!_widgets.TryAdd(name, new ModuleWidget(name, Module, create)))
+        {
+            throw new ModuleException($"{Module}: widget '{name}' is already added by {_widgets[name].Module}.");
+        }
+
+        return this;
+    }
+
+    /// <summary>Adds an entity visual rendered for any replicated entity carrying <typeparamref name="TComponent"/>.</summary>
+    /// <typeparam name="TComponent">A replicated component registered with <c>AddComponent</c>.</typeparam>
+    /// <param name="name">The visual's namespaced name.</param>
+    /// <param name="draw">Emits draw items for the entity without exposing replica internals.</param>
+    public ClientBuilder AddEntityVisual<TComponent>(string name, Action<TComponent, EntityVisualContext> draw)
+        where TComponent : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(draw);
+        ModuleNames.Check("visual", name, Game.CurrentModule);
+        if (!_visuals.TryAdd(name, new EntityVisual<TComponent>(name, Module, draw)))
+        {
+            throw new ModuleException($"{Module}: visual '{name}' is already added by {_visuals[name].Module}.");
+        }
+
+        return this;
+    }
+
+    /// <summary>Adds a named sound asset that the module or screens can play.</summary>
+    /// <param name="name">The sound's namespaced name.</param>
+    /// <param name="sound">The sound asset identifier.</param>
+    public ClientBuilder AddSound(string name, AssetId sound)
+    {
+        ModuleNames.Check("sound", name, Game.CurrentModule);
+        if (!_sounds.TryAdd(name, new ModuleSound(name, Module, sound)))
+        {
+            throw new ModuleException($"{Module}: sound '{name}' is already added by {_sounds[name].Module}.");
+        }
+
+        return this;
+    }
+
+    /// <summary>Maps a replicated server event to a sound asset played when the event arrives.</summary>
+    /// <typeparam name="TEvent">An event registered with <c>AddEvent</c>.</typeparam>
+    /// <param name="name">The event-sound mapping's namespaced name.</param>
+    /// <param name="select">Returns the sound asset to play, or <see langword="null"/> to play nothing.</param>
+    public ClientBuilder AddEventSound<TEvent>(string name, Func<TEvent, AssetId?> select)
+        where TEvent : struct
+    {
+        ArgumentNullException.ThrowIfNull(select);
+        ModuleNames.Check("sound", name, Game.CurrentModule);
+        if (!_eventSounds.TryAdd(name, new ModuleEventSound<TEvent>(name, Module, select)))
+        {
+            throw new ModuleException($"{Module}: sound '{name}' is already added by {_eventSounds[name].Module}.");
+        }
+
+        return this;
+    }
+
+    /// <summary>Registers a default screen file that games can copy into their <c>ui</c> folder and customize.</summary>
+    /// <param name="name">The screen's namespaced name (e.g. <c>mining.window</c>).</param>
+    /// <param name="relativePath">Relative path inside the game's <c>ui</c> folder.</param>
+    /// <param name="readContent">Returns the default screen markup.</param>
+    public ClientBuilder AddScreen(string name, string relativePath, Func<string> readContent)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        ArgumentNullException.ThrowIfNull(readContent);
+        ModuleNames.Check("screen", name, Game.CurrentModule);
+        if (!_screens.TryAdd(name, new ModuleScreen(name, Module, relativePath, readContent)))
+        {
+            throw new ModuleException($"{Module}: screen '{name}' is already added by {_screens[name].Module}.");
+        }
+
+        return this;
+    }
+
+    /// <summary>Registers a default screen file from inline markup.</summary>
+    public ClientBuilder AddScreen(string name, string relativePath, string content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return AddScreen(name, relativePath, () => content);
+    }
+
     /// <inheritdoc />
     public override object Complete(GameModel model)
     {
@@ -273,7 +366,12 @@ public sealed class ClientBuilder : GamePartBuilder
         var client = new ClientModel(
             [.. _values.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
             [.. _bindings.Values.OrderBy(b => b.Name, StringComparer.Ordinal)],
-            [.. _eventHandlers]);
+            [.. _eventHandlers],
+            [.. _widgets.Values.OrderBy(w => w.Name, StringComparer.Ordinal)],
+            [.. _visuals.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
+            [.. _sounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
+            [.. _eventSounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
+            [.. _screens.Values.OrderBy(s => s.Name, StringComparer.Ordinal)]);
 
         foreach (var value in client.Values)
         {
@@ -281,6 +379,15 @@ public sealed class ClientBuilder : GamePartBuilder
             {
                 throw new ModuleException(
                     $"{value.Module}: '{value.Name}' uses {value.ComponentType.Name}, which no module registers with AddComponent.");
+            }
+        }
+
+        foreach (var visual in client.Visuals)
+        {
+            if (!model.Components.Contains(visual.ComponentType))
+            {
+                throw new ModuleException(
+                    $"{visual.Module}: '{visual.Name}' uses {visual.ComponentType.Name}, which no module registers with AddComponent.");
             }
         }
 
@@ -299,6 +406,15 @@ public sealed class ClientBuilder : GamePartBuilder
             {
                 throw new ModuleException(
                     $"{handler.Module}: an event handler uses {handler.EventType.Name}, which no module registers with AddEvent.");
+            }
+        }
+
+        foreach (var sound in client.EventSounds)
+        {
+            if (!model.Events.Contains(sound.EventType))
+            {
+                throw new ModuleException(
+                    $"{sound.Module}: '{sound.Name}' uses {sound.EventType.Name}, which no module registers with AddEvent.");
             }
         }
 

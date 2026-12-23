@@ -3,12 +3,27 @@ using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Rendering.DrawLists;
+using Gum.Wireframe;
 using Mining.Shared;
 
 namespace Mining.Client;
 
 public sealed class MiningClient : IClientModule
 {
+    /// <summary>The sound asset played when mining strikes an ore node.</summary>
+    public static readonly AssetId StrikeSound = new(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
+
+    private const string DefaultWindowMarkup =
+        """
+        {
+          "name": "MiningWindow",
+          "bindings": { "level": "mining.level" },
+          "actions": { "mine": "mygame.mine" }
+        }
+        """;
+
     public void Configure(ClientBuilder client) => client
         .AddValue("mining.level", (MiningSkill skill) => skill.Level)
         .BindCommand(
@@ -21,5 +36,30 @@ public sealed class MiningClient : IClientModule
             events.Text(new LocalizationKey("mining.mined")),
             events.NameOf(mined.Ore),
             mined.ExperienceGained,
-            mined.Level)));
+            mined.Level)))
+        .AddWidget("mining.progress_bar", context =>
+        {
+            var bar = new GraphicalUiElement
+            {
+                Name = $"MiningLevel_{context.ReadValue("mining.level") ?? "0"}",
+            };
+            return bar;
+        })
+        .AddEntityVisual<MiningSkill>("mining.pickaxe_badge", (skill, visual) =>
+        {
+            if (skill.Level > 0)
+            {
+                visual.DrawList.Add(new DrawSprite(
+                    StrikeSound,
+                    new RectF(visual.Position.X, visual.Position.Y - 12, 8, 8),
+                    null,
+                    Layer: 5,
+                    YSort: visual.Position.Y,
+                    new Rgba(210, 175, 80, 255),
+                    SpriteFlip.None));
+            }
+        })
+        .AddSound("mining.strike", StrikeSound)
+        .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound)
+        .AddScreen("mining.window", "Screens/MiningWindow.json", DefaultWindowMarkup);
 }

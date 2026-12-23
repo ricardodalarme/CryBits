@@ -168,4 +168,109 @@ public sealed class ClientModuleTests
             folder.Delete(recursive: true);
         }
     }
+
+    private sealed class DuplicateWidgetModule : IClientModule
+    {
+        public void Configure(ClientBuilder client) =>
+            client.AddWidget("mining.progress_bar", _ => new Gum.Wireframe.GraphicalUiElement());
+    }
+
+    private sealed class DuplicateVisualModule : IClientModule
+    {
+        public void Configure(ClientBuilder client) =>
+            client.AddEntityVisual<MiningSkill>("mining.pickaxe_badge", static (_, _) => { });
+    }
+
+    private sealed class DuplicateSoundModule : IClientModule
+    {
+        public void Configure(ClientBuilder client) =>
+            client.AddSound("mining.strike", MiningClient.StrikeSound);
+    }
+
+    private sealed class DuplicateScreenModule : IClientModule
+    {
+        public void Configure(ClientBuilder client) =>
+            client.AddScreen("mining.window", "Screens/MiningWindow.json", "{}");
+    }
+
+    [Fact]
+    public void Mining_window_shows_live_level_creates_widget_draws_visual_plays_sound_and_sends_command()
+    {
+        var model = new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build();
+        var host = new ClientModuleHost(model);
+        var sink = new Sink();
+        var source = new Source(new MiningSkill(12, 40));
+        var target = new EntityHandle(9, 1);
+        var input = new InputContext(target, EntityKind.Npc, MiningContent.NodeDefinition);
+
+        // Live value & command without any custom interface code.
+        Assert.Equal("12", host.Bridge.ReadValue("mining.level", source));
+        Assert.True(host.Bridge.TryInvokeAction("mygame.mine", in input, sink));
+        Assert.Equal(new Mine(target), sink.Sent);
+
+        // Custom Gum widget receives live module values.
+        var widget = host.Bridge.TryCreateWidget("mining.progress_bar", source, sink, () => input);
+        Assert.NotNull(widget);
+        Assert.Equal("MiningLevel_12", widget!.Name);
+
+        // Entity visual draws through DrawListBuilder without replica internals.
+        var drawList = new CryBits.Rendering.DrawLists.DrawListBuilder();
+        var visualCtx = new EntityVisualContext(
+            EntityKey.New(),
+            EntityKind.Player,
+            new CryBits.Core.Math.WorldPosition(100, 200),
+            CryBits.Core.Math.Direction.Down,
+            drawList);
+        Assert.Equal(1, host.Bridge.DrawEntityVisuals(source, in visualCtx));
+        Assert.Single(drawList.Build().Commands);
+
+        // Named sound & event sound resolve cleanly.
+        Assert.Equal(MiningClient.StrikeSound, host.Bridge.FindSound("mining.strike"));
+        var mined = new Mined(10, 40, 12, new ContentId<OreDefinition>(Guid.NewGuid()));
+        Assert.Equal(MiningClient.StrikeSound, host.Bridge.SelectEventSound(mined));
+
+        // Default screen copies to a game's ui/ folder and preserves customized copies.
+        var uiDir = Directory.CreateTempSubdirectory("crybits-module-screens");
+        try
+        {
+            var written = host.Bridge.CopyDefaultScreens(uiDir.FullName);
+            Assert.Equal(["Screens/MiningWindow.json"], written);
+            var screenPath = Path.Combine(uiDir.FullName, "Screens/MiningWindow.json");
+            Assert.Contains("mining.level", File.ReadAllText(screenPath), StringComparison.Ordinal);
+            Assert.Contains("mygame.mine", File.ReadAllText(screenPath), StringComparison.Ordinal);
+
+            // Game maker customizes the screen; re-copying does not overwrite it.
+            File.WriteAllText(screenPath, "{ \"custom\": true }");
+            Assert.Empty(host.Bridge.CopyDefaultScreens(uiDir.FullName, overwrite: false));
+            Assert.Equal("{ \"custom\": true }", File.ReadAllText(screenPath));
+        }
+        finally
+        {
+            uiDir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Duplicate_widget_visual_sound_and_screen_names_fail_naming_both_modules()
+    {
+        var wEx = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateWidgetModule>().Build());
+        Assert.Contains("MiningClient", wEx.Message, StringComparison.Ordinal);
+        Assert.Contains("DuplicateWidgetModule", wEx.Message, StringComparison.Ordinal);
+
+        var vEx = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateVisualModule>().Build());
+        Assert.Contains("MiningClient", vEx.Message, StringComparison.Ordinal);
+        Assert.Contains("DuplicateVisualModule", vEx.Message, StringComparison.Ordinal);
+
+        var sEx = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateSoundModule>().Build());
+        Assert.Contains("MiningClient", sEx.Message, StringComparison.Ordinal);
+        Assert.Contains("DuplicateSoundModule", sEx.Message, StringComparison.Ordinal);
+
+        var scEx = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateScreenModule>().Build());
+        Assert.Contains("MiningClient", scEx.Message, StringComparison.Ordinal);
+        Assert.Contains("DuplicateScreenModule", scEx.Message, StringComparison.Ordinal);
+    }
 }
