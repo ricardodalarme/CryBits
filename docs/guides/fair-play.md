@@ -31,14 +31,15 @@ A **Safe** map area does the same for one rectangle. The `fairPlay` group of `ru
 | `regenInCombat` | true | Pools keep regenerating in combat |
 | `maxLevelDifference` | 0 | Largest level gap for player combat; 0 allows any |
 | `playerDamagePercent` | 100 | Share of damage that players deal to each other |
-| `protectWhileBusy` | true | Players talking to an NPC or shopping cannot be hit |
+| `protectWhileBusy` | true | Players talking to an NPC or shopping cannot be hit, unless they are in a fight |
 | `lootOwnerSeconds` | 30 | How long monster loot belongs to the killer (and their party); 0 is free for all |
 | `dropOwnerSeconds` | 0 | How long a player-dropped item belongs to the dropper; 0 is free for all |
 | `groundSeconds` | 300 | How long an item stays on the ground before it disappears |
-| `maxGroundItems` | 500 | Maximum ground stacks per zone; the oldest cheap stacks go first |
+| `maxGroundItems` | 500 | Maximum ground stacks per zone; whoever has the most stacks loses their cheapest oldest first |
 
-Safety does not cover someone who recently attacked a player first: they can be hit back, even in a
-safe place. Attacking a player also ends your own protection. Monsters ignore all of these rules.
+Safety does not cover someone who recently attacked a player first: they can be hit, even in a safe
+place or on a safe map, and no protection covers them. Whoever hits out of a safe place can be hit back.
+Attacking a player also ends your own protection. Monsters ignore all of these rules.
 
 Refused attacks say why. A player is told when they walk into danger and when they are safe again.
 

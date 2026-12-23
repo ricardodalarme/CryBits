@@ -88,6 +88,7 @@ public sealed class GroundItemSystem : ISystem
     private readonly List<EntityHandle> _removing = [];
     private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
     private readonly HashSet<EntityKey> _loot = [];
+    private readonly Dictionary<EntityKey, int> _held = [];
 
     /// <summary>Initializes the ground-item system.</summary>
     /// <param name="reservations">
@@ -619,7 +620,19 @@ public sealed class GroundItemSystem : ISystem
 
         while (active >= limit)
         {
+            // The largest holder gives way first, so flooding the ground only clears one's own stacks.
+            _held.Clear();
+            foreach (var handle in world.Query<GroundItem>())
+            {
+                if (!IsStaged(handle))
+                {
+                    var holder = HolderOf(world, handle);
+                    _held[holder] = _held.GetValueOrDefault(holder) + 1;
+                }
+            }
+
             var victim = EntityHandle.None;
+            var victimHeld = 0;
             var victimValue = long.MaxValue;
             var victimDespawn = long.MaxValue;
 
@@ -634,15 +647,18 @@ public sealed class GroundItemSystem : ISystem
                 var price = context.Content.Definitions.Items.TryGet(item.Item, out var definition)
                     ? Math.Max(definition.Price, 0)
                     : 0;
+                var held = _held[HolderOf(world, handle)];
                 var value = (long)price * Math.Max(item.Amount, 0);
                 var despawn = item.DespawnTick > 0 ? item.DespawnTick : long.MaxValue;
 
                 if (victim.IsNone
-                    || value < victimValue
-                    || (value == victimValue && despawn < victimDespawn)
-                    || (value == victimValue && despawn == victimDespawn && handle.Index < victim.Index))
+                    || held > victimHeld
+                    || (held == victimHeld && value < victimValue)
+                    || (held == victimHeld && value == victimValue && despawn < victimDespawn)
+                    || (held == victimHeld && value == victimValue && despawn == victimDespawn && handle.Index < victim.Index))
                 {
                     victim = handle;
+                    victimHeld = held;
                     victimValue = value;
                     victimDespawn = despawn;
                 }
@@ -657,6 +673,12 @@ public sealed class GroundItemSystem : ISystem
             active--;
         }
     }
+
+    /// <summary>Who dropped or earned a stack, or empty when nobody did.</summary>
+    private EntityKey HolderOf(World world, EntityHandle handle) =>
+        _owners.TryGetValue(world.Entities.Key(handle), out var dropped)
+            ? dropped.Key
+            : world.Read<GroundItem>(handle).Owner;
 
     /// <summary>Computes the deterministic durable key of the next ground stack.</summary>
     private static EntityKey GroundKey(in SystemContext context, int spawnIndex) =>

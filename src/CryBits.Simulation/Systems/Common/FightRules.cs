@@ -50,14 +50,9 @@ public static class FightRules
 
         var rules = content.Rules.FairPlay;
 
-        // Someone who attacked a player cannot hide in a safe place afterwards.
-        if (!IsAggressor(rules, world, tick, target)
-            && (IsSafePlace(content, world, attacker) || IsSafePlace(content, world, target)))
-        {
-            return false;
-        }
-
-        if (!IsFightingAllowed(content, world.Read<Position>(target).Map))
+        // Someone who attacked a player loses the cover of safe places and maps, and of their protection.
+        var aggressor = IsAggressor(rules, world, tick, target);
+        if (!aggressor && IsSheltered(content, world, attacker, target))
         {
             return false;
         }
@@ -75,7 +70,13 @@ public static class FightRules
             return false;
         }
 
-        if (rules.ProtectWhileBusy && IsBusy(world, target))
+        if (aggressor)
+        {
+            return true;
+        }
+
+        // Talking or shopping protects only someone who is not fighting.
+        if (rules.ProtectWhileBusy && IsBusy(world, target) && !InCombat(world, tick, target))
         {
             return false;
         }
@@ -131,7 +132,9 @@ public static class FightRules
         var now = tick.Tick.Value;
         var pvp = attacker != target && IsPlayer(world, attacker) && IsPlayer(world, target);
         var rules = content.Rules.FairPlay;
-        var unprovoked = pvp && !IsAggressor(rules, world, tick, target);
+        // Whoever hits out of safety can be answered, even when the target had it coming.
+        var unprovoked = pvp
+            && (!IsAggressor(rules, world, tick, target) || IsSheltered(content, world, attacker, target));
         var seconds = pvp ? rules.PlayerCombatSeconds : rules.CombatSeconds;
         var until = seconds > 0 ? now + ((long)seconds * tick.Rate.Hertz) : 0;
 
@@ -200,6 +203,12 @@ public static class FightRules
             MapFightRule.Safe => false,
             _ => content.Rules.FairPlay.PlayersCanFight,
         };
+
+    /// <summary>Whether a safe place or the map's rule would keep two players from hurting each other.</summary>
+    private static bool IsSheltered(ContentSnapshot content, World world, EntityHandle attacker, EntityHandle target) =>
+        IsSafePlace(content, world, attacker)
+        || IsSafePlace(content, world, target)
+        || !IsFightingAllowed(content, world.Read<Position>(target).Map);
 
     private static bool IsSafePlace(ContentSnapshot content, World world, EntityHandle entity)
     {

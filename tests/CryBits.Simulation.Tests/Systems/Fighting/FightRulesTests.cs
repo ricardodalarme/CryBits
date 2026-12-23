@@ -30,9 +30,10 @@ public sealed class FightRulesTests
     private static CommandRejectionReason? Attack(
         GameRules rules,
         ImmutableArray<MapArea> areas = default,
-        Action<CoreZone, EntityHandle, EntityHandle>? arrange = null)
+        Action<CoreZone, EntityHandle, EntityHandle>? arrange = null,
+        MapFightRule fightRule = MapFightRule.Game)
     {
-        var content = CoreSystemTestKit.NewContent(rules, areas: areas);
+        var content = CoreSystemTestKit.NewContent(rules, areas: areas, fightRule: fightRule);
         var zone = CoreSystemTestKit.NewZone(content);
         var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
@@ -96,6 +97,68 @@ public sealed class FightRulesTests
         var victim = world.World.Read<CombatComponent>(bruna);
         Assert.Equal((1300L, 1000L), (attacker.FightUntilTick, attacker.AggressionTick));
         Assert.Equal((1300L, 0L), (victim.FightUntilTick, victim.AggressionTick));
+    }
+
+    [Theory]
+    [InlineData(false, MapFightRule.Game, false)]
+    [InlineData(true, MapFightRule.Game, true)]
+    [InlineData(false, MapFightRule.Safe, false)]
+    [InlineData(true, MapFightRule.Safe, false)]
+    [InlineData(false, MapFightRule.Free, true)]
+    [InlineData(true, MapFightRule.Free, true)]
+    public void Each_map_rule_decides_whether_players_fight(bool gameAllows, MapFightRule rule, bool hits) =>
+        Assert.Equal(
+            hits ? null : CommandRejectionReason.SafeArea,
+            Attack(
+                Fighting with { FairPlay = Fighting.FairPlay with { PlayersCanFight = gameAllows } },
+                fightRule: rule));
+
+    [Fact]
+    public void Someone_who_attacked_a_player_can_be_hit_back_on_a_safe_map() =>
+        Assert.Null(Attack(Fighting, fightRule: MapFightRule.Safe, arrange: (zone, _, bruna) => Aggressor(zone, bruna)));
+
+    [Fact]
+    public void Hitting_from_safety_marks_the_hitter_so_it_can_be_answered()
+    {
+        // Rows up to the second are safe, so Alice stands inside and Bruna outside.
+        var area = new MapArea(1, MapAreaKind.Safe, new WorldRect(0, 0, 4 * WorldUnits.PerTile, 3 * WorldUnits.PerTile));
+        CoreZone? world = null;
+        EntityHandle alice = default;
+        Assert.Null(Attack(Fighting, [area], (zone, a, bruna) =>
+        {
+            (world, alice) = (zone, a);
+            Aggressor(zone, bruna);
+        }));
+
+        Assert.Equal(1000L, world!.World.Read<CombatComponent>(alice).AggressionTick);
+    }
+
+    [Fact]
+    public void Arrival_protection_does_not_cover_someone_who_just_attacked() =>
+        Assert.Null(Attack(Fighting, arrange: (zone, _, bruna) =>
+        {
+            Aggressor(zone, bruna);
+            using var write = zone.World.Write<CombatComponent>(bruna);
+            write.Value = write.Value with { ProtectedUntilTick = 2000 };
+        }));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Shopping_does_not_protect_a_player_who_is_fighting(bool attackedSomeone) =>
+        Assert.Null(Attack(Fighting, arrange: (zone, _, bruna) =>
+        {
+            zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
+            using var write = zone.World.Write<CombatComponent>(bruna);
+            write.Value = attackedSomeone
+                ? write.Value with { AggressionTick = 990 }
+                : write.Value with { FightUntilTick = 1100 };
+        }));
+
+    private static void Aggressor(CoreZone zone, EntityHandle player)
+    {
+        using var write = zone.World.Write<CombatComponent>(player);
+        write.Value = write.Value with { AggressionTick = 990 };
     }
 
     [Fact]

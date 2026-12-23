@@ -757,6 +757,27 @@ public sealed class GroundItemSystemTests
         zone.Spatial.Validate(zone.World);
     }
 
+    /// <summary>A player who floods the ground pushes out their own stacks, not someone else's.</summary>
+    [Fact]
+    public void Flooding_the_ground_does_not_clear_another_players_stack()
+    {
+        var content = GroundItemTestKit.NewContent(fairPlay: FairPlayRules.Default with { MaxGroundItems = 3 });
+        var zone = new GroundZone(content);
+        var alice = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Gold, 1)));
+        var bruna = zone.AddPlayer(2, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Elixir, 5)));
+
+        zone.AddCommand(new DropItemCommand(alice, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        for (var tick = 2; tick <= 6; tick++)
+        {
+            zone.AddCommand(new DropItemCommand(bruna, (uint)tick, 0, 1));
+            zone.RunPhase(SystemPhase.GlobalDomain, tick);
+        }
+
+        Assert.Equal(3, Grounds(zone).Length);
+        Assert.Contains(Grounds(zone), handle => zone.World.Read<GroundItem>(handle).Item == GroundItemTestKit.Gold);
+    }
+
     /// <summary>Asserts the single rejection reason of the phase.</summary>
     private static void AssertRejected(GroundZone zone, CommandRejectionReason reason)
     {
