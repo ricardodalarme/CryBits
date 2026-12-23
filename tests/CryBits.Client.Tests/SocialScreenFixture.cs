@@ -278,6 +278,15 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         return slots;
     }
 
+    /// <summary>Sends a delta that changes only the other player's health.</summary>
+    public void EnqueueOtherHealth(uint sequence, int health) =>
+        EnqueueSnapshot(SnapshotFactory.Encode(
+            sequence,
+            baselineSequence: sequence - 1,
+            serverTick: 101,
+            updates: [SnapshotFactory.Update(OtherAlias, ReplicaComponentMask.Vitals(health, 30, 100, 50))],
+            map: ClientContentFixture.Map));
+
     private void EnqueueSnapshot(byte[] payload) =>
         Connection.EnqueueRaw(ChannelKind.Snapshots, 0, MessageChannel.Snapshots, payload);
 

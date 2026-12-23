@@ -57,6 +57,28 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task A_nearby_players_health_change_refreshes_the_open_lists()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+        screens.TradeOpen = true;
+        screens.Update();
+        fixture.EnqueueOtherHealth(2, 70);
+        await fixture.PumpUntilAsync(
+            () => fixture.World.TryGet(SocialScreenFixture.Other, out var other) && other.Vitals.Hp == 70,
+            "the first health change never arrived");
+        long before = screens.Bindings.Version;
+
+        fixture.EnqueueOtherHealth(3, 55);
+
+        await fixture.PumpUntilAsync(
+            () => screens.Bindings.Version > before,
+            "the new health never refreshed the interface");
+        ListEntry friend = Assert.Single(screens.Bindings.Lists[ClientScreens.TradeNearbyList]());
+        Assert.Contains("HP 55/100", friend.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Party_waiting_state_and_refusal_are_visible()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
