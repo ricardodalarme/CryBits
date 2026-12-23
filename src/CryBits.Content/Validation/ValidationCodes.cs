@@ -84,6 +84,9 @@ public static class ValidationCodes
     /// <summary>A module definition names an id that does not exist.</summary>
     public const string MissingModuleReference = "content.reference.missing-module-reference";
 
+    /// <summary>A module definition breaks its own rules.</summary>
+    public const string InvalidModuleDefinition = "content.module.invalid-definition";
+
     /// <summary>An asset reference does not exist in the asset catalog.</summary>
     public const string MissingAsset = "content.reference.missing-asset";
 

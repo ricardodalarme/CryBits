@@ -13,7 +13,7 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct MissingReference(string Field, Type Target, Guid Id);
 
 /// <summary>
-/// Finds the ids a definition of a module type names that do not exist.
+/// Checks a definition of a module type: its own rules and the ids it names.
 /// </summary>
 /// <remarks>
 /// The editor and the server use the same walk, so content the editor calls valid also starts. Ids of
@@ -32,6 +32,28 @@ public static class ModuleReferences
         var missing = new List<MissingReference>();
         Walk(content, missing, "", definition, 0);
         return missing;
+    }
+
+    /// <summary>What a definition that validates itself says is wrong with it.</summary>
+    /// <param name="definition">A definition of a module type.</param>
+    /// <returns>Each problem its <c>Validate</c> method reports; empty when it has none.</returns>
+    public static IReadOnlyList<string> Problems(object definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var validate = definition.GetType().GetMethod("Validate", BindingFlags.Instance | BindingFlags.Public, Type.EmptyTypes);
+        if (validate is null || !typeof(IEnumerable<string>).IsAssignableFrom(validate.ReturnType))
+        {
+            return [];
+        }
+
+        try
+        {
+            return validate.Invoke(definition, null) is IEnumerable<string> problems ? [.. problems] : [];
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is not null)
+        {
+            return [exception.InnerException.Message];
+        }
     }
 
     private static void Walk(DefinitionSet content, List<MissingReference> missing, string path, object? value, int depth)

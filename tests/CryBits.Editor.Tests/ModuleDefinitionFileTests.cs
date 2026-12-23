@@ -106,6 +106,21 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         Assert.Equal(files, Directory.GetFiles(Ores).Length);
     }
 
+    [Fact]
+    public void A_value_the_module_refuses_is_an_error_and_the_project_still_opens()
+    {
+        var file = HandWriteCopper();
+        File.WriteAllText(file, File.ReadAllText(file).Replace("25,", "0,", StringComparison.Ordinal));
+
+        var folder = ProjectFolder.Open(_game);
+
+        var problem = Assert.Single(
+            ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
+            static d => d.Code == ValidationCodes.InvalidModuleDefinition);
+        Assert.Contains("experience", problem.Message, StringComparison.Ordinal);
+        Assert.Equal($"mygame.ore/{CopperId.Value:D}", problem.Source);
+    }
+
     private static ContentSnapshot WithOres(
         ContentSnapshot snapshot,
         Func<IEnumerable<OreDefinition>, IEnumerable<OreDefinition>> change) =>

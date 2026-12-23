@@ -1,7 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -93,31 +92,6 @@ internal static class ModuleDefinitionJson
         return JsonSerializer.SerializeToNode(definition, definition.GetType(), WriteOptions) as JsonObject
             ?? throw new InvalidOperationException(
                 FormattableString.Invariant($"'{definition.GetType().Name}' did not serialize to a JSON object."));
-    }
-
-    /// <summary>Returns the validation problems a definition reports, if it validates itself.</summary>
-    internal static IEnumerable<string> Validate(object definition)
-    {
-        ArgumentNullException.ThrowIfNull(definition);
-        var validate = definition.GetType()
-            .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-            .FirstOrDefault(static method =>
-                string.Equals(method.Name, "Validate", StringComparison.Ordinal) &&
-                method.GetParameters().Length == 0 &&
-                typeof(IEnumerable<string>).IsAssignableFrom(method.ReturnType));
-        if (validate is null)
-        {
-            return [];
-        }
-
-        try
-        {
-            return validate.Invoke(definition, null) is IEnumerable<string> problems ? problems.ToArray() : [];
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            return [exception.InnerException.Message];
-        }
     }
 
     private sealed class LocalizationKeyConverter : JsonConverter<LocalizationKey>

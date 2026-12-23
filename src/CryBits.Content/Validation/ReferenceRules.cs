@@ -73,13 +73,19 @@ internal static class ReferenceRules
             {
                 var id = idProperty.GetValue(definition)!;
                 var value = (Guid)id.GetType().GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(id)!;
+                var source = ValidationSources.Definition(DefinitionTypeNames.Of(catalog.DefinitionType), value);
+                foreach (var problem in ModuleReferences.Problems(definition))
+                {
+                    context.Error(ValidationCodes.InvalidModuleDefinition, problem, source);
+                }
+
                 foreach (var missing in ModuleReferences.FindMissing(definition, context.Definitions))
                 {
                     context.Error(
                         ValidationCodes.MissingModuleReference,
                         FormattableString.Invariant(
                             $"The field '{missing.Field}' refers to {missing.Target.Name} {missing.Id:D}, which does not exist."),
-                        ValidationSources.Definition(catalog.DefinitionType.Name, value));
+                        source);
                 }
             }
         }
