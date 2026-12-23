@@ -372,6 +372,17 @@
     "ui.screen.characters.name": "Name",
     "ui.screen.characters.class": "Class",
     "ui.screen.characters.create": "Create character",
-    "ui.screen.characters.logout": "Log out"
+    "ui.screen.characters.logout": "Log out",
+    "ui.party.declined": "Invitation declined.",
+    "ui.party.declining": "Declining {0}'s invitation...",
+    "ui.party.invite_declined_by": "{0} declined your party invitation.",
+    "ui.party.invited_by": "{0} invited you to a party. Press Accept or Leave to decline.",
+    "ui.trade.both_confirmed": "Both confirmed. Committing...",
+    "ui.trade.closed": "The trade closed.",
+    "ui.trade.expired": "The trade expired.",
+    "ui.trade.invited": "{0} wants to trade. Offer items or confirm.",
+    "ui.trade.invited_unknown": "A trade invitation arrived.",
+    "ui.trade.offer_updated": "Trade offers changed.",
+    "ui.trade.partner_confirmed": "{0} confirmed. Confirm to trade."
   }
 }

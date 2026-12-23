@@ -372,6 +372,17 @@
     "ui.screen.characters.name": "Nome",
     "ui.screen.characters.class": "Classe",
     "ui.screen.characters.create": "Criar personagem",
-    "ui.screen.characters.logout": "Sair"
+    "ui.screen.characters.logout": "Sair",
+    "ui.party.declined": "Convite recusado.",
+    "ui.party.declining": "Recusando o convite de {0}...",
+    "ui.party.invite_declined_by": "{0} recusou seu convite de grupo.",
+    "ui.party.invited_by": "{0} convidou você para um grupo. Pressione Aceitar ou Sair para recusar.",
+    "ui.trade.both_confirmed": "Ambos confirmaram. Finalizando...",
+    "ui.trade.closed": "A troca foi encerrada.",
+    "ui.trade.expired": "A troca expirou.",
+    "ui.trade.invited": "{0} quer trocar. Ofereça itens ou confirme.",
+    "ui.trade.invited_unknown": "Um convite de troca chegou.",
+    "ui.trade.offer_updated": "As ofertas da troca mudaram.",
+    "ui.trade.partner_confirmed": "{0} confirmou. Confirme para trocar."
   }
 }

@@ -373,7 +373,7 @@ public sealed partial class ClientScreens
             case TradeChangeKind.Invited:
                 TradeOpen = true;
                 _tradeMessage = _tradePartner.IsEmpty
-                    ? Local("ui.trade.invited", "A trade invitation arrived.")
+                    ? Local("ui.trade.invited_unknown", "A trade invitation arrived.")
                     : Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", NameOfKey(_tradePartner));
                 break;
 
