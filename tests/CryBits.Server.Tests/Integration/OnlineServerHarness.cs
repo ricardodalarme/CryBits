@@ -213,7 +213,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     private readonly ZoneState _initialZone;
     private readonly ZoneState? _initialSecondZone;
     private readonly SessionDrainer _drainer;
-    private readonly ILoggerFactory _loggerFactory = NullLoggerFactory.Instance;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly List<SessionActor> _created = [];
     private Task? _runTask;
     private bool _managerStarted;
@@ -231,10 +231,13 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         bool startSessionManager = true,
         Func<PartyRegistry, ICharacterSpawner>? spawnerFactory = null,
         ContentSnapshot? contentSnapshot = null,
-        bool withSecondZone = false)
+        bool withSecondZone = false,
+        IReadOnlyList<ISystem>? systems = null,
+        ILoggerFactory? loggerFactory = null)
     {
         Clock = new FakeServerClock();
         Content = contentSnapshot ?? BuildContent();
+        _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         _initialZone = ReplicationTestKit.NewZone(Content, zoneId: TestData.Zone);
         SecondZoneId = new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212"));
         _initialSecondZone = withSecondZone
@@ -325,6 +328,15 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             SystemDescriptor.FromInstance(AttackProbe),
             SystemDescriptor.FromInstance(new CharacterSnapshotSystem(Persistence, Parties)),
         };
+
+        if (systems is not null)
+        {
+            for (var index = 0; index < systems.Count; index++)
+            {
+                descriptors.Add(SystemDescriptor.FromInstance(systems[index]));
+            }
+        }
+
         var definitions = new List<ServerZoneDefinition>
         {
             ServerZoneDefinition.Create(

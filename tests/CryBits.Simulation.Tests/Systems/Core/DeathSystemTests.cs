@@ -1,4 +1,5 @@
 using CryBits.Content.Rules;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -222,6 +223,178 @@ public sealed class DeathSystemTests
         zone.Spatial.Validate(zone.World);
     }
 
+    /// <summary>A respawn whose class start is in another zone requests a transfer and leaves the corpse here.</summary>
+    [Fact]
+    public void Cross_zone_respawn_requests_a_zone_transfer_without_moving_the_corpse()
+    {
+        var zone = CrossZoneRespawnZone();
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
+        zone.World.Add(player, default(ZoneTransfer));
+
+        zone.RunPhase(SystemPhase.PostSimulation, 10);
+        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+
+        zone.RunPhase(SystemPhase.PostSimulation, 11);
+
+        var position = zone.World.Read<Position>(player);
+        Assert.Equal(CoreSystemTestKit.Map, position.Map);
+        Assert.Equal(new TilePosition(4, 4), position.Tile);
+        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.True(zone.World.Has<Spawn>(player));
+        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+
+        var transfer = zone.World.Read<ZoneTransfer>(player);
+        Assert.True(transfer.HasTarget);
+        Assert.Equal(OtherZone, transfer.TargetZone);
+        Assert.Equal(CoreSystemTestKit.WarpMap, transfer.TargetMap);
+        Assert.Equal(CoreSystemTestKit.ClassStart, transfer.TargetPosition);
+        Assert.Equal(TransferState.Requested, transfer.State);
+
+        Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
+        Assert.Equal(0, zone.Events<EntityWarpedEvent>().Length);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>A pending cross-zone respawn is not requested or written again on later ticks.</summary>
+    [Fact]
+    public void Cross_zone_respawn_does_not_repeat_the_request_while_one_is_pending()
+    {
+        var zone = CrossZoneRespawnZone();
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
+        zone.World.Add(player, default(ZoneTransfer));
+
+        zone.RunPhase(SystemPhase.PostSimulation, 10);
+        zone.RunPhase(SystemPhase.PostSimulation, 11);
+
+        ulong revision = zone.World.Revision;
+        var transfer = zone.World.Read<ZoneTransfer>(player);
+        var spawn = zone.World.Read<Spawn>(player);
+
+        zone.RunPhase(SystemPhase.PostSimulation, 12);
+
+        Assert.Equal(revision, zone.World.Revision);
+        Assert.Equal(transfer, zone.World.Read<ZoneTransfer>(player));
+        Assert.Equal(spawn, zone.World.Read<Spawn>(player));
+        Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
+        Assert.Equal(0, zone.Events<EntityWarpedEvent>().Length);
+    }
+
+    /// <summary>A missing respawn map defers instead of writing an unvalidated position.</summary>
+    [Fact]
+    public void Missing_respawn_map_defers_the_cross_zone_respawn()
+    {
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            vitals: new VitalsRules(0, 0, 0));
+        var zone = CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(rules, classStartMap: CoreSystemTestKit.WarpMap));
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
+        zone.World.Add(player, default(ZoneTransfer));
+
+        zone.RunPhase(SystemPhase.PostSimulation, 10);
+        zone.RunPhase(SystemPhase.PostSimulation, 11);
+
+        Assert.Equal(CoreSystemTestKit.Map, zone.World.Read<Position>(player).Map);
+        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(12, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
+        Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>An external revive cancels a pending cross-zone respawn request and keeps the character alive.</summary>
+    [Fact]
+    public void Revive_cancels_a_pending_cross_zone_respawn_transfer()
+    {
+        var zone = CrossZoneRespawnZone();
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
+        zone.World.Add(player, default(ZoneTransfer));
+
+        zone.RunPhase(SystemPhase.PostSimulation, 10);
+        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        Assert.True(zone.World.Read<ZoneTransfer>(player).HasTarget);
+
+        using (var write = zone.World.Write<VitalsComponent>(player))
+        {
+            var vitals = write.Value;
+            write.Value = vitals with { Hp = vitals.MaxHp };
+        }
+
+        zone.RunPhase(SystemPhase.PostSimulation, 12);
+
+        Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
+        Assert.Equal(0, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(CoreSystemTestKit.Map, zone.World.Read<Position>(player).Map);
+        Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>
+    /// Clearing a stale revive ledger cancels only a respawn-authored transfer; a pending warp in the same
+    /// window is left for the host.
+    /// </summary>
+    [Fact]
+    public void Clearing_a_stale_ledger_keeps_a_pending_warp_transfer_for_a_revived_player()
+    {
+        var zone = CrossZoneRespawnZone();
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4));
+        zone.World.Add(player, new Spawn(default, new TilePosition(4, 4), 0, 50));
+        var warp = new ZoneTransfer(
+            OtherZone,
+            CoreSystemTestKit.WarpMap,
+            new TilePosition(2, 2),
+            TransferState.Requested);
+        zone.World.Add(player, warp);
+
+        zone.RunPhase(SystemPhase.PostSimulation, 60);
+
+        Assert.Equal(0, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(warp, zone.World.Read<ZoneTransfer>(player));
+        Assert.Equal(100, zone.World.Read<VitalsComponent>(player).Hp);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>
+    /// Clearing a stale revive ledger on an NPC keeps its pending warp transfer; only the death ledger is
+    /// reset.
+    /// </summary>
+    [Fact]
+    public void Clearing_a_stale_ledger_keeps_a_pending_warp_transfer_for_a_revived_npc()
+    {
+        var zone = CrossZoneRespawnZone();
+        var npc = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(4, 4));
+        using (var write = zone.World.Write<Spawn>(npc))
+        {
+            var spawn = write.Value;
+            write.Value = spawn with { RespawnAtTick = 50 };
+        }
+
+        var warp = new ZoneTransfer(
+            OtherZone,
+            CoreSystemTestKit.WarpMap,
+            new TilePosition(2, 2),
+            TransferState.Requested);
+        zone.World.Add(npc, warp);
+
+        zone.RunPhase(SystemPhase.PostSimulation, 60);
+
+        Assert.Equal(0, zone.World.Read<Spawn>(npc).RespawnAtTick);
+        Assert.Equal(warp, zone.World.Read<ZoneTransfer>(npc));
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>Two fresh runs of a cross-zone respawn request produce the same state hash.</summary>
+    [Fact]
+    public void Cross_zone_respawn_request_is_deterministic()
+    {
+        var first = CrossZoneRespawnHash();
+        var second = CrossZoneRespawnHash();
+
+        Assert.NotEqual(ContentHash.Empty, first);
+        Assert.Equal(first, second);
+    }
+
     /// <summary>Death snaps a mid-step sub-tile position back to the tile centre.</summary>
     [Fact]
     public void Mid_step_death_snaps_the_corpse_to_the_tile_centre()
@@ -333,6 +506,35 @@ public sealed class DeathSystemTests
             movement: new MovementRules(1024, 1024, 3, 2),
             vitals: new VitalsRules(0, 0, 0));
         return CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(rules, blocked));
+    }
+
+    /// <summary>The zone the class start map belongs to when it differs from the corpse's map.</summary>
+    private static readonly ZoneId OtherZone = new(Guid.Parse("77777777-8888-4999-8aaa-bbbbbbbbbbbb"));
+
+    /// <summary>Builds a zone whose class starts on a map of another zone.</summary>
+    private static CoreZone CrossZoneRespawnZone()
+    {
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            vitals: new VitalsRules(0, 0, 0));
+        return CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(
+                rules,
+                classStartMap: CoreSystemTestKit.WarpMap,
+                includeWarpMap: true,
+                warpMapZone: OtherZone));
+    }
+
+    /// <summary>Runs death and the cross-zone respawn request, returning the state hash.</summary>
+    private static ContentHash CrossZoneRespawnHash()
+    {
+        var zone = CrossZoneRespawnZone();
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
+        zone.World.Add(player, default(ZoneTransfer));
+
+        zone.RunPhase(SystemPhase.PostSimulation, 10);
+        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        return StateHasher.Hash(zone.World);
     }
 
     /// <summary>Builds a zone whose class starts on the secondary map.</summary>
