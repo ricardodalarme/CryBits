@@ -34,3 +34,15 @@ public interface IInventoryReservationQuery
     /// <returns><see langword="true"/> when the slot is reserved and must not be mutated.</returns>
     bool IsSlotReserved(EntityKey owner, int inventorySlot);
 }
+
+/// <summary>A reservation seam that can also keep a slot empty until the end of the tick's effects.</summary>
+public interface ISlotHolds : IInventoryReservationQuery
+{
+    /// <summary>Reserves one slot until <see cref="ReleaseHeld"/>.</summary>
+    /// <param name="owner">The inventory owner.</param>
+    /// <param name="inventorySlot">The slot.</param>
+    void Hold(EntityKey owner, int inventorySlot);
+
+    /// <summary>Releases every held slot.</summary>
+    void ReleaseHeld();
+}

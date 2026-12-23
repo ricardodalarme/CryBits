@@ -137,7 +137,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.Hotbar, nameof(HotbarState), 200),
             (ComponentId.ShopSession, nameof(ShopSession), 20),
             (ComponentId.GroundItem, nameof(GroundItem), 56),
-            (ComponentId.DialogueSession, nameof(DialogueSession), 28),
+            (ComponentId.DialogueSession, nameof(DialogueSession), 32),
             (ComponentId.QuestLog, nameof(QuestLog), 4608),
             (ComponentId.CustomVitals, nameof(CustomVitals), 112),
             (ComponentId.MapAreaContact, nameof(MapAreaContact), 4),

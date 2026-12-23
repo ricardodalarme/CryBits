@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -17,6 +18,8 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Chat;
+using CryBits.Simulation.Effects;
+using CryBits.Simulation.Variables;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Dialogues;
@@ -159,7 +162,7 @@ internal static class DialogueQuestTestKit
 
     /// <summary>Creates the fixture content snapshot.</summary>
     /// <returns>The pinned content.</returns>
-    internal static ContentSnapshot NewContent()
+    internal static ContentSnapshot NewContent(ImmutableArray<DialogueChoice> greetingChoices = default)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -269,7 +272,7 @@ internal static class DialogueQuestTestKit
                     {
                         Key = "greet",
                         Text = new LocalizationKey("dialogue.greet"),
-                        Choices =
+                        Choices = !greetingChoices.IsDefault ? greetingChoices :
                         [
                             new DialogueChoice
                             {
@@ -497,6 +500,7 @@ internal sealed class DialogueQuestZone
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
+        Variables = new VariableStore();
 
         ISystem[] systems =
         [
@@ -506,10 +510,11 @@ internal sealed class DialogueQuestZone
             new LevelingSystem(),
             new DeathSystem(Parties),
             new HotbarSystem(),
-            new InventorySystem(reservations),
+            new InventorySystem(reservations, variables: Variables, parties: Parties),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations),
-            new DialogueSystem(reservations),
+            new DialogueSystem(reservations, variables: Variables, parties: Parties),
+            new EffectSystem(reservations, variables: Variables, parties: Parties),
             new QuestSystem(Parties),
             new ChatSystem(),
             new GroundItemSystem(reservations),
@@ -542,6 +547,9 @@ internal sealed class DialogueQuestZone
 
     /// <summary>The deterministic random streams.</summary>
     internal ZoneRandomStreams Random { get; }
+
+    /// <summary>The variables the dialogue and its effects share.</summary>
+    internal VariableStore Variables { get; }
 
     /// <summary>The party registry shared with the quest system.</summary>
     internal PartyRegistry Parties { get; }

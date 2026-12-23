@@ -43,10 +43,9 @@ namespace CryBits.Simulation.Effects;
 /// same effect applied at the same depth is deterministic on every host.
 /// </para>
 /// <para>
-/// The system runs after the inventory system that produces its item-use requests and before the
-/// equipment, shop, and dialogue systems so every writer of <see cref="CryBits.Contracts.Components.InventoryState"/>
-/// and <see cref="CryBits.Contracts.Components.Vitals"/> has an explicit ordering path. It reads and
-/// writes only through scoped ECS writes and never mutates static state.
+/// The system runs after the inventory and dialogue systems that produce its requests. A slot emptied by
+/// consuming an item stays held until here (<see cref="ISlotHolds"/>), so nothing the systems between them
+/// hand out can take the place of an item that is about to be given back.
 /// </para>
 /// <para>
 /// <b>Ordering for producers.</b> Any system that adds <see cref="EffectRequest"/> values in
@@ -110,6 +109,9 @@ public sealed class EffectSystem : ISystem
     private int _applications;
     private readonly List<(EntityHandle Actor, ConsumedItem Consumed)> _spent = [];
     private readonly HashSet<(EntityHandle Actor, ConsumedItem Consumed)> _applied = [];
+    private readonly Dictionary<(EntityHandle Actor, ConsumedItem Consumed), CommandRejectionReason> _refused = [];
+    private readonly List<Planned> _planned = [];
+    private readonly Dictionary<EntityHandle, InventoryState> _bags = [];
 
     /// <summary>Initializes the effect system.</summary>
     /// <param name="reservations">
@@ -194,30 +196,24 @@ public sealed class EffectSystem : ISystem
             }
         }
 
-        // Follow-ups are appended behind the roots and carry no consumed item.
+        // Follow-ups are appended behind the roots and carry no action or consumed item.
         _spent.Clear();
         _applied.Clear();
-        for (var index = 0; index < _dispatch.Count; index++)
+        _refused.Clear();
+        for (var first = 0; first < _dispatch.Count;)
         {
-            var request = _dispatch[index];
-            var applied = ApplyRequest(context, request);
-            if (request.Consumed.Item.IsEmpty)
+            var action = _dispatch[first].Action;
+            var end = first + 1;
+            while (action is not null && end < _dispatch.Count && ReferenceEquals(_dispatch[end].Action, action))
             {
-                continue;
+                end++;
             }
 
-            var use = (request.Source, request.Consumed);
-            if (!_spent.Contains(use))
-            {
-                _spent.Add(use);
-            }
-
-            if (applied)
-            {
-                _applied.Add(use);
-            }
+            Run(context, first, end);
+            first = end;
         }
 
+        (_reservations as ISlotHolds)?.ReleaseHeld();
         foreach (var (actor, consumed) in _spent)
         {
             if (!_applied.Contains((actor, consumed)))
@@ -225,6 +221,127 @@ public sealed class EffectSystem : ISystem
                 GiveBack(context, actor, consumed);
             }
         }
+    }
+
+    // One request, or every request of one action: decide them all, then apply all or none.
+    private void Run(in SystemContext context, int first, int end)
+    {
+        var request = _dispatch[first];
+        var use = (request.Source, request.Consumed);
+        if (!request.Consumed.Item.IsEmpty && !_spent.Contains(use))
+        {
+            _spent.Add(use);
+        }
+
+        if (request.Action is { } action && !GateHolds(context, request.Source, action))
+        {
+            Refuse(context, request, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        _planned.Clear();
+        var used = false;
+        for (var index = first; index < end; index++)
+        {
+            used |= Plan(context, _dispatch[index]);
+        }
+
+        if (request.Action is not null && ItemsDoNotMove(context) is { } reason)
+        {
+            Refuse(context, request, reason);
+            return;
+        }
+
+        foreach (var planned in _planned)
+        {
+            used |= Apply(context, planned);
+        }
+
+        if (used && !request.Consumed.Item.IsEmpty)
+        {
+            _applied.Add(use);
+        }
+    }
+
+    private void Refuse(in SystemContext context, in EffectRequest request, CommandRejectionReason reason)
+    {
+        if (!request.Consumed.Item.IsEmpty)
+        {
+            // Giving the item back tells the player.
+            _refused[(request.Source, request.Consumed)] = reason;
+            return;
+        }
+
+        context.Events?.Emit(new CommandRejectedEvent(
+            request.Source, request.Action!.Sequence, reason, context.Tick.Tick));
+    }
+
+    private bool GateHolds(in SystemContext context, EntityHandle actor, EffectAction action)
+    {
+        if (action.Gate.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        if (!context.World.Entities.IsAlive(actor))
+        {
+            return false;
+        }
+
+        var conditions = new ConditionContext(
+            context.World,
+            context.Content,
+            actor,
+            variables: _variables,
+            parties: _parties,
+            random: DeterministicRandom.Create(action.GateSeed));
+        return ConditionEvaluator.EvaluateAll(in conditions, action.Gate).Passed;
+    }
+
+    // Why the planned item moves cannot all happen, or null when they can.
+    private CommandRejectionReason? ItemsDoNotMove(in SystemContext context)
+    {
+        var world = context.World;
+        _bags.Clear();
+        foreach (var planned in _planned)
+        {
+            var recipient = planned.Recipient;
+            var (item, amount) = planned.Effect switch
+            {
+                GiveItemEffect give => (give.Item, give.Amount),
+                TakeItemEffect take => (take.Item, take.Amount),
+                _ => (default, 0),
+            };
+            if (amount <= 0 || !world.Has<InventoryState>(recipient) || !context.Content.Definitions.Items.TryGet(item, out _))
+            {
+                continue;
+            }
+
+            if (!_bags.TryGetValue(recipient, out var bag))
+            {
+                bag = world.Read<InventoryState>(recipient);
+            }
+
+            var owner = world.Entities.Key(recipient);
+            InventoryState next;
+            if (planned.Effect is GiveItemEffect)
+            {
+                if (InventoryOperations.TryAdd(context.Content, bag, item, amount, _reservations, owner, out next)
+                    != InventoryFailure.None)
+                {
+                    return CommandRejectionReason.InventoryFull;
+                }
+            }
+            else if (InventoryOperations.TryRemove(context.Content, bag, item, amount, _reservations, owner, out next)
+                != InventoryFailure.None)
+            {
+                return CommandRejectionReason.InvalidState;
+            }
+
+            _bags[recipient] = next;
+        }
+
+        return null;
     }
 
     private void GiveBack(in SystemContext context, EntityHandle actor, in ConsumedItem consumed)
@@ -258,11 +375,14 @@ public sealed class EffectSystem : ISystem
         }
 
         context.Events?.Emit(new CommandRejectedEvent(
-            actor, consumed.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+            actor,
+            consumed.Sequence,
+            _refused.GetValueOrDefault((actor, consumed), CommandRejectionReason.InvalidState),
+            context.Tick.Tick));
     }
 
-    // True when the request did something, or rolled its chance, so a consumed item stays spent.
-    private bool ApplyRequest(in SystemContext context, in EffectRequest request)
+    // Decides who one request reaches. True when a chance was rolled and missed: the request still did its part.
+    private bool Plan(in SystemContext context, in EffectRequest request)
     {
         var world = context.World;
 
@@ -279,14 +399,9 @@ public sealed class EffectSystem : ISystem
         }
 
         EffectResolution.Recipients(world, _parties, request, _recipients);
-        var used = false;
+        var missed = false;
         foreach (var recipient in _recipients)
         {
-            if (_applications >= _dispatch.MaxApplications)
-            {
-                break;
-            }
-
             // Only a revive reaches the dead.
             if (IsDead(world, recipient) != request.Effect is ReviveEffect)
             {
@@ -300,44 +415,57 @@ public sealed class EffectSystem : ISystem
 
             if (request.Effect.ChancePercent < 100 && _random.NextInt32(100) >= request.Effect.ChancePercent)
             {
-                used = true;
+                missed = true;
                 continue;
             }
 
             var effect = Resolve(context, request, recipient);
-            var effectContext = new EffectContext(
-                world,
-                context.Content,
-                context.Tick,
-                context.Spatial,
-                context.Events,
-                _reservations,
-                _dispatch,
-                request.Source,
-                recipient,
-                request.Depth,
-                _parties,
-                _variables,
-                _random.NextUInt64());
-
-            if (!handler.Apply(effectContext, effect))
-            {
-                continue;
-            }
-
-            _applications++;
-            used = true;
-            context.Events?.Emit(
-                new EffectAppliedEvent(
-                    request.Source,
-                    recipient,
-                    FixedString64.From(effect.Type),
-                    AmountOf(effect),
-                    request.Depth,
-                    context.Tick.Tick));
+            _planned.Add(new Planned(request, handler, effect, recipient, _random.NextUInt64()));
         }
 
-        return used;
+        return missed;
+    }
+
+    private bool Apply(in SystemContext context, in Planned planned)
+    {
+        var (request, handler, effect, recipient, seed) = planned;
+        // An earlier effect of the same action may have killed the recipient.
+        if (_applications >= _dispatch.MaxApplications
+            || IsDead(context.World, recipient) != request.Effect is ReviveEffect)
+        {
+            return false;
+        }
+
+        var effectContext = new EffectContext(
+            context.World,
+            context.Content,
+            context.Tick,
+            context.Spatial,
+            context.Events,
+            _reservations,
+            _dispatch,
+            request.Source,
+            recipient,
+            request.Depth,
+            _parties,
+            _variables,
+            seed);
+
+        if (!handler.Apply(effectContext, effect))
+        {
+            return false;
+        }
+
+        _applications++;
+        context.Events?.Emit(
+            new EffectAppliedEvent(
+                request.Source,
+                recipient,
+                FixedString64.From(effect.Type),
+                AmountOf(effect),
+                request.Depth,
+                context.Tick.Tick));
+        return true;
     }
 
     private static bool IsDead(World world, EntityHandle entity) =>
@@ -401,4 +529,11 @@ public sealed class EffectSystem : ISystem
         ApplyStatusEffect apply => apply.DurationTicks,
         _ => 0,
     };
+
+    private readonly record struct Planned(
+        EffectRequest Request,
+        EffectHandler Handler,
+        Effect Effect,
+        EntityHandle Recipient,
+        ulong Seed);
 }

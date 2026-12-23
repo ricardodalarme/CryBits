@@ -10,7 +10,9 @@ using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Testing.Fakes;
 using Xunit;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
 using Position = CryBits.Contracts.Components.Position;
@@ -172,6 +174,78 @@ public sealed class EffectSystemTests
         Assert.Equal(2, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
         var rejected = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(7u, rejected.Sequence);
+    }
+
+    /// <summary>A failed price refuses the whole use, so the item and the bag stay as they were.</summary>
+    [Fact]
+    public void Item_effects_that_move_items_apply_together_or_not_at_all()
+    {
+        var content = WithElixir(elixir => elixir with
+        {
+            PotionExperience = 0,
+            Effects =
+            [
+                new GiveItemEffect(InventoryTestKit.Gold, 10),
+                new TakeItemEffect(InventoryTestKit.Rock, 1),
+            ],
+        });
+        var zone = InventoryTestKit.NewZone(content);
+        var player = zone.AddPlayer(
+            PlayerKey,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+
+        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        var inventory = zone.World.Read<InventoryState>(player);
+        Assert.Equal(InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)), inventory);
+    }
+
+    /// <summary>A purchase in the same tick cannot take the place of an item that will be given back.</summary>
+    [Fact]
+    public void A_given_back_item_keeps_its_slot_when_something_else_arrives_the_same_tick()
+    {
+        var content = WithElixir(elixir => elixir with
+        {
+            PotionExperience = 0,
+            Effects = [new ApplyStatusEffect("burning", 10)],
+        });
+        var trades = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, new InMemoryTradeJournal(), 1);
+        var zone = InventoryTestKit.NewZone(content, trades);
+        var full = InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1));
+        full = full.WithSlot(1, new ItemStack(InventoryTestKit.Gold, 500));
+        for (var slot = 2; slot < full.Slots.Length; slot++)
+        {
+            full = full.WithSlot(slot, new ItemStack(InventoryTestKit.Sword, 1));
+        }
+
+        var player = zone.AddPlayer(
+            PlayerKey,
+            new TilePosition(1, 1),
+            inventory: full,
+            session: new ShopSession(InventoryTestKit.Market, Open: true));
+
+        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.AddCommand(new ShopBuyCommand(player, 8, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(full, zone.World.Read<InventoryState>(player));
+    }
+
+    private static ContentSnapshot WithElixir(Func<ItemDefinition, ItemDefinition> change)
+    {
+        var content = InventoryTestKit.NewContent();
+        Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Elixir, out var elixir));
+        Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Rock, out var rock));
+        Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Gold, out var gold));
+        Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Sword, out var sword));
+        return content.WithDefinitions(new DefinitionSet(
+            content.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>([change(elixir), rock, gold, sword]),
+            content.Definitions.Npcs,
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
     }
 
     /// <summary>A refused use keeps the item and tells only the player why, in words.</summary>

@@ -7,7 +7,10 @@ namespace CryBits.Contracts.Components;
 /// <param name="Speaker">The NPC that talks.</param>
 /// <param name="Dialogue">The conversation, or empty when there is none.</param>
 /// <param name="Node">The index of the node being said.</param>
-public readonly record struct DialogueSession(EntityHandle Speaker, ContentId<DialogueDefinition> Dialogue, int Node)
+/// <param name="Roll">
+/// Seeds the chance conditions of the choices, so a choice that was offered is still allowed when answered.
+/// </param>
+public readonly record struct DialogueSession(EntityHandle Speaker, ContentId<DialogueDefinition> Dialogue, int Node, uint Roll = 0)
 {
     /// <summary>Gets a value indicating whether a conversation is open.</summary>
     public bool IsOpen => !Dialogue.IsEmpty;
