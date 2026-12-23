@@ -79,6 +79,11 @@ internal static class LocalizationRules
         {
             Add(definition.Name);
             AddOptional(definition.Description, Add);
+            foreach (var look in definition.Looks)
+            {
+                Add(look.Name);
+                AddOptional(look.Description, Add);
+            }
         }
 
         foreach (var definition in context.Definitions.Items.All)

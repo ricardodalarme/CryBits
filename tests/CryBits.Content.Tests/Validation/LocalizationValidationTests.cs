@@ -1,6 +1,8 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -39,6 +41,27 @@ public sealed class LocalizationValidationTests
             ValidationCodes.MissingKey,
             DiagnosticSeverity.Error,
             ValidationTestData.SecondMapNameKey.Value);
+    }
+
+    /// <summary>A class look's name and description keys must exist too.</summary>
+    [Fact]
+    public void Missing_look_keys_are_reported()
+    {
+        var look = new LookDefinition
+        {
+            Id = new ContentId<LookDefinition>(Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001")),
+            Name = new LocalizationKey("look.missing.name"),
+            Description = new LocalizationKey("look.missing.description"),
+            Layers = [new LookLayer { Role = LookLayerRole.Body, Sheet = ValidationTestData.SpriteAssetId }],
+        };
+
+        var report = ContentValidator.Validate(
+            ValidationTestData.CreateSnapshot(classes: [ValidationTestData.CreateClass() with { Looks = [look] }]));
+
+        ValidationAssertions.AssertContains(
+            report, ValidationCodes.MissingKey, DiagnosticSeverity.Error, "look.missing.name");
+        ValidationAssertions.AssertContains(
+            report, ValidationCodes.MissingKey, DiagnosticSeverity.Error, "look.missing.description");
     }
 
     /// <summary>An empty translation is a warning, not a blocking error.</summary>
