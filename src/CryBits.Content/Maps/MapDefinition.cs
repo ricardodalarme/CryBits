@@ -62,6 +62,9 @@ public sealed record MapDefinition
     /// <summary>The tile bounds of the map, in tiles.</summary>
     public required TileRect Bounds { get; init; }
 
+    /// <summary>Whether players can hurt each other on this map.</summary>
+    public MapFightRule FightRule { get; init; }
+
     /// <summary>The ambient presentation settings of the map.</summary>
     public required MapEnvironment Environment { get; init; }
 

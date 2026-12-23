@@ -567,6 +567,11 @@ public sealed partial class ClientScreens
         CommandRejectionReason.Unauthorized => "ui.refusal.unauthorized",
         CommandRejectionReason.UnknownTarget => "ui.refusal.unknown_target",
         CommandRejectionReason.RequirementNotMet => "ui.refusal.requirement_not_met",
+        CommandRejectionReason.SafeArea => "ui.refusal.safe_area",
+        CommandRejectionReason.TargetProtected => "ui.refusal.target_protected",
+        CommandRejectionReason.SameParty => "ui.refusal.same_party",
+        CommandRejectionReason.InCombat => "ui.refusal.in_combat",
+        CommandRejectionReason.NotYourLoot => "ui.refusal.not_your_loot",
         _ => null,
     };
 
@@ -584,6 +589,11 @@ public sealed partial class ClientScreens
         CommandRejectionReason.Unauthorized => "You cannot do that.",
         CommandRejectionReason.UnknownTarget => "That is no longer there.",
         CommandRejectionReason.RequirementNotMet => "Your level or stats do not meet what a slot needs.",
+        CommandRejectionReason.SafeArea => "Players cannot fight here.",
+        CommandRejectionReason.TargetProtected => "That player is protected right now.",
+        CommandRejectionReason.SameParty => "You cannot hurt your own party.",
+        CommandRejectionReason.InCombat => "Not while you are in combat.",
+        CommandRejectionReason.NotYourLoot => "That is not yours yet.",
         _ => null,
     };
 

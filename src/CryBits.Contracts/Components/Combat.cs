@@ -21,11 +21,17 @@ namespace CryBits.Contracts.Components;
 /// <param name="LastAttackTick">The tick of the last resolved attack, or zero when none was made.</param>
 /// <param name="CooldownTicks">The number of ticks that must elapse between two attacks.</param>
 /// <param name="LastHitTick">The tick this entity last took damage, or zero when it never did.</param>
+/// <param name="FightTick">The tick this entity last gave or took damage, or zero when it never did.</param>
+/// <param name="AggressionTick">The tick this entity last attacked a player unprovoked, or zero.</param>
+/// <param name="ProtectedUntilTick">Players cannot hurt this entity before this tick.</param>
 public readonly record struct Combat(
     EntityHandle Target,
     long LastAttackTick,
     int CooldownTicks,
-    long LastHitTick = 0)
+    long LastHitTick = 0,
+    long FightTick = 0,
+    long AggressionTick = 0,
+    long ProtectedUntilTick = 0)
 {
     /// <summary>Gets a value indicating whether this entity currently has an attack target.</summary>
     /// <remarks>

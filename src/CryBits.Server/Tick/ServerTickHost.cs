@@ -1051,7 +1051,15 @@ public sealed class ServerTickHost :
 
             using (var write = target.World.Write<Combat>(handle))
             {
-                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks);
+                // A door does not end a fight, and the new place gives a moment of protection.
+                var left = write.Value;
+                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
+                {
+                    FightTick = left.FightTick,
+                    AggressionTick = left.AggressionTick,
+                    ProtectedUntilTick = tick.Value
+                        + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
+                };
             }
 
             using (var write = target.World.Write<ShopSession>(handle))
@@ -2270,6 +2278,7 @@ public sealed class ServerTickHost :
         }
 
         EntityHandle handle = spawned.Value;
+        Protect(zone, handle, ticket.Content, tick);
         _ = _persistence.EnsureCharacterBound(spawn.Key, spawn.Record);
         _spawned[ticket.SessionId] = new SpawnedCharacter(ticket.Zone, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
@@ -2281,6 +2290,21 @@ public sealed class ServerTickHost :
                 "Session {SessionId} closed before its character spawn result could be delivered; the spawn was rolled back.",
                 ticket.SessionId);
         }
+    }
+
+    /// <summary>Gives a character that just entered the world a moment that players cannot hit.</summary>
+    private void Protect(ZoneState zone, EntityHandle handle, ContentSnapshot content, Tick tick)
+    {
+        if (!zone.World.Has<Combat>(handle))
+        {
+            return;
+        }
+
+        using var write = zone.World.Write<Combat>(handle);
+        write.Value = write.Value with
+        {
+            ProtectedUntilTick = tick.Value + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
+        };
     }
 
     private void DeliverSpawnFailure(CharacterSpawnTicket ticket, string code, string detail)

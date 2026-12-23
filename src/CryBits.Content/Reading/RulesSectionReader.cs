@@ -46,8 +46,20 @@ internal static class RulesSectionReader
         var shops = new ShopRules(reader.ReadInt32(), reader.ReadInt32());
 
         var tileSize = reader.ReadInt32();
+        var fairPlay = new FairPlayRules
+        {
+            PlayersCanFight = reader.ReadBool(),
+            PartyCanHurt = reader.ReadBool(),
+            ProtectedBelowLevel = reader.ReadInt32(),
+            ProtectionSeconds = reader.ReadInt32(),
+            CombatSeconds = reader.ReadInt32(),
+            LootOwnerSeconds = reader.ReadInt32(),
+            DropOwnerSeconds = reader.ReadInt32(),
+            GroundSeconds = reader.ReadInt32(),
+            MaxGroundItems = reader.ReadInt32(),
+        };
 
         reader.EnsureEnd();
-        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize };
+        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay };
     }
 }

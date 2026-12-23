@@ -360,6 +360,15 @@
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
+                                        <TextBlock Text="Players fighting on this map" FontWeight="SemiBold" FontSize="12" />
+                                        <ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="Player combat rule"
+                                            ItemsSource="{Binding FightRuleOptions}"
+                                            SelectedIndex="{Binding FightRuleIndex, Mode=TwoWay}" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
                                         <TextBlock Text="Rectangular areas" FontWeight="SemiBold" FontSize="12" />
                                         <ListBox
                                             MaxHeight="80"

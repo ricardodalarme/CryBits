@@ -363,6 +363,19 @@ public sealed record AddMapAreaEdit(MapId MapId, MapArea Area) : WorkspaceEdit
     }
 }
 
+/// <summary>Chooses whether players can hurt each other on a map.</summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="Rule">The rule of the map.</param>
+public sealed record SetMapFightRuleEdit(MapId MapId, MapFightRule Rule) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current) =>
+        EditValidation.RequireMap(context, MapId) with { FightRule = Rule };
+}
+
 /// <summary>
 /// Removes one rectangular area from a map.
 /// </summary>

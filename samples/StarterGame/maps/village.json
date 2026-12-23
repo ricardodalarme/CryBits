@@ -83,6 +83,7 @@
     }
   ],
   "revision": 1,
+  "fightRule": "safe",
   "chunks": [
     {
       "x": 0,

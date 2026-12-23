@@ -87,7 +87,7 @@ public static class SnapshotComponentBodyCodec
     public const int CustomVitalsBodySize = CustomVitals.Capacity * 2 * sizeof(int);
 
     /// <summary>The size of a <c>Combat</c> body.</summary>
-    public const int CombatBodySize = sizeof(long) + sizeof(int) + sizeof(long);
+    public const int CombatBodySize = sizeof(int) + (5 * sizeof(long));
 
     /// <summary>The size of an <c>Aggro</c> body.</summary>
     public const int AggroBodySize = sizeof(int) + sizeof(long);
@@ -738,7 +738,8 @@ public static class SnapshotComponentBodyCodec
     /// <summary>Writes the body of a <c>Combat</c> component.</summary>
     /// <param name="writer">Destination buffer writer.</param>
     /// <param name="value">Combat state to encode.</param>
-    /// <remarks><c>i64 lastAttackTick, i32 cooldownTicks, i64 lastHitTick</c>. The target is a server handle.</remarks>
+    /// <remarks><c>i64 lastAttackTick, i32 cooldownTicks, i64 lastHitTick, i64 fightTick, i64 aggressionTick,
+    /// i64 protectedUntilTick</c>. The target is a server handle.</remarks>
     public static void WriteCombat(IBufferWriter<byte> writer, in Combat value)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -747,6 +748,9 @@ public static class SnapshotComponentBodyCodec
         BinaryPrimitives.WriteInt64LittleEndian(body, value.LastAttackTick);
         BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(long)), value.CooldownTicks);
         BinaryPrimitives.WriteInt64LittleEndian(body.Slice(sizeof(long) + sizeof(int)), value.LastHitTick);
+        BinaryPrimitives.WriteInt64LittleEndian(body.Slice((2 * sizeof(long)) + sizeof(int)), value.FightTick);
+        BinaryPrimitives.WriteInt64LittleEndian(body.Slice((3 * sizeof(long)) + sizeof(int)), value.AggressionTick);
+        BinaryPrimitives.WriteInt64LittleEndian(body.Slice((4 * sizeof(long)) + sizeof(int)), value.ProtectedUntilTick);
         writer.Advance(CombatBodySize);
     }
 
@@ -766,7 +770,10 @@ public static class SnapshotComponentBodyCodec
             EntityHandle.None,
             BinaryPrimitives.ReadInt64LittleEndian(body),
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long))),
-            BinaryPrimitives.ReadInt64LittleEndian(body.Slice(sizeof(long) + sizeof(int))));
+            BinaryPrimitives.ReadInt64LittleEndian(body.Slice(sizeof(long) + sizeof(int))),
+            BinaryPrimitives.ReadInt64LittleEndian(body.Slice((2 * sizeof(long)) + sizeof(int))),
+            BinaryPrimitives.ReadInt64LittleEndian(body.Slice((3 * sizeof(long)) + sizeof(int))),
+            BinaryPrimitives.ReadInt64LittleEndian(body.Slice((4 * sizeof(long)) + sizeof(int))));
         return true;
     }
 

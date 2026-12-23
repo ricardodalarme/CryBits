@@ -58,6 +58,37 @@ internal static class RulesMapper
             }
         }
 
+        // The group is optional: a game without it plays with the safe defaults.
+        if (document.FairPlay is { } fair)
+        {
+            var defaults = FairPlayRules.Default;
+            var mapped = new FairPlayRules
+            {
+                PlayersCanFight = fair.PlayersCanFight ?? defaults.PlayersCanFight,
+                PartyCanHurt = fair.PartyCanHurt ?? defaults.PartyCanHurt,
+                ProtectedBelowLevel = fair.ProtectedBelowLevel ?? defaults.ProtectedBelowLevel,
+                ProtectionSeconds = fair.ProtectionSeconds ?? defaults.ProtectionSeconds,
+                CombatSeconds = fair.CombatSeconds ?? defaults.CombatSeconds,
+                LootOwnerSeconds = fair.LootOwnerSeconds ?? defaults.LootOwnerSeconds,
+                DropOwnerSeconds = fair.DropOwnerSeconds ?? defaults.DropOwnerSeconds,
+                GroundSeconds = fair.GroundSeconds ?? defaults.GroundSeconds,
+                MaxGroundItems = fair.MaxGroundItems ?? defaults.MaxGroundItems,
+            };
+
+            if (mapped.IsValid)
+            {
+                rules = rules with { FairPlay = mapped };
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    "The 'fairPlay' group has a value out of range.",
+                    CompileSources.Entry(source, "fairPlay"),
+                    "Times are 0 to 86400 seconds (ground items at least 10), combat at most 3600, and 1 to 10000 ground items.");
+            }
+        }
+
         return new MappedRules(rules, fallback);
     }
 

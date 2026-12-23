@@ -35,7 +35,7 @@ public sealed class RpgShared : IGameModule
         visitor.Component<NpcState>("rpg.npc", ComponentId.NpcState, 40, ComponentFlags.ServerOnly);
         visitor.Component<PathFollow>("rpg.path_follow", ComponentId.PathFollow, 12, ComponentFlags.ServerOnly);
         visitor.Component<Aggro>("rpg.aggro", ComponentId.Aggro, 24, ComponentFlags.ServerOnly);
-        visitor.Component<Combat>("rpg.combat", ComponentId.Combat, 32, ComponentFlags.ServerOnly);
+        visitor.Component<Combat>("rpg.combat", ComponentId.Combat, 56, ComponentFlags.ServerOnly);
         visitor.Component<Progression>("rpg.progression", ComponentId.Progression, 168, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<Spawn>("rpg.spawn", ComponentId.Spawn, 56, ComponentFlags.ServerOnly);
         visitor.Component<ZoneTransfer>("rpg.zone_transfer", ComponentId.ZoneTransfer, 44, ComponentFlags.ServerOnly);

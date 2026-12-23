@@ -43,6 +43,18 @@ internal static class RulesJson
         {
             ["globalChanceMultiplierPerMille"] = rules.Loot.GlobalChanceMultiplierPerMille,
         },
+        ["fairPlay"] = new JsonObject
+        {
+            ["playersCanFight"] = rules.FairPlay.PlayersCanFight,
+            ["partyCanHurt"] = rules.FairPlay.PartyCanHurt,
+            ["protectedBelowLevel"] = rules.FairPlay.ProtectedBelowLevel,
+            ["protectionSeconds"] = rules.FairPlay.ProtectionSeconds,
+            ["combatSeconds"] = rules.FairPlay.CombatSeconds,
+            ["lootOwnerSeconds"] = rules.FairPlay.LootOwnerSeconds,
+            ["dropOwnerSeconds"] = rules.FairPlay.DropOwnerSeconds,
+            ["groundSeconds"] = rules.FairPlay.GroundSeconds,
+            ["maxGroundItems"] = rules.FairPlay.MaxGroundItems,
+        },
         ["shops"] = new JsonObject
         {
             ["buyMultiplierPerMille"] = rules.Shops.BuyMultiplierPerMille,

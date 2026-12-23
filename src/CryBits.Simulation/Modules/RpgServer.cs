@@ -196,7 +196,9 @@ public sealed class RpgServer : IServerModule
         [
             static s => s.AddSystem<MovementSystem>(name: "rpg.movement"),
             static s => s.AddSystem<MapAreaSystem>(name: "rpg.map_area"),
-            static s => s.AddSystem<CombatSystem>(name: "rpg.combat"),
+            static s => s.AddSystem(
+                services => new CombatSystem(Require<PartyRegistry>(services)),
+                name: "rpg.combat"),
             static s => s.AddSystem<AggroSystem>(name: "rpg.aggro"),
             static s => s.AddSystem<NpcBrainSystem>(name: "rpg.npc_brain"),
             static s => s.AddSystem<VitalsRegenSystem>(name: "rpg.vitals_regen"),

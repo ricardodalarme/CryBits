@@ -30,6 +30,12 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
             return false;
         }
 
+        // Effects between players obey the same rule as swords.
+        if (!FightRules.MayHurt(context.Content, world, context.Tick, context.Source, context.Target, null, out _))
+        {
+            return false;
+        }
+
         var remaining = Math.Max(0L, (long)vitals.Hp - effect.Amount);
         var applied = (int)(vitals.Hp - remaining);
         using (var write = world.Write<Vitals>(context.Target))
@@ -37,11 +43,7 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
             write.Value = vitals with { Hp = (int)remaining };
         }
 
-        if (world.Has<Combat>(context.Target))
-        {
-            using var write = world.Write<Combat>(context.Target);
-            write.Value = write.Value with { LastHitTick = context.Tick.Tick.Value };
-        }
+        FightRules.RecordHit(context.Content, world, context.Tick, context.Source, context.Target);
 
         context.Events?.Emit(
             new DamageDealtEvent(context.Source, context.Target, applied, false, context.Tick.Tick));

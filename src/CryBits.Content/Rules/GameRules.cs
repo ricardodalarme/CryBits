@@ -57,6 +57,25 @@ public readonly record struct GameRules(
         }
     }
 
+    // Null means the default, so naming the default values does not make two rule sets differ.
+    private readonly FairPlayRules? _fairPlay;
+
+    /// <summary>Player combat, the combat state, and loot ownership.</summary>
+    public FairPlayRules FairPlay
+    {
+        get => _fairPlay ?? FairPlayRules.Default;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!value.IsValid)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "A fair play rule is out of range.");
+            }
+
+            _fairPlay = value == FairPlayRules.Default ? null : value;
+        }
+    }
+
     /// <summary>
     /// The baseline rules used by an empty content snapshot.
     /// </summary>

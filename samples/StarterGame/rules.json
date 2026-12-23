@@ -30,6 +30,17 @@
   "loot": {
     "globalChanceMultiplierPerMille": 1000
   },
+  "fairPlay": {
+    "playersCanFight": true,
+    "partyCanHurt": false,
+    "protectedBelowLevel": 0,
+    "protectionSeconds": 5,
+    "combatSeconds": 10,
+    "lootOwnerSeconds": 30,
+    "dropOwnerSeconds": 0,
+    "groundSeconds": 300,
+    "maxGroundItems": 500
+  },
   "shops": {
     "buyMultiplierPerMille": 1000,
     "sellMultiplierPerMille": 500

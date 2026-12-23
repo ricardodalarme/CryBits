@@ -9,6 +9,7 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CombatComponent = CryBits.Contracts.Components.Combat;
@@ -72,8 +73,13 @@ public sealed class CombatSystem : ISystem
     // NPC swings are not client commands; any non-zero sequence satisfies the command contract.
     private const uint NpcSequence = 1;
 
+    private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
+
+    /// <summary>Initializes the combat system.</summary>
+    /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
+    public CombatSystem(IPartyQuery? parties = null) => _parties = parties;
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -159,6 +165,13 @@ public sealed class CombatSystem : ISystem
 
             if (command.Actor == command.Target || world.Read<VitalsComponent>(command.Target).IsDead)
             {
+                return false;
+            }
+
+            if (!FightRules.MayHurt(
+                context.Content, world, context.Tick, command.Actor, command.Target, _parties, out var refusal))
+            {
+                reason = refusal;
                 return false;
             }
 
@@ -310,11 +323,7 @@ public sealed class CombatSystem : ISystem
             write.Value = updated;
         }
 
-        if (world.Has<CombatComponent>(target))
-        {
-            using var write = world.Write<CombatComponent>(target);
-            write.Value = write.Value with { LastHitTick = context.Tick.Tick.Value };
-        }
+        FightRules.RecordHit(context.Content, world, context.Tick, attacker, target);
 
         var events = context.Events;
         if (events is not null)

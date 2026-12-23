@@ -80,6 +80,11 @@ internal static class MapJson
             })]),
             ["revision"] = map.Revision,
         };
+        if (map.FightRule != MapFightRule.Game)
+        {
+            head["fightRule"] = Name(map.FightRule);
+        }
+
         if (!map.Areas.IsEmpty)
         {
             head["areas"] = new JsonArray([.. map.Areas.Select(Area)]);

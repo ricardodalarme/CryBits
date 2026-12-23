@@ -72,6 +72,12 @@ internal static class MapSectionReader
         var zoneId = new ZoneId(RequireIdentity(reader.ReadGuid(), "map zone"));
         var name = new LocalizationKey(reader.ReadString());
         var bounds = new TileRect(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+        var fightRule = (MapFightRule)reader.ReadByte();
+        if (!Enum.IsDefined(fightRule))
+        {
+            throw new SectionDecodeException("The map fight rule is not defined.", reader.Offset);
+        }
+
         var hasMusic = reader.ReadBool();
         var musicId = reader.ReadGuid();
         var music = hasMusic ? new AssetId(musicId) : (AssetId?)null;
@@ -211,6 +217,7 @@ internal static class MapSectionReader
             Zone = zoneId,
             Name = name,
             Bounds = bounds,
+            FightRule = fightRule,
             Environment = new MapEnvironment(music, ambientLight, weather, fog),
             AssetPalette = palette.MoveToImmutable(),
             Chunks = new ChunkIndex(entries.MoveToImmutable()),

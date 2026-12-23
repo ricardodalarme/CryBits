@@ -616,6 +616,8 @@ internal sealed class MapDocumentDto
 
     public RectDto? Bounds { get; set; }
 
+    public string? FightRule { get; set; }
+
     public EnvironmentDto? Environment { get; set; }
 
     public List<string>? AssetPalette { get; set; }
@@ -760,6 +762,29 @@ internal sealed class RulesDocumentDto
     public LootRulesDto? Loot { get; set; }
 
     public ShopRulesDto? Shops { get; set; }
+
+    public FairPlayRulesDto? FairPlay { get; set; }
+}
+
+internal sealed class FairPlayRulesDto
+{
+    public bool? PlayersCanFight { get; set; }
+
+    public bool? PartyCanHurt { get; set; }
+
+    public int? ProtectedBelowLevel { get; set; }
+
+    public int? ProtectionSeconds { get; set; }
+
+    public int? CombatSeconds { get; set; }
+
+    public int? LootOwnerSeconds { get; set; }
+
+    public int? DropOwnerSeconds { get; set; }
+
+    public int? GroundSeconds { get; set; }
+
+    public int? MaxGroundItems { get; set; }
 }
 
 internal sealed class MovementRulesDto

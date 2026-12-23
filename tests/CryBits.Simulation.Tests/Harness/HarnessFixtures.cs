@@ -316,7 +316,10 @@ internal static class HarnessFixtures
         new VitalsRules(0, 0, 0),
         GameRules.Default.Progression,
         new LootRules(1000),
-        GameRules.Default.Shops);
+        GameRules.Default.Shops)
+    {
+        FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
+    };
 
     /// <summary>Creates the single-chunk eight-by-eight fixture map with one wandering placement.</summary>
     private static MapContent NewMap()

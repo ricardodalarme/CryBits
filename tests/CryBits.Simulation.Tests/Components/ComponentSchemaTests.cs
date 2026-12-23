@@ -128,7 +128,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.NpcState, nameof(NpcState), 40),
             (ComponentId.PathFollow, nameof(PathFollow), 12),
             (ComponentId.Aggro, nameof(Aggro), 24),
-            (ComponentId.Combat, nameof(Combat), 32),
+            (ComponentId.Combat, nameof(Combat), 56),
             (ComponentId.Progression, nameof(Progression), 168),
             (ComponentId.Spawn, nameof(Spawn), 56),
             (ComponentId.ZoneTransfer, nameof(ZoneTransfer), 44),

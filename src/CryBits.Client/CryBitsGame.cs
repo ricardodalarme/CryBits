@@ -159,6 +159,7 @@ internal sealed partial class CryBitsGame : Game
         if (_screens.Screen == "Hud" && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
+            _screens.WatchDanger(CurrentMap());
             ReadKeys(keyboard, pad, gameTime.ElapsedGameTime.TotalSeconds);
         }
         else if (_screens.Screen == "Hud")
