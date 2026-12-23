@@ -20,7 +20,11 @@ public sealed class McpCommand : AsyncCommand
 
         builder.Services.AddSingleton(new Repository(Repository.Find()));
         builder.Services.AddSingleton<PlaySession>();
-        builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<PlayTools>();
+        builder.Services.AddSingleton<ContentSession>();
+        builder.Services.AddMcpServer()
+            .WithStdioServerTransport()
+            .WithTools<PlayTools>()
+            .WithTools<ContentTools>();
 
         // The container disposes the session when the client closes the pipe, which stops everything it started.
         await builder.Build().RunAsync(cancellationToken).ConfigureAwait(false);

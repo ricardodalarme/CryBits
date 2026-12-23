@@ -22,6 +22,12 @@
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
   </ItemGroup>
 
+  <!-- Built only: the module tests copy these assemblies into a project's modules folder. -->
+  <ItemGroup>
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Client/Mining.Client.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="../CryBits.Content.Pipeline.Tests/Compiler/CompilerTestWorkspace.cs;../CryBits.Content.Pipeline.Tests/Compiler/GoldenData.cs;../CryBits.Content.Pipeline.Tests/Compiler/MinimalFontBuilder.cs" Link="Compiler/%(Filename)%(Extension)" />
   </ItemGroup>
