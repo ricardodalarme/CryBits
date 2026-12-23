@@ -192,7 +192,14 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        _batch.Draw(_textures.GetWhite(), quad.Destination, null, quad.Color, SpriteFlip.None);
+        // Draw lists carry straight alpha and the batch blends premultiplied colour.
+        var color = quad.Color;
+        var premultiplied = new Rgba(
+            (byte)(color.R * color.A / 255),
+            (byte)(color.G * color.A / 255),
+            (byte)(color.B * color.A / 255),
+            color.A);
+        _batch.Draw(_textures.GetWhite(), quad.Destination, null, premultiplied, SpriteFlip.None);
     }
 
     private void DrawTextCommand(DrawText text)

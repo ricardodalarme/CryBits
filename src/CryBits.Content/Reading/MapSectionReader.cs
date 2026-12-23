@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Localization;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -42,7 +43,9 @@ internal static class MapSectionReader
     private const byte AttributeSpawn = 4;
     private const byte AttributeLight = 8;
     private const byte AttributeTrigger = 16;
-    private const byte AttributeAll = AttributeBlocked | AttributeWarp | AttributeSpawn | AttributeLight | AttributeTrigger;
+    private const byte AttributeLightStyle = 32;
+    private const byte AttributeAll =
+        AttributeBlocked | AttributeWarp | AttributeSpawn | AttributeLight | AttributeTrigger | AttributeLightStyle;
 
     /// <summary>Decodes the maps section.</summary>
     /// <param name="payload">The uncompressed section payload.</param>
@@ -81,7 +84,11 @@ internal static class MapSectionReader
         var hasMusic = reader.ReadBool();
         var musicId = reader.ReadGuid();
         var music = hasMusic ? new AssetId(musicId) : (AssetId?)null;
-        var ambientLight = reader.ReadInt32();
+        var darkness = reader.ReadInt32();
+        if (darkness is < 0 or > MapEnvironment.MaxDarkness)
+        {
+            throw new SectionDecodeException("The map darkness is out of range.", reader.Offset);
+        }
         var weather = (WeatherKind)reader.ReadUInt16();
         if (!Enum.IsDefined(weather))
         {
@@ -218,7 +225,7 @@ internal static class MapSectionReader
             Name = name,
             Bounds = bounds,
             FightRule = fightRule,
-            Environment = new MapEnvironment(music, ambientLight, weather, fog),
+            Environment = new MapEnvironment(music, darkness, weather, fog),
             AssetPalette = palette.MoveToImmutable(),
             Chunks = new ChunkIndex(entries.MoveToImmutable()),
             Spawns = spawns.MoveToImmutable(),
@@ -437,12 +444,27 @@ internal static class MapSectionReader
         if ((flags & AttributeLight) != 0)
         {
             light = reader.ReadInt32();
-            if (light <= 0)
+            if (light is <= 0 or > TileAttribute.MaxLightRadius)
             {
                 throw new SectionDecodeException(
-                    "A chunk attribute light must be positive when the flag is set.",
+                    "A chunk attribute light radius is out of range.",
                     reader.Offset);
             }
+        }
+
+        LookTint? lightColor = null;
+        var flickers = false;
+        if ((flags & AttributeLightStyle) != 0)
+        {
+            var style = reader.ReadByte();
+            var color = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+            if ((style & ~3) != 0 || light == 0)
+            {
+                throw new SectionDecodeException("A chunk attribute carries an invalid light style.", reader.Offset);
+            }
+
+            flickers = (style & 2) != 0;
+            lightColor = (style & 1) != 0 ? color : null;
         }
 
         string? trigger = null;
@@ -463,6 +485,8 @@ internal static class MapSectionReader
             Warp = warp,
             Spawn = spawn,
             Light = light,
+            LightColor = lightColor,
+            LightFlickers = flickers,
             Trigger = trigger,
         };
     }

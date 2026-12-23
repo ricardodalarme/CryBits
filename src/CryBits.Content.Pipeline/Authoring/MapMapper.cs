@@ -137,10 +137,20 @@ internal static class MapMapper
     {
         var music = AuthoringValues.OptionalGuid(diagnostics, dto?.Music, source, "environment.music");
         var fog = AuthoringValues.OptionalGuid(diagnostics, dto?.FogTexture, source, "environment.fogTexture");
+        var darkness = AuthoringValues.Int(diagnostics, dto?.Darkness ?? 0, source, "environment.darkness");
+        if (darkness is < 0 or > CryBits.Content.Maps.MapEnvironment.MaxDarkness)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The map darkness is out of range.",
+                source,
+                "Use a value from 0 (daylight) to 100 (black).");
+            darkness = 0;
+        }
 
         return new MapEnvironment(
             music is { } musicValue ? new AssetId(musicValue) : null,
-            AuthoringValues.Int(diagnostics, dto?.AmbientLight ?? 0, source, "environment.ambientLight"),
+            darkness,
             AuthoringValues.Enum<WeatherKind>(diagnostics, dto?.Weather ?? nameof(WeatherKind.None), source, "environment.weather"),
             fog is { } fogValue ? new AssetId(fogValue) : null);
     }

@@ -30,7 +30,7 @@ internal static class MapJson
     {
         var environment = new JsonObject
         {
-            ["ambientLight"] = map.Environment.AmbientLight,
+            ["darkness"] = map.Environment.Darkness,
             ["weather"] = Name(map.Environment.Weather),
         };
         if (map.Environment.Music is { } music)
@@ -253,6 +253,21 @@ internal static class MapJson
             if (attribute.Light != 0)
             {
                 json["light"] = attribute.Light;
+                if (attribute.LightColor is { } color)
+                {
+                    json["lightColor"] = new JsonObject
+                    {
+                        ["r"] = color.R,
+                        ["g"] = color.G,
+                        ["b"] = color.B,
+                        ["a"] = color.A,
+                    };
+                }
+
+                if (attribute.LightFlickers)
+                {
+                    json["lightFlickers"] = true;
+                }
             }
 
             if (attribute.Trigger is { } trigger)

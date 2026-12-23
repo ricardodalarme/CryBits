@@ -121,14 +121,14 @@ public sealed partial class MapEditorViewModel
             },
             new()
             {
-                Name = "AmbientLight",
-                DisplayName = "Ambient light",
+                Name = "Darkness",
+                DisplayName = "Darkness",
                 Category = "Environment",
-                Description = "Light added to the whole map; zero is unlit.",
+                Description = "How dark the map is, from 0 (daylight) to 100 (black). Tile lights and players open holes in it.",
                 ValueType = typeof(int),
-                Getter = static value => ((MapDefinition)value).Environment.AmbientLight,
-                Setter = (current, value) => ApplyAmbientLight((MapDefinition)current, value),
-                Attributes = [new RangeAttribute(0, int.MaxValue)],
+                Getter = static value => ((MapDefinition)value).Environment.Darkness,
+                Setter = (current, value) => ApplyDarkness((MapDefinition)current, value),
+                Attributes = [new RangeAttribute(0, MapEnvironment.MaxDarkness)],
             },
             new()
             {
@@ -250,23 +250,18 @@ public sealed partial class MapEditorViewModel
             text: null);
     }
 
-    private MapDefinition ApplyAmbientLight(MapDefinition definition, object? value)
+    private MapDefinition ApplyDarkness(MapDefinition definition, object? value)
     {
-        if (value is not int light)
+        if (value is not int darkness || darkness is < 0 or > MapEnvironment.MaxDarkness)
         {
-            throw new ArgumentException("Type the ambient light as a whole number.", nameof(value));
-        }
-
-        if (light < 0)
-        {
-            throw new ArgumentException("Ambient light cannot be negative.", nameof(value));
+            throw new ArgumentException("Type a darkness from 0 (daylight) to 100 (black).", nameof(value));
         }
 
         return ApplyMapEdits(
             definition,
             definition with
             {
-                Environment = definition.Environment with { AmbientLight = light },
+                Environment = definition.Environment with { Darkness = darkness },
             },
             text: null);
     }

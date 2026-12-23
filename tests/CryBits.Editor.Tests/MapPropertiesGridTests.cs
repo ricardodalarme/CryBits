@@ -75,27 +75,27 @@ public sealed class MapPropertiesGridTests : IDisposable
         Assert.Equal(WeatherKind.None, original.Environment.Weather);
         var afterWeather = maps.Map.Definition;
 
-        Set(maps, "AmbientLight", 40);
-        Assert.Equal(40, maps.Map!.Definition.Environment.AmbientLight);
-        Assert.Equal(0, afterWeather.Environment.AmbientLight);
+        Set(maps, "Darkness", 40);
+        Assert.Equal(40, maps.Map!.Definition.Environment.Darkness);
+        Assert.Equal(0, afterWeather.Environment.Darkness);
         Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
         var afterLight = maps.Map.Definition;
 
         Set(maps, "Music", music);
         Assert.Equal(musicId, maps.Map!.Definition.Environment.Music);
         Assert.Null(afterLight.Environment.Music);
-        Assert.Equal(40, maps.Map.Definition.Environment.AmbientLight);
+        Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
         Assert.NotSame(original, maps.Map.Definition);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
         Assert.Null(maps.Map!.Definition.Environment.Music);
-        Assert.Equal(40, maps.Map.Definition.Environment.AmbientLight);
+        Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
         Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(0, maps.Map!.Definition.Environment.AmbientLight);
+        Assert.Equal(0, maps.Map!.Definition.Environment.Darkness);
         Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
 
         shell.Undo();
@@ -108,18 +108,18 @@ public sealed class MapPropertiesGridTests : IDisposable
         shell.Redo();
         AvaloniaTestHost.Pump();
         Assert.Equal(WeatherKind.Rain, maps.Map!.Definition.Environment.Weather);
-        Assert.Equal(40, maps.Map.Definition.Environment.AmbientLight);
+        Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
         Assert.Equal(musicId, maps.Map.Definition.Environment.Music);
 
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
         var saved = ProjectFolder.Open(_game).Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId);
         Assert.Equal(WeatherKind.Rain, saved.Definition.Environment.Weather);
-        Assert.Equal(40, saved.Definition.Environment.AmbientLight);
+        Assert.Equal(40, saved.Definition.Environment.Darkness);
         Assert.Equal(musicId, saved.Definition.Environment.Music);
         var text = File.ReadAllText(Path.Combine(_game, "maps", "village.json"));
         Assert.Contains("\"weather\": \"rain\"", text, StringComparison.Ordinal);
-        Assert.Contains("\"ambientLight\": 40", text, StringComparison.Ordinal);
+        Assert.Contains("\"darkness\": 40", text, StringComparison.Ordinal);
         Assert.Contains($"\"music\": \"{musicId.Value:D}\"", text, StringComparison.Ordinal);
         window.Close();
     });
@@ -200,7 +200,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         var grid = view.FindControl<PropertyGrid>("MapPropertyGrid");
         Assert.NotNull(grid);
         Assert.Equal("Map properties", AutomationProperties.GetName(grid!));
-        foreach (var row in new[] { "Name", "Width", "Height", "Music", "Ambient light", "Weather", "Fog image" })
+        foreach (var row in new[] { "Name", "Width", "Height", "Music", "Darkness", "Weather", "Fog image" })
         {
             Assert.NotNull(CellFor(grid!, row));
         }
@@ -225,12 +225,12 @@ public sealed class MapPropertiesGridTests : IDisposable
         Assert.Equal(WeatherKind.Rain, module.Map!.Definition.Environment.Weather);
         Assert.Equal(WeatherKind.None, original.Environment.Weather);
 
-        var light = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Ambient light"));
+        var light = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Darkness"));
         light.Value = 40;
         light.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = light });
         AvaloniaTestHost.Pump();
-        Assert.Equal(40, module.Map!.Definition.Environment.AmbientLight);
-        Assert.Equal(0, original.Environment.AmbientLight);
+        Assert.Equal(40, module.Map!.Definition.Environment.Darkness);
+        Assert.Equal(0, original.Environment.Darkness);
 
         var music = Assert.IsType<ReferencePickerControl>(CellFor(grid!, "Music"));
         var choose = music.GetVisualDescendants().OfType<Button>()
@@ -266,14 +266,14 @@ public sealed class MapPropertiesGridTests : IDisposable
 
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(0, module.Map!.Definition.Environment.AmbientLight);
+        Assert.Equal(0, module.Map!.Definition.Environment.Darkness);
         Assert.Equal(WeatherKind.Rain, module.Map.Definition.Environment.Weather);
 
         session.Undo();
         AvaloniaTestHost.Pump();
         Assert.Equal(WeatherKind.None, module.Map!.Definition.Environment.Weather);
         Assert.Equal(0, Assert.IsType<ComboBox>(CellFor(grid!, "Weather")).SelectedIndex);
-        Assert.Equal(0, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Ambient light")).Value);
+        Assert.Equal(0, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Darkness")).Value);
 
         var width = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Width"));
         width.Value = 0;
