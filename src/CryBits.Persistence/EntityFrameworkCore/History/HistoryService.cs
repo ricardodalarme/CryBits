@@ -357,6 +357,7 @@ public sealed class HistoryService
     /// <param name="amount">The positive amount to give.</param>
     /// <param name="isMoney">Whether the item is the game's currency.</param>
     /// <param name="requester">Who requested the repair, for the audit row.</param>
+    /// <param name="maxStack">The most one inventory slot may hold of the item: one when it does not stack.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>What changed, or a stable failure after which nothing changed.</returns>
     public Task<Result<ItemRepairResult>> GiveAsync(
@@ -367,9 +368,10 @@ public sealed class HistoryService
         int amount,
         bool isMoney,
         string requester,
+        int maxStack,
         CancellationToken cancellationToken = default) =>
         RepairItemAsync(
-            connectionString, provider, character, itemId, amount, isMoney, requester, give: true, cancellationToken);
+            connectionString, provider, character, itemId, amount, isMoney, requester, give: true, maxStack, cancellationToken);
 
     /// <summary>Takes items or money away from a character as an administrator repair.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -391,7 +393,7 @@ public sealed class HistoryService
         string requester,
         CancellationToken cancellationToken = default) =>
         RepairItemAsync(
-            connectionString, provider, character, itemId, amount, isMoney, requester, give: false, cancellationToken);
+            connectionString, provider, character, itemId, amount, isMoney, requester, give: false, maxStack: 1, cancellationToken);
 
     /// <summary>Previews or applies the reversal of one trade from its ledger entries.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -494,7 +496,7 @@ public sealed class HistoryService
             }
 
             var toBefore = TotalIn(to, move.ItemId);
-            if (!TryAddItem(to, move.ItemId, move.Amount, out var toNext))
+            if (!TryAddItem(to, move.ItemId, move.Amount, int.MaxValue, out var toNext))
             {
                 return Result<UndoTradeResult>.Fail(
                     HistoryErrors.InventoryFullError($"{move.ToName} has no inventory room to receive {move.Amount.ToString(CultureInfo.InvariantCulture)} of {move.ItemId:D}."));
@@ -643,9 +645,10 @@ public sealed class HistoryService
         bool isMoney,
         string requester,
         bool give,
+        int maxStack,
         CancellationToken cancellationToken)
     {
-        if (itemId == Guid.Empty || amount <= 0 || string.IsNullOrWhiteSpace(requester))
+        if (itemId == Guid.Empty || amount <= 0 || maxStack <= 0 || string.IsNullOrWhiteSpace(requester))
         {
             return Result<ItemRepairResult>.Fail(
                 HistoryErrors.InvalidRequestError("A non-empty item identity, positive amount and requester are required."));
@@ -670,7 +673,7 @@ public sealed class HistoryService
         int after;
         if (give)
         {
-            if (!TryAddItem(record.State, itemId, amount, out next))
+            if ((long)before + amount > int.MaxValue || !TryAddItem(record.State, itemId, amount, maxStack, out next))
             {
                 return Result<ItemRepairResult>.Fail(
                     HistoryErrors.InventoryFullError($"{resolved.Value.Name} has no inventory room for {amount.ToString(CultureInfo.InvariantCulture)} of {itemId:D}."));
@@ -932,18 +935,20 @@ public sealed class HistoryService
         CharacterState state,
         Guid itemId,
         int amount,
+        int maxStack,
         out CharacterState next)
     {
         var item = new ContentId<ItemDefinition>(itemId);
         var slots = state.Inventory;
-        for (var index = 0; index < slots.Length; index++)
+        var remaining = amount;
+        for (var index = 0; index < slots.Length && remaining > 0; index++)
         {
             var slot = slots[index];
-            if (!slot.IsEmpty && slot.Item.Value == itemId)
+            if (!slot.IsEmpty && slot.Item.Value == itemId && slot.Amount < maxStack)
             {
-                var updated = slots.SetItem(index, slot with { Amount = slot.Amount + amount });
-                next = state with { Inventory = updated };
-                return true;
+                var added = Math.Min(remaining, maxStack - slot.Amount);
+                slots = slots.SetItem(index, slot with { Amount = slot.Amount + added });
+                remaining -= added;
             }
         }
 
@@ -956,20 +961,19 @@ public sealed class HistoryService
             }
         }
 
-        for (var free = 0; free < occupied.Length; free++)
+        for (var free = 0; free < occupied.Length && remaining > 0; free++)
         {
             if (!occupied[free])
             {
-                next = state with
-                {
-                    Inventory = slots.Add(new InventorySlotState(free, item, amount)),
-                };
-                return true;
+                var added = Math.Min(remaining, maxStack);
+                slots = slots.Add(new InventorySlotState(free, item, added));
+                remaining -= added;
             }
         }
 
-        next = state;
-        return false;
+        // All or nothing: a partial gift would not match the amount in the ledger.
+        next = remaining == 0 ? state with { Inventory = slots } : state;
+        return remaining == 0;
     }
 
     private static bool TryRemoveItem(

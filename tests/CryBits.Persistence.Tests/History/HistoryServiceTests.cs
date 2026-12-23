@@ -199,7 +199,7 @@ public sealed class HistoryServiceTests
         Assert.True(again.IsFailure);
         Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
 
-        var give = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 2, isMoney: false, "reviewer");
+        var give = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 2, isMoney: false, "reviewer", maxStack: 10);
         Assert.True(give.IsSuccess, give.IsFailure ? give.Error.Message : null);
         Assert.Equal(1, give.Value.Before);
         Assert.Equal(3, give.Value.After);
@@ -210,6 +210,23 @@ public sealed class HistoryServiceTests
         Assert.True(take.IsSuccess, take.IsFailure ? take.Error.Message : null);
         Assert.Equal(3, take.Value.Before);
         Assert.Equal(2, take.Value.After);
+
+        // A gift fills the stacks it may, spills into free slots and is refused whole when it cannot fit.
+        var spilled = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 5, isMoney: false, "reviewer", maxStack: 3);
+        Assert.True(spilled.IsSuccess, spilled.IsFailure ? spilled.Error.Message : null);
+        await using (var stacks = EfPersistenceStore.CreateSqlite(connection))
+        {
+            var held = (await stacks.Characters.GetAsync(aria.Id)).Value.State.Inventory
+                .Where(slot => slot.Item.Value == Sword)
+                .Select(slot => slot.Amount)
+                .ToArray();
+            Assert.Equal(7, held.Sum());
+            Assert.All(held, amount => Assert.InRange(amount, 1, 3));
+        }
+
+        var tooBig = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, int.MaxValue, isMoney: false, "reviewer", maxStack: 3);
+        Assert.Equal(HistoryErrors.InventoryFull, tooBig.Error.Code);
+        Assert.True((await service.TakeAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 5, isMoney: false, "reviewer")).IsSuccess);
 
         var tooMuch = await service.TakeAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 99, isMoney: false, "reviewer");
         Assert.True(tooMuch.IsFailure);
@@ -238,11 +255,11 @@ public sealed class HistoryServiceTests
         using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
         {
             Assert.NotNull(server);
-            var refused = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer");
+            var refused = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer", maxStack: 10);
             Assert.Equal(HistoryErrors.Conflict, refused.Error.Code);
         }
 
-        var given = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer");
+        var given = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer", maxStack: 10);
         Assert.True(given.IsSuccess, given.IsFailure ? given.Error.Message : null);
     }
 

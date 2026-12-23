@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.History;
+using CryBits.Core.Ids;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.History;
 using CryBits.Persistence.Models;
+using CryBits.Server.Composition;
 using Spectre.Console;
 using Spectre.Console.Cli;
 
@@ -87,7 +91,12 @@ public class HistoryItemSettings : HistoryConnectionSettings
 }
 
 /// <summary>Options of <c>history give</c>.</summary>
-public sealed class HistoryGiveSettings : HistoryItemSettings;
+public sealed class HistoryGiveSettings : HistoryItemSettings
+{
+    /// <summary>The compiled game folder or bundle, which says what items exist and how they stack.</summary>
+    [CommandOption("--game <PATH>")]
+    public string? Game { get; set; }
+}
 
 /// <summary>Options of <c>history take</c>.</summary>
 public sealed class HistoryTakeSettings : HistoryItemSettings;
@@ -509,6 +518,36 @@ internal static class HistoryCli
             ? name
             : id.ToString("D", CultureInfo.InvariantCulture);
 
+    private static bool TryStackLimit(string? game, Guid itemId, out int maxStack, out string error)
+    {
+        maxStack = 0;
+        if (string.IsNullOrWhiteSpace(game))
+        {
+            error = "Give --game <folder of the built game>, so the item can be checked.";
+            return false;
+        }
+
+        try
+        {
+            var folder = File.Exists(game) ? Path.GetDirectoryName(Path.GetFullPath(game))! : game;
+            var content = GameContent.Load(game, ModuleFolder.LoadEffects(folder));
+            if (!content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(itemId), out var item))
+            {
+                error = $"The game has no item {itemId:D}.";
+                return false;
+            }
+
+            maxStack = item.Stackable ? item.MaxStack : 1;
+            error = string.Empty;
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            error = exception.Message;
+            return false;
+        }
+    }
+
     public static async Task<int> RunItemRepairAsync(
         IAnsiConsole console,
         HistoryItemSettings settings,
@@ -527,9 +566,16 @@ internal static class HistoryCli
             return 1;
         }
 
+        var maxStack = 0;
+        if (give && !TryStackLimit(((HistoryGiveSettings)settings).Game, itemId, out maxStack, out error))
+        {
+            console.WriteLine("error[history.invalid_request]: " + error);
+            return 1;
+        }
+
         var service = new HistoryService();
         var result = give
-            ? await service.GiveAsync(settings.Database, provider, settings.Character, itemId, settings.Amount, settings.Money, settings.Requester, ct).ConfigureAwait(false)
+            ? await service.GiveAsync(settings.Database, provider, settings.Character, itemId, settings.Amount, settings.Money, settings.Requester, maxStack, ct).ConfigureAwait(false)
             : await service.TakeAsync(settings.Database, provider, settings.Character, itemId, settings.Amount, settings.Money, settings.Requester, ct).ConfigureAwait(false);
         if (result.IsFailure)
         {

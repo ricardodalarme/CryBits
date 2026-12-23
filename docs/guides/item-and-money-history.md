@@ -57,7 +57,7 @@ runs. On PostgreSQL nothing checks this, and a running session would overwrite a
 dotnet run --project src/CryBits.Cli -- history undo-trade <trade-reference> --database "Data Source=crybits.db"            # preview, exit code 2
 dotnet run --project src/CryBits.Cli -- history undo-trade <trade-reference> --database "Data Source=crybits.db" --force     # apply
 dotnet run --project src/CryBits.Cli -- history take Aria 88888888-8888-8888-8888-888888888888 2 --database "Data Source=crybits.db"
-dotnet run --project src/CryBits.Cli -- history give Aria 88888888-8888-8888-8888-888888888888 100 --money --database "Data Source=crybits.db"
+dotnet run --project src/CryBits.Cli -- history give Aria 88888888-8888-8888-8888-888888888888 100 --money --game ./game --database "Data Source=crybits.db"
 ```
 
 Take the reference printed as `trade <reference>` on the trade's entries in `history follow` (or `history day`).
@@ -70,5 +70,5 @@ administrative audit trail as well as the ledger.
 1. Follow the sword's item definition to find where the copies came from:
    `dotnet run --project src/CryBits.Cli -- history follow <item-id> --database ...`. The shop entry and its trace show the purchase.
 2. Remove the copies: `dotnet run --project src/CryBits.Cli -- history take Aria <item-id> 2 --database ... --requester admin`.
-3. Give the paid money back: `dotnet run --project src/CryBits.Cli -- history give Aria <currency-id> <price> --money --database ... --requester admin`.
+3. Give the paid money back: `dotnet run --project src/CryBits.Cli -- history give Aria <currency-id> <price> --money --game ./game --database ... --requester admin`.
 4. The ledger shows both admin rows and the audit trail shows who did it.
