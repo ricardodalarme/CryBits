@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -86,11 +85,17 @@ public sealed partial class ClientScreens
         var lines = new List<string>();
         foreach (QuestLine quest in ActiveQuests())
         {
-            string status = quest.Ready ? "ready to hand in" : "active";
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"{quest.Name} ({status})"));
+            string status = quest.Ready
+                ? Local("ui.quest.status_ready_short", "ready to hand in")
+                : Local("ui.quest.status_active_short", "active");
+            lines.Add(Format("ui.quest.tracker_entry", "{0} ({1})", quest.Name, status));
             foreach (QuestObjectiveLine objective in quest.Objectives)
             {
-                lines.Add($"  {(objective.Met ? "[x]" : "[ ]")} {objective.Text}");
+                lines.Add(Format(
+                    "ui.quest.objective_line",
+                    "  {0} {1}",
+                    objective.Met ? "[x]" : "[ ]",
+                    objective.Text));
             }
         }
 
@@ -104,14 +109,18 @@ public sealed partial class ClientScreens
         IReadOnlyList<QuestLine> quests = Quests();
         if (quests.Count == 0)
         {
-            return "No quests yet.";
+            return Local("ui.quest.none", "No quests yet.");
         }
 
         var lines = new List<string>();
         foreach (QuestLine quest in quests)
         {
-            string status = quest.Done ? "Done" : quest.Ready ? "Ready to hand in" : "Active";
-            lines.Add($"[{status}] {quest.Name}");
+            string status = quest.Done
+                ? Local("ui.quest.status_done", "Done")
+                : quest.Ready
+                    ? Local("ui.quest.status_ready", "Ready to hand in")
+                    : Local("ui.quest.status_active", "Active");
+            lines.Add(Format("ui.quest.log_entry", "[{0}] {1}", status, quest.Name));
             if (quest.Description.Length > 0)
             {
                 lines.Add("  " + quest.Description);
@@ -119,10 +128,14 @@ public sealed partial class ClientScreens
 
             foreach (QuestObjectiveLine objective in quest.Objectives)
             {
-                lines.Add($"  {(objective.Met ? "[x]" : "[ ]")} {objective.Text}");
+                lines.Add(Format(
+                    "ui.quest.objective_line",
+                    "  {0} {1}",
+                    objective.Met ? "[x]" : "[ ]",
+                    objective.Text));
             }
 
-            lines.Add($"  Rewards: {quest.Rewards}");
+            lines.Add(Format("ui.quest.log_rewards", "  Rewards: {0}", quest.Rewards));
         }
 
         return string.Join('\n', lines);
@@ -133,7 +146,14 @@ public sealed partial class ClientScreens
         ContentSnapshot content = Content;
         if (!content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest))
         {
-            return new QuestLine(entry.Quest, "Unknown quest", string.Empty, entry.Done, false, [], "None");
+            return new QuestLine(
+                entry.Quest,
+                Local("ui.quest.unknown", "Unknown quest"),
+                string.Empty,
+                entry.Done,
+                false,
+                [],
+                Local("ui.quest.reward_none", "None"));
         }
 
         var objectives = new List<QuestObjectiveLine>(quest.Objectives.Length);
@@ -148,7 +168,7 @@ public sealed partial class ClientScreens
                 current = entry.Kills(index);
                 target = content.Definitions.Npcs.TryGet(kill, out NpcDefinition? npc)
                     ? Text(npc.Name)
-                    : "Unknown NPC";
+                    : Local("ui.quest.unknown_npc", "Unknown NPC");
             }
             else if (objective.Item is { } item)
             {
@@ -158,13 +178,18 @@ public sealed partial class ClientScreens
             else
             {
                 current = 0;
-                target = "Unknown objective";
+                target = Local("ui.quest.unknown_objective", "Unknown objective");
             }
 
             bool met = current >= objective.Count;
             allMet &= met;
             objectives.Add(new QuestObjectiveLine(
-                string.Create(CultureInfo.InvariantCulture, $"{target} {current}/{objective.Count}"),
+                Format(
+                    "ui.quest.objective_progress",
+                    "{0} {1}/{2}",
+                    target,
+                    current,
+                    objective.Count),
                 current,
                 objective.Count,
                 met));
@@ -185,17 +210,19 @@ public sealed partial class ClientScreens
         var parts = new List<string>();
         if (quest.Experience > 0)
         {
-            parts.Add(string.Create(CultureInfo.InvariantCulture, $"{quest.Experience} experience"));
+            parts.Add(Format("ui.quest.reward_experience", "{0} experience", quest.Experience));
         }
 
         foreach (ItemStackDefinition reward in quest.Rewards)
         {
-            parts.Add(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{ItemName(reward.Item)} x{reward.Amount}"));
+            parts.Add(Format(
+                "ui.quest.reward_item",
+                "{0} x{1}",
+                ItemName(reward.Item),
+                reward.Amount));
         }
 
-        return parts.Count == 0 ? "None" : string.Join(", ", parts);
+        return parts.Count == 0 ? Local("ui.quest.reward_none", "None") : string.Join(", ", parts);
     }
 
     private int Carried(ContentId<ItemDefinition> item)
@@ -256,13 +283,13 @@ public sealed partial class ClientScreens
             QuestEntryView after = current[slot];
             if (before.IsEmpty && !after.IsEmpty)
             {
-                Log($"Quest accepted: {QuestName(after.Quest)}");
+                Log(Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest)));
                 continue;
             }
 
             if (!before.IsEmpty && after.IsEmpty)
             {
-                Log($"Quest removed: {QuestName(before.Quest)}");
+                Log(Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest)));
                 continue;
             }
 
@@ -273,13 +300,13 @@ public sealed partial class ClientScreens
 
             if (!before.Done && after.Done)
             {
-                Log($"Quest complete: {QuestName(after.Quest)}");
-                Announce($"Quest complete: {QuestName(after.Quest)}");
+                Log(Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
+                Announce(Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
             }
             else if (!before.Done && !after.Done && !IsReady(before) && IsReady(after))
             {
-                Log($"Quest ready to hand in: {QuestName(after.Quest)}");
-                Announce($"Quest ready: {QuestName(after.Quest)}");
+                Log(Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest)));
+                Announce(Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest)));
             }
         }
     }
@@ -309,7 +336,7 @@ public sealed partial class ClientScreens
     private string QuestName(ContentId<QuestDefinition> quest) =>
         Content.Definitions.Get<QuestDefinition>().TryGet(quest, out QuestDefinition? definition)
             ? Text(definition.Name)
-            : "Unknown quest";
+            : Local("ui.quest.unknown", "Unknown quest");
 
     private void BindQuests(InterfaceBindings b)
     {
@@ -317,7 +344,7 @@ public sealed partial class ClientScreens
         b.Flags["quest.tracker.visible"] = HasActiveQuests;
         b.Values["quest.tracker"] = QuestTrackerText;
         b.Values["quest.log"] = QuestLogText;
-        b.Values["quest.log.status"] = () => "Press J to close.";
+        b.Values["quest.log.status"] = () => Local("ui.quest.close_hint", "Press J to close.");
         b.Actions["rpg.toggle_quest_log"] = () => QuestLogOpen = !QuestLogOpen;
         b.Actions["rpg.close_quest_log"] = () => QuestLogOpen = false;
     }

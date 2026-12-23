@@ -1,6 +1,5 @@
-using System.Globalization;
-using CryBits.Client.Session;
 using CryBits.Client.Interface;
+using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 
 namespace CryBits.Client;
@@ -8,6 +7,14 @@ namespace CryBits.Client;
 /// <summary>The sign-in, sign-up and character screens.</summary>
 public sealed partial class ClientScreens
 {
+    private enum NewAccountProblem : byte
+    {
+        None,
+        UserName,
+        Password,
+        Mismatch,
+    }
+
     private int _class;
     private string? _confirmDelete;
 
@@ -20,12 +27,41 @@ public sealed partial class ClientScreens
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(password);
 
-        return user.Length < 3 || !user.All(c => char.IsLetterOrDigit(c) || c == '_')
-            ? "The user name needs 3 or more letters, digits or underscores."
-            : password.Length < 8 ? "The password needs 8 or more characters."
-            : password != again ? "The two passwords are not the same."
-            : null;
+        return NewAccountProblemFor(user, password, again) switch
+        {
+            NewAccountProblem.UserName => "The user name needs 3 or more letters, digits or underscores.",
+            NewAccountProblem.Password => "The password needs 8 or more characters.",
+            NewAccountProblem.Mismatch => "The two passwords are not the same.",
+            _ => null,
+        };
     }
+
+    private string? CheckNewAccountText(string user, string password, string again)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(password);
+
+        return NewAccountProblemFor(user, password, again) switch
+        {
+            NewAccountProblem.UserName => Local(
+                "ui.register.user_name",
+                "The user name needs 3 or more letters, digits or underscores."),
+            NewAccountProblem.Password => Local(
+                "ui.register.password",
+                "The password needs 8 or more characters."),
+            NewAccountProblem.Mismatch => Local(
+                "ui.register.password_mismatch",
+                "The two passwords are not the same."),
+            _ => null,
+        };
+    }
+
+    private static NewAccountProblem NewAccountProblemFor(string user, string password, string again) =>
+        user.Length < 3 || !user.All(c => char.IsLetterOrDigit(c) || c == '_')
+            ? NewAccountProblem.UserName
+            : password.Length < 8 ? NewAccountProblem.Password
+            : password != again ? NewAccountProblem.Mismatch
+            : NewAccountProblem.None;
 
     /// <summary>Does what Enter means on the screen on display.</summary>
     public void Submit()
@@ -44,12 +80,14 @@ public sealed partial class ClientScreens
     }
 
     // Transport and handshake failures read like logs; a player needs to know what to do.
-    private static string Friendly(string error) =>
+    private string Friendly(string error) =>
         error.Contains("unreachable", StringComparison.OrdinalIgnoreCase)
-            ? "The server is not answering. Check that it is running, then try again."
+            ? Local(
+                "ui.connection.unreachable",
+                "The server is not answering. Check that it is running, then try again.")
             : error.Contains("credential", StringComparison.OrdinalIgnoreCase)
                 || error.Contains("protocol error", StringComparison.OrdinalIgnoreCase)
-                ? "Wrong user name or password."
+                ? Local("ui.connection.bad_credentials", "Wrong user name or password.")
                 : error;
 
     private void BindMenus(InterfaceBindings b)
@@ -60,7 +98,7 @@ public sealed partial class ClientScreens
             var (user, password) = Credentials();
             if (user.Length == 0 || password.Length == 0)
             {
-                Status = "Type your user name and password.";
+                Status = Local("ui.login.empty", "Type your user name and password.");
                 return;
             }
 
@@ -78,7 +116,13 @@ public sealed partial class ClientScreens
             Open("Login");
         });
         b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
-            $"{(index == _character ? "> " : string.Empty)}{c.Name}  -  {ClassName(c.ClassId)}, level {c.Level}",
+            Format(
+                "ui.characters.row",
+                "{0}{1}  -  {2}, level {3}",
+                index == _character ? "> " : string.Empty,
+                c.Name,
+                ClassName(c.ClassId),
+                c.Level),
             () =>
             {
                 _character = index;
@@ -88,10 +132,39 @@ public sealed partial class ClientScreens
             $"{(index == _class ? "> " : string.Empty)}{Text(c.Name)}",
             () => _class = index))];
         b.Values["client.class_info"] = () => SelectedClass is { } chosen
-            ? string.Create(
-                CultureInfo.InvariantCulture,
-                $"{(chosen.Description is { } about ? Text(about) + "\n" : string.Empty)}Health {chosen.BaseVitals.MaxHp}   Mana {chosen.BaseVitals.MaxMp}")
+            ? (chosen.Description is { } about ? Text(about) + "\n" : string.Empty)
+                + Format(
+                    "ui.characters.class_stats",
+                    "Health {0}   Mana {1}",
+                    chosen.BaseVitals.MaxHp,
+                    chosen.BaseVitals.MaxMp)
             : string.Empty;
+        b.Values["screen.login.title"] = () => Local("ui.screen.login.title", "CryBits");
+        b.Values["screen.login.username"] = () => Local("ui.screen.login.username", "User name");
+        b.Values["screen.login.password"] = () => Local("ui.screen.login.password", "Password");
+        b.Values["screen.login.login"] = () => Local("ui.screen.login.login", "Log in");
+        b.Values["screen.login.register"] = () => Local("ui.screen.login.register", "Create account");
+        b.Values["screen.register.title"] = () => Local("ui.screen.register.title", "Create an account");
+        b.Values["screen.register.username"] = () =>
+            Local("ui.screen.register.username", "User name (3 or more letters or digits)");
+        b.Values["screen.register.password"] = () =>
+            Local("ui.screen.register.password", "Password (8 or more characters)");
+        b.Values["screen.register.confirm"] = () => Local("ui.screen.register.confirm", "Password again");
+        b.Values["screen.register.invite"] = () =>
+            Local("ui.screen.register.invite", "Invite code (invite-only servers)");
+        b.Values["screen.register.create"] = () => Local("ui.screen.register.create", "Create");
+        b.Values["screen.register.back"] = () => Local("ui.screen.register.back", "Back");
+        b.Values["screen.characters.title"] = () =>
+            Local("ui.screen.characters.title", "Your characters");
+        b.Values["screen.characters.play"] = () => Local("ui.screen.characters.play", "Play");
+        b.Values["screen.characters.delete"] = () => Local("ui.screen.characters.delete", "Delete");
+        b.Values["screen.characters.new_title"] = () =>
+            Local("ui.screen.characters.new_title", "New character");
+        b.Values["screen.characters.name"] = () => Local("ui.screen.characters.name", "Name");
+        b.Values["screen.characters.class"] = () => Local("ui.screen.characters.class", "Class");
+        b.Values["screen.characters.create"] = () =>
+            Local("ui.screen.characters.create", "Create character");
+        b.Values["screen.characters.logout"] = () => Local("ui.screen.characters.logout", "Log out");
     }
 
     private IReadOnlyList<ClassDefinition> Classes => [.. Content.Definitions.Classes.All];
@@ -101,7 +174,7 @@ public sealed partial class ClientScreens
     private string ClassName(string id) =>
         Classes.FirstOrDefault(c => c.Id.Value.ToString("D") == id) is { } found
             ? Text(found.Name)
-            : "Adventurer";
+            : Local("ui.characters.unknown_class", "Adventurer");
 
     private void Open(string screen)
     {
@@ -113,7 +186,7 @@ public sealed partial class ClientScreens
     private void Register()
     {
         var (user, password) = Credentials();
-        if (CheckNewAccount(user, password, ConfirmPassword()) is { } wrong)
+        if (CheckNewAccountText(user, password, ConfirmPassword()) is { } wrong)
         {
             Status = wrong;
             return;
@@ -122,7 +195,7 @@ public sealed partial class ClientScreens
         var invite = InviteCode().Trim();
         Run(async () =>
         {
-            Status = "Creating the account...";
+            Status = Local("ui.register.creating", "Creating the account...");
             IClientSessionCommands commands = _session;
             ClientCommandResult result = await commands.RegisterAsync(
                 user,
@@ -136,8 +209,11 @@ public sealed partial class ClientScreens
 
             Screen = "Login";
             Status = string.IsNullOrEmpty(result.RecoveryCode)
-                ? "Account created. Log in to play."
-                : $"Account created. Recovery code (shown once): {result.RecoveryCode}. Log in to play.";
+                ? Local("ui.register.created", "Account created. Log in to play.")
+                : Format(
+                    "ui.register.created_recovery",
+                    "Account created. Recovery code (shown once): {0}. Log in to play.",
+                    result.RecoveryCode);
         });
     }
 
@@ -146,14 +222,18 @@ public sealed partial class ClientScreens
         var name = NewCharacterName().Trim();
         if (name.Length < 3)
         {
-            Status = "A character name needs 3 or more letters or digits.";
+            Status = Local(
+                "ui.characters.name_too_short",
+                "A character name needs 3 or more letters or digits.");
             return;
         }
 
         Run(async () =>
         {
             ClientCommandResult result = await _session.CreateCharacterAsync(name, SelectedClass?.Id.Value ?? Guid.Empty);
-            Status = result.Succeeded ? $"{name} is ready. Press Play." : result.Error!;
+            Status = result.Succeeded
+                ? Format("ui.characters.ready", "{0} is ready. Press Play.", name)
+                : result.Error!;
             await RefreshCharactersAsync();
             if (result.Succeeded)
             {
@@ -166,14 +246,17 @@ public sealed partial class ClientScreens
     {
         if (_characters.ElementAtOrDefault(_character) is not { } chosen)
         {
-            Status = "There is no character to delete.";
+            Status = Local("ui.characters.none_to_delete", "There is no character to delete.");
             return;
         }
 
         if (_confirmDelete != chosen.Id)
         {
             _confirmDelete = chosen.Id;
-            Status = $"Press Delete again to delete {chosen.Name} for good.";
+            Status = Format(
+                "ui.characters.confirm_delete",
+                "Press Delete again to delete {0} for good.",
+                chosen.Name);
             return;
         }
 
@@ -181,7 +264,9 @@ public sealed partial class ClientScreens
         {
             ClientCommandResult result = await _session.DeleteCharacterAsync(chosen.Id);
             _confirmDelete = null;
-            Status = result.Succeeded ? $"{chosen.Name} was deleted." : result.Error!;
+            Status = result.Succeeded
+                ? Format("ui.characters.deleted", "{0} was deleted.", chosen.Name)
+                : result.Error!;
             await RefreshCharactersAsync();
         });
     }

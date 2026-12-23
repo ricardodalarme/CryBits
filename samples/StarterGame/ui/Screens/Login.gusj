@@ -236,7 +236,7 @@
           "Name": "Title.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "CryBits"
+          "ValueAsString": ""
         },
         {
           "Name": "UsernameCaption.Parent",
@@ -284,7 +284,7 @@
           "Name": "UsernameCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "User name"
+          "ValueAsString": ""
         },
         {
           "Name": "Username.Parent",
@@ -404,7 +404,7 @@
           "Name": "PasswordCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Password"
+          "ValueAsString": ""
         },
         {
           "Name": "Password.Parent",
@@ -548,7 +548,7 @@
           "Name": "LoginButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Log in"
+          "ValueAsString": ""
         },
         {
           "Name": "LoginButton.ActionName",
@@ -704,7 +704,7 @@
           "Name": "RegisterButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Create account"
+          "ValueAsString": ""
         },
         {
           "Name": "RegisterButton.ActionName",
@@ -717,6 +717,36 @@
           "Type": "float",
           "SetsValue": true,
           "ValueAsFloat": 320.0
+        },
+        {
+          "Name": "Title.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.login.title"
+        },
+        {
+          "Name": "UsernameCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.login.username"
+        },
+        {
+          "Name": "PasswordCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.login.password"
+        },
+        {
+          "Name": "LoginButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.login.login"
+        },
+        {
+          "Name": "RegisterButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.login.register"
         }
       ]
     }

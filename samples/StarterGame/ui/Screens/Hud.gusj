@@ -1922,7 +1922,7 @@
           "Name": "ChatBox.Placeholder",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Press Enter to chat"
+          "ValueAsString": ""
         },
         {
           "Name": "Hint.X",
@@ -2072,7 +2072,7 @@
           "Name": "InventoryButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Inventory (I)"
+          "ValueAsString": ""
         },
         {
           "Name": "InventoryButton.ActionName",
@@ -2144,7 +2144,7 @@
           "Name": "EquipmentButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Equipment (G)"
+          "ValueAsString": ""
         },
         {
           "Name": "EquipmentButton.ActionName",
@@ -2216,7 +2216,7 @@
           "Name": "CharacterButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Character (C)"
+          "ValueAsString": ""
         },
         {
           "Name": "CharacterButton.ActionName",
@@ -2456,7 +2456,7 @@
           "Name": "InventoryWindowTitle.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Inventory"
+          "ValueAsString": ""
         },
         {
           "Name": "InventoryWindowClose.Parent",
@@ -2882,7 +2882,7 @@
           "Name": "EquipmentWindowTitle.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Equipment"
+          "ValueAsString": ""
         },
         {
           "Name": "EquipmentWindowClose.Parent",
@@ -3086,7 +3086,7 @@
           "Name": "EquipmentWindowHint.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Click to take off"
+          "ValueAsString": ""
         },
         {
           "Name": "ShopWindow.X",
@@ -3314,7 +3314,7 @@
           "Name": "ShopWindowTitle.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Shop"
+          "ValueAsString": ""
         },
         {
           "Name": "ShopWindowClose.Parent",
@@ -3518,7 +3518,7 @@
           "Name": "ShopWindowHint.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Click to buy"
+          "ValueAsString": ""
         },
         {
           "Name": "Gold.Parent",
@@ -3698,7 +3698,7 @@
           "Name": "Help.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 M mute\nI bag \u00b7 G gear \u00b7 C stats \u00b7 J quests \u00b7 P party \u00b7 T trade \u00b7 O options \u00b7 K keys"
+          "ValueAsString": ""
         },
         {
           "Name": "Notice.X",
@@ -3830,7 +3830,7 @@
           "Name": "InventoryWindowHint.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Click to use, equip or sell"
+          "ValueAsString": ""
         },
         {
           "Name": "InventorySlots.CellComponent",
@@ -4202,7 +4202,7 @@
           "Name": "HotbarWindowTitle.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Hotbar"
+          "ValueAsString": ""
         },
         {
           "Name": "HotbarSlots.Parent",
@@ -4914,7 +4914,7 @@
           "Name": "DialogueLeave.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Close"
+          "ValueAsString": ""
         },
         {
           "Name": "DialogueLeave.ActionName",
@@ -5232,7 +5232,7 @@
           "Name": "QuestLogWindowTitle.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Quest log"
+          "ValueAsString": ""
         },
         {
           "Name": "QuestLogWindowClose.Parent",
@@ -8724,7 +8724,7 @@
           "Name": "SettingsScaleButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Change"
+          "ValueAsString": ""
         },
         {
           "Name": "SettingsScaleButton.ActionName",
@@ -8802,7 +8802,7 @@
           "Name": "SettingsMuteButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Sound on/off"
+          "ValueAsString": ""
         },
         {
           "Name": "SettingsMuteButton.ActionName",
@@ -8880,7 +8880,7 @@
           "Name": "SettingsOpenKeysButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Key bindings"
+          "ValueAsString": ""
         },
         {
           "Name": "SettingsOpenKeysButton.ActionName",
@@ -9552,7 +9552,7 @@
           "Name": "KeyBindingsPrevButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Prev"
+          "ValueAsString": ""
         },
         {
           "Name": "KeyBindingsPrevButton.ActionName",
@@ -9630,7 +9630,7 @@
           "Name": "KeyBindingsNextButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Next"
+          "ValueAsString": ""
         },
         {
           "Name": "KeyBindingsNextButton.ActionName",
@@ -9708,7 +9708,7 @@
           "Name": "KeyBindingsResetButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Defaults"
+          "ValueAsString": ""
         },
         {
           "Name": "KeyBindingsResetButton.ActionName",
@@ -9780,7 +9780,7 @@
           "Name": "PartyButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Party (P)"
+          "ValueAsString": ""
         },
         {
           "Name": "PartyButton.ActionName",
@@ -9852,7 +9852,7 @@
           "Name": "TradeButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Trade (T)"
+          "ValueAsString": ""
         },
         {
           "Name": "TradeButton.ActionName",
@@ -9924,7 +9924,7 @@
           "Name": "SettingsButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Options (O)"
+          "ValueAsString": ""
         },
         {
           "Name": "SettingsButton.ActionName",
@@ -9996,13 +9996,139 @@
           "Name": "KeyBindingsButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Keys (K)"
+          "ValueAsString": ""
         },
         {
           "Name": "KeyBindingsButton.ActionName",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.toggle_key_bindings"
+        },
+        {
+          "Name": "ChatBox.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.chat_placeholder"
+        },
+        {
+          "Name": "InventoryButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.inventory_button"
+        },
+        {
+          "Name": "EquipmentButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.equipment_button"
+        },
+        {
+          "Name": "CharacterButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.character_button"
+        },
+        {
+          "Name": "InventoryWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.inventory_title"
+        },
+        {
+          "Name": "EquipmentWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.equipment_title"
+        },
+        {
+          "Name": "ShopWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.shop_title"
+        },
+        {
+          "Name": "Help.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.help"
+        },
+        {
+          "Name": "HotbarWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.hotbar_title"
+        },
+        {
+          "Name": "DialogueLeave.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.dialogue_leave"
+        },
+        {
+          "Name": "QuestLogWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.quest_log_title"
+        },
+        {
+          "Name": "PartyButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.party_button"
+        },
+        {
+          "Name": "TradeButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.trade_button"
+        },
+        {
+          "Name": "SettingsButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_button"
+        },
+        {
+          "Name": "KeyBindingsButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.keys_button"
+        },
+        {
+          "Name": "SettingsScaleButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_scale"
+        },
+        {
+          "Name": "SettingsMuteButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_mute"
+        },
+        {
+          "Name": "SettingsOpenKeysButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_keys"
+        },
+        {
+          "Name": "KeyBindingsPrevButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.keybindings_prev"
+        },
+        {
+          "Name": "KeyBindingsNextButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.keybindings_next"
+        },
+        {
+          "Name": "KeyBindingsResetButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.keybindings_reset"
         }
       ]
     }

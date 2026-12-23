@@ -71,7 +71,10 @@ public sealed record ItemGridDrop(string SourceGrid, int FromIndex, string Targe
 /// </summary>
 public sealed class InterfaceBindings
 {
-    /// <summary>Texts and, for progress bars, percentages from 0 to 100.</summary>
+    /// <summary>
+    /// Text of a label or button, placeholder of a text box, or, for progress bars, percentages
+    /// from 0 to 100.
+    /// </summary>
     public Dictionary<string, Func<string>> Values { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Progress bar fill, 0 to 100.</summary>

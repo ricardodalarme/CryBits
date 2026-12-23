@@ -175,7 +175,7 @@ public sealed partial class ClientScreens
         ContentSnapshot content = Content;
         string speakerName = content.Definitions.Npcs.TryGet(raised.SpeakerId, out NpcDefinition? npc)
             ? Text(npc.Name)
-            : "Someone";
+            : Local("ui.common.someone", "Someone");
 
         if (raised.DialogueId.IsEmpty)
         {
@@ -281,10 +281,14 @@ public sealed partial class ClientScreens
     }
 
     private string DialogueStatus() =>
-        _dialogueWaiting ? "Waiting for the server..."
-        : _dialogueSingleLine ? "Press Enter, E or Escape to continue."
-        : _dialogueChoices.Count == 0 ? "Press Enter or Escape to close."
-        : "Choose with the mouse, arrows and Enter, 1-8, or Escape to leave.";
+        _dialogueWaiting ? Local("ui.common.waiting", "Waiting for the server...")
+        : _dialogueSingleLine
+            ? Local("ui.dialogue.continue", "Press Enter, E or Escape to continue.")
+            : _dialogueChoices.Count == 0
+                ? Local("ui.dialogue.close", "Press Enter or Escape to close.")
+                : Local(
+                    "ui.dialogue.choose",
+                    "Choose with the mouse, arrows and Enter, 1-8, or Escape to leave.");
 
     private IReadOnlyList<ListEntry> DialogueChoiceRows()
     {
