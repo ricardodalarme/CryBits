@@ -2233,7 +2233,8 @@ public sealed class ServerTickHost :
             return;
         }
 
-        Result<EntityHandle> spawned = _spawner.Spawn(zone, ticket.Content, ticket.Spawn, tick);
+        var spawn = _persistence.ReturnPending(ticket.Spawn);
+        Result<EntityHandle> spawned = _spawner.Spawn(zone, ticket.Content, spawn, tick);
         if (spawned.IsFailure)
         {
             DeliverSpawnFailure(ticket, spawned.Error.Code, spawned.Error.Message);
@@ -2241,7 +2242,7 @@ public sealed class ServerTickHost :
         }
 
         EntityHandle handle = spawned.Value;
-        _ = _persistence.EnsureCharacterBound(ticket.Spawn.Key, ticket.Spawn.Record);
+        _ = _persistence.EnsureCharacterBound(spawn.Key, spawn.Record);
         _spawned[ticket.SessionId] = new SpawnedCharacter(ticket.Zone, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 

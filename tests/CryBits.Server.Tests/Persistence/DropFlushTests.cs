@@ -74,7 +74,9 @@ public sealed class DropFlushTests
             };
             Assert.True(persistence.TryRecordDrop(in drop));
 
-            // The shutdown path: return the stack before the flush seals and writes through the worker.
+            // The shutdown path: the session drains, the ground is cleared, and the flush writes through the worker.
+            Assert.True(persistence.RequestSave(
+                CharacterStateMapper.ToSnapshot(inventory.Value), CharacterSavePriority.Disconnect));
             persistence.ReturnAllGround();
             Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
             Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(10), ct));
@@ -85,7 +87,8 @@ public sealed class DropFlushTests
             await using var verify = EfPersistenceStore.CreateSqlite(connection);
             var stored = await verify.Characters.GetAsync(character.Id, ct);
             Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Message : null);
-            Assert.Equal(originalTotal, TotalItems(stored.Value.State.Inventory));
+            Assert.Equal(originalTotal - 1, TotalItems(stored.Value.State.Inventory));
+            Assert.Equal(originalTotal, PendingReturnKit.Total(PendingReturnKit.EnterAgain(stored.Value, key)));
         }
         finally
         {

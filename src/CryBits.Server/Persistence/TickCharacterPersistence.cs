@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Security.Cryptography;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -157,6 +158,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private readonly Dictionary<Guid, CharacterEntry> _entriesByCharacter = [];
     /// <summary>Who dropped each player-dropped stack still on the ground, so its pickup is paired.</summary>
     private readonly Dictionary<EntityKey, DroppedStack> _droppedStacks = [];
+    private readonly string _runId = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+    private long _dropCount;
     private readonly Dictionary<Guid, PendingPair> _pendingPairs = [];
     private readonly List<Guid> _pendingPairScratch = [];
 
@@ -459,7 +462,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             var raw = entry is not null
                 && (!entry.ProjectionConsumed || OwnsAnyStackLocked(entry.CharacterId))
                 ? entry.Raw
-                : snapshot.Record;
+                : entry is null
+                    ? snapshot.Record
+                    : PendingReturns.With(snapshot.Record, PendingReturns.Read(entry.Raw));
 
             if (entry is not null)
             {
@@ -758,6 +763,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 _entriesByCharacter[entry.CharacterId] = entry;
             }
 
+            if (entry.Raw is not null)
+            {
+                // Custody alone owns the pending returns: a projection's baseline may predate a drop or a pickup.
+                record = PendingReturns.With(record, PendingReturns.Read(entry.Raw));
+            }
+
             entry.Raw = record;
             entry.RawTick = tick.Value;
             entry.ProjectionConsumed = false;
@@ -982,17 +993,16 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             drop.OwnerEquipment,
             drop.Tick.Value);
 
-        owner.Raw = raw;
+        var pending = new PendingReturn(
+            string.Create(CultureInfo.InvariantCulture, $"{_runId}-{++_dropCount}"),
+            drop.Item.Value,
+            drop.Amount,
+            drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
+        owner.Raw = PendingReturns.Add(raw, pending);
         owner.RawTick = drop.Tick.Value;
         owner.ProjectionConsumed = false;
 
-        _droppedStacks[drop.GroundItem] = new DroppedStack(
-            drop.Zone,
-            drop.Owner,
-            owner.CharacterId,
-            drop.Item,
-            drop.Amount,
-            drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
+        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId, pending.Id);
         return true;
     }
 
@@ -1032,7 +1042,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 pickup.ActorInventory,
                 pickup.ActorEquipment,
                 pickup.Tick.Value);
-            UpdateEntryRawLocked(actor, raw, pickup.Tick.Value);
+            UpdateEntryRawLocked(actor, PendingReturns.Remove(raw, stack.ReturnId), pickup.Tick.Value);
             _droppedStacks.Remove(pickup.GroundItem);
             PruneEntryLocked(actor);
             return true;
@@ -1047,6 +1057,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 pickup.OwnerEquipment,
                 pickup.Tick.Value)
             : AdvancePlayedRecordLocked(owner, owner.Raw, pickup.Tick.Value);
+        ownerRaw = PendingReturns.Remove(ownerRaw, stack.ReturnId);
 
         var actorRaw = BuildInventoryRecordLocked(
             actor,
@@ -1201,13 +1212,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         return false;
     }
 
-    /// <summary>Returns the ground stacks of a zone that is being torn down to their owners.</summary>
+    /// <summary>Stops tracking the ground stacks of a zone that is being torn down.</summary>
     /// <param name="zone">The zone being torn down.</param>
     /// <remarks>
-    /// The ground entities are destroyed with the zone's world, so a stack nobody picked up can no longer
-    /// be reached in the world. Instead of losing it, the stack is placed back in its dropper's durable
-    /// record and a disconnect-priority save is queued; the next login loads the item once in the
-    /// inventory. A stack whose owner cannot hold it is logged rather than silently dropped.
+    /// The stacks stay listed in their droppers' records, so <see cref="ReturnPending"/> gives them back the
+    /// next time each dropper enters the world.
     /// </remarks>
     public void ForgetZoneGround(ZoneId zone)
     {
@@ -1223,73 +1232,84 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                          .Select(stack => stack.Key)
                          .ToArray())
             {
-                ReturnDropLocked(key);
+                ReleaseDropLocked(key);
             }
         }
     }
 
-    /// <summary>Returns every remaining ground stack to its owner before a shutdown flush.</summary>
-    /// <remarks>
-    /// A graceful stop clears the zone worlds after the sessions drain, so the ground entities vanish even
-    /// though the persistence boundary has not been sealed yet. Calling this before the flush turns every
-    /// unpicked stack back into its owner's durable inventory and saves it, so a stop neither loses nor
-    /// duplicates the item.
-    /// </remarks>
+    /// <summary>Stops tracking every ground stack before a shutdown flush.</summary>
+    /// <remarks>Each stack stays listed in its dropper's record, so clearing the zone worlds loses nothing.</remarks>
     public void ReturnAllGround()
     {
         lock (_stateGate)
         {
             foreach (var key in _droppedStacks.Keys.ToArray())
             {
-                ReturnDropLocked(key);
+                ReleaseDropLocked(key);
             }
         }
     }
 
-    /// <summary>Returns one ground stack to its owner's durable record and queues the save.</summary>
-    private void ReturnDropLocked(EntityKey groundItem)
+    /// <summary>
+    /// Puts the dropped stacks that are no longer on the ground back into the inventory of a character about
+    /// to enter the world.
+    /// </summary>
+    /// <param name="spawn">The spawn request built from the loaded record.</param>
+    /// <returns>
+    /// The request to spawn and bind. A stack that does not fit stays pending for a later entry. Nothing is
+    /// stored here: the returned record holds the item and no longer lists it, and is saved as one row.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
+    public Characters.CharacterSpawnRequest ReturnPending(Characters.CharacterSpawnRequest spawn)
     {
-        if (!_droppedStacks.Remove(groundItem, out var stack))
-        {
-            return;
-        }
+        ArgumentNullException.ThrowIfNull(spawn);
 
-        if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
+        lock (_stateGate)
         {
-            _logger.LogError(
-                "The ground stack {GroundItem} owned by character {CharacterId} had no custody entry on zone teardown; its {Amount} of item {Item} could not be returned.",
-                groundItem,
-                stack.OwnerCharacterId,
-                stack.Amount,
-                stack.Item);
-            return;
-        }
+            // A retained entry knows about pickups made after the record was loaded.
+            _entriesByCharacter.TryGetValue(spawn.CharacterId, out var entry);
+            var listed = PendingReturns.Read(entry?.Raw ?? spawn.Record);
+            var onGround = _droppedStacks.Values.Select(stack => stack.ReturnId).ToHashSet(StringComparer.Ordinal);
+            var record = spawn.Record;
+            var kept = new List<PendingReturn>(listed.Count);
 
-        var returned = WithReturnedStack(owner.Raw, stack.Item, stack.Amount, stack.MaxStack);
-        if (returned is null)
+            foreach (var pending in listed)
+            {
+                var returned = onGround.Contains(pending.Id)
+                    ? null
+                    : WithReturnedStack(record, new ContentId<ItemDefinition>(pending.Item), pending.Amount, pending.MaxStack);
+                if (returned is null)
+                {
+                    kept.Add(pending);
+                }
+                else
+                {
+                    record = returned;
+                }
+            }
+
+            record = PendingReturns.With(record, kept);
+            var rebuilt = Characters.CharacterStateMapper.ToSpawn(record, spawn.Key, spawn.AccessLevel, spawn.Party);
+            if (rebuilt.IsFailure)
+            {
+                _logger.LogError(
+                    "The dropped stacks of character {CharacterId} could not be returned ({Error}); they stay pending.",
+                    spawn.CharacterId,
+                    rebuilt.Error.Message);
+                return spawn;
+            }
+
+            return rebuilt.Value;
+        }
+    }
+
+    /// <summary>Stops tracking one ground stack whose entry stays pending.</summary>
+    private void ReleaseDropLocked(EntityKey groundItem)
+    {
+        if (_droppedStacks.Remove(groundItem, out var stack))
         {
-            _logger.LogError(
-                "The ground stack {GroundItem} owned by character {CharacterId} could not be returned because the inventory is full; its {Amount} of item {Item} was lost.",
-                groundItem,
-                stack.OwnerCharacterId,
-                stack.Amount,
-                stack.Item);
-            PruneEntryLocked(owner);
-            return;
+            PruneByIdLocked(stack.OwnerCharacterId);
         }
-
-        owner.Raw = returned;
-        owner.RawTick = Math.Max(owner.RawTick, _tick.Value);
-        owner.ProjectionConsumed = false;
-        _queue.Discard(owner.CharacterId);
-        if (!TryEnqueueRecord(owner.Raw, CharacterSavePriority.Disconnect))
-        {
-            _logger.LogError(
-                "The returned ground stack of character {CharacterId} could not be queued for saving; it stays in memory only.",
-                owner.CharacterId);
-        }
-
-        PruneEntryLocked(owner);
     }
 
     /// <summary>Builds a record whose inventory holds a returned dropped stack.</summary>
@@ -1370,10 +1390,23 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <summary>Forgets a ground stack that expired or was destroyed without a pickup.</summary>
     private void ForgetDropLocked(EntityKey groundItem)
     {
-        if (_droppedStacks.Remove(groundItem, out var stack))
+        if (!_droppedStacks.Remove(groundItem, out var stack)
+            || !_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
         {
-            PruneByIdLocked(stack.OwnerCharacterId);
+            return;
         }
+
+        owner.Raw = PendingReturns.Remove(owner.Raw, stack.ReturnId);
+        owner.ProjectionConsumed = false;
+        _queue.Discard(owner.CharacterId);
+        if (!TryEnqueueRecord(owner.Raw, CharacterSavePriority.Disconnect))
+        {
+            _logger.LogError(
+                "The expired drop of character {CharacterId} could not be queued for saving; it may be returned to them.",
+                owner.CharacterId);
+        }
+
+        PruneEntryLocked(owner);
     }
 
     /// <summary>Drops an entry that no longer has any reason to exist.</summary>
@@ -2269,9 +2302,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         ZoneId Zone,
         EntityKey OwnerKey,
         Guid OwnerCharacterId,
-        ContentId<ItemDefinition> Item,
-        int Amount,
-        int MaxStack);
+        string ReturnId);
 
     /// <summary>The staged item custody operation kind.</summary>
     private enum CustodyKind

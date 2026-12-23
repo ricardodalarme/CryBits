@@ -1,0 +1,188 @@
+using CryBits.Contracts.Components;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Persistence.Models;
+using CryBits.Server.Characters;
+using CryBits.Server.Persistence;
+using CryBits.Simulation.Systems.GroundItems;
+using static CryBits.Server.Tests.Durability.PendingReturnKit;
+
+namespace CryBits.Server.Tests.Durability;
+
+/// <summary>Proves a dropped stack nobody picks up is given back exactly once, whatever ends the server.</summary>
+public sealed class PendingReturnTests
+{
+    private readonly CharacterRecord _owner = TestData.Character();
+    private readonly EntityKey _key = PersistenceTestKit.Key;
+    private readonly EntityKey _ground = new(Guid.CreateVersion7());
+    private readonly RecordingWorker _worker = new();
+    private readonly TickCharacterPersistence _persistence;
+    private long _tick = 1;
+
+    public PendingReturnTests()
+    {
+        _persistence = new TickCharacterPersistence(_worker, new TickRate(30));
+        _persistence.BindCharacter(_key, _owner);
+        _persistence.BeginTick(new Tick(_tick));
+    }
+
+    [Fact]
+    public void A_kill_after_a_drop_gives_the_stack_back_once()
+    {
+        Drop();
+        var saved = Save(_owner);
+        Assert.Equal(Total(_owner) - 1, Total(saved));
+
+        var returned = EnterAgain(saved, _key);
+        Assert.Equal(Total(_owner), Total(returned));
+        Assert.Equal(Total(_owner), Total(EnterAgain(returned, _key)));
+
+        // Until that record is stored the old one stands, and returning from it again adds nothing extra.
+        Assert.Equal(Total(_owner), Total(EnterAgain(saved, _key)));
+    }
+
+    /// <summary>The host projects a tick's snapshot before it commits that tick's drop.</summary>
+    [Fact]
+    public void The_save_of_the_tick_that_dropped_lists_the_stack()
+    {
+        _persistence.BeginZoneEffects(_owner.State.Zone);
+        var afterDrop = Drop();
+        var snapshot = PersistenceTestKit.Snapshot(tick: _tick, inventoryOverride: afterDrop);
+        Assert.True(_persistence.TryEnqueue(in snapshot));
+        _persistence.PrepareZoneEffects();
+        _persistence.CommitZoneEffects();
+        _ = _persistence.Pump(new Tick(_tick += 600));
+
+        var saved = _worker.Saved[^1];
+        Assert.Equal(Total(_owner) - 1, Total(saved));
+        Assert.Equal(Total(_owner), Total(EnterAgain(saved, _key)));
+    }
+
+    [Fact]
+    public void A_stack_still_on_the_ground_is_not_given_back()
+    {
+        Drop();
+        var saved = Save(_owner);
+
+        var spawn = CharacterStateMapper.ToSpawn(saved, _key, 0).Value;
+
+        Assert.Equal(Total(saved), Total(_persistence.ReturnPending(spawn).Record));
+    }
+
+    [Fact]
+    public void A_stack_another_player_picked_up_is_not_given_back()
+    {
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        var pickerKey = new EntityKey(picker.Id);
+        _persistence.BindCharacter(pickerKey, picker);
+        var afterDrop = Drop();
+        var loadedBeforeThePickup = Save(_owner);
+
+        var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, pickerKey, new Tick(++_tick), afterDrop);
+        Assert.True(_persistence.TryRecordPickup(in pickup));
+
+        var stored = Assert.Single(_worker.Joint, record => record.Id == _owner.Id);
+        Assert.Equal(Total(stored), Total(EnterAgain(stored, _key)));
+
+        // A session that loaded its record just before the pickup must not get the stack either.
+        var spawn = CharacterStateMapper.ToSpawn(loadedBeforeThePickup, _key, 0).Value;
+        Assert.Equal(Total(stored), Total(_persistence.ReturnPending(spawn).Record));
+    }
+
+    [Fact]
+    public void A_full_bag_keeps_the_stack_pending_until_there_is_room()
+    {
+        Drop();
+        var saved = Save(_owner);
+        var filler = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var full = saved with
+        {
+            State = saved.State with
+            {
+                Inventory = [.. Enumerable.Range(0, InventorySlotState.Capacity).Select(slot => new InventorySlotState(slot, filler, 1))],
+            },
+        };
+
+        var stillFull = EnterAgain(full, _key);
+        Assert.Equal(Total(full), Total(stillFull));
+
+        var roomy = stillFull with
+        {
+            State = stillFull.State with { Inventory = [.. stillFull.State.Inventory.Skip(1)] },
+        };
+        Assert.Equal(Total(roomy) + 1, Total(EnterAgain(roomy, _key)));
+    }
+
+    [Fact]
+    public void An_expired_stack_is_not_given_back()
+    {
+        Drop();
+        _ = Save(_owner);
+
+        _persistence.DiscardGround(_owner.State.Zone, _ground);
+        _ = _persistence.Pump(new Tick(_tick += 600));
+
+        var stored = _worker.Saved[^1];
+        Assert.Equal(Total(stored), Total(EnterAgain(stored, _key)));
+    }
+
+    private InventoryState Drop()
+    {
+        var item = _owner.State.Inventory[0].Item;
+        var afterDrop = InventoryState.Empty.WithSlot(0, new ItemStack(item, _owner.State.Inventory[0].Amount - 1));
+        var drop = new ItemDropCustody(_owner.State.Zone, _ground, _key, 0, item, 1, new Tick(_tick), afterDrop)
+        {
+            MaxStack = 100,
+        };
+        Assert.True(_persistence.TryRecordDrop(in drop));
+        return afterDrop;
+    }
+
+    private CharacterRecord Save(CharacterRecord loaded)
+    {
+        var spawn = CharacterStateMapper.ToSpawn(loaded, _key, 0).Value;
+        Assert.True(_persistence.RequestSave(CharacterStateMapper.ToSnapshot(spawn), CharacterSavePriority.Disconnect));
+        _ = _persistence.Pump(new Tick(++_tick));
+        return _worker.Saved[^1];
+    }
+
+    private sealed class RecordingWorker : ICharacterPersistenceWorker
+    {
+        public List<CharacterRecord> Saved { get; } = [];
+
+        public List<CharacterRecord> Joint { get; } = [];
+
+        public int SavedCount => Saved.Count;
+
+        public int FailedCount => 0;
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public bool TryEnqueue(CharacterRecord record, bool disconnectPriority)
+        {
+            Saved.Add(record);
+            return true;
+        }
+
+        public bool HasPending(Guid characterId) => false;
+
+        public bool CanEnqueueTrades(int count) => true;
+
+        public bool TryEnqueueJointSave(
+            CharacterRecord first,
+            CharacterRecord second,
+            string changeType,
+            string changeJson,
+            Guid changeId)
+        {
+            Joint.Add(first);
+            Joint.Add(second);
+            return true;
+        }
+
+        public bool IsJointSavePending(Guid changeId) => false;
+
+        public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+    }
+}
