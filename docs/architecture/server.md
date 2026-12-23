@@ -45,6 +45,10 @@ last save. A second session cannot load or delete a claimed character. A new cla
 the character has left the world and its saves are stored, so it reads the latest stored copy. A save that fails is not yet retried (E09-11). The
 claim lives in memory: one server process owns a database.
 
+A session enters with a verified connect token from the TLS login endpoint; passwords never
+reach the game connection. Account security changes end every session for the account. See
+[Security](security.md).
+
 ## Entities and systems
 
 - An entity is a handle. Components are immutable unmanaged structs.
