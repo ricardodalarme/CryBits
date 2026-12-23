@@ -341,7 +341,15 @@ internal sealed class SpawnZone
     internal NpcSpawnSystem Spawner { get; } = new();
 
     /// <summary>The pinned content snapshot.</summary>
-    internal CryBits.Content.Catalogs.ContentSnapshot Content { get; }
+    internal CryBits.Content.Catalogs.ContentSnapshot Content { get; private set; }
+
+    /// <summary>Replaces the content snapshot pinned for the following ticks.</summary>
+    /// <param name="content">The new immutable content snapshot.</param>
+    internal void SwapContent(CryBits.Content.Catalogs.ContentSnapshot content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        Content = content;
+    }
 
     /// <summary>The world the systems mutate.</summary>
     internal World World { get; }

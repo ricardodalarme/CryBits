@@ -82,6 +82,9 @@ internal static class AiTestKit
     /// <param name="movement">The movement rules, or <see langword="null"/> for the default fast walk.</param>
     /// <param name="npcSpeed">The walking speed of the aggressive fixture NPC.</param>
     /// <param name="aggroRangeTiles">The aggro range of the aggressive fixture NPC.</param>
+    /// <param name="secondMapZone">
+    /// The zone that owns <see cref="SecondMap"/>, or <see langword="null"/> for <see cref="OtherZone"/>.
+    /// </param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         Func<TilePosition, bool>? blocked = null,
@@ -91,7 +94,8 @@ internal static class AiTestKit
         TileRect? bounds = null,
         MovementRules? movement = null,
         int npcSpeed = 64,
-        int aggroRangeTiles = 4)
+        int aggroRangeTiles = 4,
+        ZoneId? secondMapZone = null)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -134,7 +138,7 @@ internal static class AiTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements, bounds),
+            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements, bounds, secondMapZone),
             AssetCatalog.Empty,
             rules,
             LocalizationSet.Empty);
@@ -165,19 +169,30 @@ internal static class AiTestKit
     /// <param name="includeSecondMap">Whether the catalog also publishes <see cref="SecondMap"/>.</param>
     /// <param name="secondPlacements">The authored placements of the second map, or <see langword="null"/>.</param>
     /// <param name="bounds">The map bounds, or <see langword="null"/> for eight by eight tiles.</param>
+    /// <param name="secondMapZone">
+    /// The zone that owns <see cref="SecondMap"/>, or <see langword="null"/> for <see cref="OtherZone"/>.
+    /// </param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
         ImmutableArray<NpcPlacement>? placements = null,
         bool includeSecondMap = false,
         ImmutableArray<NpcPlacement>? secondPlacements = null,
-        TileRect? bounds = null)
+        TileRect? bounds = null,
+        ZoneId? secondMapZone = null)
     {
         var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements, bounds) };
 
         if (includeSecondMap)
         {
-            maps.Add(CreateMap(SecondMap, OtherZone, "ai-kit-chunk-2", blocked: null, secondPlacements, bounds));
+            maps.Add(
+                CreateMap(
+                    SecondMap,
+                    secondMapZone ?? OtherZone,
+                    "ai-kit-chunk-2",
+                    blocked: null,
+                    secondPlacements,
+                    bounds));
         }
 
         return new MapCatalog(maps);

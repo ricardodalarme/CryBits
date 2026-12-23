@@ -1,4 +1,6 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -28,6 +30,12 @@ namespace CryBits.Simulation.Tests.Systems.Spawning;
 public sealed class FixedSeedScenarioTests
 {
     private static readonly ZoneId TargetZone = new(Guid.Parse("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"));
+
+    private static readonly TilePosition AggressivePlacementTile = new(2, 2);
+
+    private static readonly TilePosition BlockedPlacementTile = new(5, 5);
+
+    private static readonly TilePosition IdlePlacementTile = new(6, 6);
 
     /// <summary>Two independent runs of the same sixty-tick scenario hash identically.</summary>
     [Fact]
@@ -70,6 +78,37 @@ public sealed class FixedSeedScenarioTests
         Assert.Equal(10, zone.World.Read<VitalsComponent>(npc).Hp);
     }
 
+    /// <summary>Two independent runs of the placement scenario hash identically.</summary>
+    [Fact]
+    public void Placement_scenario_hash_is_stable()
+    {
+        var first = RunPlacementScenario();
+        var second = RunPlacementScenario();
+
+        Assert.Equal(first.Hash, second.Hash);
+    }
+
+    /// <summary>The pinned hash of the sixty-tick placement scenario.</summary>
+    [Fact]
+    public void Placement_scenario_hash_is_pinned()
+    {
+        Assert.Equal(
+            ContentHash.Parse("87b283e4b4f89964741da2705bb6223233ce943ed04876dd4988c8f485ff972b"),
+            RunPlacementScenario().Hash);
+    }
+
+    /// <summary>The placement scenario really exercises death, respawn, deferral, and a content swap.</summary>
+    [Fact]
+    public void Placement_scenario_exercises_placement_lifecycle()
+    {
+        var result = RunPlacementScenario();
+
+        Assert.True(result.Died, "the aggressive placement NPC must die inside the window.");
+        Assert.True(result.Respawned, "the aggressive placement NPC must respawn inside the window.");
+        Assert.True(result.BlockedDeferred, "the placement on the blocked tile must never spawn.");
+        Assert.True(result.ContentSwapAddedIdle, "the swapped content must add the idle placement.");
+    }
+
     /// <summary>The W4-I plan is accepted with no ambiguous writers or ordering hazards.</summary>
     [Fact]
     public void Domain_graph_is_accepted_without_hazards()
@@ -101,6 +140,87 @@ public sealed class FixedSeedScenarioTests
 
         Assert.Empty(chat.Writes);
         Assert.Empty(zone.Graph.ReadWriteHazards);
+    }
+
+    /// <summary>Builds the placement scenario content, optionally adding the swapped idle placement.</summary>
+    private static ContentSnapshot PlacementContent(bool includeIdle)
+    {
+        var blocked = BlockedPlacementTile;
+        return includeIdle
+            ? AiTestKit.NewContent(
+                placements:
+                [
+                    new NpcPlacement(AiTestKit.AggressiveNpc, AggressivePlacementTile, respawnSeconds: 0),
+                    new NpcPlacement(AiTestKit.WanderNpc, BlockedPlacementTile),
+                    new NpcPlacement(AiTestKit.IdleNpc, IdlePlacementTile),
+                ],
+                blocked: tile => tile == blocked)
+            : AiTestKit.NewContent(
+                placements:
+                [
+                    new NpcPlacement(AiTestKit.AggressiveNpc, AggressivePlacementTile, respawnSeconds: 0),
+                    new NpcPlacement(AiTestKit.WanderNpc, BlockedPlacementTile),
+                ],
+                blocked: tile => tile == blocked);
+    }
+
+    /// <summary>Runs the sixty-tick placement scenario with death, respawn, deferral, and a content swap.</summary>
+    private static (ContentHash Hash, bool Died, bool Respawned, bool BlockedDeferred, bool ContentSwapAddedIdle)
+        RunPlacementScenario()
+    {
+        var zone = new SpawnZone(PlacementContent(includeIdle: false));
+        var died = false;
+        var respawned = false;
+        var blockedDeferred = true;
+        var contentSwapAddedIdle = false;
+        var aggressive = EntityHandle.None;
+
+        for (var tick = 0; tick < 60; tick++)
+        {
+            if (tick == 4)
+            {
+                using var write = zone.World.Write<VitalsComponent>(aggressive);
+                write.Value = zone.World.Read<VitalsComponent>(aggressive) with { Hp = 0 };
+            }
+
+            if (tick == 10)
+            {
+                zone.SwapContent(PlacementContent(includeIdle: true));
+            }
+
+            zone.RunTick(tick);
+            zone.World.Changes.Clear();
+
+            if (tick == 0)
+            {
+                aggressive = Assert.Single(
+                    zone.Npcs(),
+                    handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.AggressiveNpc));
+            }
+
+            if (tick == 4)
+            {
+                died = zone.World.Read<VitalsComponent>(aggressive).IsDead
+                    && zone.World.Read<NpcState>(aggressive).RespawnTick > tick;
+            }
+
+            if (tick == 5)
+            {
+                respawned = !zone.World.Read<VitalsComponent>(aggressive).IsDead
+                    && zone.World.Read<NpcState>(aggressive).RespawnTick == 0;
+            }
+
+            if (tick == 10)
+            {
+                contentSwapAddedIdle = zone.Npcs().Any(
+                    handle => zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.IdleNpc));
+            }
+
+            blockedDeferred &= zone.Npcs().All(
+                handle => !zone.World.Read<NpcState>(handle).Definition.Equals(AiTestKit.WanderNpc));
+        }
+
+        return (DomainStateHasher.Hash(zone.World), died, respawned, blockedDeferred, contentSwapAddedIdle);
     }
 
     /// <summary>Builds the pinned scenario without running it.</summary>
