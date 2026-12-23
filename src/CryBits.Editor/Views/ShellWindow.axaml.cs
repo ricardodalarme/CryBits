@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using CryBits.Editor.ViewModels;
 
@@ -11,7 +13,14 @@ public sealed partial class ShellWindow : Window
     private bool _asking;
 
     /// <summary>Creates the window for the XAML runtime loader and the previewer.</summary>
-    public ShellWindow() => AvaloniaXamlLoader.Load(this);
+    public ShellWindow()
+    {
+        AvaloniaXamlLoader.Load(this);
+
+        // Before the focused control: a text box would otherwise keep Ctrl+Z for its own text and leave
+        // the project changed while the field shows the old value.
+        AddHandler(KeyDownEvent, OnUndoKeys, RoutingStrategies.Tunnel);
+    }
 
     /// <summary>Creates the window for one shell view model.</summary>
     public ShellWindow(ShellViewModel viewModel)
@@ -19,6 +28,28 @@ public sealed partial class ShellWindow : Window
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         DataContext = viewModel;
+    }
+
+    private void OnUndoKeys(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not ShellViewModel shell
+            || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0)
+        {
+            return;
+        }
+
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var command = e.Key switch
+        {
+            Key.Z when !shift => shell.UndoCommand,
+            Key.Z or Key.Y => shell.RedoCommand,
+            _ => null,
+        };
+        if (command?.CanExecute(null) == true)
+        {
+            command.Execute(null);
+            e.Handled = true;
+        }
     }
 
     /// <inheritdoc />

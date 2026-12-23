@@ -74,6 +74,45 @@ public sealed class EditorAgentTests
     });
 
     [Fact]
+    public Task Ctrl_Z_in_a_field_undoes_the_project_edit_and_leaves_it_clean() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        string folder = StarterGameCopy.Create();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            await agent.OpenAsync(folder, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Items", ct);
+            EditorSnapshot chosen = await agent.ClickAsync("Health potion", ct);
+            string? price = chosen.Controls.Single(static c => c.Name == "Price").Value;
+            await agent.TypeAsync("42", "Price", commit: true, ct);
+
+            EditorSnapshot undone = await agent.PressAsync("Ctrl+Z", ct: ct);
+
+            Assert.False(undone.State.Dirty);
+            Assert.Equal(price, undone.Controls.Single(static c => c.Name == "Price").Value);
+            EditorSnapshot redone = await agent.PressAsync("Ctrl+Y", ct: ct);
+            Assert.Equal("42", redone.Controls.Single(static c => c.Name == "Price").Value);
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
     public Task An_agent_waits_for_text_that_appears_after_an_action() => AvaloniaTestHost.RunAsync(async () =>
     {
         string folder = StarterGameCopy.Create();
