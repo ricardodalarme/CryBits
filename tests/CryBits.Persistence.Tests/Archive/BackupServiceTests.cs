@@ -507,6 +507,54 @@ public sealed class BackupServiceTests
         Assert.True(verified.IsSuccess, verified.IsFailure ? verified.Error.Message : null);
     }
 
+    [Fact]
+    public async Task The_safety_copy_holds_what_a_crashed_server_left_only_in_the_write_ahead_log()
+    {
+        using var workspace = new Workspace();
+        var live = Path.Combine(workspace.Root, "live.db");
+        await MigrateAsync(Connection(live));
+        var service = new BackupService();
+        var created = await service.CreateAsync(
+            new BackupRequest { Database = Connection(live), OutputFolder = Path.Combine(workspace.Root, "backups") },
+            TestContext.Current.CancellationToken);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+
+        // What a killed server leaves behind: a committed account that only the log holds.
+        var database = Path.Combine(workspace.Root, "server.db");
+        await using (var holder = new SqliteConnection(Connection(live)))
+        {
+            await holder.OpenAsync(TestContext.Current.CancellationToken);
+            await using var command = holder.CreateCommand();
+            command.CommandText = "PRAGMA journal_mode=WAL; SELECT count(*) FROM accounts;";
+            await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+            await using (var store = EfPersistenceStore.CreateSqlite(Connection(live)))
+            {
+                Assert.True((await store.Accounts.CreateAsync(
+                    TestData.Account(usernameNormalized: "alice", usernameDisplay: "Alice", id: TestData.AccountId),
+                    TestContext.Current.CancellationToken)).IsSuccess);
+            }
+
+            Assert.True(new FileInfo(live + "-wal").Length > 0);
+            File.Copy(live, database);
+            File.Copy(live + "-wal", database + "-wal");
+        }
+
+        var applied = await service.RestoreInPlaceAsync(
+            new RestoreInPlaceRequest
+            {
+                BackupPath = created.Value.Path,
+                // Pooled, as the command line passes it.
+                TargetDatabase = $"Data Source={database}",
+                Force = true,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(applied.IsSuccess, applied.IsFailure ? applied.Error.Message : null);
+
+        await using var safety = EfPersistenceStore.CreateSqlite(Connection(applied.Value.SafetyCopyPath!));
+        var kept = await safety.Accounts.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken);
+        Assert.True(kept.IsSuccess, "The account committed in the log is missing from the safety copy.");
+    }
+
     private static readonly ContentId<ItemDefinition> SecondItem =
         new(Guid.Parse("88888888-0000-0000-0000-000000000002"));
 

@@ -447,7 +447,7 @@ public sealed class BackupService
                 if (File.Exists(targetPath))
                 {
                     safetyCopy = targetPath + ".before-restore-" + _timeProvider.GetUtcNow().UtcTicks.ToString(CultureInfo.InvariantCulture);
-                    File.Copy(targetPath, safetyCopy, overwrite: false);
+                    await CopyBeforeRestoreAsync(targetPath, safetyCopy, cancellationToken).ConfigureAwait(false);
                 }
 
                 var sourcePath = Path.Combine(staging, loaded.Value.Manifest.DatabaseEntry.Replace('/', Path.DirectorySeparatorChar));
@@ -457,6 +457,8 @@ public sealed class BackupService
                         BackupErrors.CorruptError("The backup database file is missing."));
                 }
 
+                // Pooled connections keep the file and its log open, and would write them over the restore.
+                SqliteConnection.ClearAllPools();
                 File.Copy(sourcePath, targetPath, overwrite: true);
                 TryDelete(targetPath + "-wal");
                 TryDelete(targetPath + "-shm");
@@ -748,6 +750,33 @@ public sealed class BackupService
             : await DumpPostgresAsync(connectionString, folder, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Copies the database a restore is about to replace, including what only its log holds.</summary>
+    private static async Task CopyBeforeRestoreAsync(string database, string copy, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var connection = new SqliteConnectionStringBuilder { DataSource = database, Pooling = false }.ToString();
+            await using var context = new SqliteCryBitsDbContext(connection);
+            await VacuumIntoAsync(context, copy, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbException)
+        {
+            // A damaged database cannot be read through SQLite, and is a reason to restore. Keep its bytes.
+            File.Copy(database, copy, overwrite: true);
+            if (File.Exists(database + "-wal"))
+            {
+                File.Copy(database + "-wal", copy + "-wal", overwrite: true);
+            }
+        }
+    }
+
+    private static Task VacuumIntoAsync(DbContext context, string destination, CancellationToken cancellationToken)
+    {
+        // VACUUM INTO takes no parameter here; the path is quoted as a SQL literal.
+        var statement = "VACUUM INTO '" + destination.Replace("'", "''", StringComparison.Ordinal) + "'";
+        return context.Database.ExecuteSqlRawAsync(statement, cancellationToken);
+    }
+
     private static async Task<Result<(string FilePath, string Schema)>> DumpSqliteAsync(
         string connectionString,
         string folder,
@@ -777,10 +806,7 @@ public sealed class BackupService
             }
 
             var schema = await ReadSqliteSchemaAsync(context, cancellationToken).ConfigureAwait(false);
-            var statement = "VACUUM INTO '" + destination.Replace("'", "''", StringComparison.Ordinal) + "'";
-            await context.Database
-                .ExecuteSqlRawAsync(statement, cancellationToken)
-                .ConfigureAwait(false);
+            await VacuumIntoAsync(context, destination, cancellationToken).ConfigureAwait(false);
             return Result<(string, string)>.Ok((destination, schema));
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException or TimeoutException or InvalidOperationException)
