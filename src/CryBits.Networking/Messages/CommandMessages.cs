@@ -27,7 +27,7 @@ public readonly partial record struct Equip(uint Actor, uint Sequence, int Inven
 
 /// <summary>Unequip one slot.</summary>
 [Message("rpg.unequip")]
-public readonly partial record struct Unequip(uint Actor, uint Sequence, EquipmentSlot Slot);
+public readonly partial record struct Unequip(uint Actor, uint Sequence, EquipmentSlot Slot, int SlotIndex = -1);
 
 /// <summary>Drop from a slot.</summary>
 [Message("rpg.drop_item")]
@@ -82,7 +82,7 @@ public readonly partial record struct TradeCancel(uint Actor, uint Sequence, uin
 
 /// <summary>Spend a stat point.</summary>
 [Message("rpg.allocate_stat")]
-public readonly partial record struct AllocateStat(uint Actor, uint Sequence, AttributeKind Attribute);
+public readonly partial record struct AllocateStat(uint Actor, uint Sequence, AttributeKind Attribute, string Stat = "");
 
 /// <summary>Talk to or use an entity.</summary>
 [Message("rpg.interact")]

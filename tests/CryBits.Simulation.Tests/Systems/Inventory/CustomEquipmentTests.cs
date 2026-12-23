@@ -32,7 +32,7 @@ public sealed class CustomEquipmentTests
     private static readonly ContentId<StatDefinition> Luck =
         new(Guid.Parse("90000000-0000-4000-8000-000000000005"));
 
-    private static ContentSnapshot Content()
+    private static ContentSnapshot Content(int requiredLevel = 0)
     {
         var baseContent = InventoryTestKit.NewContent();
         var ringSlot = new EquipmentSlotDefinition
@@ -43,6 +43,7 @@ public sealed class CustomEquipmentTests
             Categories = [RingCategory],
             Copies = 2,
             Position = 60,
+            RequiredLevel = requiredLevel,
         };
         var category = new ItemCategoryDefinition
         {
@@ -143,6 +144,67 @@ public sealed class CustomEquipmentTests
         var stats = DerivedVitals.ResolveCustomStats(content, progression, equipment);
 
         Assert.Equal(3, stats.Get(0));
+    }
+
+    [Fact]
+    public void A_ring_slot_that_requires_a_level_rejects_a_low_level_character()
+    {
+        var content = Content(requiredLevel: 5);
+        var zone = InventoryTestKit.NewZone(content);
+        var low = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        zone.AddCommand(new EquipCommand(low, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        Assert.True(zone.World.Read<EquipmentState>(low).Get(6).IsEmpty);
+
+        var high = zone.AddPlayer(
+            2,
+            new TilePosition(2, 2),
+            inventory: InventoryTestKit.Inventory((Ring, 1)),
+            level: 5);
+        zone.AddCommand(new EquipCommand(high, 2, 0));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(high).Get(6));
+    }
+
+    [Fact]
+    public void Spending_a_point_on_a_named_stat_raises_it_and_uses_a_point()
+    {
+        var zone = InventoryTestKit.NewZone(Content());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        using (var write = zone.World.Write<Progression>(player))
+        {
+            write.Value = write.Value with { StatPoints = 1 };
+        }
+
+        zone.AddCommand(new AllocateStatCommand(player, 1, "luck"));
+        zone.RunPhase(SystemPhase.PostSimulation, 1);
+
+        var progression = zone.World.Read<Progression>(player);
+        Assert.Equal(0, progression.StatPoints);
+        Assert.Equal(1, progression.CustomStats.Get(0));
+    }
+
+    [Fact]
+    public void Unequipping_a_custom_slot_returns_the_ring()
+    {
+        var zone = InventoryTestKit.NewZone(Content());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new EquipCommand(player, 2, 1));
+        zone.AddCommand(new UnequipCommand(player, 3, 7));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        var equipment = zone.World.Read<EquipmentState>(player);
+        Assert.Equal(new ItemStack(Ring, 1), equipment.Get(6));
+        Assert.True(equipment.Get(7).IsEmpty);
+        Assert.Contains(SecondRing, zone.World.Read<InventoryState>(player).Slots.ToArray().Select(static s => s.Item));
     }
 
     [Fact]

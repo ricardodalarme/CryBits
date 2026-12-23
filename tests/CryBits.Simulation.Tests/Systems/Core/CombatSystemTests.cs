@@ -1,3 +1,6 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
@@ -372,6 +375,84 @@ public sealed class CombatSystemTests
         Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.NotVisible, rejection.Reason);
+    }
+
+    /// <summary>A fire weapon doubles its damage on an NPC weak to fire, and immunity stops it.</summary>
+    [Fact]
+    public void Damage_types_apply_resistance_and_weakness()
+    {
+        var baseContent = CoreSystemTestKit.NewContent();
+        var fire = new ContentId<DamageTypeDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000011"));
+        var weapon = new ContentId<ItemDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000012"));
+        var item = new ItemDefinition
+        {
+            Id = weapon,
+            Name = new CryBits.Content.Localization.LocalizationKey("item.fire.name"),
+            Icon = CoreSystemTestKit.Asset,
+            Kind = ItemKind.Equipment,
+            Stackable = false,
+            MaxStack = 1,
+            EquipSlot = EquipmentSlot.Weapon,
+            Price = 1,
+            DamageType = fire,
+        };
+        var npc = baseContent.Definitions.Npcs.Items[0] with
+        {
+            Resistances = [new DamageResistance(fire, -1000)],
+        };
+        var definitions = new DefinitionSet(
+            baseContent.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>([item]),
+            new DefinitionCatalog<NpcDefinition>([npc]),
+            baseContent.Definitions.Shops,
+            baseContent.Definitions.Tilesets)
+            with
+            {
+                DamageTypes = new DefinitionCatalog<DamageTypeDefinition>(
+                [
+                    new DamageTypeDefinition
+                    {
+                        Id = fire,
+                        Key = "fire",
+                        Name = new CryBits.Content.Localization.LocalizationKey("damage.fire.name"),
+                    },
+                ]),
+            };
+        var content = new CryBits.Content.Catalogs.ContentSnapshot(
+            baseContent.Revision,
+            baseContent.SchemaVersion,
+            definitions,
+            baseContent.Maps,
+            baseContent.Assets,
+            baseContent.Rules,
+            baseContent.Localization);
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            combat: new CombatRules(10, 1, 0, 1500, 23, 1),
+            vitals: new VitalsRules(0, 0, 0));
+        content = new CryBits.Content.Catalogs.ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions,
+            content.Maps,
+            content.Assets,
+            rules,
+            content.Localization);
+        var zone = CoreSystemTestKit.NewZone(content);
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        zone.World.Add(attacker, EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(weapon, 1)));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(0, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(24, zone.Events<DamageDealtEvent>()[0].Amount);
+        DamageMath.Apply(10, DamageMath.ImmunePerMille, out var immune, out _);
+        Assert.Equal(0, immune);
+        DamageMath.Apply(10, -2000, out var absorbedDamage, out var absorbedHeal);
+        Assert.Equal(0, absorbedDamage);
+        Assert.Equal(10, absorbedHeal);
     }
 
     private static CoreZone Zone(CombatRules combat)

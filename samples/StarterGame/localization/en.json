@@ -458,6 +458,11 @@
     "item.ring_ember.name": "Ember ring",
     "item.ring_ember.description": "Warm to the touch and fond of fire.",
     "ui.character.stat_row": "{0}: {1}",
-    "ui.equipment.slot_copy": "{0} {1}"
+    "ui.equipment.slot_copy": "{0} {1}",
+    "ui.character.stat_sources": "base {0}, spent {1}, gear {2}",
+    "ui.character.stat_formula": "formula {0}",
+    "ui.character.stat_row_with_sources": "{0}: {1} ({2})",
+    "ui.character.confirm_stats": "Confirm",
+    "ui.character.undo_stats": "Undo"
   }
 }

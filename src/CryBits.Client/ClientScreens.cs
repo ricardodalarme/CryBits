@@ -527,8 +527,8 @@ public sealed partial class ClientScreens
         b.Values["player.stat_points"] = () => Format(
             "ui.hud.stat_points",
             "Stat points: {0}",
-            Player?.Progression?.StatPoints ?? 0);
-        b.Flags["player.can_spend"] = () => Player?.Progression?.StatPoints > 0;
+            AvailableStatPoints());
+        b.Flags["player.can_spend"] = () => AvailableStatPoints() > 0;
         Stat(b, "strength", AttributeKind.Strength, p => p.Strength);
         Stat(b, "endurance", AttributeKind.Endurance, p => p.Endurance);
         Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
@@ -574,6 +574,8 @@ public sealed partial class ClientScreens
         b.Values["hud.keybindings_prev"] = () => Local("ui.hud.keybindings_prev", "Prev");
         b.Values["hud.keybindings_next"] = () => Local("ui.hud.keybindings_next", "Next");
         b.Values["hud.keybindings_reset"] = () => Local("ui.hud.keybindings_reset", "Defaults");
+        b.Values["ui.character.confirm_stats"] = () => Local("ui.character.confirm_stats", "Confirm");
+        b.Values["ui.character.undo_stats"] = () => Local("ui.character.undo_stats", "Undo");
     }
 
     private string AttributeName(AttributeKind kind) => Local("ui.attribute." + kind, kind.ToString());
@@ -637,6 +639,8 @@ public sealed partial class ClientScreens
         b.Actions["rpg.close_inventory"] = () => InventoryOpen = false;
         b.Actions["rpg.close_equipment"] = () => EquipmentOpen = false;
         b.Actions["rpg.close_shop"] = () => Shop = null;
+        b.Actions["rpg.confirm_custom_stats"] = ConfirmCustomStats;
+        b.Actions["rpg.undo_custom_stats"] = UndoCustomStats;
         b.Values["inventory.status"] = () => GridStatusText(ItemGridKind.Inventory);
         b.Values["equipment.status"] = () => GridStatusText(ItemGridKind.Equipment);
         b.Values["hotbar.status"] = () => GridStatusText(ItemGridKind.Hotbar);

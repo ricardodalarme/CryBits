@@ -885,6 +885,25 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Spends one stat point on a content-defined stat.</summary>
+    /// <param name="statKey">The stable key of the stat, such as <c>luck</c>.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> AllocateNamedStatAsync(
+        string statKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new AllocateStatCommand(actor, sequence, statKey),
+            "stat allocation",
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Sends one module command of the local player.</summary>
     /// <typeparam name="T">The module command type.</typeparam>
     /// <param name="command">The command value; entity handles name session aliases.</param>
