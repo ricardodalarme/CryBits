@@ -356,6 +356,71 @@ public sealed class ServerIngressTests
     }
 
     [Fact]
+    public async Task A_move_that_cannot_name_the_actor_after_a_zone_ack_is_dropped_silently()
+    {
+        var queue = new SessionCommandQueue(16);
+        var actor = await IngressTestKit.CreateActiveSessionAsync(queue);
+        var manager = new TestSessionManager();
+        manager.Live.Add(actor);
+        var rejections = new RecordingRejectionSink();
+        var decoder = new RecordingCommandDecoder
+        {
+            ThrowOnDecode = _ => new CommandValidationException(
+                CommandRejectionReason.Unauthorized,
+                "The acting entity alias belongs to the zone the session left."),
+        };
+        var zone = IngressTestKit.NewZone();
+        zone.World.Create(IngressTestKit.PlayerKey);
+        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], decoder, null, rejections);
+
+        // The client already acknowledged the new zone's snapshot, yet a packet sent before the warp
+        // still arrives on the commands channel.
+        Assert.True(actor.Observer.AcknowledgeSnapshot(4));
+        queue.TryEnqueue(IngressTestKit.Command(
+            actor.Id,
+            1,
+            IngressTestKit.FrameBytes(1, MessageIds.Move)));
+
+        var result = ingress.Drain(Tick.Zero);
+
+        Assert.Empty(rejections.Rejections);
+        Assert.Equal(0, result.Accepted);
+        Assert.Equal(0, result.DecodeFailures);
+        Assert.Equal(SessionState.Active, actor.State);
+    }
+
+    [Fact]
+    public async Task An_action_that_cannot_name_the_actor_after_a_zone_ack_is_still_refused()
+    {
+        var queue = new SessionCommandQueue(16);
+        var actor = await IngressTestKit.CreateActiveSessionAsync(queue);
+        var manager = new TestSessionManager();
+        manager.Live.Add(actor);
+        var rejections = new RecordingRejectionSink();
+        var decoder = new RecordingCommandDecoder
+        {
+            ThrowOnDecode = _ => new CommandValidationException(
+                CommandRejectionReason.Unauthorized,
+                "The acting entity alias is not this session's character."),
+        };
+        var zone = IngressTestKit.NewZone();
+        zone.World.Create(IngressTestKit.PlayerKey);
+        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], decoder, null, rejections);
+
+        Assert.True(actor.Observer.AcknowledgeSnapshot(4));
+        queue.TryEnqueue(IngressTestKit.Command(
+            actor.Id,
+            1,
+            IngressTestKit.FrameBytes(1, MessageIds.Attack)));
+
+        var result = ingress.Drain(Tick.Zero);
+
+        Assert.Equal(1, result.Rejected);
+        Assert.Equal(CommandRejectionReason.Unauthorized, Assert.Single(rejections.Rejections).Reason);
+        Assert.Equal(SessionState.Active, actor.State);
+    }
+
+    [Fact]
     public async Task RateLimitRejectsCommandsBeyondTheBudget()
     {
         var queue = new SessionCommandQueue(16);

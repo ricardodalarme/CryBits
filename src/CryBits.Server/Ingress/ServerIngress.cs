@@ -394,10 +394,12 @@ public sealed class ServerIngress : ICommandIngressStep
         }
         catch (CommandValidationException exception)
         {
-            // Until the client acknowledges a snapshot of this zone, its commands can still name the aliases
-            // of the zone it left (a direction held through a warp). Those are dropped without an answer.
-            if (!actor.Observer.HasAckedSnapshot
-                && exception.Reason is CommandRejectionReason.Unauthorized or CommandRejectionReason.UnknownTarget)
+            // A move that cannot name the session's actor is a repeated input sent from the zone the
+            // character just left; the client cannot act on a refusal for a held direction, so drop it.
+            // Other commands are dropped without an answer only until the client acknowledges a snapshot
+            // of this zone, while they can still name the aliases of the zone it left.
+            if (exception.Reason is CommandRejectionReason.Unauthorized or CommandRejectionReason.UnknownTarget
+                && (header.MessageId == MessageIds.Move || !actor.Observer.HasAckedSnapshot))
             {
                 _metrics?.Rejected(exception.Reason);
                 return CommandOutcome.Rejected;
