@@ -29,19 +29,33 @@ public sealed partial class ClientScreens
     }
 
     // The context is current while draining, so a flow with several awaits comes back here each time.
-    private void ApplyCompletions() => _ = OnGameThread(() =>
+    private void ApplyCompletions()
     {
-        if (_gameThread.Drain())
+        if (_gameThread.IsEmpty)
         {
-            Bindings.Changed();
+            return;
         }
 
-        return Task.CompletedTask;
-    });
+        SynchronizationContext? previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_gameThread);
+        try
+        {
+            if (_gameThread.Drain())
+            {
+                Bindings.Changed();
+            }
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
 
     private sealed class GameThreadQueue : SynchronizationContext
     {
         private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _posted = new();
+
+        public bool IsEmpty => _posted.IsEmpty;
 
         public override void Post(SendOrPostCallback d, object? state) => _posted.Enqueue((d, state));
 

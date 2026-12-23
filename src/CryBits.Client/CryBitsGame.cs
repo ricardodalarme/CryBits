@@ -398,7 +398,7 @@ internal sealed partial class CryBitsGame : Game
             _screens.CycleTarget();
         }
 
-        if (!modal && _inputState.WasPressed(InputAction.Attack) && Nearest(EntityKind.Npc, EntityKind.Player) is { } foe)
+        if (!modal && _inputState.WasPressed(InputAction.Attack) && _screens.ResolveAttackTarget(ReachUnits) is { } foe)
         {
             _screens.SelectTarget(foe.Key);
             _screens.Send(() => _graph.Session.AttackAsync(foe.Key));

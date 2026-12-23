@@ -43,6 +43,8 @@ public sealed partial class ClientScreens
     private bool _characterOpen;
     private ContentId<ShopDefinition>? _shop;
     private long _lastSnapshotCount;
+    private bool _hasHudStamp;
+    private HudStamp _lastHudStamp;
 
     /// <summary>Creates the model.</summary>
     /// <param name="session">The session the actions use.</param>
@@ -209,14 +211,83 @@ public sealed partial class ClientScreens
         UpdateGridWaiting();
         UpdatePartyWaiting();
         UpdateTradeWaiting();
-        if (eventsRead
-            || snapshots != _lastSnapshotCount
-            || (_noticeUntil != 0 && Environment.TickCount64 < _noticeUntil))
+
+        bool noticeExpired = _noticeUntil != 0 && Environment.TickCount64 >= _noticeUntil;
+        if (noticeExpired)
+        {
+            _noticeUntil = 0;
+            _notice = string.Empty;
+        }
+
+        bool snapshotChanged = false;
+        if (snapshots != _lastSnapshotCount)
         {
             _lastSnapshotCount = snapshots;
+            HudStamp stamp = CaptureHudStamp();
+            if (!_hasHudStamp || !stamp.Equals(_lastHudStamp))
+            {
+                _hasHudStamp = true;
+                _lastHudStamp = stamp;
+                snapshotChanged = true;
+            }
+        }
+
+        if (eventsRead || snapshotChanged || noticeExpired)
+        {
             Bindings.Changed();
         }
     }
+
+    private HudStamp CaptureHudStamp()
+    {
+        ReplicaEntity? self = Player;
+        ReplicaEntity? target = CurrentTarget();
+        int nearbyHash = 0;
+        if (_partyOpen || _tradeOpen)
+        {
+            foreach (ReplicaEntity entity in _world.Entities)
+            {
+                if (entity.Kind == CryBits.Contracts.Events.EntityKind.Player && entity.Key != _player.Key)
+                {
+                    nearbyHash = HashCode.Combine(nearbyHash, entity.Key, entity.Profile);
+                }
+            }
+        }
+
+        return new HudStamp(
+            _world.CurrentMap,
+            self is not null,
+            self?.Vitals ?? VitalsView.Zero,
+            self?.CustomVitals,
+            self?.Progression,
+            self?.Inventory,
+            self?.Equipment,
+            self?.Hotbar,
+            self?.Profile,
+            self?.QuestLog,
+            target?.Key ?? EntityKey.Empty,
+            target?.Vitals ?? VitalsView.Zero,
+            target?.Progression,
+            target?.Profile,
+            nearbyHash);
+    }
+
+    private readonly record struct HudStamp(
+        MapId Map,
+        bool HasPlayer,
+        VitalsView PlayerVitals,
+        CustomVitalsView? PlayerCustomVitals,
+        ProgressionView? PlayerProgression,
+        InventoryView? PlayerInventory,
+        InventoryView? PlayerEquipment,
+        HotbarView? PlayerHotbar,
+        ProfileView? PlayerProfile,
+        QuestLogView? PlayerQuestLog,
+        EntityKey TargetKey,
+        VitalsView TargetVitals,
+        ProgressionView? TargetProgression,
+        ProfileView? TargetProfile,
+        int NearbyHash);
 
     // Without this the world just freezes on screen when the server closes the session.
     private void LeaveIfDisconnected()
@@ -392,7 +463,11 @@ public sealed partial class ClientScreens
                 Log(Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount));
                 break;
             case ClientEventKind.Damage when raised.Target == self:
-                SelectTarget(raised.Subject);
+                if (TargetKey.IsEmpty)
+                {
+                    SelectTarget(raised.Subject);
+                }
+
                 Log(Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount));
                 break;
             case ClientEventKind.ShopOpened when raised.Subject == self:
