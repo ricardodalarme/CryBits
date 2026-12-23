@@ -2234,7 +2234,7 @@
           "Name": "InventoryWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 40.0
+          "ValueAsFloat": 78.0
         },
         {
           "Name": "InventoryWindow.XUnits",
@@ -2660,7 +2660,7 @@
           "Name": "EquipmentWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 40.0
+          "ValueAsFloat": 78.0
         },
         {
           "Name": "EquipmentWindow.XUnits",
@@ -3764,7 +3764,7 @@
           "Name": "ShopWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 180.0
+          "ValueAsFloat": 208.0
         },
         {
           "Name": "ShopWindow.Height",
@@ -3926,37 +3926,37 @@
           "Name": "HotbarWindow.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "HotbarWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -28.0
+          "ValueAsFloat": 4.0
         },
         {
           "Name": "HotbarWindow.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 6
+          "ValueAsInt": 4
         },
         {
           "Name": "HotbarWindow.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 2
         },
         {
           "Name": "HotbarWindow.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 5
+          "ValueAsInt": 1
         },
         {
           "Name": "HotbarWindow.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 0
         },
         {
           "Name": "HotbarWindow.Width",
@@ -3974,7 +3974,7 @@
           "Name": "HotbarWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 80
+          "ValueAsFloat": 74
         },
         {
           "Name": "HotbarWindow.HeightUnits",
@@ -4884,7 +4884,7 @@
           "Name": "QuestTracker.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 40.0
+          "ValueAsFloat": 86.0
         },
         {
           "Name": "QuestTracker.XUnits",

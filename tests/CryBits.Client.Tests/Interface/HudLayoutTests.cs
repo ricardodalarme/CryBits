@@ -95,6 +95,17 @@ public sealed class HudLayoutTests
     [Theory]
     [InlineData(1280, 720)]
     [InlineData(960, 540)]
+    public void The_hotbar_sits_in_the_top_right_corner(int width, int height)
+    {
+        Rect hotbar = Hud.Load(width, height).Rect("HotbarWindow");
+
+        Assert.Equal(width - 10, hotbar.X + hotbar.Width);
+        Assert.Equal(4, hotbar.Y);
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(960, 540)]
     public void Every_window_fits_the_canvas(int width, int height)
     {
         var hud = Hud.Load(width, height);
