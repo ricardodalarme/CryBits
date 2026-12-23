@@ -25,6 +25,7 @@ namespace CryBits.Persistence.History;
 public sealed class HistoryService
 {
     private const byte HostRole = 3;
+    private const string ServerIsRunning = "The server is using this database. Stop it, then run the repair again.";
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates the service.</summary>
@@ -414,6 +415,12 @@ public sealed class HistoryService
                 HistoryErrors.InvalidRequestError("A positive trade reference is required."));
         }
 
+        using var held = apply ? ServerDatabaseLock.TryAcquire(connectionString, provider) : null;
+        if (apply && held is null)
+        {
+            return Result<UndoTradeResult>.Fail(HistoryErrors.ConflictError(ServerIsRunning));
+        }
+
         await using var store = EfPersistenceStore.Create(provider, connectionString);
         var entries = await store.History.ListByReferenceAsync(reference, cancellationToken).ConfigureAwait(false);
         if (entries.IsFailure)
@@ -642,6 +649,12 @@ public sealed class HistoryService
         {
             return Result<ItemRepairResult>.Fail(
                 HistoryErrors.InvalidRequestError("A non-empty item identity, positive amount and requester are required."));
+        }
+
+        using var held = ServerDatabaseLock.TryAcquire(connectionString, provider);
+        if (held is null)
+        {
+            return Result<ItemRepairResult>.Fail(HistoryErrors.ConflictError(ServerIsRunning));
         }
 
         await using var store = EfPersistenceStore.Create(provider, connectionString);

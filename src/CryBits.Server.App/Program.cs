@@ -1,6 +1,6 @@
+using CryBits.Server.App;
 using CryBits.Server.Backup;
 using CryBits.Server.Composition;
-using CryBits.Server.App;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -92,6 +92,15 @@ if (schema.IsFailure)
 {
     throw new InvalidOperationException(
         "The database schema is not compatible with this build: " + schema.Error.Code);
+}
+
+// Held while the server runs, so restores and history repairs refuse to change rows under it.
+using var databaseLock = PersistenceBootstrapper.TryLockDatabase(startupOptions);
+if (databaseLock is null)
+{
+    Console.Error.WriteLine("Another server or a repair is using this database.");
+    Environment.ExitCode = 1;
+    return;
 }
 
 ServerEndpoints.Map(app);

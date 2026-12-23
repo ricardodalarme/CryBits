@@ -50,8 +50,8 @@ The report prints alerts for a person to read; sending them to a web address bel
 ## Repairing
 
 Repair commands write the character row change, the new ledger entry or entries, and an administrative
-audit row in one transaction. Run them while the server is stopped (or with the character offline); a
-running session keeps its own copy and would overwrite a row changed behind it.
+audit row in one transaction. Run them while the server is stopped: on SQLite they are refused while it
+runs. On PostgreSQL nothing checks this, and a running session would overwrite a row changed behind it.
 
 ```bash
 dotnet run --project src/CryBits.Cli -- history undo-trade <trade-reference> --database "Data Source=crybits.db"            # preview, exit code 2

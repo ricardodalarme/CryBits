@@ -39,6 +39,8 @@ public sealed class BackupService
 {
     private readonly TimeProvider _timeProvider;
 
+    private const string ServerIsRunning = "The server is using this database. Stop it, then restore again.";
+
     /// <summary>Creates the service.</summary>
     /// <param name="timeProvider">The clock used for timestamps and names, or <see langword="null"/> for the system clock.</param>
     public BackupService(TimeProvider? timeProvider = null)
@@ -422,6 +424,12 @@ public sealed class BackupService
                 new RestoreInPlaceResult(false, warning, null, null, 0, loaded.Value.Verification));
         }
 
+        using var held = ServerDatabaseLock.TryAcquire(request.TargetDatabase, request.Provider);
+        if (held is null)
+        {
+            return Result<RestoreInPlaceResult>.Fail(BackupErrors.RestoreFailedError(ServerIsRunning));
+        }
+
         var staging = Directory.CreateTempSubdirectory("crybits-restore-").FullName;
         try
         {
@@ -543,6 +551,12 @@ public sealed class BackupService
         {
             return Result<CharacterRestoreResult>.Fail(
                 BackupErrors.InvalidRequestError("A character name or identity is required."));
+        }
+
+        using var held = request.Apply ? ServerDatabaseLock.TryAcquire(request.TargetDatabase, request.Provider) : null;
+        if (request.Apply && held is null)
+        {
+            return Result<CharacterRestoreResult>.Fail(BackupErrors.RestoreFailedError(ServerIsRunning));
         }
 
         var loaded = await LoadAndVerifyAsync(request.BackupPath, request.Password, cancellationToken).ConfigureAwait(false);
