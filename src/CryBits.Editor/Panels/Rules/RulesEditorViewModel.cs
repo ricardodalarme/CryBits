@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
 using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -9,8 +11,22 @@ namespace CryBits.Editor.Panels.Rules;
 /// <summary>Edits the numbers in <c>rules.json</c>: movement, combat, levels, loot and shops.</summary>
 public sealed class RulesEditorViewModel : EditorModuleViewModel
 {
+    private static readonly FormulaCompletion BaseCompletion =
+        new("base", FormulaCompletionKind.Variable, "Base damage from the combat rules.");
+
     private IEditorWorkspaceSession? _session;
     private GameRules _rules = GameRules.Default;
+    private IReadOnlyList<VariableDefinition> _variables = [];
+    private string _damageFormulaInput = string.Empty;
+    private string _formulaErrorMessage = string.Empty;
+    private int _testLevel = 10;
+    private int _testStrength = 15;
+    private int _testTargetEndurance = 8;
+    private int _testPartySize = 1;
+    private string _testResultText = string.Empty;
+    private string _curveSummary = string.Empty;
+    private IReadOnlyList<FormulaSamplePoint> _curvePoints = [];
+    private IReadOnlyList<FormulaCompletion> _suggestedCompletions = [];
 
     /// <summary>Creates the module.</summary>
     public RulesEditorViewModel()
@@ -63,34 +79,172 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Field("Loot and shops", "Buy price (per mille)", r => r.Shops.BuyMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(v, r.Shops.SellMultiplierPerMille) }),
             Field("Loot and shops", "Sell price (per mille)", r => r.Shops.SellMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(r.Shops.BuyMultiplierPerMille, v) }),
         ];
+
+        RefreshFormulaTools();
     }
 
-    /// <summary>The damage formula in the draft; empty uses the numbers. Setting it stages an edit.</summary>
-    public string DamageFormula
+    /// <summary>The live text in the damage formula input box (updates completions, errors, test result, and graph).</summary>
+    public string DamageFormulaInput
     {
-        get => _rules.Combat.DamageFormula ?? string.Empty;
+        get => _damageFormulaInput;
         set
         {
-            var text = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            if (_session is null || text == _rules.Combat.DamageFormula)
+            var next = value ?? string.Empty;
+            if (string.Equals(_damageFormulaInput, next, StringComparison.Ordinal))
             {
                 return;
             }
 
-            if (text is not null && !Formula.TryParse(text, out _, out var error))
-            {
-                Status = $"Damage formula, character {error!.Value.Position + 1}: {error.Value.Message}";
-                OnPropertyChanged(nameof(DamageFormula));
-                return;
-            }
-
-            _session.Apply(new SetRuleEdit(_rules with { Combat = _rules.Combat with { DamageFormula = text } }));
-            Status = "Edit staged.";
+            _damageFormulaInput = next;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DamageFormula));
+            RefreshFormulaTools();
         }
+    }
+
+    /// <summary>The damage formula in the draft; empty uses the numbers. Setting it validates and stages an edit.</summary>
+    public string DamageFormula
+    {
+        get => _damageFormulaInput;
+        set
+        {
+            DamageFormulaInput = value ?? string.Empty;
+            CommitDamageFormula();
+        }
+    }
+
+    /// <summary>Live syntax or unknown-identifier error for the formula currently being typed.</summary>
+    public string FormulaErrorMessage
+    {
+        get => _formulaErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _formulaErrorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasFormulaError));
+            }
+        }
+    }
+
+    /// <summary>Whether the current formula input has an error.</summary>
+    public bool HasFormulaError => !string.IsNullOrEmpty(_formulaErrorMessage);
+
+    /// <summary>Completion entries matching the word currently being typed in the damage formula box.</summary>
+    public IReadOnlyList<FormulaCompletion> SuggestedCompletions
+    {
+        get => _suggestedCompletions;
+        private set => SetProperty(ref _suggestedCompletions, value);
+    }
+
+    /// <summary>Attacker level used in the formula test box.</summary>
+    public int TestLevel
+    {
+        get => _testLevel;
+        set
+        {
+            var clamped = Math.Clamp(value, 1, Math.Max(1, _rules.Progression.MaxLevel));
+            if (SetProperty(ref _testLevel, clamped))
+            {
+                RefreshFormulaTools();
+            }
+        }
+    }
+
+    /// <summary>Attacker strength used in the formula test box (and as the level-1 baseline for the curve).</summary>
+    public int TestStrength
+    {
+        get => _testStrength;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 9999);
+            if (SetProperty(ref _testStrength, clamped))
+            {
+                RefreshFormulaTools();
+            }
+        }
+    }
+
+    /// <summary>Target endurance used in the formula test box and level curve.</summary>
+    public int TestTargetEndurance
+    {
+        get => _testTargetEndurance;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 9999);
+            if (SetProperty(ref _testTargetEndurance, clamped))
+            {
+                RefreshFormulaTools();
+            }
+        }
+    }
+
+    /// <summary>Party size used in the formula test box and level curve.</summary>
+    public int TestPartySize
+    {
+        get => _testPartySize;
+        set
+        {
+            var clamped = Math.Clamp(value, 1, 99);
+            if (SetProperty(ref _testPartySize, clamped))
+            {
+                RefreshFormulaTools();
+            }
+        }
+    }
+
+    /// <summary>Evaluated damage result shown in the test box.</summary>
+    public string TestResultText
+    {
+        get => _testResultText;
+        private set => SetProperty(ref _testResultText, value);
+    }
+
+    /// <summary>Sampled level 1..MaxLevel points rendered by the curve graph.</summary>
+    public IReadOnlyList<FormulaSamplePoint> CurvePoints
+    {
+        get => _curvePoints;
+        private set => SetProperty(ref _curvePoints, value);
+    }
+
+    /// <summary>Short readout of the first and last points on the level curve.</summary>
+    public string CurveSummary
+    {
+        get => _curveSummary;
+        private set => SetProperty(ref _curveSummary, value);
     }
 
     /// <summary>Every editable number.</summary>
     public IReadOnlyList<RuleField> Fields { get; }
+
+    /// <summary>Validates <see cref="DamageFormulaInput"/> and stages it onto the workspace when valid and changed.</summary>
+    public void CommitDamageFormula()
+    {
+        var text = string.IsNullOrWhiteSpace(_damageFormulaInput) ? null : _damageFormulaInput.Trim();
+        RefreshFormulaTools();
+
+        if (!string.IsNullOrEmpty(_formulaErrorMessage))
+        {
+            Status = _formulaErrorMessage;
+            return;
+        }
+
+        if (_session is null || text == _rules.Combat.DamageFormula)
+        {
+            return;
+        }
+
+        _session.Apply(new SetRuleEdit(_rules with { Combat = _rules.Combat with { DamageFormula = text } }));
+        Status = "Edit staged.";
+    }
+
+    /// <summary>Inserts a completion suggestion at the end of <see cref="DamageFormulaInput"/>, replacing any partial word.</summary>
+    public void InsertCompletion(FormulaCompletion completion)
+    {
+        var current = _damageFormulaInput;
+        var tokenStart = FindTrailingTokenStart(current);
+        var prefix = current[..tokenStart];
+        DamageFormulaInput = prefix + completion.Name;
+    }
 
     /// <summary>Reads the rules of a workspace and edits them through it.</summary>
     public void AttachSession(IEditorWorkspaceSession session)
@@ -114,14 +268,218 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         if (_session?.TryGetDraftSnapshot(out var snapshot) == true)
         {
             _rules = snapshot.Rules;
+            _variables = snapshot.Definitions.Get<VariableDefinition>().Items;
             foreach (var field in Fields)
             {
                 field.Load(_rules);
             }
 
+            _damageFormulaInput = _rules.Combat.DamageFormula ?? string.Empty;
+            OnPropertyChanged(nameof(DamageFormulaInput));
             OnPropertyChanged(nameof(DamageFormula));
+            RefreshFormulaTools();
         }
     }
+
+    private void RefreshFormulaTools()
+    {
+        UpdateCompletions();
+
+        var text = string.IsNullOrWhiteSpace(_damageFormulaInput) ? null : _damageFormulaInput.Trim();
+        Formula? compiled = null;
+        if (text is not null)
+        {
+            if (!Formula.TryParse(text, out compiled, out var error))
+            {
+                var pos = error!.Value.Position;
+                var badWord = ExtractWordAt(text, pos);
+                FormulaErrorMessage = string.IsNullOrEmpty(badWord)
+                    ? $"Character {pos + 1}: {error.Value.Message}"
+                    : $"Character {pos + 1} ('{badWord}'): {error.Value.Message}";
+                TestResultText = "Invalid formula";
+                CurvePoints = [];
+                CurveSummary = "Fix the formula to preview the level curve.";
+                return;
+            }
+
+            var unknown = FormulaNames.UnknownInDamage(compiled).FirstOrDefault();
+            if (unknown is not null)
+            {
+                var pos = text.IndexOf(unknown, StringComparison.Ordinal);
+                FormulaErrorMessage = pos >= 0
+                    ? $"Character {pos + 1} ('{unknown}'): unknown name. Check the spelling."
+                    : $"Unknown name '{unknown}'. Check the spelling.";
+                TestResultText = "Unknown name";
+                CurvePoints = [];
+                CurveSummary = "Fix the unknown name to preview the level curve.";
+                return;
+            }
+        }
+
+        FormulaErrorMessage = string.Empty;
+
+        var maxLevel = Math.Clamp(_rules.Progression.MaxLevel, 1, 200);
+        var statGainPerLevel = Math.Max(1, _rules.Progression.StatPointsPerLevel);
+
+        if (compiled is null)
+        {
+            var single = EvaluateDefaultDamage(_testStrength, _testTargetEndurance);
+            TestResultText = $"{single} (default numbers)";
+            var points = new FormulaSamplePoint[maxLevel];
+            for (var level = 1; level <= maxLevel; level++)
+            {
+                var str = _testStrength + (level - 1) * statGainPerLevel;
+                points[level - 1] = new FormulaSamplePoint(level, EvaluateDefaultDamage(str, _testTargetEndurance), false);
+            }
+
+            CurvePoints = points;
+            CurveSummary = $"Lv 1: {points[0].Value}  ->  Lv {maxLevel}: {points[^1].Value} (default)";
+            return;
+        }
+
+        var singleContext = new FormulaContext(
+            MakeResolver(_testLevel, _testStrength, _testTargetEndurance, _testPartySize),
+            static (min, max) => min + (max - min) / 2);
+        var eval = compiled.Evaluate(in singleContext);
+        var clamped = Math.Max(1L, eval.Value);
+        TestResultText = eval.DividedByZero
+            ? $"{clamped} (raw {eval.Value}, divide by zero -> 0)"
+            : clamped == eval.Value ? $"{clamped}" : $"{clamped} (raw {eval.Value}, min 1)";
+
+        var curve = compiled.SampleCurve(
+            1,
+            maxLevel,
+            level => MakeResolver(level, _testStrength + (level - 1) * statGainPerLevel, _testTargetEndurance, _testPartySize));
+        CurvePoints = curve;
+        CurveSummary = $"Lv 1: {Math.Max(1L, curve[0].Value)}  ->  Lv {maxLevel}: {Math.Max(1L, curve[^1].Value)}";
+    }
+
+    private long EvaluateDefaultDamage(int strength, int targetEndurance)
+    {
+        var raw = _rules.Combat.BaseDamage
+            + (long)strength
+            - ((long)targetEndurance * _rules.Combat.DefenseScale / 1000L);
+        return Math.Max(1L, raw);
+    }
+
+    private FormulaValueResolver MakeResolver(int level, int strength, int targetEndurance, int partySize)
+    {
+        var baseDamage = _rules.Combat.BaseDamage;
+        return (ReadOnlySpan<char> name, out long value) =>
+        {
+            if (name.Equals("base", StringComparison.Ordinal)) { value = baseDamage; return true; }
+            if (name.Equals("level", StringComparison.Ordinal)) { value = level; return true; }
+            if (name.Equals("strength", StringComparison.Ordinal) || name.Equals("attack", StringComparison.Ordinal)) { value = strength; return true; }
+            if (name.Equals("endurance", StringComparison.Ordinal) || name.Equals("defense", StringComparison.Ordinal)) { value = _testTargetEndurance; return true; }
+            if (name.Equals("intelligence", StringComparison.Ordinal) || name.Equals("agility", StringComparison.Ordinal) || name.Equals("will", StringComparison.Ordinal)) { value = 10; return true; }
+            if (name.Equals("hp", StringComparison.Ordinal) || name.Equals("max_hp", StringComparison.Ordinal)) { value = 100 + level * 10; return true; }
+            if (name.Equals("mp", StringComparison.Ordinal) || name.Equals("max_mp", StringComparison.Ordinal)) { value = 50 + level * 5; return true; }
+            if (name.Equals("party.size", StringComparison.Ordinal)) { value = partySize; return true; }
+            if (name.Equals("target.level", StringComparison.Ordinal)) { value = level; return true; }
+            if (name.Equals("target.endurance", StringComparison.Ordinal) || name.Equals("target.defense", StringComparison.Ordinal)) { value = targetEndurance; return true; }
+            if (name.Equals("target.strength", StringComparison.Ordinal) || name.Equals("target.attack", StringComparison.Ordinal)) { value = 10; return true; }
+            if (name.Equals("target.hp", StringComparison.Ordinal) || name.Equals("target.max_hp", StringComparison.Ordinal)) { value = 100 + level * 10; return true; }
+            if (name.Equals("target.mp", StringComparison.Ordinal) || name.Equals("target.max_mp", StringComparison.Ordinal)) { value = 50 + level * 5; return true; }
+
+            if (name.StartsWith("var.", StringComparison.Ordinal))
+            {
+                var key = name["var.".Length..].ToString();
+                value = DefaultVariableNumber(VariableScope.Character, key);
+                return true;
+            }
+
+            if (name.StartsWith("world.", StringComparison.Ordinal))
+            {
+                var key = name["world.".Length..].ToString();
+                value = DefaultVariableNumber(VariableScope.World, key);
+                return true;
+            }
+
+            value = 0;
+            return false;
+        };
+    }
+
+    private long DefaultVariableNumber(VariableScope scope, string key)
+    {
+        foreach (var v in _variables)
+        {
+            if (v.Scope == scope && string.Equals(v.Key, key, StringComparison.Ordinal))
+            {
+                return v.DefaultNumber;
+            }
+        }
+
+        return 0L;
+    }
+
+    private void UpdateCompletions()
+    {
+        var tokenStart = FindTrailingTokenStart(_damageFormulaInput);
+        var token = _damageFormulaInput[tokenStart..];
+
+        var all = new List<FormulaCompletion>(FormulaCompletions.BuiltIn.Length + _variables.Count + 1)
+        {
+            BaseCompletion,
+        };
+        all.AddRange(FormulaCompletions.BuiltIn);
+        foreach (var v in _variables)
+        {
+            if (v.Scope == VariableScope.Character)
+            {
+                all.Add(new FormulaCompletion($"var.{v.Key}", FormulaCompletionKind.Variable, $"Character variable '{v.Key}'."));
+            }
+            else if (v.Scope == VariableScope.World)
+            {
+                all.Add(new FormulaCompletion($"world.{v.Key}", FormulaCompletionKind.Variable, $"World variable '{v.Key}'."));
+            }
+        }
+
+        var matches = string.IsNullOrEmpty(token)
+            ? all.Take(10).ToList()
+            : all.Where(c => c.Name.StartsWith(token, StringComparison.OrdinalIgnoreCase))
+                .Concat(all.Where(c => !c.Name.StartsWith(token, StringComparison.OrdinalIgnoreCase)
+                    && c.Name.Contains(token, StringComparison.OrdinalIgnoreCase)))
+                .Take(10)
+                .ToList();
+
+        SuggestedCompletions = matches;
+    }
+
+    private static int FindTrailingTokenStart(string text)
+    {
+        var i = text.Length;
+        while (i > 0 && IsIdentChar(text[i - 1]))
+        {
+            i--;
+        }
+
+        return i;
+    }
+
+    private static string ExtractWordAt(string text, int position)
+    {
+        if (string.IsNullOrEmpty(text) || position < 0 || position >= text.Length)
+        {
+            return string.Empty;
+        }
+
+        var start = position;
+        while (start > 0 && IsIdentChar(text[start - 1]))
+        {
+            start--;
+        }
+
+        var end = position;
+        while (end < text.Length && IsIdentChar(text[end]))
+        {
+            end++;
+        }
+
+        return end > start ? text[start..end] : string.Empty;
+    }
+
+    private static bool IsIdentChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '.';
 
     private void Apply(RuleField field, Func<GameRules, int, GameRules> write, int value)
     {
