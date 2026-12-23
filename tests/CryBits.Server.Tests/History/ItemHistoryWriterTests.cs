@@ -77,6 +77,21 @@ public sealed class ItemHistoryWriterTests
     }
 
     [Fact]
+    public void Two_large_trade_identities_keep_distinct_positive_references()
+    {
+        // A seeded trade id can be above long.MaxValue; clamping merged them into one undo target.
+        long first = ItemHistoryWriter.TradeReferenceOf(ulong.MaxValue);
+        long second = ItemHistoryWriter.TradeReferenceOf(ulong.MaxValue - 1);
+        long straight = ItemHistoryWriter.TradeReferenceOf(7);
+
+        Assert.True(first > 0);
+        Assert.True(second > 0);
+        Assert.NotEqual(first, second);
+        Assert.Equal(7, straight);
+        Assert.Equal(0, ItemHistoryWriter.TradeReferenceOf(0));
+    }
+
+    [Fact]
     public async Task Queued_facts_are_flushed_when_the_writer_stops()
     {
         using var workspace = new Workspace();
