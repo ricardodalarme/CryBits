@@ -66,6 +66,9 @@ public static class ValidationCodes
     /// <summary>An effect type is not one the content model knows.</summary>
     public const string UnknownEffect = "content.identity.unknown-effect";
 
+    /// <summary>A condition names something that does not exist or holds a formula that cannot be read.</summary>
+    public const string InvalidCondition = "content.gameplay.invalid-condition";
+
     /// <summary>An item effect has a field value outside its meaningful range.</summary>
     public const string InvalidEffect = "content.gameplay.invalid-effect";
 

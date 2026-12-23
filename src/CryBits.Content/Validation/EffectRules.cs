@@ -29,9 +29,39 @@ internal static class EffectRules
                     source);
             }
 
+            ConditionRules.Validate(context, definition.UseConditions, source, "useConditions");
             for (var index = 0; index < definition.Effects.Length; index++)
             {
-                ValidateEffect(context, definition.Effects[index], source, index);
+                ValidateEffect(context, definition.Effects[index], source, FormattableString.Invariant($"effects[{index}]"));
+            }
+        }
+
+        foreach (var definition in context.Definitions.Get<DialogueDefinition>().All)
+        {
+            ValidateDialogue(context, definition);
+        }
+    }
+
+    private static void ValidateDialogue(ValidationContext context, DialogueDefinition definition)
+    {
+        var source = ValidationSources.Definition("dialogue", definition.Id.Value);
+        for (var node = 0; node < definition.Nodes.Length; node++)
+        {
+            var path = FormattableString.Invariant($"nodes[{node}]");
+            ConditionRules.Validate(context, definition.Nodes[node].Conditions, source, path + ".conditions");
+            var choices = definition.Nodes[node].Choices;
+            for (var choice = 0; choice < choices.Length; choice++)
+            {
+                var at = FormattableString.Invariant($"{path}.choices[{choice}]");
+                ConditionRules.Validate(context, choices[choice].Conditions, source, at + ".conditions");
+                for (var index = 0; index < choices[choice].Effects.Length; index++)
+                {
+                    ValidateEffect(
+                        context,
+                        choices[choice].Effects[index],
+                        source,
+                        FormattableString.Invariant($"{at}.effects[{index}]"));
+                }
             }
         }
     }
@@ -40,16 +70,30 @@ internal static class EffectRules
         ValidationContext context,
         Effect effect,
         string source,
-        int index)
+        string field)
     {
+        ConditionRules.Validate(context, effect.Conditions, source, field + ".conditions");
         if (!context.Effects.TryGetName(effect.GetType(), out var typeName))
         {
             context.Error(
                 ValidationCodes.UnknownEffect,
                 FormattableString.Invariant(
-                    $"The field 'effects[{index}]' holds the unknown effect type '{effect.Type}'. Register it or use a built-in effect."),
+                    $"The field '{field}' holds the unknown effect type '{effect.Type}'. Register it or use a built-in effect."),
                 source);
             return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(effect.AmountFormula)
+            && Formulas.Formula.TryParse(effect.AmountFormula, out var parsed, out _))
+        {
+            foreach (var name in Formulas.FormulaNames.Unknown(parsed!))
+            {
+                context.Error(
+                    ValidationCodes.InvalidEffect,
+                    FormattableString.Invariant(
+                        $"The field '{field}.amountFormula' reads '{name}', which nothing provides. Check the spelling."),
+                    source);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(effect.AmountFormula)
@@ -58,7 +102,7 @@ internal static class EffectRules
             context.Error(
                 ValidationCodes.InvalidEffect,
                 FormattableString.Invariant(
-                    $"The field 'effects[{index}].amountFormula' is invalid: {formulaError?.Message}"),
+                    $"The field '{field}.amountFormula' is invalid: {formulaError?.Message}"),
                 source);
         }
 
@@ -67,7 +111,7 @@ internal static class EffectRules
             context.Error(
                 ValidationCodes.InvalidEffect,
                 FormattableString.Invariant(
-                    $"The field 'effects[{index}].chancePercent' must be between 0 and 100."),
+                    $"The field '{field}.chancePercent' must be between 0 and 100."),
                 source);
         }
 
@@ -75,11 +119,11 @@ internal static class EffectRules
         switch (effect)
         {
             case DamageEffect damage when !hasFormula:
-                Positive(context, damage.Amount, source, $"effects[{index}].amount", typeName);
+                Positive(context, damage.Amount, source, $"{field}.amount", typeName);
                 break;
 
             case HealEffect heal when !hasFormula:
-                Positive(context, heal.Amount, source, $"effects[{index}].amount", typeName);
+                Positive(context, heal.Amount, source, $"{field}.amount", typeName);
                 break;
 
             case ChangeVitalEffect change:
@@ -88,7 +132,7 @@ internal static class EffectRules
                     context.Error(
                         ValidationCodes.UndefinedEnum,
                         FormattableString.Invariant(
-                            $"The field 'effects[{index}].vital' value '{change.Vital}' is not defined by its enum."),
+                            $"The field '{field}.vital' value '{change.Vital}' is not defined by its enum."),
                         source);
                 }
 
@@ -97,37 +141,37 @@ internal static class EffectRules
                     context.Error(
                         ValidationCodes.InvalidEffect,
                         FormattableString.Invariant(
-                            $"The 'change_vital' effect at 'effects[{index}].amount' must not be zero."),
+                            $"The 'change_vital' effect at '{field}.amount' must not be zero."),
                         source);
                 }
 
                 break;
 
             case GiveItemEffect give:
-                ValidateItemReference(context, give.Item, source, index);
-                Positive(context, give.Amount, source, $"effects[{index}].amount", typeName);
+                ValidateItemReference(context, give.Item, source, field);
+                Positive(context, give.Amount, source, $"{field}.amount", typeName);
                 break;
 
             case TakeItemEffect take:
-                ValidateItemReference(context, take.Item, source, index);
-                Positive(context, take.Amount, source, $"effects[{index}].amount", typeName);
+                ValidateItemReference(context, take.Item, source, field);
+                Positive(context, take.Amount, source, $"{field}.amount", typeName);
                 break;
 
             case GiveExperienceEffect experience:
-                Positive(context, experience.Amount, source, $"effects[{index}].amount", typeName);
+                Positive(context, experience.Amount, source, $"{field}.amount", typeName);
                 break;
 
             case WarpEffect warp:
-                ValidateWarp(context, warp, source, index);
+                ValidateWarp(context, warp, source, field);
                 break;
 
             case ApplyStatusEffect apply:
-                ValidateStatusName(context, apply.Status, source, $"effects[{index}].status");
-                Positive(context, apply.DurationTicks, source, $"effects[{index}].durationTicks", typeName);
+                ValidateStatusName(context, apply.Status, source, $"{field}.status");
+                Positive(context, apply.DurationTicks, source, $"{field}.durationTicks", typeName);
                 break;
 
             case RemoveStatusEffect remove:
-                ValidateStatusName(context, remove.Status, source, $"effects[{index}].status");
+                ValidateStatusName(context, remove.Status, source, $"{field}.status");
                 break;
 
             case SetVariableEffect setVar:
@@ -135,7 +179,7 @@ internal static class EffectRules
                 {
                     context.Error(
                         ValidationCodes.InvalidEffect,
-                        FormattableString.Invariant($"The field 'effects[{index}].key' is not a valid variable key."),
+                        FormattableString.Invariant($"The field '{field}.key' is not a valid variable key."),
                         source);
                 }
 
@@ -144,13 +188,13 @@ internal static class EffectRules
             case DrainEffect drain:
                 if (!hasFormula)
                 {
-                    Positive(context, drain.Amount, source, $"effects[{index}].amount", typeName);
+                    Positive(context, drain.Amount, source, $"{field}.amount", typeName);
                 }
 
                 break;
 
             case GiveStatPointsEffect statPoints:
-                Positive(context, statPoints.Amount, source, $"effects[{index}].amount", typeName);
+                Positive(context, statPoints.Amount, source, $"{field}.amount", typeName);
                 break;
         }
     }
@@ -159,14 +203,14 @@ internal static class EffectRules
         ValidationContext context,
         CryBits.Core.Ids.ContentId<ItemDefinition> item,
         string source,
-        int index)
+        string field)
     {
         if (!context.TryGetItem(item, out _))
         {
             context.Error(
                 ValidationCodes.MissingItem,
                 FormattableString.Invariant(
-                    $"The field 'effects[{index}].item' references the item '{item.Value:D}', which does not exist in the item catalog."),
+                    $"The field '{field}.item' references the item '{item.Value:D}', which does not exist in the item catalog."),
                 source);
         }
     }
@@ -175,14 +219,14 @@ internal static class EffectRules
         ValidationContext context,
         WarpEffect warp,
         string source,
-        int index)
+        string field)
     {
         if (!context.TryGetMap(warp.Map, out var map))
         {
             context.Error(
                 ValidationCodes.MissingMap,
                 FormattableString.Invariant(
-                    $"The field 'effects[{index}].map' references the map '{warp.Map.Value:D}', which does not exist in the map catalog."),
+                    $"The field '{field}.map' references the map '{warp.Map.Value:D}', which does not exist in the map catalog."),
                 source);
             return;
         }
@@ -192,7 +236,7 @@ internal static class EffectRules
             context.Error(
                 ValidationCodes.OutOfBounds,
                 FormattableString.Invariant(
-                    $"The field 'effects[{index}].position' ({warp.Position.X}, {warp.Position.Y}) is outside the bounds of map '{warp.Map.Value:D}'."),
+                    $"The field '{field}.position' ({warp.Position.X}, {warp.Position.Y}) is outside the bounds of map '{warp.Map.Value:D}'."),
                 source);
         }
     }

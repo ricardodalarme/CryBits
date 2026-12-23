@@ -219,8 +219,13 @@ internal static class GameplayRules
         Check(context, combat.AttackRangeTiles > 0, source, "the attack range must be positive");
 
         FormulaError? error = null;
-        var parses = combat.DamageFormula is not { } formula || Formula.TryParse(formula, out _, out error);
+        Formula? damage = null;
+        var parses = combat.DamageFormula is not { } formula || Formula.TryParse(formula, out damage, out error);
         Check(context, parses, source, $"the damage formula is invalid: {error?.Message}");
+        foreach (var name in damage is null ? [] : FormulaNames.UnknownInDamage(damage))
+        {
+            Check(context, false, source, $"the damage formula reads '{name}', which nothing provides. Check the spelling");
+        }
     }
 
     private static void ValidateVitals(ValidationContext context, VitalsRules vitals)

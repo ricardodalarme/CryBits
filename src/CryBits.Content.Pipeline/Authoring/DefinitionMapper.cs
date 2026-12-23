@@ -1577,7 +1577,10 @@ internal static class DefinitionMapper
 
         if (value.ValueKind == JsonValueKind.String)
         {
-            return AuthoringValues.RequiredGuid(diagnostics, value.GetString(), source, name);
+            // An unpicked reference loads, so the validator can point at it and the project still opens.
+            return Guid.TryParse(value.GetString(), out var picked) && picked == Guid.Empty
+                ? Guid.Empty
+                : AuthoringValues.RequiredGuid(diagnostics, value.GetString(), source, name);
         }
 
         diagnostics.Error(
