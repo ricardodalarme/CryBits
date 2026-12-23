@@ -121,6 +121,41 @@ public readonly record struct UseItem(byte Slot);
 The generator writes the serializer. Reading always checks lengths and ranges, and bad
 data closes the connection instead of throwing inside the tick.
 
+### Codec benchmark
+
+`benchmarks/CryBits.Benchmarks/Micro/MessageBenchmarks.cs` compares the generated C#
+codec with the code the deleted schema-language emitter produced before the messages
+moved to C# (`d3ab6ce9`). Run it in Release:
+
+```bash
+dotnet run -c Release --project benchmarks/CryBits.Benchmarks -- --micro --filter '*MessageBenchmarks*' --job short
+```
+
+Measured on an Apple M5 (arm64), 16 GiB, macOS 27.2.1, .NET 11.0.1, BenchmarkDotNet
+0.16.0-preview.2 with `MemoryDiagnoser`. Results below are the `InProcess` job; the extra
+`ShortRun` job had noisy timings. Payload sizes are the encoded bytes for the sample
+values (`Move`: heading 17, mode Run; `Chat`: 59-byte message, 6-byte target;
+`AuthResult`: account id, 8 characters named `Hero0`..`Hero7`, error code 0).
+
+| Message | Codec | Payload bytes | Encode (ns) | Decode (ns) | Decode allocated |
+|---|---|---:|---:|---:|---:|
+| Move | old | 10 | 4.71 | 2.90 | 0 B |
+| Move | new | 13 | 4.87 | 4.15 | 0 B |
+| Chat | old | 78 | 25.03 | 38.89 | 184 B |
+| Chat | new | 81 | 24.67 | 30.90 | 184 B |
+| AuthResult | old | 362 | 76.17 | 124.45 | 256 B |
+| AuthResult | new | 348 | 95.12 | 123.65 | 696 B |
+
+The new layout saves bytes where it matters for large messages: variable-length lists
+carry a 16-bit count and strings a 16-bit length, so an 8-character list is 14 bytes
+smaller than the old fixed 8-slot array. Small messages grow by 3 bytes because shared
+contract enums have an `int` underlying type where the old schema narrowed to `byte`.
+Decode of a simple message is 1.3 ns slower because `WireContract.TryRead` includes the
+failed-read and trailing-byte checks and guards constructors; string-bearing decodes are
+faster. List decode allocates more because the new list is a dynamic `ImmutableArray`
+instead of an old fixed-size array the JIT could keep on the stack; this is the first
+candidate if a later benchmark budget needs it.
+
 ## What the server checks
 
 Every command: does this session own the entity, is it too frequent, are the indexes
