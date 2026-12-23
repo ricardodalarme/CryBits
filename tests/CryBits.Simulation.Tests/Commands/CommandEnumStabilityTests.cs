@@ -38,7 +38,8 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(10, (int)CommandRejectionReason.UnknownTarget);
         Assert.Equal(11, (int)CommandRejectionReason.InvalidSequence);
         Assert.Equal(12, (int)CommandRejectionReason.InvalidMessage);
-        Assert.Equal(13, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(13, (int)CommandRejectionReason.RequirementNotMet);
+        Assert.Equal(14, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

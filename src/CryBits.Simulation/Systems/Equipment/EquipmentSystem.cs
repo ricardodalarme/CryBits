@@ -165,9 +165,9 @@ public sealed class EquipmentSystem : ISystem
         var progression = world.Has<ProgressionComponent>(command.Actor)
             ? world.Read<ProgressionComponent>(command.Actor)
             : new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0);
-        if (!TryDestination(context, definition, profile, progression, equipment, out var destination))
+        if (!TryDestination(context, definition, profile, progression, equipment, out var destination, out var refusal))
         {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            Reject(context, command.Actor, command.Sequence, refusal);
             return;
         }
 
@@ -177,6 +177,11 @@ public sealed class EquipmentSystem : ISystem
             ? inventory.ClearSlot(command.InventorySlot)
             : inventory.WithAmount(command.InventorySlot, stack.Amount - 1);
         var nextEquipment = equipment.With(destination, new ItemStack(stack.Item, 1));
+        if (BreaksRequirement(context.Content, profile, progression, equipment, nextEquipment))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.RequirementNotMet);
+            return;
+        }
 
         if (!previous.IsEmpty)
         {
@@ -228,9 +233,11 @@ public sealed class EquipmentSystem : ISystem
         in PlayerProfile profile,
         in ProgressionComponent progression,
         in EquipmentState equipment,
-        out int destination)
+        out int destination,
+        out CommandRejectionReason refusal)
     {
         destination = -1;
+        refusal = CommandRejectionReason.InvalidState;
         if (definition.EquipSlotId is { } customId)
         {
             if (!EquipmentSlotCatalog.TryRange(context.Content.Definitions, customId, out var first, out var copies))
@@ -241,27 +248,39 @@ public sealed class EquipmentSystem : ISystem
             if (context.Content.Definitions.EquipmentSlots.TryGet(customId, out var slotDefinition))
             {
                 if (slotDefinition is null
-                    || progression.Level < slotDefinition.RequiredLevel
                     || !ItemCategoryRules.Fits(
                         context.Content.Definitions,
                         slotDefinition.Categories,
-                        definition.Category)
-                    || !MeetsRequiredStat(context.Content, profile, progression, equipment, slotDefinition))
+                        definition.Category))
                 {
                     return false;
                 }
             }
 
+            destination = first;
             for (var index = 0; index < copies; index++)
             {
                 if (equipment.Get(first + index).IsEmpty)
                 {
                     destination = first + index;
-                    return true;
+                    break;
                 }
             }
 
-            destination = first;
+            // The item leaving the slot does not count toward what the slot asks.
+            if (slotDefinition is not null
+                && (progression.Level < slotDefinition.RequiredLevel
+                    || !MeetsRequiredStat(
+                        context.Content,
+                        profile,
+                        progression,
+                        equipment.With(destination, ItemStack.Empty),
+                        slotDefinition)))
+            {
+                refusal = CommandRejectionReason.RequirementNotMet;
+                return false;
+            }
+
             return true;
         }
 
@@ -326,6 +345,41 @@ public sealed class EquipmentSystem : ISystem
         return stats.Get(index) >= slot.RequiredStatValue;
     }
 
+    /// <summary>
+    /// Whether a change takes away the stat that a slot asks of an item which stays worn. A requirement that
+    /// was already unmet, for example after a content change, does not block anything.
+    /// </summary>
+    private static bool BreaksRequirement(
+        ContentSnapshot content,
+        in PlayerProfile profile,
+        in ProgressionComponent progression,
+        in EquipmentState before,
+        in EquipmentState after)
+    {
+        for (var index = EquipmentSlotCatalog.BuiltInCapacity; index < EquipmentState.Capacity; index++)
+        {
+            if (after.Get(index).IsEmpty
+                || !after.Get(index).Equals(before.Get(index))
+                || !EquipmentSlotCatalog.TryGet(
+                    content.Definitions,
+                    index - EquipmentSlotCatalog.BuiltInCapacity,
+                    out var slot,
+                    out _)
+                || slot is null)
+            {
+                continue;
+            }
+
+            if (MeetsRequiredStat(content, profile, progression, before.With(index, ItemStack.Empty), slot)
+                && !MeetsRequiredStat(content, profile, progression, after.With(index, ItemStack.Empty), slot))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static EquipmentSlot EventSlot(int index) =>
         index >= 0 && index < EquipmentSlotCatalog.BuiltInCapacity
             ? (EquipmentSlot)index
@@ -378,6 +432,18 @@ public sealed class EquipmentSystem : ISystem
 
         var nextInventory = inventory.WithSlot(free, worn);
         var nextEquipment = equipment.With(slotIndex, ItemStack.Empty);
+        if (world.Has<PlayerProfile>(command.Actor)
+            && world.Has<ProgressionComponent>(command.Actor)
+            && BreaksRequirement(
+                context.Content,
+                world.Read<PlayerProfile>(command.Actor),
+                world.Read<ProgressionComponent>(command.Actor),
+                equipment,
+                nextEquipment))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.RequirementNotMet);
+            return;
+        }
 
         var hasVitals = world.Has<VitalsComponent>(command.Actor);
         var vitals = hasVitals ? world.Read<VitalsComponent>(command.Actor) : default;

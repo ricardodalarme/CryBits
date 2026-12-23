@@ -244,6 +244,7 @@
     "ui.refusal.inventory_full": "Your bag is full.",
     "ui.refusal.out_of_range": "That slot is not there.",
     "ui.refusal.invalid_state": "You cannot do that now.",
+    "ui.refusal.requirement_not_met": "Your level or stats do not meet what a slot needs.",
     "ui.refusal.reservation_conflict": "That slot is reserved by a trade.",
     "ui.refusal.on_cooldown": "Wait a moment before doing that again.",
     "ui.refusal.rate_limited": "Too fast. Wait a moment.",
