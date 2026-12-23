@@ -174,6 +174,37 @@ public sealed class EffectSystemTests
         Assert.Equal(7u, rejected.Sequence);
     }
 
+    /// <summary>A refused use keeps the item and tells only the player why, in words.</summary>
+    [Fact]
+    public void A_use_condition_refuses_the_item_and_says_why()
+    {
+        var content = InventoryTestKit.NewContent();
+        Assert.True(content.Definitions.Items.TryGet(InventoryTestKit.Elixir, out var elixir));
+        content = content.WithDefinitions(new DefinitionSet(
+            content.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>(
+            [
+                elixir with { UseConditions = [new LevelCondition(50)] },
+            ]),
+            content.Definitions.Npcs,
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
+        var zone = InventoryTestKit.NewZone(content);
+        var player = zone.AddPlayer(
+            PlayerKey,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+
+        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        var notice = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.Equal(ChatChannel.System, notice.Channel);
+        Assert.Equal("Level is at least 50", notice.Message.ToString());
+        Assert.True(notice.HasTarget);
+    }
+
     /// <summary>Status apply and remove have no state yet, so they report no applied fact.</summary>
     [Fact]
     public void Apply_and_remove_status_are_not_reported_without_status_state()

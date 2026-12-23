@@ -341,7 +341,7 @@ public static class ConditionEvaluator
             var result = Evaluate(in context, conditions[i], registry, depth: 0);
             if (!result.Passed)
             {
-                return result;
+                return result with { FailureReason = WithNames(context.Content, conditions[i], result.FailureReason) };
             }
         }
 
@@ -354,6 +354,32 @@ public static class ConditionEvaluator
         Condition condition,
         ConditionHandlerRegistry? handlers = null) =>
         Evaluate(in context, condition, handlers ?? ConditionHandlerRegistry.BuiltIn, depth: 0);
+
+    // Descriptions carry content ids; players read the names instead.
+    private static string? WithNames(ContentSnapshot content, Condition condition, string? reason)
+    {
+        if (reason is null)
+        {
+            return null;
+        }
+
+        var definitions = content.Definitions;
+        switch (condition)
+        {
+            case HasItemCondition c when definitions.Items.TryGet(c.Item, out var item):
+                return reason.Replace("item " + c.Item.Value, content.Localization.Get(item.Name), StringComparison.Ordinal);
+            case ItemEquippedCondition c when definitions.Items.TryGet(c.Item, out var item):
+                return reason.Replace("Item " + c.Item.Value, content.Localization.Get(item.Name), StringComparison.Ordinal);
+            case ClassCondition c when definitions.Classes.TryGet(c.ClassId, out var character):
+                return reason.Replace(c.ClassId.Value.ToString(), content.Localization.Get(character.Name), StringComparison.Ordinal);
+            case MapCondition c when content.Maps.TryGet(c.Map, out var map):
+                return reason.Replace(c.Map.Value.ToString(), content.Localization.Get(map.Definition.Name), StringComparison.Ordinal);
+            case QuestStateCondition c when definitions.Get<QuestDefinition>().TryGet(c.Quest, out var quest):
+                return reason.Replace(c.Quest.Value.ToString(), content.Localization.Get(quest.Name), StringComparison.Ordinal);
+            default:
+                return reason;
+        }
+    }
 
     private static ConditionResult Evaluate(
         in ConditionContext context,
