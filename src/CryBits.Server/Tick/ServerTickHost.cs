@@ -150,6 +150,9 @@ public sealed class ServerTickHost :
     private readonly List<CharacterSpawnTicket> _spawnTickets = [];
     private readonly List<SessionId> _spawnScratch = [];
     private readonly List<EntityKey> _lingeringScratch = [];
+
+    // A login that loaded a lingering character has this long to reach the world.
+    private const int ReturnWindowSeconds = 10;
     private SessionActor[] _tickSessions = [];
     private int _tickSessionCount;
 
@@ -799,6 +802,28 @@ public sealed class ServerTickHost :
         }
 
         _spawnScratch.Clear();
+
+        // A character without a session travels too: its respawn may be in another zone.
+        _lingeringScratch.Clear();
+        foreach (var pair in _lingering)
+        {
+            if (_world.FindZone(pair.Value.Zone) is { } zone
+                && zone.World.Entities.IsAlive(pair.Value.Handle)
+                && zone.World.Has<ZoneTransfer>(pair.Value.Handle)
+                && zone.World.Read<ZoneTransfer>(pair.Value.Handle).HasTarget)
+            {
+                _lingeringScratch.Add(pair.Key);
+            }
+        }
+
+        _lingeringScratch.Sort(static (left, right) => left.Value.CompareTo(right.Value));
+
+        foreach (var key in _lingeringScratch)
+        {
+            Transfer(null, _lingering[key], tick);
+        }
+
+        _lingeringScratch.Clear();
     }
 
     /// <summary>Finds the authored warp, tile or area, under the entity to the exact target the component names.</summary>
@@ -917,7 +942,7 @@ public sealed class ServerTickHost :
         clear.Value = default;
     }
 
-    private void Transfer(SessionId session, SpawnedCharacter spawned, Tick tick)
+    private void Transfer(SessionId? session, SpawnedCharacter spawned, Tick tick)
     {
         var source = _world.FindZone(spawned.Zone)!;
         var transfer = source.World.Read<ZoneTransfer>(spawned.Handle);
@@ -939,7 +964,8 @@ public sealed class ServerTickHost :
 
         _unavailableTransferWarnings.Remove(spawned.Key);
 
-        if (!_sessions.TryGet(session, out var actor))
+        SessionActor? actor = null;
+        if (session is { } owner && !_sessions.TryGet(owner, out actor))
         {
             ClearTransfer(source, spawned.Handle);
             _logger.LogWarning(
@@ -1090,19 +1116,27 @@ public sealed class ServerTickHost :
 
         source.Spatial.Remove(spawned.Handle);
         _ = source.World.Destroy(spawned.Handle);
-        _spawned[session] = new SpawnedCharacter(target.Id, spawned.Key, handle);
+
+        var moved = new SpawnedCharacter(target.Id, spawned.Key, handle);
+        if (session is not { } id || actor is null)
+        {
+            _lingering[spawned.Key] = moved;
+            return;
+        }
+
+        _spawned[id] = moved;
 
         // The observer leaves with its aliases; replication registers it again in the new zone and the
         // client gets a full snapshot. The persistence binding stays: it is the same character.
-        if (_observers.Remove(session, out var detached))
+        if (_observers.Remove(id, out var detached))
         {
             RemoveObserverKey(detached);
         }
 
-        _keyframeRequests.Remove(session);
-        _partyRosters.Remove(session);
-        _ = _interest.UnregisterObserver(session);
-        ReleaseBuilders(session);
+        _keyframeRequests.Remove(id);
+        _partyRosters.Remove(id);
+        _ = _interest.UnregisterObserver(id);
+        ReleaseBuilders(id);
         actor.Observer.EnterZone(target.Id);
     }
 
@@ -2290,7 +2324,11 @@ public sealed class ServerTickHost :
             if (_world.FindZone(lingering.Zone) is { } lingeringZone
                 && lingeringZone.World.Entities.IsAlive(lingering.Handle))
             {
-                _ = _persistence.EnsureCharacterBound(lingering.Key, ticket.Spawn.Record);
+                if (!_persistence.Return(lingering.Key))
+                {
+                    _ = _persistence.EnsureCharacterBound(lingering.Key, ticket.Spawn.Record);
+                }
+
                 _spawned[ticket.SessionId] = new SpawnedCharacter(lingering.Zone, lingering.Key, lingering.Handle);
                 _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 
@@ -2300,7 +2338,7 @@ public sealed class ServerTickHost :
                     _recorder?.Left(ticket.SessionId);
                     if (ShouldLinger(lingering.Zone, lingering.Handle, tick))
                     {
-                        _lingering[lingering.Key] = lingering;
+                        Linger(lingering);
                     }
                     else
                     {
@@ -2424,7 +2462,7 @@ public sealed class ServerTickHost :
                     {
                         _spawned.Remove(session);
                         _recorder?.Left(session);
-                        _lingering[entry.Key] = entry;
+                        Linger(entry);
                     }
                     else
                     {
@@ -2444,7 +2482,8 @@ public sealed class ServerTickHost :
         _lingeringScratch.Clear();
         foreach (var pair in _lingering)
         {
-            if (!ShouldLinger(pair.Value.Zone, pair.Value.Handle, tick))
+            if (!ShouldLinger(pair.Value.Zone, pair.Value.Handle, tick)
+                && !_persistence.IsReturnExpected(pair.Key, tick, ReturnWindowSeconds * _options.TickRate))
             {
                 _lingeringScratch.Add(pair.Key);
             }
@@ -2560,8 +2599,14 @@ public sealed class ServerTickHost :
             _ = zone.World.Destroy(handle);
         }
 
-        _persistence.UnbindCharacter(key);
+        _persistence.Release(key);
         _presence?.SessionReleased(key, tick);
+    }
+
+    private void Linger(SpawnedCharacter character)
+    {
+        _lingering[character.Key] = character;
+        _persistence.Linger(character.Key);
     }
 
     /// <summary>Drains the party registry's facts and tells every entitled player.</summary>
@@ -2799,6 +2844,15 @@ public sealed class ServerTickHost :
         if (_observers.Remove(session, out var entry))
         {
             RemoveObserverKey(entry);
+
+            // A character that stays in the world keeps its binding and its place in its party.
+            if (KeepsCharacter(session, entry.CharacterKey))
+            {
+                _ = _interest.UnregisterObserver(session);
+                ReleaseBuilders(session);
+                return;
+            }
+
             _persistence.UnbindCharacter(entry.CharacterKey);
 
             // The character leaves the world: the presence seam tells the world-scoped aggregates (the party
@@ -2810,6 +2864,11 @@ public sealed class ServerTickHost :
         _ = _interest.UnregisterObserver(session);
         ReleaseBuilders(session);
     }
+
+    /// <summary>Whether a session's character stays in the world after the session goes.</summary>
+    private bool KeepsCharacter(SessionId session, EntityKey key) =>
+        _lingering.ContainsKey(key)
+        || (_spawned.TryGetValue(session, out var spawned) && ShouldLinger(spawned.Zone, spawned.Handle, LastTick));
 
     /// <summary>Queues one built snapshot without waiting for the client.</summary>
     /// <param name="entry">The observer's replication state.</param>

@@ -345,6 +345,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             entry.RawTick = _tick.Value;
             entry.Bound = true;
             entry.ProjectionConsumed = false;
+            entry.Lingering = false;
 
             if (!wasBound || entry.Played is null)
             {
@@ -397,6 +398,76 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
     }
 
+    /// <summary>
+    /// Marks a character that stays in the world without a session. It stays bound, so what happens to it is
+    /// still saved.
+    /// </summary>
+    /// <param name="key">The entity key the session bound.</param>
+    public void Linger(EntityKey key)
+    {
+        lock (_stateGate)
+        {
+            if (_entriesByKey.TryGetValue(key, out var entry) && entry.Bound)
+            {
+                entry.Lingering = true;
+            }
+        }
+    }
+
+    /// <summary>Gives a lingering character back to a session, keeping its live state over the stored copy.</summary>
+    /// <param name="key">The entity key of the lingering character.</param>
+    /// <returns><see langword="true"/> when the character was still bound.</returns>
+    public bool Return(EntityKey key)
+    {
+        lock (_stateGate)
+        {
+            if (!_entriesByKey.TryGetValue(key, out var entry) || !entry.Bound)
+            {
+                return false;
+            }
+
+            entry.Lingering = false;
+            entry.ReturnAskedAtTick = 0;
+            entry.ProjectionConsumed = false;
+            return true;
+        }
+    }
+
+    /// <summary>Whether a session asked to load a lingering character a short while ago.</summary>
+    /// <param name="key">The entity key of the lingering character.</param>
+    /// <param name="now">The running tick.</param>
+    /// <param name="window">How long a request keeps the character in the world, in ticks.</param>
+    public bool IsReturnExpected(EntityKey key, Tick now, long window)
+    {
+        lock (_stateGate)
+        {
+            return _entriesByKey.TryGetValue(key, out var entry)
+                && entry.Lingering
+                && entry.ReturnAskedAtTick > 0
+                && now.Value - entry.ReturnAskedAtTick < window;
+        }
+    }
+
+    /// <summary>Releases a character that leaves the world, writing the last state of one that lingered.</summary>
+    /// <param name="key">The entity key the session bound.</param>
+    public void Release(EntityKey key)
+    {
+        lock (_stateGate)
+        {
+            if (_entriesByKey.TryGetValue(key, out var entry) && entry.Bound && entry.Lingering)
+            {
+                entry.Lingering = false;
+                if (TryEnqueueRecord(entry.Raw, CharacterSavePriority.Disconnect))
+                {
+                    entry.ProjectionConsumed = true;
+                    entry.Played = null;
+                }
+            }
+        }
+
+        _ = UnbindCharacter(key);
+    }
+
     /// <summary>Whether a character is still in the world or has a save that is not stored yet.</summary>
     /// <param name="characterId">The durable character identity.</param>
     /// <returns><see langword="true"/> while loading it could read an older copy.</returns>
@@ -408,7 +479,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             {
                 if (_entriesByCharacter.TryGetValue(characterId, out var entry) && entry.Bound)
                 {
-                    return true;
+                    if (!entry.Lingering)
+                    {
+                        return true;
+                    }
+
+                    // A lingering character is loaded to return to it, never to spawn from the stored copy,
+                    // and its fight keeps queueing saves; only a half-written change holds the claim back.
+                    entry.ReturnAskedAtTick = _tick.Value;
+                    return HasPendingPairLocked(characterId);
                 }
 
                 if (HasPendingPairLocked(characterId))
@@ -2353,6 +2432,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         /// <summary>Whether a drain already consumed the retained projection.</summary>
         internal bool ProjectionConsumed { get; set; }
+
+        /// <summary>Whether the character is in the world without a session.</summary>
+        internal bool Lingering { get; set; }
+
+        /// <summary>The tick a session last asked to load the lingering character, or zero.</summary>
+        internal long ReturnAskedAtTick { get; set; }
     }
 
     /// <summary>Where a player-dropped stack lies and who dropped it.</summary>

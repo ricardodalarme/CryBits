@@ -1,6 +1,8 @@
 using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Server.Sessions;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Core.Time;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 
 namespace CryBits.Server.Tests.Integration;
@@ -82,5 +84,92 @@ public sealed class CombatLingerTests
         Assert.Equal(SessionState.Active, second.State);
         Assert.Equal(originalHandle, second.SpawnHandle);
         Assert.True(harness.Zone.World.Entities.IsAlive(originalHandle));
+    }
+
+    [Fact]
+    public async Task What_happens_to_a_lingering_character_is_saved()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var (handle, _) = await DisconnectInCombatAsync(harness, ct);
+
+        using (var write = harness.Zone.World.Write<Vitals>(handle))
+        {
+            write.Value = write.Value with { Hp = 7 };
+        }
+
+        for (var step = 0; step < 305; step++)
+        {
+            harness.Tick();
+        }
+
+        Assert.False(harness.Zone.World.Entities.IsAlive(handle));
+        Assert.True(await harness.Persistence.FlushAsync(cancellationToken: ct));
+        Assert.Equal(7, harness.CharactersRepository.Characters[harness.Character.Id].State.Vitals.Hp);
+    }
+
+    [Fact]
+    public async Task A_server_stop_saves_a_lingering_character()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var (handle, _) = await DisconnectInCombatAsync(harness, ct);
+
+        using (var write = harness.Zone.World.Write<Vitals>(handle))
+        {
+            write.Value = write.Value with { Hp = 9 };
+        }
+
+        harness.Tick();
+        await harness.Host.ReleaseSessionsAsync(ct);
+
+        Assert.True(await harness.Persistence.FlushAsync(cancellationToken: ct));
+        Assert.Equal(9, harness.CharactersRepository.Characters[harness.Character.Id].State.Vitals.Hp);
+    }
+
+    [Fact]
+    public async Task A_lingering_party_leader_is_still_present_in_the_party()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        harness.PartyRepository.Party = TestData.Party(harness.Character.Id, Guid.CreateVersion7());
+        var (handle, _) = await DisconnectInCombatAsync(harness, ct);
+        var key = harness.Zone.World.Entities.Key(handle);
+        using (var write = harness.Zone.World.Write<CombatComponent>(handle))
+        {
+            write.Value = write.Value with { FightUntilTick = long.MaxValue };
+        }
+
+        harness.Tick();
+        Assert.True(harness.Parties.TryGetParty(key, out _));
+        var later = new Tick(PartyRules.DefaultLeaderOfflineGraceTicks * 10);
+        harness.Parties.Advance(later);
+
+        // A leader marked offline would lose the party here, and with it the protection between members.
+        Assert.True(harness.Parties.TryGetParty(key, out _));
+    }
+
+    private static async Task<(EntityHandle Handle, SessionActor Actor)> DisconnectInCombatAsync(
+        OnlineServerHarness harness,
+        CancellationToken ct)
+    {
+        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        EntityHandle handle = actor.SpawnHandle;
+        var tick = harness.Tick();
+        using (var write = harness.Zone.World.Write<CombatComponent>(handle))
+        {
+            write.Value = write.Value with { FightUntilTick = tick.Tick.Value + 300 };
+        }
+
+        Assert.True(actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest)));
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!actor.HasDisconnected && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(5, ct);
+        }
+
+        harness.Tick();
+        Assert.True(harness.Zone.World.Entities.IsAlive(handle));
+        return (handle, actor);
     }
 }

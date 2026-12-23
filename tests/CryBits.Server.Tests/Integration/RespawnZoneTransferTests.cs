@@ -218,6 +218,53 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(1, harness.Persistence.BoundCharacterCount);
     }
 
+    [Fact]
+    public async Task A_character_killed_while_lingering_respawns_in_the_other_zone_and_leaves()
+    {
+        ContentSnapshot content = BuildContent();
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: content,
+            withSecondZone: true,
+            systems: [new LevelingSystem(), new DeathSystem()]);
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        EntityHandle village = actor.SpawnHandle;
+        harness.Tick();
+        EntityKey key = harness.Zone.World.Entities.Key(village);
+        await EnterWildsAsync(harness, actor, village);
+        EntityHandle wilds = FindByKey(harness.SecondZone!, key);
+        using (var write = harness.SecondZone!.World.Write<Combat>(wilds))
+        {
+            write.Value = write.Value with { FightUntilTick = long.MaxValue };
+        }
+
+        Assert.True(actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest)));
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!actor.HasDisconnected && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(5, ct);
+        }
+
+        harness.Tick();
+        using (var write = harness.SecondZone.World.Write<VitalsComponent>(wilds))
+        {
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        for (var tick = 0; tick < 8; tick++)
+        {
+            harness.Tick();
+        }
+
+        Assert.Equal(0, harness.SecondZone.World.Entities.AliveCount);
+        Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
+        Assert.True(await harness.Persistence.FlushAsync(cancellationToken: ct));
+        var stored = harness.CharactersRepository.Characters[harness.Character.Id].State;
+        Assert.Equal(TestData.Map, stored.Map);
+        Assert.Equal(stored.Vitals.MaxHp, stored.Vitals.Hp);
+    }
+
     /// <summary>
     /// A pending respawn whose destination tile is more than one tile from the class start stays in the
     /// source zone and is re-requested at the class start on the same tick.
