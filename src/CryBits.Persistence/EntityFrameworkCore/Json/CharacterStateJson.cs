@@ -32,11 +32,18 @@ public static class CharacterStateJson
     /// <returns>The compact JSON text stored by the provider.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
-    /// A legacy version 1 document carries quest entries that version 1 cannot represent.
+    /// A legacy document carries data its version cannot represent: quest entries in version 1, or a
+    /// look before version 3.
     /// </exception>
     public static string Serialize(CharacterState state)
     {
         ArgumentNullException.ThrowIfNull(state);
+
+        if (state.SchemaVersion < 3 && state.LookId is not null)
+        {
+            throw new InvalidOperationException(
+                "A character document older than schema version 3 cannot store a look.");
+        }
 
         if (state.SchemaVersion == 1)
         {

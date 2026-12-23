@@ -40,6 +40,16 @@ public sealed class CharacterStateJsonTests
         Assert.DoesNotContain("\"facing\":3", json, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Serialize_RefusesToDropALookFromALegacyDocument(int schemaVersion)
+    {
+        var state = TestData.State(schemaVersion: schemaVersion) with { Quests = [], LookId = Guid.CreateVersion7() };
+
+        Assert.Throws<InvalidOperationException>(() => CharacterStateJson.Serialize(state));
+    }
+
     [Fact]
     public void Deserialize_MigratesALegacyVersion2DocumentWithNoLook()
     {
