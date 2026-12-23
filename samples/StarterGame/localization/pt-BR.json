@@ -504,6 +504,14 @@
     "ui.shop.filtered": "Filtrado",
     "ui.hud.stat_sources": "{0}: {1} (base {2}, fixo {3}, porcento {4}%)",
     "ui.fight.in_combat": "Em combate ({0}s)",
-    "ui.fight.logout_blocked": "Em combate: aguarde {0}s antes de sair."
+    "ui.fight.logout_blocked": "Em combate: aguarde {0}s antes de sair.",
+    "variable.gift_taken.name": "Presente de boas-vindas recebido",
+    "variable.gift_taken.description": "Marcado uma vez por personagem quando Bruno entrega as poções de iniciante.",
+    "variable.town_logs.name": "Madeira da ponte da vila",
+    "variable.town_logs.description": "Progresso mundial compartilhado para consertar a ponte da vila (0 a 100).",
+    "dialogue.shopkeeper.donate_bridge": "Doar 10 de ouro para madeira da ponte",
+    "dialogue.shopkeeper.bridge_celebrate": "Como está a ponte consertada?",
+    "dialogue.shopkeeper.bridge_thanks.text": "Obrigado! Isso aproxima o estoque de madeira da vila para consertar a ponte.",
+    "dialogue.shopkeeper.bridge_done.text": "Graças às doações de todos, a ponte da vila está firme e aberta para todos!"
   }
 }

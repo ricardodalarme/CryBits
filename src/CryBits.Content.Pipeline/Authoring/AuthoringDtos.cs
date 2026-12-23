@@ -48,6 +48,40 @@ internal sealed class DefinitionDocumentDto
     public List<RarityDto>? Rarities { get; set; }
 
     public List<WeatherDto>? Weathers { get; set; }
+    public List<VariableDto>? Variables { get; set; }
+}
+
+internal sealed class VariableDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Folder { get; set; }
+
+    public string? Kind { get; set; }
+
+    public string? Scope { get; set; }
+
+    public string? Lifetime { get; set; }
+
+    public bool? DefaultSwitch { get; set; }
+
+    public long? DefaultNumber { get; set; }
+
+    public string? DefaultText { get; set; }
+
+    public long? MinValue { get; set; }
+
+    public long? MaxValue { get; set; }
+
+    public bool? ClientVisible { get; set; }
+
+    public bool? TrackLeaderboard { get; set; }
 }
 
 internal sealed class ClassDto

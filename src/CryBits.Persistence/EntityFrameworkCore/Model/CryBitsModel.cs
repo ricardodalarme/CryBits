@@ -40,6 +40,7 @@ internal static class CryBitsModel
         ConfigureContentRevisions(modelBuilder, types);
         ConfigureOutbox(modelBuilder, types);
         ConfigureItemHistory(modelBuilder, types);
+        ConfigureWorldVariables(modelBuilder, types);
     }
 
     private static void ConfigureAccounts(ModelBuilder modelBuilder, ColumnTypes types)
@@ -301,6 +302,22 @@ internal static class CryBitsModel
             .HasDatabaseName("ix_item_history_reference_tick");
         entity.HasIndex(row => row.OccurredAt)
             .HasDatabaseName("ix_item_history_occurred_at");
+    }
+
+    private static void ConfigureWorldVariables(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<WorldVariableStateEntity>();
+        entity.ToTable("world_variables", table =>
+        {
+            table.HasCheckConstraint("ck_world_variables_version", "\"Version\" >= 0");
+            table.HasCheckConstraint("ck_world_variables_scope_key", "length(\"ScopeKey\") > 0");
+        });
+
+        entity.HasKey(row => row.ScopeKey).HasName("pk_world_variables");
+        entity.Property(row => row.ScopeKey).HasMaxLength(64).IsRequired();
+        entity.Property(row => row.StateJson).HasColumnType(types.Json).IsRequired();
+        entity.Property(row => row.Version).IsRequired();
+        entity.Property(row => row.UpdatedAt).HasColumnType(types.Timestamp).IsRequired();
     }
 
     private static void ConfigureOutbox(ModelBuilder modelBuilder, ColumnTypes types)

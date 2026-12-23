@@ -41,6 +41,7 @@ internal static class DefinitionMapper
     /// <param name="DamageTypes">The mapped damage types.</param>
     /// <param name="Rarities">The mapped rarities.</param>
     /// <param name="Weathers">The mapped weathers.</param>
+    /// <param name="Variables">The mapped variables.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -55,7 +56,8 @@ internal static class DefinitionMapper
         List<ItemCategoryDefinition> ItemCategories,
         List<DamageTypeDefinition> DamageTypes,
         List<RarityDefinition> Rarities,
-        List<WeatherDefinition> Weathers);
+        List<WeatherDefinition> Weathers,
+        List<VariableDefinition> Variables);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -172,6 +174,7 @@ internal static class DefinitionMapper
         var damageTypes = MapList(document.DamageTypes, relativePath, "damageTypes", diagnostics, MapDamageType);
         var rarities = MapList(document.Rarities, relativePath, "rarities", diagnostics, MapRarity);
         var weathers = MapList(document.Weathers, relativePath, "weathers", diagnostics, MapWeather);
+        var variables = MapList(document.Variables, relativePath, "variables", diagnostics, MapVariable);
 
         return new Definitions(
             classes,
@@ -187,7 +190,8 @@ internal static class DefinitionMapper
             itemCategories,
             damageTypes,
             rarities,
-            weathers);
+            weathers,
+            variables);
     }
 
     private static List<T> MapList<TDto, T>(
@@ -516,6 +520,56 @@ internal static class DefinitionMapper
             LightningPerMinute = dto.LightningPerMinute ?? 0,
             Sound = Asset(dto.Sound, "sound"),
             Thunder = Asset(dto.Thunder, "thunder"),
+        };
+    }
+
+    private static VariableDefinition? MapVariable(VariableDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A variable entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var key = AuthoringValues.Text(diagnostics, dto.Key, source, "key");
+        if (!VariableDefinition.IsValidKey(key))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"Variable key '{key}' must be lowercase letters, digits, underscores, or dots."),
+                CompileSources.Entry(source, "key"),
+                "Use a key like 'chest_opened' or 'town.logs'.");
+            return null;
+        }
+
+        return new VariableDefinition
+        {
+            Id = new ContentId<VariableDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = key,
+            Folder = AuthoringValues.OptionalText(dto.Folder),
+            Kind = string.IsNullOrWhiteSpace(dto.Kind)
+                ? VariableType.Switch
+                : AuthoringValues.Enum<VariableType>(diagnostics, dto.Kind, source, "kind"),
+            Scope = string.IsNullOrWhiteSpace(dto.Scope)
+                ? VariableScope.Character
+                : AuthoringValues.Enum<VariableScope>(diagnostics, dto.Scope, source, "scope"),
+            Lifetime = string.IsNullOrWhiteSpace(dto.Lifetime)
+                ? VariableLifetime.Forever
+                : AuthoringValues.Enum<VariableLifetime>(diagnostics, dto.Lifetime, source, "lifetime"),
+            DefaultSwitch = dto.DefaultSwitch ?? false,
+            DefaultNumber = dto.DefaultNumber ?? 0L,
+            DefaultText = dto.DefaultText ?? string.Empty,
+            MinValue = dto.MinValue,
+            MaxValue = dto.MaxValue,
+            ClientVisible = dto.ClientVisible ?? false,
+            TrackLeaderboard = dto.TrackLeaderboard ?? false,
         };
     }
 

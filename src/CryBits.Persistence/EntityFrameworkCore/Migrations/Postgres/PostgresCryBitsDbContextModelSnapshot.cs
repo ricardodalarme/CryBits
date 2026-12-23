@@ -16,7 +16,7 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223053303_AddItemHistory";
+    public override string LastMigrationId => "20261223190538_AddWorldVariables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -510,6 +510,33 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_party_members_party_id");
 
                 b.ToTable("party_members");
+            });
+
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.WorldVariableStateEntity", b =>
+            {
+                b.Property<string>("ScopeKey")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<string>("StateJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamptz");
+
+                b.Property<long>("Version")
+                    .HasColumnType("bigint");
+
+                b.HasKey("ScopeKey")
+                    .HasName("pk_world_variables");
+
+                b.ToTable("world_variables", t =>
+                    {
+                        t.HasCheckConstraint("ck_world_variables_scope_key", "length(\"ScopeKey\") > 0");
+
+                        t.HasCheckConstraint("ck_world_variables_version", "\"Version\" >= 0");
+                    });
             });
 
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", b =>

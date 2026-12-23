@@ -60,6 +60,7 @@ internal static class DefinitionSectionReader
         var damageTypes = ReadDamageTypeDefinitions(ref reader);
         var rarities = ReadRarityDefinitions(ref reader);
         var weathers = ReadWeatherDefinitions(ref reader);
+        var variables = ReadVariableDefinitions(ref reader);
 
         reader.EnsureEnd();
 
@@ -84,6 +85,7 @@ internal static class DefinitionSectionReader
                 DamageTypes = new DefinitionCatalog<DamageTypeDefinition>(damageTypes),
                 Rarities = new DefinitionCatalog<RarityDefinition>(rarities),
                 Weathers = new DefinitionCatalog<WeatherDefinition>(weathers),
+                Variables = new DefinitionCatalog<VariableDefinition>(variables),
             };
         }
         catch (ArgumentException exception)
@@ -1164,6 +1166,43 @@ internal static class DefinitionSectionReader
                 LightningPerMinute = reader.ReadInt32(),
                 Sound = ReadOptionalAsset(ref reader),
                 Thunder = ReadOptionalAsset(ref reader),
+    private static ImmutableArray<VariableDefinition> ReadVariableDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<VariableDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var folder = reader.ReadBool() ? reader.ReadString() : null;
+            var kind = ReadEnumValue<VariableType>(reader.ReadByte(), "variable kind", reader.Offset);
+            var scope = ReadEnumValue<VariableScope>(reader.ReadByte(), "variable scope", reader.Offset);
+            var lifetime = ReadEnumValue<VariableLifetime>(reader.ReadByte(), "variable lifetime", reader.Offset);
+            var defaultSwitch = reader.ReadBool();
+            var defaultNumber = unchecked((long)reader.ReadUInt64());
+            var defaultText = reader.ReadString();
+            long? minValue = reader.ReadBool() ? unchecked((long)reader.ReadUInt64()) : null;
+            long? maxValue = reader.ReadBool() ? unchecked((long)reader.ReadUInt64()) : null;
+            var clientVisible = reader.ReadBool();
+            var trackLeaderboard = reader.ReadBool();
+            builder.Add(new VariableDefinition
+            {
+                Id = new ContentId<VariableDefinition>(RequireIdentity(id, "variable")),
+                Name = name,
+                Description = description,
+                Key = key,
+                Folder = folder,
+                Kind = kind,
+                Scope = scope,
+                Lifetime = lifetime,
+                DefaultSwitch = defaultSwitch,
+                DefaultNumber = defaultNumber,
+                DefaultText = defaultText,
+                MinValue = minValue,
+                MaxValue = maxValue,
+                ClientVisible = clientVisible,
+                TrackLeaderboard = trackLeaderboard,
             });
         }
 

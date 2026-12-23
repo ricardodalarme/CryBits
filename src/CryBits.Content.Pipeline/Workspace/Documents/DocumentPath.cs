@@ -239,6 +239,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DefinitionKind.DamageType => "damageType",
             DefinitionKind.Rarity => "rarity",
             DefinitionKind.Weather => "weather",
+            DefinitionKind.Variable => "variable",
             _ => "definition",
         };
 }

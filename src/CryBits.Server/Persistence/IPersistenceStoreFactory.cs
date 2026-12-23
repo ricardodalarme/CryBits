@@ -30,6 +30,9 @@ public interface IPersistenceScope : IAsyncDisposable
     /// <summary>The append-only item and money history ledger.</summary>
     IItemHistoryRepository History { get; }
 
+    /// <summary>The durable world-scope variables repository.</summary>
+    IWorldVariableRepository WorldVariables { get; }
+
     /// <summary>The unit of work for atomic multi-record changes.</summary>
     IUnitOfWork UnitOfWork { get; }
 }

@@ -26,6 +26,50 @@
               ]
             },
             {
+              "text": "dialogue.shopkeeper.donate_bridge",
+              "conditions": [
+                { "type": "variable", "scope": "world", "key": "town_logs", "operator": "less", "value": 100 }
+              ],
+              "effects": [
+                { "type": "take_item", "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3", "amount": 10 },
+                { "type": "set_variable", "scope": "world", "key": "town_logs", "operation": "add", "value": 50 }
+              ],
+              "next": "bridge_thanks"
+            },
+            {
+              "text": "dialogue.shopkeeper.bridge_celebrate",
+              "conditions": [
+                { "type": "variable", "scope": "world", "key": "town_logs", "operator": "greaterOrEqual", "value": 100 }
+              ],
+              "next": "bridge_done"
+            },
+            {
+              "text": "dialogue.shopkeeper.bye"
+            }
+          ]
+        },
+        {
+          "key": "bridge_thanks",
+          "text": "dialogue.shopkeeper.bridge_thanks.text",
+          "choices": [
+            {
+              "text": "dialogue.shopkeeper.back",
+              "next": "start"
+            },
+            {
+              "text": "dialogue.shopkeeper.bye"
+            }
+          ]
+        },
+        {
+          "key": "bridge_done",
+          "text": "dialogue.shopkeeper.bridge_done.text",
+          "choices": [
+            {
+              "text": "dialogue.shopkeeper.back",
+              "next": "start"
+            },
+            {
               "text": "dialogue.shopkeeper.bye"
             }
           ]

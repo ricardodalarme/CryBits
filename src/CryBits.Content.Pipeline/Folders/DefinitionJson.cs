@@ -89,6 +89,9 @@ internal static class DefinitionJson
         foreach (var value in set.Weathers.Items)
         {
             all.Add(("weathers", value.Id.Value), Write(value));
+        foreach (var value in set.Variables.Items)
+        {
+            all.Add(("variables", value.Id.Value), Write(value));
         }
 
         return all;
@@ -118,6 +121,7 @@ internal static class DefinitionJson
             DamageTypeDefinition value => Write(value),
             RarityDefinition value => Write(value),
             WeatherDefinition value => Write(value),
+            VariableDefinition value => Write(value),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -653,6 +657,49 @@ internal static class DefinitionJson
         json["lightningPerMinute"] = value.LightningPerMinute;
         Optional(json, "sound", value.Sound?.Value.ToString("D"));
         Optional(json, "thunder", value.Thunder?.Value.ToString("D"));
+    private static JsonObject Write(VariableDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        Optional(json, "folder", value.Folder);
+        json["kind"] = Name(value.Kind);
+        json["scope"] = Name(value.Scope);
+        json["lifetime"] = Name(value.Lifetime);
+        if (value.DefaultSwitch)
+        {
+            json["defaultSwitch"] = true;
+        }
+
+        if (value.DefaultNumber != 0)
+        {
+            json["defaultNumber"] = value.DefaultNumber;
+        }
+
+        if (!string.IsNullOrEmpty(value.DefaultText))
+        {
+            json["defaultText"] = value.DefaultText;
+        }
+
+        if (value.MinValue.HasValue)
+        {
+            json["minValue"] = value.MinValue.Value;
+        }
+
+        if (value.MaxValue.HasValue)
+        {
+            json["maxValue"] = value.MaxValue.Value;
+        }
+
+        if (value.ClientVisible)
+        {
+            json["clientVisible"] = true;
+        }
+
+        if (value.TrackLeaderboard)
+        {
+            json["trackLeaderboard"] = true;
+        }
+
         return json;
     }
 

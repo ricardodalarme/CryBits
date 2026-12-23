@@ -430,6 +430,14 @@ public static class ServerCompositionExtensions
         // collection, and a duplicate would report every faulted tick twice.
         services.TryAddSingleton<ITickHealth>(provider => provider.GetRequiredService<ServerTickHost>());
 
+        services.TryAddSingleton(provider =>
+            new CryBits.Server.Variables.WorldVariablePersistenceService(
+                provider.GetRequiredService<VariableStore>(),
+                provider.GetRequiredService<IPersistenceStoreFactory>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CryBits.Server.Variables.WorldVariablePersistenceService>>()));
+        services.AddHostedService(provider =>
+            provider.GetRequiredService<CryBits.Server.Variables.WorldVariablePersistenceService>());
+
         services.TryAddSingleton<ServerRuntime>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerRuntime>());
 

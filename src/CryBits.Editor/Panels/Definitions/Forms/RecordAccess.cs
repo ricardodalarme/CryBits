@@ -40,6 +40,11 @@ internal static class RecordAccess
                 StartDirection = CryBits.Core.Math.Direction.Down,
                 BaseVitals = new Vitals(1, 0, 1, 0),
             },
+            VariableDefinition variable => variable with
+            {
+                Key = $"var_{id:N}"[..12],
+                Kind = VariableType.Switch,
+            },
             _ => definition,
         };
         var idType = typeof(ContentId<>).MakeGenericType(definitionType);

@@ -54,6 +54,9 @@ public abstract class CryBitsDbContext : DbContext
     /// <summary>The append-only item and money history ledger.</summary>
     public DbSet<ItemHistoryEntity> ItemHistory => Set<ItemHistoryEntity>();
 
+    /// <summary>The durable world-scope variables.</summary>
+    public DbSet<WorldVariableStateEntity> WorldVariables => Set<WorldVariableStateEntity>();
+
     /// <summary>The provider this context was built for.</summary>
     public abstract PersistenceProvider Provider { get; }
 

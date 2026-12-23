@@ -504,6 +504,14 @@
     "ui.hud.stat_sources": "{0}: {1} (base {2}, flat {3}, percent {4}%)",
     "ui.fight.in_combat": "In combat ({0}s)",
     "ui.fight.logout_blocked": "In combat: wait {0}s before logging out.",
-    "map.village-house.name": "Village house"
+    "map.village-house.name": "Village house",
+    "variable.gift_taken.name": "Welcome gift taken",
+    "variable.gift_taken.description": "Set once per character when Bruno hands over the newcomer potions.",
+    "variable.town_logs.name": "Village bridge timber",
+    "variable.town_logs.description": "Shared world progress toward repairing the village bridge (0 to 100).",
+    "dialogue.shopkeeper.donate_bridge": "Donate 10 gold for bridge timber",
+    "dialogue.shopkeeper.bridge_celebrate": "How is the repaired bridge holding up?",
+    "dialogue.shopkeeper.bridge_thanks.text": "Thank you! That brings the village timber stock closer to repairing the bridge.",
+    "dialogue.shopkeeper.bridge_done.text": "Thanks to everyone's donations, the village bridge is solid and open for all!"
   }
 }

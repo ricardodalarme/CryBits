@@ -26,6 +26,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="DamageTypes">The mapped damage types.</param>
 /// <param name="Rarities">The mapped rarities.</param>
 /// <param name="Weathers">The mapped weathers.</param>
+/// <param name="Variables">The mapped variables.</param>
 /// <param name="Maps">The mapped map drafts.</param>
 /// <param name="Rules">The mapped game rules.</param>
 /// <param name="FallbackLocale">The localization fallback locale.</param>
@@ -49,6 +50,7 @@ internal sealed record LoadedAuthoring(
     ImmutableArray<DamageTypeDefinition> DamageTypes,
     ImmutableArray<RarityDefinition> Rarities,
     ImmutableArray<WeatherDefinition> Weathers,
+    ImmutableArray<VariableDefinition> Variables,
     ImmutableArray<MapMapper.MapDraft> Maps,
     GameRules Rules,
     string FallbackLocale,
@@ -133,6 +135,7 @@ internal static class AuthoringLoader
         var damageTypes = new List<DamageTypeDefinition>();
         var rarities = new List<RarityDefinition>();
         var weathers = new List<WeatherDefinition>();
+        var variables = new List<VariableDefinition>();
 
         string[] contentRoots = [authoringRoot, .. overlays ?? []];
         foreach (var root in contentRoots)
@@ -161,6 +164,7 @@ internal static class AuthoringLoader
                 damageTypes.AddRange(mapped.DamageTypes);
                 rarities.AddRange(mapped.Rarities);
                 weathers.AddRange(mapped.Weathers);
+                variables.AddRange(mapped.Variables);
             }
         }
 
@@ -238,6 +242,7 @@ internal static class AuthoringLoader
             [.. damageTypes],
             [.. rarities],
             [.. weathers],
+            [.. variables],
             [.. maps],
             rules.Rules,
             rules.FallbackLocale,
