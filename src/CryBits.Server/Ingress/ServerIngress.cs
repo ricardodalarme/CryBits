@@ -394,6 +394,15 @@ public sealed class ServerIngress : ICommandIngressStep
         }
         catch (CommandValidationException exception)
         {
+            // Until the client acknowledges a snapshot of this zone, its commands can still name the aliases
+            // of the zone it left (a direction held through a warp). Those are dropped without an answer.
+            if (!actor.Observer.HasAckedSnapshot
+                && exception.Reason is CommandRejectionReason.Unauthorized or CommandRejectionReason.UnknownTarget)
+            {
+                _metrics?.Rejected(exception.Reason);
+                return CommandOutcome.Rejected;
+            }
+
             return Reject(actor.Id, handle, header.Sequence, exception.Reason, tick);
         }
 
