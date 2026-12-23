@@ -59,7 +59,7 @@ public sealed class WorldFeedbackTests
     public void A_refusal_the_player_can_act_on_is_explained()
     {
         Assert.Equal("Too far away.", ClientScreens.Refusal(CommandRejectionReason.OutOfRangeTarget));
-        Assert.Null(ClientScreens.Refusal(CommandRejectionReason.OnCooldown));
+        Assert.Equal("Wait a moment before doing that again.", ClientScreens.Refusal(CommandRejectionReason.OnCooldown));
     }
 
     [Fact]

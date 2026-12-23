@@ -16,9 +16,13 @@ public static class MiningContent
         new(new Guid("b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60"));
 }
 
-/// <summary>A character's mining skill, and the tick from which they may mine again.</summary>
+/// <summary>A character's mining skill, and how many server ticks remain before they may mine again.</summary>
+/// <remarks>
+/// The wait is stored as remaining ticks instead of an absolute tick, so saving and restarting on a
+/// newer server never leaves the character waiting for an old server's tick number.
+/// </remarks>
 [Component("mygame.mining", Saved = true)]
-public readonly record struct MiningSkill(int Level, int Experience, long ReadyAt = 0);
+public readonly record struct MiningSkill(int Level, int Experience, int CooldownTicksRemaining = 0);
 
 /// <summary>A kind of ore, one file each under <c>definitions/mygame.ore/</c>.</summary>
 [Definition("mygame.ore")]

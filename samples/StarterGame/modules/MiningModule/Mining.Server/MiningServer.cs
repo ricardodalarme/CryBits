@@ -208,6 +208,18 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             }
         }
 
+        // The cooldown is a countdown so a saved character keeps how long is left rather than an old
+        // server's absolute tick.
+        foreach (var player in world.Query<MiningSkill>())
+        {
+            var current = world.Read<MiningSkill>(player);
+            if (current.CooldownTicksRemaining > 0)
+            {
+                using var write = world.Write<MiningSkill>(player);
+                write.Value = current with { CooldownTicksRemaining = current.CooldownTicksRemaining - 1 };
+            }
+        }
+
         foreach (ref readonly var sent in commands.Get<PlayerCommand<Mine>>())
         {
             // Everything in the command came from a client: check that it exists, that the player is alive
@@ -247,7 +259,7 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
                 continue;
             }
 
-            if (world.Read<MiningSkill>(sent.Actor).ReadyAt > context.Tick.Tick.Value)
+            if (world.Read<MiningSkill>(sent.Actor).CooldownTicksRemaining > 0)
             {
                 ModuleCommands.Reject(context, sent, CommandRejectionReason.OnCooldown);
                 continue;
@@ -259,7 +271,7 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             skill.Value = new MiningSkill(
                 skill.Value.Level + (experience / options.ExperiencePerLevel),
                 experience % options.ExperiencePerLevel,
-                context.Tick.Tick.Value + options.CooldownTicks);
+                options.CooldownTicks);
 
             context.Events?.Emit(new ToPlayer<Mined>(
                 sent.Actor,
@@ -267,13 +279,18 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
         }
     }
 
-    // World units are integers, so server and replay agree. Long keeps the subtraction from overflowing.
+    // A player stopped anywhere in a tile may use a node on that tile or beside it. Comparing tiles,
+    // not exact world centres, keeps the whole neighbouring tile in reach after normal walking.
     private bool InReach(in Position from, in Position to)
     {
-        long reach = (long)options.ReachInTiles * WorldUnits.PerTile;
-        return from.Map == to.Map
-            && Math.Abs((long)from.World.X - to.World.X) <= reach
-            && Math.Abs((long)from.World.Y - to.World.Y) <= reach;
+        if (from.Map != to.Map)
+        {
+            return false;
+        }
+
+        long reach = options.ReachInTiles;
+        return Math.Abs((long)from.Tile.X - to.Tile.X) <= reach
+            && Math.Abs((long)from.Tile.Y - to.Tile.Y) <= reach;
     }
 }
 

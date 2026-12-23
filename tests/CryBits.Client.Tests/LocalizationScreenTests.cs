@@ -20,6 +20,7 @@ public sealed class LocalizationScreenTests
     private static readonly string[] CoveredScreenFiles =
     [
         "ClientScreens.cs",
+        "ClientScreens.Target.cs",
         "ClientScreens.Menus.cs",
         "ClientScreens.Items.cs",
         "ClientScreens.Quests.cs",

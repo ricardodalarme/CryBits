@@ -45,7 +45,7 @@ public sealed class ServerModuleTests
 
         TestTick.Run(systems, world, commands, Content(model));
 
-        Assert.Equal(new MiningSkill(3, 50, 21), world.Read<MiningSkill>(player));
+        Assert.Equal(new MiningSkill(3, 50, 20), world.Read<MiningSkill>(player));
         Assert.Empty(model.Warnings);
     }
 
@@ -72,9 +72,64 @@ public sealed class ServerModuleTests
         TestTick.Run(systems, world, commands, content);
         var mined = world.Read<MiningSkill>(player);
         TestTick.Run(systems, world, commands, content);
+        var cooling = world.Read<MiningSkill>(player);
 
-        Assert.NotEqual(new MiningSkill(1, 0), mined);
-        Assert.Equal(mined, world.Read<MiningSkill>(player));
+        Assert.Equal(new MiningSkill(1, 25, 20), mined);
+        Assert.Equal(mined.Level, cooling.Level);
+        Assert.Equal(mined.Experience, cooling.Experience);
+        Assert.Equal(19, cooling.CooldownTicksRemaining);
+    }
+
+    [Fact]
+    public void Standing_anywhere_next_to_an_ore_node_can_mine_it()
+    {
+        var model = Game().Build();
+        var world = model.Server().CreateWorld();
+        var systems = model.Server().CreateSystems(world);
+        var content = Content(model);
+        var (player, node) = Spawn(world, Copper);
+        var nodePosition = new Position(default, new TilePosition(5, 5).ToWorldCenter(), Direction.Down);
+        var playerPosition = new Position(default, new TilePosition(4, 4).ToWorld(), Direction.Down);
+        using (var write = world.Write<Position>(node))
+        {
+            write.Value = nodePosition;
+        }
+
+        using (var write = world.Write<Position>(player))
+        {
+            write.Value = playerPosition;
+        }
+
+        var commands = new CommandBuffer();
+        commands.Add(new PlayerCommand<Mine>(player, 1, new Mine(node)));
+
+        TestTick.Run(systems, world, commands, content);
+
+        Assert.Equal(new MiningSkill(1, 25, 20), world.Read<MiningSkill>(player));
+    }
+
+    [Fact]
+    public void Mining_waits_for_the_remaining_cooldown_ticks_and_then_allows_again()
+    {
+        var model = Game().Build();
+        var world = model.Server().CreateWorld();
+        var systems = model.Server().CreateSystems(world);
+        var content = Content(model);
+        var (player, near) = Spawn(world, Copper);
+        var commands = new CommandBuffer();
+        commands.Add(new PlayerCommand<Mine>(player, 1, new Mine(near)));
+        TestTick.Run(systems, world, commands, content);
+
+        for (var tick = 2; tick <= 20; tick++)
+        {
+            TestTick.Run(systems, world, commands, content, tick);
+        }
+
+        Assert.Equal(new MiningSkill(1, 25, 1), world.Read<MiningSkill>(player));
+
+        TestTick.Run(systems, world, commands, content, 21);
+
+        Assert.Equal(new MiningSkill(1, 50, 20), world.Read<MiningSkill>(player));
     }
 
     [Fact]
@@ -218,7 +273,7 @@ public sealed class ServerModuleTests
 
         TestTick.Run(model.Server().CreateSystems(world), world, commands, Content(model));
 
-        Assert.Equal(new MiningSkill(3, 5, 21), world.Read<MiningSkill>(player));
+        Assert.Equal(new MiningSkill(3, 5, 20), world.Read<MiningSkill>(player));
     }
 
     [Fact]
