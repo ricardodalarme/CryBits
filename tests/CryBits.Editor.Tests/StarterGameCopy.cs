@@ -9,7 +9,14 @@ internal static class StarterGameCopy
         var target = Directory.CreateTempSubdirectory("crybits-starter-").FullName;
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
-            var copy = Path.Combine(target, Path.GetRelativePath(source, file));
+            var relative = Path.GetRelativePath(source, file);
+            if (relative.Equals("modules", StringComparison.Ordinal)
+                || relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var copy = Path.Combine(target, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.Copy(file, copy);
         }

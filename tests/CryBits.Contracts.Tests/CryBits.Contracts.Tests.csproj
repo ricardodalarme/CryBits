@@ -19,7 +19,7 @@
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.CodeGen/CryBits.CodeGen.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
   </ItemGroup>
 
 </Project>

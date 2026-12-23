@@ -227,9 +227,9 @@ public sealed class ArchitectureRules
     public void Sample_module_parts_keep_the_shared_server_client_boundaries()
     {
         var root = FindRepositoryRoot();
-        string shared = Path.Combine(root, "samples", "MiningModule", "Mining.Shared", "Mining.Shared.csproj");
-        string server = Path.Combine(root, "samples", "MiningModule", "Mining.Server", "Mining.Server.csproj");
-        string client = Path.Combine(root, "samples", "MiningModule", "Mining.Client", "Mining.Client.csproj");
+        string shared = Path.Combine(root, "samples", "StarterGame", "modules", "MiningModule", "Mining.Shared", "Mining.Shared.csproj");
+        string server = Path.Combine(root, "samples", "StarterGame", "modules", "MiningModule", "Mining.Server", "Mining.Server.csproj");
+        string client = Path.Combine(root, "samples", "StarterGame", "modules", "MiningModule", "Mining.Client", "Mining.Client.csproj");
 
         string[] sharedReferences = CompiledReferences(root, shared);
         string[] serverReferences = CompiledReferences(root, server);

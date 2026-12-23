@@ -21,9 +21,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
-    <ProjectReference Include="../../samples/MiningModule/Mining.Server/Mining.Server.csproj" />
-    <None Include="../../samples/MiningModule/content/**" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj" />
+    <None Include="../../samples/StarterGame/modules/MiningModule/content/**" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../CryBits.Content.Pipeline.Tests/Compiler/CompilerTestWorkspace.cs;../CryBits.Content.Pipeline.Tests/Compiler/MinimalFontBuilder.cs" Link="Compiler/%(Filename)%(Extension)" />
   </ItemGroup>
 

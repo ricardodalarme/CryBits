@@ -19,16 +19,16 @@ The module definition files live in `content/definitions/mygame.ore/`. The start
 ## Add it to the starter game
 
 ```bash
-dotnet build samples/MiningModule/Mining.Shared/Mining.Shared.csproj
-dotnet build samples/MiningModule/Mining.Server/Mining.Server.csproj
-dotnet build samples/MiningModule/Mining.Client/Mining.Client.csproj
+dotnet build samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj
+dotnet build samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj
+dotnet build samples/StarterGame/modules/MiningModule/Mining.Client/Mining.Client.csproj
 
 rm -rf artifacts/modules
 mkdir -p artifacts/modules/definitions
 cp artifacts/bin/Mining.Shared/debug/Mining.Shared.dll artifacts/modules/
 cp artifacts/bin/Mining.Server/debug/Mining.Server.dll artifacts/modules/
 cp artifacts/bin/Mining.Client/debug/Mining.Client.dll artifacts/modules/
-cp -R samples/MiningModule/content/definitions/mygame.ore artifacts/modules/definitions/
+cp -R samples/StarterGame/modules/MiningModule/content/definitions/mygame.ore artifacts/modules/definitions/
 
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame \
   --output artifacts/game --modules artifacts/modules
