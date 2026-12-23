@@ -18,7 +18,7 @@ using RenderingLibrary.Graphics;
 namespace CryBits.Client.Interface;
 
 /// <summary>Shows the screens of a Gum project and keeps their named widgets up to date.</summary>
-public sealed class GumInterface
+public sealed partial class GumInterface
 {
     private const string ButtonComponent = "Controls/ButtonStandard";
     private const float DragThreshold = 4f;

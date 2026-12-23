@@ -23,6 +23,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly Dictionary<string, Player> _players = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<EntityKey, string> _names = [];
+    private readonly Dictionary<string, ClientWindow> _windows = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _pumping;
     private Task _pump = Task.CompletedTask;
 
@@ -60,6 +61,11 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 _pumping = null;
             }
 
+            foreach (string name in _windows.Keys.ToArray())
+            {
+                CloseWindow(name);
+            }
+
             foreach (string name in _players.Keys.ToArray())
             {
                 await LeaveAsync(name).ConfigureAwait(false);
@@ -72,6 +78,30 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         finally
         {
             _lifecycle.Release();
+        }
+    }
+
+    /// <summary>Keeps a client window until it or the game is closed.</summary>
+    /// <param name="player">The name it was opened with.</param>
+    /// <param name="window">The window.</param>
+    /// <returns>The window.</returns>
+    public ClientWindow OpenWindow(string player, ClientWindow window) => _windows[player] = window;
+
+    /// <summary>The open window of a name.</summary>
+    /// <param name="player">The name it was opened with.</param>
+    /// <returns>The window.</returns>
+    /// <exception cref="InvalidOperationException">No window is open for the name.</exception>
+    public ClientWindow Window(string player) => _windows.TryGetValue(player, out ClientWindow? window)
+        ? window
+        : throw new InvalidOperationException($"No window is open for '{player}'. Call open_window.");
+
+    /// <summary>Closes the window of a name, if one is open.</summary>
+    /// <param name="player">The name it was opened with.</param>
+    public void CloseWindow(string player)
+    {
+        if (_windows.Remove(player, out ClientWindow? window))
+        {
+            window.Dispose();
         }
     }
 

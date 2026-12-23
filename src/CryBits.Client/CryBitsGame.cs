@@ -58,7 +58,7 @@ internal sealed partial class CryBitsGame : Game
         Window.Title = "CryBits";
         _script = options.Script is { } file
             ? ScriptPlayer.Parse(File.ReadAllText(file), Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
-            : null;
+            : options.Agent ? ScriptPlayer.Interactive() : null;
     }
 
     protected override void Initialize()
@@ -108,6 +108,7 @@ internal sealed partial class CryBitsGame : Game
             _screens.LogIn(user, password);
         }
 
+        StartAgent();
         base.Initialize();
     }
 
@@ -134,6 +135,7 @@ internal sealed partial class CryBitsGame : Game
         }
 
         FitInterface();
+        ServeAgent(gameTime.ElapsedGameTime.TotalSeconds);
         PlayScript(gameTime.ElapsedGameTime.TotalSeconds);
         GumService.Default.Update(gameTime);
         _interface.Update();
@@ -764,7 +766,14 @@ internal sealed partial class CryBitsGame : Game
         GraphicsDevice.GetBackBufferData(pixels);
         using var texture = new Texture2D(GraphicsDevice, width, height);
         texture.SetData(pixels);
-        using FileStream file = File.Create(path);
-        texture.SaveAsPng(file, width, height);
+        try
+        {
+            using FileStream file = File.Create(path);
+            texture.SaveAsPng(file, width, height);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _captureFailure = $"The screenshot was not written: {exception.Message}";
+        }
     }
 }

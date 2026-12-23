@@ -46,3 +46,10 @@ working prototype of both in one window is in `.work/research/spikes/gum-window/
 
 Run the client, take a picture and look at it. A passing test does not show that a screen is
 readable. Report frame time (p50 and p99) and draw calls next to the budget.
+
+## Look at it
+
+Tests pass while a screen is visibly broken. After changing a screen, widget or input, use it
+in the real window: MCP `start_game`, `open_window`, then `use_window` (open each window you
+touched, click its buttons, drag its items). Fix or report every layout problem it lists,
+and look at the picture. See `docs/architecture/agents.md`.

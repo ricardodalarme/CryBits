@@ -41,13 +41,16 @@ public sealed record LaunchOptions
     /// <summary>A file of input to play, as <see cref="Script.ScriptPlayer"/> reads it.</summary>
     public string? Script { get; init; }
 
+    /// <summary>Whether an agent drives the window through standard input, one command per line.</summary>
+    public bool Agent { get; init; }
+
     /// <summary>Sound and music volume from 0 to 1; 0 is silent. <c>M</c> mutes while playing.</summary>
     public float Volume { get; init; } = 0.7f;
 
     /// <summary>The usage text.</summary>
     public const string Usage =
         "CryBits.Client --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
-        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--volume 0..1]";
+        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
 
     /// <summary>Reads the command line.</summary>
     /// <param name="args">The arguments.</param>
@@ -79,6 +82,9 @@ public sealed record LaunchOptions
                 "--after" => options with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) },
                 "--open" => options with { Open = value },
                 "--script" => options with { Script = value },
+                "--agent" => value == "stdio"
+                    ? options with { Agent = true }
+                    : throw new ArgumentException($"'--agent' takes 'stdio'. {Usage}"),
                 "--volume" => options with { Volume = float.Parse(value, CultureInfo.InvariantCulture) },
                 _ => throw new ArgumentException($"Unknown option '{args[index]}'. {Usage}"),
             };

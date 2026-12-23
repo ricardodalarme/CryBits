@@ -24,6 +24,7 @@ public sealed class McpCommand : AsyncCommand
         builder.Services.AddMcpServer()
             .WithStdioServerTransport()
             .WithTools<PlayTools>()
+            .WithTools<WindowTools>()
             .WithTools<ContentTools>();
 
         // The container disposes the session when the client closes the pipe, which stops everything it started.
