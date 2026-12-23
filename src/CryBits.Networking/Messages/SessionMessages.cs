@@ -48,6 +48,8 @@ public enum AccountError : byte
     AccountNotFound = 23,
     UnknownLook = 24,
     InvalidEmail = 25,
+    /// <summary>The username or password is incorrect, or the account cannot sign in.</summary>
+    InvalidCredentials = 26,
 }
 
 /// <summary>First client message. <c>Contract</c> is filled by development builds so a mismatch can be named.</summary>

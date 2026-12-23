@@ -4,6 +4,7 @@ using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Admin;
 using CryBits.Server.Observability;
+using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
@@ -39,6 +40,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly AccountSessionGate _accountGate;
     private readonly Func<IAdminService?> _admin;
     private readonly IBanService? _bans;
+    private readonly IPersistenceStoreFactory? _stores;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="clock">The monotonic clock.</param>
@@ -69,6 +71,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// in-game administration is unavailable.
     /// </param>
     /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
+    /// <param name="stores">The persistence seam used to validate connect-token claims, or <see langword="null"/> in tests.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerSessionActorFactory(
         IServerClock clock,
@@ -89,10 +92,12 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         Func<IAccountRecoveryService?>? recovery = null,
         AccountSessionGate? accountGate = null,
         Func<IAdminService?>? admin = null,
-        IBanService? bans = null)
+        IBanService? bans = null,
+        IPersistenceStoreFactory? stores = null)
     {
         _admin = admin ?? (static () => null);
         _bans = bans;
+        _stores = stores;
         _claims = claims;
         _game = game;
         _registration = registration;
@@ -134,7 +139,9 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             AttemptLimiter.AddressKey(channel.RemoteAddress),
             _game,
             _recovery(),
-            _bans);
+            _bans,
+            channel.SecureClaims,
+            _stores);
 
         var remoteAddress = AttemptLimiter.AddressKey(channel.RemoteAddress);
         var actor = new SessionActor(

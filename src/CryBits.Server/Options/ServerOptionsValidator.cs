@@ -1,4 +1,6 @@
 using CryBits.Server.Auth;
+using CryBits.Networking.Security;
+using CryBits.Server.Login;
 using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Options;
@@ -116,6 +118,161 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         {
             failures.Add($"{nameof(ServerNetworkOptions.ListenPort)} must be between 0 and 65535.");
         }
+
+        if (string.IsNullOrWhiteSpace(network.LoginHost))
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.LoginHost)} must not be blank.");
+        }
+
+        if (network.LoginPort is < 0 or > 65_535)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.LoginPort)} must be between 0 and 65535.");
+        }
+
+        if (network.ConnectTokenLifetimeSeconds is < 5 or > 300)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.ConnectTokenLifetimeSeconds)} must be between 5 and 300 seconds.");
+        }
+
+        if (network.MaxPendingSecureHandshakes <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.MaxPendingSecureHandshakes)} must be positive.");
+        }
+
+        if (network.MaxPendingSecureHandshakesPerAddress <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.MaxPendingSecureHandshakesPerAddress)} must be positive.");
+        }
+
+        if (network.MaxTokenHistory <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.MaxTokenHistory)} must be positive.");
+        }
+
+        if (network.MaxPendingTokensPerAccount <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.MaxPendingTokensPerAccount)} must be positive.");
+        }
+
+        if (network.MaxConcurrentLoginConnections <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.MaxConcurrentLoginConnections)} must be positive.");
+        }
+
+        if (network.LoginHandshakeTimeoutSeconds <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.LoginHandshakeTimeoutSeconds)} must be positive.");
+        }
+
+        if (network.LoginRequestTimeoutSeconds <= 0)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.LoginRequestTimeoutSeconds)} must be positive.");
+        }
+
+        if (network.MaxLoginConnectionsPerAddressPerMinute <= 0
+            || network.MaxTokenIssuancesPerAccountPerMinute <= 0
+            || network.MaxTokenIssuancesPerAddressPerMinute <= 0)
+        {
+            failures.Add("Login and token issuance rate limits must be positive.");
+        }
+
+        ValidateLoginTls(failures, network);
+        ValidatePublicEndpoints(failures, network);
+    }
+
+    private static void ValidateLoginTls(List<string> failures, ServerNetworkOptions network)
+    {
+        ServerLoginTlsOptions tls = network.LoginTls;
+        if (tls.Mode is { } mode && mode is not (LoginCertificateMode.Ca or LoginCertificateMode.Pinned))
+        {
+            failures.Add($"{nameof(ServerLoginTlsOptions.Mode)} must be Ca or Pinned.");
+        }
+
+        if (tls.Mode == LoginCertificateMode.Ca && !tls.HasConfiguredCertificate)
+        {
+            failures.Add("Login TLS mode Ca requires a configured certificate; it never generates one.");
+        }
+
+        bool hasPml = !string.IsNullOrWhiteSpace(tls.PfxPath);
+        bool hasCertificate = !string.IsNullOrWhiteSpace(tls.CertificatePath);
+        bool hasKey = !string.IsNullOrWhiteSpace(tls.PrivateKeyPath);
+        if (hasPml && (hasCertificate || hasKey))
+        {
+            failures.Add("Configure either LoginTls:PfxPath or the PEM certificate and key paths, not both.");
+        }
+
+        if (hasCertificate != hasKey && !hasPml)
+        {
+            failures.Add("LoginTls requires both CertificatePath and PrivateKeyPath when using PEM files.");
+        }
+
+        if (!network.LoginTls.Enabled && !network.AllowLoopbackTrusted)
+        {
+            failures.Add("A server without the loopback trusted path must keep the TLS login endpoint enabled.");
+        }
+
+        if (network.AllowLoopbackTrusted)
+        {
+            if (!LoginCertificateProvider.IsLoopbackHost(network.ListenHost)
+                || (network.LoginTls.Enabled && !LoginCertificateProvider.IsLoopbackHost(network.LoginHost)))
+            {
+                failures.Add(
+                    "AllowLoopbackTrusted requires both the game and login listeners to bind loopback addresses.");
+            }
+        }
+
+        if (network.LoginTls.Enabled && LoginCertificateProvider.ResolvePublicLoginHost(network) is null)
+        {
+            failures.Add(
+                $"{nameof(ServerLoginTlsOptions.PublicLoginHost)} is required when the login listener binds a wildcard address.");
+        }
+    }
+
+    private static void ValidatePublicEndpoints(List<string> failures, ServerNetworkOptions network)
+    {
+        string gameHost = string.IsNullOrWhiteSpace(network.PublicGameHost)
+            ? network.ListenHost
+            : network.PublicGameHost.Trim();
+        if (string.IsNullOrWhiteSpace(gameHost) || IsWildcardHost(gameHost))
+        {
+            failures.Add(
+                $"{nameof(ServerNetworkOptions.PublicGameHost)} is required when the game listener binds a wildcard address.");
+        }
+        else if (!IsValidHostSyntax(gameHost) || gameHost.Contains(':', StringComparison.Ordinal) && !gameHost.Contains("::", StringComparison.Ordinal) && !gameHost.StartsWith('['))
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.PublicGameHost)} must be a DNS name or IP literal.");
+        }
+
+        if (network.PublicGamePort is < 0 or > 65_535)
+        {
+            failures.Add($"{nameof(ServerNetworkOptions.PublicGamePort)} must be between 0 and 65535.");
+        }
+    }
+
+    private static bool IsWildcardHost(string host) =>
+        host is "0.0.0.0" or "::" or "::0" or "*" or "+";
+
+    private static bool IsValidHostSyntax(string host)
+    {
+        if (System.Net.IPAddress.TryParse(host, out _))
+        {
+            return true;
+        }
+
+        if (host.Length > 253 || host.StartsWith('-') || host.EndsWith('-') || host.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (char character in host)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not '-' and not '.')
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void ValidatePersistence(List<string> failures, ServerPersistenceOptions persistence)

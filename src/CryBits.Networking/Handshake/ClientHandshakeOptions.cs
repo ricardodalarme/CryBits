@@ -16,6 +16,7 @@ namespace CryBits.Networking.Handshake;
 /// units. <see cref="long.MaxValue"/> means no deadline.
 /// </param>
 /// <param name="Contract">Contract summary sent in development builds, to name a mismatch.</param>
+/// <param name="AuthenticatedByToken">Whether the transport connect token already authenticated the account.</param>
 public readonly record struct ClientHandshakeOptions(
     ProtocolVersion Version,
     ContentHash ContractHash,
@@ -24,4 +25,5 @@ public readonly record struct ClientHandshakeOptions(
     ulong Capabilities,
     ulong RequiredCapabilities = 0,
     long Deadline = long.MaxValue,
-    ImmutableArray<string> Contract = default);
+    ImmutableArray<string> Contract = default,
+    bool AuthenticatedByToken = false);

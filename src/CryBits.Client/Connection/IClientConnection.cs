@@ -122,6 +122,17 @@ public interface IClientConnectionFactory
     /// <param name="ct">Cancels the connect.</param>
     /// <returns>The connected session.</returns>
     ValueTask<IClientConnection> ConnectAsync(CancellationToken ct);
+
+    /// <summary>Opens a secure connection with a connect token from the login endpoint.</summary>
+    /// <param name="credential">The single-use token and its root keys.</param>
+    /// <param name="ct">Cancels the connect and token handshake.</param>
+    /// <returns>The connected encrypted session.</returns>
+    /// <remarks>
+    /// The default implementation ignores the credential and calls <see cref="ConnectAsync(CancellationToken)"/>,
+    /// which is what an in-memory scripted connection in a test does.
+    /// </remarks>
+    ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct) =>
+        ConnectAsync(ct);
 }
 
 /// <summary>

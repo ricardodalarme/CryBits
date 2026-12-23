@@ -37,6 +37,7 @@ public sealed class ServerHandshake
     private static readonly Guid[] NoCharacters = Array.Empty<Guid>();
 
     private readonly ServerHandshakeOptions _options;
+    private readonly bool _tokenAuthenticated;
     private Guid[] _characters = NoCharacters;
     private ProtocolRejection? _error;
     private bool _authPending;
@@ -71,6 +72,7 @@ public sealed class ServerHandshake
         }
 
         _options = options;
+        _tokenAuthenticated = options.TokenAuthenticated;
         State = ServerHandshakeState.AwaitingClientHello;
         Deadline = options.Deadline;
     }
@@ -239,7 +241,7 @@ public sealed class ServerHandshake
             return step;
         }
 
-        if (!_authPending)
+        if (!_authPending && !_tokenAuthenticated)
         {
             return Fail(
                 ProtocolErrorCode.InvalidState,

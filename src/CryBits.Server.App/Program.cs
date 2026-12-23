@@ -20,6 +20,12 @@ builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
     ["--development"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}",
     ["--seed"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ZoneWorldSeed)}",
     ["--record"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Record)}",
+    ["--login-host"] = $"{ServerOptions.SectionName}:Network:LoginHost",
+    ["--login-port"] = $"{ServerOptions.SectionName}:Network:LoginPort",
+    ["--public-game-host"] = $"{ServerOptions.SectionName}:Network:PublicGameHost",
+    ["--public-game-port"] = $"{ServerOptions.SectionName}:Network:PublicGamePort",
+    ["--allow-loopback-trusted"] = $"{ServerOptions.SectionName}:Network:AllowLoopbackTrusted",
+    ["--login-tls-enabled"] = $"{ServerOptions.SectionName}:Network:LoginTls:Enabled",
 });
 
 // Health and metrics stay on this computer. The default port 5000 is taken by AirPlay on macOS.

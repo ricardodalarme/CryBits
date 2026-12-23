@@ -17,12 +17,13 @@ public sealed class DevServer : IDisposable
     private readonly string _program;
     private Process _process;
 
-    private DevServer(string folder, string program, Process process, int port)
+    private DevServer(string folder, string program, Process process, int port, int loginPort)
     {
         Folder = folder;
         _program = program;
         _process = process;
         Port = port;
+        LoginPort = loginPort;
     }
 
     /// <summary>The temporary folder holding the compiled game and the database.</summary>
@@ -42,6 +43,25 @@ public sealed class DevServer : IDisposable
 
     /// <summary>Whether the development tick loop is paused.</summary>
     public bool IsPaused { get; private set; }
+
+    /// <summary>The TLS login TCP port on this computer.</summary>
+    public int LoginPort { get; private set; }
+
+    /// <summary>The generated pinned login certificate fingerprint from the server log, or empty until printed.</summary>
+    public string Fingerprint
+    {
+        get
+        {
+            const string Marker = "pinned fingerprint (SHA-256): ";
+            string? line;
+            lock (_logGate)
+            {
+                line = _log.LastOrDefault(entry => entry.Contains(Marker, StringComparison.Ordinal));
+            }
+
+            return line is null ? string.Empty : line[(line.IndexOf(Marker, StringComparison.Ordinal) + Marker.Length)..].Trim();
+        }
+    }
 
     /// <summary>Whether the server program is still running.</summary>
     public bool IsRunning => !_process.HasExited;
@@ -95,8 +115,9 @@ public sealed class DevServer : IDisposable
         BuildGame(game, folder, revision);
         string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
         int port = FreeUdpPort();
-        Process process = Launch(folder, program, port, seed);
-        var server = new DevServer(folder, program, process, port) { Seed = seed, Game = game, Revision = revision };
+        int loginPort = FreeTcpPort();
+        Process process = Launch(folder, program, port, loginPort, seed);
+        var server = new DevServer(folder, program, process, port, loginPort) { Seed = seed, Game = game, Revision = revision };
         server.Hook(process);
         await server.WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
         return server;
@@ -179,9 +200,11 @@ public sealed class DevServer : IDisposable
         }
 
         int port = FreeUdpPort();
-        Process process = Launch(Folder, _program, port, seed);
+        int loginPort = FreeTcpPort();
+        Process process = Launch(Folder, _program, port, loginPort, seed);
         _process = process;
         Port = port;
+        LoginPort = loginPort;
         Seed = seed;
         IsPaused = false;
         Hook(process);
@@ -220,7 +243,7 @@ public sealed class DevServer : IDisposable
             ? throw new InvalidOperationException(line)
             : line;
 
-    private static Process Launch(string folder, string program, int port, ulong seed)
+    private static Process Launch(string folder, string program, int port, int loginPort, ulong seed)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -241,6 +264,8 @@ public sealed class DevServer : IDisposable
             "--seed", seed.ToString(CultureInfo.InvariantCulture),
             "--record", Path.Combine(folder, "recording.jsonl"),
             "--exit-on-eof",
+            "--login-host", "127.0.0.1",
+            "--login-port", loginPort.ToString(CultureInfo.InvariantCulture),
         ];
         foreach (string argument in arguments)
         {
@@ -269,7 +294,7 @@ public sealed class DevServer : IDisposable
                 started = _log.Any(static line => line.Contains("Application started", StringComparison.Ordinal));
             }
 
-            if (started)
+            if (started && Fingerprint.Length == 64)
             {
                 return;
             }
@@ -376,6 +401,13 @@ public sealed class DevServer : IDisposable
     private static int FreeUdpPort()
     {
         using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)probe.LocalEndPoint!).Port;
+    }
+
+    private static int FreeTcpPort()
+    {
+        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         return ((IPEndPoint)probe.LocalEndPoint!).Port;
     }

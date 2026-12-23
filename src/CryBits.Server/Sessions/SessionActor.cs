@@ -1217,6 +1217,10 @@ public sealed class SessionActor : IAsyncDisposable
         return frame.Header.MessageId is MessageIds.ClientHello
             or MessageIds.ServerHello
             or MessageIds.Authenticate
+            or MessageIds.LoginHello
+            or MessageIds.LoginResult
+            or MessageIds.AccountActionAuthenticate
+            or MessageIds.AccountActionAuthenticated
             or MessageIds.AuthResult
             or MessageIds.SelectCharacter
             or MessageIds.ContentManifest
@@ -1251,6 +1255,65 @@ public sealed class SessionActor : IAsyncDisposable
                         .ConfigureAwait(false);
                 }
 
+                return;
+
+            case SessionHandshakeOutcome.ServerHelloThenAuthResult tokenAuthenticated:
+                await SendHandshakeMessageAsync(MessageIds.ServerHello, tokenAuthenticated.Hello, cancellationToken)
+                    .ConfigureAwait(false);
+                if (tokenAuthenticated.CloseAfterSend)
+                {
+                    await SendHandshakeMessageAsync(
+                            MessageIds.AuthResult,
+                            tokenAuthenticated.Result,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    await CloseLocalAsync(
+                            tokenAuthenticated.CloseReason,
+                            sendProtocolError: false,
+                            ProtocolErrorCode.None,
+                            string.Empty,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                if (State == SessionState.Closed)
+                {
+                    return;
+                }
+
+                if (!TryPublishIdentity(
+                        tokenAuthenticated.AccountId,
+                        tokenAuthenticated.CredentialVersion,
+                        tokenAuthenticated.AccessLevel))
+                {
+                    await CloseLocalAsync(
+                            SessionCloseReason.AccountSecurityChanged,
+                            sendProtocolError: false,
+                            ProtocolErrorCode.None,
+                            string.Empty,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                if (await CloseIfBannedAsync(tokenAuthenticated.AccountId, Guid.Empty, cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    return;
+                }
+
+                await ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
+                if (State == SessionState.Closed)
+                {
+                    return;
+                }
+
+                await SendHandshakeMessageAsync(
+                        MessageIds.AuthResult,
+                        tokenAuthenticated.Result,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 return;
 
             case SessionHandshakeOutcome.Authenticated authenticated:

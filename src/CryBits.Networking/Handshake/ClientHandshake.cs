@@ -199,7 +199,9 @@ public sealed class ClientHandshake
 
         SessionToken = hello.SessionToken;
         ServerCapabilities = hello.Capabilities;
-        State = ClientHandshakeState.Authenticating;
+        State = _options.AuthenticatedByToken
+            ? ClientHandshakeState.AwaitingAuthResult
+            : ClientHandshakeState.Authenticating;
         Deadline = nextDeadline;
         return HandshakeStep.Continue;
     }

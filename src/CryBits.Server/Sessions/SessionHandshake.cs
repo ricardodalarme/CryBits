@@ -10,6 +10,9 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
+using CryBits.Networking.Security;
+using CryBits.Persistence;
+using CryBits.Server.Persistence;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
@@ -113,6 +116,19 @@ public abstract record SessionHandshakeOutcome
         WireAuthResult Result,
         byte AccessLevel = 0) : SessionHandshakeOutcome;
 
+    /// <summary>
+    /// The session was authenticated by a verified connect token. Send <c>ServerHello</c>, then publish
+    /// the identity and send <c>AuthResult</c> (or close after a refusal).
+    /// </summary>
+    public sealed record ServerHelloThenAuthResult(
+        ServerHello Hello,
+        WireAuthResult Result,
+        Guid AccountId,
+        long CredentialVersion,
+        byte AccessLevel,
+        bool CloseAfterSend,
+        SessionCloseReason CloseReason) : SessionHandshakeOutcome;
+
     /// <summary>A character was loaded and validated; the manifest is ready to send.</summary>
     /// <param name="Spawn">The validated spawn request.</param>
     /// <param name="Manifest">The content manifest to send.</param>
@@ -174,6 +190,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly IBanService? _bans;
     private readonly CharacterClaims? _claims;
     private readonly string? _remoteAddress;
+    private readonly SecureSessionClaims? _secureClaims;
+    private readonly IPersistenceStoreFactory? _stores;
     private IDisposable? _claim;
     private readonly ICharacterService _characters;
     private readonly IWorldRuntime _world;
@@ -212,6 +230,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// </param>
     /// <param name="recovery">The account recovery service, or <see langword="null"/> to refuse recovery.</param>
     /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
+    /// <param name="secureClaims">The verified connect-token claims, or <see langword="null"/> on the loopback trusted path.</param>
+    /// <param name="stores">The persistence seam used to validate token claims, or <see langword="null"/> in tests.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
         SessionId sessionId,
@@ -229,7 +249,9 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         string? remoteAddress = null,
         GameModel? game = null,
         IAccountRecoveryService? recovery = null,
-        IBanService? bans = null)
+        IBanService? bans = null,
+        SecureSessionClaims? secureClaims = null,
+        IPersistenceStoreFactory? stores = null)
     {
         if (sessionId.IsEmpty)
         {
@@ -251,6 +273,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _bans = bans;
         _claims = claims;
         _remoteAddress = remoteAddress;
+        _secureClaims = secureClaims;
+        _stores = stores;
         _contractHash = game is null ? NetworkContract.Hash : NetworkContract.HashFor(game);
         _contractSummary = game is null ? NetworkContract.DevelopmentSummary : NetworkContract.SummaryFor(game);
 
@@ -305,10 +329,28 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 new ProtocolRejection(code, decodeError.Detail ?? "The handshake payload could not be decoded."));
         }
 
+        if (_secureClaims is not null
+            && encoded.Header.MessageId is MessageIds.Authenticate
+                or MessageIds.Register
+                or MessageIds.RequestPasswordReset
+                or MessageIds.ResetPassword
+                or MessageIds.ChangePassword
+                or MessageIds.DeleteAccount
+                or MessageIds.DeleteAccountWithToken
+                or MessageIds.AccountActionAuthenticate
+                or MessageIds.AccountActionAuthenticated
+                or MessageIds.LoginHello
+                or MessageIds.LoginResult)
+        {
+            return Reject(
+                ProtocolErrorCode.InvalidState,
+                "Credentials and account actions use the TLS login endpoint, not the game connection.");
+        }
+
         return encoded.Header.MessageId switch
         {
             MessageIds.ClientHello when decoded is ClientHello hello =>
-                AcceptClientHelloAsync(hello, cancellationToken),
+                await AcceptClientHelloAsync(hello, cancellationToken).ConfigureAwait(false),
             MessageIds.Authenticate when decoded is Authenticate authenticate =>
                 await AcceptAuthenticateAsync(authenticate, cancellationToken).ConfigureAwait(false),
             MessageIds.Register when decoded is Register register =>
@@ -379,11 +421,10 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         };
     }
 
-    private SessionHandshakeOutcome AcceptClientHelloAsync(
+    private async ValueTask<SessionHandshakeOutcome> AcceptClientHelloAsync(
         ClientHello hello,
         CancellationToken cancellationToken)
     {
-        _ = cancellationToken;
         long now = _clock.NowMilliseconds;
 
         if (_handshake.State == ServerHandshakeState.AwaitingClientHello)
@@ -400,18 +441,124 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             in hello,
             now,
             NextDeadline(now, ServerHandshakeState.AwaitingAuthenticate));
-        return step.Action switch
+        if (step.Action == HandshakeAction.Reject)
         {
-            HandshakeAction.SendServerHello => new SessionHandshakeOutcome.Send(
+            return new SessionHandshakeOutcome.Reject(step.Error!.Value);
+        }
+
+        if (step.Action == HandshakeAction.Terminated)
+        {
+            return new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError);
+        }
+
+        if (step.Action != HandshakeAction.SendServerHello)
+        {
+            return Reject(ProtocolErrorCode.Internal, "The handshake machine did not answer the client hello.");
+        }
+
+        ServerHello serverHello = _handshake.CreateServerHello();
+        if (_secureClaims is not { } claims)
+        {
+            return new SessionHandshakeOutcome.Send(
                 MessageIds.ServerHello,
-                _handshake.CreateServerHello(),
+                serverHello,
                 CloseAfterSend: false,
-                SessionCloseReason.None),
-            HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
-            _ => Reject(ProtocolErrorCode.Internal, "The handshake machine did not answer the client hello."),
-        };
+                SessionCloseReason.None);
+        }
+
+        return await AuthenticateTokenClaimsAsync(serverHello, claims, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AuthenticateTokenClaimsAsync(
+        ServerHello serverHello,
+        SecureSessionClaims claims,
+        CancellationToken cancellationToken)
+    {
+        long now = _clock.NowMilliseconds;
+        byte accessLevel = 0;
+
+        if (_stores is not null)
+        {
+            await using var scope = await _stores.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+            var found = await scope.Accounts.GetAsync(claims.AccountId, cancellationToken).ConfigureAwait(false);
+            if (found.IsFailure
+                || found.Value.Version != claims.CredentialVersion
+                || !CryBits.Server.Auth.AccountStatusPolicy.IsActive(found.Value.Status))
+            {
+                return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
+            }
+
+            accessLevel = found.Value.Access <= 0
+                ? (byte)0
+                : (byte)Math.Min(found.Value.Access, byte.MaxValue);
+        }
+
+        if (_bans is not null
+            && (await _bans.IsAccountBannedAsync(claims.AccountId, cancellationToken).ConfigureAwait(false)
+                || (_remoteAddress is not null
+                    && await _bans.IsAddressBannedAsync(_remoteAddress, cancellationToken).ConfigureAwait(false))))
+        {
+            return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
+        }
+
+        var listed = await _characters.ListAsync(claims.AccountId, cancellationToken).ConfigureAwait(false);
+        if (listed.IsFailure)
+        {
+            return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
+        }
+
+        var summaries = BuildCharacterSummaries(listed.Value);
+        var result = new WireAuthResult(claims.AccountId, [.. summaries], 0);
+        HandshakeStep submitted = _handshake.SubmitAuthResult(
+            in result,
+            now,
+            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
+        if (submitted.Action == HandshakeAction.Reject)
+        {
+            return new SessionHandshakeOutcome.Reject(submitted.Error!.Value);
+        }
+
+        if (submitted.Action != HandshakeAction.SendAuthResult)
+        {
+            return Reject(ProtocolErrorCode.Internal, "The handshake machine did not accept the token identity.");
+        }
+
+        _accountId = claims.AccountId;
+        _accessLevel = accessLevel;
+        return new SessionHandshakeOutcome.ServerHelloThenAuthResult(
+            serverHello,
+            result,
+            claims.AccountId,
+            claims.CredentialVersion,
+            accessLevel,
+            CloseAfterSend: false,
+            SessionCloseReason.None);
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> RefuseTokenAuthenticationAsync(
+        ServerHello serverHello,
+        CancellationToken cancellationToken)
+    {
+        _ = cancellationToken;
+        var refused = new WireAuthResult(Guid.Empty, [.. EmptyCharacterSlots()], (ushort)AccountError.InvalidCredentials);
+        long now = _clock.NowMilliseconds;
+        HandshakeStep submitted = _handshake.SubmitAuthResult(
+            in refused,
+            now,
+            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
+        if (submitted.Action == HandshakeAction.Reject)
+        {
+            return new SessionHandshakeOutcome.Reject(submitted.Error!.Value);
+        }
+
+        return new SessionHandshakeOutcome.ServerHelloThenAuthResult(
+            serverHello,
+            refused,
+            Guid.Empty,
+            -1,
+            0,
+            CloseAfterSend: true,
+            SessionCloseReason.AuthenticationRejected);
     }
 
     private async ValueTask<SessionHandshakeOutcome> AcceptAuthenticateAsync(
@@ -1007,6 +1154,17 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         return new ProtocolRejection(code, error.Message);
     }
 
+    private static WireCharacterSummary[] EmptyCharacterSlots()
+    {
+        var empty = new WireCharacterSummary[CharacterSlotCount];
+        for (var slot = 0; slot < empty.Length; slot++)
+        {
+            empty[slot] = new WireCharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
+        }
+
+        return empty;
+    }
+
     private static WireCharacterSummary[] BuildCharacterSummaries(
         System.Collections.Immutable.ImmutableArray<CharacterListEntry> entries)
     {
@@ -1058,7 +1216,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             Capabilities: (ulong)ProtocolCapabilities.Snapshots,
             RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
             Deadline: deadline,
-            Contract: _contractSummary));
+            Contract: _contractSummary,
+            TokenAuthenticated: _secureClaims is not null));
     }
 
     private long NextDeadline(long now, ServerHandshakeState next)

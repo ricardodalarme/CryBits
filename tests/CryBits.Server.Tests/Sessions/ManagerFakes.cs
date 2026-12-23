@@ -16,6 +16,8 @@ internal sealed class FakeSessionChannel : ISessionChannel
 
     public TransportCapabilities Capabilities => TransportCapabilities.ReliableSnapshots;
 
+    public bool IsTrustedLoopback => true;
+
     public ConnectionMetrics Metrics => default;
 
     public TransportCloseReason? CloseReason { get; private set; }

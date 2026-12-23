@@ -17,8 +17,13 @@ using CryBits.Rendering.Views;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Security;
+using CryBits.Networking.Versioning;
+using CryBits.Networking.Udp;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
+using CryBits.Client.Login;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -392,6 +397,175 @@ public sealed class OnlineTwoPlayerTests
         }
 
         await NextAsync(client, events, ClientEventKind.ShopClosed, ct);
+    }
+
+    [Fact]
+    public async Task A_token_issued_before_a_password_change_cannot_enter_the_game()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        var clientOptions = new ClientConnectionOptions
+        {
+            Host = "127.0.0.1",
+            Port = server.Endpoint.Port,
+            LoginHost = server.LoginAddress.Host,
+            LoginPort = server.LoginAddress.Port,
+            TrustMode = LoginTrustMode.Pinned,
+            Pin = server.LoginFingerprint,
+        };
+        var login = new TlsLoginClient(clientOptions, new LoginTrustStore(), NetworkContract.Hash, "test-client");
+        Guid nonce = Guid.Parse("a1a1a1a1-1111-4111-8111-111111111111");
+        RegisterResult registered = await login.RegisterAsync("token_race", "password-1", string.Empty, ct);
+        Assert.Equal((ushort)AccountError.None, registered.ErrorCode);
+        LoginResult issued = await login.SignInAsync("token_race", "password-1", nonce, ct);
+        Assert.Equal((ushort)0, issued.ErrorCode);
+        AccountActionResult changed = await login.ChangePasswordAsync(
+            "token_race",
+            "password-1",
+            "password-2",
+            nonce,
+            ct);
+        Assert.Equal((ushort)0, changed.ErrorCode);
+
+        await using var udp = new UdpTransportClient();
+        ISessionChannel channel = await udp.ConnectSecureAsync(
+            server.Endpoint,
+            new ConnectTokenCredential(issued.ConnectToken, issued.ClientToServerRootKey, issued.ServerToClientRootKey),
+            ct);
+        await using var connection = new TransportClientConnection(channel);
+        var hello = new ClientHello(
+            new ProtocolVersion(1, 0),
+            NetworkContract.Hash,
+            "test-client",
+            Guid.Empty,
+            (ulong)ProtocolCapabilities.Snapshots);
+        var body = new System.Buffers.ArrayBufferWriter<byte>();
+        Assert.True(MessageRegistry.TryWrite(MessageIds.ClientHello, hello, body));
+        await connection.SendControlAsync(MessageIds.ClientHello, body.WrittenMemory, ct);
+
+        ClientReceiveResult helloReply = await connection.ReceiveAsync(ct).AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.True(helloReply.Success);
+        Assert.Equal(MessageIds.ServerHello, helloReply.Frame.MessageId);
+
+        ClientReceiveResult authReply = await connection.ReceiveAsync(ct).AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.True(authReply.Success);
+        Assert.Equal(MessageIds.AuthResult, authReply.Frame.MessageId);
+        Assert.True(MessageRegistry.TryRead(MessageIds.AuthResult, authReply.Frame.Payload.Span, out object? decoded));
+        var refusal = Assert.IsType<AuthResult>(decoded);
+        Assert.Equal((ushort)AccountError.InvalidCredentials, refusal.ErrorCode);
+        Assert.Equal(Guid.Empty, refusal.AccountId);
+    }
+
+    [Fact]
+    public async Task A_player_registers_logs_in_changes_recovers_and_deletes_over_the_tls_login_endpoint()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession client = server.Client();
+
+        ClientCommandResult registered = await client.RegisterAsync("hero", "password-1", ct);
+        AssertOk(registered);
+        Assert.False(string.IsNullOrWhiteSpace(registered.RecoveryCode));
+
+        ClientCommandResult wrong = await client.LoginAsync("hero", "wrong-password", ct);
+        Assert.False(wrong.Succeeded);
+        Assert.Contains("incorrect", wrong.Error, StringComparison.OrdinalIgnoreCase);
+
+        AssertOk(await client.LoginAsync("hero", "password-1", ct));
+        ClientCommandResult changed = await client.ChangePasswordAsync("password-1", "password-2", ct);
+        AssertOk(changed);
+        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Disconnected, client.Session.State);
+
+        Assert.False((await client.LoginAsync("hero", "password-1", ct)).Succeeded);
+        AssertOk(await client.LoginAsync("hero", "password-2", ct));
+        AssertOk(await client.DisconnectAsync(ct));
+
+        ClientPasswordResetRequest resetRequest = await client.RequestPasswordResetAsync(
+            "hero",
+            registered.RecoveryCode,
+            ct);
+        Assert.True(resetRequest.Succeeded, resetRequest.Error);
+        Assert.False(string.IsNullOrWhiteSpace(resetRequest.ResetToken));
+        Assert.False(string.IsNullOrWhiteSpace(resetRequest.NewRecoveryCode));
+
+        AssertOk(await client.ResetPasswordAsync("hero", resetRequest.ResetToken!, "password-3", ct));
+        AssertOk(await client.LoginAsync("hero", "password-3", ct));
+        AssertOk(await client.DisconnectAsync(ct));
+
+        ClientPasswordResetRequest deleteRequest = await client.RequestPasswordResetAsync(
+            "hero",
+            resetRequest.NewRecoveryCode,
+            ct);
+        Assert.True(deleteRequest.Succeeded, deleteRequest.Error);
+        AssertOk(await client.DeleteAccountWithTokenAsync("hero", deleteRequest.ResetToken!, ct));
+        Assert.False((await client.LoginAsync("hero", "password-3", ct)).Succeeded);
+    }
+
+    [Fact]
+    public async Task A_capture_of_two_players_shows_no_readable_credentials_chat_or_character_data()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using var firstProxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.Zero, 0) { Capture = true };
+        await using var secondProxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.Zero, 0) { Capture = true };
+        await using var loginProxy = new CapturingTcpProxy(server.LoginAddress);
+        await using LiveClientSession first = server.Client(firstProxy.Address, loginProxy.Address);
+        await using LiveClientSession second = server.Client(secondProxy.Address, loginProxy.Address);
+
+        await JoinAsync(first, "secret_account_one", "Selene", ct);
+        await JoinAsync(second, "secret_account_two", "Bram", ct);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
+
+        ClientEventReader events = second.Runtime.Events.Subscribe();
+        AssertOk(await first.SendChatAsync("TopSecretChatNine", ct));
+        var sawChat = false;
+        await WaitUntilAsync(
+            () =>
+            {
+                while (events.TryRead(out ClientEvent raised))
+                {
+                    if (raised.Kind == ClientEventKind.Chat
+                        && (raised.Message ?? string.Empty).Contains("TopSecretChatNine", StringComparison.Ordinal))
+                    {
+                        sawChat = true;
+                    }
+                }
+
+                return sawChat;
+            },
+            () => second.Pump(),
+            ct);
+
+        string[] secrets =
+        [
+            "password-1",
+            "secret_account_one",
+            "secret_account_two",
+            "Selene",
+            "Bram",
+            "TopSecretChatNine",
+        ];
+
+        foreach (byte[] datagram in firstProxy.Captured.Concat(secondProxy.Captured))
+        {
+            foreach (string secret in secrets)
+            {
+                Assert.DoesNotContain(secret, System.Text.Encoding.UTF8.GetString(datagram), StringComparison.Ordinal);
+            }
+        }
+
+        Assert.NotEmpty(firstProxy.Captured);
+        Assert.NotEmpty(secondProxy.Captured);
+        Assert.NotEmpty(loginProxy.Captured);
+        foreach (byte[] chunk in loginProxy.Captured)
+        {
+            foreach (string secret in secrets)
+            {
+                Assert.DoesNotContain(secret, System.Text.Encoding.UTF8.GetString(chunk), StringComparison.Ordinal);
+            }
+        }
     }
 
     private static ClientScreens Screens(LiveClientSession client) => new(
@@ -1021,13 +1195,23 @@ public sealed class OnlineTwoPlayerTests
         private readonly ServiceProvider _services;
         private readonly DirectoryInfo _folder;
         private readonly TransportAddress _address;
+        private readonly TransportAddress _loginAddress;
+        private readonly string _loginFingerprint;
         private readonly bool _deleteFolder;
 
-        private Server(ServiceProvider services, DirectoryInfo folder, TransportAddress address, bool deleteFolder)
+        private Server(
+            ServiceProvider services,
+            DirectoryInfo folder,
+            TransportAddress address,
+            TransportAddress loginAddress,
+            string loginFingerprint,
+            bool deleteFolder)
         {
             _services = services;
             _folder = folder;
             _address = address;
+            _loginAddress = loginAddress;
+            _loginFingerprint = loginFingerprint;
             _deleteFolder = deleteFolder;
         }
 
@@ -1051,6 +1235,9 @@ public sealed class OnlineTwoPlayerTests
                 ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
                 ["Server:Game"] = folder.FullName,
                 ["Server:Network:ListenPort"] = "0",
+                ["Server:Network:LoginHost"] = "127.0.0.1",
+                ["Server:Network:LoginPort"] = "0",
+                ["Server:Network:LoginTls:DataDirectory"] = Path.Combine(folder.FullName, "server-data"),
                 ["Server:PasswordHashing:MemorySizeKb"] = "8",
                 ["Server:PasswordHashing:Iterations"] = "1",
                 ["Server:PasswordHashing:Parallelism"] = "1",
@@ -1065,18 +1252,23 @@ public sealed class OnlineTwoPlayerTests
                 BuildStarterGame(folder.FullName);
             }
 
-            var transport = new RecordingTransportFactory();
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddSingleton<IServerTransportFactory>(transport);
             services.AddCryBitsServer(configuration);
             ServiceProvider provider = services.BuildServiceProvider();
 
             await PersistenceBootstrapper.CreateIfMissingAsync(
                 provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServerOptions>>().Value,
                 ct);
-            await provider.GetRequiredService<ServerRuntime>().StartAsync(ct);
-            return new Server(provider, folder, transport.Address, deleteFolder);
+            ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
+            await runtime.StartAsync(ct);
+            return new Server(
+                provider,
+                folder,
+                runtime.GameAddress ?? throw new InvalidOperationException("The game listener did not bind."),
+                runtime.LoginAddress ?? throw new InvalidOperationException("The login listener did not bind."),
+                runtime.LoginFingerprint ?? string.Empty,
+                deleteFolder);
         }
 
         /// <summary>The game folder the server runs.</summary>
@@ -1088,7 +1280,13 @@ public sealed class OnlineTwoPlayerTests
         /// <summary>The endpoint the server listens on.</summary>
         public TransportAddress Endpoint => _address;
 
-        public LiveClientSession Client(string? through = null)
+        /// <summary>The TLS login endpoint the server listens on.</summary>
+        public TransportAddress LoginAddress => _loginAddress;
+
+        /// <summary>The generated pinned login certificate fingerprint, or empty.</summary>
+        public string LoginFingerprint => _loginFingerprint;
+
+        public LiveClientSession Client(string? through = null, string? loginThrough = null)
         {
             var endpoint = _address;
             if (!string.IsNullOrWhiteSpace(through))
@@ -1099,10 +1297,27 @@ public sealed class OnlineTwoPlayerTests
                     int.Parse(through[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture));
             }
 
+            TransportAddress loginEndpoint = _loginAddress;
+            if (!string.IsNullOrWhiteSpace(loginThrough))
+            {
+                int colon = loginThrough.LastIndexOf(':');
+                loginEndpoint = new TransportAddress(
+                    loginThrough[..colon],
+                    int.Parse(loginThrough[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture));
+            }
+
             ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
             ClientCompositionOptions options = defaults with
             {
-                Connection = new ClientConnectionOptions { Host = endpoint.Host, Port = endpoint.Port },
+                Connection = new ClientConnectionOptions
+                {
+                    Host = endpoint.Host,
+                    Port = endpoint.Port,
+                    LoginHost = loginEndpoint.Host,
+                    LoginPort = loginEndpoint.Port,
+                    TrustMode = LoginTrustMode.Pinned,
+                    Pin = _loginFingerprint,
+                },
             };
             var cache = new ContentCache();
             return HostTestKit.Session(
@@ -1120,20 +1335,6 @@ public sealed class OnlineTwoPlayerTests
             {
                 _folder.Delete(recursive: true);
             }
-        }
-    }
-
-    private sealed class RecordingTransportFactory : IServerTransportFactory
-    {
-        public TransportAddress Address { get; private set; }
-
-        public async ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken)
-        {
-            ITransportListener listener = await new UdpServerTransportFactory(
-                new ServerNetworkOptions { ListenPort = 0 },
-                maxSessions: 8).CreateAsync(cancellationToken);
-            Address = listener.LocalAddress;
-            return listener;
         }
     }
 
