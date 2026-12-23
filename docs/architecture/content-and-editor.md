@@ -18,7 +18,7 @@ MyGame/
   ui/                       Gum project: screens, windows and their images
   text/
     en.json  pt-BR.json
-  scripts/                  optional C# scripts
+  scripts/                  optional C# scripts (not run yet)
   src/                      only for games with modules
     MyGame.Shared/  MyGame.Server/  MyGame.Client/  MyGame.Editor/
 ```

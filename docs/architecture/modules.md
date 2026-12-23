@@ -6,7 +6,8 @@ and quests are modules. So is anything a game adds. Both use the same API.
 > The API is approved. The `Modules` folders of `CryBits.Contracts`, `CryBits.Simulation` and
 > `CryBits.Client` hold it, and `samples/StarterGame/modules/MiningModule` uses it. The server and
 > client programs load a game folder's `modules` folder at startup and run its module systems and
-> handlers; the editor has no module forms yet. [Still open](#still-open) lists what else is missing.
+> handlers; the editor reads module effects and has no module
+> forms yet. [Still open](#still-open) lists what else is missing.
 
 ## Parts of a feature
 
@@ -164,6 +165,26 @@ emitter refuses an envelope over the control-channel limit. The client runs the 
 Module components are still not replicated or saved (E03-06). A module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
 
+## Effects
+
+A module adds an effect kind in its **shared** part, so every program can read content that uses it,
+and its handler in its server part:
+
+```csharp
+game.AddEffect("mygame.knockback", new KnockbackCodec());   // IGameModule
+server.AddEffectHandler(new KnockbackHandler(), reads: [typeof(Position)], writes: [typeof(Position)]);
+```
+
+The server, the client, the editor (opening a project with `modules/*.dll`) and `crybits build` take
+the effect kinds from the shared parts.
+
+## Trust
+
+Module DLLs run with **full trust**: whatever the program loading them can do, they can do
+([ADR-074](../decisions/0074-three-levels-events-c-scripts-and-modules.md)). That includes the editor
+and `crybits build` opening someone else's project, not only the server and the client. Only use
+modules whose source you trust.
+
 ## Order between modules
 
 Two systems that write the same component must be ordered. A system names what it runs after or
@@ -226,9 +247,12 @@ rendering packages; the client loads the same folder and skips assemblies that r
 simulation, server or persistence packages. Skipped assemblies and model warnings are printed to
 stderr. A missing `modules` folder is allowed and runs the engine alone; a `modules` path that is a
 file, cannot be read, or contains a bad assembly stops startup with a `ModuleException` naming the
-path or file. `crybits build --modules <folder>` stages the DLLs and only the `*.json` definition
-files, then replaces the game folder's `modules` and `definitions` outputs so a rebuild leaves no
-stale files.
+path or file. `crybits build --modules <folder>` copies the folder's DLLs into the game's `modules` folder and each
+folder under its `definitions` into the game's `definitions`. Files directly in its `definitions` and
+`localization` folders are compiled into the bundle with the game's own, so a module can bring items
+and text. Without `--modules`, the game source's own `modules/*.dll` are used. A rebuild replaces only
+the files an earlier build copied, listed in the game folder's `.crybits-build`, and `build` refuses an
+output folder that overlaps a source folder.
 
 ## Rules
 
@@ -259,6 +283,9 @@ stale files.
   content definition.
 - **Definitions in the bundle** (E03-05). The compiler and `--game` output skip module definitions;
   `--modules` copies them beside the bundle instead. The editor has no forms for them.
+- **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
+  the simulation phase: it has no order against the built-in inventory system, so startup fails. The
+  sample uses the pre-simulation phase.
 - **Access.** Writes and destroys are checked. Reads, creating an empty entity and buffered
   structural commands are not.
 
@@ -297,7 +324,8 @@ flowchart LR
 Changing screens and windows needs neither: that is done in the
 [game interface](client.md#game-interface).
 
-Not built. The spike showed that a compiled assembly can register every public static method
+**Scripts cannot be run yet.** A compiler and an API check exist in `CryBits.Content.Pipeline`, but no
+program calls them, so files in `scripts/` do nothing. The spike showed that a compiled assembly can register every public static method
 marked `[EventScript]` through the same builder, with the same duplicate errors as modules.
 
 The API check prevents mistakes, not attacks. Only run projects you trust. Details are in

@@ -22,7 +22,7 @@ This page describes the **target**. What works today is in [the roadmap](../road
 | Person | Needs | Gets |
 |---|---|---|
 | Game designer | Maps, items, NPCs and quests without code | The editor and a local project folder |
-| Game scripter | Small custom behaviour, no setup | C# scripts, compiled by the editor |
+| Game scripter | Small custom behaviour, no setup | C# scripts, compiled by the editor (not built yet) |
 | Game programmer | New mechanics without forking | Modules in C# |
 | Server owner | A stable server to run and update | One server program, SQLite or PostgreSQL |
 | Engine contributor | To change one thing without learning everything | Few projects, clear boundaries |

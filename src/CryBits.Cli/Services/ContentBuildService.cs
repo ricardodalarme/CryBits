@@ -143,6 +143,14 @@ public sealed class ContentBuildService
                 Effects: effects,
                 Overlays: modulesDirectory is null ? null : [modulesDirectory]));
 
+        Diagnostic[] trust = assemblies is null
+            ? []
+            : [new Diagnostic(
+                "cli.modules.full_trust",
+                DiagnosticSeverity.Warning,
+                $"The module assemblies in '{assemblies}' run with full trust, here and in the server and client "
+                + "(ADR-074). Only use modules whose source you trust.",
+                "modules")];
         if (result.Success && assemblies is not null
             && CopyModules(assemblies, Path.Combine(definitions, "definitions"), outputDirectory) is { } copied)
         {
@@ -152,7 +160,7 @@ public sealed class ContentBuildService
                 effective,
                 result.BundleHash,
                 result.BundlePath,
-                [.. result.Diagnostics, copied]);
+                [.. result.Diagnostics, .. trust, copied]);
         }
 
         return new ContentBuildOutcome(
@@ -161,7 +169,7 @@ public sealed class ContentBuildService
             effective,
             result.BundleHash,
             result.BundlePath,
-            result.Diagnostics);
+            [.. result.Diagnostics, .. trust]);
     }
 
     private static ContentBuildOutcome Failed(ContentRevision revision, Diagnostic diagnostic) =>

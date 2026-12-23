@@ -82,6 +82,16 @@ internal static class ScriptApiPolicy
         "dynamic binding",
         "Use a concrete type instead of dynamic.");
 
+    private static readonly BlockedApi Culture = new(
+        ScriptDiagnosticCodes.BlockedUnapprovedApi,
+        "culture-dependent text operations",
+        "Use ToUpperInvariant, ToLowerInvariant or string.CompareOrdinal.");
+
+    private static readonly BlockedApi OffTick = new(
+        ScriptDiagnosticCodes.BlockedReflection,
+        "finalizers or extern members",
+        "Remove it; script code runs only when an event calls it.");
+
     private static readonly ImmutableHashSet<string> AllowedNamespaces = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         "System.Collections.Generic",
@@ -145,8 +155,7 @@ internal static class ScriptApiPolicy
         "System.Linq.IGrouping",
         "System.Linq.ILookup",
         "System.Linq.IOrderedEnumerable",
-        "System.Numerics.BigInteger",
-        "System.Runtime.CompilerServices.ModuleInitializerAttribute");
+        "System.Numerics.BigInteger");
 
     /// <summary>Finds every blocked API use in the compilation's syntax trees.</summary>
     /// <param name="compilation">The script compilation.</param>
@@ -197,6 +206,14 @@ internal static class ScriptApiPolicy
                 var typeInfo = model.GetTypeInfo(node);
                 hit = ClassifyType(typeInfo.Type, context)
                     ?? ClassifyType(typeInfo.ConvertedType, context);
+            }
+
+            if (node is DestructorDeclarationSyntax
+                || (node is MemberDeclarationSyntax member && member.Modifiers.Any(SyntaxKind.ExternKeyword))
+                || (node is LocalFunctionStatementSyntax local && local.Modifiers.Any(SyntaxKind.ExternKeyword)))
+            {
+                var declared = model.GetDeclaredSymbol(node);
+                hit = new Classification(OffTick, declared is null ? node.Kind().ToString() : Display(declared));
             }
 
             if (hit is not null)
@@ -296,6 +313,25 @@ internal static class ScriptApiPolicy
                 || string.Equals(symbol.Name, "CreateVersion7", StringComparison.Ordinal)))
         {
             return new Classification(Random, Display(symbol));
+        }
+
+        // Object and string hashes differ on every run; a script's own override is its own business.
+        if (symbol is IMethodSymbol { Name: "GetHashCode" } && !context.IsScriptAssembly(containingType.ContainingAssembly))
+        {
+            return new Classification(Random, Display(symbol));
+        }
+
+        if (symbol.Name == "Shuffle"
+            && NamespaceIs(namespaceName, "System.Linq")
+            && string.Equals(containingType.Name, "Enumerable", StringComparison.Ordinal))
+        {
+            return new Classification(Random, Display(symbol));
+        }
+
+        if (containingType.SpecialType == SpecialType.System_String
+            && symbol.Name is "ToUpper" or "ToLower" or "Compare" or "CompareTo")
+        {
+            return new Classification(Culture, Display(symbol));
         }
 
         var containingHit = FindBlockedType(containingType, context);
