@@ -1,11 +1,15 @@
 # ADR-044: Client event-stream contract is the UI boundary
 
-**Status:** accepted · 2026-10-23
+**Status:** accepted · 2026-10-23, amended 2026-12-23
 
 `CryBits.Client.Runtime.ClientRuntime` exposes an immutable, bounded
-`ClientEventStream` (`ClientEvent` with mirrored enums, independent cursors,
+`ClientEventStream` (`ClientEvent` with shared contract enums, independent cursors,
 monotonic sequence + retained floor, overflow counting). `CryBits.Client.UI`
 binds to this stream; it must not read protocol or simulation types.
+
+**Amended 2026-12-23:** the client libraries merged into one `Client` project that
+references `Contracts`, so `ClientEvent` uses the single contract enums instead of
+mirrored copies.
 
 - `ClientEventKind.ReplicaReset` is published before the new spawns when a
   keyframe replaces a non-empty replica. The UI rebuilds its entity map from

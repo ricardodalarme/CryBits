@@ -4,9 +4,10 @@ namespace CryBits.Networking.Commands;
 /// The gameplay commands a client can send, one per W3-B command contract.
 /// </summary>
 /// <remarks>
-/// The enum is the schema-order mirror of <c>commands.cbs</c>. The numeric
-/// value is not wire data; the generated message id is. Use
-/// <see cref="GameplayCommandIds.MessageId(GameplayCommandKind)"/> for the id.
+/// The enum names the gameplay command messages in the order they were
+/// introduced. The numeric value is not wire data; the generated message id
+/// is. Use <see cref="GameplayCommandIds.MessageId(GameplayCommandKind)"/> for
+/// the id.
 /// </remarks>
 public enum GameplayCommandKind : byte
 {

@@ -8,8 +8,8 @@ namespace CryBits.Networking.Snapshots;
 /// <remarks>
 /// <para>
 /// The generated <see cref="MessageChannels"/> table is the authority on the
-/// declared channel of a message id. The keyframe ids are reserved here ahead of
-/// their schema declarations, so <see cref="Resolve"/> uses
+/// declared channel of a message id. The keyframe ids name the same message ids
+/// declared in <see cref="MessageIds"/>, so <see cref="Resolve"/> uses
 /// <see cref="MessageChannels.Of"/> when the id is registered and a documented
 /// fallback otherwise.
 /// </para>
@@ -19,10 +19,11 @@ namespace CryBits.Networking.Snapshots;
 /// snapshot and therefore falls back to <see cref="MessageChannel.Bulk"/>.
 /// </para>
 /// <para>
-/// Both ids are now declared by <c>protocol/events.cbs</c>: <c>9</c> on the
-/// control channel and <c>10</c> on the bulk channel. The generated
+/// Both ids are declared by <see cref="MessageIds"/>: <c>9</c> on the control
+/// channel and <c>10</c> on the bulk channel. The generated
 /// <see cref="MessageChannels"/> entry is therefore authoritative; the fallbacks
-/// only keep the resolver total if a future schema removes or renames an id.
+/// only keep the resolver total if a future message list removes or renames an
+/// id.
 /// </para>
 /// </remarks>
 public static class SnapshotChannels
@@ -43,8 +44,8 @@ public static class SnapshotChannels
 
     /// <summary>Resolves the declared channel of a message id.</summary>
     /// <param name="messageId">Stable wire id.</param>
-    /// <param name="fallback">Channel used while the schema does not declare the id.</param>
-    /// <returns>The schema-declared channel, or <paramref name="fallback"/>.</returns>
+    /// <param name="fallback">Channel used while the message list does not declare the id.</param>
+    /// <returns>The declared channel, or <paramref name="fallback"/>.</returns>
     public static MessageChannel Resolve(ushort messageId, MessageChannel fallback)
     {
         return MessageChannels.Of(messageId) ?? fallback;

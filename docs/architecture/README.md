@@ -66,6 +66,7 @@ offline game.
 ```mermaid
 flowchart BT
     core["Core<br/>ids, math, time, random"]
+    codegen["CodeGen<br/>C# contract generator"]
     content["Content<br/>definitions, maps, bundle"]
     contracts["Contracts<br/>components, commands, events,<br/>module API, movement kernel"]
     sim["Simulation<br/>ECS, scheduler, zones"]
@@ -76,30 +77,55 @@ flowchart BT
     client["Client<br/>replica, prediction,<br/>MonoGame and Gum"]
     pipeline["Content.Pipeline<br/>load, validate, compile"]
     editor["Editor<br/>Avalonia, Skia backend"]
+    testing["Testing<br/>test scenarios"]
     serverapp["Server.App"]
     clientapp["Client.App"]
     cli["Cli"]
     content --> core
     contracts --> content
+    contracts --> core
+    pipeline --> content
+    pipeline --> core
+    sim --> content
     sim --> contracts
+    sim --> core
+    net --> codegen
     net --> contracts
-    pers --> contracts
-    server --> sim
+    net --> core
+    pers --> content
+    pers --> core
+    render --> content
+    render --> contracts
+    render --> core
+    testing --> content
+    testing --> contracts
+    testing --> core
+    testing --> sim
+    server --> content
+    server --> contracts
+    server --> core
     server --> net
     server --> pers
-    server --> pipeline
-    render --> content
+    server --> sim
+    client --> content
     client --> contracts
+    client --> core
     client --> net
     client --> render
-    pipeline --> content
+    editor --> content
     editor --> pipeline
-    editor --> render
     editor --> contracts
+    editor --> core
+    editor --> render
     serverapp --> server
     clientapp --> client
-    cli --> pipeline
     cli --> client
+    cli --> content
+    cli --> pipeline
+    cli --> contracts
+    cli --> core
+    cli --> pers
+    cli --> render
 ```
 
 Arrows mean "depends on". Editor and client share scene building, camera and draw lists.
@@ -109,7 +135,8 @@ The editor never loads MonoGame and never reaches networking, the server or the 
 src/       Core  Content  Content.Pipeline  Contracts  Simulation  Networking
            Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
            Server.App  Client.App  Cli
-tests/     one test project per source project, plus EndToEnd and Architecture
+tests/     15 test projects: 13 per area, plus EndToEnd and Architecture
+benchmarks/ load and micro benchmarks
 samples/   a small demo game with its example module
 ```
 
@@ -140,7 +167,8 @@ The engine ships as binaries. Game makers bring their own assets and game folder
 9. **Saving never skips silently.** A failed save is visible.
 10. **Built-in features use the public module API.** No private route.
 11. **On disk, things are named, not numbered** ([ADR-071](../decisions/0071-names-are-identity-numbers-are-derived.md)).
-12. **Every boundary above has a test.**
+12. **Every boundary above has a test.** `tests/CryBits.Architecture.Tests` checks the project
+    graph and third-party stacks; [AGENTS.md](../../AGENTS.md) and these pages hold the rules.
 
 ## Technology
 

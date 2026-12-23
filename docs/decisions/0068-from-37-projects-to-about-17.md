@@ -21,8 +21,7 @@ needs the compiler to enforce it. Otherwise use folders. The layout is in
 **Why.** 37 projects for one product slows builds, multiplies lock files and makes
 the code harder to learn.
 
-**Done** on 2026-12-22 except `Networking`, which waits for the messages to leave `.cbs`.
-`Cli` also references `Client`, because `crybits mcp` plays the game.
+**Done** on 2026-12-22. `Cli` also references `Client`, because `crybits mcp` plays the game.
 
 **Consequences.** Boundaries that disappear as project edges are kept as
 architecture tests. Build settings, the affected-test script and the gates read the

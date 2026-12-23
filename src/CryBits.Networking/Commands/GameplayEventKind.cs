@@ -4,7 +4,7 @@ namespace CryBits.Networking.Commands;
 /// The gameplay facts the server sends outside the snapshot stream.
 /// </summary>
 /// <remarks>
-/// Every kind maps to one generated message declared in <c>events.cbs</c>.
+/// Every kind maps to one generated message listed in <see cref="GameplayEventIds"/>.
 /// Snapshot state is not an event: spawns, despawns, movement, warps, and vitals
 /// are carried by the W5-D snapshot codec.
 /// </remarks>

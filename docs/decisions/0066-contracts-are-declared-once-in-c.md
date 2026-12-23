@@ -5,7 +5,7 @@
 **Replaces:** ADR-007, ADR-034, ADR-054
 
 Components, commands, events and wire messages are C# types with attributes. One
-incremental generator emits serializers, registration and metadata. The `.cbs`
+incremental generator emits serializers, registration and metadata. The schema
 language is removed.
 
 **Why.** 481 lines of schema are supported by about 7,600 lines of parser and
