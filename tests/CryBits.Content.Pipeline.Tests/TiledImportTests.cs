@@ -3,6 +3,8 @@ using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Import;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.IO.Compression;
+using System.Text;
 
 namespace CryBits.Content.Pipeline.Tests;
 
@@ -114,6 +116,281 @@ public sealed class TiledImportTests
             issue.Kind == "layer" &&
             issue.Reason.Contains("skipped tileset", StringComparison.Ordinal));
         Assert.DoesNotContain(result.Report.Notes, static note => note.Contains("error", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Malformed or non-object JSON is rejected with a format failure.</summary>
+    [Theory]
+    [InlineData("{")]
+    [InlineData("[]")]
+    [InlineData("null")]
+    public void Import_rejects_malformed_or_non_object_json_with_a_format_exception(string json)
+    {
+        Assert.Throws<FormatException>(() => TiledMapImporter.Import(json, Context()));
+    }
+
+    /// <summary>Non-object entries inside the map arrays are reported instead of throwing.</summary>
+    [Fact]
+    public void Import_reports_non_object_entries_instead_of_throwing()
+    {
+        var json = """
+        {
+          "width": 2, "height": 2,
+          "tilesets": [ 7 ],
+          "layers": [
+            3,
+            { "name": "Objects", "type": "objectgroup", "objects": [ 4 ] }
+          ]
+        }
+        """;
+
+        TiledImportResult result = TiledMapImporter.Import(json, Context());
+
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "tileset" && issue.Reason.Contains("not an object", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "layer" && issue.Reason.Contains("not an object", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "object" && issue.Reason.Contains("not an object", StringComparison.Ordinal));
+    }
+
+    /// <summary>Oversized, non-positive, or overflowing map dimensions are rejected before allocating.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(-1, 1)]
+    [InlineData(1025, 1)]
+    [InlineData(1, 1025)]
+    [InlineData(2147483647, 2147483647)]
+    public void Import_rejects_unusable_or_oversized_dimensions(int width, int height)
+    {
+        var json = $$"""{"width": {{width}}, "height": {{height}}}""";
+
+        Assert.Throws<FormatException>(() => TiledMapImporter.Import(json, Context()));
+    }
+
+    /// <summary>Malformed base64, unsupported compression, and wrong decoded lengths are reported per layer.</summary>
+    [Fact]
+    public void Import_skips_bad_base64_and_compression_layers()
+    {
+        var json = $$"""
+        {
+          "width": 1, "height": 1, "tilewidth": 16, "tileheight": 16,
+          "tilesets": [],
+          "layers": [
+            { "name": "BadBase64", "type": "tilelayer", "width": 1, "height": 1, "encoding": "base64", "data": "!!!!" },
+            { "name": "BadCompression", "type": "tilelayer", "width": 1, "height": 1, "encoding": "base64", "compression": "zstd", "data": "{{Convert.ToBase64String([1, 2, 3, 4])}}" },
+            { "name": "BadZlib", "type": "tilelayer", "width": 1, "height": 1, "encoding": "base64", "compression": "zlib", "data": "{{Convert.ToBase64String(Encoding.UTF8.GetBytes("not-zlib"))}}" },
+            { "name": "WrongLength", "type": "tilelayer", "width": 1, "height": 1, "encoding": "base64", "data": "{{Convert.ToBase64String([1, 2, 3])}}" }
+          ]
+        }
+        """;
+
+        TiledImportResult result = TiledMapImporter.Import(json, Context());
+
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "layer" && issue.Reason.Contains("base64", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "layer" && issue.Reason.Contains("compression", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "layer" && issue.Reason.Contains("decoded tile data", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A compressed stream that expands past the expected tile bytes is rejected, not inflated.</summary>
+    [Fact]
+    public void Import_rejects_a_zip_bomb_that_exceeds_the_expected_tile_bytes()
+    {
+        byte[] compressed;
+        using (var output = new MemoryStream())
+        {
+            using (var gzip = new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
+            {
+                gzip.Write(new byte[1024 * 1024]);
+            }
+
+            compressed = output.ToArray();
+        }
+
+        var json = $$"""
+        {
+          "width": 1, "height": 1, "tilewidth": 16, "tileheight": 16,
+          "layers": [
+            {
+              "name": "Ground", "type": "tilelayer", "width": 1, "height": 1,
+              "encoding": "base64", "compression": "gzip",
+              "data": "{{Convert.ToBase64String(compressed)}}"
+            }
+          ]
+        }
+        """;
+
+        TiledImportResult result = TiledMapImporter.Import(json, Context());
+
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "layer" &&
+            issue.Reason.Contains("compression", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Out-of-range gids, huge coordinates, and negative or overflowing spawn ids are reported.</summary>
+    [Fact]
+    public void Import_reports_out_of_range_gids_and_object_values()
+    {
+        var json = """
+        {
+          "width": 2, "height": 2, "tilewidth": 16, "tileheight": 16,
+          "tilesets": [
+            {
+              "firstgid": 1, "name": "water", "image": "water.png",
+              "imagewidth": 64, "imageheight": 64, "tilewidth": 16, "tileheight": 16,
+              "tilecount": 16, "columns": 4
+            }
+          ],
+          "layers": [
+            { "name": "Ground", "type": "tilelayer", "width": 2, "height": 2, "data": [1, -1, 4294967296, 1] },
+            {
+              "name": "Objects", "type": "objectgroup",
+              "objects": [
+                { "name": "huge", "type": "spawn", "x": 1e300, "y": 0 },
+                { "name": "negative", "type": "spawn", "x": -32, "y": 0 },
+                { "name": "max id", "type": "spawn", "x": 0, "y": 0, "properties": [ { "name": "id", "value": 2147483647 } ] },
+                { "name": "overflow", "type": "spawn", "x": 16, "y": 0 },
+                { "name": "negative id", "type": "spawn", "x": 0, "y": 16, "properties": [ { "name": "id", "value": -1 } ] }
+              ]
+            }
+          ]
+        }
+        """;
+
+        TiledImportResult result = TiledMapImporter.Import(json, Context());
+
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "layer" && issue.Reason.Contains("out-of-range gid", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "object" && issue.Item == "huge" &&
+            issue.Reason.Contains("no usable tile position", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "object" && issue.Item == "negative" &&
+            issue.Reason.Contains("outside the map bounds", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "object" && issue.Item == "overflow" &&
+            issue.Reason.Contains("no free spawn id", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "object" && issue.Item == "negative id" &&
+            issue.Reason.Contains("must not be negative", StringComparison.Ordinal));
+        Assert.Equal(2147483647, Assert.Single(result.Map.Definition.Spawns).Id);
+    }
+
+    /// <summary>A relative JSON tileset loads from the map directory, while XML and malformed files are skipped.</summary>
+    [Fact]
+    public void ImportFile_loads_a_relative_json_tileset_and_skips_xml_and_malformed_files()
+    {
+        var directory = Directory.CreateTempSubdirectory("crybits-tiled-").FullName;
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(directory, "water.json"),
+                """
+                {
+                  "name": "water", "image": "water.png",
+                  "imagewidth": 64, "imageheight": 64,
+                  "tilewidth": 16, "tileheight": 16, "tilecount": 16, "columns": 4
+                }
+                """);
+            File.WriteAllText(
+                Path.Combine(directory, "legacy.tsx"),
+                """<?xml version="1.0"?><tileset name="legacy" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="water.png" width="16" height="16"/></tileset>""");
+            File.WriteAllText(Path.Combine(directory, "broken.json"), "{");
+            var mapPath = Path.Combine(directory, "map.json");
+            File.WriteAllText(
+                mapPath,
+                """
+                {
+                  "width": 2, "height": 2, "tilewidth": 16, "tileheight": 16,
+                  "tilesets": [
+                    { "firstgid": 1, "source": "water.json" },
+                    { "firstgid": 17, "source": "legacy.tsx" },
+                    { "firstgid": 33, "source": "broken.json" }
+                  ],
+                  "layers": [
+                    { "name": "Ground", "type": "tilelayer", "width": 2, "height": 2, "data": [1, 2, 3, 4] }
+                  ]
+                }
+                """);
+            var context = new TiledImportContext
+            {
+                MapId = ImportedMapId,
+                Name = new LocalizationKey("map.tiled.example.name"),
+                ResolveImage = static path => path == "water.png" ? WaterAsset : null,
+            };
+
+            TiledImportResult result = TiledMapImporter.ImportFile(mapPath, context);
+
+            Assert.Equal([AssetId.Empty, WaterAsset], result.Map.Definition.AssetPalette.ToArray());
+            Assert.Equal((ushort)1, result.Map.GetChunk(new ChunkCoord(0, 0)).Ground.GetTile(1, 0).AssetIndex);
+            Assert.Contains(result.Report.Skipped, static issue =>
+                issue.Kind == "tileset" && issue.Item == "legacy.tsx" &&
+                issue.Reason.Contains("XML", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(result.Report.Skipped, static issue =>
+                issue.Kind == "tileset" && issue.Item == "broken.json" &&
+                issue.Reason.Contains("not valid JSON", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>A hostile external tileset path is rejected before the loader is invoked.</summary>
+    [Fact]
+    public void Import_skips_a_hostile_external_tileset_path_without_calling_the_loader()
+    {
+        var loaded = false;
+        var context = new TiledImportContext
+        {
+            MapId = ImportedMapId,
+            Name = new LocalizationKey("map.tiled.example.name"),
+            ResolveImage = static _ => null,
+            LoadTileset = _ =>
+            {
+                loaded = true;
+                return "{}";
+            },
+        };
+        var json = """
+        {
+          "width": 1, "height": 1,
+          "tilesets": [ { "firstgid": 1, "source": "../secret.json" } ],
+          "layers": []
+        }
+        """;
+
+        TiledImportResult result = TiledMapImporter.Import(json, context);
+
+        Assert.False(loaded);
+        Assert.Contains(result.Report.Skipped, static issue =>
+            issue.Kind == "tileset" &&
+            issue.Reason.Contains("map directory", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The map-directory loader refuses traversal and absolute paths.</summary>
+    [Fact]
+    public void Map_directory_loader_rejects_paths_outside_the_map_directory()
+    {
+        var directory = Directory.CreateTempSubdirectory("crybits-tiled-").FullName;
+        try
+        {
+            var mapPath = Path.Combine(directory, "map.json");
+            var loader = TiledImportContext.CreateMapDirectoryLoader(mapPath);
+            File.WriteAllText(Path.Combine(directory, "inside.json"), "{}");
+
+            Assert.Null(loader("../outside.json"));
+            Assert.Null(loader("/etc/passwd"));
+            Assert.Null(loader("C:\\outside.json"));
+            Assert.Equal("{}", loader("inside.json"));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static TiledImportContext Context() =>

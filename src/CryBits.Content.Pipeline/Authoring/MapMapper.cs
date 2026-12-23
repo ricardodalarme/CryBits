@@ -88,9 +88,19 @@ internal static class MapMapper
         var assets = new AssetId[palette.Count];
         for (var i = 0; i < palette.Count; i++)
         {
+            var text = palette[i];
+            if (text is not null &&
+                Guid.TryParseExact(text, "D", out var value) &&
+                value == Guid.Empty)
+            {
+                // Slot zero is the blank tile; an empty identity is a legal "nothing here" entry.
+                assets[i] = AssetId.Empty;
+                continue;
+            }
+
             assets[i] = new AssetId(AuthoringValues.RequiredGuid(
                 diagnostics,
-                palette[i],
+                text,
                 CompileSources.Entry(source, FormattableString.Invariant($"assetPalette[{i}]")),
                 "assetPalette"));
         }

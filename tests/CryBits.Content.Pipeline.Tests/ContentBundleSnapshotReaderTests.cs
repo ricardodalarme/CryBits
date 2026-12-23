@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
@@ -302,6 +303,53 @@ public sealed class ContentBundleSnapshotReaderTests
             },
         };
 
+    /// <summary>An autotile layout value outside the enum is a malformed definitions section.</summary>
+    [Fact]
+    public void Read_rejects_an_undefined_autotile_layout()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files => AddAutotile(files, "water-zzz"));
+        var (bytes, result) = workspace.CompileToBytes();
+        var corrupted = RewriteSection(
+            bytes,
+            result.SchemaHash,
+            ContentSectionId.Definitions,
+            payload =>
+            {
+                payload[FindAutotileLayoutOffset(payload, "water-zzz")] = 99;
+                return payload;
+            });
+
+        var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.MalformedSection, decoded.Error!.Value.Code);
+        Assert.Contains("layout", decoded.Error!.Value.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>An autotile whose declared tile count disagrees with its layout is a malformed definitions section.</summary>
+    [Fact]
+    public void Read_rejects_an_autotile_with_the_wrong_tile_count()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files => AddAutotile(files, "water-zzz"));
+        var (bytes, result) = workspace.CompileToBytes();
+        var corrupted = RewriteSection(
+            bytes,
+            result.SchemaHash,
+            ContentSectionId.Definitions,
+            payload =>
+            {
+                var layout = FindAutotileLayoutOffset(payload, "water-zzz");
+                payload[layout] = (byte)AutotileLayout.Blob47;
+                return payload;
+            });
+
+        var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
+
+        Assert.True(decoded.IsFailure);
+        Assert.Equal(ContentSnapshotReadErrorCode.MalformedSection, decoded.Error!.Value.Code);
+        Assert.Contains("needs 47 tiles", decoded.Error!.Value.Message, StringComparison.Ordinal);
+    }
+
     private static string Describe(ContentSnapshotReadError? error) =>
         error is not { } value ? "success" : $"{value.Code} in {value.Section?.ToString() ?? "bundle"} at {value.Offset?.ToString() ?? "?"}: {value.Message}";
 
@@ -386,6 +434,33 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         payload[index] = value;
         return payload;
+    }
+
+    private static void AddAutotile(WorkspaceFiles files, string name)
+    {
+        var path = CompilerTestWorkspace.DefinitionsPath;
+        var tiles = string.Join(",", Enumerable.Repeat(0, 16));
+        files.Authoring[path] = files.Authoring[path].Replace(
+            "\"tileHeight\": 32,",
+            $"\"tileHeight\": 32,\n              \"autotiles\": [ {{ \"name\": \"{name}\", \"layout\": \"sixteen\", \"tiles\": [{tiles}] }} ],",
+            StringComparison.Ordinal);
+    }
+
+    private static int FindAutotileLayoutOffset(byte[] payload, string name)
+    {
+        var nameBytes = Encoding.UTF8.GetBytes(name);
+        var needle = new byte[nameBytes.Length + 2];
+        BinaryPrimitives.WriteUInt16LittleEndian(needle, (ushort)nameBytes.Length);
+        nameBytes.CopyTo(needle, 2);
+        for (var i = 0; i <= payload.Length - needle.Length; i++)
+        {
+            if (payload.AsSpan(i, needle.Length).SequenceEqual(needle))
+            {
+                return i + needle.Length;
+            }
+        }
+
+        throw new InvalidOperationException("The autotile name was not found in the definitions payload.");
     }
 
     private static byte[] Truncate(byte[] payload, int bytes) => payload[..^bytes];

@@ -36,6 +36,14 @@ public static class TiledMapImporter
     private const uint FlipVertical = 0x40000000;
     private const uint FlipDiagonal = 0x20000000;
     private const uint RotateHex = 0x10000000;
+    private const int MaxMapDimension = 1024;
+    private const int MaxMapCells = MaxMapDimension * MaxMapDimension;
+
+    private static readonly JsonDocumentOptions JsonOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
 
     /// <summary>Imports a Tiled JSON map from a file.</summary>
     /// <param name="path">The Tiled JSON file path.</param>
@@ -47,7 +55,11 @@ public static class TiledMapImporter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(context);
-        return Import(File.ReadAllText(path), context);
+        var fullPath = Path.GetFullPath(path);
+        var effective = context.LoadTileset is null
+            ? context.WithLoader(TiledImportContext.CreateMapDirectoryLoader(fullPath))
+            : context;
+        return Import(File.ReadAllText(fullPath), effective);
     }
 
     /// <summary>Imports a Tiled JSON map from its text.</summary>
@@ -61,21 +73,59 @@ public static class TiledMapImporter
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(context);
 
-        using var document = JsonDocument.Parse(
-            json,
-            new JsonDocumentOptions
-            {
-                CommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
+        JsonDocument document;
+        try
         {
-            throw new FormatException("A Tiled map must be a JSON object.");
+            document = JsonDocument.Parse(json, JsonOptions);
+        }
+        catch (JsonException exception)
+        {
+            throw new FormatException("The Tiled map is not valid JSON.", exception);
         }
 
-        var state = new ImportState(context, root);
-        return state.Run();
+        using (document)
+        {
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new FormatException("A Tiled map must be a JSON object.");
+            }
+
+            var state = new ImportState(context, root);
+            return state.Run();
+        }
+    }
+
+    /// <summary>Returns whether an external tileset source stays inside the map directory.</summary>
+    /// <param name="source">The tileset source path from the map document.</param>
+    /// <returns><see langword="true"/> when the path is a safe relative path.</returns>
+    internal static bool IsSafeSourcePath(string? source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return false;
+        }
+
+        if (source.Contains("://", StringComparison.Ordinal) ||
+            source.IndexOf('\0') >= 0 ||
+            source.StartsWith('/') ||
+            source.StartsWith('\\') ||
+            (source.Length >= 2 && source[1] == ':') ||
+            Path.IsPathRooted(source))
+        {
+            return false;
+        }
+
+        var normalized = source.Replace('\\', '/');
+        foreach (var segment in normalized.Split('/'))
+        {
+            if (segment == "..")
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The mutable state of one import.</summary>
@@ -113,6 +163,15 @@ public static class TiledMapImporter
                         $"A Tiled map needs a positive width and height, but it declares {_width}x{_height}."));
             }
 
+            if (_width > MaxMapDimension ||
+                _height > MaxMapDimension ||
+                (long)_width * _height > MaxMapCells)
+            {
+                throw new FormatException(
+                    FormattableString.Invariant(
+                        $"A Tiled map of {_width}x{_height} exceeds the supported {MaxMapDimension} tiles per side and {MaxMapCells} cells."));
+            }
+
             _tileWidth = OptionalInt(root, "tilewidth", 16);
             _tileHeight = OptionalInt(root, "tileheight", 16);
             if (_tileWidth <= 0)
@@ -125,7 +184,7 @@ public static class TiledMapImporter
                 _tileHeight = 16;
             }
 
-            var cells = checked(_width * _height);
+            var cells = _width * _height;
             _ground = new LayerCells(cells);
             _fringe = new LayerCells(cells);
             _blocked = new bool[cells];
@@ -143,7 +202,7 @@ public static class TiledMapImporter
                         $"'{orientation}' is not orthogonal; the map was imported as an orthogonal grid"));
             }
 
-            if (_root.TryGetProperty("infinite", out var infinite) && infinite.ValueKind == JsonValueKind.True)
+            if (TryProperty(_root, "infinite", out var infinite) && infinite.ValueKind == JsonValueKind.True)
             {
                 _report.AddNote("The map is marked infinite; only finite layer data is imported.");
             }
@@ -152,7 +211,7 @@ public static class TiledMapImporter
                 $"map {_width}x{_height} tiles at {_tileWidth}x{_tileHeight}px"));
 
             ParseTilesets();
-            if (_root.TryGetProperty("layers", out var layers) && layers.ValueKind == JsonValueKind.Array)
+            if (TryProperty(_root, "layers", out var layers) && layers.ValueKind == JsonValueKind.Array)
             {
                 ParseLayers(layers, string.Empty);
             }
@@ -198,21 +257,54 @@ public static class TiledMapImporter
 
         private void ParseTilesets()
         {
-            if (!_root.TryGetProperty("tilesets", out var sets) || sets.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(_root, "tilesets", out var sets) || sets.ValueKind != JsonValueKind.Array)
             {
                 _report.AddNote("The map declares no tilesets.");
                 return;
             }
 
+            var entryIndex = 0;
             foreach (var entry in sets.EnumerateArray())
             {
+                entryIndex++;
+                if (entry.ValueKind != JsonValueKind.Object)
+                {
+                    _report.Skip(
+                        "tileset",
+                        FormattableString.Invariant($"tileset #{entryIndex}"),
+                        "the tileset entry is not an object");
+                    continue;
+                }
+
                 var firstGid = OptionalInt(entry, "firstgid", 1);
+                if (firstGid <= 0 || firstGid > (int)GidMask)
+                {
+                    var label = OptionalString(entry, "name")
+                        ?? OptionalString(entry, "source")
+                        ?? FormattableString.Invariant($"tileset #{entryIndex}");
+                    _report.Skip(
+                        "tileset",
+                        label,
+                        FormattableString.Invariant($"firstgid {firstGid} is out of range"));
+                    continue;
+                }
+
                 JsonElement tileset = entry;
                 JsonDocument? external = null;
-                if (entry.TryGetProperty("source", out var sourceElement) &&
+                if (TryProperty(entry, "source", out var sourceElement) &&
                     sourceElement.ValueKind == JsonValueKind.String)
                 {
                     var source = sourceElement.GetString() ?? string.Empty;
+                    if (!IsSafeSourcePath(source))
+                    {
+                        _report.Skip(
+                            "tileset",
+                            source,
+                            "the external tileset path must stay inside the map directory");
+                        _tilesets.Add(Unresolved(firstGid, source));
+                        continue;
+                    }
+
                     var loaded = _context.LoadTileset?.Invoke(source);
                     if (string.IsNullOrWhiteSpace(loaded))
                     {
@@ -221,14 +313,28 @@ public static class TiledMapImporter
                         continue;
                     }
 
-                    external = JsonDocument.Parse(
-                        loaded,
-                        new JsonDocumentOptions
-                        {
-                            CommentHandling = JsonCommentHandling.Skip,
-                            AllowTrailingCommas = true,
-                        });
+                    try
+                    {
+                        external = JsonDocument.Parse(loaded, JsonOptions);
+                    }
+                    catch (JsonException)
+                    {
+                        var reason = loaded.TrimStart().StartsWith('<')
+                            ? "the external tileset is XML (.tsx), which is not supported; save it as JSON"
+                            : "the external tileset is not valid JSON";
+                        _report.Skip("tileset", source, reason);
+                        _tilesets.Add(Unresolved(firstGid, source));
+                        continue;
+                    }
+
                     tileset = external.RootElement;
+                    if (tileset.ValueKind != JsonValueKind.Object)
+                    {
+                        external.Dispose();
+                        _report.Skip("tileset", source, "the external tileset is not a JSON object");
+                        _tilesets.Add(Unresolved(firstGid, source));
+                        continue;
+                    }
                 }
 
                 try
@@ -298,12 +404,24 @@ public static class TiledMapImporter
             var tileCount = OptionalInt(tileset, "tilecount", 0);
             if (tileCount <= 0 && imageWidth > 0 && imageHeight > 0)
             {
-                tileCount = (imageWidth / tileWidth) * (imageHeight / tileHeight);
+                var count = (long)(imageWidth / tileWidth) * (imageHeight / tileHeight);
+                tileCount = count > int.MaxValue ? int.MaxValue : (int)count;
             }
 
             var paletteIndex = IndexOfAsset(resolvedAsset);
             if (paletteIndex < 0)
             {
+                if (_palette.Count >= MapDefinition.MaxAssetPaletteLength)
+                {
+                    _report.Skip(
+                        "tileset",
+                        name,
+                        FormattableString.Invariant(
+                            $"the map asset palette is full at {MapDefinition.MaxAssetPaletteLength} entries"));
+                    _tilesets.Add(Unresolved(firstGid, name));
+                    return;
+                }
+
                 paletteIndex = _palette.Count;
                 _palette.Add(resolvedAsset);
             }
@@ -342,40 +460,50 @@ public static class TiledMapImporter
         private static HashSet<int> ParseBlockedTiles(JsonElement tileset)
         {
             var blocked = new HashSet<int>();
-            if (!tileset.TryGetProperty("tiles", out var tiles) || tiles.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(tileset, "tiles", out var tiles) || tiles.ValueKind != JsonValueKind.Array)
             {
                 return blocked;
             }
 
             foreach (var tile in tiles.EnumerateArray())
             {
-                if (!tile.TryGetProperty("id", out var idElement) || !idElement.TryGetInt32(out var id))
+                if (tile.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                if (!TryProperty(tile, "id", out var idElement) || !idElement.TryGetInt32(out var id))
                 {
                     continue;
                 }
 
                 var isBlocked = false;
-                if (tile.TryGetProperty("properties", out var properties) &&
+                if (TryProperty(tile, "properties", out var properties) &&
                     properties.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var property in properties.EnumerateArray())
                     {
+                        if (property.ValueKind != JsonValueKind.Object)
+                        {
+                            continue;
+                        }
+
                         var name = OptionalString(property, "name");
                         if (name is null || !IsCollisionProperty(name))
                         {
                             continue;
                         }
 
-                        if (property.TryGetProperty("value", out var value) && IsTruthy(value))
+                        if (TryProperty(property, "value", out var value) && IsTruthy(value))
                         {
                             isBlocked = true;
                         }
                     }
                 }
 
-                if (tile.TryGetProperty("objectgroup", out var objectGroup) &&
+                if (TryProperty(tile, "objectgroup", out var objectGroup) &&
                     objectGroup.ValueKind == JsonValueKind.Object &&
-                    objectGroup.TryGetProperty("objects", out var objects) &&
+                    TryProperty(objectGroup, "objects", out var objects) &&
                     objects.ValueKind == JsonValueKind.Array &&
                     objects.GetArrayLength() > 0)
                 {
@@ -410,14 +538,25 @@ public static class TiledMapImporter
 
         private void ParseLayers(JsonElement layers, string prefix)
         {
+            var layerIndex = 0;
             foreach (var layer in layers.EnumerateArray())
             {
+                layerIndex++;
+                if (layer.ValueKind != JsonValueKind.Object)
+                {
+                    var item = prefix.Length == 0
+                        ? FormattableString.Invariant($"layer #{layerIndex}")
+                        : FormattableString.Invariant($"{prefix}/layer #{layerIndex}");
+                    _report.Skip("layer", item, "the layer entry is not an object");
+                    continue;
+                }
+
                 var name = OptionalString(layer, "name") ?? "unnamed";
                 var path = prefix.Length == 0 ? name : FormattableString.Invariant($"{prefix}/{name}");
                 var type = OptionalString(layer, "type") ?? "tilelayer";
                 if (type.Equals("group", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (layer.TryGetProperty("layers", out var children) &&
+                    if (TryProperty(layer, "layers", out var children) &&
                         children.ValueKind == JsonValueKind.Array)
                     {
                         ParseLayers(children, path);
@@ -512,20 +651,33 @@ public static class TiledMapImporter
                     continue;
                 }
 
-                var localId = checked((int)(gid - (uint)tileset.FirstGid));
+                var localIdLong = (long)gid - tileset.FirstGid;
+                if (localIdLong < 0 || localIdLong > int.MaxValue)
+                {
+                    skippedUnknown++;
+                    continue;
+                }
+
+                var localId = (int)localIdLong;
                 if (tileset.TileCount > 0 && localId >= tileset.TileCount)
                 {
                     skippedUnknown++;
                     continue;
                 }
 
-                var sourceX = (localId % tileset.Columns) * tileset.TileWidth;
-                var sourceY = (localId / tileset.Columns) * tileset.TileHeight;
-                if (sourceX > ushort.MaxValue || sourceY > ushort.MaxValue)
+                var sourceXLong = (long)(localId % tileset.Columns) * tileset.TileWidth;
+                var sourceYLong = (long)(localId / tileset.Columns) * tileset.TileHeight;
+                if (sourceXLong < 0 ||
+                    sourceYLong < 0 ||
+                    sourceXLong > ushort.MaxValue ||
+                    sourceYLong > ushort.MaxValue)
                 {
                     skippedUnknown++;
                     continue;
                 }
+
+                var sourceX = (int)sourceXLong;
+                var sourceY = (int)sourceYLong;
 
                 var flags = TileFlags.None;
                 if ((raw & FlipHorizontal) != 0)
@@ -669,7 +821,7 @@ public static class TiledMapImporter
         private uint[]? ReadTileData(JsonElement layer, string path, out string? error)
         {
             error = null;
-            if (layer.TryGetProperty("chunks", out var chunks) &&
+            if (TryProperty(layer, "chunks", out var chunks) &&
                 chunks.ValueKind == JsonValueKind.Array &&
                 chunks.GetArrayLength() > 0)
             {
@@ -677,13 +829,14 @@ public static class TiledMapImporter
                 return null;
             }
 
-            if (!layer.TryGetProperty("data", out var data))
+            if (!TryProperty(layer, "data", out var data))
             {
                 error = "the tile layer has no data";
                 return null;
             }
 
-            var expected = checked(_width * _height);
+            var expected = _width * _height;
+            var expectedLength = checked(expected * sizeof(uint));
             if (data.ValueKind == JsonValueKind.Array)
             {
                 if (data.GetArrayLength() != expected)
@@ -703,7 +856,14 @@ public static class TiledMapImporter
                         return null;
                     }
 
-                    gids[index++] = unchecked((uint)value);
+                    if (value < 0 || value > uint.MaxValue)
+                    {
+                        error = FormattableString.Invariant(
+                            $"the tile data array contains an out-of-range gid {value}");
+                        return null;
+                    }
+
+                    gids[index++] = (uint)value;
                 }
 
                 return gids;
@@ -720,9 +880,16 @@ public static class TiledMapImporter
                 }
 
                 byte[] bytes;
+                var encoded = data.GetString() ?? string.Empty;
+                if (encoded.Length > ((long)expectedLength * 2) + 4096)
+                {
+                    error = "base64 tile data is too large for the map size";
+                    return null;
+                }
+
                 try
                 {
-                    bytes = Convert.FromBase64String(data.GetString() ?? string.Empty);
+                    bytes = Convert.FromBase64String(encoded);
                 }
                 catch (FormatException)
                 {
@@ -731,17 +898,20 @@ public static class TiledMapImporter
                 }
 
                 var compression = OptionalString(layer, "compression");
-                if (!TryDecompress(bytes, compression, out bytes))
+                if (!string.IsNullOrEmpty(compression))
                 {
-                    error = FormattableString.Invariant(
-                        $"tile data compression '{compression}' is not supported or could not be decoded");
-                    return null;
+                    if (!TryDecompress(bytes, compression, expectedLength, out bytes))
+                    {
+                        error = FormattableString.Invariant(
+                            $"tile data compression '{compression}' is not supported or could not be decoded");
+                        return null;
+                    }
                 }
 
-                if (bytes.Length != expected * sizeof(uint))
+                if (bytes.Length != expectedLength)
                 {
                     error = FormattableString.Invariant(
-                        $"decoded tile data has {bytes.Length} bytes, expected {expected * sizeof(uint)}");
+                        $"decoded tile data has {bytes.Length} bytes, expected {expectedLength}");
                     return null;
                 }
 
@@ -758,14 +928,12 @@ public static class TiledMapImporter
             return null;
         }
 
-        private static bool TryDecompress(byte[] bytes, string? compression, out byte[] result)
+        private static bool TryDecompress(
+            byte[] bytes,
+            string compression,
+            int expectedLength,
+            out byte[] result)
         {
-            if (string.IsNullOrEmpty(compression))
-            {
-                result = bytes;
-                return true;
-            }
-
             try
             {
                 using var input = new MemoryStream(bytes);
@@ -775,8 +943,28 @@ public static class TiledMapImporter
                     "gzip" => new GZipStream(input, CompressionMode.Decompress),
                     _ => throw new InvalidOperationException("Unsupported compression."),
                 };
-                using var output = new MemoryStream();
-                decompressor.CopyTo(output);
+                using var output = new MemoryStream(expectedLength);
+                var buffer = new byte[8192];
+                var total = 0;
+                int read;
+                while ((read = decompressor.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    if (read > expectedLength - total)
+                    {
+                        result = [];
+                        return false;
+                    }
+
+                    output.Write(buffer, 0, read);
+                    total += read;
+                }
+
+                if (total != expectedLength)
+                {
+                    result = [];
+                    return false;
+                }
+
                 result = output.ToArray();
                 return true;
             }
@@ -789,7 +977,7 @@ public static class TiledMapImporter
 
         private void ParseObjectLayer(JsonElement layer, string path)
         {
-            if (!layer.TryGetProperty("objects", out var objects) ||
+            if (!TryProperty(layer, "objects", out var objects) ||
                 objects.ValueKind != JsonValueKind.Array)
             {
                 _report.Skip("object layer", path, "the layer has no objects array");
@@ -803,6 +991,15 @@ public static class TiledMapImporter
             foreach (var obj in objects.EnumerateArray())
             {
                 index++;
+                if (obj.ValueKind != JsonValueKind.Object)
+                {
+                    _report.Skip(
+                        "object",
+                        FormattableString.Invariant($"object #{index}"),
+                        "the object entry is not an object");
+                    continue;
+                }
+
                 var name = OptionalString(obj, "name")
                     ?? FormattableString.Invariant($"object #{index}");
                 ParseObject(obj, name);
@@ -814,13 +1011,13 @@ public static class TiledMapImporter
 
         private void ParseObject(JsonElement obj, string name)
         {
-            if (obj.TryGetProperty("gid", out _))
+            if (TryProperty(obj, "gid", out _))
             {
                 _report.Skip("object", name, "tile objects are not imported");
                 return;
             }
 
-            if (obj.TryGetProperty("polygon", out _) || obj.TryGetProperty("polyline", out _))
+            if (TryProperty(obj, "polygon", out _) || TryProperty(obj, "polyline", out _))
             {
                 _report.Skip("object", name, "shape objects are not imported");
                 return;
@@ -898,30 +1095,42 @@ public static class TiledMapImporter
         private bool TryObjectTile(JsonElement obj, out TilePosition position)
         {
             position = default;
-            if (!obj.TryGetProperty("x", out var xElement) || !xElement.TryGetDouble(out var x) ||
-                !obj.TryGetProperty("y", out var yElement) || !yElement.TryGetDouble(out var y))
+            if (!TryProperty(obj, "x", out var xElement) || !xElement.TryGetDouble(out var x) ||
+                !double.IsFinite(x) ||
+                !TryProperty(obj, "y", out var yElement) || !yElement.TryGetDouble(out var y) ||
+                !double.IsFinite(y))
             {
                 return false;
             }
 
-            position = new TilePosition(
-                (int)Math.Floor(x / _tileWidth),
-                (int)Math.Floor(y / _tileHeight));
+            var tileX = Math.Floor(x / _tileWidth);
+            var tileY = Math.Floor(y / _tileHeight);
+            if (tileX < int.MinValue || tileX > int.MaxValue || tileY < int.MinValue || tileY > int.MaxValue)
+            {
+                return false;
+            }
+
+            position = new TilePosition((int)tileX, (int)tileY);
             return true;
         }
 
         private static Dictionary<string, JsonElement> ReadProperties(JsonElement obj)
         {
             var properties = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-            if (!obj.TryGetProperty("properties", out var array) || array.ValueKind != JsonValueKind.Array)
+            if (!TryProperty(obj, "properties", out var array) || array.ValueKind != JsonValueKind.Array)
             {
                 return properties;
             }
 
             foreach (var property in array.EnumerateArray())
             {
+                if (property.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
                 var name = OptionalString(property, "name");
-                if (name is null || !property.TryGetProperty("value", out var value))
+                if (name is null || !TryProperty(property, "value", out var value))
                 {
                     continue;
                 }
@@ -955,16 +1164,29 @@ public static class TiledMapImporter
                 return;
             }
 
-            var id = PropertyInt(properties, "id", "spawnId") ?? _nextSpawnId;
+            var requestedId = PropertyInt(properties, "id", "spawnId");
+            if (requestedId is < 0)
+            {
+                _report.Skip("object", name, "the spawn id must not be negative");
+                return;
+            }
+
+            var id = requestedId ?? _nextSpawnId;
             while (!_usedSpawnIds.Add(id))
             {
+                if (_nextSpawnId == int.MaxValue)
+                {
+                    _report.Skip("object", name, "the map has no free spawn id left");
+                    return;
+                }
+
                 id = _nextSpawnId;
                 _nextSpawnId++;
             }
 
             if (id >= _nextSpawnId)
             {
-                _nextSpawnId = id + 1;
+                _nextSpawnId = id == int.MaxValue ? int.MaxValue : id + 1;
             }
 
             _spawns.Add(new SpawnPoint(id, position, facing, kind.Value));
@@ -1240,9 +1462,20 @@ public static class TiledMapImporter
         }
     }
 
+    private static bool TryProperty(JsonElement element, string property, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out value))
+        {
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
     private static int RequiredInt(JsonElement element, string property, string context)
     {
-        if (element.TryGetProperty(property, out var value) && value.TryGetInt32(out var result))
+        if (TryProperty(element, property, out var value) && value.TryGetInt32(out var result))
         {
             return result;
         }
@@ -1253,12 +1486,12 @@ public static class TiledMapImporter
     }
 
     private static int OptionalInt(JsonElement element, string property, int fallback) =>
-        element.TryGetProperty(property, out var value) && value.TryGetInt32(out var result)
+        TryProperty(element, property, out var value) && value.TryGetInt32(out var result)
             ? result
             : fallback;
 
     private static string? OptionalString(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+        TryProperty(element, property, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
 }

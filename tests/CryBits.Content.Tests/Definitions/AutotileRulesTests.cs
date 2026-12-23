@@ -106,6 +106,21 @@ public sealed class AutotileRulesTests
         Assert.Equal(25, autotile.ResolveTileIndex(255));
     }
 
+    /// <summary>Resolving a rule with an undefined layout fails as invalid operation, not an argument error.</summary>
+    [Fact]
+    public void Autotile_definition_with_undefined_layout_cannot_resolve()
+    {
+        var autotile = new AutotileDefinition
+        {
+            Name = "broken",
+            Layout = (AutotileLayout)99,
+            Tiles = [0, 1, 2],
+        };
+
+        Assert.False(autotile.HasValidTileCount());
+        Assert.Throws<InvalidOperationException>(() => autotile.ResolveTileIndex(0));
+    }
+
     /// <summary>Resolving a rule with the wrong tile count fails instead of indexing out of range.</summary>
     [Fact]
     public void Autotile_definition_with_wrong_tile_count_cannot_resolve()
