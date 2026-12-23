@@ -138,6 +138,7 @@ public sealed class ServerTickHost :
     private readonly List<SessionActor> _sessionScratch = [];
     private readonly List<EntityHandle> _visibleScratch = [];
     private readonly Dictionary<SessionId, SpawnedCharacter> _spawned = [];
+    private readonly HashSet<EntityKey> _unavailableTransferWarnings = [];
     private readonly List<CharacterSpawnTicket> _spawnTickets = [];
     private readonly List<SessionId> _spawnScratch = [];
     private SessionActor[] _tickSessions = [];
@@ -469,7 +470,7 @@ public sealed class ServerTickHost :
     public void ExecuteSpawnRequests(Tick tick)
     {
         PruneReleasedSpawns(tick);
-        TransferWarped();
+        TransferWarped(tick);
 
         _spawnTickets.Clear();
         var count = _spawnRequests.Drain(_spawnTickets);
@@ -483,10 +484,11 @@ public sealed class ServerTickHost :
     }
 
     /// <summary>
-    /// Moves every character that stepped on a warp to its target zone, between ticks, so it is always in
-    /// exactly one place. A target that cannot take it leaves it where it is.
+    /// Moves every character that stepped on a warp or requested a cross-zone respawn to its target zone,
+    /// between ticks, so it is always in exactly one place. A target whose zone or content is not available
+    /// yet keeps the request pending and warns once; a request that names an invalid destination is cleared.
     /// </summary>
-    private void TransferWarped()
+    private void TransferWarped(Tick tick)
     {
         _spawnScratch.Clear();
         foreach (var pair in _spawned)
@@ -498,13 +500,17 @@ public sealed class ServerTickHost :
             {
                 _spawnScratch.Add(pair.Key);
             }
+            else
+            {
+                _unavailableTransferWarnings.Remove(pair.Value.Key);
+            }
         }
 
         _spawnScratch.Sort(static (left, right) => left.Value.CompareTo(right.Value));
 
         foreach (var session in _spawnScratch)
         {
-            Transfer(session, _spawned[session]);
+            Transfer(session, _spawned[session], tick);
         }
 
         _spawnScratch.Clear();
@@ -538,24 +544,108 @@ public sealed class ServerTickHost :
         return false;
     }
 
-    private void Transfer(SessionId session, SpawnedCharacter spawned)
+    /// <summary>Whether the entity is a dead player whose respawn tick has arrived.</summary>
+    private static bool IsPlayerRespawnPending(CryBits.Simulation.Ecs.World world, EntityHandle handle, Tick tick)
+    {
+        if (!world.Has<PlayerProfile>(handle)
+            || !world.Has<Vitals>(handle)
+            || !world.Read<Vitals>(handle).IsDead
+            || !world.Has<Spawn>(handle))
+        {
+            return false;
+        }
+
+        var spawn = world.Read<Spawn>(handle);
+        return spawn.RespawnAtTick != 0 && spawn.RespawnAtTick <= tick.Value;
+    }
+
+    /// <summary>
+    /// Resolves a pending respawn's destination from the class start in pinned content, never from the
+    /// warp table: the class start tile or one of its four cardinal neighbours is the only valid target.
+    /// </summary>
+    private static bool TryResolveRespawnDestination(
+        ContentSnapshot content,
+        in PlayerProfile profile,
+        in ZoneTransfer transfer,
+        out Position destination)
+    {
+        destination = default;
+        if (!content.Definitions.Classes.TryGet(profile.Class, out var classDefinition)
+            || classDefinition.StartMap != transfer.TargetMap
+            || !IsRespawnTile(classDefinition.StartPosition, transfer.TargetPosition))
+        {
+            return false;
+        }
+
+        destination = new Position(
+            classDefinition.StartMap,
+            transfer.TargetPosition.ToWorldCenter(),
+            classDefinition.StartDirection);
+        return true;
+    }
+
+    /// <summary>Whether a respawn tile is the preferred start or one of its cardinal neighbours.</summary>
+    private static bool IsRespawnTile(TilePosition start, TilePosition tile)
+    {
+        if (tile == start)
+        {
+            return true;
+        }
+
+        long dx = (long)tile.X - start.X;
+        long dy = (long)tile.Y - start.Y;
+        return (dx == 0 && (dy == 1 || dy == -1)) || (dy == 0 && (dx == 1 || dx == -1));
+    }
+
+    /// <summary>Logs an unavailable destination once per entity while its request stays pending.</summary>
+    private void WarnUnavailableTransfer(EntityKey key, in ZoneTransfer transfer)
+    {
+        if (!_unavailableTransferWarnings.Add(key))
+        {
+            return;
+        }
+
+        _logger.LogWarning(
+            "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the target zone or content is not ready, so the request stays pending.",
+            key,
+            transfer.TargetMap,
+            transfer.TargetZone);
+    }
+
+    /// <summary>Clears a resolved or rejected pending transfer from the source zone.</summary>
+    private static void ClearTransfer(ZoneState source, EntityHandle handle)
+    {
+        using var clear = source.World.Write<ZoneTransfer>(handle);
+        clear.Value = default;
+    }
+
+    private void Transfer(SessionId session, SpawnedCharacter spawned, Tick tick)
     {
         var source = _world.FindZone(spawned.Zone)!;
         var transfer = source.World.Read<ZoneTransfer>(spawned.Handle);
-        using (var clear = source.World.Write<ZoneTransfer>(spawned.Handle))
-        {
-            clear.Value = default;
-        }
 
         var content = _content.Snapshot;
         if (content is null
             || !_content.IsContentReady
-            || content.Revision != _content.ContentRevision
-            || !_sessions.TryGet(session, out var actor)
-            || _world.FindZone(transfer.TargetZone) is not { } target)
+            || content.Revision != _content.ContentRevision)
         {
+            WarnUnavailableTransfer(spawned.Key, transfer);
+            return;
+        }
+
+        if (_world.FindZone(transfer.TargetZone) is not { } target)
+        {
+            WarnUnavailableTransfer(spawned.Key, transfer);
+            return;
+        }
+
+        _unavailableTransferWarnings.Remove(spawned.Key);
+
+        if (!_sessions.TryGet(session, out var actor))
+        {
+            ClearTransfer(source, spawned.Handle);
             _logger.LogWarning(
-                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the target zone or content is not ready.",
+                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the session is not available.",
                 spawned.Key,
                 transfer.TargetMap,
                 transfer.TargetZone);
@@ -565,6 +655,7 @@ public sealed class ServerTickHost :
         if (!content.Maps.TryGet(transfer.TargetMap, out var targetMap)
             || targetMap.Definition.Zone != transfer.TargetZone)
         {
+            ClearTransfer(source, spawned.Handle);
             _logger.LogWarning(
                 "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the map does not belong to that zone.",
                 spawned.Key,
@@ -574,23 +665,48 @@ public sealed class ServerTickHost :
         }
 
         var from = source.World.Read<Position>(spawned.Handle);
-        if (!TryFindWarp(content, from, transfer, out Direction facing))
+        Position destination;
+        if (IsPlayerRespawnPending(source.World, spawned.Handle, tick))
         {
-            _logger.LogWarning(
-                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; no warp leads from map {SourceMap} tile {Tile} to that destination.",
-                spawned.Key,
-                transfer.TargetMap,
-                transfer.TargetZone,
-                from.Map,
-                from.Tile);
-            return;
+            if (!TryResolveRespawnDestination(
+                    content,
+                    source.World.Read<PlayerProfile>(spawned.Handle),
+                    transfer,
+                    out destination))
+            {
+                ClearTransfer(source, spawned.Handle);
+                _logger.LogWarning(
+                    "Entity {EntityKey} cannot respawn on map {MapId} in zone {ZoneId}; the pending respawn does not match the class start.",
+                    spawned.Key,
+                    transfer.TargetMap,
+                    transfer.TargetZone);
+                return;
+            }
+        }
+        else
+        {
+            if (!TryFindWarp(content, from, transfer, out Direction facing))
+            {
+                ClearTransfer(source, spawned.Handle);
+                _logger.LogWarning(
+                    "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; no warp leads from map {SourceMap} tile {Tile} to that destination.",
+                    spawned.Key,
+                    transfer.TargetMap,
+                    transfer.TargetZone,
+                    from.Map,
+                    from.Tile);
+                return;
+            }
+
+            destination = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
         }
 
         if (!FreeMovementKernel.Fits(
                 new MapWalls(new MapCatalogCollision(content.Maps), transfer.TargetMap),
-                transfer.TargetPosition.ToWorldCenter(),
+                destination.World,
                 CharacterBody.Box))
         {
+            ClearTransfer(source, spawned.Handle);
             _logger.LogWarning(
                 "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the destination is blocked.",
                 spawned.Key,
@@ -599,7 +715,7 @@ public sealed class ServerTickHost :
             return;
         }
 
-        var position = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
+        ClearTransfer(source, spawned.Handle);
         var structuralStart = target.World.Changes.StructuralChanges.Length;
         var revisionStart = target.World.Revision;
         EntityHandle handle;
@@ -622,7 +738,7 @@ public sealed class ServerTickHost :
         {
             using (var write = target.World.Write<Position>(handle))
             {
-                write.Value = position;
+                write.Value = destination;
             }
 
             // These name entities and places of the zone that was left.
@@ -641,7 +757,7 @@ public sealed class ServerTickHost :
                 write.Value = default;
             }
 
-            target.Spatial.Add(handle, position, collidable: false);
+            target.Spatial.Add(handle, destination, collidable: false);
             indexed = true;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -1924,6 +2040,7 @@ public sealed class ServerTickHost :
         Tick tick)
     {
         _spawned.Remove(session);
+        _unavailableTransferWarnings.Remove(key);
 
         if (_world.FindZone(zoneId) is { } zone && zone.World.Entities.IsAlive(handle))
         {

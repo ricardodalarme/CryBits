@@ -43,6 +43,13 @@ namespace CryBits.Simulation.Systems.Death;
 /// entities when it enumerates <see cref="SpawnComponent"/>.
 /// </para>
 /// <para>
+/// A same-zone respawn commits immediately in this zone, including onto another map of the same zone. When
+/// the class start belongs to another zone, the system does not move the corpse onto that map: it writes a
+/// <see cref="ZoneTransfer"/> request and leaves the dead player, its spawn ledger, and vitals in place so
+/// the host transfers the character between ticks. The target zone's <see cref="DeathSystem"/> then
+/// completes the respawn there on the arrival tick. A pending transfer is never requested twice.
+/// </para>
+/// <para>
 /// A respawn never commits onto an occupied or statically blocked tile. The preferred class start is
 /// validated against the pinned map content and the zone spatial index excluding the respawning entity;
 /// if it is unavailable, the nearest free cardinal neighbour is used in a fixed order, and if none is
@@ -119,7 +126,7 @@ public sealed class DeathSystem : ISystem
 
             if (!vitals.IsDead)
             {
-                ClearStaleLedger(world, handle, isNpc);
+                ClearStaleLedger(context, world, handle, isNpc);
                 continue;
             }
 
@@ -139,15 +146,28 @@ public sealed class DeathSystem : ISystem
     /// <summary>
     /// Clears a respawn ledger left behind by an external revive, so the next death is not instant.
     /// </summary>
-    private static void ClearStaleLedger(World world, EntityHandle handle, bool isNpc)
+    private static void ClearStaleLedger(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        bool isNpc)
     {
         if (world.Has<SpawnComponent>(handle))
         {
             var spawn = world.Read<SpawnComponent>(handle);
             if (spawn.RespawnAtTick != 0)
             {
-                using var write = world.Write<SpawnComponent>(handle);
-                write.Value = spawn with { RespawnAtTick = 0 };
+                using (var write = world.Write<SpawnComponent>(handle))
+                {
+                    write.Value = spawn with { RespawnAtTick = 0 };
+                }
+
+                // An external revive cancels only the cross-zone respawn request this player wrote; a warp
+                // that happened to be pending in the same window is left for the host.
+                if (!isNpc)
+                {
+                    CancelRespawnTransfer(context, world, handle);
+                }
             }
         }
 
@@ -160,6 +180,51 @@ public sealed class DeathSystem : ISystem
                 write.Value = npc with { RespawnTick = 0 };
             }
         }
+    }
+
+    /// <summary>
+    /// Cancels a pending transfer only when it names this player's class start map and respawn tile, which
+    /// is the shape <see cref="RequestRespawnTransfer"/> writes.
+    /// </summary>
+    private static void CancelRespawnTransfer(in SystemContext context, World world, EntityHandle handle)
+    {
+        if (!world.Has<ZoneTransfer>(handle) || !world.Has<PlayerProfile>(handle))
+        {
+            return;
+        }
+
+        var transfer = world.Read<ZoneTransfer>(handle);
+        if (!transfer.HasTarget)
+        {
+            return;
+        }
+
+        if (!context.Content.Definitions.Classes.TryGet(
+                world.Read<PlayerProfile>(handle).Class,
+                out var definition)
+            || definition.StartMap != transfer.TargetMap
+            || !IsRespawnTile(definition.StartPosition, transfer.TargetPosition)
+            || !context.Content.Maps.TryGet(transfer.TargetMap, out var targetMap)
+            || targetMap.Definition.Zone != transfer.TargetZone)
+        {
+            return;
+        }
+
+        using var clear = world.Write<ZoneTransfer>(handle);
+        clear.Value = default;
+    }
+
+    /// <summary>Whether a respawn tile is the preferred start or one of its cardinal neighbours.</summary>
+    private static bool IsRespawnTile(TilePosition start, TilePosition tile)
+    {
+        if (tile == start)
+        {
+            return true;
+        }
+
+        long dx = (long)tile.X - start.X;
+        long dy = (long)tile.Y - start.Y;
+        return (dx == 0 && (dy == 1 || dy == -1)) || (dy == 0 && (dx == 1 || dx == -1));
     }
 
     /// <summary>
@@ -432,6 +497,12 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
+        if (IsCrossZoneRespawn(context, position.Map, map))
+        {
+            RequestRespawnTransfer(context, world, handle, map, tile);
+            return;
+        }
+
         var vitals = world.Read<VitalsComponent>(handle);
         using (var write = world.Write<VitalsComponent>(handle))
         {
@@ -474,6 +545,55 @@ public sealed class DeathSystem : ISystem
         }
 
         events.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+    }
+
+    /// <summary>Whether the respawn target map belongs to a different zone than the corpse's map.</summary>
+    private static bool IsCrossZoneRespawn(in SystemContext context, MapId fromMap, MapId toMap)
+    {
+        if (fromMap == toMap)
+        {
+            return false;
+        }
+
+        if (!context.Content.Maps.TryGet(fromMap, out var source)
+            || !context.Content.Maps.TryGet(toMap, out var target))
+        {
+            return false;
+        }
+
+        return source.Definition.Zone != target.Definition.Zone;
+    }
+
+    /// <summary>
+    /// Requests the host move a dead player to the map of its respawn zone, without moving it inside this
+    /// zone's world. The target zone's death system completes the respawn when the character arrives.
+    /// </summary>
+    private static void RequestRespawnTransfer(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        MapId map,
+        TilePosition tile)
+    {
+        if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
+        {
+            return;
+        }
+
+        if (!context.Content.Maps.TryGet(map, out var target))
+        {
+            return;
+        }
+
+        var transfer = new ZoneTransfer(target.Definition.Zone, map, tile, TransferState.Requested);
+        if (world.Has<ZoneTransfer>(handle))
+        {
+            using var write = world.Write<ZoneTransfer>(handle);
+            write.Value = transfer;
+            return;
+        }
+
+        context.Structural?.AddComponent(new AddComponentCommand<ZoneTransfer>(handle, transfer));
     }
 
     /// <summary>Finds a free respawn tile: the preferred one, then the fixed cardinal neighbours.</summary>

@@ -143,6 +143,69 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_player_who_dies_in_the_wilds_respawns_in_the_village_and_is_seen_there_again()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession first = server.Client();
+        await using LiveClientSession second = server.Client();
+        await JoinAsync(first, "first_player", "Alice", ct);
+        await JoinAsync(second, "second_player", "Bruno", ct);
+        await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
+
+        MapId village = first.Runtime.Synchronizer.World.CurrentMap;
+
+        await EnterWildsAsync(first, village, ct);
+        Assert.NotEqual(village, first.Runtime.Synchronizer.World.CurrentMap);
+        await WaitUntilAsync(() => !Sees(second, first), () => first.Pump() + second.Pump(), ct);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(90));
+
+        // Walk into the nearest wilds spider and stand still until it kills the player.
+        while (first.Runtime.Synchronizer.World.CurrentMap != village)
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            if (first.Runtime.Synchronizer.World.TryGet(first.LocalPlayer.Key, out ReplicaEntity? self) && self is not null)
+            {
+                ReplicaEntity? spider = Nearest(first, EntityKind.Npc);
+                if (spider is not null && Distance(self, spider) > 500)
+                {
+                    await StepAsync(first, spider.Position.World, deadline.Token);
+                }
+            }
+
+            await Task.Delay(33, deadline.Token);
+            first.Pump();
+        }
+
+        await WaitUntilAsync(
+            () =>
+            {
+                if (!first.Runtime.Synchronizer.World.TryGet(first.LocalPlayer.Key, out ReplicaEntity? self)
+                    || self is null)
+                {
+                    return false;
+                }
+
+                return self.Vitals.Hp > 0 && Nearest(first, EntityKind.Npc) is not null;
+            },
+            () =>
+            {
+                first.Pump();
+                second.Pump();
+                return 0;
+            },
+            deadline.Token);
+
+        Assert.Equal(village, first.Runtime.Synchronizer.World.CurrentMap);
+        ReplicaEntity respawned = Self(first);
+        Assert.Equal(new TilePosition(19, 16), respawned.Position.Tile);
+        Assert.True(respawned.Vitals.Hp > 0);
+        await WaitUntilAsync(() => Sees(second, first) && Sees(first, second), () => first.Pump() + second.Pump(), deadline.Token);
+    }
+
+    [Fact]
     public async Task A_player_talks_to_the_shopkeeper_buys_sells_and_is_refused_what_they_cannot_afford()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
