@@ -343,7 +343,12 @@ public sealed class TickEventAccumulatorTests
         public void Execute(in SystemContext context)
         {
             context.Events!.Emit(new LevelUpEvent(EntityHandle.None, 3, context.Tick.Tick));
-            context.Events.Emit(new TradeCommittedEvent(EntityHandle.None, EntityHandle.None, context.Tick.Tick));
+            context.Events.Emit(new TradeCommittedEvent(
+                EntityHandle.None,
+                EntityHandle.None,
+                EntityKey.Empty,
+                EntityKey.Empty,
+                context.Tick.Tick));
         }
     }
 
