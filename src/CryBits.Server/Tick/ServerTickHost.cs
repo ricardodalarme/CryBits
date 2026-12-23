@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Maps;
 using CryBits.Contracts;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
@@ -790,7 +791,7 @@ public sealed class ServerTickHost :
         _spawnScratch.Clear();
     }
 
-    /// <summary>Finds the authored warp from the entity's tile to the exact target the component names.</summary>
+    /// <summary>Finds the authored warp, tile or area, under the entity to the exact target the component names.</summary>
     private static bool TryFindWarp(
         ContentSnapshot content,
         in Position from,
@@ -811,6 +812,19 @@ public sealed class ServerTickHost :
                 && warp.Target.Position == transfer.TargetPosition)
             {
                 facing = warp.Target.Facing;
+                return true;
+            }
+        }
+
+        foreach (var area in sourceMap.Definition.Areas)
+        {
+            if (area.Warp is { } target
+                && area.Kind == MapAreaKind.Warp
+                && area.Rect.Contains(from.World)
+                && target.Map == transfer.TargetMap
+                && target.Position == transfer.TargetPosition)
+            {
+                facing = target.Facing;
                 return true;
             }
         }
