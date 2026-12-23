@@ -78,8 +78,11 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     private readonly List<CharacterSummary> _characters = [];
     private readonly SemaphoreSlim _receiveGate = new(1, 1);
     private readonly FrameSequence _commandSequences = new(initialSequence: 1);
+    private const int MaxRedundantMoveInputs = 4;
     private readonly IClientLogin? _login;
     private readonly ContentHash _contractHash;
+    private readonly List<(uint Sequence, byte[] Frame)> _recentMoveFrames = [];
+    private uint _lastMoveAckSequence;
     private string? _rememberedUsername;
     private string? _rememberedPassword;
 
@@ -1232,6 +1235,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         }
 
         _session.Reset();
+        _recentMoveFrames.Clear();
+        _lastMoveAckSequence = 0;
         return ClientCommandResult.Ok();
     }
 
@@ -1305,6 +1310,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         ContentRevision = ContentRevision.Empty;
         _zone = Guid.Empty;
         _localPlayer.Key = default;
+        _recentMoveFrames.Clear();
+        _lastMoveAckSequence = 0;
         lock (_inbound)
         {
             _inbound.Clear();
@@ -1577,11 +1584,24 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
         // Only a snapshot-channel keyframe announces a warp. A keyframe response is scoped to the zone
         // that requested it, so a stale response for the previous zone must not switch the client back.
+        Guid previousZone = _zone;
         SnapshotSyncResult result = keyframeResponse
             ? _runtime.ApplyKeyframeResponse(decoded)
             : _runtime.ApplySnapshot(decoded);
         _zone = _runtime.Synchronizer.Zone.Value;
         _snapshotCount++;
+
+        if (_zone != previousZone)
+        {
+            _recentMoveFrames.Clear();
+            _lastMoveAckSequence = 0;
+        }
+        else if (result.AckInputSequence != 0
+            && (_lastMoveAckSequence == 0 || IsNewerSequence(result.AckInputSequence, _lastMoveAckSequence)))
+        {
+            _lastMoveAckSequence = result.AckInputSequence;
+            _recentMoveFrames.RemoveAll(entry => !IsNewerSequence(entry.Sequence, _lastMoveAckSequence));
+        }
 
         if (result.RequiresKeyframe)
         {
@@ -2125,6 +2145,9 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                 detail + ": " + (step.Error?.Detail ?? "the peer ended the handshake"));
         }
     }
+
+    private static bool IsNewerSequence(uint candidate, uint reference) =>
+        unchecked((int)(candidate - reference)) > 0;
 
     private static Guid NewNonce()
     {

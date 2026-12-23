@@ -16,7 +16,7 @@ namespace CryBits.Networking.Loopback;
 internal sealed class LoopbackLink
 {
     /// <summary>The number of channels a session carries.</summary>
-    public const int ChannelCount = 4;
+    public const int ChannelCount = 5;
 
     private readonly ChannelOutboundQueue[] _outbound;
     private readonly ChannelInboundBuffer[] _inbound;

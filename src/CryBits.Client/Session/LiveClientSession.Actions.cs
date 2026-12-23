@@ -7,6 +7,8 @@ using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Session;
 
@@ -21,17 +23,74 @@ public sealed partial class LiveClientSession
     /// <param name="run">Whether to run.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent.</returns>
-    public Task<ClientCommandResult> SendMoveAsync(
+    public async Task<ClientCommandResult> SendMoveAsync(
         Heading heading,
         bool run,
         CancellationToken cancellationToken = default)
     {
+        if (_localPlayer.Key.IsEmpty)
+        {
+            return ClientCommandResult.Fail("The session has no placed local player yet.");
+        }
+
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        if (!_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
+        {
+            return ClientCommandResult.Fail("The local player is not in the replica yet.");
+        }
+
         MovementMode mode = run ? MovementMode.Run : MovementMode.Walk;
-        return SendAsync(
-            (actor, sequence) => new MoveCommand(actor, sequence, heading.Value, mode),
-            "move",
-            cancellationToken,
-            predicted: sequence => PendingCommand.Move(sequence, heading, mode));
+        uint sequence = _commandSequences.Next(MessageChannel.Commands);
+        var actor = new EntityHandle(0, 0);
+        var encoder = new ClientCommandEncoder(actor, local.WireId);
+        var framed = new System.Buffers.ArrayBufferWriter<byte>(64);
+        if (!encoder.TryEncode(
+                new MoveCommand(actor, sequence, heading.Value, mode),
+                framed,
+                out CommandEncodeError error))
+        {
+            return ClientCommandResult.Fail("The move could not be encoded: " + error.Detail);
+        }
+
+        _runtime.Prediction?.Predict(PendingCommand.Move(sequence, heading, mode));
+        byte[] frame = framed.WrittenSpan.ToArray();
+        _recentMoveFrames.Add((sequence, frame));
+        _recentMoveFrames.RemoveAll(entry => !IsNewerSequence(entry.Sequence, _lastMoveAckSequence));
+        while (_recentMoveFrames.Count > MaxRedundantMoveInputs)
+        {
+            _recentMoveFrames.RemoveAt(0);
+        }
+
+        int total = 0;
+        for (var index = 0; index < _recentMoveFrames.Count; index++)
+        {
+            total += _recentMoveFrames[index].Frame.Length;
+        }
+
+        var bundle = new byte[total];
+        int offset = 0;
+        for (var index = 0; index < _recentMoveFrames.Count; index++)
+        {
+            byte[] copy = _recentMoveFrames[index].Frame;
+            copy.CopyTo(bundle, offset);
+            offset += copy.Length;
+        }
+
+        try
+        {
+            await _connection.SendFramedAsync(ChannelKind.Movement, bundle, cancellationToken).ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _recentMoveFrames.RemoveAll(entry => entry.Sequence == sequence);
+            _runtime.Prediction?.Reject(sequence);
+            return ClientCommandResult.Fail("The move could not be sent: " + exception.Message);
+        }
     }
 
     /// <summary>Attacks another entity.</summary>

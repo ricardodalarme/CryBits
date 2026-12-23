@@ -15,6 +15,9 @@ internal sealed class FakeClientConnection : IClientConnection
 
     public ConcurrentQueue<SentFrame> Sends { get; } = new();
 
+    /// <summary>Every framed payload sent, with its exact transport channel and raw bytes.</summary>
+    public ConcurrentQueue<(ChannelKind Channel, byte[] Payload)> RawSends { get; } = new();
+
     /// <summary>When set, command sends wait for this gate before reaching the outbound queue.</summary>
     public TaskCompletionSource? CommandGate { get; set; }
 
@@ -80,15 +83,23 @@ internal sealed class FakeClientConnection : IClientConnection
             await gate.Task.WaitAsync(ct).ConfigureAwait(false);
         }
 
-        FrameReadResult frame = FrameCodec.Read(
-            new System.Buffers.ReadOnlySequence<byte>(framedPayload));
-        Assert.True(frame.Success);
-        Sends.Enqueue(
-            new SentFrame(
-                (MessageChannel)(byte)channel,
-                frame.Header.MessageId,
-                frame.Header.Sequence,
-                System.Buffers.BuffersExtensions.ToArray(frame.Payload)));
+        RawSends.Enqueue((channel, framedPayload.ToArray()));
+        System.Buffers.ReadOnlySequence<byte> remaining =
+            new(framedPayload.ToArray());
+        while (remaining.Length > 0)
+        {
+            FrameReadResult frame = FrameCodec.ReadFirst(remaining, out long consumed);
+            Assert.True(frame.Success);
+            remaining = consumed >= remaining.Length
+                ? System.Buffers.ReadOnlySequence<byte>.Empty
+                : remaining.Slice(consumed);
+            Sends.Enqueue(
+                new SentFrame(
+                    (MessageChannel)(byte)channel,
+                    frame.Header.MessageId,
+                    frame.Header.Sequence,
+                    System.Buffers.BuffersExtensions.ToArray(frame.Payload)));
+        }
     }
 
     public ValueTask CloseAsync(TransportCloseReason reason)
