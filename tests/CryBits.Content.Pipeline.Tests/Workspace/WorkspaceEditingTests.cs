@@ -202,7 +202,12 @@ public sealed class WorkspaceEditingTests
     {
         var workspace = WorkspaceTestData.Open();
         var tile = new MapTile(1, 3, 4, TileFlags.FlipX);
-        var attribute = new TileAttribute { Light = 3 };
+        var attribute = new TileAttribute
+        {
+            Light = 3,
+            LightColor = new CryBits.Content.Definitions.LookTint(120, 170, 255),
+            LightFlickers = true,
+        };
 
         workspace.Apply(
             new SetTileEdit(

@@ -74,7 +74,7 @@ public sealed class EmptyFolderTests : IDisposable
             }
         }
 
-        SetMapProperty(maps, "AmbientLight", 40);
+        SetMapProperty(maps, "Darkness", 40);
         SetMapProperty(maps, "Weather", Content.Maps.WeatherKind.Rain);
         shell.Undo();
         Assert.Equal(Content.Maps.WeatherKind.None, maps.Map!.Definition.Environment.Weather);
@@ -133,7 +133,7 @@ public sealed class EmptyFolderTests : IDisposable
 
         var saved = ProjectFolder.Open(_game).Snapshot;
         var map = Assert.Single(saved.Maps.Items);
-        Assert.Equal(40, map.Definition.Environment.AmbientLight);
+        Assert.Equal(40, map.Definition.Environment.Darkness);
         Assert.Single(map.Definition.Npcs);
         Assert.Equal("First village", saved.Localization.Get(map.Definition.Name));
         Assert.Equal(2, saved.Definitions.Items.Items.Single().Modifiers.Single().Amount);

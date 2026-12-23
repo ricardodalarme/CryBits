@@ -570,7 +570,7 @@ internal sealed class WorkspaceFiles
           "bounds": { "x": 0, "y": 0, "width": 64, "height": 64 },
           "environment": {
             "music": "{{CompilerTestWorkspace.MusicAssetId}}",
-            "ambientLight": 3,
+            "darkness": 3,
             "weather": "rain"
           },
           "assetPalette": ["{{CompilerTestWorkspace.TilesetTextureAssetId}}"],
@@ -621,7 +621,7 @@ internal sealed class WorkspaceFiles
           "zone": "{{CompilerTestWorkspace.ZoneId}}",
           "name": "map.fields.name",
           "bounds": { "x": 0, "y": 0, "width": 32, "height": 32 },
-          "environment": { "ambientLight": 0, "weather": "none" },
+          "environment": { "darkness": 0, "weather": "none" },
           "assetPalette": ["{{CompilerTestWorkspace.TilesetTextureAssetId}}"],
           "spawns": [
             {

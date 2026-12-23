@@ -90,6 +90,11 @@
                             AutomationProperties.Name="Snap to grid"
                             IsChecked="{Binding SnapToGrid, Mode=TwoWay}"
                             Margin="0,0,6,3" />
+                        <CheckBox
+                            Content="Lighting"
+                            AutomationProperties.Name="Show lighting"
+                            IsChecked="{Binding ShowLighting, Mode=TwoWay}"
+                            Margin="0,0,6,3" />
                         <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,6,3">
                             <ToggleButton
                                 Content="Select"
@@ -343,13 +348,25 @@
                                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
                                                 <TextBox
                                                     AutomationProperties.Name="Attribute light"
-                                                    PlaceholderText="Light"
+                                                    PlaceholderText="Light radius (tiles)"
                                                     Text="{Binding AttributeLight, Mode=TwoWay}" />
                                                 <TextBox
                                                     Grid.Column="1"
                                                     AutomationProperties.Name="Attribute trigger"
                                                     PlaceholderText="Trigger"
                                                     Text="{Binding AttributeTrigger, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Light colour"
+                                                    ItemsSource="{Binding LightColorOptions}"
+                                                    SelectedIndex="{Binding AttributeLightColorIndex, Mode=TwoWay}" />
+                                                <CheckBox
+                                                    Grid.Column="1"
+                                                    Content="Flickers"
+                                                    AutomationProperties.Name="Light flickers"
+                                                    IsChecked="{Binding AttributeLightFlickers, Mode=TwoWay}" />
                                             </Grid>
                                             <Button
                                                 Content="Apply attribute"

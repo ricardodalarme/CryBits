@@ -13,6 +13,7 @@ using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
+using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
@@ -97,6 +98,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private int _paintSourceY;
     private TileFlags _paintFlags;
     private bool _attributeBlocked;
+    private readonly LightField _lightField = new();
     private int _attributeLight;
     private string _attributeTrigger = string.Empty;
     private SpawnKind _spawnKindValue = SpawnKind.Player;
@@ -428,9 +430,52 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         get => _attributeLight;
         set
         {
-            if (SetProperty(ref _attributeLight, Math.Max(0, value)))
+            if (SetProperty(ref _attributeLight, Math.Clamp(value, 0, TileAttribute.MaxLightRadius)))
             {
                 OnPropertyChanged(nameof(AttributeEditorSummary));
+            }
+        }
+    }
+
+    private static readonly LookTint?[] LightColors =
+    [
+        null, new LookTint(255, 244, 220), new LookTint(120, 170, 255), new LookTint(110, 220, 130),
+        new LookTint(255, 90, 70), new LookTint(180, 110, 255),
+    ];
+
+    private int _attributeLightColorIndex;
+    private LookTint? _customLightColor;
+    private bool _attributeLightFlickers;
+    private bool _showLighting = true;
+
+    /// <summary>The names of the light colours the attribute tool offers.</summary>
+    public IReadOnlyList<string> LightColorOptions { get; } =
+        ["Warm lamp", "White", "Cold blue", "Green", "Red", "Purple", "Keep the authored colour"];
+
+    /// <summary>The chosen entry of <see cref="LightColorOptions"/>.</summary>
+    public int AttributeLightColorIndex
+    {
+        get => _attributeLightColorIndex;
+        set => SetProperty(ref _attributeLightColorIndex, Math.Clamp(value, 0, LightColors.Length));
+    }
+
+    /// <summary>Whether the light the attribute tool writes wavers like a flame.</summary>
+    public bool AttributeLightFlickers
+    {
+        get => _attributeLightFlickers;
+        set => SetProperty(ref _attributeLightFlickers, value);
+    }
+
+    /// <summary>Whether the canvas draws the map's darkness and lights as players see them.</summary>
+    public bool ShowLighting
+    {
+        get => _showLighting;
+        set
+        {
+            if (SetProperty(ref _showLighting, value))
+            {
+                _frame = null;
+                FrameInvalidated?.Invoke(this, EventArgs.Empty);
             }
         }
     }
@@ -630,7 +675,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     /// <summary>A readable environment summary.</summary>
     public string EnvironmentSummary => _map is { } map
         ? FormattableString.Invariant(
-            $"light {map.Definition.Environment.AmbientLight} · weather {map.Definition.Environment.Weather} · music {Asset(map.Definition.Environment.Music)} · fog {Asset(map.Definition.Environment.FogTexture)}")
+            $"darkness {map.Definition.Environment.Darkness} · weather {map.Definition.Environment.Weather} · music {Asset(map.Definition.Environment.Music)} · fog {Asset(map.Definition.Environment.FogTexture)}")
         : "No map open";
 
     /// <summary>A readable selection summary.</summary>
@@ -1605,6 +1650,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         {
             Blocked = AttributeBlocked,
             Light = AttributeLight,
+            LightColor = AttributeLight == 0
+                ? null
+                : AttributeLightColorIndex < LightColors.Length ? LightColors[AttributeLightColorIndex] : _customLightColor,
+            LightFlickers = AttributeLight != 0 && AttributeLightFlickers,
             Trigger = AttributeTrigger,
         };
 
@@ -2042,9 +2091,31 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
     private string Text(LocalizationKey key) => _localization.Get(key);
 
+    private IReadOnlyList<DrawCommand> Lighting(MapContent map)
+    {
+        var camera = Viewport.Camera;
+        var builder = new DrawListBuilder();
+        _lightField.Add(
+            builder,
+            camera.VisibleWorld,
+            WorldUnits.PerTile / 4,
+            LightField.Darkness(map.Definition.Environment.Darkness),
+            LightSource.FromTiles(map),
+            tick: 0);
+        return builder.Build().Items;
+    }
+
     /// <summary>What the tiles do not show: characters, warps, the player start and blocked tiles.</summary>
     private IEnumerable<DrawCommand> Overlay(MapContent map)
     {
+        if (ShowLighting && map.Definition.Environment.Darkness > 0)
+        {
+            foreach (var command in Lighting(map))
+            {
+                yield return command;
+            }
+        }
+
         if (ActiveToolIndex == (int)MapToolKind.Collision)
         {
             foreach (var chunk in map.Chunks.Values)
@@ -2146,6 +2217,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         TileAttribute? attribute = _selection?.Attribute;
         AttributeBlocked = attribute?.Blocked ?? false;
         AttributeLight = attribute?.Light ?? 0;
+        _customLightColor = attribute?.LightColor;
+        var preset = Array.IndexOf(LightColors, attribute?.LightColor);
+        AttributeLightColorIndex = preset >= 0 ? preset : LightColors.Length;
+        AttributeLightFlickers = attribute?.LightFlickers ?? false;
         AttributeTrigger = attribute?.Trigger ?? string.Empty;
     }
 

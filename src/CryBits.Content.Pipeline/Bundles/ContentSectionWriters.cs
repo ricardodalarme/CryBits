@@ -551,7 +551,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.Bounds.Height);
             writer.WriteByte((byte)definition.FightRule);
             WriteOptionalGuid(writer, definition.Environment.Music?.Value);
-            writer.WriteInt32(definition.Environment.AmbientLight);
+            writer.WriteInt32(definition.Environment.Darkness);
             writer.WriteUInt16((ushort)definition.Environment.Weather);
             WriteOptionalGuid(writer, definition.Environment.FogTexture?.Value);
 

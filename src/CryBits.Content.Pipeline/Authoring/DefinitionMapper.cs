@@ -476,7 +476,7 @@ internal static class DefinitionMapper
         };
     }
 
-    private static LookTint MapColor(CompileDiagnosticBag diagnostics, ColorDto? dto, string source) =>
+    internal static LookTint MapColor(CompileDiagnosticBag diagnostics, ColorDto? dto, string source) =>
         dto is null
             ? LookTint.White
             : new LookTint(

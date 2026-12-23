@@ -88,7 +88,7 @@ public sealed class AssetUsageTests
         {
             Environment = new MapEnvironment(
                 EditorTestData.IconId,
-                AmbientLight: 0,
+                Darkness: 0,
                 WeatherKind.None,
                 EditorTestData.IconId),
         };

@@ -589,7 +589,7 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal("map.arena.name", first.Definition.Name.Value);
         Assert.Equal(new TileRect(0, 0, 64, 64), first.Definition.Bounds);
         Assert.Equal(CompilerTestWorkspace.MusicAssetId, first.Definition.Environment.Music!.Value.Value);
-        Assert.Equal(3, first.Definition.Environment.AmbientLight);
+        Assert.Equal(3, first.Definition.Environment.Darkness);
         Assert.Equal(WeatherKind.Rain, first.Definition.Environment.Weather);
         Assert.Null(first.Definition.Environment.FogTexture);
         Assert.Single(first.Definition.AssetPalette);

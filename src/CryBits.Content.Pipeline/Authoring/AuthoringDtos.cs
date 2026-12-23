@@ -647,7 +647,7 @@ internal sealed class EnvironmentDto
 {
     public string? Music { get; set; }
 
-    public int? AmbientLight { get; set; }
+    public int? Darkness { get; set; }
 
     public string? Weather { get; set; }
 
@@ -745,6 +745,10 @@ internal sealed class AttributeDto
     public bool? Blocked { get; set; }
 
     public int? Light { get; set; }
+
+    public ColorDto? LightColor { get; set; }
+
+    public bool? LightFlickers { get; set; }
 
     public string? Trigger { get; set; }
 

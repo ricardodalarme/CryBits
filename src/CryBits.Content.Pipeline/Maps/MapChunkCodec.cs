@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
@@ -407,6 +408,11 @@ public static class MapChunkCodec
             length += sizeof(int);
         }
 
+        if (HasLightStyle(attribute))
+        {
+            length += 5 * sizeof(byte);
+        }
+
         if (TriggerOf(attribute) is { } trigger)
         {
             length += sizeof(ushort) + Encoding.UTF8.GetByteCount(trigger);
@@ -439,6 +445,11 @@ public static class MapChunkCodec
         if (attribute.Light != 0)
         {
             flags |= AttributeFlags.Light;
+        }
+
+        if (HasLightStyle(attribute))
+        {
+            flags |= AttributeFlags.LightStyle;
         }
 
         var trigger = TriggerOf(attribute);
@@ -480,6 +491,16 @@ public static class MapChunkCodec
         {
             BinaryPrimitives.WriteInt32LittleEndian(destination[offset..], attribute.Light);
             offset += sizeof(int);
+        }
+
+        if (HasLightStyle(attribute))
+        {
+            var color = attribute.LightColor;
+            destination[offset++] = (byte)((color is null ? 0 : 1) | (attribute.LightFlickers ? 2 : 0));
+            destination[offset++] = color?.R ?? 0;
+            destination[offset++] = color?.G ?? 0;
+            destination[offset++] = color?.B ?? 0;
+            destination[offset++] = color?.A ?? 0;
         }
 
         if (trigger is { } triggerText)
@@ -575,10 +596,30 @@ public static class MapChunkCodec
             EnsureAvailable(payload, offset, sizeof(int));
             light = BinaryPrimitives.ReadInt32LittleEndian(payload[offset..]);
             offset += sizeof(int);
-            if (light <= 0)
+            if (light is <= 0 or > TileAttribute.MaxLightRadius)
             {
-                throw new InvalidDataException("A chunk attribute light must be positive when the flag is set.");
+                throw new InvalidDataException("A chunk attribute light radius is out of range.");
             }
+        }
+
+        LookTint? lightColor = null;
+        var flickers = false;
+        if ((flags & AttributeFlags.LightStyle) != 0)
+        {
+            EnsureAvailable(payload, offset, 5 * sizeof(byte));
+            var style = payload[offset];
+            if ((style & ~3) != 0 || light == 0)
+            {
+                throw new InvalidDataException("A chunk attribute carries an invalid light style.");
+            }
+
+            flickers = (style & 2) != 0;
+            if ((style & 1) != 0)
+            {
+                lightColor = new LookTint(payload[offset + 1], payload[offset + 2], payload[offset + 3], payload[offset + 4]);
+            }
+
+            offset += 5 * sizeof(byte);
         }
 
         string? trigger = null;
@@ -602,9 +643,14 @@ public static class MapChunkCodec
                 Warp = warp,
                 Spawn = spawn,
                 Light = light,
+                LightColor = lightColor,
+                LightFlickers = flickers,
                 Trigger = trigger,
             });
     }
+
+    private static bool HasLightStyle(TileAttribute attribute) =>
+        attribute.Light != 0 && (attribute.LightColor is not null || attribute.LightFlickers);
 
     /// <summary>Normalizes an authored trigger: empty text is no trigger at all.</summary>
     private static string? TriggerOf(TileAttribute attribute) =>
@@ -657,6 +703,7 @@ public static class MapChunkCodec
         Spawn = 4,
         Light = 8,
         Trigger = 16,
-        All = Blocked | Warp | Spawn | Light | Trigger,
+        LightStyle = 32,
+        All = Blocked | Warp | Spawn | Light | Trigger | LightStyle,
     }
 }

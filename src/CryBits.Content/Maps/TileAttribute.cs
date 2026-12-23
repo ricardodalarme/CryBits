@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+
 namespace CryBits.Content.Maps;
 
 /// <summary>
@@ -26,6 +28,9 @@ namespace CryBits.Content.Maps;
 /// </remarks>
 public sealed record TileAttribute
 {
+    /// <summary>The largest radius of a tile light, in tiles.</summary>
+    public const int MaxLightRadius = 16;
+
     private readonly int _light;
     private readonly string? _trigger;
 
@@ -41,17 +46,24 @@ public sealed record TileAttribute
     /// <summary>The spawn point hosted by the tile, or <see langword="null"/> when none.</summary>
     public SpawnPoint? Spawn { get; init; }
 
-    /// <summary>The light emitted by the tile. Zero emits no light.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    /// <summary>The radius in tiles of the light on this tile. Zero emits no light.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or above <see cref="MaxLightRadius"/>.</exception>
     public int Light
     {
         get => _light;
         init
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxLightRadius);
             _light = value;
         }
     }
+
+    /// <summary>The colour of the light, or <see langword="null"/> for the warm default of a lamp.</summary>
+    public LookTint? LightColor { get; init; }
+
+    /// <summary>Whether the light wavers like a flame.</summary>
+    public bool LightFlickers { get; init; }
 
     /// <summary>
     /// The trigger name raised when an actor steps on the tile, or <see langword="null"/> when none.

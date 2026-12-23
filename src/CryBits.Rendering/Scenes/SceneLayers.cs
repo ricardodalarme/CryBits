@@ -22,6 +22,12 @@ public static class SceneLayers
     /// <summary>The map fringe tiles, drawn above every character.</summary>
     public const int Fringe = 300;
 
+    /// <summary>Rain, snow and fog, drawn above the map and dimmed by the dark.</summary>
+    public const int Weather = 360;
+
+    /// <summary>The darkness and the glow of lights.</summary>
+    public const int Lighting = 380;
+
     /// <summary>Screen effects, weather, and other overlays.</summary>
     public const int Overlays = 400;
 
