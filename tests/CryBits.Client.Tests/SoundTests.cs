@@ -30,4 +30,41 @@ public sealed class SoundTests
     [InlineData("music")]
     public void The_client_ships_every_sound(string name) =>
         Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "audio", name + ".wav")));
+
+    [Fact]
+    public void Ambient_and_music_switch_on_map_change_and_ignore_missing_assets()
+    {
+        var villageMusic = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000101"));
+        var caveMusic = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000102"));
+        var windAmbient = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000103"));
+        var caveAmbient = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000104"));
+        var rainSound = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000105"));
+        var missing = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000199"));
+
+        using var board = new SoundBoard(Path.Combine(Path.GetTempPath(), "nonexistent-crybits-audio"), 0f, _ => null);
+
+        board.Music(villageMusic, MusicFade.Seconds);
+        Assert.Equal(villageMusic, board.ActiveMusic);
+
+        board.Ambient(windAmbient, rainSound, 1f, MusicFade.Seconds);
+        Assert.Equal(windAmbient, board.ActiveAmbient);
+        Assert.Equal(rainSound, board.ActiveWeatherSound);
+
+        // Walking into the cave switches music and ambient, and clears weather sound indoors.
+        board.Music(caveMusic, MusicFade.Seconds);
+        board.Ambient(caveAmbient, null, 0f, MusicFade.Seconds);
+        Assert.Equal(caveMusic, board.ActiveMusic);
+        Assert.Equal(caveAmbient, board.ActiveAmbient);
+        Assert.Null(board.ActiveWeatherSound);
+
+        // Missing assets and focus/volume changes never throw.
+        board.PlayAsset(missing, volume: 0.8f, pan: -0.5f, varyPitch: true);
+        board.ApplyVolumes(0.8f, 0.5f, 0.7f, 0.4f, muted: false);
+        Assert.Equal(0.4f, board.AmbientVolume, 3);
+
+        board.SetActive(false);
+        Assert.False(board.IsWindowActive);
+        board.SetActive(true);
+        Assert.True(board.IsWindowActive);
+    }
 }

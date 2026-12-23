@@ -1,10 +1,11 @@
 using CryBits.Client.Events;
+using CryBits.Client.Settings;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Audio;
 
 namespace CryBits.Client;
 
-/// <summary>Plays the game's <c>.wav</c> files by name, and its music in a loop.</summary>
+/// <summary>Plays the game's <c>.wav</c> files by name, sound assets, music, and ambient/weather loops.</summary>
 public sealed class SoundBoard : IDisposable
 {
     private const long RepeatMilliseconds = 80;
@@ -12,18 +13,26 @@ public sealed class SoundBoard : IDisposable
     private readonly Dictionary<string, SoundEffect> _sounds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _played = new(StringComparer.Ordinal);
     private readonly MusicFade _fade = new();
+    private readonly MusicFade _ambientFade = new();
+    private readonly MusicFade _weatherFade = new();
     private readonly Dictionary<AssetId, SoundEffect?> _tracks = [];
     private readonly Func<AssetId, byte[]?>? _trackBytes;
     private SoundEffect? _defaultTrack;
     private SoundEffectInstance? _music;
+    private SoundEffectInstance? _ambient;
+    private SoundEffectInstance? _weather;
     private float _masterVolume;
-    private float _musicVolume = 0.5f;
-    private float _soundVolume = 1f;
+    private float _musicVolume = ClientOptions.DefaultMusicVolume;
+    private float _soundVolume = ClientOptions.DefaultSoundVolume;
+    private float _ambientVolume = ClientOptions.DefaultAmbientVolume;
+    private float _weatherAmount;
+    private bool _active = true;
+    private uint _pitchStep;
 
     /// <summary>Loads a folder. A machine without audio stays silent instead of failing.</summary>
     /// <param name="folder">The folder with the <c>.wav</c> files.</param>
     /// <param name="volume">From 0 to 1.</param>
-    /// <param name="trackBytes">The <c>.wav</c> bytes of a music asset a map names.</param>
+    /// <param name="trackBytes">The <c>.wav</c> bytes of a music or sound asset a map or definition names.</param>
     public SoundBoard(string folder, float volume, Func<AssetId, byte[]?>? trackBytes = null)
     {
         _trackBytes = trackBytes;
@@ -53,6 +62,23 @@ public sealed class SoundBoard : IDisposable
     /// <summary>Whether everything is silenced.</summary>
     public bool Muted { get; private set; }
 
+    /// <summary>Whether the game window is active; audio quiets while inactive.</summary>
+    public bool IsWindowActive => _active;
+
+    /// <summary>The current ambient volume share in 0..1.</summary>
+    public float AmbientVolume => _ambientVolume;
+
+    /// <summary>The music asset currently active, or <see langword="null"/> for the default track.</summary>
+    public AssetId? ActiveMusic => _fade.Track;
+
+    /// <summary>The map ambient sound currently active, or <see langword="null"/> for silence.</summary>
+    public AssetId? ActiveAmbient => _ambientFade.Track;
+
+    /// <summary>The weather sound currently active, or <see langword="null"/> for silence.</summary>
+    public AssetId? ActiveWeatherSound => _weatherFade.Track;
+
+    private bool Silenced => Muted || !_active;
+
     /// <summary>The sound an event makes, or <see langword="null"/>.</summary>
     /// <param name="raised">What happened.</param>
     /// <param name="self">The player's character.</param>
@@ -66,24 +92,32 @@ public sealed class SoundBoard : IDisposable
     };
 
     /// <summary>Plays one sound, if the game has it.</summary>
-    public void Play(string? name)
+    /// <param name="name">The sound file name without extension.</param>
+    /// <param name="volume">Per-play volume multiplier in 0..1.</param>
+    /// <param name="pan">Stereo pan from -1 (left) to 1 (right).</param>
+    /// <param name="varyPitch">Whether to apply a small pitch variation.</param>
+    public void Play(string? name, float volume = 1f, float pan = 0f, bool varyPitch = false)
     {
         // Two reports of the same thing in one instant should sound once.
-        if (name is null || Muted || !_sounds.TryGetValue(name, out SoundEffect? sound)
+        if (name is null || Silenced || volume <= 0f || !_sounds.TryGetValue(name, out SoundEffect? sound)
             || (_played.TryGetValue(name, out var last) && Environment.TickCount64 - last < RepeatMilliseconds))
         {
             return;
         }
 
         _played[name] = Environment.TickCount64;
-        sound.Play(_masterVolume * _soundVolume, 0, 0);
+        PlayOneShot(sound, _masterVolume * _soundVolume * Math.Clamp(volume, 0f, 1f), pan, varyPitch);
     }
 
     /// <summary>Plays a sound asset once, if the game has it.</summary>
     /// <param name="id">The sound asset identity.</param>
-    public void PlayAsset(AssetId id)
+    /// <param name="volume">Per-play volume multiplier in 0..1.</param>
+    /// <param name="pan">Stereo pan from -1 (left) to 1 (right).</param>
+    /// <param name="varyPitch">Whether to apply a small pitch variation.</param>
+    /// <param name="ambientChannel">When <see langword="true"/>, scales by ambient volume instead of effect volume.</param>
+    public void PlayAsset(AssetId id, float volume = 1f, float pan = 0f, bool varyPitch = false, bool ambientChannel = false)
     {
-        if (Muted || id.IsEmpty)
+        if (Silenced || id.IsEmpty || volume <= 0f)
         {
             return;
         }
@@ -101,7 +135,8 @@ public sealed class SoundBoard : IDisposable
         }
 
         _played[key] = Environment.TickCount64;
-        sound.Play(_masterVolume * _soundVolume, 0, 0);
+        float channel = ambientChannel ? _ambientVolume : _soundVolume;
+        PlayOneShot(sound, _masterVolume * channel * Math.Clamp(volume, 0f, 1f), pan, varyPitch);
     }
 
     /// <summary>Fades towards the music of a map.</summary>
@@ -120,7 +155,42 @@ public sealed class SoundBoard : IDisposable
         }
     }
 
+    /// <summary>Fades the map ambient loop and weather sound loop smoothly.</summary>
+    /// <param name="mapAmbient">The map's ambient sound, or <see langword="null"/> for none.</param>
+    /// <param name="weatherSound">The active weather's looping sound, or <see langword="null"/> for none.</param>
+    /// <param name="weatherAmount">How much weather is present (0..1); scales the weather loop.</param>
+    /// <param name="elapsed">Seconds since the last call.</param>
+    public void Ambient(AssetId? mapAmbient, AssetId? weatherSound, float weatherAmount, float elapsed)
+    {
+        _weatherAmount = Math.Clamp(float.IsFinite(weatherAmount) ? weatherAmount : 0f, 0f, 1f);
+
+        _ambientFade.Want(mapAmbient);
+        if (_ambientFade.Advance(elapsed))
+        {
+            StartLoop(ref _ambient, _ambientFade.Track, AmbientVolumeNow);
+        }
+        else if (_ambient is not null)
+        {
+            _ambient.Volume = AmbientVolumeNow;
+        }
+
+        AssetId? wantedWeather = _weatherAmount > 0f ? weatherSound : null;
+        _weatherFade.Want(wantedWeather);
+        if (_weatherFade.Advance(elapsed))
+        {
+            StartLoop(ref _weather, _weatherFade.Track, WeatherVolumeNow);
+        }
+        else if (_weather is not null)
+        {
+            _weather.Volume = WeatherVolumeNow;
+        }
+    }
+
     private float MusicVolumeNow => _masterVolume * _musicVolume * _fade.Level;
+
+    private float AmbientVolumeNow => _masterVolume * _ambientVolume * _ambientFade.Level;
+
+    private float WeatherVolumeNow => _masterVolume * _ambientVolume * _weatherFade.Level * _weatherAmount;
 
     private void StartTrack()
     {
@@ -132,13 +202,74 @@ public sealed class SoundBoard : IDisposable
             return;
         }
 
-        _music = track.CreateInstance();
-        _music.IsLooped = true;
-        _music.Volume = MusicVolumeNow;
-        _music.Play();
-        if (Muted)
+        try
         {
-            _music.Pause();
+            _music = track.CreateInstance();
+            _music.IsLooped = true;
+            _music.Volume = MusicVolumeNow;
+            _music.Play();
+            if (Silenced)
+            {
+                _music.Pause();
+            }
+        }
+        catch (NoAudioHardwareException)
+        {
+            _music?.Dispose();
+            _music = null;
+        }
+    }
+
+    private void StartLoop(ref SoundEffectInstance? instance, AssetId? id, float volume)
+    {
+        instance?.Dispose();
+        instance = null;
+        if (id is not { } assetId || assetId.IsEmpty)
+        {
+            return;
+        }
+
+        SoundEffect? sound = Load(assetId);
+        if (sound is null)
+        {
+            return;
+        }
+
+        try
+        {
+            instance = sound.CreateInstance();
+            instance.IsLooped = true;
+            instance.Volume = volume;
+            instance.Play();
+            if (Silenced)
+            {
+                instance.Pause();
+            }
+        }
+        catch (NoAudioHardwareException)
+        {
+            instance?.Dispose();
+            instance = null;
+        }
+    }
+
+    private void PlayOneShot(SoundEffect sound, float volume, float pan, bool varyPitch)
+    {
+        float clampedVolume = Math.Clamp(volume, 0f, 1f);
+        if (clampedVolume <= 0f)
+        {
+            return;
+        }
+
+        float pitch = varyPitch ? SpatialAudio.PitchVariation(++_pitchStep) : 0f;
+        float clampedPan = Math.Clamp(float.IsFinite(pan) ? pan : 0f, -1f, 1f);
+        try
+        {
+            sound.Play(clampedVolume, pitch, clampedPan);
+        }
+        catch (NoAudioHardwareException)
+        {
+            // A machine whose audio device disappeared stays silent instead of crashing.
         }
     }
 
@@ -156,10 +287,10 @@ public sealed class SoundBoard : IDisposable
                 using var stream = new MemoryStream(bytes, writable: false);
                 loaded = SoundEffect.FromStream(stream);
             }
-            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException or NoAudioHardwareException)
             {
-                // A format this platform cannot decode keeps the default track.
-                Console.Error.WriteLine($"Music {id.Value:D} cannot be played: {exception.Message}");
+                // A format this platform cannot decode keeps the game running silently.
+                Console.Error.WriteLine($"Audio {id.Value:D} cannot be played: {exception.Message}");
             }
         }
 
@@ -172,17 +303,37 @@ public sealed class SoundBoard : IDisposable
     /// <param name="music">The music share in 0..1.</param>
     /// <param name="sound">The sound-effect share in 0..1.</param>
     /// <param name="muted">Whether all sound is muted.</param>
-    public void ApplyVolumes(float master, float music, float sound, bool muted)
+    public void ApplyVolumes(float master, float music, float sound, bool muted) =>
+        ApplyVolumes(master, music, sound, _ambientVolume, muted);
+
+    /// <summary>Changes the master, music, sound and ambient volumes and the mute state.</summary>
+    /// <param name="master">The master volume in 0..1.</param>
+    /// <param name="music">The music share in 0..1.</param>
+    /// <param name="sound">The sound-effect share in 0..1.</param>
+    /// <param name="ambient">The ambient/weather share in 0..1.</param>
+    /// <param name="muted">Whether all sound is muted.</param>
+    public void ApplyVolumes(float master, float music, float sound, float ambient, bool muted)
     {
         _masterVolume = Math.Clamp(float.IsFinite(master) ? master : 0f, 0f, 1f);
         _musicVolume = Math.Clamp(float.IsFinite(music) ? music : 0f, 0f, 1f);
         _soundVolume = Math.Clamp(float.IsFinite(sound) ? sound : 0f, 0f, 1f);
-        if (_music is not null)
+        _ambientVolume = Math.Clamp(float.IsFinite(ambient) ? ambient : 0f, 0f, 1f);
+        RefreshLoopVolumes();
+        SetMuted(muted);
+    }
+
+    /// <summary>Quiets audio when the game window loses focus and restores it when active.</summary>
+    /// <param name="active">Whether the game window is currently active.</param>
+    public void SetActive(bool active)
+    {
+        if (_active == active)
         {
-            _music.Volume = MusicVolumeNow;
+            return;
         }
 
-        SetMuted(muted);
+        bool wasSilenced = Silenced;
+        _active = active;
+        UpdateLoopPlayback(wasSilenced);
     }
 
     /// <summary>Silences or restores sound and music.</summary>
@@ -195,14 +346,48 @@ public sealed class SoundBoard : IDisposable
             return;
         }
 
+        bool wasSilenced = Silenced;
         Muted = muted;
-        if (Muted)
+        UpdateLoopPlayback(wasSilenced);
+    }
+
+    private void UpdateLoopPlayback(bool wasSilenced)
+    {
+        bool nowSilenced = Silenced;
+        if (wasSilenced == nowSilenced)
+        {
+            return;
+        }
+
+        if (nowSilenced)
         {
             _music?.Pause();
+            _ambient?.Pause();
+            _weather?.Pause();
         }
         else
         {
             _music?.Resume();
+            _ambient?.Resume();
+            _weather?.Resume();
+        }
+    }
+
+    private void RefreshLoopVolumes()
+    {
+        if (_music is not null)
+        {
+            _music.Volume = MusicVolumeNow;
+        }
+
+        if (_ambient is not null)
+        {
+            _ambient.Volume = AmbientVolumeNow;
+        }
+
+        if (_weather is not null)
+        {
+            _weather.Volume = WeatherVolumeNow;
         }
     }
 
@@ -210,6 +395,8 @@ public sealed class SoundBoard : IDisposable
     public void Dispose()
     {
         _music?.Dispose();
+        _ambient?.Dispose();
+        _weather?.Dispose();
         foreach (SoundEffect? track in _tracks.Values)
         {
             track?.Dispose();

@@ -120,7 +120,7 @@ internal sealed partial class CryBitsGame : Game
 
     private void ApplyOptions(ClientOptions options)
     {
-        _sound.ApplyVolumes(options.MasterVolume, options.MusicVolume, options.SoundVolume, options.Mute);
+        _sound.ApplyVolumes(options.MasterVolume, options.MusicVolume, options.SoundVolume, options.AmbientVolume, options.Mute);
         _inputState.SetMap(options.Bindings);
         _world.ReduceFlashing = options.ReduceFlashing;
         _world.LessWeather = options.LessWeather;
@@ -181,10 +181,12 @@ internal sealed partial class CryBitsGame : Game
             _screens.TellTime(_world.MinuteOfDay);
         }
 
-        Hear();
+        float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        MapContent? activeMap = _screens.Screen == "Hud" ? CurrentMap() : null;
+        Hear(elapsed, activeMap);
         _sound.Music(
-            _screens.Screen == "Hud" ? CurrentMap()?.Definition.Environment.Music : null,
-            (float)gameTime.ElapsedGameTime.TotalSeconds);
+            activeMap?.Definition.Environment.Music,
+            elapsed);
         _previous = keyboard;
         _previousPad = pad;
         base.Update(gameTime);

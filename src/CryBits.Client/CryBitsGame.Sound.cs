@@ -1,7 +1,10 @@
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.World;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client;
 
@@ -10,6 +13,7 @@ internal sealed partial class CryBitsGame
 {
     private SoundBoard _sound = null!;
     private ClientEventReader _heard = null!;
+    private readonly StepTracker _steps = new();
     private readonly HashSet<EntityKey> _groundSeen = [];
     private bool _groundSeenReady;
 
@@ -23,14 +27,61 @@ internal sealed partial class CryBitsGame
         _heard = _graph.Runtime.Events.Subscribe();
     }
 
-    private void Hear()
+    private void Hear(float elapsed, MapContent? map)
     {
+        _sound.SetActive(IsActive);
+
+        EntityKey self = _graph.Player.Key;
+        WorldPosition? listener = TryLocalPlayerPosition(self);
+
         while (_heard.TryRead(out ClientEvent raised))
         {
-            _sound.Play(SoundBoard.Cue(raised, _graph.Player.Key));
+            string? cue = SoundBoard.Cue(raised, self);
+            if (cue is null)
+            {
+                continue;
+            }
+
+            bool varyPitch = cue is "hit" or "hurt" or "kill";
+            if (raised.Subject != self && raised.Target != self
+                && listener is { } ears
+                && _graph.World.TryGet(raised.Subject, out ReplicaEntity? source))
+            {
+                SpatialAudio.Attenuate(source.Position.World.X, source.Position.World.Y, ears.X, ears.Y, out float volume, out float pan);
+                _sound.Play(cue, volume, pan, varyPitch);
+            }
+            else
+            {
+                _sound.Play(cue, varyPitch: varyPitch);
+            }
         }
 
-        TrackGroundItemSounds();
+        TrackGroundItemSounds(listener);
+
+        if (_screens.Screen == "Hud" && map is not null)
+        {
+            if (listener is { } at && _steps.Advance(map.Definition.Id, at.X, at.Y)
+                && map.Definition.Environment.StepSound is { } stepSound)
+            {
+                _sound.PlayAsset(stepSound, volume: 0.55f, varyPitch: true);
+            }
+
+            if (_world.TakeThunder() && _world.Weather?.Thunder is { } thunder)
+            {
+                _sound.PlayAsset(thunder, varyPitch: true, ambientChannel: true);
+            }
+
+            _sound.Ambient(
+                map.Definition.Environment.AmbientSound,
+                _world.Weather?.Sound,
+                _world.WeatherAmount,
+                elapsed);
+        }
+        else
+        {
+            _steps.Reset();
+            _sound.Ambient(null, null, 0f, elapsed);
+        }
 
         // Keys answer at once, before the server does. A focused text box keeps them.
         if (_screens.Screen != "Hud" || Interface.GumInterface.HasKeyboardFocus)
@@ -45,7 +96,7 @@ internal sealed partial class CryBitsGame
 
         if (_inputState.WasPressed(InputAction.Attack))
         {
-            _sound.Play("swing");
+            _sound.Play("swing", varyPitch: true);
         }
 
         if (_inputState.WasPressed(InputAction.Pickup))
@@ -54,7 +105,19 @@ internal sealed partial class CryBitsGame
         }
     }
 
-    private void TrackGroundItemSounds()
+    private WorldPosition? TryLocalPlayerPosition(EntityKey self)
+    {
+        if (_graph.Runtime.Prediction is { } prediction)
+        {
+            return prediction.RenderWorldPosition;
+        }
+
+        return _graph.World.TryGet(self, out ReplicaEntity? entity)
+            ? entity.Position.World
+            : null;
+    }
+
+    private void TrackGroundItemSounds(WorldPosition? listener)
     {
         var present = new HashSet<EntityKey>();
         var definitions = _graph.Game.Snapshot.Definitions;
@@ -74,7 +137,15 @@ internal sealed partial class CryBitsGame
             if (definitions.Items.TryGet(ground.Item, out var item)
                 && RarityFeedback.DropSound(definitions, item) is { } sound)
             {
-                _sound.PlayAsset(sound);
+                if (listener is { } ears)
+                {
+                    SpatialAudio.Attenuate(entity.Position.World.X, entity.Position.World.Y, ears.X, ears.Y, out float volume, out float pan);
+                    _sound.PlayAsset(sound, volume, pan, varyPitch: true);
+                }
+                else
+                {
+                    _sound.PlayAsset(sound, varyPitch: true);
+                }
             }
         }
 
