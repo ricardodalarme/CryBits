@@ -70,15 +70,15 @@ public sealed class MapPropertiesGridTests : IDisposable
         var music = new ReferenceChoice(musicId.Value.ToString("D"), musicChoice.Label);
         Assert.Null(original.Environment.Music);
 
-        Set(maps, "Weather", WeatherKind.Rain);
-        Assert.Equal(WeatherKind.Rain, maps.Map!.Definition.Environment.Weather);
-        Assert.Equal(WeatherKind.None, original.Environment.Weather);
+        Set(maps, "Indoors", true);
+        Assert.True(maps.Map!.Definition.Environment.Indoors);
+        Assert.False(original.Environment.Indoors);
         var afterWeather = maps.Map.Definition;
 
         Set(maps, "Darkness", 40);
         Assert.Equal(40, maps.Map!.Definition.Environment.Darkness);
         Assert.Equal(0, afterWeather.Environment.Darkness);
-        Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
+        Assert.True(maps.Map.Definition.Environment.Indoors);
         var afterLight = maps.Map.Definition;
 
         Set(maps, "Music", music);
@@ -91,34 +91,34 @@ public sealed class MapPropertiesGridTests : IDisposable
         AvaloniaTestHost.Pump();
         Assert.Null(maps.Map!.Definition.Environment.Music);
         Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
-        Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
+        Assert.True(maps.Map.Definition.Environment.Indoors);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
         Assert.Equal(0, maps.Map!.Definition.Environment.Darkness);
-        Assert.Equal(WeatherKind.Rain, maps.Map.Definition.Environment.Weather);
+        Assert.True(maps.Map.Definition.Environment.Indoors);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(WeatherKind.None, maps.Map!.Definition.Environment.Weather);
+        Assert.False(maps.Map!.Definition.Environment.Indoors);
         Assert.False(shell.IsDirty);
 
         shell.Redo();
         shell.Redo();
         shell.Redo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(WeatherKind.Rain, maps.Map!.Definition.Environment.Weather);
+        Assert.True(maps.Map!.Definition.Environment.Indoors);
         Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
         Assert.Equal(musicId, maps.Map.Definition.Environment.Music);
 
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
         var saved = ProjectFolder.Open(_game).Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId);
-        Assert.Equal(WeatherKind.Rain, saved.Definition.Environment.Weather);
+        Assert.True(saved.Definition.Environment.Indoors);
         Assert.Equal(40, saved.Definition.Environment.Darkness);
         Assert.Equal(musicId, saved.Definition.Environment.Music);
         var text = File.ReadAllText(Path.Combine(_game, "maps", "village.json"));
-        Assert.Contains("\"weather\": \"rain\"", text, StringComparison.Ordinal);
+        Assert.Contains("\"indoors\": true", text, StringComparison.Ordinal);
         Assert.Contains("\"darkness\": 40", text, StringComparison.Ordinal);
         Assert.Contains($"\"music\": \"{musicId.Value:D}\"", text, StringComparison.Ordinal);
         window.Close();
@@ -200,7 +200,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         var grid = view.FindControl<PropertyGrid>("MapPropertyGrid");
         Assert.NotNull(grid);
         Assert.Equal("Map properties", AutomationProperties.GetName(grid!));
-        foreach (var row in new[] { "Name", "Width", "Height", "Music", "Darkness", "Weather", "Fog image" })
+        foreach (var row in new[] { "Name", "Width", "Height", "Music", "Darkness", "Weather", "Weather chance", "Indoors", "Fog image", "Fog thickness" })
         {
             Assert.NotNull(CellFor(grid!, row));
         }
@@ -219,11 +219,11 @@ public sealed class MapPropertiesGridTests : IDisposable
 
         var original = module.Map!.Definition;
 
-        var weather = Assert.IsType<ComboBox>(CellFor(grid!, "Weather"));
-        weather.SelectedIndex = 1;
+        var indoors = Assert.IsAssignableFrom<CheckBox>(CellFor(grid!, "Indoors"));
+        indoors.IsChecked = true;
         AvaloniaTestHost.Pump();
-        Assert.Equal(WeatherKind.Rain, module.Map!.Definition.Environment.Weather);
-        Assert.Equal(WeatherKind.None, original.Environment.Weather);
+        Assert.True(module.Map!.Definition.Environment.Indoors);
+        Assert.False(original.Environment.Indoors);
 
         var light = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Darkness"));
         light.Value = 40;
@@ -267,12 +267,12 @@ public sealed class MapPropertiesGridTests : IDisposable
         session.Undo();
         AvaloniaTestHost.Pump();
         Assert.Equal(0, module.Map!.Definition.Environment.Darkness);
-        Assert.Equal(WeatherKind.Rain, module.Map.Definition.Environment.Weather);
+        Assert.True(module.Map.Definition.Environment.Indoors);
 
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(WeatherKind.None, module.Map!.Definition.Environment.Weather);
-        Assert.Equal(0, Assert.IsType<ComboBox>(CellFor(grid!, "Weather")).SelectedIndex);
+        Assert.False(module.Map!.Definition.Environment.Indoors);
+        Assert.False(Assert.IsAssignableFrom<CheckBox>(CellFor(grid!, "Indoors")).IsChecked);
         Assert.Equal(0, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Darkness")).Value);
 
         var width = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Width"));

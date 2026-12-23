@@ -1,0 +1,65 @@
+{
+  "weathers": [
+    {
+      "id": "5eaa0000-0000-4000-8000-000000000001",
+      "name": "weather.rain.name",
+      "color": {"r":150,"g":185,"b":255,"a":170},
+      "particles": 220,
+      "width": 1,
+      "length": 7,
+      "fallSpeed": 260,
+      "wind": -60,
+      "sway": 0,
+      "splashes": true,
+      "darkness": 20,
+      "fogOpacity": 0,
+      "lightningPerMinute": 0
+    },
+    {
+      "id": "5eaa0000-0000-4000-8000-000000000002",
+      "name": "weather.snow.name",
+      "color": {"r":255,"g":255,"b":255,"a":220},
+      "particles": 160,
+      "width": 2,
+      "length": 2,
+      "fallSpeed": 28,
+      "wind": 8,
+      "sway": 6,
+      "splashes": false,
+      "darkness": 5,
+      "fogOpacity": 0,
+      "lightningPerMinute": 0
+    },
+    {
+      "id": "5eaa0000-0000-4000-8000-000000000003",
+      "name": "weather.storm.name",
+      "color": {"r":140,"g":175,"b":255,"a":190},
+      "particles": 380,
+      "width": 1,
+      "length": 9,
+      "fallSpeed": 330,
+      "wind": -130,
+      "sway": 0,
+      "splashes": true,
+      "darkness": 35,
+      "fogOpacity": 0,
+      "lightningPerMinute": 6
+    },
+    {
+      "id": "5eaa0000-0000-4000-8000-000000000004",
+      "name": "weather.mist.name",
+      "color": {"r":255,"g":255,"b":255,"a":255},
+      "particles": 0,
+      "width": 1,
+      "length": 1,
+      "fallSpeed": 0,
+      "wind": 0,
+      "sway": 0,
+      "splashes": false,
+      "darkness": 8,
+      "fogPicture": "a7a50000-0000-4000-8000-000000000001",
+      "fogOpacity": 55,
+      "lightningPerMinute": 0
+    }
+  ]
+}

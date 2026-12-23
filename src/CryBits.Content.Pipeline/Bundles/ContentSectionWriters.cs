@@ -188,6 +188,7 @@ internal static class ContentSectionWriters
         WriteItemCategories(writer, definitions.ItemCategories);
         WriteDamageTypes(writer, definitions.DamageTypes);
         WriteRarities(writer, definitions.Rarities);
+        WriteWeathers(writer, definitions.Weathers);
 
         return writer.ToArray();
     }
@@ -319,6 +320,30 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.SortOrder);
             WriteOptionalGuid(writer, definition.DropSound?.Value);
             writer.WriteInt32(definition.GroundLight);
+        }
+    }
+
+    private static void WriteWeathers(SectionWriter writer, DefinitionCatalog<WeatherDefinition> weathers)
+    {
+        writer.WriteUInt32(checked((uint)weathers.Count));
+        foreach (var definition in weathers.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            WriteOptionalGuid(writer, definition.Picture?.Value);
+            WriteTint(writer, definition.Color);
+            writer.WriteInt32(definition.Particles);
+            writer.WriteInt32(definition.Width);
+            writer.WriteInt32(definition.Length);
+            writer.WriteInt32(definition.FallSpeed);
+            writer.WriteInt32(definition.Wind);
+            writer.WriteInt32(definition.Sway);
+            writer.WriteBool(definition.Splashes);
+            writer.WriteInt32(definition.Darkness);
+            WriteOptionalGuid(writer, definition.FogPicture?.Value);
+            writer.WriteInt32(definition.FogOpacity);
+            writer.WriteInt32(definition.LightningPerMinute);
+            WriteOptionalGuid(writer, definition.Sound?.Value);
+            WriteOptionalGuid(writer, definition.Thunder?.Value);
         }
     }
 
@@ -552,8 +577,13 @@ internal static class ContentSectionWriters
             writer.WriteByte((byte)definition.FightRule);
             WriteOptionalGuid(writer, definition.Environment.Music?.Value);
             writer.WriteInt32(definition.Environment.Darkness);
-            writer.WriteUInt16((ushort)definition.Environment.Weather);
+            WriteOptionalGuid(writer, definition.Environment.Weather?.Value);
             WriteOptionalGuid(writer, definition.Environment.FogTexture?.Value);
+            writer.WriteInt32(definition.Environment.WeatherChance);
+            writer.WriteInt32(definition.Environment.FogOpacity);
+            writer.WriteBool(definition.Environment.Indoors);
+            WriteOptionalGuid(writer, definition.Environment.AmbientSound?.Value);
+            WriteOptionalGuid(writer, definition.Environment.StepSound?.Value);
 
             writer.WriteUInt32(checked((uint)definition.AssetPalette.Length));
             foreach (var id in definition.AssetPalette)

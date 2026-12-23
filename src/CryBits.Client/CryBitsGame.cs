@@ -122,6 +122,8 @@ internal sealed partial class CryBitsGame : Game
     {
         _sound.ApplyVolumes(options.MasterVolume, options.MusicVolume, options.SoundVolume, options.Mute);
         _inputState.SetMap(options.Bindings);
+        _world.ReduceFlashing = options.ReduceFlashing;
+        _world.LessWeather = options.LessWeather;
     }
 
     protected override void Update(GameTime gameTime)
@@ -169,6 +171,11 @@ internal sealed partial class CryBitsGame : Game
         else if (keyboard.IsKeyDown(Keys.Enter) && _previous.IsKeyUp(Keys.Enter) && GumInterface.HasKeyboardFocus)
         {
             _screens.Submit();
+        }
+
+        if (_screens.Screen == "Hud" && CurrentMap() is { } sky)
+        {
+            _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky);
         }
 
         Hear();

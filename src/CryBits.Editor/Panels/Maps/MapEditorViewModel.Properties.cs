@@ -1,4 +1,5 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
@@ -74,6 +75,15 @@ public sealed partial class MapEditorViewModel
     {
         ReferenceChoice[] music = [.. MusicChoices.Select(choice => Choice(choice, withThumbnail: false))];
         ReferenceChoice[] fog = [.. FogChoices.Select(choice => Choice(choice, withThumbnail: true))];
+        ReferenceChoice[] sounds = [.. SoundChoices.Select(choice => Choice(choice, withThumbnail: false))];
+        ReferenceChoice[] weathers =
+        [
+            ReferenceChoice.None,
+            .. _definitions.Weathers.Items.Select(weather => new ReferenceChoice(
+                weather.Id.Value.ToString("D"),
+                GameText.Read(_localization, weather.Name),
+                null)),
+        ];
         PropertyGridField[] fields =
         [
             new()
@@ -134,11 +144,65 @@ public sealed partial class MapEditorViewModel
             {
                 Name = "Weather",
                 DisplayName = "Weather",
-                Category = "Environment",
-                Description = "The weather effect shown on this map.",
-                ValueType = typeof(WeatherKind),
-                Getter = static value => ((MapDefinition)value).Environment.Weather,
-                Setter = (current, value) => ApplyWeather((MapDefinition)current, value),
+                Category = "Sky",
+                Description = "The weather of this map. Make and change weathers in Definitions.",
+                ValueType = typeof(ReferenceChoice),
+                Getter = current => FindWeather(weathers, ((MapDefinition)current).Environment.Weather),
+                Setter = (current, value) => ApplyEnvironment(
+                    (MapDefinition)current,
+                    environment => environment with { Weather = WeatherFromChoice(value) }),
+                Choices = weathers,
+            },
+            new()
+            {
+                Name = "WeatherChance",
+                DisplayName = "Weather chance",
+                Category = "Sky",
+                Description = "How often the weather is there, in percent. The sky changes every three minutes.",
+                ValueType = typeof(int),
+                Getter = static value => ((MapDefinition)value).Environment.WeatherChance,
+                Setter = (current, value) => ApplyEnvironment(
+                    (MapDefinition)current,
+                    environment => environment with { WeatherChance = Percent(value) }),
+                Attributes = [new RangeAttribute(0, 100)],
+            },
+            new()
+            {
+                Name = "Indoors",
+                DisplayName = "Indoors",
+                Category = "Sky",
+                Description = "A map under a roof has no weather and no daylight. For one house on a map, add an Indoors area.",
+                ValueType = typeof(bool),
+                Getter = static value => ((MapDefinition)value).Environment.Indoors,
+                Setter = (current, value) => ApplyEnvironment(
+                    (MapDefinition)current,
+                    environment => environment with { Indoors = value is true }),
+            },
+            new()
+            {
+                Name = "AmbientSound",
+                DisplayName = "Ambient sound",
+                Category = "Sound",
+                Description = "A sound that repeats while players are on this map, such as wind or water.",
+                ValueType = typeof(ReferenceChoice),
+                Getter = current => FindChoice(sounds, ((MapDefinition)current).Environment.AmbientSound),
+                Setter = (current, value) => ApplyEnvironment(
+                    (MapDefinition)current,
+                    environment => environment with { AmbientSound = AssetFromChoice(value, SoundChoices, "sound") }),
+                Choices = sounds,
+            },
+            new()
+            {
+                Name = "StepSound",
+                DisplayName = "Step sound",
+                Category = "Sound",
+                Description = "The sound of a step on this map. Empty uses the game's step sound.",
+                ValueType = typeof(ReferenceChoice),
+                Getter = current => FindChoice(sounds, ((MapDefinition)current).Environment.StepSound),
+                Setter = (current, value) => ApplyEnvironment(
+                    (MapDefinition)current,
+                    environment => environment with { StepSound = AssetFromChoice(value, SoundChoices, "sound") }),
+                Choices = sounds,
             },
             new()
             {
@@ -150,6 +214,19 @@ public sealed partial class MapEditorViewModel
                 Getter = current => FindChoice(fog, ((MapDefinition)current).Environment.FogTexture),
                 Setter = (current, value) => ApplyMapFog((MapDefinition)current, value),
                 Choices = fog,
+            },
+            new()
+            {
+                Name = "FogOpacity",
+                DisplayName = "Fog thickness",
+                Category = "Environment",
+                Description = "How much the fog image hides, from 0 to 100.",
+                ValueType = typeof(int),
+                Getter = static value => ((MapDefinition)value).Environment.FogOpacity,
+                Setter = (current, value) => ApplyEnvironment(
+                    (MapDefinition)current,
+                    environment => environment with { FogOpacity = Percent(value) }),
+                Attributes = [new RangeAttribute(0, 100)],
             },
         ];
 
@@ -266,20 +343,34 @@ public sealed partial class MapEditorViewModel
             text: null);
     }
 
-    private MapDefinition ApplyWeather(MapDefinition definition, object? value)
+    private MapDefinition ApplyEnvironment(MapDefinition definition, Func<MapEnvironment, MapEnvironment> change) =>
+        ApplyMapEdits(definition, definition with { Environment = change(definition.Environment) }, text: null);
+
+    private static int Percent(object? value) =>
+        value is int percent && percent is >= 0 and <= 100
+            ? percent
+            : throw new ArgumentException("Type a number from 0 to 100.", nameof(value));
+
+    private static ContentId<WeatherDefinition>? WeatherFromChoice(object? value)
     {
-        if (value is not WeatherKind weather || !Enum.IsDefined(weather))
+        if (value is not ReferenceChoice choice)
         {
-            throw new ArgumentException("Choose a known weather.", nameof(value));
+            throw new ArgumentException("Choose a weather.", nameof(value));
         }
 
-        return ApplyMapEdits(
-            definition,
-            definition with
-            {
-                Environment = definition.Environment with { Weather = weather },
-            },
-            text: null);
+        return Guid.TryParse(choice.Id, out var id) ? new ContentId<WeatherDefinition>(id) : null;
+    }
+
+    private static ReferenceChoice FindWeather(IReadOnlyList<ReferenceChoice> choices, ContentId<WeatherDefinition>? id)
+    {
+        if (id is not { } weather)
+        {
+            return choices[0];
+        }
+
+        var key = weather.Value.ToString("D");
+        return choices.FirstOrDefault(choice => string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
+            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing weather {Short(weather.Value)}"), null);
     }
 
     private MapDefinition ApplyMapFog(MapDefinition definition, object? value)

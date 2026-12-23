@@ -75,9 +75,9 @@ public sealed class EmptyFolderTests : IDisposable
         }
 
         SetMapProperty(maps, "Darkness", 40);
-        SetMapProperty(maps, "Weather", Content.Maps.WeatherKind.Rain);
+        SetMapProperty(maps, "Indoors", true);
         shell.Undo();
-        Assert.Equal(Content.Maps.WeatherKind.None, maps.Map!.Definition.Environment.Weather);
+        Assert.False(maps.Map!.Definition.Environment.Indoors);
         shell.Redo();
 
         definitions.SelectedKind = DefinitionEditorKind.Class;

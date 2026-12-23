@@ -590,7 +590,7 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(new TileRect(0, 0, 64, 64), first.Definition.Bounds);
         Assert.Equal(CompilerTestWorkspace.MusicAssetId, first.Definition.Environment.Music!.Value.Value);
         Assert.Equal(3, first.Definition.Environment.Darkness);
-        Assert.Equal(WeatherKind.Rain, first.Definition.Environment.Weather);
+        Assert.Equal(Guid.Parse("5eaa0000-0000-4000-8000-000000000001"), first.Definition.Environment.Weather!.Value.Value);
         Assert.Null(first.Definition.Environment.FogTexture);
         Assert.Single(first.Definition.AssetPalette);
         Assert.Equal(CompilerTestWorkspace.TilesetTextureAssetId, first.Definition.AssetPalette[0].Value);
@@ -630,7 +630,7 @@ public sealed class ContentBundleSnapshotReaderTests
         var second = maps.Get(new MapId(CompilerTestWorkspace.SecondMapId));
         Assert.Equal(2, second.Definition.Revision);
         Assert.Null(second.Definition.Environment.Music);
-        Assert.Equal(WeatherKind.None, second.Definition.Environment.Weather);
+        Assert.Null(second.Definition.Environment.Weather);
         Assert.Empty(second.Definition.Npcs);
         Assert.Empty(second.Definition.Warps);
         Assert.Single(second.Chunks);

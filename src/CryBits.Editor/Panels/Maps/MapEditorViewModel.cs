@@ -466,7 +466,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         set => SetProperty(ref _attributeLightFlickers, value);
     }
 
-    /// <summary>Whether the canvas draws the map's darkness and lights as players see them.</summary>
+    /// <summary>Whether the canvas draws the map's darkness, lights, weather and fog as players see them.</summary>
     public bool ShowLighting
     {
         get => _showLighting;
@@ -818,7 +818,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     public IReadOnlyList<MapArea> Areas => _map?.Definition.Areas ?? [];
 
     /// <summary>The area choices the editor offers.</summary>
-    public static IReadOnlyList<string> AreaKindOptions { get; } = ["Warp", "Event", "Safe"];
+    public static IReadOnlyList<string> AreaKindOptions { get; } = ["Warp", "Event", "Safe", "Indoors"];
 
     /// <summary>The selected area kind index.</summary>
     public int AreaKindIndex
@@ -1002,7 +1002,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             return;
         }
 
-        var kind = (MapAreaKind)Math.Clamp(_areaKindIndex, 0, 2);
+        var kind = (MapAreaKind)Math.Clamp(_areaKindIndex, 0, AreaKindOptions.Count - 1);
         var nextId = 1;
         foreach (var existing in _map.Definition.Areas)
         {
@@ -2091,26 +2091,52 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
     private string Text(LocalizationKey key) => _localization.Get(key);
 
-    private IReadOnlyList<DrawCommand> Lighting(MapContent map)
+    // The sky and the dark as players see them, standing still.
+    private IReadOnlyList<DrawCommand> Atmosphere(MapContent map)
     {
-        var camera = Viewport.Camera;
+        var environment = map.Definition.Environment;
+        var view = Viewport.Camera.VisibleWorld;
+        var pixel = Math.Max(1, _scene.Chunks.ToWorldUnits(1));
         var builder = new DrawListBuilder();
-        _lightField.Add(
-            builder,
-            camera.VisibleWorld,
-            WorldUnits.PerTile / 4,
-            LightField.Darkness(map.Definition.Environment.Darkness),
-            LightSource.FromTiles(map),
-            tick: 0);
+        if (environment.FogTexture is { } fog && _assets.TryGet(fog, out var picture))
+        {
+            WeatherField.AddFog(builder, view, pixel, fog, picture.Width, picture.Height, environment.FogOpacity / 100f, 0);
+        }
+
+        var darkness = environment.Darkness;
+        if (!environment.Indoors
+            && environment.Weather is { } id
+            && _definitions.Weathers.TryGet(id, out var weather))
+        {
+            if (weather.FogPicture is { } mist && _assets.TryGet(mist, out var drawn))
+            {
+                WeatherField.AddFog(builder, view, pixel, mist, drawn.Width, drawn.Height, weather.FogOpacity / 100f, 0);
+            }
+
+            WeatherField.AddParticles(builder, view, pixel, weather, seconds: 0, amount: 1);
+            darkness = 100 - ((100 - darkness) * (100 - weather.Darkness) / 100);
+        }
+
+        if (darkness > 0)
+        {
+            _lightField.Add(
+                builder,
+                view,
+                WorldUnits.PerTile / 4,
+                LightField.Darkness(darkness),
+                LightSource.FromTiles(map),
+                tick: 0);
+        }
+
         return builder.Build().Items;
     }
 
     /// <summary>What the tiles do not show: characters, warps, the player start and blocked tiles.</summary>
     private IEnumerable<DrawCommand> Overlay(MapContent map)
     {
-        if (ShowLighting && map.Definition.Environment.Darkness > 0)
+        if (ShowLighting)
         {
-            foreach (var command in Lighting(map))
+            foreach (var command in Atmosphere(map))
             {
                 yield return command;
             }
@@ -2139,6 +2165,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             {
                 MapAreaKind.Warp => new Rgba(70, 140, 255, 70),
                 MapAreaKind.Event => new Rgba(255, 170, 40, 70),
+                MapAreaKind.Indoors => new Rgba(190, 130, 255, 70),
                 _ => new Rgba(80, 220, 120, 70),
             };
             yield return new DrawQuad(

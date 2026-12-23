@@ -89,17 +89,30 @@ internal static class MapSectionReader
         {
             throw new SectionDecodeException("The map darkness is out of range.", reader.Offset);
         }
-        var weather = (WeatherKind)reader.ReadUInt16();
-        if (!Enum.IsDefined(weather))
+        var weather = ReadOptionalGuid(ref reader, "map weather");
+        var fog = ReadOptionalGuid(ref reader, "map fog");
+        var weatherChance = reader.ReadInt32();
+        var fogOpacity = reader.ReadInt32();
+        if (weatherChance is < 0 or > 100 || fogOpacity is < 0 or > 100)
         {
-            throw new SectionDecodeException(
-                FormattableString.Invariant($"The weather value {(ushort)weather} is not defined."),
-                reader.Offset);
+            throw new SectionDecodeException("A map weather chance or fog thickness is out of range.", reader.Offset);
         }
 
-        var hasFog = reader.ReadBool();
-        var fogId = reader.ReadGuid();
-        var fog = hasFog ? new AssetId(fogId) : (AssetId?)null;
+        var indoors = reader.ReadBool();
+        var ambientSound = ReadOptionalGuid(ref reader, "map ambient sound");
+        var stepSound = ReadOptionalGuid(ref reader, "map step sound");
+        var environment = new MapEnvironment(
+            music,
+            darkness,
+            weather is { } sky ? new ContentId<WeatherDefinition>(sky) : null,
+            fog is { } fogAsset ? new AssetId(fogAsset) : null)
+        {
+            WeatherChance = weatherChance,
+            FogOpacity = fogOpacity,
+            Indoors = indoors,
+            AmbientSound = ambientSound is { } ambient ? new AssetId(ambient) : null,
+            StepSound = stepSound is { } step ? new AssetId(step) : null,
+        };
 
         var paletteCount = reader.ReadUInt32();
         if (paletteCount > MapDefinition.MaxAssetPaletteLength)
@@ -225,7 +238,7 @@ internal static class MapSectionReader
             Name = name,
             Bounds = bounds,
             FightRule = fightRule,
-            Environment = new MapEnvironment(music, darkness, weather, fog),
+            Environment = environment,
             AssetPalette = palette.MoveToImmutable(),
             Chunks = new ChunkIndex(entries.MoveToImmutable()),
             Spawns = spawns.MoveToImmutable(),
@@ -502,6 +515,13 @@ internal static class MapSectionReader
         }
 
         return (Direction)raw;
+    }
+
+    private static Guid? ReadOptionalGuid(ref SectionPayloadReader reader, string kind)
+    {
+        var present = reader.ReadBool();
+        var value = reader.ReadGuid();
+        return present ? RequireIdentity(value, kind) : null;
     }
 
     private static Guid RequireIdentity(Guid value, string kind)

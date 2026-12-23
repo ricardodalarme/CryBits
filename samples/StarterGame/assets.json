@@ -1,6 +1,11 @@
 {
   "assets": [
     {
+      "id": "a7a50000-0000-4000-8000-000000000001",
+      "kind": "texture",
+      "path": "textures/fog.png"
+    },
+    {
       "id": "7793b033-4cbd-5755-b7fd-b58e81dc6184",
       "kind": "texture",
       "path": "textures/tiles-nature.png"

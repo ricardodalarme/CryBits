@@ -66,6 +66,7 @@ internal static class ContentMaterializer
             ItemCategories = MaterializeCatalog(definitions.ItemCategories, DefinitionKind.ItemCategory, overlay),
             DamageTypes = MaterializeCatalog(definitions.DamageTypes, DefinitionKind.DamageType, overlay),
             Rarities = MaterializeCatalog(definitions.Rarities, DefinitionKind.Rarity, overlay),
+            Weathers = MaterializeCatalog(definitions.Weathers, DefinitionKind.Weather, overlay),
         };
 
         materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
@@ -108,6 +109,7 @@ internal static class ContentMaterializer
             ItemCategories = BuildCatalog<ItemCategoryDefinition>(documents, DefinitionKind.ItemCategory),
             DamageTypes = BuildCatalog<DamageTypeDefinition>(documents, DefinitionKind.DamageType),
             Rarities = BuildCatalog<RarityDefinition>(documents, DefinitionKind.Rarity),
+            Weathers = BuildCatalog<WeatherDefinition>(documents, DefinitionKind.Weather),
         };
 
         foreach (var catalog in source.Definitions.ModuleCatalogs)

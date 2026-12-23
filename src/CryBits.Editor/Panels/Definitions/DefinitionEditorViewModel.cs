@@ -103,6 +103,10 @@ public readonly record struct DefinitionEditorKind
     public static readonly DefinitionEditorKind Rarity =
         new("Rarities", "rarity", "rarity", typeof(RarityDefinition), DefinitionKind.Rarity);
 
+    /// <summary>A weather.</summary>
+    public static readonly DefinitionEditorKind Weather =
+        new("Weather", "weather", "weather", typeof(WeatherDefinition), DefinitionKind.Weather);
+
     /// <summary>The kind of a definition type a module adds.</summary>
     /// <param name="definitionType">The definition type the module registered.</param>
     /// <returns>The kind named by the type's definition attribute, or its type name.</returns>
@@ -145,6 +149,7 @@ public readonly record struct DefinitionEditorKind
             DefinitionKind.ItemCategory => ItemCategory,
             DefinitionKind.DamageType => DamageType,
             DefinitionKind.Rarity => Rarity,
+            DefinitionKind.Weather => Weather,
             _ => null,
         };
 
@@ -194,6 +199,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.ItemCategory,
         DefinitionEditorKind.DamageType,
         DefinitionEditorKind.Rarity,
+        DefinitionEditorKind.Weather,
     ];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
@@ -239,6 +245,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         ItemCategoryForm = new DefinitionForm(typeof(ItemCategoryDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DamageTypeForm = new DefinitionForm(typeof(DamageTypeDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         RarityForm = new DefinitionForm(typeof(RarityDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        WeatherForm = new DefinitionForm(typeof(WeatherDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
         foreach (var form in GeneratedForms)
         {
@@ -379,6 +386,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The rarity form.</summary>
     public DefinitionForm RarityForm { get; }
 
+    /// <summary>The weather form.</summary>
+    public DefinitionForm WeatherForm { get; }
+
     /// <summary>The dialogue node and choice editor.</summary>
     public DialogueEditorForm DialogueForm { get; }
 
@@ -399,6 +409,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionKind.ItemCategory => ItemCategoryForm,
         DefinitionKind.DamageType => DamageTypeForm,
         DefinitionKind.Rarity => RarityForm,
+        DefinitionKind.Weather => WeatherForm,
         DefinitionKind.Module => ModuleFormFor(_kind.DefinitionType),
         _ => null,
     };
@@ -414,7 +425,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         new[]
         {
             ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm,
-            ItemCategoryForm, DamageTypeForm, RarityForm,
+            ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm,
         }.Concat(_moduleForms.Values);
 
     private DefinitionForm? ModuleFormFor(Type definitionType) =>
@@ -952,6 +963,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
                 break;
 
+            case DefinitionKind.Weather:
+                foreach (var definition in draft.Definitions.Weathers.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Weather, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
             default:
                 foreach (var definition in draft.Definitions.Items.Items)
                 {
@@ -1036,6 +1055,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionKind.Rarity:
                 return _draft.Definitions.Rarities.TryGet(new ContentId<RarityDefinition>(entry.Id), out var rarity)
                     ? rarity
+                    : null;
+            case DefinitionKind.Weather:
+                return _draft.Definitions.Weathers.TryGet(new ContentId<WeatherDefinition>(entry.Id), out var weather)
+                    ? weather
                     : null;
             default:
                 return _draft.Definitions.Items.TryGet(new ContentId<ItemDefinition>(entry.Id), out var item)

@@ -89,7 +89,7 @@ public sealed class AssetUsageTests
             Environment = new MapEnvironment(
                 EditorTestData.IconId,
                 Darkness: 0,
-                WeatherKind.None,
+                Weather: null,
                 EditorTestData.IconId),
         };
         var maps = new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]);

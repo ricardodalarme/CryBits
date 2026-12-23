@@ -28,6 +28,9 @@ public static class SceneLayers
     /// <summary>The darkness and the glow of lights.</summary>
     public const int Lighting = 380;
 
+    /// <summary>Lightning, above the dark.</summary>
+    public const int Flash = 390;
+
     /// <summary>Screen effects, weather, and other overlays.</summary>
     public const int Overlays = 400;
 

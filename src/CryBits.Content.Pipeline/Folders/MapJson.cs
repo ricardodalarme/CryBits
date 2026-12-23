@@ -31,8 +31,36 @@ internal static class MapJson
         var environment = new JsonObject
         {
             ["darkness"] = map.Environment.Darkness,
-            ["weather"] = Name(map.Environment.Weather),
         };
+        if (map.Environment.Weather is { } weather)
+        {
+            environment["weather"] = weather.Value.ToString("D");
+        }
+
+        if (map.Environment.WeatherChance != 100)
+        {
+            environment["weatherChance"] = map.Environment.WeatherChance;
+        }
+
+        if (map.Environment.FogOpacity != MapEnvironment.DefaultFogOpacity)
+        {
+            environment["fogOpacity"] = map.Environment.FogOpacity;
+        }
+
+        if (map.Environment.Indoors)
+        {
+            environment["indoors"] = true;
+        }
+
+        if (map.Environment.AmbientSound is { } ambient)
+        {
+            environment["ambientSound"] = ambient.Value.ToString("D");
+        }
+
+        if (map.Environment.StepSound is { } step)
+        {
+            environment["stepSound"] = step.Value.ToString("D");
+        }
         if (map.Environment.Music is { } music)
         {
             environment["music"] = music.Value.ToString("D");

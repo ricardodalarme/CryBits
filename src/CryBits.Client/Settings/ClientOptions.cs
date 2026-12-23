@@ -23,6 +23,9 @@ public sealed record ClientOptions
     public const float DefaultSoundVolume = 0.8f;
 
     /// <summary>A silent client with the default bindings and no remembered window positions.</summary>
+    /// <summary>The ambient volume of a new player.</summary>
+    public const float DefaultAmbientVolume = 0.7f;
+
     public static ClientOptions Default { get; } = new();
 
     /// <summary>The master volume in 0..1.</summary>
@@ -36,6 +39,15 @@ public sealed record ClientOptions
 
     /// <summary>Whether all audio is muted.</summary>
     public bool Mute { get; init; }
+
+    /// <summary>The share of the master volume for the sounds of places and weather.</summary>
+    public float AmbientVolume { get; init; } = DefaultAmbientVolume;
+
+    /// <summary>Whether lightning is dimmed to a soft glow that does not flicker.</summary>
+    public bool ReduceFlashing { get; init; }
+
+    /// <summary>Whether weather draws fewer particles. It changes nothing a player can see by playing.</summary>
+    public bool LessWeather { get; init; }
 
     /// <summary>The interface scale preference, from <see cref="Display.MinimumInterfaceScale"/> to <see cref="Display.MaximumInterfaceScale"/>.</summary>
     public int InterfaceScale { get; init; } = Display.MinimumInterfaceScale;
@@ -53,6 +65,7 @@ public sealed record ClientOptions
         MasterVolume = ClampVolume(MasterVolume, DefaultMasterVolume),
         MusicVolume = ClampVolume(MusicVolume, DefaultMusicVolume),
         SoundVolume = ClampVolume(SoundVolume, DefaultSoundVolume),
+        AmbientVolume = ClampVolume(AmbientVolume, DefaultAmbientVolume),
         InterfaceScale = Math.Clamp(InterfaceScale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale),
         Bindings = Bindings ?? InputActionMap.Default,
         Windows = Windows ?? WindowLayout.Empty,

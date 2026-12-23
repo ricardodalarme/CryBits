@@ -181,6 +181,8 @@ internal static class ValidationTestData
             {
                 Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]),
                 Quests = new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()]),
+                Weathers = new DefinitionCatalog<WeatherDefinition>(
+                    [new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey }]),
             },
             new MapCatalog(maps ?? [CreateFirstMap(), CreateSecondMap()]),
             new AssetCatalog(assets ?? CreateAssets()),
@@ -382,6 +384,9 @@ internal static class ValidationTestData
             0),
     ];
 
+    /// <summary>The weather the first map names.</summary>
+    public static readonly ContentId<WeatherDefinition> WeatherId = new(Guid.Parse("5eaa0000-0000-4000-8000-000000000001"));
+
     /// <summary>Creates the first fixture map definition.</summary>
     /// <returns>A definition with one spawn, one NPC placement, and one warp.</returns>
     public static MapDefinition CreateFirstDefinition() =>
@@ -391,7 +396,7 @@ internal static class ValidationTestData
             Zone = ZoneId,
             Name = FirstMapNameKey,
             Bounds = new TileRect(0, 0, 64, 64),
-            Environment = new MapEnvironment(MusicAssetId, 3, WeatherKind.Rain, null),
+            Environment = new MapEnvironment(MusicAssetId, 3, WeatherId, null),
             AssetPalette = [TilesetTextureAssetId],
             Spawns = [new SpawnPoint(1, new TilePosition(10, 10), Direction.Down, SpawnKind.Player)],
             Npcs = [new NpcPlacement(NpcId, new TilePosition(8, 8))],
@@ -411,7 +416,7 @@ internal static class ValidationTestData
             Zone = ZoneId,
             Name = SecondMapNameKey,
             Bounds = new TileRect(0, 0, 32, 32),
-            Environment = new MapEnvironment(null, 0, WeatherKind.None, null),
+            Environment = MapEnvironment.Default,
             AssetPalette = [TilesetTextureAssetId],
             Spawns = [new SpawnPoint(1, new TilePosition(1, 1), Direction.Down, SpawnKind.Player)],
             Revision = 1,

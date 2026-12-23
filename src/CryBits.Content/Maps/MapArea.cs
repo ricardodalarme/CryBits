@@ -13,6 +13,9 @@ public enum MapAreaKind : byte
 
     /// <summary>Marks a safe rectangle when an entity enters.</summary>
     Safe = 2,
+
+    /// <summary>A roof: a player inside sees no weather and no daylight.</summary>
+    Indoors = 3,
 }
 
 /// <summary>

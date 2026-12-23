@@ -55,12 +55,51 @@ internal static class ReferenceRules
             ValidateQuest(context, definition);
         }
 
+        foreach (var definition in context.Definitions.Weathers.All)
+        {
+            ValidateWeather(context, definition);
+        }
+
         ValidateQuestCycles(context);
         ValidateModuleDefinitions(context);
 
         foreach (var map in context.Maps.All)
         {
             ValidateMap(context, map);
+        }
+    }
+
+    private static void ValidateWeather(ValidationContext context, WeatherDefinition definition)
+    {
+        var source = Source("weather", definition.Id);
+        foreach (var (asset, name) in new[]
+        {
+            (definition.Picture, "particle picture"),
+            (definition.FogPicture, "fog picture"),
+            (definition.Sound, "weather sound"),
+            (definition.Thunder, "thunder sound"),
+        })
+        {
+            if (asset is { } id)
+            {
+                ValidateAsset(context, id, source, name);
+            }
+        }
+
+        if (definition.Particles is < 0 or > WeatherDefinition.MaxParticles
+            || definition.Width is < 1 or > 16
+            || definition.Length is < 1 or > 32
+            || definition.FallSpeed is < -1000 or > 1000
+            || definition.Wind is < -1000 or > 1000
+            || definition.Sway is < 0 or > 64
+            || definition.Darkness is < 0 or > 100
+            || definition.FogOpacity is < 0 or > 100
+            || definition.LightningPerMinute is < 0 or > 30)
+        {
+            context.Error(
+                ValidationCodes.InvalidDefinition,
+                "A weather value is out of range; the editor shows the allowed range of each field.",
+                source);
         }
     }
 
@@ -425,6 +464,24 @@ internal static class ReferenceRules
         if (definition.Environment.FogTexture is { } fog)
         {
             ValidateAsset(context, fog, source, "fog texture");
+        }
+
+        if (definition.Environment.AmbientSound is { } ambient)
+        {
+            ValidateAsset(context, ambient, source, "ambient sound");
+        }
+
+        if (definition.Environment.StepSound is { } step)
+        {
+            ValidateAsset(context, step, source, "step sound");
+        }
+
+        if (definition.Environment.Weather is { } weather && !context.Definitions.Weathers.TryGet(weather, out _))
+        {
+            context.Error(
+                ValidationCodes.InvalidDefinition,
+                "The map names a weather that does not exist.",
+                source);
         }
 
         foreach (var placement in definition.Npcs)

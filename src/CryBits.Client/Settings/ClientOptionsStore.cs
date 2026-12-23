@@ -94,6 +94,9 @@ public sealed class ClientOptionsStore
         text.Append("music = ").AppendLine(normalized.MusicVolume.ToString("R", CultureInfo.InvariantCulture));
         text.Append("sound = ").AppendLine(normalized.SoundVolume.ToString("R", CultureInfo.InvariantCulture));
         text.Append("mute = ").AppendLine(normalized.Mute ? "true" : "false");
+        text.Append("ambient = ").AppendLine(normalized.AmbientVolume.ToString("R", CultureInfo.InvariantCulture));
+        text.Append("reduce_flashing = ").AppendLine(normalized.ReduceFlashing ? "true" : "false");
+        text.Append("less_weather = ").AppendLine(normalized.LessWeather ? "true" : "false");
         text.Append("interface_scale = ").AppendLine(
             normalized.InterfaceScale.ToString(CultureInfo.InvariantCulture));
         text.AppendLine();
@@ -120,6 +123,9 @@ public sealed class ClientOptionsStore
         float music = ClientOptions.DefaultMusicVolume;
         float sound = ClientOptions.DefaultSoundVolume;
         bool mute = false;
+        float ambient = ClientOptions.DefaultAmbientVolume;
+        bool reduceFlashing = false;
+        bool lessWeather = false;
         int interfaceScale = Display.MinimumInterfaceScale;
         var bindingLines = new List<string>();
         WindowLayout windows = WindowLayout.Empty;
@@ -179,6 +185,17 @@ public sealed class ClientOptionsStore
                 case "sound":
                     sound = ParseVolume(value, sound);
                     break;
+                case "ambient":
+                    ambient = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedAmbient)
+                        ? parsedAmbient
+                        : ambient;
+                    break;
+                case "reduce_flashing":
+                    reduceFlashing = bool.TryParse(value, out bool parsedFlashing) ? parsedFlashing : reduceFlashing;
+                    break;
+                case "less_weather":
+                    lessWeather = bool.TryParse(value, out bool parsedLess) ? parsedLess : lessWeather;
+                    break;
                 case "mute":
                     mute = bool.TryParse(value, out bool parsedMute) ? parsedMute : mute;
                     break;
@@ -205,6 +222,9 @@ public sealed class ClientOptionsStore
             MusicVolume = music,
             SoundVolume = sound,
             Mute = mute,
+            AmbientVolume = ambient,
+            ReduceFlashing = reduceFlashing,
+            LessWeather = lessWeather,
             InterfaceScale = interfaceScale,
             Bindings = bindings,
             Windows = windows,

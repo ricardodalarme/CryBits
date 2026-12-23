@@ -19,7 +19,7 @@ public sealed class MapDefinitionTests
         Assert.Equal(MapTestData.ZoneId, definition.Zone);
         Assert.Equal(new LocalizationKey("map.test.name"), definition.Name);
         Assert.Equal(MapTestData.Bounds, definition.Bounds);
-        Assert.Equal(new MapEnvironment(MapTestData.AssetId, 3, WeatherKind.Rain, null), definition.Environment);
+        Assert.Equal(new MapEnvironment(MapTestData.AssetId, 3, new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")), null), definition.Environment);
 
         AssetId[] palette = [MapTestData.AssetId, MapTestData.OtherAssetId];
         Assert.Equal(palette, definition.AssetPalette);
