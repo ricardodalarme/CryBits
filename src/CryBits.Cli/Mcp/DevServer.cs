@@ -3,8 +3,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using CryBits.Cli.Services;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 
 namespace CryBits.Cli.Mcp;
@@ -35,10 +35,24 @@ public sealed class DevServer : IDisposable
     /// <param name="repository">The engine checkout.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <returns>The running server.</returns>
-    public static async Task<DevServer> StartAsync(Repository repository, CancellationToken cancellationToken)
+    public static Task<DevServer> StartAsync(Repository repository, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), cancellationToken);
+    }
+
+    /// <summary>Compiles a game project, with its modules, builds the server and starts it.</summary>
+    /// <param name="repository">The engine checkout.</param>
+    /// <param name="game">The game project folder. Its <c>modules/*.dll</c> run with full trust.</param>
+    /// <param name="cancellationToken">Cancels the start.</param>
+    /// <returns>The running server.</returns>
+    public static async Task<DevServer> StartAsync(
+        Repository repository,
+        string game,
+        CancellationToken cancellationToken)
     {
         string folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
-        BuildGame(repository, folder);
+        BuildGame(game, folder);
         string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
         int port = FreeUdpPort();
 
@@ -111,20 +125,17 @@ public sealed class DevServer : IDisposable
         }
     }
 
-    private static void BuildGame(Repository repository, string output)
+    private static void BuildGame(string source, string output)
     {
-        string source = Path.Combine(repository.Root, "samples", "StarterGame");
-        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+        ContentBuildOutcome result = new ContentBuildService().Build(
             source,
-            Path.Combine(source, "assets"),
-            ContentRevision.New(),
-            ContentSchemaVersion.Current,
-            Strict: true,
-            Path.Combine(output, "content.cbz")));
+            ContentBuildService.DefaultAssetRoot(source),
+            output,
+            ContentRevision.New());
         if (!result.Success)
         {
             throw new InvalidOperationException(
-                "The sample game does not compile:\n" + string.Join('\n', result.Diagnostics.Select(static d => d.Message)));
+                "The game does not build:\n" + string.Join('\n', result.Diagnostics.Select(static d => d.Message)));
         }
     }
 

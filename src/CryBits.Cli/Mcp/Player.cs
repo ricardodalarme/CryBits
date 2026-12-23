@@ -1,4 +1,5 @@
 using CryBits.Client;
+using CryBits.Client.Modules;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Session;
@@ -88,7 +89,8 @@ public sealed class Player : IAsyncDisposable
             new ClientUiLocalPlayer(),
             options,
             cache: cache,
-            activeContent: player.Content);
+            activeContent: player.Content,
+            modules: ClientModuleHost.Load(server.Folder));
         player.Screens = new ClientScreens(
             player.Session,
             runtime,
