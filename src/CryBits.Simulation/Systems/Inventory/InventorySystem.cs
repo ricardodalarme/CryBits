@@ -288,9 +288,12 @@ public sealed class InventorySystem : ISystem
                 context.Content,
                 command.Actor,
                 variables: _variables,
-                parties: _parties);
-            if (!ConditionEvaluator.EvaluateAll(in condCtx, definition.UseConditions).Passed)
+                parties: _parties,
+                random: ConditionRandom.For(context, command.Actor, command.Sequence));
+            var allowed = ConditionEvaluator.EvaluateAll(in condCtx, definition.UseConditions);
+            if (!allowed.Passed)
             {
+                ConditionRandom.Explain(context, command.Actor, allowed.FailureReason);
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
                 return;
             }

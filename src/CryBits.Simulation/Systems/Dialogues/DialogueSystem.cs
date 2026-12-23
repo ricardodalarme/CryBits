@@ -492,7 +492,8 @@ public sealed class DialogueSystem : ISystem
             context.Content,
             actor,
             variables: _variables,
-            parties: _parties);
+            parties: _parties,
+            random: ConditionRandom.For(context, actor, 0));
         return ConditionEvaluator.EvaluateAll(in condCtx, node.Conditions).Passed;
     }
 
