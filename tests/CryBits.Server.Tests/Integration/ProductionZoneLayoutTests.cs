@@ -5,6 +5,7 @@ using CryBits.Persistence.History;
 using CryBits.Persistence.Models;
 using CryBits.Server.History;
 using CryBits.Server.Options;
+using CryBits.Server.Persistence;
 using CryBits.Simulation.Domain.History;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -702,6 +703,101 @@ public sealed class ProductionZoneLayoutTests
             character.LastSeenAt);
         var created = await store.Characters.CreateAsync(character, TestContext.Current.CancellationToken);
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+    }
+
+    /// <summary>An unequipped content-defined slot is saved empty, so the item exists only once.</summary>
+    [Fact]
+    public void Unequipping_a_content_defined_slot_removes_it_from_the_saved_character()
+    {
+        var slotId = new ContentId<EquipmentSlotDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000001"));
+        var categoryId = new ContentId<ItemCategoryDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000002"));
+        var ring = new ContentId<ItemDefinition>(Guid.Parse("90000000-0000-4000-8000-000000000003"));
+        ContentSnapshot walkable = WalkableContent();
+        var custom = new DefinitionSet(
+            walkable.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>(
+            [
+                walkable.Definitions.Items.Items[0] with
+                {
+                    Id = ring,
+                    Kind = ItemKind.Equipment,
+                    Stackable = false,
+                    MaxStack = 1,
+                    EquipSlotId = slotId,
+                    Category = categoryId,
+                },
+            ]),
+            walkable.Definitions.Npcs,
+            walkable.Definitions.Shops,
+            walkable.Definitions.Tilesets);
+        var definitions = custom with
+        {
+            EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>(
+            [
+                new EquipmentSlotDefinition
+                {
+                    Id = slotId,
+                    Key = "ring",
+                    Name = new LocalizationKey("slot.ring.name"),
+                    Categories = [categoryId],
+                    Copies = 1,
+                    Position = 60,
+                },
+            ]),
+            ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
+                [new ItemCategoryDefinition { Id = categoryId, Key = "ring", Name = new LocalizationKey("category.ring.name") }]),
+        };
+        var content = new ContentSnapshot(
+            walkable.Revision,
+            walkable.SchemaVersion,
+            definitions,
+            walkable.Maps,
+            walkable.Assets,
+            walkable.Rules,
+            walkable.Localization);
+        var sink = new LastSnapshotSink();
+        var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
+        ZoneState zone = layout.Zones[0].Factory!(content);
+        ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, new TickEventAccumulator());
+        EntityHandle player = AddPlayer(zone, content, 20, 20, AttackerKey);
+        SetInventory(zone, player, ring, 1);
+        var clock = new TestClock(content);
+        CharacterRecord loaded = TestData.Character("Aria", Guid.NewGuid(), AttackerKey.Value);
+        using (var profile = zone.World.Write<PlayerProfile>(player))
+        {
+            profile.Value = new PlayerProfile(FixedString64.From("Aria"), loaded.State.ClassId, 0);
+        }
+
+        plan.Boundary.Commands.Add(new EquipCommand(player, 1, 0));
+        clock.Run(plan, zone, 1);
+        CharacterRecord worn = Project(loaded, sink.Last);
+        Assert.Equal(ring, Assert.Single(worn.State.CustomEquipment).Item);
+
+        plan.Boundary.Commands.Add(new UnequipCommand(player, 2, EquipmentSlotCatalog.BuiltInCapacity));
+        clock.Run(plan, zone, 1);
+        CharacterRecord removed = Project(worn, sink.Last);
+
+        Assert.Empty(removed.State.CustomEquipment);
+        Assert.Equal(ring, Assert.Single(removed.State.Inventory).Item);
+
+        static CharacterRecord Project(CharacterRecord baseline, in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        {
+            Assert.True(
+                CharacterSnapshotProjector.TryProject(baseline, in snapshot, DateTimeOffset.UnixEpoch.AddDays(2), out var record, out var error),
+                error);
+            return record;
+        }
+    }
+
+    private sealed class LastSnapshotSink : ICharacterSnapshotSink
+    {
+        public CryBits.Simulation.Snapshots.CharacterSnapshot Last { get; private set; }
+
+        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        {
+            Last = snapshot;
+            return true;
+        }
     }
 
     /// <summary>Runs the chat system for one command and returns the chat facts it emitted.</summary>

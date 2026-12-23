@@ -70,7 +70,8 @@ public readonly struct CharacterSnapshot
     /// none.
     /// </param>
     /// <param name="customEquipment">
-    /// The equipped items in content-defined equipment slots, or a default array when none are worn.
+    /// Every content-defined equipment slot, with an empty item when nothing is worn, or a default array when
+    /// the game defines none.
     /// </param>
     public CharacterSnapshot(
         EntityKey key,
@@ -183,7 +184,7 @@ public readonly struct CharacterSnapshot
     /// <summary>Gets the allocated values of the game's content-defined stats, in catalog order.</summary>
     public ImmutableArray<StatSaveValue> Stats { get; }
 
-    /// <summary>Gets the equipped items in content-defined equipment slots.</summary>
+    /// <summary>Gets every content-defined equipment slot; an empty item means nothing is worn.</summary>
     public ImmutableArray<EquipmentSaveSlot> CustomEquipment { get; }
 }
 
@@ -892,7 +893,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             customEquipment);
     }
 
-    /// <summary>Captures every occupied content-defined equipment slot by its stable key.</summary>
+    /// <summary>Captures every content-defined equipment slot, worn or empty, by its stable key.</summary>
     private static ImmutableArray<EquipmentSaveSlot> CaptureCustomEquipment(
         ContentSnapshot content,
         in EquipmentState equipment)
@@ -913,15 +914,14 @@ public sealed class CharacterSnapshotSystem : ISystem
                 break;
             }
 
-            var stack = equipment.Get(absolute);
-            if (stack.IsEmpty
-                || !EquipmentSlotCatalog.TryGet(definitions, customIndex, out var definition, out var copy)
+            if (!EquipmentSlotCatalog.TryGet(definitions, customIndex, out var definition, out var copy)
                 || definition is null)
             {
                 continue;
             }
 
-            builder.Add(new EquipmentSaveSlot(definition.Key, copy, stack.Item));
+            // An empty slot is listed too: the save must tell "nothing worn" from "slot no longer defined".
+            builder.Add(new EquipmentSaveSlot(definition.Key, copy, equipment.Get(absolute).Item));
         }
 
         return builder.Count == 0 ? ImmutableArray<EquipmentSaveSlot>.Empty : builder.ToImmutable();
