@@ -99,7 +99,8 @@ internal static class ContentTestClient
             foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(source, file);
-                if (relative.Equals("modules", StringComparison.Ordinal) ||
+                if (Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+                    || relative.Equals("modules", StringComparison.Ordinal) ||
                     relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
                     relative.StartsWith("tools" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 {
@@ -108,7 +109,14 @@ internal static class ContentTestClient
 
                 var copy = Path.Combine(target, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-                File.Copy(file, copy);
+                try
+                {
+                    File.Copy(file, copy);
+                }
+                catch (FileNotFoundException)
+                {
+                    // Another test's content build probes folder identity with a short-lived marker file.
+                }
             }
 
             return target;
