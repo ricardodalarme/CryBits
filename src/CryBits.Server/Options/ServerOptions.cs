@@ -138,9 +138,6 @@ public sealed record ServerOptions
     /// </summary>
     public ServerTelemetryOptions Telemetry { get; init; } = new();
 
-    /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
-    /// <returns>The tick rate.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <summary>
     /// World ticks that had passed when these options were read. The same for every reader, and zero
     /// unless the clock follows real time; a recorded game never does, so its replay matches.
@@ -150,6 +147,9 @@ public sealed record ServerOptions
             ? (ulong)Math.Max(0, _readAt.ToUnixTimeSeconds()) * (ulong)TickRate
             : 0;
 
+    /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
+    /// <returns>The tick rate.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     public Core.Time.TickRate CreateTickRate() => new(TickRate);
 
     /// <summary>Builds a validated snapshot rate from <see cref="SnapshotRate"/>.</summary>

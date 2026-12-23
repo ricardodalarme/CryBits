@@ -429,6 +429,11 @@ public sealed partial class ClientScreens
     /// <param name="minute">The minute of the game day, or <see langword="null"/> without a clock.</param>
     public void TellTime(int? minute)
     {
+        if (_minute == minute)
+        {
+            return;
+        }
+
         if (minute is { } now && _minute is { } before)
         {
             bool night = Content.Rules.Clock.IsNight(now);
@@ -441,6 +446,7 @@ public sealed partial class ClientScreens
         }
 
         _minute = minute;
+        Bindings.Changed();
     }
 
     private async Task ReportAsync(Func<Task<ClientCommandResult>> request)

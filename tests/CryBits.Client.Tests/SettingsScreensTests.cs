@@ -104,6 +104,26 @@ public sealed class SettingsScreensTests
     }
 
     [Fact]
+    public void Hud_clock_updates_live_when_time_changes()
+    {
+        using var fixture = new OfflineScreens();
+        ClientScreens screens = fixture.Screens;
+
+        long before = screens.Bindings.Version;
+        screens.TellTime(8 * 60 + 5);
+        long afterFirst = screens.Bindings.Version;
+        Assert.True(afterFirst > before);
+
+        // Repeating the same minute does not churn bindings.
+        screens.TellTime(8 * 60 + 5);
+        Assert.Equal(afterFirst, screens.Bindings.Version);
+
+        // Advancing a minute notifies bindings immediately.
+        screens.TellTime(8 * 60 + 6);
+        Assert.True(screens.Bindings.Version > afterFirst);
+    }
+
+    [Fact]
     public void Key_bindings_capture_rebind_reset_and_save_in_binding_file_format()
     {
         using var fixture = new OfflineScreens();

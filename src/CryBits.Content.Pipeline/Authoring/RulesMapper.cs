@@ -206,13 +206,27 @@ internal static class RulesMapper
             return fallback;
         }
 
+        var dayMinutes = Value(dto.DayMinutes, 0, ClockRules.MaxDayMinutes, "dayMinutes");
+        var startHour = Value(dto.StartHour, 8, 23, "startHour");
+        var dawnHour = Value(dto.DawnHour, 6, 23, "dawnHour");
+        var duskHour = Value(dto.DuskHour, 19, 23, "duskHour");
+        var nightDarkness = Value(dto.NightDarkness, 75, 100, "nightDarkness");
+        if (dawnHour >= duskHour)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The clock dawnHour must be earlier than duskHour.",
+                CompileSources.Entry(source, "clock"),
+                "Choose a dawn hour smaller than the dusk hour, such as 6 and 19.");
+        }
+
         return new ClockRules
         {
-            DayMinutes = Value(dto.DayMinutes, 0, ClockRules.MaxDayMinutes, "dayMinutes"),
-            StartHour = Value(dto.StartHour, 8, 23, "startHour"),
-            DawnHour = Value(dto.DawnHour, 6, 23, "dawnHour"),
-            DuskHour = Value(dto.DuskHour, 19, 23, "duskHour"),
-            NightDarkness = Value(dto.NightDarkness, 75, 100, "nightDarkness"),
+            DayMinutes = dayMinutes,
+            StartHour = startHour,
+            DawnHour = dawnHour,
+            DuskHour = duskHour,
+            NightDarkness = nightDarkness,
         };
     }
 
