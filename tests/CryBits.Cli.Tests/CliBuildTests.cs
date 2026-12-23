@@ -377,6 +377,31 @@ public sealed class CliBuildTests
         Assert.True(File.Exists(mine));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Build_keeps_a_module_that_was_renamed_only_in_case(bool rebuilt)
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var source = Path.Combine(scratch.Modules, "Example.Module.dll");
+        Assert.True(BuildWithModule(workspace, scratch, scratch.Output).Success);
+
+        File.Delete(source);
+        var renamed = rebuilt ? SecondAssembly : FirstAssembly;
+        File.Copy(renamed, Path.Combine(scratch.Modules, "example.module.dll"));
+
+        for (var build = 0; build < 2; build++)
+        {
+            var outcome = BuildWithModule(workspace, scratch, scratch.Output);
+
+            Assert.True(outcome.Success, string.Join('\n', outcome.Diagnostics.Select(d => d.Message)));
+            Assert.DoesNotContain(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.modules.kept");
+            var copied = Assert.Single(Directory.GetFiles(Path.Combine(scratch.Output, "modules")));
+            Assert.Equal(File.ReadAllBytes(renamed), File.ReadAllBytes(copied));
+        }
+    }
+
     private static ContentBuildOutcome BuildWithModule(CompilerTestWorkspace workspace, Scratch scratch, string output) =>
         new ContentBuildService().Build(
             workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, scratch.Modules);
