@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -316,6 +317,18 @@ public sealed class TradeSystem : ISystem
         _registry.OffersOf(session.Id, session.ParticipantA).CopyTo(offersA);
         _registry.OffersOf(session.Id, session.ParticipantB).CopyTo(offersB);
 
+        // Gathered before the commit so the journal can store the history with the trade. The facts of a
+        // refused commit are dropped with this list.
+        var history = TradeHistory(
+            in context,
+            session.ParticipantA,
+            session.ParticipantB,
+            offersA,
+            offersB,
+            inventoryA,
+            inventoryB,
+            session.Id);
+
         if (!_registry.TryCommit(
                 context.Content,
                 tick,
@@ -325,7 +338,8 @@ public sealed class TradeSystem : ISystem
                 out var plan,
                 out var failure,
                 world.Has<EquipmentState>(session.HandleA) ? world.Read<EquipmentState>(session.HandleA) : null,
-                world.Has<EquipmentState>(session.HandleB) ? world.Read<EquipmentState>(session.HandleB) : null))
+                world.Has<EquipmentState>(session.HandleB) ? world.Read<EquipmentState>(session.HandleB) : null,
+                history))
         {
             Reject(context, confirmingActor, sequence, Map(failure), tick);
             return;
@@ -343,15 +357,13 @@ public sealed class TradeSystem : ISystem
             write.Value = plan.InventoryB;
         }
 
-        RecordTradeHistory(
-            in context,
-            session.ParticipantA,
-            session.ParticipantB,
-            offersA,
-            offersB,
-            inventoryA,
-            inventoryB,
-            plan.Trade);
+        if (!_registry.JournalStoresHistory)
+        {
+            foreach (var fact in history)
+            {
+                _ = _history!.TryRecord(in fact);
+            }
+        }
 
         if (_registry.IsStored(plan.Trade))
         {
@@ -364,10 +376,10 @@ public sealed class TradeSystem : ISystem
     }
 
     /// <summary>
-    /// Reports the traded stacks as moved for both sides, giving side first. Each row carries the balance
+    /// Lists the traded stacks as moved for both sides, giving side first. Each row carries the balance
     /// around that one offer, so a row says who gave and who received even when both offer the same item.
     /// </summary>
-    private void RecordTradeHistory(
+    private ImmutableArray<ItemHistoryFact> TradeHistory(
         in SystemContext context,
         EntityKey participantA,
         EntityKey participantB,
@@ -379,15 +391,17 @@ public sealed class TradeSystem : ISystem
     {
         if (_history is null)
         {
-            return;
+            return [];
         }
 
+        var facts = new FactList();
         for (var index = 0; index < offersA.Length; index++)
         {
             var offer = offersA[index];
             var shift = -Offered(offersA[..index], offer.Item);
             RecordTradeStack(
                 in context,
+                facts,
                 participantA,
                 participantB,
                 offer,
@@ -402,6 +416,7 @@ public sealed class TradeSystem : ISystem
             var shift = Offered(offersA, offer.Item) - Offered(offersB[..index], offer.Item);
             RecordTradeStack(
                 in context,
+                facts,
                 participantB,
                 participantA,
                 offer,
@@ -409,6 +424,8 @@ public sealed class TradeSystem : ISystem
                 ItemHistoryFacts.Total(beforeA, offer.Item) - shift,
                 trade);
         }
+
+        return facts.Facts.ToImmutable();
     }
 
     private static int Offered(ReadOnlySpan<TradeOffer> offers, ContentId<ItemDefinition> item)
@@ -425,8 +442,9 @@ public sealed class TradeSystem : ISystem
         return total;
     }
 
-    private void RecordTradeStack(
+    private static void RecordTradeStack(
         in SystemContext context,
+        IItemHistoryJournal journal,
         EntityKey giver,
         EntityKey receiver,
         in TradeOffer offer,
@@ -436,7 +454,7 @@ public sealed class TradeSystem : ISystem
     {
         ItemHistoryFacts.Record(
             in context,
-            _history,
+            journal,
             giver,
             ItemHistoryKind.Moved,
             ItemHistoryReason.Trade,
@@ -448,7 +466,7 @@ public sealed class TradeSystem : ISystem
             reference: trade.Value);
         ItemHistoryFacts.Record(
             in context,
-            _history,
+            journal,
             receiver,
             ItemHistoryKind.Moved,
             ItemHistoryReason.Trade,
@@ -600,4 +618,15 @@ public sealed class TradeSystem : ISystem
     /// <param name="Trade">The trade identity the fact belongs to.</param>
     /// <param name="Event">The fact to emit once the pair is durable.</param>
     private readonly record struct PendingTradeEvent(TradeId Trade, TradeCommittedEvent Event);
+
+    private sealed class FactList : IItemHistoryJournal
+    {
+        public ImmutableArray<ItemHistoryFact>.Builder Facts { get; } = ImmutableArray.CreateBuilder<ItemHistoryFact>();
+
+        public bool TryRecord(in ItemHistoryFact fact)
+        {
+            Facts.Add(fact);
+            return true;
+        }
+    }
 }

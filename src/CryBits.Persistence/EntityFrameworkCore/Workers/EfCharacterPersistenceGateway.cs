@@ -96,6 +96,15 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
             {
                 return Result<ImmutableArray<CharacterRecord>>.Fail(appended.Error);
             }
+
+            if (appended.IsSuccess && !change.History.IsDefaultOrEmpty)
+            {
+                var written = await store.History.AppendBatchAsync(change.History, cancellationToken).ConfigureAwait(false);
+                if (written.IsFailure)
+                {
+                    return Result<ImmutableArray<CharacterRecord>>.Fail(written.Error);
+                }
+            }
         }
 
         var committed = await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

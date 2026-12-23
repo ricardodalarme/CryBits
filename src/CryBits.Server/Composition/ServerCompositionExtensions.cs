@@ -107,7 +107,8 @@ public static class ServerCompositionExtensions
                     Capacity = options.Persistence.SnapshotQueueCapacity,
                     DebounceSeconds = options.Persistence.SnapshotDebounceSeconds,
                 },
-                provider.GetRequiredService<TimeProvider>());
+                provider.GetRequiredService<TimeProvider>(),
+                history: provider.GetService<ItemHistoryWriter>());
         });
         services.TryAddSingleton<ICharacterSnapshotSink>(provider =>
             provider.GetRequiredService<TickCharacterPersistence>());

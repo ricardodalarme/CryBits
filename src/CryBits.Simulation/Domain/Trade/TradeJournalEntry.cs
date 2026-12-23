@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Domain.History;
 
 namespace CryBits.Simulation.Domain.Trade;
 
@@ -14,7 +16,7 @@ namespace CryBits.Simulation.Domain.Trade;
 /// and a recovery path can verify that the entry conserves the items the offers named.
 /// </para>
 /// <para>
-/// The record is immutable and holds no arrays, so it can cross a thread boundary and be queued by a
+/// The record is immutable, so it can cross a thread boundary and be queued by a
 /// persistence worker without a copy of a mutable buffer.
 /// </para>
 /// </remarks>
@@ -38,4 +40,8 @@ public readonly record struct TradeJournalEntry(
 
     /// <summary>The second participant's equipment at the commit, or <see langword="null"/> when it has none.</summary>
     public EquipmentState? EquipmentB { get; init; }
+
+    /// <summary>The history facts of the trade, both sides, or empty when history is off.</summary>
+    /// <remarks>A journal whose <see cref="ITradeJournal.StoresHistory"/> is set writes them with the two saves.</remarks>
+    public ImmutableArray<ItemHistoryFact> History { get; init; } = [];
 }

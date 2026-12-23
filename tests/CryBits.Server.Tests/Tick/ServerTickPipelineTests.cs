@@ -1172,7 +1172,8 @@ public sealed class ServerTickPipelineTests
             CharacterRecord second,
             string changeType,
             string changeJson,
-            Guid changeId)
+            Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default)
         {
             TradeAttempts++;
 

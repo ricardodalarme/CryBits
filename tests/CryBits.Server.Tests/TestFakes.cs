@@ -337,7 +337,8 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
         CryBits.Persistence.Models.CharacterRecord second,
         string changeType,
         string changeJson,
-        Guid changeId) => true;
+        Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => true;
 
     public bool IsJointSavePending(Guid changeId) => false;
 

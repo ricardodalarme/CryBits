@@ -9,6 +9,7 @@ using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Server.History;
 using CryBits.Server.Observability;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Snapshots;
@@ -133,6 +134,7 @@ public sealed record TickPersistenceOptions
 public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IItemCustodyJournal, IPersistenceZoneStaging
 {
     private readonly ICharacterPersistenceWorker _worker;
+    private readonly ItemHistoryWriter? _history;
     private readonly CharacterSaveQueue _queue;
     private readonly TimeProvider _timeProvider;
     private readonly PersistenceMetrics? _metrics;
@@ -200,6 +202,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <param name="timeProvider">The clock used for write timestamps, or <see langword="null"/> for the system clock.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="history">The history writer, to store a trade's history with the trade, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="worker"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The rate or the options are out of range.</exception>
     public TickCharacterPersistence(
@@ -208,8 +211,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         TickPersistenceOptions? options = null,
         TimeProvider? timeProvider = null,
         PersistenceMetrics? metrics = null,
-        ILogger<TickCharacterPersistence>? logger = null)
+        ILogger<TickCharacterPersistence>? logger = null,
+        ItemHistoryWriter? history = null)
     {
+        _history = history;
         _worker = worker ?? throw new ArgumentNullException(nameof(worker));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _metrics = metrics;
@@ -1562,8 +1567,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             second with { State = second.State with { CustomEquipment = secondEntry.Raw.State.CustomEquipment } },
             PendingReturns.Read(secondEntry.Raw));
 
+        // Stored with the two characters, so a crash never keeps a trade without its history.
         if (Volatile.Read(ref _sealed) != 0
-            || !_worker.TryEnqueueJointSave(first, second, "trade.committed", json, changeId))
+            || !_worker.TryEnqueueJointSave(
+                first, second, "trade.committed", json, changeId, _history?.BuildTradeRows(entry.History) ?? []))
         {
             _metrics?.Rejected();
             RemoveStagedPendingPairLocked(changeId);
@@ -1604,6 +1611,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         return true;
     }
+
+    /// <inheritdoc />
+    public bool StoresHistory => _history is not null;
 
     /// <summary>Reports whether a trade has reached durable storage.</summary>
     /// <param name="trade">The trade identity.</param>
