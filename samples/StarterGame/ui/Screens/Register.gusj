@@ -236,7 +236,7 @@
           "Name": "Title.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Create an account"
+          "ValueAsString": ""
         },
         {
           "Name": "UsernameCaption.Parent",
@@ -284,7 +284,7 @@
           "Name": "UsernameCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "User name (3 or more letters or digits)"
+          "ValueAsString": ""
         },
         {
           "Name": "Username.Parent",
@@ -404,7 +404,7 @@
           "Name": "PasswordCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Password (8 or more characters)"
+          "ValueAsString": ""
         },
         {
           "Name": "Password.Parent",
@@ -524,7 +524,7 @@
           "Name": "ConfirmCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Password again"
+          "ValueAsString": ""
         },
         {
           "Name": "Confirm.Parent",
@@ -644,7 +644,7 @@
           "Name": "InviteCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Invite code (invite-only servers)"
+          "ValueAsString": ""
         },
         {
           "Name": "Invite.Parent",
@@ -788,7 +788,7 @@
           "Name": "CreateAccountButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Create"
+          "ValueAsString": ""
         },
         {
           "Name": "CreateAccountButton.ActionName",
@@ -866,7 +866,7 @@
           "Name": "BackButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Back"
+          "ValueAsString": ""
         },
         {
           "Name": "BackButton.ActionName",
@@ -957,6 +957,48 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "client.status"
+        },
+        {
+          "Name": "Title.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.title"
+        },
+        {
+          "Name": "UsernameCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.username"
+        },
+        {
+          "Name": "PasswordCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.password"
+        },
+        {
+          "Name": "ConfirmCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.confirm"
+        },
+        {
+          "Name": "InviteCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.invite"
+        },
+        {
+          "Name": "CreateAccountButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.create"
+        },
+        {
+          "Name": "BackButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.register.back"
         }
       ]
     }

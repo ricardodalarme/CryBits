@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Client.Session;
 using CryBits.Client.Interface;
 using CryBits.Client.Settings;
@@ -129,7 +128,7 @@ public sealed partial class ClientScreens
     /// <summary>Signs in and moves to the character screen.</summary>
     public void LogIn(string user, string password) => Run(async () =>
     {
-        Status = "Signing in...";
+        Status = Local("ui.login.signing_in", "Signing in...");
         ClientCommandResult result = await _session.LoginAsync(user, password);
         if (!result.Succeeded)
         {
@@ -138,7 +137,9 @@ public sealed partial class ClientScreens
         }
 
         await RefreshCharactersAsync();
-        Status = _characters.Count == 0 ? "Create your first character." : string.Empty;
+        Status = _characters.Count == 0
+            ? Local("ui.login.no_characters", "Create your first character.")
+            : string.Empty;
         Screen = "Characters";
     });
 
@@ -151,11 +152,11 @@ public sealed partial class ClientScreens
             : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
         if (chosen is null)
         {
-            Status = "Choose a character first.";
+            Status = Local("ui.login.choose_character", "Choose a character first.");
             return;
         }
 
-        Status = "Entering the world...";
+        Status = Local("ui.login.entering_world", "Entering the world...");
         ClientCommandResult result = await _session.SelectCharacterAsync(chosen.Id);
         if (!result.Succeeded)
         {
@@ -230,14 +231,18 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.Chat:
                 Log(raised.Subject == self
-                    ? $"You: {raised.Message}"
-                    : $"{NameOf(raised.Subject)}: {raised.Message}");
+                    ? Format("ui.chat.you", "You: {0}", raised.Message ?? string.Empty)
+                    : Format(
+                        "ui.chat.other",
+                        "{0}: {1}",
+                        NameOf(raised.Subject),
+                        raised.Message ?? string.Empty));
                 break;
             case ClientEventKind.Damage when raised.Subject == self:
-                Log($"You hit {NameOf(raised.Target)} for {raised.Amount}.");
+                Log(Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount));
                 break;
             case ClientEventKind.Damage when raised.Target == self:
-                Log($"{NameOf(raised.Subject)} hits you for {raised.Amount}.");
+                Log(Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount));
                 break;
             case ClientEventKind.ShopOpened when raised.Subject == self:
                 Shop = raised.ShopId;
@@ -248,8 +253,8 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.LevelUp when raised.Subject == self:
                 _player.Level = raised.Amount;
-                Log($"You reached level {raised.Amount}!");
-                Announce($"Level {raised.Amount}!");
+                Log(Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
+                Announce(Format("ui.notice.level_up", "Level {0}!", raised.Amount));
                 break;
             case ClientEventKind.Party:
                 RecordParty(raised);
@@ -267,24 +272,28 @@ public sealed partial class ClientScreens
             {
                 _dialogueWaiting = false;
                 var reason = (CommandRejectionReason)raised.Detail;
-                if (Refusal(reason) is { } why)
+                if (RefusalText(reason) is { } why)
                 {
                     RefuseWaiting(why);
                     RefusePartyWaiting(why);
                     RefuseTradeWaiting(why);
                     Log(why);
                 }
-                else if (RefuseWaiting("The server refused that.")
-                    | RefusePartyWaiting("The server refused that.")
-                    | RefuseTradeWaiting("The server refused that."))
+                else
                 {
-                    Log("The server refused that.");
+                    string refused = Local("ui.refusal.default", "The server refused that.");
+                    if (RefuseWaiting(refused)
+                        | RefusePartyWaiting(refused)
+                        | RefuseTradeWaiting(refused))
+                    {
+                        Log(refused);
+                    }
                 }
 
                 break;
             }
             case ClientEventKind.Experience when raised.Subject == self:
-                Log($"You gain {raised.Amount} experience.");
+                Log(Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;
             case ClientEventKind.DialogueShown when raised.Subject == self:
                 ShowDialogue(raised);
@@ -298,15 +307,37 @@ public sealed partial class ClientScreens
                 ResetTradeOnZoneChange();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
-                Log("You were defeated.");
-                Announce("You were defeated!\nYou wake up back at the start.", 5);
+                Log(Local("ui.chat.defeated", "You were defeated."));
+                Announce(Local(
+                    "ui.notice.defeated",
+                    "You were defeated!\nYou wake up back at the start."), 5);
                 break;
         }
     }
 
     /// <summary>What to tell the player about a refused request, or <see langword="null"/> to stay quiet.</summary>
     /// <param name="reason">Why the server refused.</param>
-    public static string? Refusal(CommandRejectionReason reason) => reason switch
+    public static string? Refusal(CommandRejectionReason reason) => RefusalFallback(reason);
+
+    private string? RefusalText(CommandRejectionReason reason) =>
+        RefusalKey(reason) is { } key ? Local(key, RefusalFallback(reason)!) : null;
+
+    private static string? RefusalKey(CommandRejectionReason reason) => reason switch
+    {
+        CommandRejectionReason.OutOfRangeTarget => "ui.refusal.out_of_range_target",
+        CommandRejectionReason.NotVisible => "ui.refusal.not_visible",
+        CommandRejectionReason.NotEnoughCurrency => "ui.refusal.not_enough_currency",
+        CommandRejectionReason.InventoryFull => "ui.refusal.inventory_full",
+        CommandRejectionReason.OutOfRange => "ui.refusal.out_of_range",
+        CommandRejectionReason.InvalidState => "ui.refusal.invalid_state",
+        CommandRejectionReason.ReservationConflict => "ui.refusal.reservation_conflict",
+        CommandRejectionReason.RateLimited => "ui.refusal.rate_limited",
+        CommandRejectionReason.Unauthorized => "ui.refusal.unauthorized",
+        CommandRejectionReason.UnknownTarget => "ui.refusal.unknown_target",
+        _ => null,
+    };
+
+    private static string? RefusalFallback(CommandRejectionReason reason) => reason switch
     {
         CommandRejectionReason.OutOfRangeTarget => "Too far away.",
         CommandRejectionReason.NotVisible => "You cannot see that.",
@@ -334,7 +365,7 @@ public sealed partial class ClientScreens
     {
         if (!_world.TryGet(key, out ReplicaEntity? entity))
         {
-            return "Someone";
+            return Local("ui.common.someone", "Someone");
         }
 
         if (entity.Profile is { } profile)
@@ -344,16 +375,19 @@ public sealed partial class ClientScreens
 
         return entity.Npc is { } npc && Content.Definitions.Npcs.TryGet(npc, out var definition)
             ? Text(definition.Name)
-            : "Someone";
+            : Local("ui.common.someone", "Someone");
     }
 
     private string ItemName(ContentId<ItemDefinition> id) =>
-        Content.Definitions.Items.TryGet(id, out var item) ? Text(item.Name) : "Unknown item";
+        Content.Definitions.Items.TryGet(id, out var item)
+            ? Text(item.Name)
+            : Local("ui.item.unknown", "Unknown item");
 
     private InterfaceBindings Bind()
     {
         var bindings = new InterfaceBindings();
         BindMenus(bindings);
+        BindLabels(bindings);
         BindPlayer(bindings);
         BindDialogue(bindings);
         BindQuests(bindings);
@@ -367,13 +401,20 @@ public sealed partial class ClientScreens
 
     private void BindPlayer(InterfaceBindings b)
     {
-        b.Values["player.title"] = () =>
-            $"{_player.Name}   level {Player?.Progression?.Level ?? _player.Level}";
-        b.Values["player.health"] = () => Player is { } p ? $"Health {p.Vitals.Hp}/{p.Vitals.MaxHp}" : "Health";
-        b.Values["player.mana"] = () => Player is { } p ? $"Mana {p.Vitals.Mp}/{p.Vitals.MaxMp}" : "Mana";
+        b.Values["player.title"] = () => Format(
+            "ui.hud.player_title",
+            "{0}   level {1}",
+            _player.Name,
+            Player?.Progression?.Level ?? _player.Level);
+        b.Values["player.health"] = () => Player is { } p
+            ? Format("ui.hud.health", "Health {0}/{1}", p.Vitals.Hp, p.Vitals.MaxHp)
+            : Local("ui.hud.health_label", "Health");
+        b.Values["player.mana"] = () => Player is { } p
+            ? Format("ui.hud.mana", "Mana {0}/{1}", p.Vitals.Mp, p.Vitals.MaxMp)
+            : Local("ui.hud.mana_label", "Mana");
         b.Values["player.experience"] = () => Player?.Progression is { } p
-            ? $"Experience {p.Experience}/{ExperienceFor(p.Level + 1)}"
-            : "Experience";
+            ? Format("ui.hud.experience", "Experience {0}/{1}", p.Experience, ExperienceFor(p.Level + 1))
+            : Local("ui.hud.experience_label", "Experience");
         b.Percents["player.health_percent"] = () => Player is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
         b.Percents["player.mana_percent"] = () => Player is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
         b.Percents["player.experience_percent"] = () => Player?.Progression is { } p
@@ -381,7 +422,10 @@ public sealed partial class ClientScreens
                 p.Experience - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)),
                 ExperienceFor(p.Level + 1) - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)))
             : 0;
-        b.Values["player.stat_points"] = () => $"Stat points: {Player?.Progression?.StatPoints ?? 0}";
+        b.Values["player.stat_points"] = () => Format(
+            "ui.hud.stat_points",
+            "Stat points: {0}",
+            Player?.Progression?.StatPoints ?? 0);
         b.Flags["player.can_spend"] = () => Player?.Progression?.StatPoints > 0;
         Stat(b, "strength", AttributeKind.Strength, p => p.Strength);
         Stat(b, "endurance", AttributeKind.Endurance, p => p.Endurance);
@@ -396,11 +440,42 @@ public sealed partial class ClientScreens
             }
         };
 
-        b.Values["player.gold"] = () => string.Create(CultureInfo.InvariantCulture, $"{Gold()} gold");
+        b.Values["player.gold"] = () => Format("ui.hud.gold", "{0} gold", Gold());
         b.Values["map.name"] = MapName;
         b.Values["game.hint"] = () => string.Empty;
         b.Values["game.notice"] = () => Environment.TickCount64 < _noticeUntil ? _notice : string.Empty;
     }
+
+    private void BindLabels(InterfaceBindings b)
+    {
+        b.Values["hud.chat_placeholder"] = () =>
+            Local("ui.hud.chat_placeholder", "Press Enter to chat");
+        b.Values["hud.inventory_button"] = () => Local("ui.hud.inventory_button", "Inventory (I)");
+        b.Values["hud.equipment_button"] = () => Local("ui.hud.equipment_button", "Equipment (G)");
+        b.Values["hud.character_button"] = () => Local("ui.hud.character_button", "Character (C)");
+        b.Values["hud.inventory_title"] = () => Local("ui.hud.inventory_title", "Inventory");
+        b.Values["hud.equipment_title"] = () => Local("ui.hud.equipment_title", "Equipment");
+        b.Values["hud.shop_title"] = () => Local("ui.hud.shop_title", "Shop");
+        b.Values["hud.help"] = () => Local(
+            "ui.hud.help",
+            "WASD move · Shift run · Space attack · F take · E talk · M mute\n"
+                + "I bag · G gear · C stats · J quests · P party · T trade · O options · K keys");
+        b.Values["hud.hotbar_title"] = () => Local("ui.hud.hotbar_title", "Hotbar");
+        b.Values["hud.dialogue_leave"] = () => Local("ui.hud.dialogue_leave", "Close");
+        b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");
+        b.Values["hud.party_button"] = () => Local("ui.hud.party_button", "Party (P)");
+        b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
+        b.Values["hud.settings_button"] = () => Local("ui.hud.settings_button", "Options (O)");
+        b.Values["hud.keys_button"] = () => Local("ui.hud.keys_button", "Keys (K)");
+        b.Values["hud.settings_scale"] = () => Local("ui.hud.settings_scale", "Change");
+        b.Values["hud.settings_mute"] = () => Local("ui.hud.settings_mute", "Sound on/off");
+        b.Values["hud.settings_keys"] = () => Local("ui.hud.settings_keys", "Key bindings");
+        b.Values["hud.keybindings_prev"] = () => Local("ui.hud.keybindings_prev", "Prev");
+        b.Values["hud.keybindings_next"] = () => Local("ui.hud.keybindings_next", "Next");
+        b.Values["hud.keybindings_reset"] = () => Local("ui.hud.keybindings_reset", "Defaults");
+    }
+
+    private string AttributeName(AttributeKind kind) => Local("ui.attribute." + kind, kind.ToString());
 
     // Money is the currency item in the bag.
     private long Gold()
@@ -425,9 +500,11 @@ public sealed partial class ClientScreens
 
     private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)
     {
-        b.Values["player." + name] = () => string.Create(
-            CultureInfo.InvariantCulture,
-            $"{kind}: {(Player?.Progression is { } p ? read(p) : 0)}");
+        b.Values["player." + name] = () => Format(
+            "ui.hud.stat",
+            "{0}: {1}",
+            AttributeName(kind),
+            Player?.Progression is { } p ? read(p) : 0);
         b.Actions["rpg.spend_" + name] = () => Send(() => _session.AllocateStatAsync(kind));
     }
 

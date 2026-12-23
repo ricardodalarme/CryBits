@@ -48,9 +48,11 @@ public sealed partial class ClientScreens
                 continue;
             }
 
-            var hint = Shop is not null ? "Click to sell one"
-                : item.EquipSlot is not null ? "Click to equip"
-                : "Click to use";
+            var hint = Shop is not null
+                ? Local("ui.inventory.hint_sell_one", "Click to sell one")
+                : item.EquipSlot is not null
+                    ? Local("ui.inventory.hint_equip", "Click to equip")
+                    : Local("ui.inventory.hint_use", "Click to use");
             Action activate = () => UseSlot(at, slot);
             rows.Add(new ListEntry(
                 $"{Text(item.Name)} x{slot.Amount}",
@@ -58,7 +60,12 @@ public sealed partial class ClientScreens
                 new ItemSlot(
                     item.Icon,
                     slot.Amount > 1 ? slot.Amount.ToString(CultureInfo.InvariantCulture) : string.Empty,
-                    Describe(item, hint + "\nDrag to move, Shift-drag to split")),
+                    Describe(
+                        item,
+                        Format(
+                            "ui.inventory.tooltip",
+                            "{0}\nDrag to move, Shift-drag to split",
+                            hint))),
                 item.EquipSlot is not null && Shop is null ? () => EquipSlot(at) : null));
         }
 
@@ -77,14 +84,22 @@ public sealed partial class ClientScreens
         {
             InventorySlotView slot = equipment[index];
             var place = (EquipmentSlot)index;
+            string placeText = SlotName(place);
             var worn = !slot.IsEmpty && Content.Definitions.Items.TryGet(slot.Item, out var item) ? item : null;
             Action unequip = () => UnequipSlot(place);
             rows.Add(new ListEntry(
-                $"{place}: {(worn is null ? "-" : Text(worn.Name))}",
+                Format("ui.equipment.row", "{0}: {1}", placeText, worn is null ? "-" : Text(worn.Name)),
                 unequip,
                 worn is null
-                    ? new ItemSlot(null, EmptyPlaces.ElementAtOrDefault(index) ?? string.Empty, $"{place} (empty)", IsEmpty: true)
-                    : new ItemSlot(worn.Icon, string.Empty, Describe(worn, "Click to take off")),
+                    ? new ItemSlot(
+                        null,
+                        EmptyPlace(index),
+                        Format("ui.equipment.empty", "{0} (empty)", placeText),
+                        IsEmpty: true)
+                    : new ItemSlot(
+                        worn.Icon,
+                        string.Empty,
+                        Describe(worn, Local("ui.equipment.hint_take_off", "Click to take off"))),
                 worn is null ? null : unequip));
         }
 
@@ -99,11 +114,16 @@ public sealed partial class ClientScreens
                 var known = Content.Definitions.Items.TryGet(stock.Item, out var item);
                 var at = stock;
                 return new ListEntry(
-                    $"{ItemName(stock.Item)}  -  {price} gold",
+                    Format("ui.shop.row", "{0}  -  {1} gold", ItemName(stock.Item), price),
                     () => BuyStock(id, at),
                     known
-                        ? new ItemSlot(item!.Icon, price, Describe(item, $"Click to buy for {price} gold"))
-                        : new ItemSlot(null, price, "Unknown item", IsEmpty: true));
+                        ? new ItemSlot(
+                            item!.Icon,
+                            price,
+                            Describe(
+                                item,
+                                Format("ui.shop.hint_buy", "Click to buy for {0} gold", price)))
+                        : new ItemSlot(null, price, Local("ui.item.unknown", "Unknown item"), IsEmpty: true));
             })]
             : [];
 
@@ -123,7 +143,11 @@ public sealed partial class ClientScreens
                 rows.Add(new ListEntry(
                     string.Empty,
                     () => { },
-                    new ItemSlot(null, badge, $"Hotbar {index + 1} (empty)", IsEmpty: true)));
+                    new ItemSlot(
+                        null,
+                        badge,
+                        Format("ui.hotbar.empty_tooltip", "Hotbar {0} (empty)", index + 1),
+                        IsEmpty: true)));
                 continue;
             }
 
@@ -133,7 +157,12 @@ public sealed partial class ClientScreens
                 new ItemSlot(
                     item.Icon,
                     badge,
-                    $"{Text(item.Name)}\nHotbar {index + 1}\nPress {badge} to use\nClick to clear")));
+                    Format(
+                        "ui.hotbar.tooltip",
+                        "{0}\nHotbar {1}\nPress {2} to use\nClick to clear",
+                        Text(item.Name),
+                        index + 1,
+                        badge))));
         }
 
         return rows;
@@ -178,6 +207,14 @@ public sealed partial class ClientScreens
     public void PreviousHotbar() =>
         SelectedHotbar = (SelectedHotbar + HotbarView.Capacity - 1) % HotbarView.Capacity;
 
+    private string SlotName(EquipmentSlot place) =>
+        Local("ui.equipment.slot." + place, place.ToString());
+
+    private string EmptyPlace(int index) =>
+        index >= 0 && index < EmptyPlaces.Length
+            ? Local("ui.equipment.badge." + EmptyPlaces[index], EmptyPlaces[index])
+            : string.Empty;
+
     private string Describe(ItemDefinition item, string hint)
     {
         var text = new StringBuilder(Text(item.Name));
@@ -188,12 +225,16 @@ public sealed partial class ClientScreens
 
         if (item.EquipSlot is { } place)
         {
-            text.Append(CultureInfo.InvariantCulture, $"\n{place}");
+            text.Append('\n').Append(SlotName(place));
         }
 
         foreach (var modifier in item.Modifiers)
         {
-            text.Append(CultureInfo.InvariantCulture, $"\n{modifier.Amount:+0;-0} {modifier.Kind}");
+            text.Append('\n').Append(Format(
+                "ui.item.modifier",
+                "{0} {1}",
+                modifier.Amount.ToString("+0;-0", CultureInfo.InvariantCulture),
+                AttributeName(modifier.Kind)));
         }
 
         foreach (var effect in item.Effects)
@@ -225,7 +266,8 @@ public sealed partial class ClientScreens
             (ItemGridKind.Inventory, ItemGridKind.Shop) => SellByDrop(drop),
             (ItemGridKind.Shop, ItemGridKind.Inventory) => BuyByDrop(drop),
             (ItemGridKind.Equipment, ItemGridKind.Hotbar) => Refuse(
-                ItemGridKind.Hotbar, "Only bag items can be bound to the hotbar."),
+                ItemGridKind.Hotbar,
+                Local("ui.hotbar.refuse_equipment", "Only bag items can be bound to the hotbar.")),
             _ => false,
         };
     }
@@ -262,7 +304,9 @@ public sealed partial class ClientScreens
 
         if (item.EquipSlot != (EquipmentSlot)drop.ToIndex)
         {
-            return Refuse(ItemGridKind.Equipment, $"{Text(item.Name)} does not fit that slot.");
+            return Refuse(
+                ItemGridKind.Equipment,
+                Format("ui.equipment.does_not_fit", "{0} does not fit that slot.", Text(item.Name)));
         }
 
         return EquipSlot(drop.FromIndex);
@@ -453,7 +497,7 @@ public sealed partial class ClientScreens
         {
             if (!IsAnyWaiting())
             {
-                State(ItemGridKind.Hotbar).Message = $"Hotbar {slot + 1} is empty.";
+                State(ItemGridKind.Hotbar).Message = Format("ui.hotbar.empty", "Hotbar {0} is empty.", slot + 1);
             }
 
             return false;
@@ -494,7 +538,7 @@ public sealed partial class ClientScreens
         {
             GridState state = State(grid);
             state.Waiting = true;
-            state.Pending = "Waiting for the server...";
+            state.Pending = Local("ui.common.waiting", "Waiting for the server...");
             state.Message = string.Empty;
             state.Since = now;
             state.Stamp = stamp;
@@ -555,7 +599,7 @@ public sealed partial class ClientScreens
             {
                 state.Waiting = false;
                 state.Pending = string.Empty;
-                state.Message = "The server did not answer.";
+                state.Message = Local("ui.common.timeout", "The server did not answer.");
                 ClearPendingHotbar();
             }
         }
@@ -623,11 +667,21 @@ public sealed partial class ClientScreens
 
     private string Hint(ItemGridKind grid) => grid switch
     {
-        ItemGridKind.Inventory when Shop is not null => "Click to sell. Drag to move, Shift-drag splits.",
-        ItemGridKind.Inventory => "Drag to move, Shift-drag splits. E equips.",
-        ItemGridKind.Equipment => "Click to take off. Drop here to equip.",
-        ItemGridKind.Shop => "Click to buy. Drop bag items here to sell.",
-        ItemGridKind.Hotbar => "Drag bag items here to bind. Press 1-0 to use, click to clear.",
+        ItemGridKind.Inventory when Shop is not null => Local(
+            "ui.inventory.hint_shop",
+            "Click to sell. Drag to move, Shift-drag splits."),
+        ItemGridKind.Inventory => Local(
+            "ui.inventory.hint",
+            "Drag to move, Shift-drag splits. E equips."),
+        ItemGridKind.Equipment => Local(
+            "ui.equipment.hint",
+            "Click to take off. Drop here to equip."),
+        ItemGridKind.Shop => Local(
+            "ui.shop.hint",
+            "Click to buy. Drop bag items here to sell."),
+        ItemGridKind.Hotbar => Local(
+            "ui.hotbar.hint",
+            "Drag bag items here to bind. Press 1-0 to use, click to clear."),
         _ => string.Empty,
     };
 
@@ -676,17 +730,35 @@ public sealed partial class ClientScreens
         public (object? Inventory, object? Equipment, object? Hotbar) Stamp;
     }
 
-    private static string DescribeEffect(Effect effect) => effect switch
+    private string DescribeEffect(Effect effect) => effect switch
     {
-        DamageEffect damage => FormattableString.Invariant($"-{damage.Amount} hp"),
-        HealEffect heal => FormattableString.Invariant($"+{heal.Amount} hp"),
-        ChangeVitalEffect change => FormattableString.Invariant($"{change.Amount:+0;-0} {change.Vital}"),
-        GiveItemEffect give => FormattableString.Invariant($"+{give.Amount} item"),
-        TakeItemEffect take => FormattableString.Invariant($"-{take.Amount} item"),
-        GiveExperienceEffect experience => FormattableString.Invariant($"+{experience.Amount} experience"),
-        WarpEffect warp => FormattableString.Invariant($"warp to ({warp.Position.X}, {warp.Position.Y})"),
-        ApplyStatusEffect apply => FormattableString.Invariant($"{apply.Status} for {apply.DurationTicks} ticks"),
-        RemoveStatusEffect remove => FormattableString.Invariant($"remove {remove.Status}"),
+        DamageEffect damage => Format("ui.item.effect.damage", "-{0} hp", damage.Amount),
+        HealEffect heal => Format("ui.item.effect.heal", "+{0} hp", heal.Amount),
+        ChangeVitalEffect change => Format(
+            "ui.item.effect.change_vital",
+            "{0} {1}",
+            change.Amount.ToString("+0;-0", CultureInfo.InvariantCulture),
+            Local("ui.vital." + change.Vital, change.Vital.ToString())),
+        GiveItemEffect give => Format("ui.item.effect.give_item", "+{0} item", give.Amount),
+        TakeItemEffect take => Format("ui.item.effect.take_item", "-{0} item", take.Amount),
+        GiveExperienceEffect experience => Format(
+            "ui.item.effect.experience",
+            "+{0} experience",
+            experience.Amount),
+        WarpEffect warp => Format(
+            "ui.item.effect.warp",
+            "warp to ({0}, {1})",
+            warp.Position.X,
+            warp.Position.Y),
+        ApplyStatusEffect apply => Format(
+            "ui.item.effect.apply_status",
+            "{0} for {1} ticks",
+            apply.Status,
+            apply.DurationTicks),
+        RemoveStatusEffect remove => Format(
+            "ui.item.effect.remove_status",
+            "remove {0}",
+            remove.Status),
         _ => effect.Type,
     };
 }

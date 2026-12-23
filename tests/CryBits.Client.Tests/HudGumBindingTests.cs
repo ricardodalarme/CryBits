@@ -48,11 +48,7 @@ public sealed class HudGumBindingTests
         Assert.Contains("settings", bound["SettingsButton.ActionName"], StringComparison.Ordinal);
         Assert.Contains("key_bindings", bound["KeyBindingsButton.ActionName"], StringComparison.Ordinal);
 
-        string help = bound.ContainsKey("Help.Text") ? bound["Help.Text"] : string.Empty;
-        Assert.Contains("P party", help, StringComparison.Ordinal);
-        Assert.Contains("T trade", help, StringComparison.Ordinal);
-        Assert.Contains("O options", help, StringComparison.Ordinal);
-        Assert.Contains("K keys", help, StringComparison.Ordinal);
+        Assert.Equal("hud.help", bound["Help.ValueName"]);
     }
 
     [Fact]

@@ -230,7 +230,7 @@
           "Name": "Title.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Your characters"
+          "ValueAsString": ""
         },
         {
           "Name": "CharacterList.Parent",
@@ -386,7 +386,7 @@
           "Name": "PlayButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Play"
+          "ValueAsString": ""
         },
         {
           "Name": "PlayButton.ActionName",
@@ -464,7 +464,7 @@
           "Name": "DeleteButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Delete"
+          "ValueAsString": ""
         },
         {
           "Name": "DeleteButton.ActionName",
@@ -518,7 +518,7 @@
           "Name": "NewTitle.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "New character"
+          "ValueAsString": ""
         },
         {
           "Name": "CharacterName.Parent",
@@ -590,7 +590,7 @@
           "Name": "CharacterName.Placeholder",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Name"
+          "ValueAsString": ""
         },
         {
           "Name": "ClassCaption.Parent",
@@ -638,7 +638,7 @@
           "Name": "ClassCaption.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Class"
+          "ValueAsString": ""
         },
         {
           "Name": "ClassList.Parent",
@@ -872,7 +872,7 @@
           "Name": "CreateButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Create character"
+          "ValueAsString": ""
         },
         {
           "Name": "CreateButton.ActionName",
@@ -1034,13 +1034,61 @@
           "Name": "LogoutButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Log out"
+          "ValueAsString": ""
         },
         {
           "Name": "LogoutButton.ActionName",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "client.logout"
+        },
+        {
+          "Name": "Title.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.title"
+        },
+        {
+          "Name": "PlayButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.play"
+        },
+        {
+          "Name": "DeleteButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.delete"
+        },
+        {
+          "Name": "NewTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.new_title"
+        },
+        {
+          "Name": "CharacterName.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.name"
+        },
+        {
+          "Name": "ClassCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.class"
+        },
+        {
+          "Name": "CreateButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.create"
+        },
+        {
+          "Name": "LogoutButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.logout"
         }
       ]
     }

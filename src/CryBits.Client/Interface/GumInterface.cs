@@ -762,9 +762,21 @@ public sealed class GumInterface
             }
             else
             {
-                Label label = Control<Label>(instance.Name);
                 Func<string> text = _bindings.Values[value];
-                _refresh.Add(() => label.Text = text());
+                GraphicalUiElement element = Element(instance.Name);
+                if (element is InteractiveGue { FormsControlAsObject: Button button })
+                {
+                    _refresh.Add(() => button.Text = text());
+                }
+                else if (element is InteractiveGue { FormsControlAsObject: TextBoxBase box })
+                {
+                    _refresh.Add(() => box.SetPlaceholderNoTranslate(text()));
+                }
+                else
+                {
+                    Label label = Control<Label>(instance.Name);
+                    _refresh.Add(() => label.Text = text());
+                }
             }
         }
 
