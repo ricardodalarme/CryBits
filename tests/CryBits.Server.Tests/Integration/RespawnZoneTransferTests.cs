@@ -290,6 +290,28 @@ public sealed class RespawnZoneTransferTests
         AssertRespawnedInVillage(harness, actor, key);
     }
 
+    [Fact]
+    public async Task A_warp_area_to_a_map_of_another_zone_moves_the_player_there()
+    {
+        ContentSnapshot content = BuildContent(warpByArea: true);
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: content,
+            withSecondZone: true);
+
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        EntityHandle handle = actor.SpawnHandle;
+        harness.Tick();
+        EntityKey key = harness.Zone.World.Entities.Key(handle);
+
+        // The request the map area system writes for a player standing in the area.
+        await EnterWildsAsync(harness, actor, handle);
+
+        Position arrived = harness.SecondZone!.World.Read<Position>(FindByKey(harness.SecondZone, key));
+        Assert.Equal(SecondMapId, arrived.Map);
+        Assert.Equal(SecondSpawnTile, arrived.Tile);
+        Assert.Equal(Direction.Right, arrived.Facing);
+    }
+
     private static async Task<(SessionActor Actor, EntityKey Key, EntityHandle WildsHandle)> KillPlayerInWildsAsync(
         OnlineServerHarness harness,
         CancellationToken cancellationToken)
@@ -426,18 +448,26 @@ public sealed class RespawnZoneTransferTests
     private static ContentSnapshot BuildContent(
         MapId? classStartMap = null,
         bool includeMissingMap = false,
-        bool includeInvalidRespawnWarps = false)
+        bool includeInvalidRespawnWarps = false,
+        bool warpByArea = false)
     {
         ContentSnapshot basic = OnlineServerHarness.BuildContent();
         MapContent source = basic.Maps.Get(TestData.Map);
         MapDefinition sourceDefinition = source.Definition with
         {
-            Warps =
-            [
-                new WarpEdge(
-                    WarpTile,
-                    new WarpTarget(SecondMapId, SecondSpawnTile, Direction.Right)),
-            ],
+            Warps = warpByArea
+                ? []
+                : [new WarpEdge(WarpTile, new WarpTarget(SecondMapId, SecondSpawnTile, Direction.Right))],
+            Areas = warpByArea
+                ?
+                [
+                    new MapArea(
+                        1,
+                        MapAreaKind.Warp,
+                        new WorldRect(WarpTile.X * WorldUnits.PerTile, WarpTile.Y * WorldUnits.PerTile, WorldUnits.PerTile, WorldUnits.PerTile),
+                        warp: new WarpTarget(SecondMapId, SecondSpawnTile, Direction.Right)),
+                ]
+                : [],
         };
 
         ImmutableArray<WarpEdge> wildsWarps = [];
