@@ -56,7 +56,7 @@
           "Name": "Box.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 420.0
+          "ValueAsFloat": 510.0
         },
         {
           "Name": "Box.HeightUnits",
@@ -608,7 +608,7 @@
           "Name": "ClassCaption.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 84.0
+          "ValueAsFloat": 82.0
         },
         {
           "Name": "ClassCaption.XUnits",
@@ -656,7 +656,7 @@
           "Name": "ClassList.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 106.0
+          "ValueAsFloat": 102.0
         },
         {
           "Name": "ClassList.XUnits",
@@ -698,7 +698,7 @@
           "Name": "ClassList.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 74.0
+          "ValueAsFloat": 96.0
         },
         {
           "Name": "ClassList.HeightUnits",
@@ -740,7 +740,7 @@
           "Name": "ClassInfo.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 262.0
+          "ValueAsFloat": 296.0
         },
         {
           "Name": "ClassInfo.XUnits",
@@ -794,7 +794,7 @@
           "Name": "ClassInfo.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 54.0
+          "ValueAsFloat": 40.0
         },
         {
           "Name": "ClassInfo.HeightUnits",
@@ -818,7 +818,7 @@
           "Name": "CreateButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 322.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "CreateButton.XUnits",
@@ -896,7 +896,7 @@
           "Name": "Status.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 360.0
+          "ValueAsFloat": 388.0
         },
         {
           "Name": "Status.XUnits",
@@ -950,7 +950,7 @@
           "Name": "Status.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 28.0
+          "ValueAsFloat": 66.0
         },
         {
           "Name": "Status.HeightUnits",
@@ -980,7 +980,7 @@
           "Name": "LogoutButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 388.0
+          "ValueAsFloat": 464.0
         },
         {
           "Name": "LogoutButton.XUnits",
@@ -1022,7 +1022,7 @@
           "Name": "LogoutButton.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 26.0
+          "ValueAsFloat": 30.0
         },
         {
           "Name": "LogoutButton.HeightUnits",
@@ -1106,7 +1106,7 @@
           "Name": "LookCaption.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 184.0
+          "ValueAsFloat": 206.0
         },
         {
           "Name": "LookCaption.XUnits",
@@ -1160,7 +1160,7 @@
           "Name": "LookList.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 204.0
+          "ValueAsFloat": 226.0
         },
         {
           "Name": "LookList.XUnits",
@@ -1202,7 +1202,7 @@
           "Name": "LookList.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 52.0
+          "ValueAsFloat": 62.0
         },
         {
           "Name": "LookList.HeightUnits",
