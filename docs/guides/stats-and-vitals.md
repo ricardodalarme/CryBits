@@ -78,5 +78,5 @@ is added later, old characters start at its starting value. Schema version 5 sto
 The custom vital system scans at most 200 players and 14 vital definitions per tick with no allocations
 in the steady state; the sample has one vital, so one tick is about 200 short loops. Stat derivation runs
 on level-up, stat allocation, equipment changes and snapshot projection. The 200-player load matrix
-measured 43.75 ms p99 (spread) and 127 ms p99 (all in one place), 1.13 MB and 6.19 MB allocated per tick,
+measured 5.09 ms p99 (spread) and 15.55 ms p99 (all in one place), 1.13 MB and 6.19 MB allocated per tick,
 and 938 and 8 461 snapshot bytes per player per tick, inside the 150 ms and 500 ms budget ceilings.
