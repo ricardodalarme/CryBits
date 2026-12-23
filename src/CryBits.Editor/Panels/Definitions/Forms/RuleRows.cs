@@ -288,7 +288,10 @@ internal sealed record EffectRow
         return effect with
         {
             Target = row.Target,
-            AreaRadiusTiles = row.Radius,
+            // The radius means something only for an area; a new row carries one so picking an area just works.
+            AreaRadiusTiles = row.Target is EffectTarget.AreaEnemies or EffectTarget.AreaAllies or EffectTarget.AreaAll
+                ? row.Radius
+                : 0,
             ChancePercent = row.Chance,
             AmountFormula = string.IsNullOrWhiteSpace(row.Formula) ? null : row.Formula.Trim(),
             Conditions = ConditionRow.Build(row.Conditions),
