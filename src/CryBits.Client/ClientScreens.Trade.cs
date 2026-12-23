@@ -114,10 +114,10 @@ public sealed partial class ClientScreens
         _tradeWaiting = true;
         _tradeSince = Environment.TickCount64;
         _tradeMessage = Format("ui.trade.inviting", "Inviting {0} to trade...", NameOfKey(target));
-        _ = CompleteTradeCommandAsync(
+        _ = OnGameThread(() => CompleteTradeCommandAsync(
             TradePending.Invite,
             target,
-            () => _session.TradeInviteAsync(target));
+            () => _session.TradeInviteAsync(target)));
         return true;
     }
 
@@ -181,10 +181,10 @@ public sealed partial class ClientScreens
             ItemName(stack.Item),
             amount);
         EntityKey target = _tradePartner;
-        _ = CompleteTradeCommandAsync(
+        _ = OnGameThread(() => CompleteTradeCommandAsync(
             TradePending.Offer,
             target,
-            () => _session.TradeOfferAsync(target, inventorySlot, amount));
+            () => _session.TradeOfferAsync(target, inventorySlot, amount)));
         return true;
     }
 
@@ -213,10 +213,10 @@ public sealed partial class ClientScreens
         _tradeSince = Environment.TickCount64;
         _tradeMessage = Local("ui.trade.confirming", "Confirming...");
         EntityKey target = _tradePartner;
-        _ = CompleteTradeCommandAsync(
+        _ = OnGameThread(() => CompleteTradeCommandAsync(
             TradePending.Confirm,
             target,
-            () => _session.TradeConfirmAsync(target));
+            () => _session.TradeConfirmAsync(target)));
         return true;
     }
 
@@ -245,10 +245,10 @@ public sealed partial class ClientScreens
         _tradeSince = Environment.TickCount64;
         _tradeMessage = Local("ui.trade.cancelling", "Cancelling the trade...");
         EntityKey target = _tradePartner;
-        _ = CompleteTradeCommandAsync(
+        _ = OnGameThread(() => CompleteTradeCommandAsync(
             TradePending.Cancel,
             target,
-            () => _session.TradeCancelAsync(target));
+            () => _session.TradeCancelAsync(target)));
         return true;
     }
 
@@ -260,7 +260,7 @@ public sealed partial class ClientScreens
         ClientCommandResult result;
         try
         {
-            result = await request().ConfigureAwait(false);
+            result = await request();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

@@ -247,7 +247,7 @@ public sealed partial class ClientScreens
         }
 
         _dialogueWaiting = true;
-        _ = CompleteDialogueChoiceAsync(node, choice);
+        _ = OnGameThread(() => CompleteDialogueChoiceAsync(node, choice));
     }
 
     private async Task CompleteDialogueChoiceAsync(int node, int choice)

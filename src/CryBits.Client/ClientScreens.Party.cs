@@ -98,10 +98,10 @@ public sealed partial class ClientScreens
         _partyWaiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Format("ui.party.inviting", "Inviting {0}...", NameOfKey(target));
-        _ = CompletePartyCommandAsync(
+        _ = OnGameThread(() => CompletePartyCommandAsync(
             PartyPending.Invite,
             target,
-            () => _session.PartyInviteAsync(target));
+            () => _session.PartyInviteAsync(target)));
         return true;
     }
 
@@ -127,10 +127,10 @@ public sealed partial class ClientScreens
         _partyWaiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Format("ui.party.accepting", "Accepting {0}'s invite...", NameOfKey(leader));
-        _ = CompletePartyCommandAsync(
+        _ = OnGameThread(() => CompletePartyCommandAsync(
             PartyPending.Accept,
             leader,
-            () => _session.PartyAcceptAsync(leader));
+            () => _session.PartyAcceptAsync(leader)));
         return true;
     }
 
@@ -157,10 +157,10 @@ public sealed partial class ClientScreens
         _partyWaiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Local("ui.party.leaving", "Leaving the party...");
-        _ = CompletePartyCommandAsync(
+        _ = OnGameThread(() => CompletePartyCommandAsync(
             PartyPending.Leave,
             EntityKey.Empty,
-            () => _session.PartyLeaveAsync());
+            () => _session.PartyLeaveAsync()));
         return true;
     }
 
@@ -180,10 +180,10 @@ public sealed partial class ClientScreens
         _partyWaiting = true;
         _partySince = Environment.TickCount64;
         _partyMessage = Format("ui.party.declining", "Declining {0}'s invitation...", NameOfKey(leader));
-        _ = CompletePartyCommandAsync(
+        _ = OnGameThread(() => CompletePartyCommandAsync(
             PartyPending.Decline,
             leader,
-            () => _session.PartyLeaveAsync());
+            () => _session.PartyLeaveAsync()));
         return true;
     }
 
@@ -195,7 +195,7 @@ public sealed partial class ClientScreens
         ClientCommandResult result;
         try
         {
-            result = await request().ConfigureAwait(false);
+            result = await request();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
